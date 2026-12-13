@@ -225,6 +225,18 @@ import Foundation
             && facets.lastError == UserCollectionsError.corruptData("alias cycle").localizedDescription
             && facets.queryState == acceptedQuery && facets.queryResult.items == beforeFailure
             && facetCounts(facets, "failed-update") == [.image: 1, .video: 2, .scene: 1]
+        updated.revision += 1
+        let hidden = facet("hidden", provider: .pixabay, kind: .image, title: "needle", rating: .safe, resolution: "1920×1080")
+        updated.downloads += [facetCatalog.downloads[0], hidden,
+            facet("other", provider: .steamWorkshop, kind: .unknown, title: "needle", rating: .safe, resolution: "1920×1080")]
+        updated.sessionHiddenDownloadReferences = [hidden.reference]
+        let allKinds: [WallpaperMediaKind: Int] = [.video: 2, .image: 1, .scene: 1, .unknown: 1]
+        checks["counts-deduplicate-and-exclude-hidden-while-preserving-unknown-kind"] =
+            facets.update(catalog: updated, relationships: relationships) && facets.mediaKindCounts == allKinds
+            && facets.queryResult.items.count == 5 && facets.queryResult.unfilteredCount == 8
+        checks["counts-with-active-kinds-use-same-admitted-members-as-unrestricted-kinds"] =
+            facets.setQueryState(mixedFacetQuery) && facets.mediaKindCounts == allKinds
+            && facets.queryResult.items.map(\.reference.sourceID) == ["scene"] && facets.queryResult.unfilteredCount == 8
         defaults.removeObject(forKey: WallpaperLibraryPresentation.settingsKey)
         let unknown = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
         let unknownRelationships = UserCollectionsSnapshot(revision: 1, resetEpoch: relationships.resetEpoch, playlists: [mixed], members: Array(facetCatalog.downloads.prefix(2)).enumerated().map {

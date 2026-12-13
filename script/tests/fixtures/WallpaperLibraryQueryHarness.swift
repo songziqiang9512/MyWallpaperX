@@ -77,6 +77,24 @@ import Foundation
             checks["resolution-facts-match-exact-orientations-and-distinguish-other-from-missing"] =
                 dimensions.allSatisfy { WallpaperContentResolution(metadataText: $0.0) == $0.1 }
         }
+        do {
+            let labels: [String?] = [
+                "1920×1080", "1280X720", "1920×1080", nil, "1280X720", "1920xx1080",
+                "\t1920 × 1080\n", "1920 × 0", " +01920 X 001080 ", "\u{2002}1920x1080\u{a0}",
+                "9223372036854775808x1080", "  1   × 1", "1920x", "1920x10 80"
+            ]
+            let rows = labels.enumerated().map { index, text in
+                item(ref(.wallhaven, "size-\(index)"), "Size \(index)", kind: .image, resolution: text)
+            }
+            let sizes = WallpaperLibraryCatalog(downloads: rows + [rows[0]])
+            for (choice, positions) in [(WallpaperContentResolution.fhd, [0, 2, 6, 8, 9]), (.unknown, [3, 5, 7, 10, 12, 13]),
+                                        (.other, [1, 4, 11]), (.qhd, [])] {
+                let result = try WallpaperLibraryQuery.project(page: .downloads,
+                    state: .init(resolutions: [choice], sort: .sourceOrder), catalog: sizes, relationships: relations)
+                checks["varied-resolution-labels-keep-unique-total-and-source-order-\(choice.rawValue)"] =
+                    result.unfilteredCount == rows.count && result.items == positions.map { rows[$0] }
+            }
+        }
         func project(_ page: WallpaperLibraryPage, _ state: WallpaperLibraryQueryState = .init()) throws -> WallpaperLibraryPageResult {
             try WallpaperLibraryQuery.project(page: page, state: state, catalog: catalog, relationships: relations)
         }

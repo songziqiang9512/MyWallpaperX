@@ -48,7 +48,10 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             guard let projected = try? WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog, relationships: relationships, omitsPendingMembers: true) else { return [:] }
             result = projected
         }
-        return result.items.reduce(into: [:]) { $0[$1.kind, default: 0] += 1 }
+        let items = result.items
+        var counts: [WallpaperMediaKind: Int] = [:]
+        for index in items.indices { counts[items[index].kind, default: 0] += 1 }
+        return counts
     }
     /// The injected relationship writer. Recovery can browse without one.
     let collections: UserCollectionsController?

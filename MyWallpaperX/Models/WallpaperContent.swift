@@ -131,10 +131,18 @@ nonisolated enum WallpaperContentResolution: String, CaseIterable, Codable, Send
     }
 
     init(metadataText: String?) {
+        // Source labels normally have no padding or one space beside
+        // the separator. Keep full whitespace handling for other spellings.
+        func pixels(_ field: Substring) -> Int? {
+            var digits = field
+            if digits.first == " " { digits.removeFirst() }
+            if digits.last == " " { digits.removeLast() }
+            return Int(digits) ?? Int(field.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
         let parts = metadataText?.split(omittingEmptySubsequences: false) { $0 == "x" || $0 == "X" || $0 == "×" }
         if let parts, parts.count == 2,
-           let width = Int(parts[0].trimmingCharacters(in: .whitespacesAndNewlines)),
-           let height = Int(parts[1].trimmingCharacters(in: .whitespacesAndNewlines)),
+           let width = pixels(parts[0]),
+           let height = pixels(parts[1]),
            width > 0, height > 0 {
             self = Self(rawValue: "\(width) x \(height)") ?? .other
         } else {

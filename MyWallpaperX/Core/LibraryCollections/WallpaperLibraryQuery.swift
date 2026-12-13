@@ -145,61 +145,6 @@ nonisolated enum WallpaperLibraryQuery {
         if page == .videos || page == .images {
             excluded = Set(try relationships.excludedLibraryReferences.map { try canonical($0.reference) })
         } else { excluded = [] }
-        func unique<Row>(_ rows: [Row], resolving: (Row) throws -> WallpaperContentItem?,
-                         including: (WallpaperReference) -> Bool = { _ in true }) rethrows -> [WallpaperContentItem] {
-            var seen = Set<WallpaperReference>()
-            return try rows.compactMap { row in
-                guard let item = try resolving(row), seen.insert(item.reference).inserted, including(item.reference) else { return nil }
-                return item
-            }
-        }
-        var addedAt: [WallpaperReference: Date] = [:]
-        var memberPositions: [WallpaperReference: Int] = [:]
-        var favoritedAt: [WallpaperReference: Date] = [:]
-        if sortsItems, sort == .favoritedAt {
-            for favorite in relationships.favorites {
-                if let date = favorite.favoritedAt { favoritedAt[try canonical(favorite.reference)] = date }
-            }
-        }
-        var recentAt: [WallpaperReference: Date] = [:]
-        if sortsItems, sort == .lastUsed {
-            for recent in relationships.recent {
-                if let date = recent.lastSuccessfulUseAt { recentAt[try canonical(recent.reference)] = date }
-            }
-        }
-        let candidates: [WallpaperContentItem]
-        switch page {
-        case .videos:
-            candidates = try unique(catalog.videos, resolving: { try resolve($0.reference) }) {
-                $0.provider == .videoLibrary && !excluded.contains($0)
-            }
-        case .images:
-            candidates = try unique(catalog.images, resolving: { try resolve($0.reference) }) { !excluded.contains($0) }
-        case .downloads:
-            let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
-            candidates = try unique(catalog.downloads, resolving: { item in
-                guard !catalog.excludedDownloadReferences.contains(item.providerReference) else { return nil }
-                return try resolve(item.reference)
-            }) { !hidden.contains($0) }
-        case .recent:
-            // Filter/search only these 50; never refill from older history.
-            candidates = try recentReferences(relationships, resolver: resolver).compactMap(resolveMember)
-        case .favorites: candidates = try unique(relationships.favorites, resolving: { try resolveMember($0.reference) })
-        case .playlist:
-            guard let members = playlistMembers else { throw UserCollectionsError.missingPlaylist }
-            if sortsItems, sort == .addedAt {
-                for member in members {
-                    let reference = try canonical(member.reference)
-                    addedAt[reference] = min(addedAt[reference] ?? member.addedAt, member.addedAt)
-                    memberPositions[reference] = min(memberPositions[reference] ?? member.position, member.position)
-                }
-            }
-            candidates = try unique(members, resolving: { try resolveMember($0.reference) })
-        case .playlists, .workshop, .pixabay, .wallhaven, .pixiv:
-            // Directory and server-paginated browser pages use their own typed
-            // projections, rather than silently sorting them as local items.
-            candidates = []
-        }
         let steamIDSearch = WallpaperProvider.workshopItemIDSearchID(from: search) ?? search
         func matches(_ term: String) -> Bool {
             term.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil
@@ -211,7 +156,7 @@ nonisolated enum WallpaperLibraryQuery {
             providerMatches[provider] = matched
             return matched
         }
-        let visible = search.isEmpty && !state.hasFacets ? candidates : candidates.filter { item in
+        func matchesQuery(_ item: WallpaperContentItem) -> Bool {
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
                   state.kinds.isEmpty || state.kinds.contains(item.kind),
                   state.ratings.isEmpty || state.ratings.contains(item.metadata.contentRating ?? .unknown),
@@ -234,6 +179,76 @@ nonisolated enum WallpaperLibraryQuery {
                     && reference.sourceID.range(of: steamIDSearch, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
             return matchesID(item.reference) || (item.providerReference != item.reference && matchesID(item.providerReference))
+        }
+
+        // Count each admitted, canonical card before filtering, but retain
+        // only matches. In particular, never backfill filtered recent entries.
+        let filtersItems = !search.isEmpty || state.hasFacets
+        var unfilteredCount = 0
+        var visible: [WallpaperContentItem] = []
+        func admit(_ item: WallpaperContentItem) {
+            unfilteredCount += 1
+            if !filtersItems || matchesQuery(item) { visible.append(item) }
+        }
+        func unique(_ indices: Range<Int>, resolving: (Int) throws -> WallpaperContentItem?,
+                    including: (WallpaperReference) -> Bool = { _ in true }) rethrows {
+            var seen = Set<WallpaperReference>()
+            for index in indices {
+                guard let item = try resolving(index), seen.insert(item.reference).inserted,
+                      including(item.reference) else { continue }
+                admit(item)
+            }
+        }
+        var addedAt: [WallpaperReference: Date] = [:]
+        var memberPositions: [WallpaperReference: Int] = [:]
+        var favoritedAt: [WallpaperReference: Date] = [:]
+        if sortsItems, sort == .favoritedAt {
+            for favorite in relationships.favorites {
+                if let date = favorite.favoritedAt { favoritedAt[try canonical(favorite.reference)] = date }
+            }
+        }
+        var recentAt: [WallpaperReference: Date] = [:]
+        if sortsItems, sort == .lastUsed {
+            for recent in relationships.recent {
+                if let date = recent.lastSuccessfulUseAt { recentAt[try canonical(recent.reference)] = date }
+            }
+        }
+        switch page {
+        case .videos:
+            try unique(catalog.videos.indices, resolving: { try resolve(catalog.videos[$0].reference) }) {
+                $0.provider == .videoLibrary && !excluded.contains($0)
+            }
+        case .images:
+            try unique(catalog.images.indices, resolving: { try resolve(catalog.images[$0].reference) }) {
+                !excluded.contains($0)
+            }
+        case .downloads:
+            let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
+            try unique(catalog.downloads.indices, resolving: { index in
+                guard !catalog.excludedDownloadReferences.contains(catalog.downloads[index].providerReference) else { return nil }
+                return try resolve(catalog.downloads[index].reference)
+            }) { !hidden.contains($0) }
+        case .recent:
+            // Filter/search only these 50; never refill from older history.
+            for reference in try recentReferences(relationships, resolver: resolver) {
+                if let item = try resolveMember(reference) { admit(item) }
+            }
+        case .favorites:
+            try unique(relationships.favorites.indices, resolving: { try resolveMember(relationships.favorites[$0].reference) })
+        case .playlist:
+            guard let members = playlistMembers else { throw UserCollectionsError.missingPlaylist }
+            if sortsItems, sort == .addedAt {
+                for member in members {
+                    let reference = try canonical(member.reference)
+                    addedAt[reference] = min(addedAt[reference] ?? member.addedAt, member.addedAt)
+                    memberPositions[reference] = min(memberPositions[reference] ?? member.position, member.position)
+                }
+            }
+            try unique(members.indices, resolving: { try resolveMember(members[$0].reference) })
+        case .playlists, .workshop, .pixabay, .wallhaven, .pixiv:
+            // Directory and server-paginated browser pages use their own typed
+            // projections, rather than silently sorting them as local items.
+            break
         }
         if sortsItems, visible.count > 1, sort != .favoritedAt || !favoritedAt.isEmpty {
             let usesFileOrder: Bool
@@ -301,10 +316,10 @@ nonisolated enum WallpaperLibraryQuery {
                 return ascending ? comparison == .orderedAscending : comparison == .orderedDescending
             }
             if !order.elementsEqual(visible.indices) {
-                return WallpaperLibraryPageResult(items: order.map { visible[$0] }, unfilteredCount: candidates.count)
+                return WallpaperLibraryPageResult(items: order.map { visible[$0] }, unfilteredCount: unfilteredCount)
             }
         }
-        return WallpaperLibraryPageResult(items: visible, unfilteredCount: candidates.count)
+        return WallpaperLibraryPageResult(items: visible, unfilteredCount: unfilteredCount)
     }
 
     private static func searchMemberships(search: String, relationships: UserCollectionsSnapshot,
