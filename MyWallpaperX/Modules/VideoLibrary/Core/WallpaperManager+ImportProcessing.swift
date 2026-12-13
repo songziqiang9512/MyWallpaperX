@@ -123,10 +123,12 @@ extension WallpaperManager {
             // 阶段2：缩略图全部完成后，再串行提取静帧（静默后台）。
             for url in normalizedURLs {
                 autoreleasepool {
-                    guard let staticFramePath = self.generateStaticFrame(for: url) else { return }
+                    let generation = self.currentCacheGeneration()
+                    guard let frame = self.generateStaticFrame(for: url, generation: generation) else { return }
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-                        self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: staticFramePath)
+                        guard let self, self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch,
+                              self.currentCacheGeneration() == generation else { return }
+                        self.deliverStaticFrame(frame, for: url)
                     }
                 }
             }

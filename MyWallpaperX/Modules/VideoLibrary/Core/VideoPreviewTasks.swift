@@ -43,6 +43,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
     private var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
     private var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
     private var scheduledFrames = Set<String>()
+    private var framesInFlight: [URL: DispatchGroup] = [:]
 
     var generation: UInt64 { lock.withLock { cacheGeneration } }
 
@@ -50,6 +51,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         lock.withLock {
             cacheGeneration &+= 1
             scheduledFrames.removeAll()
+            framesInFlight.removeAll()
             let consumers = thumbnailInFlight.values.flatMap(\.consumers)
             thumbnailInFlight.removeAll()
             thumbnailGenerationFailures.removeAll()
@@ -66,8 +68,45 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         lock.withLock { cacheGeneration == generation && scheduledFrames.remove(path) != nil }
     }
 
-    func publishFrame(generation: UInt64, _ publish: () -> String?) -> String? {
-        lock.withLock { cacheGeneration == generation ? publish() : nil }
+    // Import and playback run on independent workers. Only the same JPEG waits,
+    // never under the lock used by cache clearing or thumbnail delivery.
+    func staticFrame(from source: URL, revision: String, in slot: URL, generation: UInt64) -> String? {
+        let output = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
+        let files = FileManager.default
+        lock.lock()
+        guard cacheGeneration == generation else { lock.unlock(); return nil }
+        if let active = framesInFlight[output] {
+            lock.unlock()
+            active.wait()
+            return files.fileExists(atPath: output.path) ? output.path : nil
+        }
+        if files.fileExists(atPath: output.path) {
+            lock.unlock()
+            return output.path
+        }
+        let active = DispatchGroup()
+        active.enter()
+        framesInFlight[output] = active
+        lock.unlock()
+        defer {
+            lock.withLock {
+                if cacheGeneration == generation { framesInFlight[output] = nil }
+            }
+            active.leave()
+        }
+
+        let staged = slot.deletingLastPathComponent()
+            .appendingPathComponent(".frame-\(UUID().uuidString).jpg")
+        defer { try? files.removeItem(at: staged) }
+        do {
+            try VideoStillFrame.writeJPEG(from: source, to: staged, isCancelled: { self.generation != generation })
+        } catch { return nil }
+
+        return lock.withLock {
+            guard cacheGeneration == generation, VideoStillFrame.sourceRevision(at: source.path) == revision,
+                  publishJPEG(staged, to: output) else { return nil }
+            return output.path
+        }
     }
 
     func revision(at path: String) -> String? {
@@ -272,7 +311,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
             lock.unlock()
             return
         }
-        let published = readyToPublish && (staged.map { publishThumbnailJPEG($0, source: source) } ?? true)
+        let published = readyToPublish && (staged.map { publishJPEG($0, to: source.outputURL) } ?? true)
         let output = published ? VideoThumbnailAsset(path: source.outputURL.path, nativeSize: nativeSize) : nil
         var completed: [VideoThumbnailGeneration.Consumer] = []
         var remaining: [VideoThumbnailGeneration.Consumer] = []
@@ -309,14 +348,14 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         }
     }
 
-    private func publishThumbnailJPEG(_ staged: URL, source: VideoThumbnailGeneration) -> Bool {
+    private func publishJPEG(_ staged: URL, to output: URL) -> Bool {
         let files = FileManager.default
-        let slot = source.outputURL.deletingLastPathComponent()
+        let slot = output.deletingLastPathComponent()
         do { try files.createDirectory(at: slot, withIntermediateDirectories: true) }
         catch { return false }
-        guard rename(staged.path, source.outputURL.path) == 0 else { return false }
+        guard rename(staged.path, output.path) == 0 else { return false }
         if let previous = try? files.contentsOfDirectory(at: slot, includingPropertiesForKeys: nil) {
-            for file in previous where file.lastPathComponent != source.outputURL.lastPathComponent { try? files.removeItem(at: file) }
+            for file in previous where file.lastPathComponent != output.lastPathComponent { try? files.removeItem(at: file) }
         }
         return true
     }

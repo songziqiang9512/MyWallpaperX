@@ -16,13 +16,6 @@ extension WallpaperManager {
     }
 
     func updateWallpaperAssetPaths(forPath path: String, thumbnailPath: String? = nil, staticFramePath: String? = nil) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.updateWallpaperAssetPaths(forPath: path, thumbnailPath: thumbnailPath, staticFramePath: staticFramePath)
-            }
-            return
-        }
-
         let normalized = normalizedPath(path)
 
         videoLibrary.updateAssetPaths(for: normalized, thumbnailPath: thumbnailPath, staticFramePath: staticFramePath)
@@ -37,7 +30,6 @@ extension WallpaperManager {
                 currentWallpaper = current
             }
         }
-
     }
 
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,

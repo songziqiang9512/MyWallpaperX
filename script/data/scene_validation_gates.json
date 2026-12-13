@@ -6179,6 +6179,7 @@
     {
       "id": "video-thumbnail-generation",
       "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoPreviewTasks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CachePipeline.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+StaticFramePipeline.swift",

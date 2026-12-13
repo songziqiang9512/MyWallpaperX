@@ -39,6 +39,11 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     }
     // ACTUAL_PATH_METHODS
     // ACTUAL_CLEAR_METHOD
+    var videoLibrary: WallpaperManager { self }
+    var wallpaperIndexSaveEpoch: UInt64 = 0
+    static func collectImportedAssetMetadata(for urls: [URL]) async -> [String] { [] }
+    func applyImportedAssetMetadataUpdates(_ updates: [String], notify: (String) -> Void) {}
+    // ACTUAL_IMPORT_BATCH
     // ACTUAL_SYNC_METHOD
 }
 
@@ -143,6 +148,78 @@ typealias SystemDesktopWallpaper = WallpaperManager
         checks["missingAndCorruptCompleteOnceWithNil"] = pump {
             callbacks.count("missing") == 1 && callbacks.count("invalid") == 1
         } && callbacks.path("missing") == nil && callbacks.path("invalid") == nil
+
+        do {
+            let value = try owner("import-and-playback")
+            var ready = false
+            value.generateThumbnail(for: a) { ready = $0 != nil }
+            precondition(pump { ready })
+            let decoding = observed.holdNext(a), before = observed.count(a)
+            value.scheduleImportedAssetsProcessing([a])
+            precondition(pump { decoding.didEnter })
+            request(value, b, "other-during-import")
+            checks["unrelatedSourceFinishesWhileImportIsHeld"] = pump { callbacks.count("other-during-import") == 1 }
+                && signature(callbacks.path("other-during-import")) == pixelsB
+            request(value, a, "play-during-import")
+            // Give an independent worker the opportunity to reach AV while the first decode is held.
+            let queued = DispatchSemaphore(value: 0)
+            value.previewTasks.staticFrameQueue.async { queued.signal() }
+            _ = queued.wait(timeout: .now() + 0.5)
+            decoding.release.signal()
+            let imported = DecodeHold()
+            value.importAssetPipelineQueue.async { DispatchQueue.main.async { imported.arrive() } }
+            checks["importAndPlaybackShareOneActualDecode"] = pump {
+                imported.didEnter && callbacks.count("play-during-import") == 1
+            } && observed.count(a) == before + 1 && signature(callbacks.path("play-during-import")) == pixelsA
+        }
+        do {
+            let value = try owner("clear-during-import")
+            var ready = false
+            value.generateThumbnail(for: a) { ready = $0 != nil }
+            precondition(pump { ready })
+            let old = observed.holdNext(a)
+            value.scheduleImportedAssetsProcessing([a])
+            precondition(pump { old.didEnter })
+            value.clearPreviewCacheArtifacts()
+            request(value, a, "rebuild-after-clear")
+            let fresh = pump { callbacks.count("rebuild-after-clear") == 1 }
+            let updated = callbacks.path("rebuild-after-clear")
+            let originalFile = updated.flatMap { try? fm.attributesOfItem(atPath: $0)[.systemFileNumber] as? NSNumber }
+            old.release.signal()
+            let drained = DecodeHold()
+            value.importAssetPipelineQueue.async { DispatchQueue.main.async { drained.arrive() } }
+            checks["newGenerationNeverWaitsForOrGetsReplacedByOldImport"] = try fresh && pump { drained.didEnter }
+                && originalFile != nil && fm.attributesOfItem(atPath: expected(value, a).path)[.systemFileNumber] as? NSNumber == originalFile
+                && value.updates.count == 1 && signature(updated) == pixelsA
+        }
+        for kind in ["import", "fallback"] {
+            let source = root.appendingPathComponent("late-" + kind + ".mp4")
+            try fm.copyItem(at: a, to: source)
+            let value = try owner("late-" + kind, source: source)
+            var ready = false
+            value.generateThumbnail(for: source) { ready = $0 != nil }
+            precondition(pump { ready })
+            let old = expected(value, source)
+            let queued = DispatchSemaphore(value: 0)
+            if kind == "import" {
+                value.scheduleImportedAssetsProcessing([source])
+                value.importAssetPipelineQueue.async { queued.signal() }
+            } else {
+                value.scheduleStaticFrameGeneration(for: source, preparation: .thumbnailFallback(ThumbnailRequest(width: 1200, height: 900, mode: .fill)))
+                value.previewTasks.staticFrameQueue.asyncAfter(deadline: .now() + 1.7) { queued.signal() }
+            }
+            // Replace the source after JPEG publication while main delivery is still queued.
+            precondition(queued.wait(timeout: .now() + 6) == .success && fm.fileExists(atPath: old.path))
+            try fm.removeItem(at: source)
+            try fm.copyItem(at: b, to: source)
+            let delivered = DecodeHold()
+            DispatchQueue.main.async { delivered.arrive() }
+            checks[kind + "DoesNotAttachPreviousRevisionOnMain"] = pump { delivered.didEnter }
+                && value.updates.isEmpty && value.previewTasks.noScheduledFrames
+            request(value, source, kind + "-new")
+            checks[kind + "ReplacementCanRegenerate"] = pump { callbacks.count(kind + "-new") == 1 }
+                && signature(callbacks.path(kind + "-new")) == pixelsB && !fm.fileExists(atPath: old.path)
+        }
 
         let queuedAlias = root.appendingPathComponent("queued-alias.mp4")
         try fm.createSymbolicLink(at: queuedAlias, withDestinationURL: a)
@@ -332,7 +409,7 @@ typealias SystemDesktopWallpaper = WallpaperManager
         let replacement = try owner("replacement", source: replaced)
         try replaceSource(with: a)
         let sourceKey = replacement.cacheKey(forNormalizedPath: replacement.normalizedPath(replaced.path))
-        let legacy = replacement.legacyStaticFrameURL(forKey: sourceKey)
+        let legacy = replacement.staticFrameCacheDirectory.appendingPathComponent("\(sourceKey)_frame.jpg")
         try fm.copyItem(atPath: referenceB!, toPath: legacy.path)
         checks["legacyFrameIsIgnoredForTheCurrentSource"] = replacement.existingStaticFramePath(for: replaced) == nil
             && VideoStillFrame.currentCachedPath(legacy.path, forSource: replaced.path) == nil

@@ -46,8 +46,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         normalizer = normalizer.replace("\n        URL(fileURLWithPath:", "\n        return URL(fileURLWithPath:", 1)
         methods += "\n" + normalizer
         body = fixture.read_text().replace("// ACTUAL_REMOVAL_METHODS", methods)
-        body = body.replace("// ACTUAL_STATIC_SLOT_METHODS", "\n".join(declaration(static, signature) for signature in (
-            "    func staticFrameCacheSlot(", "    func legacyStaticFrameURL(")) + "\n"
+        body = body.replace("// ACTUAL_STATIC_SLOT_METHODS", declaration(static, "    func staticFrameCacheSlot(") + "\n"
             + declaration(cache, "    func thumbnailCacheSlot("))
         image_delete = declaration(images.read_text(), "    func deleteSourceFiles(")
         if image_delete.count(boundary) != 1: raise AssertionError("Image final admission boundary must be unique")

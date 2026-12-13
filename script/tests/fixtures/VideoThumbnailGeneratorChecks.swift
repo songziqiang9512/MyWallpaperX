@@ -33,7 +33,8 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // Downstream desktop/metadata leaves stay inert; the complete original
     // import batch loop and its semaphore waits run against real thumbnails.
     func notifyThumbnailReady(forPath path: String) { importStages.record("ready-" + path, nil) }
-    func generateStaticFrame(for url: URL) -> String? { importStages.record("static-" + url.path, nil); return nil }
+    func generateStaticFrame(for url: URL, generation: UInt64) -> String? { importStages.record("static-" + url.path, nil); return nil }
+    func deliverStaticFrame(_ frame: String, for url: URL) {}
     func updateWallpaperAssetPaths(forPath: String, staticFramePath: String) {}
     static func collectImportedAssetMetadata(for urls: [URL]) async -> [String] { [] }
     func applyImportedAssetMetadataUpdates(_ updates: [String], notify: (String) -> Void) {}

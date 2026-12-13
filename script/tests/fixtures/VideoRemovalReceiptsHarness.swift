@@ -485,7 +485,7 @@ private final class SILService {
         let manager = WallpaperManager()
         let key = manager.cacheKey(forNormalizedPath: value.path)
         return [value.thumbnailPath!, value.staticFramePath!, url.appendingPathExtension("generated-thumb").path,
-                manager.legacyStaticFrameURL(forKey: key).path,
+                manager.staticFrameCacheDirectory.appendingPathComponent("\(key)_frame.jpg").path,
                 manager.staticFrameCacheSlot(forKey: key).appendingPathComponent("current.jpg").path,
                 manager.thumbnailCacheSlot(forKey: key).appendingPathComponent("current.jpg").path]
     }

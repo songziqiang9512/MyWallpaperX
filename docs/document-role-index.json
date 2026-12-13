@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ba3f6023e6765f945d895e4c7716838ab125e404777e92caee731839c1a8e151",
+        "sourceSHA256": "0376042779efcedcf876ab4dba9a32b486051786c48bcec1ac16fe323cc5ef33",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对动态截帧请求、播放身份和系统桌面写入入口。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对视频静帧生成、版本交付及索引入口。",
+        "limitations": "仅核对视频静帧相关职责与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -382,13 +382,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "850b63b3e3d33c78df619abae5f0d922dfc5ccaa87bd04797967b5e49c3a7035",
+        "sourceSHA256": "1c1f6c51d66a54f2c4fd715b7d12c00864adda24e5398f585a70e7fc11979653",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记 Web 独立帧率和现有 Web／Video 可用控件的设计与验收。",
-        "limitations": "宿主作者建议沿原协议，视频保持实际原轨。"
+        "scope": "核对导入、播放和延迟补图的同版合并、缓存失效与换源交付约定。",
+        "limitations": "仅核对视频静帧相关职责与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
