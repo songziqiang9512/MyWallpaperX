@@ -1,4 +1,4 @@
-"""Exercise the real HTML entry resolver and its unchanged admission boundaries.
+"""Exercise HTML admission and video ranking with the real entry resolvers.
 
 The old ordering oracle consumes the exact candidate array admitted by one
 production enumeration. It never enumerates a second time to predict tie order.
@@ -40,6 +40,9 @@ CHECKS = {
     'sameEnumerationCandidatesMatchFormerSortWinner', 'equivalentRanksKeepFirstAdmittedCandidate',
     'capturedRootsAndCandidatesStayCanonicalAndContained', 'preferredFastPathsDoNotEnumerate',
     'largeCandidateSetKeepsTheFormerEntryChoice',
+    'videoExactPathBeforeEquivalentBaseName', 'videoBaseNameUsesFirstNaturalPath',
+    'videoShallowThenNaturalWhenSizeTies', 'videoLargestWinsWithoutPreferredMatch',
+    'videoHiddenAndDirectoryDoNotBecomeCandidates',
 }
 
 
@@ -55,18 +58,18 @@ class SteamHTMLEntryResolutionTests(unittest.TestCase):
         identities = fingerprints()
         owner = OWNER.read_text()
         resolver = declaration(owner, '    nonisolated static func resolveHTMLURL(')
-        selection_start = resolver.index('        return candidateURLs.')
+        admission = '''        candidateURLs = enumerator.compactMap { element in
+            guard let url = element as? URL else { return nil }
+            return resolvedContainedHTMLURL(url)
+        }'''
+        self.assertEqual(resolver.count(admission), 1)
+        selection_start = resolver.index(admission) + len(admission)
         selection_end = resolver.rindex('\n    }')
         selection = resolver[selection_start:selection_end]
         tie_selector = '''    nonisolated static func chooseAdmittedForTieCheck(
         candidateURLs: [URL], normalizedDirectory: URL
     ) -> URL? {
 ''' + selection + '\n    }'
-        admission = '''        candidateURLs = enumerator.compactMap { element in
-            guard let url = element as? URL else { return nil }
-            return resolvedContainedHTMLURL(url)
-        }'''
-        self.assertEqual(resolver.count(admission), 1)
         resolver = resolver.replace(admission, admission + '\n'
             '        HTMLResolutionObservation.shared.admitted(candidateURLs, root: normalizedDirectory)', 1)
         comparator = '{ lhs, rhs in'
@@ -74,9 +77,11 @@ class SteamHTMLEntryResolutionTests(unittest.TestCase):
         resolver = resolver.replace(comparator, comparator + '\n'
             '            HTMLResolutionObservation.shared.compared()', 1)
         relative = declaration(owner, '    nonisolated static private func relativePath(')
+        video = declaration(owner, '    nonisolated static func resolveVideoURL(')
+        candidates = declaration(owner, '    nonisolated static private func videoFileCandidates(')
         template = FIXTURE.read_text()
         for marker, fragment in {
-            '// PRODUCTION_RESOLVER_AND_RELATIVE_PATH': resolver + '\n' + relative,
+            '// PRODUCTION_RESOLVER_AND_RELATIVE_PATH': '\n'.join([resolver, relative, video, candidates]),
             '// PRODUCTION_PURE_TIE_SELECTOR': tie_selector,
         }.items():
             self.assertEqual(template.count(marker), 1)
@@ -95,7 +100,7 @@ class SteamHTMLEntryResolutionTests(unittest.TestCase):
             save('inputs.json', json.dumps({'inputs': identities, 'flags': SWIFT_ISOLATION_FLAGS,
                 'transforms': ['observe admitted candidate array and root after enumeration',
                                'count calls at the unchanged selection comparator entry',
-                               'wrap the unmodified final selection statement for pure literal tie inputs'],
+                               'wrap the unmodified selection following admission for pure literal tie inputs'],
                 'pureTieSelectionSHA256': hashlib.sha256(selection.encode()).hexdigest(),
                 'pureTieScope': 'Distinct literal URLs model already-admitted entries on a case-sensitive volume; no filesystem admission claim.',
                 'scope': __doc__}, indent=2) + '\n')

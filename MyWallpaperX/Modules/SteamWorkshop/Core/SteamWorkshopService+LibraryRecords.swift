@@ -272,46 +272,43 @@ extension SteamWorkshopService {
     }
 
     nonisolated static func resolveVideoURL(in directory: URL, preferredFileName: String?) -> URL? {
-        let candidates = videoFileCandidates(in: directory)
-        guard !candidates.isEmpty else { return nil }
+        let urls = videoFileCandidates(in: directory)
+        guard !urls.isEmpty else { return nil }
+        let preferred = preferredFileName?
+            .replacingOccurrences(of: "\\", with: "/")
+            .lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if urls.count == 1, preferred.isEmpty { return urls[0] }
 
-        if let preferredFileName {
-            let normalizedPreferredPath = preferredFileName
-                .replacingOccurrences(of: "\\", with: "/")
-                .lowercased()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !normalizedPreferredPath.isEmpty {
-                if let exactMatch = candidates.first(where: {
-                    relativePath(for: $0, under: directory).lowercased() == normalizedPreferredPath
-                }) {
-                    return exactMatch
-                }
-
-                let preferredBaseName = URL(fileURLWithPath: normalizedPreferredPath).lastPathComponent
-                if let namedMatch = candidates.first(where: {
-                    $0.lastPathComponent.caseInsensitiveCompare(preferredBaseName) == .orderedSame
-                }) {
-                    return namedMatch
-                }
+        let root = directory.standardizedFileURL.path
+        var candidates = urls.map { (url: $0, path: relativePath(for: $0, under: root)) }
+        candidates.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        if !preferred.isEmpty {
+            if let exact = candidates.first(where: { $0.path.lowercased() == preferred }) {
+                return exact.url
+            }
+            let baseName = URL(fileURLWithPath: preferred).lastPathComponent
+            if let named = candidates.first(where: {
+                $0.url.lastPathComponent.caseInsensitiveCompare(baseName) == .orderedSame
+            }) {
+                return named.url
             }
         }
 
         return candidates.max { lhs, rhs in
-            let lhsSize = ((try? lhs.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
-            let rhsSize = ((try? rhs.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
+            let lhsSize = ((try? lhs.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
+            let rhsSize = ((try? rhs.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
             if lhsSize != rhsSize {
                 return lhsSize < rhsSize
             }
 
-            let lhsRelativePath = relativePath(for: lhs, under: directory)
-            let rhsRelativePath = relativePath(for: rhs, under: directory)
-            let lhsDepth = lhsRelativePath.split(separator: "/").count
-            let rhsDepth = rhsRelativePath.split(separator: "/").count
+            let lhsDepth = lhs.path.split(separator: "/").count
+            let rhsDepth = rhs.path.split(separator: "/").count
             if lhsDepth != rhsDepth {
                 return lhsDepth > rhsDepth
             }
-            return lhsRelativePath.localizedStandardCompare(rhsRelativePath) == .orderedDescending
-        }
+            return lhs.path.localizedStandardCompare(rhs.path) == .orderedDescending
+        }?.url
     }
 
     nonisolated static func resolveHTMLURL(in directory: URL, preferredFileName: String?) -> URL? {
@@ -357,35 +354,29 @@ extension SteamWorkshopService {
             return resolvedContainedHTMLURL(url)
         }
 
-        return candidateURLs.min(by: { lhs, rhs in
-            let lhsRelativePath = relativePath(for: lhs, under: normalizedDirectory)
-            let rhsRelativePath = relativePath(for: rhs, under: normalizedDirectory)
-            let lhsLower = lhsRelativePath.localizedLowercase
-            let rhsLower = rhsRelativePath.localizedLowercase
+        guard candidateURLs.count > 1 else { return candidateURLs.first }
 
-            func entryPriority(for relativePath: String) -> Int {
-                let normalized = relativePath.localizedLowercase
-                if normalized == "index.html" || normalized == "index.htm" { return 0 }
-                if normalized.hasSuffix("/index.html") || normalized.hasSuffix("/index.htm") { return 1 }
-                if normalized == "default.html" || normalized == "default.htm" { return 2 }
-                if normalized.contains("/ui/") || normalized.contains("/assets/") || normalized.contains("/preview") { return 5 }
-                return 3
-            }
+        func entryPriority(_ normalized: String) -> Int {
+            if normalized == "index.html" || normalized == "index.htm" { return 0 }
+            if normalized.hasSuffix("/index.html") || normalized.hasSuffix("/index.htm") { return 1 }
+            if normalized == "default.html" || normalized == "default.htm" { return 2 }
+            if normalized.contains("/ui/") || normalized.contains("/assets/") || normalized.contains("/preview") { return 5 }
+            return 3
+        }
 
-            let lhsPriority = entryPriority(for: lhsRelativePath)
-            let rhsPriority = entryPriority(for: rhsRelativePath)
-            if lhsPriority != rhsPriority {
-                return lhsPriority < rhsPriority
-            }
+        let root = normalizedDirectory.standardizedFileURL.path
+        return candidateURLs.lazy.map { url in
+            let path = relativePath(for: url, under: root)
+            let lower = path.localizedLowercase
+            return (url: url, path: path, lower: lower, priority: entryPriority(lower))
+        }.min { lhs, rhs in
+            if lhs.priority != rhs.priority { return lhs.priority < rhs.priority }
 
-            let lhsDepth = lhsRelativePath.split(separator: "/").count
-            let rhsDepth = rhsRelativePath.split(separator: "/").count
-            if lhsDepth != rhsDepth {
-                return lhsDepth < rhsDepth
-            }
-
-            return lhsLower.localizedStandardCompare(rhsLower) == .orderedAscending
-        })
+            let lhsDepth = lhs.path.split(separator: "/").count
+            let rhsDepth = rhs.path.split(separator: "/").count
+            if lhsDepth != rhsDepth { return lhsDepth < rhsDepth }
+            return lhs.lower.localizedStandardCompare(rhs.lower) == .orderedAscending
+        }?.url
     }
 
     nonisolated static func resolveContentType(
@@ -835,13 +826,10 @@ extension SteamWorkshopService {
             candidates.append(candidate)
         }
 
-        return candidates.sorted {
-            relativePath(for: $0, under: directory).localizedStandardCompare(relativePath(for: $1, under: directory)) == .orderedAscending
-        }
+        return candidates
     }
 
-    nonisolated static private func relativePath(for fileURL: URL, under directory: URL) -> String {
-        let directoryPath = directory.standardizedFileURL.path
+    nonisolated static private func relativePath(for fileURL: URL, under directoryPath: String) -> String {
         let filePath = fileURL.standardizedFileURL.path
         guard filePath.hasPrefix(directoryPath) else {
             return fileURL.lastPathComponent

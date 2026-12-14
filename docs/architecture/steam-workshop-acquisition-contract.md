@@ -90,6 +90,8 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 
 有实际视频的作者声明 Video 优先于 Web 预设的属性及依赖推断，播放只消费该视频及具体版本树。Web 共享资料库已选的 HTML，自带有效入口即使声明了缺席宿主也可播放。无入口的 Web 壳从卡片和键盘进入原详情依赖动作，本体更新入口保留。实际消费的宿主维持原资源解析和租约。签名 Debug 实呈带缺失声明的 1103493745／3820547169 隔离变体及原壳 2675660496＋原宿主；缺宿主反例显示下载依赖。证据归 `.artifacts/workshop-direct-entries-20261204/manifest.json`。
 
+工坊目录在本次发现内复用入口排序键，不跨调用保存路径或文件属性。视频按相对路径的本地自然顺序尝试完整路径、再同名匹配；未命中时仍按文件大小、较浅层级和路径取舍。HTML 优先检查指定入口，回退时先逐项解析符号链接并校验目录边界、扩展名、存在性并读取普通文件属性，再按入口优先级、层级与本地自然顺序取首个最佳候选。入口与反例见[目录选择测试](../../script/tests/steam/test_steam_html_entry_resolution.py)。
+
 验收覆盖无元数据、超预算、未知、缺依赖或入口，以及摘要错误、路径逃逸、旧代和标记不符。签名 Debug 从「我的下载」实呈默认 loose（1439846152 的隔离副本）、自命名包（3141421197 的隔离副本）、独立原包 3653620838，以及工程超过 1 MiB 的 Other loose。损坏入口报告失败，前任窗口持续。编目门独立核对同名包目录和含 `scene.json` 的 Web 反例。证据归 `.artifacts/scene-published-entry-20261204/manifest.json`。普通播放免读下载摘要。
 
 任务沿 `running → staged → committing → completed` 持久化推进，receipt/commit 先落盘再推进。失败、取消、空间不足或重复 terminal 不破坏旧 ready；成功后的 staging 清理失败不回滚已发布 ready，未释放清理责任保留并有界重试。

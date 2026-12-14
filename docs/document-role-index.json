@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "887413a8e3c1087d32b66185a36af1238bd609cd79628c5ef1796491ac1e28f8",
+        "sourceSHA256": "64e6265daa7aad3fd0f76e5c336c73d65c6f2d781f481a0a6421e04d2e4a58fa",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Steam 卡片及详情的官方标签分级、分辨率匹配与作者列表回归入口。",
-        "limitations": "仅复核本次标签投影合同与链接，不代表真实账号、AppKit 或 macOS 格式化验收。"
+        "scope": "核对工坊本地视频和 HTML 入口的准入、优先项及回退次序和对应验证入口。",
+        "limitations": "只核对本次入口排序合同与链接，隔离目录不替代 macOS 包目录识别、真实工坊下载和播放验收。"
       }
     },
     {

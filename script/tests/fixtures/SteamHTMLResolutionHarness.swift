@@ -130,6 +130,23 @@ nonisolated final class HTMLResolutionObservation: @unchecked Sendable {
             return actual
         }
 
+        let videos = try fixtures.directory("videos")
+        func video(_ name: String? = nil) -> URL? {
+            SteamWorkshopService.resolveVideoURL(in: videos, preferredFileName: name)
+        }
+        _ = try fixtures.file(".hidden.mp4", in: videos, contents: "hidden")
+        _ = try fixtures.directory("videos/folder.mov")
+        checks["videoHiddenAndDirectoryDoNotBecomeCandidates"] = video(".hidden.mp4") == nil
+        let exact = try fixtures.file("chapter10/clip.MOV", in: videos, contents: "x")
+        let firstClip = try fixtures.file("chapter2/clip.mov", in: videos, contents: "x")
+        _ = try fixtures.file("movie10.webm", in: videos, contents: "x")
+        let shallowClip = try fixtures.file("movie2.webm", in: videos, contents: "x")
+        checks["videoExactPathBeforeEquivalentBaseName"] = same(video("  CHAPTER10\\clip.mov\n"), exact)
+        checks["videoBaseNameUsesFirstNaturalPath"] = same(video("missing/CLIP.MOV"), firstClip)
+        checks["videoShallowThenNaturalWhenSizeTies"] = same(video(), shallowClip) && same(video(" "), shallowClip)
+        let largeClip = try fixtures.file("nested/电影.m4v", in: videos, contents: "longer")
+        checks["videoLargestWinsWithoutPreferredMatch"] = same(video("none.mp4"), largeClip)
+
         let empty = try fixtures.directory("empty")
         checks["emptyDirectoryHasNoEntry"] = resolve("empty", in: empty) == nil
         checks["missingDirectoryHasNoEntry"] = resolve("missing", in: empty.appendingPathComponent("missing")) == nil

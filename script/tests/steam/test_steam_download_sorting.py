@@ -29,8 +29,8 @@ class SteamDownloadSortingTests(unittest.TestCase):
         declarations += '\n' + method((CORE / 'SteamWorkshopLibraryTransaction.swift').read_text(),
             'nonisolated struct SteamWorkshopLibraryCommit:')
         loader = method(records, '    nonisolated static func loadWorkshopProject(')
-        self.assertEqual(loader.count('Data(contentsOf: projectFileURL)'), 1)
-        loader = loader.replace('Data(contentsOf: projectFileURL)', 'ReadProbe.read(projectFileURL)')
+        self.assertEqual(loader.count('Data(contentsOf: projectFileURL,'), 1)
+        loader = loader.replace('Data(contentsOf: projectFileURL,', 'ReadProbe.read(projectFileURL,')
         methods = loader + '\n' + '\n'.join(method(records, name) for name in (
             '    nonisolated static func preferredPreviewRelativePath(',
             '    nonisolated static func resolveVideoURL(',
@@ -51,9 +51,9 @@ import Foundation
 
 nonisolated enum ReadProbe {
     nonisolated(unsafe) static var count = 0
-    static func read(_ url: URL) throws -> Data {
+    static func read(_ url: URL, options: Data.ReadingOptions) throws -> Data {
         count += 1
-        return try Data(contentsOf: url)
+        return try Data(contentsOf: url, options: options)
     }
 }
 // MODELS
