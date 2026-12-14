@@ -261,14 +261,21 @@ import SQLite3
         let cycleStore = UserCollectionsStore(url: cycleURL)
         _ = try await cycleStore.snapshot()
         var cycleDB: OpaquePointer?
-        sqlite3_open(cycleURL.path, &cycleDB)
-        let cycleSQL = "INSERT INTO aliases VALUES('\(a.storageKey)','\(b.storageKey)','publishedDownload'); INSERT INTO aliases VALUES('\(b.storageKey)','\(a.storageKey)','publishedDownload')"
+        precondition(sqlite3_open(cycleURL.path, &cycleDB) == SQLITE_OK)
+        for (source, target) in [(nfc, a), (nfd, a), (a, b)] {
+            let sql = "INSERT INTO aliases VALUES('\(source.storageKey)','\(target.storageKey)','publishedDownload')"
+            precondition(sqlite3_exec(cycleDB, sql, nil, nil, nil) == SQLITE_OK)
+        }
+        let shared = try await cycleStore.snapshot()
+        let edges = Dictionary(uniqueKeysWithValues: shared.aliases.map { ($0.alias, $0.canonical) })
+        checks["distinctAliasBranchesMayShareAValidatedTail"] = edges == [nfc: a, nfd: a, a: b]
+        let cycleSQL = "INSERT INTO aliases VALUES('\(b.storageKey)','\(a.storageKey)','publishedDownload')"
         precondition(sqlite3_exec(cycleDB, cycleSQL, nil, nil, nil) == SQLITE_OK)
         sqlite3_close(cycleDB)
         do {
             _ = try await cycleStore.snapshot()
             checks["snapshotRejectsAliasCycleBeforePublishingValues"] = false
-        } catch UserCollectionsError.corruptData { checks["snapshotRejectsAliasCycleBeforePublishingValues"] = true }
+        } catch UserCollectionsError.corruptData("alias cycle") { checks["snapshotRejectsAliasCycleBeforePublishingValues"] = true }
         let previous = root.appendingPathComponent("schema1.sqlite3")
         var previousDB: OpaquePointer?
         precondition(sqlite3_open(previous.path, &previousDB) == SQLITE_OK)

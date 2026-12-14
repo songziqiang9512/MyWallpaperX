@@ -680,19 +680,21 @@ actor UserCollectionsStore {
     }
 
     private func validateAliasGraph(_ aliases: [WallpaperReferenceAlias]) throws {
-        var targets: [WallpaperReference: WallpaperReference] = [:]
-        for alias in aliases {
-            guard targets.updateValue(alias.canonical, forKey: alias.alias) == nil else { throw UserCollectionsError.corruptData("duplicate alias") }
+        var positions = Dictionary<WallpaperReference, Int>(minimumCapacity: aliases.count)
+        for (index, alias) in aliases.enumerated() {
+            guard positions.updateValue(index, forKey: alias.alias) == nil else { throw UserCollectionsError.corruptData("duplicate alias") }
         }
-        var resolved = Set<WallpaperReference>()
-        for alias in aliases {
-            var path = Set<WallpaperReference>()
-            var current = alias.alias
-            while let next = targets[current], !resolved.contains(current) {
-                guard path.insert(current).inserted else { throw UserCollectionsError.corruptData("alias cycle") }
-                current = next
+        // Only revisiting a row in the current walk is a cycle. A previous walk
+        // has already checked its entire tail, including shared destinations.
+        var visitedBy = [Int](repeating: -1, count: aliases.count)
+        for start in aliases.indices where visitedBy[start] == -1 {
+            var current: Int? = start
+            while let index = current {
+                if visitedBy[index] == start { throw UserCollectionsError.corruptData("alias cycle") }
+                if visitedBy[index] != -1 { break }
+                visitedBy[index] = start
+                current = positions[aliases[index].canonical]
             }
-            resolved.formUnion(path)
         }
     }
 

@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7d4e306c71bf3723518f3a58de9d49e8bffa954d9148cf48e340732132db39ae",
+        "sourceSHA256": "a0d257509f5499a6c217d6fd47eb5a301cb6ad5cb94459938e68643ebd5470cf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对下载任务、关系查询、网格复用和播放队列刷新职责。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对关系库快照与设置导入的别名校验、页面查询和引用映射入口。",
+        "limitations": "隔离 SQLite 和查询检查覆盖本次别名处理，不代表 macOS 启动耗时或完整界面行为。"
       }
     },
     {

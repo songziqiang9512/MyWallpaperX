@@ -62,7 +62,7 @@ nonisolated enum WallpaperLibraryQuery {
     static func canonicalReferences(_ references: Set<WallpaperReference>,
                                     relationships: UserCollectionsSnapshot) throws -> [WallpaperReference: WallpaperReference] {
         let resolver = try Resolver(aliases: relationships.aliases)
-        var result: [WallpaperReference: WallpaperReference] = [:]
+        var result = Dictionary<WallpaperReference, WallpaperReference>(minimumCapacity: references.count)
         for reference in references { result[reference] = try resolver.canonical(reference) }
         return result
     }
@@ -462,8 +462,9 @@ nonisolated enum WallpaperLibraryQuery {
         }
 
         func canonical(_ reference: WallpaperReference) throws -> WallpaperReference {
-            guard !aliases.isEmpty else { return reference }
-            var value = reference, visited = Set<WallpaperReference>()
+            // Direct aliases are the common case; only longer walks need a visited entry.
+            guard !aliases.isEmpty, var value = aliases[reference] else { return reference }
+            var visited = Set<WallpaperReference>()
             while let next = aliases[value] {
                 guard visited.insert(value).inserted else { throw UserCollectionsError.corruptData("alias cycle") }
                 value = next
@@ -514,10 +515,11 @@ nonisolated enum WallpaperLibraryQuery {
     }
 
     private static func aliasMap(_ values: [WallpaperReferenceAlias]) throws -> [WallpaperReference: WallpaperReference] {
-        var result: [WallpaperReference: WallpaperReference] = [:]
+        var result = Dictionary<WallpaperReference, WallpaperReference>(minimumCapacity: values.count)
         for value in values {
-            if let old = result[value.alias], old != value.canonical { throw UserCollectionsError.corruptData("conflicting alias") }
-            result[value.alias] = value.canonical
+            if let old = result.updateValue(value.canonical, forKey: value.alias), old != value.canonical {
+                throw UserCollectionsError.corruptData("conflicting alias")
+            }
         }
         return result
     }
