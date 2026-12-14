@@ -377,6 +377,26 @@ struct WorkspacePause { let isUserPaused: Bool }
                 && settled.map(\.reference) == entries.map(\.reference)
                 && settled.first?.isPlayable == true && settled.dropFirst().first?.isPlayable == true
                 && settled.dropFirst(2).allSatisfy { !$0.isPlayable }
+
+            // The captured list can be reordered while its backing provider reloads.
+            // Keep prior visits by literal ID, not by slot, and never lend one to a new member.
+            let prior = try WallpaperPlaybackSequence.Snapshot(source: .page(.playlist(mixed)),
+                revision: bound.projectionRevision, entries: Array(entries.dropLast().reversed()),
+                sourceQuery: .init(sort: .sourceOrder))
+            inputs.revision += 1
+            inputs.loadedProviders.remove(.steamWorkshop)
+            bound.catalog.publish(inputs)
+            let editedTicket = sourceManager.requestLibraryPlayback(reference: local, from: prior, cause: .userSelection)
+            bound.didEditMembers(of: .playlist(mixed))
+            let edited = sourceManager.sourceSnapshots.last
+            let projected = edited?.0.entries ?? []
+            checks["reordered-unloaded-members-keep-their-own-resource-revisions"] = editedTicket != nil
+                && edited?.1 == editedTicket && projected.map(\.reference) == entries.map(\.reference)
+                && projected.dropFirst(2).dropLast().elementsEqual(entries.dropFirst(2).dropLast())
+            checks["published-owner-beats-prior-and-new-member-has-no-borrowed-fallback"] =
+                projected.dropFirst().first?.resourceRevision == "v1"
+                && projected.last?.reference == nfd && projected.last?.isPlayable == false
+                && projected.last?.resourceRevision == nil
         }
         checks.merge(try await runWorkspaceRotationSourceChecks(root: database.deletingLastPathComponent()), uniquingKeysWith: { _, newer in newer })
         let applyManager = WallpaperManager()

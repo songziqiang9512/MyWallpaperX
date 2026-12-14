@@ -355,35 +355,50 @@ import Foundation
                               query: WallpaperLibraryQueryState?, preserving original: WallpaperPlaybackSequence.Snapshot? = nil,
                               preferredReference: WallpaperReference? = nil) throws -> WallpaperPlaybackSequence.Snapshot {
         var stableReferences: [WallpaperReference: WallpaperReference] = [:]
-        var previousEntries: [WallpaperReference: WallpaperPlaybackSequence.Entry] = [:]
+        // Only aliases can collapse captured identities. Keep the first
+        // literal unless this ticket's own reference appears in the capture.
         if let original {
-            let canonical = try WallpaperLibraryQuery.canonicalReferences(Set(original.entries.map(\.reference)), relationships: relationships)
-            for entry in original.entries {
-                previousEntries[entry.reference] = entry
-                if let resolved = canonical[entry.reference], stableReferences[resolved] == nil { stableReferences[resolved] = entry.reference }
+            let aliases = relationships.aliases
+            if !aliases.isEmpty {
+                let resolver = try WallpaperLibraryQuery.Resolver(aliases: aliases)
+                for entry in original.entries {
+                    let resolved = try resolver.canonical(entry.reference)
+                    if stableReferences[resolved] == nil || entry.reference == preferredReference {
+                        stableReferences[resolved] = entry.reference
+                    }
+                }
             }
-            if let preferredReference, let resolved = canonical[preferredReference] { stableReferences[resolved] = preferredReference }
         }
-        let entries = items.map { item in
-            let reference = stableReferences[item.reference] ?? item.reference
-            if !catalog.catalog.loadedProviders.contains(item.providerReference.provider),
-               !item.publishedAvailability.isAvailable,
-               let previous = previousEntries[reference] {
-                // Absence before a source's first completed projection is
-                // unknown, not an authoritative disappearance of this ticket.
-                return previous
+        let loadedProviders = catalog.catalog.loadedProviders
+        lazy var previousEntries = Dictionary((original?.entries ?? []).lazy.map { ($0.reference, $0) },
+                                              uniquingKeysWith: { _, latest in latest })
+        var entries: [WallpaperPlaybackSequence.Entry] = []
+        entries.reserveCapacity(items.count)
+        for index in items.indices {
+            let reference = stableReferences[items[index].reference] ?? items[index].reference
+            if let original, !items[index].publishedAvailability.isAvailable,
+               !loadedProviders.contains(items[index].providerReference.provider) {
+                // An unloaded provider cannot invalidate a previously accepted entry.
+                if original.entries.indices.contains(index), original.entries[index].reference == reference {
+                    entries.append(original.entries[index])
+                    continue
+                }
+                if let previous = previousEntries[reference] {
+                    entries.append(previous)
+                    continue
+                }
             }
             let runtime: WallpaperRuntimeKind?
-            switch item.kind {
+            switch items[index].kind {
             case .video: runtime = .video
             case .image: runtime = .systemStill
             case .web: runtime = .web
             case .scene: runtime = .scene
             case .unknown: runtime = nil
             }
-            return WallpaperPlaybackSequence.Entry(reference: reference, runtime: runtime,
-                isPlayable: item.capabilities.contains(.play) && runtime != nil,
-                resourceRevision: item.metadata.resourceRevision)
+            entries.append(.init(reference: reference, runtime: runtime,
+                isPlayable: items[index].capabilities.contains(.play) && runtime != nil,
+                resourceRevision: items[index].metadata.resourceRevision))
         }
         return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
             entries: entries, sourceQuery: query)
