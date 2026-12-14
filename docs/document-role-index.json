@@ -255,10 +255,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "12dbce49170589d577ba0b770906631c268f0f6bbadc4079af4ceb0a795aa77a",
+        "sourceSHA256": "70b1300bfdd32c20fb8ca21898c139c89a4b6cd9bbca03607b542944fe6d0365",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对启动索引变更回放、图片尺寸补全和导入去重的入口。",
-        "limitations": "只核对变更范围内的职责与链接，不据此判断真实用户库的性能。"
+        "scope": "核对工坊扫描排序、展示快照筛选与启动恢复的职责和相邻验证入口。",
+        "limitations": "只复核本次本地快照流程与链接，隔离样本不代表真实工坊目录的整体加载时延。"
       }
     },
     {

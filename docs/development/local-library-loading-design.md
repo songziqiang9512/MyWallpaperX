@@ -151,7 +151,8 @@
   静图也只在每个原始 ID 唯一且行号完全相同时复用位置表。目录按首条旧记录和逐字节相同的路径取得可用性；只有上轮检查已完成、没有显式刷新时，才把结果与本次有序图片快照一起交给[文件检查](../../MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift)。逐行的已知可用、已知不可用或未知不能跨快照使用。未知项仍在后台探测，同 ID 的文件结果仍以最后一条为准，取消或过期的回执不发布。
   图片尺寸修复只提交缺宽或高的行，回写时核对加载代次、记录 ID、路径和待补字段，保留已补齐的值。整批导入没有合格候选时仍返回逐项结果，跳过为去重而解析全库路径。
 - 本地持久关系的缺行只有在相关来源完成初载后才可成为缺失卡；已有内容保持，初始交付沿现loadedProviders/索引回调，不以固定延迟掩盖。后台确认不可用时沿原能力/提示更新，不向播放路径授予缓存许可。
-- Steam当前没有完整安装记录快照：由原installed-library owner持久/恢复成功的本地records作为可重建展示基线，限定当前library root；不存登录、临时任务或另建Catalog缓存。原single-flight scan/generation继续对账，扫描失败保留旧基线并显式失败，不能把读取失败当成功空库。warm展示不提前宣告完整扫描成功或触发自动恢复；其他已有本地索引继续复用原owner。
+- Steam 仅在当前资料库根目录匹配时恢复展示快照，登录状态和临时下载意图不入快照，不另建目录缓存。后台[安装记录扫描](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BDownloadLibrarySync.swift)按更新时间从新到旧稳定排列行号，同一时刻保持发现顺序，未换序时复用原数组。
+  写入和恢复各自只保留 `.ready` 且没有账号意图的本地行；全部合格时无需复制筛选结果。恢复只标记解码得到的展示行，不代表完整扫描成功，也不触发自动恢复播放。原有单次在途扫描与代次检查继续对账；读取失败明确提示并保留旧基线，不按成功空库处理。见[扫描排序](../../script/tests/steam/test_steam_library_legacy_discovery.py)和[快照恢复与竞态用例](../../script/tests/steam/test_steam_library_reload_coalescing.py)。
 
 **缩略图方案。** 复用原ThumbnailCache、严格LRU与磁盘派生图，不另建全库位图副本、轮询或第二缓存owner。
 

@@ -64,7 +64,7 @@ SCAN_MEMBERS = (
 )
 SCAN_CHECKS = {
     'firstInstallAllowsMissingRoot', 'missingKnownRootThrows', 'missingTypeDirectoriesAreEmpty',
-    'readableLegacyVideoIsEnumerated', 'fileRootThrowsENOTDIR', 'typeFile-Video', 'typeFile-Web',
+    'localVideosNewestFirst', 'readableLegacyVideoIsEnumerated', 'fileRootThrowsENOTDIR', 'typeFile-Video', 'typeFile-Web',
     'typeFile-Scene', 'unreadableRootThrowsPermission',
 }
 CHECKS = {

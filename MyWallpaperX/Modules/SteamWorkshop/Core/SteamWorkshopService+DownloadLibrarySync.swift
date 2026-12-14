@@ -3,7 +3,14 @@ import Darwin
 
 nonisolated private struct SteamWorkshopInstalledLibrarySnapshot: Codable {
     let libraryRoot: URL
-    let records: [SteamWorkshopDownloadRecord]
+    var records: [SteamWorkshopDownloadRecord]
+
+    mutating func keepLocalReadyRecords() {
+        func eligible(_ record: SteamWorkshopDownloadRecord) -> Bool {
+            record.status == .ready && record.intentAccountSteamID == nil
+        }
+        if !records.allSatisfy(eligible) { records = records.filter(eligible) }
+    }
 }
 
 extension SteamWorkshopService {
@@ -13,15 +20,14 @@ extension SteamWorkshopService {
 
     func restoreInstalledLibrarySnapshot() {
         do {
-            let snapshot = try JSONDecoder().decode(SteamWorkshopInstalledLibrarySnapshot.self,
+            var snapshot = try JSONDecoder().decode(SteamWorkshopInstalledLibrarySnapshot.self,
                 from: Data(contentsOf: installedLibrarySnapshotURL))
             guard snapshot.libraryRoot == steamDownloadLibraryRootURL else { return }
-            downloads = snapshot.records.compactMap { value in
-                guard value.status == .ready, value.intentAccountSteamID == nil else { return nil }
-                var record = value
-                record.isStartupSnapshot = true
-                return record
+            snapshot.keepLocalReadyRecords()
+            for i in snapshot.records.indices {
+                snapshot.records[i].isStartupSnapshot = true
             }
+            downloads = snapshot.records
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
         } catch {
             NSLog("MWX Steam library display snapshot read failed: %@", error.localizedDescription)
@@ -39,9 +45,9 @@ extension SteamWorkshopService {
         guard removingDownloadIDs.isEmpty else { return }
         let output = installedLibrarySnapshotURL
         let staged = output.deletingLastPathComponent().appendingPathComponent(".installed-records-" + UUID().uuidString)
-        let snapshot = SteamWorkshopInstalledLibrarySnapshot(libraryRoot: libraryRoot,
-            records: records.filter { $0.status == .ready && $0.intentAccountSteamID == nil })
-        let result = await Task.detached(priority: .utility) { () -> Result<Void, Error> in
+        var snapshot = SteamWorkshopInstalledLibrarySnapshot(libraryRoot: libraryRoot, records: records)
+        snapshot.keepLocalReadyRecords()
+        let result = await Task.detached(priority: .utility) { [snapshot] () -> Result<Void, Error> in
             do {
                 try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try JSONEncoder().encode(snapshot).write(to: staged, options: .atomic)
@@ -171,7 +177,10 @@ extension SteamWorkshopService {
             records.append(record)
             seenIDs.insert(record.id)
         }
-        return records.sorted { $0.updatedAt > $1.updatedAt }
+        guard records.count > 1 else { return records }
+        let order = records.indices.sorted { records[$0].updatedAt > records[$1].updatedAt }
+        if order.indices.allSatisfy({ order[$0] == $0 }) { return records }
+        return order.map { records[$0] }
     }
 
     nonisolated static private func scanDirectChildDirectories(in root: URL) throws -> [URL] {

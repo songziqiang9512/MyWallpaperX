@@ -221,6 +221,14 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             let scanned = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [:], context: sparse)
             scanChecks["readableLegacyVideoIsEnumerated"] = scanned.map(\.id) == ["video:owned"]
                 && scanned.first?.exportedVideoURL == ownedVideo && scanned.first?.sizeBytes == 5
+            for (name, stamp) in [("old", 5), ("fresh", 100), ("owned", 30)] {
+                let file = sparse.videoRoot.appendingPathComponent(name + ".mp4")
+                if name != "owned" { try Data(name.utf8).write(to: file) }
+                let date = Date(timeIntervalSince1970: 1_700_000_000 + Double(stamp))
+                try fm.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+            }
+            let ordered = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [:], context: sparse)
+            scanChecks["localVideosNewestFirst"] = ordered.map(\.id) == ["video:fresh", "video:owned", "video:old"]
             let fileRoot = scanContext(root.appendingPathComponent("file-library"))
             try Data("file, not directory".utf8).write(to: fileRoot.libraryRoot)
             do {

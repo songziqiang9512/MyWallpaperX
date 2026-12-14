@@ -463,6 +463,17 @@ enum CacheClearOption {
             && filteredReopen.downloads.first?.browserItem == ready.browserItem
             && filteredReopen.downloads.first?.isStartupSnapshot == true && !filteredReopen.hasCompletedInstalledLibraryLoad)
 
+        // An older or foreign cache can contain rows that our writer would omit.
+        let second = fixtureRecord(fixtureItem("next", "Second"), root: filtered.steamDownloadLibraryRootURL)
+        let mixed = SteamWorkshopInstalledLibrarySnapshot(libraryRoot: filtered.steamDownloadLibraryRootURL,
+            records: [failed, second, transient, queued, ready])
+        try JSONEncoder().encode(mixed).write(to: filtered.installedLibrarySnapshotURL)
+        filteredReopen.restoreInstalledLibrarySnapshot()
+        precondition(filteredReopen.downloads.map(\.id) == ["next", "ready"]
+            && filteredReopen.downloads.allSatisfy { $0.isStartupSnapshot == true }
+            && !filteredReopen.hasCompletedInstalledLibraryLoad,
+            "warm restore independently filters non-local or transient rows and retains display order")
+
         let racing = SteamWorkshopService(libraryRoot: base.appendingPathComponent("racing-library"))
         let obsolete = fixtureRecord(fixtureItem("old", "Old"), root: racing.steamDownloadLibraryRootURL)
         let current = fixtureRecord(fixtureItem("new", "New"), root: racing.steamDownloadLibraryRootURL)
