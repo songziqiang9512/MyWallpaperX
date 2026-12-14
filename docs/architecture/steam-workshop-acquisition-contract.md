@@ -65,6 +65,8 @@ Steam 预取把可见项与近邻合成一次视口需求，按来源 ID 的 UTF
 
 JobStore 只读写当前 `jobs-v5.json`；文件缺席时创建当前格式，不查找或导入前代文件。当前文件损坏、超前 schema、symlink/特殊项等不安全输入使该 store 实例停止写入并保留原件，不能隔离后当空库继续。缺完整 birth identity 的旧 partial 不获得恢复/清理权，已持久化的 prepared commit 仍沿原对账处理。历史按账号隔离，现有限额为 100 条且最长 30 天；清历史不删已下载内容或活动任务。任务面板失败行仅保留一个清除入口：当前账号先结算原失败意图、再清该任务历史，写入失败保留记录；其他账号仅清本地历史。
 
+任务历史以 job 和 attempt 识别。读盘先去重，保留时间较新的记录，同一时刻保留首条；本次提交的终态再按输入顺序覆盖相同尝试，时钟回拨也不恢复旧结果。不同尝试按终态时间降序、同一时刻按历史 ID 升序保留。没有新终态时只裁剪已排序历史的过期尾部。持久化和界面发布分别沿用各自的时间判断，原子写入失败不发布候选变更。出队仍取符合账号且未暂停的最小序号，同序取首条；批量取消按任务原序返回。
+
 Swift JobStore 决定排队、去重、attempt 与取消，helper 仅执行活动网络作业。当前双方最多 2 个活动下载，helper 每作业最多 4 个 worker、全作业共享 4 个物理 chunk 槽；槽位包含网络、解密和写入，等原作业物理 terminal 后才释放。活动取消先停止新工作并排空，worker 永久失败只取消同作业 sibling，以原错误收口；helper EOF/崩溃不产生成功。账号换代撤旧授权，但不能丢弃等待旧物理排空的 waiter。
 
 App 分配私有 staging 根，helper 只在其受控直接子目录创建/恢复租约。顺序为 `allocated → App 校验并原子持久化 → exact acknowledge → 创建/写内容`；path、manifest、device、inode、birth seconds/nanoseconds 及账号/job identity 必须一致。错误、迟到、重复 ack 或 30 秒超时不解除写门。显式 retry 重新核对持久 lease；失配先持久清空 recovery 再 fresh start，不对同名 replacement 操作。

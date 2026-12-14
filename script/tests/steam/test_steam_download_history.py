@@ -395,6 +395,25 @@ import Foundation
         precondition(matrixRestart.job(id: jobsByWorkshop["414"]!) == nil,
             "cancelled staging cleanup authority must not survive the current restart")
 
+        // A queued retry still has the failed attempt number until it starts.
+        let batchURL = base.appendingPathComponent("batch.json")
+        let batch = SteamDownloadJobStore(persistenceURL: batchURL, now: { clock })
+        let a = batch.enqueue(workshopItemId: "11", title: "First", accountSteamId: "A").job
+        let b = batch.enqueue(workshopItemId: "22", title: "Other", accountSteamId: "B").job
+        let c = batch.enqueue(workshopItemId: "33", title: "Third", accountSteamId: "A").job
+        precondition(batch.apply(.failed("network"), toID: a.id) != nil)
+        precondition(batch.enqueue(workshopItemId: "11", title: "First", accountSteamId: "A").isNew)
+        precondition(batch.promote(workshopItemId: "11", forAccount: "A")?.id == a.id)
+        precondition(batch.popNextQueued(forAccount: "A", excluding: ["11"])?.id == c.id)
+        clock.addTimeInterval(-1)
+        precondition(batch.cancelAll(forAccount: "A") == ["11", "33"])
+        precondition(batch.history.map(\.id) == ["\(a.id)-0", "\(c.id)-1"].sorted())
+        precondition(batch.history.allSatisfy { $0.outcome == .cancelled && $0.terminalAt == clock },
+                     "the new terminal outcome replaces the failed attempt even after a clock rollback")
+        let reopened = SteamDownloadJobStore(persistenceURL: batchURL, now: { clock })
+        precondition(reopened.jobs == [b] && reopened.history == batch.history)
+        clock.addTimeInterval(1)
+
         // Retention is frozen at the newest 100 terminal attempts and 30 days.
         let boundedURL = base.appendingPathComponent("bounded.json")
         let bounded = SteamDownloadJobStore(persistenceURL: boundedURL, now: { clock })

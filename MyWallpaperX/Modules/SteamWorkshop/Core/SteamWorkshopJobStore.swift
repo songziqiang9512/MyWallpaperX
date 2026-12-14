@@ -324,7 +324,7 @@ final class SteamDownloadJobStore: ObservableObject {
         save(candidate)
         guard lastSaveSucceeded else { return (job, false) }
         jobs = candidate
-        history = normalizedHistory(history, now: stamp)
+        history = retainedHistory(history, now: stamp)
         return (job, true)
     }
 
@@ -334,13 +334,14 @@ final class SteamDownloadJobStore: ObservableObject {
         forAccount accountSteamId: String?,
         excluding itemIDs: Set<String> = []
     ) -> SteamDownloadJob? {
-        let candidate = jobs
-            .filter { $0.state == .queued }
-            .filter { accountSteamId == nil || $0.accountSteamId == accountSteamId }
-            .filter { !itemIDs.contains($0.workshopItemId) }
-            .min { $0.queueOrdinal < $1.queueOrdinal }
-        guard let candidate else { return nil }
-        return apply(.started, toID: candidate.id)
+        let queue = jobs
+        let selected = queue.indices.lazy.filter { index in
+            queue[index].state == .queued
+                && (accountSteamId == nil || queue[index].accountSteamId == accountSteamId)
+                && !itemIDs.contains(queue[index].workshopItemId)
+        }.min { queue[$0].queueOrdinal < queue[$1].queueOrdinal }
+        guard let selected else { return nil }
+        return apply(.started, toID: queue[selected].id)
     }
 
     /// 用户插队：把目标 queued 任务调到当前最小 ordinal 之前并持久化发布。
@@ -350,7 +351,7 @@ final class SteamDownloadJobStore: ObservableObject {
         guard let job = jobs.first(where: {
             $0.workshopItemId == workshopItemId && $0.state == .queued
                 && (accountSteamId == nil || $0.accountSteamId == accountSteamId)
-        }), let currentMin = jobs.filter({ $0.state == .queued }).map(\.queueOrdinal).min() else {
+        }), let currentMin = jobs.lazy.filter({ $0.state == .queued }).map(\.queueOrdinal).min() else {
             return nil
         }
         return apply(.promoted(ordinal: currentMin - 1), toID: job.id)
@@ -365,13 +366,15 @@ final class SteamDownloadJobStore: ObservableObject {
         }
         var candidate = jobs
         candidate[index] = next
-        let candidateHistory = next.isTerminal && next.state != jobs[index].state
-            ? upsertingHistoryEntry(for: next, into: history)
-            : history
-        save(candidate, history: candidateHistory)
+        let current = history
+        var updates: [SteamDownloadHistoryEntry] = []
+        if next.state != jobs[index].state, let entry = historyEntry(for: next) {
+            updates.append(entry)
+        }
+        save(candidate, history: current, replacing: updates)
         guard lastSaveSucceeded else { return nil }
         jobs = candidate
-        history = normalizedHistory(candidateHistory, now: next.updatedAt)
+        history = retainedHistory(current, now: next.updatedAt, replacing: updates)
         return next
     }
 
@@ -385,24 +388,21 @@ final class SteamDownloadJobStore: ObservableObject {
     @discardableResult
     func cancelAll(forAccount accountSteamId: String? = nil) -> [String] {
         let stamp = now()
-        var cancelledIDs: [String] = []
-        var cancelledJobs: [SteamDownloadJob] = []
+        var cancelled: [SteamDownloadHistoryEntry] = []
         let candidate = jobs.map { job in
             guard job.isActive, accountSteamId == nil || job.accountSteamId == accountSteamId,
-                  let next = SteamDownloadJobReducer.apply(.cancelled, to: job, now: stamp) else { return job }
-            cancelledIDs.append(job.workshopItemId)
-            cancelledJobs.append(next)
+                  let next = SteamDownloadJobReducer.apply(.cancelled, to: job, now: stamp),
+                  let entry = historyEntry(for: next) else { return job }
+            cancelled.append(entry)
             return next
         }
-        guard !cancelledIDs.isEmpty else { return [] }
-        let candidateHistory = cancelledJobs.reduce(history) { partial, job in
-            upsertingHistoryEntry(for: job, into: partial)
-        }
-        save(candidate, history: candidateHistory)
+        guard !cancelled.isEmpty else { return [] }
+        let current = history
+        save(candidate, history: current, replacing: cancelled)
         guard lastSaveSucceeded else { return [] }
         jobs = candidate
-        history = normalizedHistory(candidateHistory, now: stamp)
-        return cancelledIDs
+        history = retainedHistory(current, now: stamp, replacing: cancelled)
+        return cancelled.map(\.workshopItemId)
     }
 
     /// Removes only terminal history records. Jobs, queue intent and the download
@@ -456,7 +456,8 @@ final class SteamDownloadJobStore: ObservableObject {
 
     private func save(
         _ candidate: [SteamDownloadJob],
-        history candidateHistory: [SteamDownloadHistoryEntry]? = nil
+        history candidateHistory: [SteamDownloadHistoryEntry]? = nil,
+        replacing updates: [SteamDownloadHistoryEntry] = []
     ) {
         guard persistenceMutationAllowed else {
             lastSaveSucceeded = false
@@ -465,11 +466,11 @@ final class SteamDownloadJobStore: ObservableObject {
         // Failed jobs are durable user-visible intent. They are retried only by an
         // explicit user action and retain their staging identity for bounded cleanup.
         let persisted = candidate.filter { $0.isActive || $0.state == .failed || $0.stagingPath != nil || $0.preparedCommit != nil }
-        let retainedHistory = normalizedHistory(candidateHistory ?? history, now: now())
+        let retained = retainedHistory(candidateHistory ?? history, now: now(), replacing: updates)
         let state = PersistedState(
             version: Self.persistenceVersion,
             jobs: persisted,
-            history: retainedHistory
+            history: retained
         )
         guard let data = try? JSONEncoder().encode(state) else {
             lastSaveSucceeded = false
@@ -518,9 +519,9 @@ final class SteamDownloadJobStore: ObservableObject {
         }
         jobs = state.jobs
         let stamp = now()
-        var restoredHistory = normalizedHistory(state.history, now: stamp)
+        let restoredHistory = normalizedHistory(state.history, now: stamp)
         var recoveredFailureIDs: Set<String> = []
-        ordinal = jobs.map(\.queueOrdinal).max() ?? 0
+        ordinal = jobs.lazy.map(\.queueOrdinal).max() ?? 0
         // A partial is resumable only when path, manifest and descriptor identity
         // were durably captured as one unit. An incomplete tuple cannot resume,
         // clean or adopt the lexical staging name from only device+inode.
@@ -571,24 +572,16 @@ final class SteamDownloadJobStore: ObservableObject {
                 jobs[index].stagingLeaseIdentity = nil
             }
         }
-        for job in jobs where job.state == .failed && recoveredFailureIDs.contains(job.id) {
-            restoredHistory = upsertingHistoryEntry(for: job, into: restoredHistory)
+        let recovered: [SteamDownloadHistoryEntry] = recoveredFailureIDs.isEmpty ? [] : jobs.compactMap { job in
+            job.state == .failed && recoveredFailureIDs.contains(job.id) ? historyEntry(for: job) : nil
         }
-        history = normalizedHistory(restoredHistory, now: stamp)
+        history = retainedHistory(restoredHistory, now: stamp, replacing: recovered)
 
         if history != state.history || jobs != state.jobs {
             save(jobs, history: history)
         } else {
             lastSaveSucceeded = true
         }
-    }
-
-    private func upsertingHistoryEntry(
-        for job: SteamDownloadJob,
-        into candidate: [SteamDownloadHistoryEntry]
-    ) -> [SteamDownloadHistoryEntry] {
-        guard let entry = historyEntry(for: job) else { return candidate }
-        return candidate.filter { $0.id != entry.id } + [entry]
     }
 
     private func historyEntry(for job: SteamDownloadJob) -> SteamDownloadHistoryEntry? {
@@ -616,24 +609,39 @@ final class SteamDownloadJobStore: ObservableObject {
         )
     }
 
+    /// 内存历史已去重、限量且按时间降序。无新终态时只需裁掉过期尾部。
+    private func retainedHistory(
+        _ ordered: [SteamDownloadHistoryEntry],
+        now: Date,
+        replacing updates: [SteamDownloadHistoryEntry] = []
+    ) -> [SteamDownloadHistoryEntry] {
+        if !updates.isEmpty { return normalizedHistory(ordered, now: now, replacing: updates) }
+        let cutoff = now.addingTimeInterval(-Self.historyRetentionInterval)
+        guard let oldest = ordered.last else { return ordered }
+        if oldest.terminalAt >= cutoff { return ordered }
+        return Array(ordered.prefix { $0.terminalAt >= cutoff })
+    }
+
     private func normalizedHistory(
         _ candidate: [SteamDownloadHistoryEntry],
-        now: Date
+        now: Date,
+        replacing updates: [SteamDownloadHistoryEntry] = []
     ) -> [SteamDownloadHistoryEntry] {
         let cutoff = now.addingTimeInterval(-Self.historyRetentionInterval)
         var entryByID: [String: SteamDownloadHistoryEntry] = [:]
         for entry in candidate where entry.terminalAt >= cutoff {
-            if let existing = entryByID[entry.id], existing.terminalAt >= entry.terminalAt {
-                continue
-            }
-            entryByID[entry.id] = entry
+            let id = entry.id
+            if let existing = entryByID[id], existing.terminalAt >= entry.terminalAt { continue }
+            entryByID[id] = entry
         }
-        return Array(entryByID.values
-            .sorted { lhs, rhs in
-                if lhs.terminalAt != rhs.terminalAt { return lhs.terminalAt > rhs.terminalAt }
-                return lhs.id < rhs.id
-            }
-            .prefix(Self.historyLimit))
+        // 新提交按输入顺序覆盖同一 attempt，即使时钟回拨或新条目已过期。
+        for entry in updates {
+            entryByID[entry.id] = entry.terminalAt >= cutoff ? entry : nil
+        }
+        return entryByID.sorted { lhs, rhs in
+            if lhs.value.terminalAt != rhs.value.terminalAt { return lhs.value.terminalAt > rhs.value.terminalAt }
+            return lhs.key < rhs.key
+        }.prefix(Self.historyLimit).map(\.value)
     }
 
     private func rejectUnreadableAuthoritativeState() {
