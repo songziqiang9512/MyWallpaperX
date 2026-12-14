@@ -49,15 +49,15 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
         provenBindings: [SceneBaseMaterialColorModulationCompiler.Binding] = [],
         modelScriptInputs: [(target: SceneDynamicTarget, inputs: [String: SceneScriptPropertyInput])] = []
     ) -> [SceneUserPropertyBinding] {
-        let linksByModel = Dictionary(
+        let modelLayerIDs = Set(descriptor.layers.compactMap {
+            $0.staticModelPath == nil ? nil : $0.id
+        })
+        let linksByModel = modelLayerIDs.isEmpty ? [:] : Dictionary(
             grouping: descriptor.modelMaterialLinks,
             by: { normalized($0.modelPath) }
         )
-        let passesByMaterial = Dictionary(
-            grouping: descriptor.materialPasses,
-            by: { normalized($0.materialPath) }
-        )
-        let imagePasses = imageMaterialPasses(descriptor: descriptor)
+        let passesByMaterial = groupedPasses(in: descriptor)
+        let imagePasses = imageMaterialPasses(descriptor: descriptor, preparedPasses: passesByMaterial)
         let provenModels = Set(provenBindings.map(\.modelPath))
         let builtinBindings = descriptor.layers.flatMap { layer -> [SceneUserPropertyBinding] in
             if let modelPath = layer.staticModelPath,
@@ -107,7 +107,8 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
                             name: name, materialPath: material)))
                 }
             }
-            let hasProvenSource = layer.imagePath.map { provenModels.contains(normalized($0)) } ?? false
+            let hasProvenSource = !provenModels.isEmpty
+                && (layer.imagePath.map { provenModels.contains(normalized($0)) } ?? false)
             if !hasProvenSource, let declaration = sourceMaterialAlphaDeclaration(
                 layer: layer, instance: instance, passes: passes
             ), !declaration.isInstance,
@@ -128,9 +129,6 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
             else { return bindings }
             return bindings + [value]
         }
-        let modelLayerIDs = Set(descriptor.layers.compactMap {
-            $0.staticModelPath == nil ? nil : $0.id
-        })
         let nestedModelBindings = modelScriptInputs.flatMap { entry -> [SceneUserPropertyBinding] in
             guard case let .materialConstant(layerID, passIndex, name, materialPath) = entry.target,
                   modelLayerIDs.contains(layerID) else { return [] }
@@ -140,7 +138,7 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
             ], inputs: entry.inputs)
         }
         return builtinBindings + nestedModelBindings + provenPropertyBindings(
-            provenBindings, descriptor: descriptor,
+            provenBindings, passesByMaterial: passesByMaterial,
             materialInstancesByLayerID: materialInstancesByLayerID
         )
     }
@@ -150,9 +148,25 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
         descriptor: SceneRenderDescriptor,
         materialInstancesByLayerID: [Int: SceneDocument.SceneLayerMaterialInstance]
     ) -> [SceneUserPropertyBinding] {
-        let passesByMaterial = Dictionary(grouping: descriptor.materialPasses) {
-            normalized($0.materialPath)
-        }
+        guard !facts.isEmpty else { return [] }
+        return provenPropertyBindings(
+            facts, passesByMaterial: groupedPasses(in: descriptor),
+            materialInstancesByLayerID: materialInstancesByLayerID
+        )
+    }
+
+    // Share the original pass order and multiplicity only within one descriptor projection.
+    private typealias PassGroups = [String: [SceneRenderDescriptor.MaterialPassDescriptor]]
+
+    private static func groupedPasses(in descriptor: SceneRenderDescriptor) -> PassGroups {
+        Dictionary(grouping: descriptor.materialPasses) { normalized($0.materialPath) }
+    }
+
+    private static func provenPropertyBindings(
+        _ facts: [SceneBaseMaterialColorModulationCompiler.Binding],
+        passesByMaterial: PassGroups,
+        materialInstancesByLayerID: [Int: SceneDocument.SceneLayerMaterialInstance]
+    ) -> [SceneUserPropertyBinding] {
         return facts.flatMap { fact -> [SceneUserPropertyBinding] in
             guard materialInstancesByLayerID[fact.sourceLayerID] == nil,
                   let pass = (passesByMaterial[normalized(fact.materialPath)] ?? [])
@@ -201,13 +215,20 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
     static func imageMaterialPasses(
         descriptor: SceneRenderDescriptor
     ) -> [Int: [SceneRenderDescriptor.MaterialPassDescriptor]] {
+        imageMaterialPasses(descriptor: descriptor, preparedPasses: nil)
+    }
+
+    private static func imageMaterialPasses(
+        descriptor: SceneRenderDescriptor, preparedPasses: PassGroups?
+    ) -> [Int: [SceneRenderDescriptor.MaterialPassDescriptor]] {
+        guard !descriptor.modelMaterialLinks.isEmpty,
+              descriptor.layers.contains(where: { $0.isImageRenderable && $0.imagePath != nil })
+        else { return [:] }
         let materialByModel = descriptor.modelMaterialLinks.reduce(into: [String: String]()) {
             result, link in
             if let path = link.materialPath { result[normalized(link.modelPath)] = normalized(path) }
         }
-        let passesByMaterial = Dictionary(grouping: descriptor.materialPasses) {
-            normalized($0.materialPath)
-        }
+        let passesByMaterial = preparedPasses ?? groupedPasses(in: descriptor)
         return descriptor.layers.reduce(into: [:]) { result, layer in
             guard layer.isImageRenderable, let image = layer.imagePath,
                   let material = materialByModel[normalized(image)] else { return }
@@ -390,7 +411,8 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
     }
 
     private static func normalized(_ path: String) -> String {
-        path.replacingOccurrences(of: "\\", with: "/").localizedLowercase
+        guard path.utf8.contains(UInt8(ascii: "\\")) else { return path.localizedLowercase }
+        return path.replacingOccurrences(of: "\\", with: "/").localizedLowercase
     }
 }
 

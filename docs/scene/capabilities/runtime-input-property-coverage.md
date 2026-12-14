@@ -67,6 +67,8 @@ Utility 冷准备沿层级与 SourceRoute 取得原输入，再由 Planner/Capab
 <a id="property-target-fallback"></a>
 ### 材质属性的目标局部 fallback 合同
 
+材质属性编译在同一次调用内按材质路径分组，保留 pass 的顺序和重复项，不跨描述符复用。路径仍将反斜线转成正斜线，再按当前区域设置转为小写。静态模型逐条处理关联；图片选最后一条材质路径非 `nil` 的关联，不回退到更早的链接。静态模型与已证明的材质来源都要求恰好一个零号 pass；已接纳来源的 Alpha 不再由内置分支重复写入。
+
 effect pass 的数值常量从已有 authored pass 解析，保原 wrapper、fallback、Timeline 与来源声明。DocumentResolver 的启动 effective 投影继续服务显隐、资源、combo 等入口；有效数值由原 BindingProgram→liveState→DynamicSnapshot→uniform 消费，不再用 resolved pass 的启动属性值充当材质 authored fallback。沿 SceneDocument 原解析职责替换该投影，不增加值副本、类型推断器或每帧补偿；base-material 输入保持自身 owner。
 
 直接绑定项目 Slider 的 effect scalar 若省略 `value` 或显式声明 JSON null，绑定编译沿原默认值类型检查取得合法项目默认值用于定义目标。启动值及后续热更仍由原属性指令发布；有效用户覆盖优先，显式作者种子和 shader default 保原职责。解析只区分缺种子与非法非空种子，保持原始材质声明。冷准入消费实际活动的非数组 `float` 字段，保持不兼容目标的局部拒绝。缺键、错型、缺项目默认、冲突及 Script/Timeline 声明未获得此资格；保持同键真实重建需求。验收用同包两个初值、现有窗口往返热更、显式值、坏键及独立正常作者，证真实 uniform 和合成。

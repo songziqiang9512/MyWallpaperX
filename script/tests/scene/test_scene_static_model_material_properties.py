@@ -85,8 +85,8 @@ struct SceneRenderDescriptor {
         let id: Int
         let puppetMeshPath: String? = nil
         let staticModelPath: String?
-        let isImageRenderable = false
-        let imagePath: String? = nil
+        var isImageRenderable = false
+        var imagePath: String? = nil
         var staticBaseTexturePath: String? = nil
     }
 
@@ -259,6 +259,35 @@ enum Harness {
                 layerID: layerID, passIndex: 0, name: "color", materialPath: "materials/model.json"
             )))
         }
+        // Images use the last non-nil link, unlike the multipart model above.
+        let image = SceneRenderDescriptor.Layer(
+            id: 9, staticModelPath: nil, isImageRenderable: true, imagePath: "MODELS\\A.MDL"
+        )
+        let imagePass = SceneRenderDescriptor.MaterialPassDescriptor(
+            materialPath: "materials/other.json", passIndex: 0, shaderPath: "genericimage2",
+            constantShaderValues: ["Alpha": wrapper("fade", [0.5])]
+        )
+        let imageOnly = SceneRenderDescriptor(
+            layers: [image], modelMaterialLinks: multipart.modelMaterialLinks + [
+                .init(modelPath: "models/a.mdl", materialPath: nil)
+            ], materialPasses: [pass0, imagePass]
+        )
+        let imageBindings = SceneMaterialPropertyBindingCompiler.compile(
+            descriptor: imageOnly, materialInstancesByLayerID: [:]
+        )
+        precondition(imageBindings.map(\.reference.key) == ["fade"])
+        let fact = SceneBaseMaterialColorModulationCompiler.Binding(
+            modelPath: "models/a.mdl", sourceLayerID: 9, materialPath: "MATERIALS\\OTHER.JSON",
+            colorKey: "color", scriptSource: nil, scriptProperties: [:], authoredColor: [1, 1, 1],
+            alphaKey: "Alpha", alphaUserPropertyKey: "fade"
+        )
+        // The admitted source replaces, rather than duplicates, the builtin writer.
+        precondition(SceneMaterialPropertyBindingCompiler.provenPropertyBindings(
+            [fact], descriptor: imageOnly, materialInstancesByLayerID: [:]
+        ) == imageBindings)
+        precondition(SceneMaterialPropertyBindingCompiler.compile(
+            descriptor: imageOnly, materialInstancesByLayerID: [:], provenBindings: [fact]
+        ) == imageBindings)
         nestedMaterialInputs()
     }
 
