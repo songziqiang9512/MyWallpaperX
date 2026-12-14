@@ -242,6 +242,34 @@ import SQLite3
         }
         let organizationReopened = try await UserCollectionsStore(url: organizationURL, allowCreate: false).snapshot()
         checks["organization-member-validation-and-order-survive-reopening"] = organizationReopened == organizationAfter
+        var editedLists = organizationLists
+        editedLists[0].descriptionText = "Updated"
+        let restoredFavorites = [WallpaperFavorite(reference: b, favoritedAt: date), WallpaperFavorite(reference: a, migrationOrder: 17)]
+        let undo = UserCollectionsCommand.restoreOrganization(expected: organizationAfter.organizationState,
+            replacement: .init(playlists: editedLists, members: organizationMembers, favorites: restoredFavorites, aliases: organizationAfter.aliases))
+        let reader = UserCollectionsStore(url: organizationURL, allowCreate: false)
+        for (table, condition) in [
+            ("playlists", "NEW.sidebar_rank=1"),
+            ("members", "NEW.playlist_id='\(organizationLists[1].id.uuidString)' AND NEW.position=0"),
+            ("favorites", "NEW.migration_order=17")
+        ] {
+            try sql(organizationURL, "CREATE TRIGGER block_undo BEFORE INSERT ON \(table) WHEN \(condition) BEGIN SELECT RAISE(ABORT,'blocked \(table)'); END")
+            let key = "second-\(table)-write-failure-preserves-entire-organization"
+            do {
+                _ = try await organizationStore.apply(undo, expectedEpoch: organizationAfter.resetEpoch)
+                checks[key] = false
+            } catch UserCollectionsError.database(let message) {
+                let durable = try await reader.snapshot()
+                checks[key] = message.contains("blocked \(table)") && durable == organizationAfter
+            }
+            try sql(organizationURL, "DROP TRIGGER block_undo")
+        }
+        let retried = try await organizationStore.apply(undo, expectedEpoch: organizationAfter.resetEpoch)
+        let durable = try await reader.snapshot()
+        checks["organization-retry-rebinds-optional-columns-and-commits-once"] = durable == retried
+            && retried.revision == organizationAfter.revision + 1 && retried.playlists == editedLists
+            && retried.members == organizationAfter.members && retried.favorites == restoredFavorites
+            && retried.aliases == organizationAfter.aliases && retried.locators == organizationAfter.locators
         print(String(decoding: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), as: UTF8.self))
     }
 

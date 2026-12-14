@@ -428,10 +428,7 @@ actor UserCollectionsStore {
     private func replaceOrganization(_ state: LibraryCollectionsOrganizationState) throws {
         let ids = Set(state.playlists.map(\.id))
         guard ids.count == state.playlists.count else { throw UserCollectionsError.organizationConflict }
-        for playlist in state.playlists {
-            try validateName(playlist.name); try requireFinite(playlist.createdAt); try requireFinite(playlist.modifiedAt)
-            try requireCoverAsset(playlist.customCoverAssetID)
-        }
+        for playlist in state.playlists { try validatePlaylistForInsert(playlist) }
         var memberPositions: [UUID: [WallpaperReference: Int]] = [:]
         for member in state.members {
             guard ids.contains(member.playlistID), member.position >= 0,
@@ -453,27 +450,42 @@ actor UserCollectionsStore {
             if let date = favorite.favoritedAt { try requireFinite(date) }
         }
         try execute("DELETE FROM members"); try execute("DELETE FROM playlists"); try execute("DELETE FROM favorites")
-        for playlist in state.playlists { try insertPlaylist(playlist) }
-        for member in state.members {
-            try execute("INSERT INTO members VALUES(?,?,?,?)", [.text(member.playlistID.uuidString), .text(member.reference.storageKey),
-                .integer(Int64(member.position)), .real(member.addedAt.timeIntervalSince1970)])
+        try withBatchWrite(Self.insertPlaylistSQL) { insert in
+            for playlist in state.playlists {
+                try validatePlaylistForInsert(playlist)
+                try insert(playlistValues(playlist))
+            }
         }
-        for favorite in state.favorites { try mergeFavorite(favorite) }
+        try withBatchWrite("INSERT INTO members VALUES(?,?,?,?)") { insert in
+            for member in state.members {
+                try insert([.text(member.playlistID.uuidString), .text(member.reference.storageKey),
+                    .integer(Int64(member.position)), .real(member.addedAt.timeIntervalSince1970)])
+            }
+        }
+        try withBatchWrite(Self.mergeFavoriteSQL) { merge in
+            for favorite in state.favorites { try merge(favoriteValues(favorite)) }
+        }
     }
 
     private func touchPlaylist(_ id: UUID, at date: Date) throws {
         try execute("UPDATE playlists SET modified_at=? WHERE id=?", [.real(date.timeIntervalSince1970), .text(id.uuidString)])
     }
 
+    // Unknown legacy timestamps remain unknown. Among known values keep
+    // the earliest true favorite, never manufacture a migration date.
+    private static let mergeFavoriteSQL = """
+        INSERT INTO favorites VALUES(?,?,?) ON CONFLICT(ref_key) DO UPDATE SET
+        favorited_at=CASE WHEN favorited_at IS NULL THEN excluded.favorited_at WHEN excluded.favorited_at IS NULL THEN favorited_at ELSE MIN(favorited_at,excluded.favorited_at) END,
+        migration_order=CASE WHEN migration_order IS NULL THEN excluded.migration_order WHEN excluded.migration_order IS NULL THEN migration_order ELSE MIN(migration_order,excluded.migration_order) END
+        """
     private func mergeFavorite(_ favorite: WallpaperFavorite) throws {
+        try execute(Self.mergeFavoriteSQL, favoriteValues(favorite))
+    }
+
+    private func favoriteValues(_ favorite: WallpaperFavorite) throws -> [Value] {
         let key = try canonical(favorite.reference).storageKey
-        // Unknown legacy timestamps remain unknown. Among known values keep
-        // the earliest true favorite, never manufacture a migration date.
-        try execute("""
-            INSERT INTO favorites VALUES(?,?,?) ON CONFLICT(ref_key) DO UPDATE SET
-            favorited_at=CASE WHEN favorited_at IS NULL THEN excluded.favorited_at WHEN excluded.favorited_at IS NULL THEN favorited_at ELSE MIN(favorited_at,excluded.favorited_at) END,
-            migration_order=CASE WHEN migration_order IS NULL THEN excluded.migration_order WHEN excluded.migration_order IS NULL THEN migration_order ELSE MIN(migration_order,excluded.migration_order) END
-            """, [.text(key), favorite.favoritedAt.map { .real($0.timeIntervalSince1970) } ?? .null, favorite.migrationOrder.map { .integer(Int64($0)) } ?? .null])
+        return [.text(key), favorite.favoritedAt.map { .real($0.timeIntervalSince1970) } ?? .null,
+                favorite.migrationOrder.map { .integer(Int64($0)) } ?? .null]
     }
 
     private func mergeRecent(_ recent: WallpaperRecentUse) throws {
@@ -525,11 +537,16 @@ actor UserCollectionsStore {
          playlist.customCoverAssetID.map { .text($0.uuidString) } ?? .null]
     }
 
+    private static let insertPlaylistSQL = "INSERT INTO playlists VALUES(?,?,?,?,?,?,?)"
     private func insertPlaylist(_ playlist: WallpaperPlaylist) throws {
+        try validatePlaylistForInsert(playlist)
+        try execute(Self.insertPlaylistSQL, playlistValues(playlist))
+    }
+
+    private func validatePlaylistForInsert(_ playlist: WallpaperPlaylist) throws {
         try validateName(playlist.name)
         try requireFinite(playlist.createdAt); try requireFinite(playlist.modifiedAt)
         try requireCoverAsset(playlist.customCoverAssetID)
-        try execute("INSERT INTO playlists VALUES(?,?,?,?,?,?,?)", playlistValues(playlist))
     }
 
     private func readPlaylist(_ id: UUID) throws -> WallpaperPlaylist {
