@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ca9c5121bff686dad786c664635e8f35cfbae9e93baf3b0c7f714d1b97b435c6",
+        "sourceSHA256": "76b01ecb6ae207c37938fb4bb9185cd279ce38e65e9cf8aa69e47023d0ee6eb6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对混合导入的目录与显式文件排序、回执计数及失败展示顺序。",
-        "limitations": "仅核对导入投影合同和验证入口，隔离回执检查不替代 macOS 导入窗口与完整来源写入验收。"
+        "scope": "核对在线页切换、作者页返回、网格就绪与本地动效边界。",
+        "limitations": "时序合同与路径核对不替代 macOS 实机动画、滚动锚点与网络验收。"
       }
     },
     {

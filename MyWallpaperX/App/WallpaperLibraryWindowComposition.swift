@@ -556,7 +556,7 @@ import Combine
                 onlineImages.window = split.view.window
                 onlineImages.onClipWidthChange = { [weak self] in self?.onGridLayoutChanged?() }
                 browser.preferredColumns = state.query.preferredColumns
-                detail.present(browser)
+                detail.present(browser, online: true)
                 onlineImages.setVisible(isVisible, page: state.page)
                 browser.refreshOrganization()
                 bindTint(browser.listThumbnailTintSource)
@@ -566,7 +566,7 @@ import Combine
             else { steamBrowserContent.preferredColumns = state.query.preferredColumns }
             updatePageChrome(state)
             let browser = state.page == .pixabay ? pixabayBrowser : steamBrowser
-            detail.present(browser)
+            detail.present(browser, online: true)
             if state.page == .pixabay { pixabayBrowserContent.refreshOrganization() }
             else { steamBrowserContent.refreshLibraryActions() }
             bindTint(ListThumbnailTintSource.mounted(in: browser.view))

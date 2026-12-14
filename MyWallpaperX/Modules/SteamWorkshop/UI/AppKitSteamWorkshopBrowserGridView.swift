@@ -1,8 +1,3 @@
-//
-//  AppKitSteamWorkshopBrowserGridView.swift
-//  MyWallpaperX
-//
-
 import AppKit
 import Combine
 private final class SteamWorkshopBrowserFlowLayout: NSCollectionViewFlowLayout {
@@ -389,8 +384,13 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     private func applyItems(_ items: [SteamWorkshopBrowserItem]) {
         let current = service.displayedBrowserItems
         guard items.count == current.count, items.indices.allSatisfy({ items[$0].id == current[$0].id }) else { return }
-        pendingItems = items
+        // Already on the main queue after publication. A restored browse route
+        // can hand the live rows straight to the normal layout/snapshot gates.
+        let ready = (cardTransitionTicket != nil || service.pendingBrowserScrollRestoreOffset != nil)
+            && !current.isEmpty && service.browserState == .loaded
+        pendingItems = ready ? current : items
         guard !isItemsApplyScheduled else { return }
+        if ready { applyPendingItemsIfReady(); return }
         isItemsApplyScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -490,7 +490,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
 
     func beginRouteTransition(overlayHost: NSView, animated: Bool = true) {
         cardTransitionTicket = cardTransitions.begin(.routeChange, collection: collectionView,
-            overlayHost: overlayHost, policy: .init(animated: animated))
+            overlayHost: overlayHost, policy: .online(animated: animated))
         if let ticket = cardTransitionTicket {
             cardTransitions.prepareVisible(in: collectionView, for: ticket)
         }

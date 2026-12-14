@@ -255,6 +255,28 @@ final class GridCell: NSCollectionViewItem {
                 && abs(browser.scrollView.contentView.bounds.minY - 650) < 1
         } && consumedInCurrentFeed
         browser.service.onConsume = nil
+        // A warm author return should start applying before another main-queue
+        // turn, but must never use an obsolete same-ID payload or scroll receipt.
+        browser.cardTransitionTicket = browser.cardTransitions.begin(.routeChange, collection: nil,
+            overlayHost: root, policy: .online(animated: false))
+        var old = all
+        old[0].title = "Superseded"
+        update(old); update(all)
+        var firstTurn: Bool?
+        DispatchQueue.main.async {
+            firstTurn = browser.itemsByID["01"] == all.first && browser.cardTransitionTicket == nil
+        }
+        checks["readyAuthorReturnCommitsLiveMetadataOnFirstDelivery"] = pump { firstTurn != nil && idle() }
+            && firstTurn == true
+        var restored = all
+        restored[0].title = "Restored discovery"
+        let restoredFirst = restored.first
+        update(restored)
+        browser.service.pendingBrowserScrollRestoreOffset = 650
+        var restoredFirstTurn: Bool?
+        DispatchQueue.main.async { restoredFirstTurn = browser.itemsByID["01"] == restoredFirst }
+        checks["readyDiscoveryReturnRefreshesRowsOnFirstDelivery"] = pump { restoredFirstTurn != nil && idle() }
+            && restoredFirstTurn == true && browser.service.pendingBrowserScrollRestoreOffset == nil
         browser.service.hasMoreBrowserItems = true
         browser.service.browserLoadMoreFailureMessage = nil
         update(all)

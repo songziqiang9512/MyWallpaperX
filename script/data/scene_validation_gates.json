@@ -6005,6 +6005,7 @@
       "id": "main-library-window-composition",
       "patterns": [
         "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
+        "MyWallpaperX/App/WallpaperLibraryRenderSignature.swift",
         "MyWallpaperX/App/WallpaperPlaylistPickerController.swift",
         "MyWallpaperX/App/MainWindowController.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",

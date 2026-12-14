@@ -83,6 +83,30 @@
             pendingRuntimeTicket: pendingRuntimeTicket, canEdit: canEdit, recoveryNotice: notice,
             operationError: error ?? state.lastError, operationErrorEvent: state.lastErrorEvent, visible: visible)
     }
+    do {
+        let online = ProjectionComposition()
+        var browse = WallpaperLibraryPresentationState()
+        browse.page = .workshop
+        var previous = signature(browse)
+        online.prepare(browse, catalog: catalog, relationships: relationships, signature: previous, previous: nil)
+        let onlineWork = WallpaperLibraryQuery.resolverInitializationCount
+        for page in [WallpaperLibraryPage.pixabay, .wallhaven, .pixiv, .workshop] {
+            browse.page = page
+            browse.query.search = page.persistenceKey
+            let next = signature(browse)
+            online.prepare(browse, catalog: catalog, relationships: relationships, signature: next, previous: previous)
+            checks["online-host-changes-without-rebuilding-downloads-\(page.persistenceKey)"] =
+                next != previous && online.downloadedContent[download]?.reference == download && online.workspace.captures == 0
+                && online.downloadedContentWrites == 1 && WallpaperLibraryQuery.resolverInitializationCount == onlineWork
+            previous = next
+        }
+        browse.page = .pixiv
+        let invalid = [signature(browse, catalogRevision: 4), signature(browse, projectionRevision: 4),
+                       signature(browse, relationshipsRevision: 8), signature(browse, resetEpoch: UUID())]
+        browse.queryResult = state.queryResult
+        checks["online-reuse-requires-all-source-revisions-empty-local-rows-and-online-hosts"] =
+            !(invalid + [signature(browse), signature(.init())]).contains { $0.hasSameSourceInputs(as: previous) }
+    }
     let errorSuite = "mwx.composition-error-events." + UUID().uuidString
     let errorDefaults = UserDefaults(suiteName: errorSuite)!
     defer { errorDefaults.removePersistentDomain(forName: errorSuite) }

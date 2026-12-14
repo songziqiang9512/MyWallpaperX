@@ -83,6 +83,7 @@ import Combine
 
     override func loadView() {
         let root = OnlineImageBrowserRootView(tint: listThumbnailTintSource)
+        root.onWillDraw = { [weak self] in self?.revealAuthorGridIfReady() }
         view = root
             addChild(grid); grid.view.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(grid.view)
@@ -131,7 +132,10 @@ import Combine
             autoLoadedCursor = nil
             if session.state.next == nil, session.state.error != nil { session.refresh() }
         }
-        grid.onViewport = { [weak self] visible, prefetch, request in self?.viewport(visible, prefetch, request: request) }
+        grid.onViewport = { [weak self] visible, prefetch, request in
+            if self?.shown == true { self?.revealAuthorGridIfReady() }
+            self?.viewport(visible, prefetch, request: request)
+        }
         grid.menuProvider = { [weak self] values in
             guard let self, acceptsInput else { return nil }
             return makeMenu?(values.first)
@@ -255,10 +259,18 @@ import Combine
                 cardTransitions.cancel(ticket)
                 authorTransitionTicket = nil
             } else if !items.isEmpty {
-                // The grid's actual content commit is the readiness point, not
-                // a change in the reference list: returning to an author with
-                // the same first screen must reveal the loaded cards at once.
-                waitForAuthorGridCommit(ticket, expected: items.map(\.reference))
+                revealAuthorGridIfReady()
+                if authorTransitionTicket == ticket, revealDeadlineTicket != ticket {
+                    revealDeadlineTicket = ticket
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                        guard let self, self.authorTransitionTicket == ticket else { return }
+                        self.revealAuthorGridIfReady()
+                        if self.authorTransitionTicket == ticket {
+                            self.cardTransitions.cancel(ticket)
+                            self.authorTransitionTicket = nil
+                        }
+                    }
+                }
             } else if state.hasLoaded, !state.isLoading {
                 cardTransitions.cancel(ticket)
                 authorTransitionTicket = nil
@@ -272,27 +284,23 @@ import Combine
         updateTint()
     }
 
-    private func waitForAuthorGridCommit(_ ticket: GridCardTransitionController.Ticket,
-                                         expected: [WallpaperReference], attempt: Int = 0) {
-        guard authorTransitionTicket == ticket else { return }
-        if grid.items.map(\.reference) == expected, !grid.collection.visibleItems().isEmpty {
-            cardTransitions.commit(ticket, collection: grid.collection)
-            authorTransitionTicket = nil
-            return
-        }
-        guard attempt < 30 else {
-            cardTransitions.cancel(ticket)
-            authorTransitionTicket = nil
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.waitForAuthorGridCommit(ticket, expected: expected, attempt: attempt + 1)
-        }
+    private var revealDeadlineTicket: GridCardTransitionController.Ticket?
+
+    // Ready rows reveal during render; a queued native batch gets another
+    // chance before drawing and on the existing viewport delivery, not a poll.
+    private func revealAuthorGridIfReady() {
+        guard let ticket = authorTransitionTicket, !projectedItems.isEmpty,
+              session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
+              projectedArtworks == session.state.items,
+              grid.items.elementsEqual(projectedItems, by: { $0.reference == $1.reference }),
+              !grid.collection.visibleItems().isEmpty else { return }
+        cardTransitions.commit(ticket, collection: grid.collection)
+        authorTransitionTicket = nil
     }
 
     private func beginAuthorTransition() {
         let ticket = cardTransitions.begin(.routeChange, collection: grid.collection,
-            overlayHost: view, policy: .init(animated: animatesAuthorTransitions))
+            overlayHost: view, policy: .online(animated: animatesAuthorTransitions))
         cardTransitions.prepareVisible(in: grid.collection, for: ticket)
         authorTransitionTicket = ticket
         DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in
@@ -430,6 +438,11 @@ import Combine
 
 private final class OnlineImageBrowserRootView: NSView, ListThumbnailTintProviding {
     let listThumbnailTintSource: ListThumbnailTintSource
+    var onWillDraw: (() -> Void)?
+    override func viewWillDraw() {
+        super.viewWillDraw()
+        onWillDraw?()
+    }
     init(tint: ListThumbnailTintSource) { listThumbnailTintSource = tint; super.init(frame: .zero) }
     required init?(coder: NSCoder) { nil }
 }

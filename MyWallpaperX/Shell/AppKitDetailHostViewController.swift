@@ -25,7 +25,9 @@ final class AppKitDetailHostViewController: NSViewController {
         view = root
     }
 
-    func present(_ controller: NSViewController) {
+    private var hostsOnlinePage = false
+
+    func present(_ controller: NSViewController, online: Bool = false) {
         loadViewIfNeeded()
         guard hostedController !== controller else { return }
         contentRevealTimer?.invalidate()
@@ -41,8 +43,10 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         let outgoing = hostedController
         (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
-        let outgoingCollection = outgoing.flatMap { collectionViews(in: $0.view).first }
+        let outgoingCollection = outgoing.flatMap { firstCollection(in: $0.view) }
         let animated = shouldAnimateIncoming
+        let crossesOnlinePage = online || hostsOnlinePage
+        hostsOnlinePage = online
         hostedController = controller
         addChild(controller)
         let child = controller.view
@@ -62,7 +66,7 @@ final class AppKitDetailHostViewController: NSViewController {
             ?? cardTransitions
         transitionTicket = currentTransitionController.begin(outgoingCollection == nil ? .firstLoad : .routeChange,
             collection: outgoingCollection, overlayHost: view,
-            policy: .init(animated: animated))
+            policy: crossesOnlinePage ? .online(animated: animated) : .init(animated: animated))
         if let outgoingCollection {
             currentTransitionController.prepareVisible(in: outgoingCollection, for: transitionTicket!)
         }
@@ -76,7 +80,7 @@ final class AppKitDetailHostViewController: NSViewController {
             }
         }
         view.layoutSubtreeIfNeeded()
-        if let incomingCollection = collectionViews(in: child).first {
+        if let incomingCollection = firstCollection(in: child) {
             commitIncomingCardsIfReady(collection: incomingCollection, displayedItems: pendingDisplayedItems)
         }
         if animated {
@@ -84,10 +88,12 @@ final class AppKitDetailHostViewController: NSViewController {
         } else { finishTransition(in: child) }
     }
 
-    private func collectionViews(in root: NSView) -> [NSCollectionView] {
-        var result = root.subviews.flatMap(collectionViews)
-        if let collection = root as? NSCollectionView { result.insert(collection, at: 0) }
-        return result
+    private func firstCollection(in root: NSView) -> NSCollectionView? {
+        if let collection = root as? NSCollectionView { return collection }
+        for child in root.subviews {
+            if let collection = firstCollection(in: child) { return collection }
+        }
+        return nil
     }
 
 
@@ -156,7 +162,7 @@ final class AppKitDetailHostViewController: NSViewController {
             return
         }
         guard let root = hostedController?.view, root.window != nil else { return }
-        let collection = collection ?? pendingCollection ?? collectionViews(in: root).first
+        let collection = collection ?? pendingCollection ?? firstCollection(in: root)
         guard let collection, collection === root || collection.isDescendant(of: root) else { return }
         let displayed = pendingCollection === collection ? displayedItems : []
         guard !collection.visibleItems().isEmpty || !displayed.isEmpty else { return }
@@ -169,7 +175,7 @@ final class AppKitDetailHostViewController: NSViewController {
     private func commitIncomingCardsIfReadyFromHostDisplay() {
         guard transitionTicket != nil else { return }
         guard let root = hostedController?.view, root.window != nil else { return }
-        let collection = pendingCollection ?? collectionViews(in: root).first
+        let collection = pendingCollection ?? firstCollection(in: root)
         guard let collection, collection === root || collection.isDescendant(of: root) else { return }
         let displayed = pendingCollection === collection ? pendingDisplayedItems : []
         commitIncomingCardsIfReady(collection: collection, displayedItems: displayed)
@@ -199,7 +205,7 @@ final class AppKitDetailHostViewController: NSViewController {
         if !shouldAnimateIncoming {
             currentTransitionController.cancel(ticket)
         } else {
-            let collection = pendingCollection ?? collectionViews(in: root).first
+            let collection = pendingCollection ?? firstCollection(in: root)
             if let collection, collection === root || collection.isDescendant(of: root) {
                 let displayed = pendingCollection === collection ? pendingDisplayedItems : []
                 currentTransitionController.commit(ticket, collection: collection,

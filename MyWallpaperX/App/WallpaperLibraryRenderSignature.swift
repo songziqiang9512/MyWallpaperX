@@ -28,13 +28,16 @@ struct WallpaperLibraryRenderSignature: Equatable {
     }
 
     func hasSameSourceInputs(as other: Self) -> Bool {
+        guard catalogRevision == other.catalogRevision, projectionRevision == other.projectionRevision,
+              relationshipsRevision == other.relationshipsRevision, resetEpoch == other.resetEpoch else { return false }
+        // Remote grids own their own rows. Only the downloaded-card projection
+        // is shared; the full render signature still switches hosts and actions.
+        if page.isRemoteBrowse, other.page.isRemoteBrowse, items.isEmpty, other.items.isEmpty { return true }
         var query = self.query, otherQuery = other.query
         query.preferredColumns = 5; otherQuery.preferredColumns = 5
         query.scrollAnchor = nil; otherQuery.scrollAnchor = nil
         query.scrollOffset = nil; otherQuery.scrollOffset = nil
         query.scrollAtTop = nil; otherQuery.scrollAtTop = nil
-        return page == other.page && catalogRevision == other.catalogRevision && projectionRevision == other.projectionRevision
-            && relationshipsRevision == other.relationshipsRevision && resetEpoch == other.resetEpoch
-            && query == otherQuery && items == other.items
+        return page == other.page && query == otherQuery && items == other.items
     }
 }

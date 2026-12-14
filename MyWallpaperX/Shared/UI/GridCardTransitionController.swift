@@ -17,6 +17,11 @@ final class GridCardTransitionController {
         var scale: CGFloat = 0.92
         var durationOut: CFTimeInterval = 0.16
         var durationIn: CFTimeInterval = 0.2
+        var timing: CAMediaTimingFunctionName = .easeInEaseOut
+
+        static func online(animated: Bool) -> Self {
+            .init(animated: animated, durationOut: 0.12, durationIn: 0.16, timing: .easeOut)
+        }
 
         var resolved: Policy {
             var value = self
@@ -180,7 +185,7 @@ final class GridCardTransitionController {
         animation.fromValue = from
         animation.toValue = to
         animation.duration = duration
-        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        animation.timingFunction = CAMediaTimingFunction(name: policy.timing)
         layer.add(animation, forKey: key)
     }
 
