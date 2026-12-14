@@ -38,9 +38,9 @@ prlctl list --info "$ORACLE_VM"
 
 已经 running 时不要再 start 来“显示窗口”；running 不等于 guest 已解锁、桌面可交互或控制台已置前。stopped 与 paused/suspended 分别按本机帮助选择 start / resume，属于实际运行步骤；失败不升级成 reset / stop --kill / --drop-state。
 
-本轮帮助提供 `--use-advanced-terminal` 时，优先沿已验证的高级通道与完整程序路径做短探针；后续命令复用同一通道。已有默认短探针返回 `PrlJob_GetResult: Invalid argument`、高级通道/完整路径组合成功的实际记录；这不唯一定位内部故障，不据此猜通用命令长度或重装 Tools。保留原失败，仍先核本轮 Tools、会话和帮助；组合也失败时停在执行层，不重叠业务调用。
+若默认短命令返回 `PrlJob_GetResult: Invalid argument`，先核对 Tools、用户会话和本机帮助。帮助列出 `--use-advanced-terminal` 时，可在授权范围内用完整程序路径和该通道做一次短探针。分别保留原始返回，成功后复用可用通道。仍失败就先排查命令传输，不叠加业务调用。
 
-短通道探针（程序路径以本轮 guest 为准）：
+以下例子仅适用于已确认支持高级通道的环境，程序路径以本轮 guest 为准。
 
 ```sh
 prlctl exec "$ORACLE_VM" --current-user --use-advanced-terminal 'C:\Windows\System32\whoami.exe'
@@ -58,7 +58,7 @@ prlctl exec "$ORACLE_VM" --current-user --use-advanced-terminal powershell.exe -
 - Windows PowerShell 5.1 含非 ASCII 的脚本使用 UTF-8 BOM；JSON 使用显式 UTF-8 读取，例如 `Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8`。隐藏文件检查用 `-Force`，文件操作用 `-LiteralPath`。PowerShell 7 的编码缺省不同，先认清实际版本。[M1]
 - `-EncodedCommand` 的载荷是 UTF-16LE 后 Base64；它处理嵌套引号，不缩短命令，也不绕过运输/Windows 各层限制。仅在短载荷且该路径已验证时使用，不能由一次 `Invalid argument` 推断一个通用长度上限。[M2]
 
-**`.ps1 + -File` 不是本机默认保证可用的长命令解法。** 已有 UNC 脚本以 `SecurityError / UnauthorizedAccess` 被执行策略拒绝的收据，而同批直接官方 CLI 返回成功。只有确实需要脚本时，先在同用户、同 PowerShell 上查询 `Get-ExecutionPolicy` 及 `Get-ExecutionPolicy -List`；此查询也只在本轮获准操作 VM 时执行。[M3]
+直接调用官方 CLI 成功不代表可以运行 UNC 路径下的 PowerShell 脚本。需要脚本且本轮已获准操作 VM 时，在同一用户与 PowerShell 环境核对 `Get-ExecutionPolicy` 与 `Get-ExecutionPolicy -List`。[M3]
 
 - `Restricted` 允许单独命令而拒绝脚本；不能由短 `-Command` 成功推成 `.ps1` 可执行。`RemoteSigned` 下 UNC/来源区域也可能影响脚本。复制到C盘、补BOM只处理位置/编码，不能解除 Restricted。
 - 只有同一上下文已确认允许该脚本时，才把复杂逻辑放 `.ps1`、参数放 JSON，再用短 `-File`；`-File` 后全部是脚本路径及参数。[M2] 不把被拒脚本读成字符串交 `Invoke-Expression` / EncodedCommand 原样执行。
@@ -121,5 +121,3 @@ Mac 夹具能编译或成景，不证明同一自有 shader 已通过官方 HLSL
 - [M3：PowerShell 执行策略](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1)：Restricted、UNC与策略优先级。
 - [M1：PowerShell 编码](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding?view=powershell-5.1)、[M2：powershell.exe 参数](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1)。
 - [W1：Wallpaper Engine 官方 CLI](https://help.wallpaperengine.io/en/functionality/cli.html)：公开命令、窗口 location 与属性格式；后续使用仍核固定客户端行为。
-
-本机脚本拒绝与直接CLI成功的原始收据（未入库、可能按证据政策迁移）分别为 `.artifacts/vector-return-qualification-20261030/official-stage-result.json` 与 `official-direct-cli-result.json`。它们证明一次真实拒绝/不同调用路径结果，不证明当前会话策略值；不得把它们改写为所有 `.ps1` 永远不可执行。

@@ -1,4 +1,4 @@
 interface:
   display_name: "MyWallpaperX Maintainer"
-  short_description: "MyWallpaperX 视频、Web、Scene 与仓库治理"
-  default_prompt: "使用 $mywallpaperx-maintainer，先按当前授权选择讨论、只读、诊断或实现模式，再依据现役仓库事实维护 MyWallpaperX。"
+  short_description: "排查 MyWallpaperX 壁纸问题，维护架构、测试与交付流程"
+  default_prompt: "使用 $mywallpaperx-maintainer，从用户操作追到实际结果，按本次要求审查或改进 MyWallpaperX，并说明验证范围。"

@@ -1,137 +1,86 @@
-# 验证、macOS 调试与 Git 交接方法
+# 验证、调试与交接
 
-本参考吸收通用 macOS Skill 对本项目有用的 shell-first build/debug、AppKit/window、测试分诊、日志、签名、打包和公证方法。只在任务实际涉及这些表面时加载；加载后仍不使用 `build-macos-apps`。
+按任务选一节。[选择测试](#选择测试) · [失败分诊](#失败分诊) · [首次隔离运行](#首次隔离运行) · [AppKit 与窗口](#appkit-与窗口) · [运行隔离](#运行隔离) · [日志与签名](#日志与签名) · [提交范围与文档](#提交范围与文档) · [Git 交接](#git-交接)
 
-## 目录
+## 选择测试
 
-1. [先定义证据问题](#先定义证据问题)
-2. [发现当前工具入口](#发现当前工具入口)
-3. [首次隔离运行](#首次隔离运行)
-4. [失败分诊](#失败分诊)
-5. [AppKit 与窗口](#appkit-与窗口)
-6. [日志与 typed diagnostics](#日志与-typed-diagnostics)
-7. [签名、nested code 与发布](#签名nested-code-与发布)
-8. [Runtime 隔离与声明等级](#runtime-隔离与声明等级)
-9. [最终 gate 与证据闭环](#最终-gate-与证据闭环)
-10. [Tracked 与 untracked 交接](#tracked-与-untracked-交接)
+只读审查沿源码和既有证据走，写明什么实验能推翻判断。允许实际验证时，从[仓库工作流](../../../../docs/development/repository-workflow.md#并行与验证)选阶段。`verify_scene_change.py` 也覆盖 App、Video、Web 和仓库治理。下面是可独立使用的例子，从仓库根执行，换成涉及的真实路径或模块。
 
-## 先定义证据问题
+```sh
+# 预览某路径的影响，即使文件还没改
+python3.12 -B script/verify_scene_change.py --phase inner --path MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift
+# 文件在本地已有改动时才用。多文件重复传 --owned-path，改名含旧、新路径
+python3.12 -B script/verify_scene_change.py --phase inner --base HEAD --owned-path MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift
+# 仅在需要重现这个行为时运行对应模块
+python3.12 -B -m unittest script.tests.ui.test_wallpaper_library_query
+```
 
-每个命令只为回答一个可证伪问题：新代码是否被目标/harness 加载；target membership/链接是否成立；运行的是哪个 App/helper；request/session/surface 是否仍是当前意图；结果到了 accepted、prepared、published、composited 还是 visible；局部失败是否保留 previous current；签名/entitlement/Gatekeeper 是否是实际阻塞。
+前两条默认只预览。`--base HEAD` 比较当前工作区和 HEAD，已经拉取并提交的变更不会入选。查一批已提交改动时以更新前的提交作为 `--base`，确保检出版本对应目标终点。若提示没有变更文件，先核基线和路径。核对选中和排除的路径、未映射源码、实际模块与断言，确认计划适用再加 `--run`。路径筛选不会隔离其他会话的源码或构建输入。命中测试组、编译了目标、执行了目标行为需要分别确认。
 
-先跑能区分当前候选解释的最小门。只有风险或新结果要求时扩大到 build、runtime、matrix、签名或发布；无信息地重复 full suite 不增加证据。
-
-## 发现当前工具入口
-
-从当前仓库发现 Xcode project/workspace、scheme、`script/` 入口、测试和 machine manifest。实现与验证从 `docs/development/repository-workflow.md` 进入，Scene 方法再查 `docs/scene/development/development-workflow.md`；运行 `script/verify_scene_change.py` 前读取当前 `--help` 和预览，确认实际模块、门与未映射项。`AGENTS.md` 管安全与权限，专题 current-state/README 管事实路由；不要把本参考中的命令示例当永久 interface，也不要创建第二 run script 或 ad hoc 环境配置。
-
-典型选择方法：
-
-- 纯结构/单元：运行直接命中的 Python/Swift harness，确认实际 selection。
-- Swift 产品变更：在共享 build/runtime 空闲时串行执行当前 checkpoint build。
-- build + run/debug/logs：先读当前 `script/build/build_and_run.sh` 行为，确认 kill 范围、scheme、DerivedData、App 路径和 mode；只读任务不能运行。
-- Scene/Web runtime：使用各自 current gate/benchmark 和隔离 output，不能用普通 App 存活替代 host/GPU/visible evidence。
-- release：读取 `docs/release/release-signing.md` 和当前 CI/export workflow。
-
-任何工具会终止同名 App、重用共享 DerivedData、写真实目录或启动长期进程时，先核对授权和并行状态。
-
-## 首次隔离运行
-
-只在任务需要运行证据时进入本节。先按用户行为确定要经过的入口，再准备 App、输入和输出；避免先跑容易启动的 runner，随后把结果外推到另一条链。
-
-1. **选入口与最近门。** 从仓库工作流的验证预览和相应 benchmark 的 `--help` 取得参数，沿当前 runner 调用核对覆盖范围。Scene 的内部 Program/GPU 反例可用直接 Host 入口；IPC、崩溃恢复须经过 client → daemon；普通选择、参数和跨引擎切换须经过实际 App 分发 → client → daemon。入口职责与接线查 `docs/scene/architecture/runtime-architecture.md`，Web 查 `docs/web/current-state.md`，Video 查仓库地图的 App/helper 两端。直接 Host 或直接 client 的成功只覆盖其经过的链。
-2. **准备本轮候选。** 核对 gate 的构建条件、App 参数形状与签名要求。默认 checkpoint 是禁签名且退出清理的纯构建门；需要运行 App 时，在独立 DerivedData 按当前项目 Debug/签名配置生成并保留本轮候选，从真实构建输出取得可执行文件路径。Scene/Web benchmark 的 App staging 与验签沿现有 `script/web/web_benchmark_capture.py` 调用复用；不另造安装器，也不以旧已安装 App 代替新候选。DEBUG runner 要确认实际编入；性能优化级别查 Scene 工作流。
-3. **准备输入并闭合结果。** 只复制当前正反例所需内容；Scene 副本/manifest 的创建与核验查 `script/scene/scene_sample_snapshot.py --help`，Scene 运行查 `script/scene/scene_wallpaper_benchmark.py --help`，Web 查 `script/web/web_wallpaper_benchmark.py --help`。按各工具实际要求设置隔离样本、HOME、Workshop 与全新输出，核对真实启动命令和本轮报告中的 App/input/request 身份、结果及失败反例；再按产物规则保留必要证据、清理已结束的环境。某入口不支持目标场景时，记录该边界并沿真实产品链验证，不虚构通用 flag 或将较低证据阶段升级。
+- Swift 产品改动做 checkpoint Debug 构建。GPU、VM、生命周期或实际可见变化按影响面补隔离运行。只改说明文字时核相关链接、索引与文档合同。
+- 共享目录发生 `input file … was modified during the build` 时先查写入者和真实输入。必要时固定相同版本、依赖和本批改动到独立检出复验。性能测量时排除同时运行的构建、测试和分析器。
+- 只补验证记录且源码、测试选择、构建输入和运行身份没变时，只复核改动的证据与文档。运行结果按实际验证的版本报告。
 
 ## 失败分诊
 
-| 类别 | 先核对 | 不要误报为 |
-|---|---|---|
-| source/health/layout | 规则、路径、source set、file length、manifest | runtime regression |
-| compiler | 第一个真实 syntax/type/Metal diagnostic | 后续 cascade |
-| linker/target membership | symbol、duplicate、architecture、Xcode/standalone list | 功能逻辑失败 |
-| toolchain/settings | SDK、deployment、module、dependency、Python/Xcode identity | 产品代码回归 |
-| signing/entitlement | 实际 bundle、nested code、Team ID、runtime、sandbox | 普通 compile failure |
-| launch/process | executable path/hash、bundle、helper、process tree | surface ready |
-| environment/fixture | sample、permission、display、WebKit/GPU、runtime root | 产品 assertion |
-| assertion/regression | 确认测试真实执行与 target contract | flake 或环境问题 |
-| async/flake | request/generation/session 和 deterministic stale case | 可忽略偶发失败 |
-| visual/fidelity | producer-to-compositor identity、ROI/事件 | route/build success |
-| crash/GPU fault | symbolized stack、command buffer、现场 identity | 普通视觉差异 |
+先保留首个有区分度的错误，原样复现。把可疑变量逐一换掉，让两种解释产生不同结果。
 
-架构调整后，standalone source list、stub 和源码形状断言也可能过时。先看首个错误和实际编译输入；归因不清时用冻结的迁移前源码复现同一失败，分清存量测试债务、预期语义变化与新回归。不能为恢复过时断言而把重复 owner、无用校验或已退役路径放回产品，也不能只因产品文件未改就认定失败早已存在。修测试时优先断言真实输入、输出与失败反例。
+| 症状 | 最有用的区分 |
+|---|---|
+| 源码移动后编译、链接或脚本失败 | 对照 App target 和独立 Swift 夹具的实际编译输入、隔离参数、模块及资源。先修过时的文件清单或替身，不能为满足旧的源码形状断言而恢复重复实现。 |
+| 单跑通过，连跑偶发读到旧值 | 先证明动作或发布已到消费者，再查回执和最终状态。例如 [Steam 网格](../../../../script/tests/fixtures/SteamBrowserContainerHarness.swift) 在主队列还没交付输入时也显得空闲。先等已排队的输入，再等快照、布局和预期内容。保留超时失败，避免延长固定睡眠或放宽断言。 |
+| 本地化结果只在独立测试中错 | 核对测试包实际载入的字符串目录、语言和查找表。[来源搜索](../../../../script/tests/ui/test_wallpaper_library_query.py)编译产品目录后指定简体中文运行。不要把译文复制进夹具或改产品匹配规则迁就缺资源的测试。 |
+| 怀疑回归或已有失败 | 在变更前后用相同输入、启动方式和断言比较。只改夹具时用同一版产品复验，保留能让错误实现失败的反例。基线也失败仅说明它能重现，仍要检查新改动是否扩大影响。 |
+| 已启动但没画面、没声音或没退出 | 对齐实际进程、请求、屏幕和资源，沿准备、提交、消费、释放定位首个缺失结果。崩溃查实际堆栈，GPU 错误查对应 command buffer。 |
 
-修复后先复现原失败，再跑相邻反例和相称 checkpoint。测试若锁定已知错误现状，应按目标合同修测试和实现；目标本身被证伪则先走合同/Skill 纠偏。报告测试债务与未覆盖范围，不把有失败的选择集称为通过。
+## 首次隔离运行
+
+- Scene 内部资源或 GPU 问题可从直接 Host 入口开始。IPC、崩溃恢复经过 client 和 daemon。普通选择、改设置、跨引擎切换还需从真实 App 分发，核对同一请求到达对应屏幕。Web 与 Video 同理，实际经过哪段就报告哪段。
+- [checkpoint](../../../../script/build/run_checkpoint_build.sh) 默认禁签名且退出清理临时构建。需要启动时用独立 DerivedData 和项目的 Debug 签名配置生成候选，核对真实 App 路径、运行参数和 DEBUG 入口。注意 [build_and_run.sh](../../../../script/build/build_and_run.sh) 会按名称终止 App，不能用它打断用户或并行会话。
+- 从所需入口的 `--help` 取得参数。[Scene 样本副本](../../../../script/scene/scene_sample_snapshot.py)、[Scene 运行](../../../../script/scene/scene_wallpaper_benchmark.py)、[Web 运行](../../../../script/web/web_wallpaper_benchmark.py)沿用现有准备、验签和隔离方式。真实媒体只读。核对输入、候选 App、请求和本轮输出，按[产物规则](artifact-governance.md)收尾。
 
 ## AppKit 与窗口
 
-项目 UI 是 AppKit-first。优先现有 `NSWindowController`、coordinator、responder chain、toolbar/sidebar/inspector、panel/menu、pasteboard 和 drag/drop owner；既有 SwiftUI 只是受控残留，不为新功能创建新 SwiftUI 产品面或扩大 `NSHostingView` bridge。
+沿[现有 AppKit 分工](../../../../docs/architecture/appkit-migration.md)查窗口、响应链和实际接收命令的对象。UI 投影产品结果，不能因页面换绑或关闭而改写已提交的桌面。窗口定位和输入使用目标屏幕当前几何。
 
-原生Swift夹具沿产品isolation flags编译；`autoreleasepool`闭包内声明的局部UI函数显式标`@MainActor`，不靠降编译模式消除隔离错误。资源寿命观测按完整动作/回调划分局部pool，几何和弱引用读取也及时drain，只让值或weak观察跨阶段；测试自身强持旧view或整流程共一个pool会污染存活计数，须先排除这些观察效应，再判断产品owner，不放宽真实释放断言。
+| 观察 | 容易混淆的因素 |
+|---|---|
+| 点击、悬停或复用后操作错对象 | 在动作发生时核当前绑定。[hitTest](https://developer.apple.com/documentation/appkit/nsview/hittest%28_%3A%29) 使用父视图坐标。合成事件不会移动系统指针，同时读取 `mouseLocationOutsideOfEventStream` 的夹具需保持两者一致。让事件泵送达 mouseUp，不能假定 mouseDown 一定进入嵌套循环。 |
+| 旧卡片没释放 | [visibleItems](https://developer.apple.com/documentation/appkit/nscollectionview/visibleitems%28%29) 与实际视口相交分开查。按动作划分 `autoreleasepool`，让弱引用或值跨阶段，排除夹具自己强持视图。保留产品的 Swift 隔离设置，局部 UI 函数按需标 `@MainActor`。 |
+| 滚动、点击性能 | 把预热、等待前台和实际动作分开计时。核 active/key、输入到达与实际位移。遍历 AX 树可能创建单元格，AX 动作可能先滚动。`performClick` 含模拟按压，`sendAction` 只测分发，不能直接比较。缓存压力看排队、解码和淘汰。 |
+| 内存状态正确但用户看到旧画面 | 布局、图片属性和同一事务内的 `CALayer.presentation()` 读值都不能代替真实画面。强制刷新会干扰测量。ScreenCaptureKit 查询自身窗口尺寸为零时，对照实际 NSWindow 和最终像素宽高。核同一画面中的身份、位置和内容。 |
 
-ScreenCaptureKit的自身进程窗口查询可能返回零frame；按已确认的自身NSWindow设置输出尺寸，并核实际buffer/PNG宽高，帧计数或complete状态不能代替有效画面。高负载探针须观察实际排队、解码与预算淘汰，条目数量不能证明压力成立。需要前台交互结论时，在测量起点及动作期间核active/key；后台启动造成失焦的运行只作诊断，有帧和位移不代替前台资格。
-
-AX树遍历可通过`NSCollectionView.accessibilityItemAtIndexPath`触发真实cell构造；采集工具的截图也可能先读AX。将观察放在动作区间之外并按栈单列，不能把观察造成的Main忙段归为业务瓶颈。AX按钮动作可能先scrollToVisible，须与坐标鼠标事件区分。`CALayer.presentation()`近似当前事务起点的呈现；同一事务内隔一段时间重读不等于实时屏幕采样，跨事务的显式flush也须计为探针扰动，不能由此声称像素/FPS。
-
-滚动呈现探针把预热、等待输入与实际测量分段；有界逐帧预算应围绕真实动作计数，初始校准帧单列，不能在等待前台或输入服务时耗尽。进程、AX或截图可访问不证明动作到达；核实际输入/位移及测量段采样，未到达或截断时保留失败入口，不能据此认领流畅度，也不能改产品来迎合探针。 `performClick`的模拟按压开销与真实action handler分段，纯动作派发可用原控件`sendAction`并单列协议，不混为物理输入或与旧协议时耗作A/B。
-
-合成`postEvent`/`sendEvent`不会移动系统指针。若同一门还读取`mouseLocationOutsideOfEventStream`，事件位置与指针输入须一致，复用现有受控窗口即可；否则一次正常布局回调就可能取消模拟hover。保留放大/命中断言，修正不一致的夹具输入，不把它报成产品回退。受控指针仍不能证明真实指针跨越新sibling控件的跟踪。原生控件的mouseDown也可能异步返回，合成按压不能强制要求嵌套eventTracking循环；让真实事件泵递送mouseUp，再分别核控件入口与业务动作。Timer未运行或up根本未发，不能归因为产品吞击。
-
-[visibleItems](https://developer.apple.com/documentation/appkit/nscollectionview/visibleitems%28%29)含AppKit管理的离屏成员，需另记实际几何相交、绑定及图片属性，不能直接称屏幕可见或泄漏。[hitTest](https://developer.apple.com/documentation/appkit/nsview/hittest%28_%3A%29)的点属于接收者superview坐标；观察前核具体API坐标合同。Main预期layout、实际cell/文字和presentation属性均不等于已绘像素；屏幕身份须有同一截图内可核对的标题/rect等锚点，缺失或截断直说，不靠强制layout/display或扩大采样把缺证变通过；额外绘制锚点须说明其对失效/合成的扰动。
-
-窗口变化检查 role、identity、display、restoration、teardown、accessibility、drag region、visible-frame placement、Spaces/collection behavior、focus/input 和 borderless wallpaper level。主窗口、panel、Video helper window、Web surface、Scene output 各由当前唯一 owner 管理；不要把通用 SwiftUI scene/window modifier 套进当前 AppKit 生命周期。
-
-UI 只投影产品状态并发命令，不能成为第二 runtime 真值。多显示器行为使用目标 display 的当前 geometry，不假设固定分辨率或单屏。
-
-## 日志与 typed diagnostics
-
-优先模块已有 typed diagnostic/store；需要统一日志时使用真实 bundle subsystem 和稳定 owner category。事件包含 privacy-safe 的 request/display/session/surface/generation/route identity，区分 accepted/prepared/published/visible、stale rejection、fallback、crash/recovery 和 teardown。
-
-不记录 token、bookmark data、用户文件内容、完整私人路径、原始 Workshop payload/shader；不以 `print` 或每 mutation 大 payload 代替产品 telemetry。运行一次目标路径并按 process/subsystem/category 过滤，确认事件数量有界且来自正确 build/identity。日志出现只证明事件代码执行，不证明画面。
-
-## 签名、nested code 与发布
-
-先区分 local debug 与 distribution。notarization 不是普通 Debug 前置，ad hoc 签名也不能证明 Developer ID 或发布身份。
-
-对实际 artifact 检查主 app/executable、wallpaper helper/daemon、framework、compiler/VM worker 或其他 nested code，以及 entitlements、hardened runtime、Team ID、CDHash、architectures、DMG/export、notary result 和 Gatekeeper。使用当前系统工具读取 artifact，不从 Xcode settings 推断最终包已正确签名。
-
-正式运行证据绑定 staged app 的绝对路径、bundle ID、Team ID、CDHash、executable hash 和 helper identity。从本次构建的实际产物目录选择 App；Debug 的实现可能在 `*.debug.dylib`，应在构建冻结边界同时记录该 dylib，不能仅凭未变化的 executable stub 或沿用另一 configuration 的缓存路径判断新代码已运行。没有 exported/notarized artifact 时明确结论只到 build/static/signed-staged 的实际等级。签名问题按 identity、entitlement、runtime、sandbox、nested-code、bundle structure 和 notarization phase 分类。
-
-## Runtime 隔离与声明等级
+## 运行隔离
 
 导出源码运行测试时，为导出目录提供独立 `.git`，不要让测试进程继承指向真实工作树的 `GIT_DIR`、`GIT_WORK_TREE` 或 `GIT_INDEX_FILE`。测试夹具会初始化仓库、切换分支和创建提交；refs、index、config必须独立，只读对象缓存可以共享。
 
-普通GUI副本先核Foundation实际目录和standard偏好域真实读值，不能把空HOME或独立bundleID当作禁恢复/禁登录；路径别名按实际身份比较。只给本次唯一测试域配值并精确清理，不写生产域；固定Keychain/IPC名及AppGroup/getpwuid派生目录另沿实际触达链核对，不能称全文件隔离；未记录原inode的用户运行点不按名称清理。前台测试先准备输入协议；xctrace用真实started通知准入，不把PID或目录存在当ready，再按动作时间戳核TOC覆盖，结束后的动作不作性能对照。单一Darwin通知注册的FD由notify_cancel关闭，不再重复close；用既有busy路径保护固定运行点时须标记通道未验收并核前后节点。
+- 普通 GUI 副本要核对 Foundation 实际目录与偏好域。临时 HOME 或新 bundle ID 未必隔离 Keychain、App Group、固定 IPC 和真实用户目录。只操作本次测试域，不能按名称删除身份不明的运行点。
+- xctrace 先等实际 started 通知，按动作时间戳核对跟踪范围。调试器附加时确认断点已解析到目标模块。父进程返回或调试器退出后，仍须核实目标 PID 已退出再释放运行点。Darwin 通知注册的文件描述符由 `notify_cancel` 关闭，不重复关闭。
 
-调试器attach后，不用父方Popen的退出状态代替目标退出：先核已绑定身份的实际PID消失，再释放原生会话和运行点租约。断点须在目标模块加载后记录resolved locations；pending ID不算观察就绪。调试器退出、目标仍活时，先关闭精确测试目标并保留无效运行，不能认作产品失败或有效点击证据。
+共享 App、helper、GPU 和 DerivedData 的运行串行安排。检查 `run_native_app` 等入口是否已经取得会话锁，避免父进程持有同一文件锁并等待子进程。最后一个验证命令也可能产生进程和输出，结束后只回收本任务创建且已确认身份的资源。
 
-真实 Scene/Workshop root 与用户视频只读。sample copy、runtime home、property injection、cache、manifest、screenshots、reports 和 evidence 使用每次全新隔离位置；记录 App/helper 的绝对路径、hash、PID 和 display/request/surface identity。检查旧 `/Applications` App 没有抢占 helper、URL handler 或 writer。
+## 日志与签名
 
-同一时刻只运行一个会竞争 App、helper、GPU、benchmark、matrix 或共享 DerivedData 的任务。先核门是否已由`run_native_app`持会话锁；父进程不得持同一flock再等子进程取锁，按真实tempfile目录/inode选唯一锁owner。结束后确认进程退出或明确保留。高体量输出另加载 artifact governance。
+用现有诊断记录和实际进程的 subsystem、category 关联请求、屏幕、会话和撤销原因。避免输出凭据、书签、私人路径、原始作者内容或逐帧大载荷。日志只能证明对应代码执行。
 
-声明按实际最高阶段：static/recognized、compiled/linked、process alive、accepted/host ready、prepared、published/composited、visible bounded case、matrix profile、signed staged、official bounded comparison、release。较低阶段不能冒充较高阶段；所有 PASS 绑定 frozen source diff 或 commit、精确 build identity、输入、环境和 gate version。产品源码、gate/build input 或 App identity 变化后，旧 runtime 证据不再证明当前候选。
+查错版本或签名时核 staged App 及实际 helper 的路径、可执行文件摘要、Team ID、CDHash 和签名。Debug 实现可能在 `*.debug.dylib`，只比对启动桩会漏掉变化。发行时再按[发布流程](../../../../docs/release/release-signing.md)核最终包、嵌套代码、权限、架构、公证和 Gatekeeper。构建通过、本地签名和正式发布分别说明。
 
-## 最终 gate 与证据闭环
+## 提交范围与文档
 
-把最后一个 build、runtime 或 gate 也当作新的 process/artifact writer。它结束后再核对相关 App/helper/benchmark/build/test 进程、output 保留状态、适用的 sample-root residue 与工作区 status；较早的收尾检查不能覆盖后来的命令。只终止精确归属于当前任务的进程，否则记录明确保留理由。
+- 查整批提交时先固定起点、终点与分叉点。`git log A..B` 不含 A。明确包含起点时，从其相应父提交比较，合并提交先确认主线。逐项看关键提交，再用净差异和现存调用确认哪些变化仍有效，排除撤回、迁移中间态和别人的工作区修改。
+- 从实际差异判断改变的是哪条行为、哪个写入者、何时失效或如何验证。用旧说法、旧入口和链接反查现役专题。修正会让下一次判断出错的内容，保留历史实验适用范围。无需逐提交写日志或改历史快照。
+- 对照[文档角色索引](../../../../docs/document-role-index.json)和[开发工作流](../../../../docs/development/repository-workflow.md#代码与知识交付)。已有 `navigation-audit` 的正文变化时，实际复核后再同步该项日期、摘要、范围与限制。不要批量刷新无关记录或提高篇幅上限。
 
-将刚完成的 gate 结果写入其 role-specific 证据文档后，避免制造自引用重跑循环：若只变更 prose、link 或 evidence field，且产品源码、gate manifest、test selection、build input 与 App identity 均未变，只重跑受影响的 document/link/governance/semantic validator；若上述任一输入变化，则重跑相称的 product build/runtime。
-
-## Tracked 与 untracked 交接
-
-先展开 owned manifest：
-
-```bash
-git status --short --branch --untracked-files=all -- <owned-paths>
-git ls-files -- <owned-paths>
+```sh
+python3.12 -B script/governance/document_registry.py --audit
+python3.12 -B script/governance/document_health.py --check
+python3.12 -B -m unittest script.tests.scene.test_scene_semantics_coverage.SceneSemanticsCoverageTests.test_relative_markdown_links_and_fragments_in_documentation_exist
 ```
 
-分开审查：
+最后一条检查真实受管文档的相对链接和锚点。链接工具自身的单元测试只测检查器。
 
-- tracked unstaged：`git diff --check -- <owned-paths>` 与 scoped `git diff`；
-- staged：`git diff --cached --check -- <owned-paths>`、`git diff --cached --name-status` 和 scoped cached diff；
-- untracked：逐文件完整读取并运行适用 validator/formatter。需要 patch/whitespace 视图时可用 `git diff --no-index --check /dev/null <file>`，但“文件有差异”本身会产生非零状态，必须与真实 whitespace diagnostic 区分。
+## Git 交接
 
-空 `git diff` 不能证明 untracked 内容 clean。全工作区 status 用于发现并行 lane；全工作区 `diff --check` 的其他 owner 错误只能作警告，不能归责当前 owned batch。
-
-提交前逐路径暂存，禁止 `git add -A`。核对 cached manifest 只含本批完整职责，提交后再检查 `git show --stat --oneline HEAD`、`git status` 和目标路径状态。除非用户要求，不推送。最终报告只列适用项：实际结果、验证、未运行门、runtime/signing/artifact identity、剩余边界和 Git 状态。
+- 先分开看工作区、暂存区和未跟踪文件。空的 `git diff` 不包含后两类。新文件逐个核内容，生成物改源头。相同文件有人并行写入时先分清具体改动，不能整文件替换或代交。
+- 已获提交授权时逐路径暂存，核对 `git diff --cached --name-status` 和本批 `git diff --cached --check -- <路径>`。可用 `python3.12 -B script/governance/commit_preflight.py --strict --owned-path <路径>`，多路径重复传参。若暂存区混有他人工作，保留原状，隔离本次提交内容。仅当整个文件均属本批时才能用 `git commit --only` 按路径提交，它也会带入该文件未暂存的改动。提交后以实际提交差异和状态核对。
+- 已获推送授权且分支分叉时，先获取目标分支。用 `git log --left-right --oneline HEAD...@{upstream}` 区分两端独有提交，确认上游就是目标。处理冲突时对照共同基线和两端语义，验证合并结果相对两端的差异。正常推送后核对远端引用，远端再次推进就重新评估，不用强推覆盖新提交。

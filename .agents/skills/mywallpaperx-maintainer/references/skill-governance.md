@@ -1,83 +1,44 @@
-# Skill 自纠与知识治理
+# 维护 mywallpaperx-maintainer
 
-本参考只处理 Skill 本身、仓库规则和权威路由的长期一致性。它不保存当前产品能力、路线阶段、样本结论或单次修复历史。
+只在修改技能或发现指导与现状冲突时读。先分清用户授权的工作和技能给出的方法。只读、冻结或与并行编辑重叠时，不借“自纠”改动文件。
 
-## 目录
+## 哪一处需要改
 
-1. [Skill 的角色](#skill-的角色)
-2. [偏差分类](#偏差分类)
-3. [自动修正条件](#自动修正条件)
-4. [最小修正方法](#最小修正方法)
-5. [规则进入与退出](#规则进入与退出)
-6. [风险分级验证](#风险分级验证)
-7. [定期漂移审计](#定期漂移审计)
-
-## Skill 的角色
-
-Skill 只保存三类信息：将 Agent 路由到当前权威的入口、难以低成本重建的判断方法、反复造成高成本错误的边界。当前实现真值属于代码和可复现证据，目标属于仓库合同，当前路线/能力/证据属于各自现役文档或机器 manifest。
-
-Skill 不拥有架构决策。发现冲突时，先回答是 Skill 错、实现偏离、目标改变，还是证据不足；不要为了让 Skill 看起来正确而修改产品或文档。
-
-## 偏差分类
-
-| Class | 判据 | 动作 |
-|---|---|---|
-| `skill-error` | 路由、owner 提示、命令、方法或限制已被当前权威和证据明确证伪 | 最小修正 Skill |
-| `implementation-deviation` | 目标合同仍有效，当前实现走了错误 owner 或行为 | 修当前纵向职责；Skill 只在表达不清时改 |
-| `contract-change` | 用户、官方行为或架构决策改变了目标 | 先更新唯一合同和迁移影响，再更新 Skill 路由 |
-| `ambiguous` | 当前事实或目标证据不足 | 保持边界，设计最小区分实验，不新增长期规则 |
-
-使用最小记录：`skill_statement`、`live_counterevidence`、`classification`、`affected_owner`、`smallest_correction`、`verification`。单个旧文件、历史报告、当前错误实现或个人偏好不能独立证明 Skill 错。
-
-## 自动修正条件
-
-用户已要求在获准的仓库工作中主动修正错误方法、补充有价值经验。常规范围内直接维护既有 Skill/reference，不为此另开确认；仍先检查以下边界：
-
-1. 当前任务没有明确要求只读或冻结相关文件；否则只报告候选，不把主动维护变成越权写入。
-2. 反证足以区分 `skill-error` 与 `implementation-deviation`。
-3. 属于本轮实际发现、与本仓维护相关的已证方法错误或可复用经验；不是猜测、低价值措辞或无关专题扩张。
-4. 将精确 Skill 文件加入 owned scope，并重新检查 tracked/untracked 状态。
-5. Skill 路径没有归属不明、用户并行或其他 Agent lane 的重叠改动。
-
-条件不全时报告候选和缺少的证据。可复用经验优先并入现有 reference，正文只补必要路由；说明观察、适用条件与尚未验证的边界，后续反证出现时替换旧规则。不把一次失败升级成通用禁令，也不把一次成功升级成普遍保证。主动维护不扩大产品、VM/config、记忆、Git或发布权限；独立职责按各自范围交付。
-
-## 最小修正方法
-
-- 错路径改成稳定入口或 discovery 方法，不换成另一组易过期文件清单。
-- 错 owner 改为 producer-to-consumer 识别方法；只有确属稳定合同的 owner 才直接写入。
-- 错命令改成现役统一入口，并要求读取当前 `--help`、plan 或 manifest。
-- 过强规则降级为带适用条件的默认方法。
-- 已由 `AGENTS.md`、现役文档或机器 gate 拥有的合同改成短路由，删除重复正文。
-- 删除一次性数字、route phase、样本、报告、dirty lane 和 workaround，不用新快照替换旧快照。
-- 优先替换或删除旧句，不在末尾追加“例外的例外”。
-
-## 规则进入与退出
-
-新增规则至少满足一项：防止可重复的高成本/安全错误；保存非显然 owner、identity 或 lifecycle 方法；路由到唯一权威；收敛反复手工流程；阻止常见证据夸大。
-
-不加入：低成本可由 `rg`、schema、`--help` 或文件名发现的清单；与 `AGENTS.md` 完全重复的段落；当前 PASS/样本/提交/报告；单次 bug；无 consumer 的未来抽象；只增加形式负担的检查项。
-
-定期删除已被稳定 gate 取代的手工步骤、不存在的路径/flag、迁移结束后的 fallback 指导、重复权威正文，以及没有改善 owner/证据决策的规则。行数不是门；任务所需上下文和错误决策率才是指标。
-
-## 风险分级验证
-
-| 修正等级 | 最低验证 |
+| 观察到的情况 | 处理方式 |
 |---|---|
-| Mechanical | frontmatter/YAML、链接、路径、重复文本、Markdown 和 owned-file diff；fresh-context 为 `not-applicable` |
-| Domain method/owner | Mechanical 全部，加一个直接命中该 Video、Web、Scene、macOS 或治理表面的 fresh-context 只读任务 |
-| Cross-cutting authority/trigger/safety | Mechanical 全部，加所有受影响域及至少一个跨模块任务；只有真正影响三域时才要求 Video/Web/Scene 全套 |
-| Major restructure | Cross-cutting 验证，加默认上下文负载审计、未见任务和独立冻结内容终审 |
+| 路径、命令或判断方法已被当前入口和调用证伪 | 在授权范围内直接替换原指引。能用稳定文档或脚本发现的清单，只留入口。 |
+| 现有实现违反仍有效的合同 | 定位产品偏差。不要反过来修改技能来认可错误行为。 |
+| 新的用户要求改变了职责 | 先按[设计判定](../../../../docs/development/repository-workflow.md#设计判定与记录)处理所属合同。技能只在工作方法或查找入口随之改变时同步。 |
+| 只有一次失败、旧报告或推测 | 先做能区分原因的实验。保留结论适用范围，避免写成常规禁令或永久授权。 |
 
-前向测试使用 fresh context，只给 Skill 路径、自然任务和原始仓库，不泄漏预期答案或本轮诊断。测试默认只读；若会启动 App、修改文件或使用真实样本，必须另有授权。失败后先判断是 Skill 缺陷、任务本身证据不足还是测试提示泄漏，再修正并重跑受影响等级。
+首页只放选择任务、约束范围和找到入口所需的信息。模块中保留难从文件名看出的决策、典型误判与可复用的正反例。事实有现役专题就直接链接，替换旧方法时检查调用它的锚点，尤其是仓库规则引用的产物保留说明。
 
-## 定期漂移审计
+## 如何验证
 
-1. 展开所有 Skill 文件，包括 untracked manifest；空 `git diff` 不能证明未跟踪内容正确。
-2. 核对 frontmatter 触发面、`openai.yaml` 默认提示和“不加载 build-macos-apps”边界一致。
-3. 核对每个 reference 由 `SKILL.md` 一层直达，且只在命中任务时加载。
-4. 检查文档角色、脚本 interface、owner 提示和路径仍存在；语义由当前权威决定。
-5. 搜索 current phase、PASS 数量、样本 ID、commit、dated conclusion、dirty lane 和重复合同。
-6. 运行当前 `skill-creator` validator、YAML/链接/路径检查和风险相称的前向测试。
-7. 冻结 Skill-only manifest，确认没有产品源码、历史材料、缓存或报告进入提交。
+- **结构**。核对已跟踪和新增文件、`SKILL.md` 元数据、`agents/openai.yaml` 的名称与默认提示。如果环境提供 `skill-creator`，运行其 `scripts/quick_validate.py` 检查本技能目录。该命令不验证参考内容或所有链接。
+- **导航**。从实际问题走一遍，确认首页能直接到所需参考、链接及锚点可达、示例参数与当前工具相符。技能在 `docs/` 外，仓库文档检查不自动覆盖这里。用以下只读命令检查技能引用。仓库自身的验证入口见[选择测试](verification-and-handoff.md#选择测试)。
+- **方法**。纯路径或措辞改动检查受影响的入口。调整决策或适用范围时，用真实任务检验是否能找到首个出错位置、选到会触发该行为的测试、避免越权，并说清证据还差什么。跨域重写用不同任务覆盖受影响领域和一次跨引擎切换。具备授权和条件时，让独立执行者只读评估最终版本，只给技能路径、原始仓库和自然请求，不提示期待的答案。缺少独立验证要如实说明。
 
-Skill 发布只证明指导结构与测试任务表现；没有运行产品 runtime 时，不得据此更新 Web/Scene/Video 当前运行结论。
+在仓库根检查相对链接和本页锚点，包括新参考文件。
+
+```sh
+python3.12 -B - <<'PY'
+from pathlib import Path
+from script.governance.document_links import markdown_anchors, markdown_link_targets, relative_link_violations
+
+root = Path.cwd()
+files = sorted(Path(".agents/skills/mywallpaperx-maintainer").rglob("*.md"))
+errors = relative_link_violations(root, [str(path) for path in files])
+for path in files:
+    source = path.read_text()
+    anchors = markdown_anchors(source)
+    for target in markdown_link_targets(source):
+        if target.startswith("#") and target[1:] not in anchors:
+            errors.append(f"{path} -> {target}")
+if errors:
+    raise SystemExit("\n".join(errors))
+print(f"Checked {len(files)} skill documents")
+PY
+```
+
+技能任务只证明指导和验证方法的适用范围。没有运行产品，就不更新产品的运行结论。
