@@ -1,4 +1,4 @@
 interface:
   display_name: "MyWallpaperX Maintainer"
-  short_description: "排查 MyWallpaperX 壁纸问题，维护架构、测试与交付流程"
-  default_prompt: "使用 $mywallpaperx-maintainer，从用户操作追到实际结果，按本次要求审查或改进 MyWallpaperX，并说明验证范围。"
+  short_description: "指导 MyWallpaperX 功能开发、架构取舍、重构与验证"
+  default_prompt: "请用 $mywallpaperx-maintainer，结合 MyWallpaperX 的现役架构与实际代码，判断这项工作的范围、职责归属和验证方法，按本次要求完成。"
