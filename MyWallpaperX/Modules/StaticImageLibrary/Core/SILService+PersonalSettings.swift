@@ -8,9 +8,10 @@ extension SILService {
     func applyPersonalSettingsSources(_ patches: [PersonalSettingsSourcePatch], at date: Date) throws {
         guard patches.contains(where: { $0.target.reference.provider == .staticImageLibrary }) else { return }
         var target = wallpapers
+        var lookup = PersonalSettingsSourcePatch.RowLookup()
         for patch in patches where patch.target.reference.provider == .staticImageLibrary {
             let reference = patch.target.reference
-            let index = target.firstIndex { WallpaperReference(provider: .staticImageLibrary, sourceID: $0.id) == reference }
+            let index = lookup.firstIndex(of: reference, count: target.count) { target[$0].id }
             let current = index.map { PersonalSettingsLocalSource(reference: reference, path: target[$0].path, title: target[$0].title) }
             guard current == patch.before || current == patch.target else { throw PersonalSettingsError.sourceChanged }
             if let index {

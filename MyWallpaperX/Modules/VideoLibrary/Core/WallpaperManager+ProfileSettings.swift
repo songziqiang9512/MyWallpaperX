@@ -11,9 +11,10 @@ extension WallpaperManager {
         guard videoLibrary.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
         guard patches.contains(where: { $0.target.reference.provider == .videoLibrary }) else { return }
         var target = wallpapers
+        var lookup = PersonalSettingsSourcePatch.RowLookup()
         for patch in patches where patch.target.reference.provider == .videoLibrary {
             let ref = patch.target.reference
-            let index = target.firstIndex { WallpaperReference(provider: .videoLibrary, sourceID: $0.id) == ref }
+            let index = lookup.firstIndex(of: ref, count: target.count) { target[$0].id }
             let current = index.map { PersonalSettingsLocalSource(reference: ref, path: target[$0].path, title: target[$0].title, firstIndexedAt: target[$0].firstIndexedAt) }
             guard current == patch.before || current == patch.target else { throw PersonalSettingsError.sourceChanged }
             if let index {

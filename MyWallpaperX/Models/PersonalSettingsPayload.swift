@@ -269,6 +269,33 @@ nonisolated struct PersonalSettingsLocalSource: Codable, Equatable, Sendable {
 nonisolated struct PersonalSettingsSourcePatch: Codable, Equatable, Sendable {
     let before: PersonalSettingsLocalSource?
     let target: PersonalSettingsLocalSource
+
+    /// One owner, one application. Source IDs and offsets are stable: patches
+    /// can only edit metadata or append. Never reuse this for path validation.
+    nonisolated struct RowLookup {
+        private var visits = 0
+        private var next = 0
+        private var first: [WallpaperReference: Int] = [:]
+
+        mutating func firstIndex(of ref: WallpaperReference, count: Int, idAt: (Int) -> String) -> Int? {
+            // Building a table costs several scans. Let sparse edits compare IDs
+            // directly, but cap the total scans before indexing incrementally.
+            if next == 0 && visits <= count * 8 {
+                let match = (0..<count).first { ref.matchesSourceID(idAt($0)) }
+                visits += match.map { $0 + 1 } ?? count
+                return match
+            }
+            if let match = first[ref] { return match }
+            while next < count {
+                let index = next
+                next += 1
+                let row = WallpaperReference(provider: ref.provider, sourceID: idAt(index))
+                if first[row] == nil { first[row] = index }
+                if row == ref { return index }
+            }
+            return nil
+        }
+    }
 }
 
 nonisolated struct PersonalSettingsPayload: Codable, Sendable {

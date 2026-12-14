@@ -202,6 +202,38 @@ extension PersonalSettingsImportHarness {
         }
         checks["UndeclaredOwnerExistingSaveCompletesNormally"] = try manager.videoLibrary.wallpaperIndexSaveInFlight == nil
             && manager.videoLibrary.pendingWallpaperIndexSave == nil && WallpaperIndexStore.shared.loadWallpapers() == manager.videoLibrary.wallpapers
+
+        // Drive both real writers past sparse lookup, then address an appended
+        // row again in the same application. Canonically equal IDs are distinct.
+        let ids = ["bulk-\u{e9}", "bulk-e\u{301}"] + (0..<24).map { "bulk-\($0)" }
+        var additions: [PersonalSettingsSourcePatch] = []
+        var changes: [PersonalSettingsSourcePatch] = []
+        for provider in [WallpaperProvider.videoLibrary, .staticImageLibrary] {
+            for (i, id) in ids.enumerated() {
+                let path = root.appendingPathComponent("\(provider.rawValue)-\(i)").path
+                let old = source(id, path, "Old \(i)", provider)
+                additions.append(.init(before: nil, target: old))
+                changes.append(.init(before: old, target: source(id, path, "New \(i)", provider)))
+            }
+        }
+        try manager.applyPersonalSettingsSources(additions)
+        try images.applyPersonalSettingsSources(additions, at: date)
+        changes.reverse()
+        for provider in [WallpaperProvider.videoLibrary, .staticImageLibrary] {
+            let path = root.appendingPathComponent("\(provider.rawValue)-last").path
+            let last = source("bulk-last", path, "Appended", provider)
+            changes.append(.init(before: nil, target: last))
+            changes.append(.init(before: last, target: source("bulk-last", path, "Updated", provider)))
+        }
+        try manager.applyPersonalSettingsSources(changes)
+        try images.applyPersonalSettingsSources(changes, at: date)
+        let expected = ids.indices.map { "New \($0)" } + ["Updated"]
+        let videosOnDisk = try WallpaperIndexStore.shared.loadWallpapers()
+        let imagesOnDisk = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: images.persistenceURL))
+        checks["BulkVideoSourcesRetainByteIdentityAndObserveAppends"] = videosOnDisk.suffix(expected.count).map(\.title) == expected
+            && videosOnDisk == manager.videoLibrary.wallpapers
+        checks["BulkImageSourcesRetainByteIdentityAndObserveAppends"] = imagesOnDisk.suffix(expected.count).map(\.title) == expected
+            && imagesOnDisk == images.wallpapers
         return checks
     }
 }
