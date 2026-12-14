@@ -533,6 +533,30 @@ import simd
                 }]
     }
 
+    static func appearanceWithDeadPrefix() -> [[Double]] {
+        let operators: [[String: Any]] = [
+            ["name": "alphachange", "startvalue": 1, "endvalue": 0],
+            ["name": "sizechange", "startvalue": 1, "endvalue": 3],
+            ["name": "colorchange", "startvalue": "1 0 0", "endvalue": "0 1 0.5"]
+        ]
+        let simulator = make(source(capacity: 5, start: 0, rate: 0, burst: 5, operators: operators))
+        simulator.advance(by: step)
+        simulator.particles.removeLeading(2)
+        simulator.normalizedLives = [0, 0.5, 1]
+        for index in simulator.particles.indices {
+            simulator.particles[index].alpha = 0.5
+            simulator.particles[index].size = 2
+            simulator.particles[index].color = SIMD3(repeating: 1)
+        }
+        let retained = simulator.particles
+        for index in operators.indices {
+            simulator.apply(operatorIndex: index, duration: step, timing: .init(), rate: 1)
+        }
+        return [retained, simulator.particles].flatMap { particles in
+            particles.map { [Double($0.id), $0.alpha, $0.size, $0.color.x, $0.color.y, $0.color.z] }
+        }
+    }
+
     static func liveRenderStorage() -> [[String: Any]] {
         (1..<64).map { prefix in
             let input = source(capacity: 96, start: 0, rate: 0, burst: 96,
@@ -620,6 +644,7 @@ import simd
             "complete": complete(), "cancellation": cancellation(), "fieldWriters": fieldWriterBaselines(),
             "sizeChangeInstance": sizeChangeInstanceValues(), "colorChangeInstance": colorChangeInstanceValues(),
             "orderedDeaths": orderedDeaths(), "compaction": leadingDeathCompaction(),
+            "appearanceWithDeadPrefix": appearanceWithDeadPrefix(),
             "liveRenderStorage": liveRenderStorage(), "birthStep": birthStep()]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))

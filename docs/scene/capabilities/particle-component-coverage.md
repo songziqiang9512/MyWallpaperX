@@ -13,6 +13,8 @@ root local/world、layer/world/camera、attachment 与 child space 分别保身�
 
 算子分派沿原定义下标读取类型，同一序号访问既有执行计划，Debug 的旗标仍按该序号观测。预热和实时步进共用这一入口，保作者顺序及失败行为，退出逐步搬运完整作者算子。用实际预热与实时执行点检查编译结果，再核同源 CPU、状态／后继和独立作品封帧。
 
+[AlphaChange、SizeChange 与 ColorChange](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator%2BOperators.swift)各自在执行期间借用当前存活粒子的连续区间，只写对应字段，不逐粒子读回并替换整个状态。已死亡的前缀不参与运算，存活区间与本步归一化粒龄都从下标 0 开始。保留旧快照时仍由数组写时复制隔离；不跨算子持有指针或合并不同曲线。见[前缀与快照检查](../../../script/tests/scene/test_scene_particle_prewarm_work.py)。
+
 源码：[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift)、[PlaybackState](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift)。
 
 <a id="prewarm-work"></a>

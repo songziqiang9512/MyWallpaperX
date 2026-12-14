@@ -158,8 +158,12 @@ nonisolated extension SceneParticleSimulator {
 #endif
                 break
             }
-            for index in particles.indices {
-                particles[index].alpha *= plan.value(at: normalizedLives[index])
+            guard !particles.isEmpty else { break }
+            let lives = normalizedLives
+            particles.withUnsafeMutableBufferPointer { buffer in
+                for index in buffer.indices {
+                    buffer[index].alpha *= plan.value(at: lives[index])
+                }
             }
 #if DEBUG
             if observesParticles {
@@ -174,8 +178,12 @@ nonisolated extension SceneParticleSimulator {
                 break
             }
             let instanceSize = effectiveSizeOverride
-            for index in particles.indices {
-                particles[index].size *= plan.value(at: normalizedLives[index]) * instanceSize
+            guard !particles.isEmpty else { break }
+            let lives = normalizedLives
+            particles.withUnsafeMutableBufferPointer { buffer in
+                for index in buffer.indices {
+                    buffer[index].size *= plan.value(at: lives[index]) * instanceSize
+                }
             }
 #if DEBUG
             if observesParticles {
@@ -189,8 +197,12 @@ nonisolated extension SceneParticleSimulator {
 #endif
                 break
             }
-            for index in particles.indices {
-                particles[index].color *= plan.value(at: normalizedLives[index])
+            guard !particles.isEmpty else { break }
+            let lives = normalizedLives
+            particles.withUnsafeMutableBufferPointer { buffer in
+                for index in buffer.indices {
+                    buffer[index].color *= plan.value(at: lives[index])
+                }
             }
 #if DEBUG
             if observesParticles {

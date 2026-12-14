@@ -319,6 +319,12 @@ class SceneParticlePrewarmWorkTests(unittest.TestCase):
         self.assertEqual(mixed["nextSurvivors"], mixed_survivors)
         self.assertEqual(mixed["nextAges"], [5 / 32] * 91)
 
+    def test_appearance_uses_live_offsets_and_keeps_the_retained_view(self) -> None:
+        self.assertEqual(self.result["appearanceWithDeadPrefix"], [
+            [2, 0.5, 2, 1, 1, 1], [3, 0.5, 2, 1, 1, 1], [4, 0.5, 2, 1, 1, 1],
+            [2, 0.5, 2, 1, 0, 0], [3, 0.25, 4, 0.5, 0.5, 0.25], [4, 0, 6, 0, 1, 0.5],
+        ])
+
     def test_live_and_zero_step_render_views_share_nonzero_head_storage(self) -> None:
         rows = self.result["liveRenderStorage"]
         self.assertEqual([row["prefix"] for row in rows], list(range(1, 64)))
