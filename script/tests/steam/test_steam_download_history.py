@@ -320,11 +320,20 @@ import Foundation
         precondition(interrupted.state == .failed && interrupted.stagingLeaseIdentity?.isComplete == true
             && interrupted.stagingPath != nil && interrupted.stagingManifestId == "44")
         precondition(completeRestart.history.filter { $0.jobID == interrupted.id }.count == 1)
-        completeRestart.reconcileInterruptedCommits(published: ["412": preparedByWorkshop["412"]!])
+        var publishedReads = 0
+        func readPublished() -> [String: SteamWorkshopLibraryCommit] {
+            publishedReads += 1
+            return ["412": preparedByWorkshop["412"]!]
+        }
+        completeRestart.reconcileInterruptedCommits(published: readPublished())
+        precondition(publishedReads == 1 && completeRestart.job(id: jobsByWorkshop["411"]!)?.state == .failed,
+            "staged jobs fail without a committed pointer and committing jobs share one snapshot")
         precondition(completeRestart.job(id: jobsByWorkshop["412"]!)?.state == .completed,
             "matching current ready pointer settles an interrupted current commit")
         let completeAgain = SteamDownloadJobStore(persistenceURL: completeURL, now: { clock })
         precondition(completeAgain.history.filter { $0.jobID == interrupted.id }.count == 1)
+        completeAgain.reconcileInterruptedCommits(published: readPublished())
+        precondition(publishedReads == 1, "no commit left to resolve after restart")
         var matrixObject = try JSONSerialization.jsonObject(with: completeBytes) as! [String: Any]
         var matrixJobs = matrixObject["jobs"] as! [[String: Any]]
         for index in matrixJobs.indices {

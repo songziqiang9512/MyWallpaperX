@@ -55,8 +55,12 @@ final class SteamWorkshopLibraryVersionLeaseRegistry {
         retiringStorageIdentities.remove(storageIdentity.lowercased())
     }
 
-    func protectedStorageIdentities() -> Set<String> {
+    func pruneExpiredLeases() {
         entries = entries.filter { $0.value.lease != nil }
+    }
+
+    func protectedStorageIdentities() -> Set<String> {
+        pruneExpiredLeases()
         return entries.values.reduce(into: Set<String>()) { result, entry in
             result.formUnion(entry.lease?.storageIdentities ?? [])
         }

@@ -221,7 +221,9 @@ enum CacheClearOption {
         downloadJobStore = SteamDownloadJobStore(persistenceURL: libraryRoot.deletingLastPathComponent().appendingPathComponent("jobs.json"))
         restoreInstalledLibrarySnapshot()
     }
-    func referencedLibraryStorageIdentities() -> Set<String> { [] }
+    let steamLibraryVersionLeaseRegistry = SteamWorkshopLibraryVersionLeaseRegistry()
+    var protectionReads = 0
+    func referencedLibraryStorageIdentities() -> Set<String> { protectionReads += 1; return [] }
     func reconcileDownloadCommits(_ snapshots: [String: SteamWorkshopDownloadMetadataSnapshot]) {
         reconciledCounts.append(snapshots.count)
     }
@@ -358,6 +360,9 @@ enum CacheClearOption {
         for _ in 0..<5 { reloadHandle = service.reloadInstalledItems() }
         precondition(service.metadataReads == 1 && service.reconciledCounts == [1],
             "queued refreshes must not enumerate the index or reconcile before the current scan finishes")
+        precondition(service.protectionReads == 0, "no recovery journal means no playback-source walk")
+        let journal = library.appendingPathComponent(".mywallpaperx-steam-publications", isDirectory: true)
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
         var reloadCompleted = false
         let reloadWait = Task { await reloadHandle?.value; reloadCompleted = true }
         precondition(service.installedLibraryScanGeneration == 6,
@@ -368,6 +373,8 @@ enum CacheClearOption {
             + " (started=\(ScanGate.gate { ScanGate.started }), peak=\(ScanGate.gate { ScanGate.peakInFlight }))")
         ScanGate.gate { ScanGate.hold = false }
         try await waitUntil("catch-up held after stale result") { ScanGate.gate { ScanGate.started == 2 } }
+        precondition(service.protectionReads == 1 && !FileManager.default.fileExists(atPath: journal.path),
+            "the catch-up must check for a new journal and run protected recovery before scanning")
         precondition(!reloadCompleted && service.downloads.isEmpty,
             "the shared reload handle must include the coalesced scan, and the stale first scan must not publish")
         ScanGate.gate { ScanGate.holdCatchup = false }
@@ -392,7 +399,13 @@ enum CacheClearOption {
         // --- Scenario 2: deletion interleaved with an in-flight scan. ---
         ScanGate.gate { ScanGate.hold = true }
         for index in 2...6 { try removeItem(String(100_000 + index)) }
+        let dangling = base.appendingPathComponent("unavailable-journal")
+        try FileManager.default.createSymbolicLink(at: journal, withDestinationURL: dangling)
         let deletionReload = service.reloadInstalledItems()
+        let untouched = try FileManager.default.destinationOfSymbolicLink(atPath: journal.path)
+        precondition(service.protectionReads == 2 && untouched == dangling.path,
+            "a dangling link is not evidence of absence and must never be followed")
+        try FileManager.default.removeItem(at: journal)
         try await waitUntil("post-deletion scan started") { ScanGate.gate { ScanGate.started == 3 } }
         service.reloadInstalledItems()
         precondition(service.installedLibraryScanGeneration == 8)

@@ -97,9 +97,14 @@ extension SteamWorkshopService {
     // Recovery, metadata reads and reconciliation run once per actual scan, including the catch-up.
     private func prepareInstalledLibraryScan() -> (Int, [String: SteamWorkshopDownloadMetadataSnapshot],
                                                     SteamWorkshopInstalledLibraryScanContext)? {
-        do { try SteamWorkshopLibraryTransaction.recoverPublications(libraryRoot: steamDownloadLibraryRootURL,
-            retaining: referencedLibraryStorageIdentities()) }
-        catch { statusMessage = String(localized: "Failed to restore the library: \(error.localizedDescription)") }
+        let root = steamDownloadLibraryRootURL
+        if SteamWorkshopLibraryTransaction.mayHavePublicationJournal(libraryRoot: root) {
+            do { try SteamWorkshopLibraryTransaction.recoverPublications(libraryRoot: root,
+                retaining: referencedLibraryStorageIdentities()) }
+            catch { statusMessage = String(localized: "Failed to restore the library: \(error.localizedDescription)") }
+        } else {
+            steamLibraryVersionLeaseRegistry.pruneExpiredLeases()
+        }
         do {
             let managed = try loadManagedDownloadSnapshots(requireComplete: false)
             reconcileDownloadCommits(managed)
@@ -434,12 +439,11 @@ extension SteamWorkshopService {
     /// can be completed from that exact commit. Never infer completion from a nonempty directory.
     private func reconcileDownloadCommits(_ snapshots: [String: SteamWorkshopDownloadMetadataSnapshot]) {
         guard activeDownloadTasks.isEmpty else { return }
-        let published = snapshots.compactMapValues { snapshot -> SteamWorkshopLibraryCommit? in
+        downloadJobStore.reconcileInterruptedCommits(published: snapshots.compactMapValues { snapshot in
             guard let commit = snapshot.commit,
                   SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: steamDownloadLibraryRootURL) else { return nil }
             return commit
-        }
-        downloadJobStore.reconcileInterruptedCommits(published: published)
+        })
     }
 
     func persistDownloadMetadata(item: SteamWorkshopBrowserItem, id: String, targetURL: URL, fetchedAt: Date = Date()) {

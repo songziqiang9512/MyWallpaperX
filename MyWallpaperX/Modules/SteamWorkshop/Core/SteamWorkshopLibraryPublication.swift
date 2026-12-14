@@ -190,6 +190,14 @@ nonisolated extension SteamWorkshopLibraryTransaction {
     }
 
 
+    /// Only a missing entry can skip the playback-reference walk. Release
+    /// the probe descriptor before that walk; recovery still opens its own journal.
+    static func mayHavePublicationJournal(libraryRoot: URL) -> Bool {
+        guard let library = try? absoluteDirectory(libraryRoot) else { return true }
+        var entry = stat()
+        return fstatat(library.value, publicationsName, &entry, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT
+    }
+
     static func recoverPublications(libraryRoot: URL, retaining identities: Set<String> = [],
                                     matchingItemID: String? = nil) throws {
         guard let library = try? absoluteDirectory(libraryRoot),

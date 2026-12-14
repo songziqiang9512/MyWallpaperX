@@ -100,7 +100,7 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 
 验收覆盖无元数据、超预算、未知、缺依赖或入口，以及摘要错误、路径逃逸、旧代和标记不符。签名 Debug 从「我的下载」实呈默认 loose（1439846152 的隔离副本）、自命名包（3141421197 的隔离副本）、独立原包 3653620838，以及工程超过 1 MiB 的 Other loose。损坏入口报告失败，前任窗口持续。编目门独立核对同名包目录和含 `scene.json` 的 Web 反例。证据归 `.artifacts/scene-published-entry-20261204/manifest.json`。普通播放免读下载摘要。
 
-任务沿 `running → staged → committing → completed` 持久化推进，receipt/commit 先落盘再推进。失败、取消、空间不足或重复 terminal 不破坏旧 ready；成功后的 staging 清理失败不回滚已发布 ready，未释放清理责任保留并有界重试。
+任务沿 `running → staged → committing → completed` 持久化推进，receipt/commit 先落盘再推进。失败、取消、空间不足或重复 terminal 不破坏旧 ready；成功后的 staging 清理失败不回滚已发布 ready，未释放清理责任保留并有界重试。每次整库扫描（含合并后的补扫）仅在确认发布日志目录项不存在时，省去恢复用的播放路径遍历，仍清理失效的弱租约；不确定时仍收集保护集、重新打开日志并按原规则恢复。任务对账仅在有 `committing` 任务时才于首次状态变更前核对发布标记，`staged` 不据此转为成功。后台编目与回收另行检查，不复用上述判断。
 
 <a id="published-download-feedback"></a>
 原子发布返回本次已写入的代际与元数据，并在同一同步段推进持久任务完成。保存期间沿现进度 owner 回显。后台用原记录构造器投影新发布项，显示容量取 receipt 的有效载荷加当前标记字节数；声明依赖定向读中央索引，遗留依赖仍用原目录回退。交还同一资料库的 ready 记录后清理当次进度。期间触发外部刷新时只检查本项的已发布代际，账号切换仅影响账号专属反馈。全库扫描随后处理外部变化、依赖回填和持久快照，并恢复失败或失效的单项投影。下载执行门在整库扫描开始前断言进度清除时已出现 ready，覆盖 Scene、Web、Video、无入口内容、重下与账号切换。资料库门核对 Other 的依赖，AppKit 门核对保存中的重试卡片连续显示。实际 Steam 网络和复制时长另行测量。

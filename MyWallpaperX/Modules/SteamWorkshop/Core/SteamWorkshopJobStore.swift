@@ -441,8 +441,11 @@ final class SteamDownloadJobStore: ObservableObject {
 
 
     /// Caller supplies only available, published metadata pointers. Unpublished directories cannot settle a job.
-    func reconcileInterruptedCommits(published: [String: SteamWorkshopLibraryCommit]) {
-        for job in activeJobs where job.state == .staged || job.state == .committing {
+    func reconcileInterruptedCommits(published readPublished: @autoclosure () -> [String: SteamWorkshopLibraryCommit]) {
+        let active = activeJobs
+        // Freeze the available pointers before any job mutation, and only if a commit can consume them.
+        let published = active.contains { $0.state == .committing } ? readPublished() : [:]
+        for job in active where job.state == .staged || job.state == .committing {
             if job.state == .committing, let commit = published[job.workshopItemId],
                commit == job.preparedCommit, !commit.removed {
                 _ = apply(.completed, toID: job.id)
