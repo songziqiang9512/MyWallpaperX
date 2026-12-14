@@ -100,6 +100,16 @@ extension PlaylistDirectoryHarness {
         let reorderFlow = reorderingCollection.collectionViewLayout as! NSCollectionViewFlowLayout
         reorderingCollection.selectionIndexPaths = [IndexPath(item: 2, section: 0)]
         let originalItems = Dictionary(uniqueKeysWithValues: (1...3).map { index in (authority[index - 1].id, reorderingCollection.item(at: IndexPath(item: index, section: 0))!) })
+        let delivered = NSImage(size: .init(width: 32, height: 32))
+        reorderCovers[first.id] = WallpaperPlaylistArtwork(image: delivered)
+        authority[0] = .init(id: first.id, name: first.name + " updated", count: first.count + 1, coverReference: first.coverReference)
+        publishReorder()
+        let updated = reorderingCollection.item(at: IndexPath(item: 1, section: 0))
+        checks["same-order-directory-update-refreshes-metadata-and-cover-without-losing-selection"] =
+            reorder.entries == authority && reorder.selectedPlaylistID == second.id && updated === originalItems[first.id]
+            && updated.flatMap { descendants($0.view, of: NSImageView.self).last?.image } === delivered
+        authority[0] = first
+        publishReorder()
         let reorderBoard = NSPasteboard.withUniqueName()
         defer { reorderBoard.releaseGlobally() }
         func beginReorder(_ id: UUID) -> DirectoryDropInfo {

@@ -115,8 +115,10 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
         loadViewIfNeeded()
         authoritativeEntries = entries
         let ids = entries.map(\.id)
+        let uniqueIDs = Set(ids)
+        let installedIDs = self.entries.map(\.id)
         let invalid = self.resetEpoch != resetEpoch || !canEdit || !permitsReordering
-            || Set(ids) != Set(self.entries.map(\.id))
+            || (ids != installedIDs && uniqueIDs != Set(installedIDs))
             || (activeDragID != nil && reorderToken == nil && originalOrder != ids)
         if invalid { retireDrag() }
         self.resetEpoch = resetEpoch
@@ -124,9 +126,14 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
         self.covers = covers; self.preferredColumns = preferredColumns
         self.permitsReordering = permitsReordering; self.canEdit = canEdit
         if hasCommittedAuthority(order: ids) { retireDrag() }
-        let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
-        let order = pendingOrder ?? (activeDragID == nil ? ids : (queuedEntries ?? self.entries).map(\.id))
-        installEntries(order.compactMap { byID[$0] })
+        precondition(uniqueIDs.count == ids.count, "Duplicate playlist ID")
+        let preview = pendingOrder ?? (activeDragID == nil ? nil : (queuedEntries ?? self.entries).map(\.id))
+        if let preview, preview != ids {
+            let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+            installEntries(preview.compactMap { byID[$0] })
+        } else {
+            installEntries(entries)
+        }
         configureVisibleItems()
         view.needsLayout = true
         updateCoverDemand()
