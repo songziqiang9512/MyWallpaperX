@@ -612,16 +612,23 @@ nonisolated final class DemandDataGate: @unchecked Sendable {
                 loader: { await lowGates[index].wait(); return bytes }, cancellation: lowTokens[index]) { _ in reservedFinished += 1 }
         }
         checks["twoPrefetchSourcesCanOccupyBackgroundSlots"] = pump { lowGates[0].waiting && lowGates[1].waiting }
+        let extraPrefetch = ThumbnailCacheRequestCancellation(), joinEvents = DemandEvents()
         reserved.loadImageDataAsync(forKey: "low-source-2", priority: .prefetch,
+            onPriorityPromotion: { joinEvents.record("promoted") },
             loader: { await lowGates[2].wait(); return bytes }, cancellation: lowTokens[2]) { _ in reservedFinished += 1 }
+        reserved.loadImageDataAsync(forKey: "low-source-2", priority: .prefetch,
+            loader: { joinEvents.record("duplicate"); return nil }, cancellation: extraPrefetch) { _ in joinEvents.record("cancelled") }
+        extraPrefetch.cancel()
         RunLoop.main.run(until: Date().addingTimeInterval(0.04))
         checks["prefetchCannotConsumeAllVisibleSourceCapacity"] = !lowGates[2].waiting
+        checks["anotherPrefetchDoesNotPromoteTheSharedProducer"] = joinEvents.values.isEmpty
         reserved.loadImageDataAsync(forKey: "low-source-2", priority: .visible, loader: { nil }) { _ in reservedFinished += 1 }
         reserved.loadRawDataAsync(forKey: "visible-source", loader: { await visibleGate.wait(); return bytes }) { _ in reservedFinished += 1 }
         checks["pendingPrefetchPromotionUsesReservedSourceSlot"] = pump { lowGates[2].waiting }
         checks["newVisibleSourceUsesOtherReservedSlot"] = pump { visibleGate.waiting }
         lowGates.forEach { $0.release() }; visibleGate.release()
         checks["allReservedSourceConsumersFinish"] = pump { reservedFinished == 5 }
+        checks["visibleJoinAlonePromotesTheSurvivingPrefetch"] = joinEvents.values == ["promoted"]
         reserved.clearAll()
 
         let admissions = ThumbnailCache(namespace: "fixed-source-admission-" + UUID().uuidString)

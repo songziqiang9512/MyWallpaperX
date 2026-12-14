@@ -91,7 +91,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         var consumers: [UUID: ThumbnailCacheRequestPriority] = [:]
         var pinnedPriority: ThumbnailCacheRequestPriority?
         var priority: ThumbnailCacheRequestPriority {
-            max(pinnedPriority ?? .prefetch, consumers.values.max() ?? .prefetch)
+            pinnedPriority == .visible || consumers.values.contains(.visible) ? .visible : .prefetch
         }
         // Invalidation revokes this request's cache permission; joining cannot restore it.
         var allowsCaching = true
@@ -458,8 +458,8 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
                           cancellation: (any ThumbnailCacheLoadCancellation)?, request: Request) {
         if cancellation != nil { request.consumers[consumer] = priority }
         else { request.pinnedPriority = max(priority, request.pinnedPriority ?? .prefetch) }
-        // A promoted source may use reserved visible capacity immediately.
-        dispatchPendingLocked(.source)
+        // Only a visible join can promote waiting work. Enqueue and slot release still dispatch.
+        if priority == .visible { dispatchPendingLocked(.source) }
     }
 
     private func detachConsumer(_ consumer: UUID, key: RequestKey, request: Request) {
@@ -567,10 +567,9 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     }
 
     private func nextWorkIndex(_ work: [Work]) -> Int? {
-        work.indices.max { lhs, rhs in
-            let left = work[lhs].request.priority, right = work[rhs].request.priority
-            return left == right ? lhs > rhs : left < right
-        }
+        guard work.count > 1 else { return work.indices.first }
+        // With two priority levels, the first visible job wins; otherwise keep FIFO.
+        return work.firstIndex { $0.request.priority == .visible } ?? 0
     }
 
     private func storedImage(at url: URL, decoder: (Data) -> GridThumbnailDecoder.Image?) -> GridThumbnailDecoder.Image? {
