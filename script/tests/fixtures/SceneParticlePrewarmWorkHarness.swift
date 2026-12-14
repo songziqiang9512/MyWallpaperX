@@ -533,12 +533,12 @@ import simd
                 }]
     }
 
-    static func appearanceWithDeadPrefix() -> [[Double]] {
+    static func appearanceWithDeadPrefix(extraOperators: [[String: Any]] = []) -> [[Double]] {
         let operators: [[String: Any]] = [
             ["name": "alphachange", "startvalue": 1, "endvalue": 0],
             ["name": "sizechange", "startvalue": 1, "endvalue": 3],
             ["name": "colorchange", "startvalue": "1 0 0", "endvalue": "0 1 0.5"]
-        ]
+        ] + extraOperators
         let simulator = make(source(capacity: 5, start: 0, rate: 0, burst: 5, operators: operators))
         simulator.advance(by: step)
         simulator.particles.removeLeading(2)
@@ -645,6 +645,10 @@ import simd
             "sizeChangeInstance": sizeChangeInstanceValues(), "colorChangeInstance": colorChangeInstanceValues(),
             "orderedDeaths": orderedDeaths(), "compaction": leadingDeathCompaction(),
             "appearanceWithDeadPrefix": appearanceWithDeadPrefix(),
+            "oscillationsWithDeadPrefix": appearanceWithDeadPrefix(extraOperators: [
+                ["name": "oscillatealpha", "scalemin": 0.5, "scalemax": 0.5, "blendoutstart": 0, "blendoutend": 1],
+                ["name": "oscillatesize", "scalemin": 2, "scalemax": 2, "blendinstart": 0, "blendinend": 1]
+            ]),
             "liveRenderStorage": liveRenderStorage(), "birthStep": birthStep()]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))

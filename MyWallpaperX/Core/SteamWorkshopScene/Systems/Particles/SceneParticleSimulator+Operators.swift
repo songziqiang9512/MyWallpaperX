@@ -210,47 +210,9 @@ nonisolated extension SceneParticleSimulator {
             }
 #endif
         case .oscillateAlpha:
-            let executionPlan = operatorExecutionPlans[operatorIndex]
-            guard let oscillationPlan = executionPlan.scalarOscillation else {
-#if DEBUG
-                componentObservation?.record("operator", operatorIndex, "unavailable", reason: "prepared-plan-unavailable", time: simulationTime)
-#endif
-                break
-            }
-            let blend = executionPlan.blend
-            for index in particles.indices {
-                let factor = oscillationFactor(
-                    oscillationPlan, particleID: particles[index].id, age: particles[index].age
-                )
-                particles[index].alpha *= 1 + (factor - 1)
-                    * operatorBlend(blend, normalizedLives[index])
-            }
-#if DEBUG
-            if observesParticles {
-                componentObservation?.record("operator", operatorIndex, "evaluated", reason: "alpha-oscillation-evaluated", time: simulationTime, particleID: particles[0].id)
-            }
-#endif
+            applyScalarOscillation(operatorIndex: operatorIndex, writesSize: false)
         case .oscillateSize:
-            let executionPlan = operatorExecutionPlans[operatorIndex]
-            guard let oscillationPlan = executionPlan.scalarOscillation else {
-#if DEBUG
-                componentObservation?.record("operator", operatorIndex, "unavailable", reason: "prepared-plan-unavailable", time: simulationTime)
-#endif
-                break
-            }
-            let blend = executionPlan.blend
-            for index in particles.indices {
-                let factor = oscillationFactor(
-                    oscillationPlan, particleID: particles[index].id, age: particles[index].age,
-                )
-                particles[index].size *= 1 + (factor - 1)
-                    * operatorBlend(blend, normalizedLives[index])
-            }
-#if DEBUG
-            if observesParticles {
-                componentObservation?.record("operator", operatorIndex, "evaluated", reason: "size-oscillation-evaluated", time: simulationTime, particleID: particles[0].id)
-            }
-#endif
+            applyScalarOscillation(operatorIndex: operatorIndex, writesSize: true)
         case .oscillatePosition:
             let executionPlan = operatorExecutionPlans[operatorIndex]
             guard let oscillationPlan = executionPlan.positionOscillation else {
@@ -507,4 +469,31 @@ nonisolated extension SceneParticleSimulator {
         }
     }
 
+    @inline(__always)
+    private func applyScalarOscillation(operatorIndex: Int, writesSize: Bool) {
+        guard let plan = operatorExecutionPlans[operatorIndex].scalarOscillation else {
+#if DEBUG
+            componentObservation?.record("operator", operatorIndex, "unavailable", reason: "prepared-plan-unavailable", time: simulationTime)
+#endif
+            return
+        }
+        guard !particles.isEmpty else { return }
+        let blend = operatorExecutionPlans[operatorIndex].blend
+        let lives = normalizedLives
+        particles.withUnsafeMutableBufferPointer { buffer in
+            for index in buffer.indices {
+                let factor = oscillationFactor(plan, particleID: buffer[index].id, age: buffer[index].age)
+                let multiplier = 1 + (factor - 1) * operatorBlend(blend, lives[index])
+                if writesSize {
+                    buffer[index].size *= multiplier
+                } else {
+                    buffer[index].alpha *= multiplier
+                }
+            }
+        }
+#if DEBUG
+        let reason = writesSize ? "size-oscillation-evaluated" : "alpha-oscillation-evaluated"
+        componentObservation?.record("operator", operatorIndex, "evaluated", reason: reason, time: simulationTime, particleID: particles[0].id)
+#endif
+    }
 }

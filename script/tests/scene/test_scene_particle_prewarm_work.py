@@ -325,6 +325,12 @@ class SceneParticlePrewarmWorkTests(unittest.TestCase):
             [2, 0.5, 2, 1, 0, 0], [3, 0.25, 4, 0.5, 0.5, 0.25], [4, 0, 6, 0, 1, 0.5],
         ])
 
+    def test_scalar_oscillations_follow_the_prior_writers_and_live_offsets(self) -> None:
+        self.assertEqual(self.result["oscillationsWithDeadPrefix"], [
+            [2, 0.5, 2, 1, 1, 1], [3, 0.5, 2, 1, 1, 1], [4, 0.5, 2, 1, 1, 1],
+            [2, 0.25, 2, 1, 0, 0], [3, 0.1875, 6, 0.5, 0.5, 0.25], [4, 0, 12, 0, 1, 0.5],
+        ])
+
     def test_live_and_zero_step_render_views_share_nonzero_head_storage(self) -> None:
         rows = self.result["liveRenderStorage"]
         self.assertEqual([row["prefix"] for row in rows], list(range(1, 64)))
