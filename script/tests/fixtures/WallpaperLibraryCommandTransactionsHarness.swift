@@ -364,6 +364,25 @@ private struct RemovalFileResult {
                 distinct = distinct && view.plays.last?.0 != before && [a, b, c].contains(view.plays.last!.0)
             }
             checks["playlist-random-never-replays-current-and-retains-one-mode-owner"] = distinct && manager.randomRequests == 30
+            let unavailable = WallpaperContentItem(reference: a, providerReference: a, locator: .init(), title: "A",
+                kind: .video, publishedAvailability: .unavailable, capabilities: [.inspect], metadata: .init(),
+                acquisition: .idle, update: .idle, aliases: [])
+            view.presentation.queryResult.items = [unavailable]
+            let previous = view.plays.count
+            commands.playDisplayed()
+            commands.playDisplayed(random: true)
+            checks["playlist-with-no-playable-row-does-not-switch-mode-or-dispatch"] =
+                view.plays.count == previous && manager.randomRequests == 30
+            view.presentation.queryResult.items = [unavailable, content(b), content(c)]
+            commands.playDisplayed()
+            checks["playlist-play-skips-unavailable-prefix"] = view.plays.last?.0 == b
+            let proposal = manager.libraryPlaybackSequence.proposeSelection(c, from: source)!
+            let ticket = manager.playbackSwitch.begin(.video).0
+            precondition(manager.libraryPlaybackSequence.stage(proposal, ticket: ticket))
+            view.presentation.queryResult.items = [content(c), content(b), content(a)]
+            commands.playDisplayed(random: true)
+            checks["playlist-random-prefers-fresh-over-pending-and-current"] = view.plays.last?.0 == a
+                && manager.randomRequests == 31
             _ = manager.select(a, source: source)
             view.relationships = .init(revision: 1, resetEpoch: UUID(), playlists: [], members: [], favorites: [], recent: [], aliases: [.init(alias: a, canonical: b, proof: .publishedDownload)], locators: [])
             view.presentation.queryResult.items = [content(b), content(c)]

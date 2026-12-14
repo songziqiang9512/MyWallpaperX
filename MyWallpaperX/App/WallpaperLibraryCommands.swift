@@ -119,8 +119,9 @@ import Combine
     }
 
     func playDisplayed(random: Bool = false) {
-        let playable = workspace.presentation.queryResult.items.filter { $0.capabilities.contains(.play) }
-        let chosen: WallpaperContentItem?
+        let items = workspace.presentation.queryResult.items
+        let chosen: Int?
+        func firstPlayable() -> Int? { items.indices.first { items[$0].capabilities.contains(.play) } }
         if random {
             let committed = manager.libraryPlaybackSequence.committed?.reference
             let requested = manager.libraryPlaybackSequence.pending?.proposal.entry.reference
@@ -128,15 +129,19 @@ import Combine
                 relationships: workspace.relationships)
             let current = committed.map { identities?[$0] ?? $0 }
             let pending = requested.map { identities?[$0] ?? $0 }
-            let alternatives = playable.filter { $0.reference != current }
-            let fresh = alternatives.filter { $0.reference != pending }
-            chosen = (fresh.isEmpty ? alternatives : fresh).randomElement() ?? playable.first
+            // Retain displayed order and duplicate weights without copying cards.
+            let alternatives = items.indices.filter {
+                items[$0].capabilities.contains(.play) && items[$0].reference != current
+            }
+            let fresh = pending == nil ? alternatives : alternatives.filter { items[$0].reference != pending }
+            chosen = (fresh.isEmpty ? alternatives : fresh).randomElement() ?? firstPlayable()
         } else {
-            chosen = playable.first
+            chosen = firstPlayable()
         }
         guard let chosen else { return }
+        let reference = items[chosen].reference
         if random { manager.setRandomPlaybackEnabled(true) }
-        workspace.play(chosen.reference)
+        workspace.play(reference)
     }
 
     func toggleSelectionMode() {

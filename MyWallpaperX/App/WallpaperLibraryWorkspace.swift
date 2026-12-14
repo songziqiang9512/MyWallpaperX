@@ -302,7 +302,9 @@ import Foundation
         do {
             let target = try content(for: reference)
             let snapshot = try captured ?? capturePlaybackSnapshot(for: reference)
-            let requested = snapshot.entries.contains(where: { $0.reference == reference }) ? reference : target.reference
+            // Only a remapped alias needs to distinguish literal from canonical membership.
+            let requested = reference == target.reference || snapshot.entries.contains(where: { $0.reference == reference })
+                ? reference : target.reference
             guard manager.requestLibraryPlayback(reference: requested, from: snapshot, cause: cause) != nil else {
                 throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "The wallpaper is currently unavailable. Locate the file or download it again.")])
             }

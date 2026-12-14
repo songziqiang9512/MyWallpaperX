@@ -20,12 +20,12 @@ enum WallpaperLibraryPlaybackRouting {
         switch owner.provider {
         case .videoLibrary:
             guard content.kind == .video, pending.ticket.runtime == .video,
-                  let value = manager.wallpapers.first(where: { $0.id.utf8.elementsEqual(owner.sourceID.utf8) }) else { return false }
+                  let value = owner.firstMatchingSource(in: manager.wallpapers, id: { $0.id }) else { return false }
             manager.setAsWallpaper(value, libraryPending: pending)
             return true
         case .staticImageLibrary:
             guard content.kind == .image, pending.ticket.runtime == .systemStill,
-                  let value = images.wallpapers.first(where: { $0.id.utf8.elementsEqual(owner.sourceID.utf8) }) else { return false }
+                  let value = owner.firstMatchingSource(in: images.wallpapers, id: { $0.id }) else { return false }
             manager.setStaticWallpaper(URL(fileURLWithPath: value.path), libraryPending: pending)
             return true
         case .steamWorkshop:

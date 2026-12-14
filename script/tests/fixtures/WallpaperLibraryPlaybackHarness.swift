@@ -157,6 +157,21 @@ struct SteamWorkshopDownloadRecord {
             manager.switchPrepared(ticket,endpoint:endpoint.endpoint)
             endpoint.show(manager)
         }
+        for runtime in [WallpaperRuntimeKind.video, .systemStill] {
+            let (manager, steam, pixabay, images) = setup()
+            manager.libraryPlaybackDispatcher = { _ in true }
+            let reference = references[runtime]!
+            let ticket = manager.requestLibraryPlayback(reference: reference, from: snapshot)!
+            let pending = manager.libraryPlaybackSequence.pending!
+            manager.wallpapers = [.init(path: "e\u{301}")]
+            images.wallpapers = [.init(id: "e\u{301}", path: imageURL.path)]
+            let owner = WallpaperReference(provider: reference.provider, sourceID: "\u{e9}")
+            let row = content(reference, kind: runtime == .video ? .video : .image, owner: owner)
+            checks["local-dispatch-rejects-byte-distinct-owner-" + runtime.rawValue] =
+                !WallpaperLibraryPlaybackRouting.dispatch(pending, content: row, manager: manager,
+                    workshop: steam, pixabay: pixabay, images: images)
+            manager.switchFailed(ticket, reason: "missing exact local owner")
+        }
         for source in OnlineImageSource.allCases {
             let library = OnlineImageLibrary.shared
             library.root = root
