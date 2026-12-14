@@ -36,6 +36,28 @@ HARNESS = r'''
         switch v { case let .scalar(x)?: (x * 100000).rounded(); case let .vector3(x,_,_)?: x;
         case let .string(x)?: Double(x) ?? -999; default: -999 }
     }
+    static func admission() -> [String: Bool] {
+        let level = SceneDynamicTarget.layer(layerID: 2, field: .volume)
+        let explicit = SceneDynamicTarget.layer(layerID: 3, field: .alpha)
+        let origin = SceneDynamicTarget.layer(layerID: 1, field: .origin)
+        let missing = SceneDynamicTarget.layer(layerID: 4, field: .scale)
+        let scalar = SceneScriptScalarFrameResult(values: [level: .scalar(0.5), explicit: .scalar(1)],
+            failures: [:], materialFunctionMutations: [], animationMutations: [], layerMutations: [],
+            timelineInputTargets: [level])
+        let vector = SceneScriptVectorFrameResult(values: [origin: .vector3(1,2,3)], failures: [:],
+            materialFunctionMutations: [], animationMutations: [], layerMutations: [],
+            mediaPlaybackCommands: [], videoCommandTargets: [], timelineInputTargets: [origin, missing])
+        let preview: [SceneDynamicTarget: SceneDynamicValue] = [level: .scalar(0.2), explicit: .scalar(2),
+            origin: .vector3(4,5,6), missing: .vector3(7,8,9)]
+        return [
+            "forwardedOnly": scalar.valuesForAdmission(timelineValues: preview, excluding: []) == [level: .scalar(0.2), explicit: .scalar(1)],
+            "scalarDomain": scalar.valuesForAdmission(timelineValues: [level: .scalar(2)], excluding: []) == scalar.values,
+            "rejectedWithoutPreview": scalar.valuesForAdmission(timelineValues: [:], excluding: [level]) == [explicit: .scalar(1)],
+            "absentTarget": vector.valuesForAdmission(timelineValues: preview, excluding: []) == [origin: .vector3(4,5,6)],
+            "rejectedVector": vector.valuesForAdmission(timelineValues: preview, excluding: [origin]).isEmpty,
+            "unchanged": scalar.values[level] == .scalar(0.5) && vector.values[origin] == .vector3(1,2,3),
+        ]
+    }
     static func propertyEvents() throws -> [String: Any] {
         let alpha = SceneDynamicTarget.layer(layerID: 1, field: .alpha)
         let peer = SceneDynamicTarget.layer(layerID: 1, field: .origin)
@@ -351,6 +373,7 @@ HARNESS = r'''
     }
     static func main() throws {
         var out: [String: Any] = [:]
+        out["admission"] = Self.admission()
         out["propertyEvents"] = try propertyEvents()
         out["singleAnimations"] = try singleAnimations()
         let d = descriptor()
@@ -460,6 +483,10 @@ class OwnerEventTransactionTests(unittest.TestCase):
             whole_module_optimization=True)
         run = subprocess.run([str(binary)], text=True, capture_output=True, check=True)
         cls.result = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_admission_forwards_only_existing_accepted_inputs(self):
+        self.assertEqual(len(self.result["admission"]), 6)
+        self.assertTrue(all(self.result["admission"].values()), self.result["admission"])
 
     def test_property_events_keep_real_return_domain_scope_and_owner_transactions(self):
         for label, result in self.result["propertyEvents"].items():

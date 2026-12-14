@@ -187,6 +187,8 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 
 pass Combined wrapper依原timelineTargets精确匹配已编译目标，供hasCurrentAnimation，不把animation字段当已准备轨。原ValueOwner用真实exports和当次init/pending消费区分值返回与无update的input转发；原coordinator保同一角色，vector与scalar沿原preview在admission回接真实Timeline输入。仅转发输入的事件/idle owner不造值writer；真实init本次返回和真实update（包括return input）仍是值writer。已提交无Timeline值归原EvaluationTransaction，pending初始化寿命不延长，无持久输入副本或值相等猜测。两lane只遍历本帧实际转发target集合，退出无关Timeline全表扫描，保原scalar合法域和拒绝过滤。
 
+当帧没有被拒目标时，标量与向量程序直接沿用返回表；有拒绝时先筛除，再转发 Timeline 预览。只替换表中已有且声明转发的目标，标量仍校验类型和取值范围。图层已接纳的写入、字符串、标量、向量依次合入；前面没有写入时可直接复用当前结果。转发的 `origin`、`scale`、`angles` 不覆盖同目标已有写入，显式向量返回不受此例外影响。相机覆盖、快照准备和事务提交仍由原帧驱动执行。
+
 最近真实C/VM与共享coordinator/Playback/Transaction核同pass/改名、current无参/同名、跨域/missing/duplicate、保留句柄/退休/回滚、精确冷目标、Vec2/Vec3、init/事件/timer及真正update角色；App复用冻结九卡和既有官方oracle。作者后继输入、材质与事件资格统一见[运行证据](runtime-evidence-current.md#component-animation-scope)，静态九卡不升级为完整作者动画、其他组件或持续播放；不强制显隐或重复旧矩阵。
 
 <a id="property-timeline-rate"></a>

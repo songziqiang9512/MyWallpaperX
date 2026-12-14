@@ -657,10 +657,15 @@ extension SceneDesktopWallpaperSession {
             for (target, value) in sceneScriptStringResult.values where !rejected.contains(target) {
                 values[target] = value
             }
-            values.merge(sceneScriptResult.valuesForAdmission(
-                timelineValues: timelineValues, excluding: rejected)) { _, current in current }
-            for (target, value) in sceneScriptVectorResult.valuesForAdmission(
-                timelineValues: timelineValues, excluding: rejected) {
+            let scalars = sceneScriptResult.valuesForAdmission(timelineValues: timelineValues, excluding: rejected)
+            if values.isEmpty {
+                values = scalars
+            } else {
+                values.merge(scalars) { _, current in current }
+            }
+            let vectors = sceneScriptVectorResult.valuesForAdmission(timelineValues: timelineValues, excluding: rejected)
+            guard !values.isEmpty else { return vectors }
+            for (target, value) in vectors {
                 if sceneScriptVectorResult.timelineInputTargets.contains(target),
                    case let .layer(_, field) = target,
                    (field == .origin || field == .scale || field == .angles), values[target] != nil { continue }

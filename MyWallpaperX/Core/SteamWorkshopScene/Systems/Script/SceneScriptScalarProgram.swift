@@ -33,11 +33,13 @@ nonisolated struct SceneScriptScalarFrameResult: Equatable, Sendable {
         timelineValues: [SceneDynamicTarget: SceneDynamicValue],
         excluding rejected: Set<SceneDynamicTarget>
     ) -> [SceneDynamicTarget: SceneDynamicValue] {
-        var admitted = values.filter { !rejected.contains($0.key) }
-        for target in timelineInputTargets where admitted[target] != nil {
-            guard let value = timelineValues[target], case let .scalar(number) = value,
+        var admitted = rejected.isEmpty ? values : values.filter { !rejected.contains($0.key) }
+        guard !timelineValues.isEmpty, !admitted.isEmpty else { return admitted }
+        for target in timelineInputTargets {
+            guard let index = admitted.index(forKey: target), let value = timelineValues[target],
+                  case let .scalar(number) = value,
                   SceneScriptValueOwner.acceptsScalar(number, for: target) else { continue }
-            admitted[target] = value
+            admitted.values[index] = value
         }
         return admitted
     }
