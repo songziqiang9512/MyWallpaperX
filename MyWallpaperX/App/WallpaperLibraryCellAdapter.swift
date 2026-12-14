@@ -269,12 +269,14 @@ import Combine
 
     private func resolveSource(_ reference: WallpaperReference) -> Source {
         switch reference.provider {
-        case .videoLibrary: return manager.wallpapers.first(where: { reference.matchesSourceID($0.id) }).map(Source.video) ?? .missing
-        case .staticImageLibrary: return images.wallpapers.first(where: { reference.matchesSourceID($0.id) }).map(Source.image) ?? .missing
-        case .steamWorkshop: return steam.downloads.first(where: { reference.matchesSourceID($0.id) }).map(Source.steam) ?? .missing
+        case .videoLibrary: return reference.firstMatchingSource(in: manager.wallpapers, id: { $0.id }).map(Source.video) ?? .missing
+        case .staticImageLibrary: return reference.firstMatchingSource(in: images.wallpapers, id: { $0.id }).map(Source.image) ?? .missing
+        case .steamWorkshop: return reference.firstMatchingSource(in: steam.downloads, id: { $0.id }).map(Source.steam) ?? .missing
         case .pixabay:
             guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)) else { return .missing }
-            return pixabay.downloadedContent.entries.first(where: { $0.id == id }).map(Source.pixabay) ?? .missing
+            let rows = pixabay.downloadedContent.entries
+            for index in rows.indices where rows[index].id == id { return .pixabay(rows[index]) }
+            return .missing
         case .wallhaven, .pixiv:
             return OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing
         }

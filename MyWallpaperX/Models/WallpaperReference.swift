@@ -42,13 +42,31 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
         let left = sourceID.utf8, right = candidate.utf8
         guard left.first == right.first else { return false }
         let same = left.withContiguousStorageIfAvailable { a in
-            right.withContiguousStorageIfAvailable { b in
-                guard a.count == b.count else { return false }
-                guard let lhs = a.baseAddress, let rhs = b.baseAddress else { return a.isEmpty }
-                return memcmp(lhs, rhs, a.count) == 0
-            }
+            right.withContiguousStorageIfAvailable { Self.equalBytes(a, $0) }
         }
         return same.flatMap { $0 } ?? left.elementsEqual(right)
+    }
+
+    @inline(__always)
+    private static func equalBytes(_ a: UnsafeBufferPointer<UInt8>, _ b: UnsafeBufferPointer<UInt8>) -> Bool {
+        guard a.count == b.count else { return false }
+        guard let lhs = a.baseAddress, let rhs = b.baseAddress else { return a.isEmpty }
+        return memcmp(lhs, rhs, a.count) == 0
+    }
+
+    /// The caller selects this provider’s current rows. Borrow the target once
+    /// per lookup and materialize only the first matching row, not each card.
+    @inline(__always)
+    func firstMatchingSource<Row>(in rows: [Row], id: (Row) -> String) -> Row? {
+        var target = sourceID
+        return target.withUTF8 { expected in
+            for index in rows.indices {
+                let candidate = id(rows[index]).utf8
+                let same = candidate.withContiguousStorageIfAvailable { Self.equalBytes(expected, $0) }
+                if same ?? candidate.elementsEqual(expected) { return rows[index] }
+            }
+            return nil
+        }
     }
 
     func hash(into hasher: inout Hasher) {

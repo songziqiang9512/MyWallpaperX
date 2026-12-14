@@ -69,7 +69,9 @@ extension SteamWorkshopService {
 
     func latestDownloadRecord(for itemID: String) -> SteamWorkshopDownloadRecord? {
         let rows = downloads
-        for index in rows.indices where rows[index].id.utf8.elementsEqual(itemID.utf8) {
+        // Quickly reject unrelated numeric IDs, but never accept canonically
+        // equivalent spellings without checking the original bytes.
+        for index in rows.indices where rows[index].id == itemID && rows[index].id.utf8.elementsEqual(itemID.utf8) {
             return rows[index]
         }
         return nil

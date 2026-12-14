@@ -162,10 +162,14 @@ private final class SteamTopGapClip: NSClipView {
         precondition(matched.count == 2 && matched[reference]?.requiredWebDependencyID == "first"
             && matched[alternate]?.requiredWebDependencyID == "alternate")
         precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
+        precondition(service.latestDownloadRecord(for: alternate.sourceID)?.requiredWebDependencyID == "alternate")
+        precondition(service.latestDownloadRecord(for: "missing") == nil)
         service.downloads.remove(at: 1)
+        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "later")
         precondition(service.latestDownloadRecords(for: [reference])[reference]?.requiredWebDependencyID == "later")
         service.downloads = []
         precondition(service.latestDownloadRecords(for: [reference]).isEmpty)
+        precondition(service.latestDownloadRecord(for: reference.sourceID) == nil)
         var window = NSWindow(contentRect: NSRect(x: 14000, y: 14000, width: 1150, height: 680),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

@@ -39,6 +39,21 @@ import Foundation
                 if expected, reference.hashValue != other.hashValue { hashBreaks += 1 }
             }
         }
+        let sources = Array((opaque + opaque).enumerated())
+        var lookupBreaks = 0
+        for id in opaque + ["missing", "a\0", prefix + "03"] {
+            let reference = WallpaperReference(provider: .videoLibrary, sourceID: id)
+            for rows in [sources, Array(sources.reversed()), []] {
+                let expected = rows.first { $0.element.utf8.elementsEqual(id.utf8) }
+                var inspected = 0
+                let matched = reference.firstMatchingSource(in: rows) { row in
+                    inspected += 1
+                    return row.element
+                }
+                let expectedCount = rows.firstIndex { $0.element.utf8.elementsEqual(id.utf8) }.map { $0 + 1 } ?? rows.count
+                if matched?.offset != expected?.offset || inspected != expectedCount { lookupBreaks += 1 }
+            }
+        }
         let emptyID = WallpaperReference(provider: .videoLibrary, sourceID: "")
         if WallpaperReference(storageKey: emptyID.storageKey) != nil { malformedAccepted += 1 }
         let encoded = Data("x".utf8).base64EncodedString()
@@ -56,6 +71,7 @@ import Foundation
         if WallpaperProvider.workshopItemIDSearchID(from: "abc id=123456 xyz") != "123456" { searchBreaks += 1 }
         let checks = [
             "referenceEqualityFollowsProviderAndBytes": equalityBreaks == 0,
+            "lookupStopsAtFirstExactSourceInCurrentOrder": lookupBreaks == 0,
             "referenceHashAgreesWithEquality": hashBreaks == 0,
             "referenceStorageKeyRoundTrips": storageBreaks == 0,
             "referenceStorageRejectsEmptyOrMalformed": malformedAccepted == 0,
