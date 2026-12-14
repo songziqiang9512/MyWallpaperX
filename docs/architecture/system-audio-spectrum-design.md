@@ -15,6 +15,8 @@ SystemAudioSpectrumService独占采集、需求和约30Hz发布。原 CaptureBuf
 
 `PlaybackSpectrumDelivery`继续由控制面更新有身份的进程目标，后台沿原有界transport发布成品数组，普通帧不经主App的AppKit队列。Scene仍沿原六数组→Inbox→帧快照→shader/Script/particle消费，不让消费者反推显示值或各自调增益、分档。scope、generation、停止及替换撤权归原owner。
 
+[频谱交付](../../MyWallpaperX/Core/Playback/PlaybackSpectrumDelivery.swift)把 Video 柱高和 Scene 六组频段分别作为类型化数据，沿已有单行 JSON 协议发送，避免逐帧把浮点数组装箱成通用对象。Video 沿用原重采样和限幅；Scene 不套用 Video 的限幅，传递目标进程的需求标识，不传采集端的作用域。普通帧仍只保留最新值，Video 停用时的静音仍走有序控制通道。见[跨进程交付回归](../../script/tests/ui/test_playback_process_isolation.py)。
+
 Video需求仍同时要求设置开启、未暂停且有运行中的transport；保留的旧Video也算接收端。目标创建、退出、崩溃与回收重核需求，空Web预热不建立需求。没有接收端不维持采集/FFT；撤Video/Web需求先向旧合法目标投一次有序静音屏障，再拒迟到帧并清父端快照。仅端点/需求变化且采集scope、格式及有效capture epoch未变时，不额外复位仍服务Video/Web的历史；真实process scope、格式、active Scene epoch与恢复边界仍沿原Service重建/token规则。本次不迁移采集生命周期，也不为作者域初态额外重启。
 
 Video helper仍首次开启才建子层并采用已接纳高度；空数组表示未建，不添状态。关闭保留对象及0.18秒淡出，再开启复用，柱数变更沿原重建/清零。

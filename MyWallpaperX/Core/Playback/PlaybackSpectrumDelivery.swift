@@ -93,10 +93,13 @@ nonisolated final class PlaybackSpectrumDelivery: @unchecked Sendable {
         return valid
     }
 
+    private struct OverlayPacket: Encodable {
+        let action = "setSpectrumLevels"
+        let spectrumLevels: [Float]
+    }
+
     private func sendOverlay(_ levels: [Float], required: Bool) {
-        guard let data = try? DaemonNewlineJSON.encodeJSONObject([
-            "action": "setSpectrumLevels", "spectrumLevels": levels
-        ]) else { return }
+        guard let data = try? DaemonNewlineJSON.encode(OverlayPacket(spectrumLevels: levels)) else { return }
         for transport in videoTargets {
             if required { transport.sendRequired(data) }
             else { transport.sendLatest(data) }
@@ -115,6 +118,15 @@ nonisolated final class PlaybackSpectrumDelivery: @unchecked Sendable {
         }
     }
 
+    // Use the destination demand, not the App capture token, for the daemon's scope.
+    private struct ScenePacket: Encodable {
+        let v = SceneDaemonProtocol.version
+        let cmd = "publishAudioSpectrum"
+        let left, right, left32, right32, left64, right64: [Float]
+        let scopeEpoch: UInt64
+        let includesDaemonProcessOutput: Bool
+    }
+
     func publishScene(_ frame: SceneAudioSpectrumRoutedFrame) {
         lock.lock(); defer { lock.unlock() }
         guard routing.accepts(frame.captureToken) else { return }
@@ -129,14 +141,13 @@ nonisolated final class PlaybackSpectrumDelivery: @unchecked Sendable {
         case let .daemon(demand, generation):
             guard let target = sceneTarget, target.generation == generation,
                   target.demand == demand else { return }
-            guard let data = try? DaemonNewlineJSON.encodeJSONObject([
-                "v": SceneDaemonProtocol.version, "cmd": "publishAudioSpectrum",
-                "left": frame.left, "right": frame.right,
-                "left32": frame.left32, "right32": frame.right32,
-                "left64": frame.left64, "right64": frame.right64,
-                "scopeEpoch": demand.scopeEpoch,
-                "includesDaemonProcessOutput": demand.includesCurrentProcessOutput
-            ]) else { return }
+            let packet = ScenePacket(
+                left: frame.left, right: frame.right, left32: frame.left32,
+                right32: frame.right32, left64: frame.left64, right64: frame.right64,
+                scopeEpoch: demand.scopeEpoch,
+                includesDaemonProcessOutput: demand.includesCurrentProcessOutput
+            )
+            guard let data = try? DaemonNewlineJSON.encode(packet) else { return }
             target.transport.sendLatest(data)
         }
     }

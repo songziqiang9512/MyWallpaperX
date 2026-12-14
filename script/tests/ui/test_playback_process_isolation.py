@@ -138,14 +138,14 @@ import Foundation
         let frame = SceneAudioSpectrumRoutedFrame(left: (1...16).map { Float($0) / 32 },
             right: (1...16).map { Float($0) / 64 }, left32: (1...32).map { Float($0) / 64 },
             right32: (1...32).map { Float($0) / 128 }, left64: (1...64).map { Float($0) / 128 },
-            right64: (1...64).map { Float($0) / 256 }, captureToken: .init(
+            right64: (1...64).map { Float($0) / 29 }, captureToken: .init(
                 scopeEpoch: route.scopeEpoch, includesCurrentProcessOutput: false))
         let finished = DispatchSemaphore(value: 0)
         DispatchQueue.global().async {
             // Separate packets by a control so every engine's payload must reach
             // the real pipe; coalescing uses one latest slot per control segment.
             for _ in 0..<10 {
-                delivery.publishOverlay([0.5, 0.6])
+                delivery.publishOverlay([-0.4, 0.12345679, 1.5, 0.6])
                 transport.sendRequired(Data("{}\n".utf8))
                 delivery.publishWeb(Array(repeating: 0.4, count: 128))
                 transport.sendRequired(Data("{}\n".utf8))
@@ -166,6 +166,12 @@ import Foundation
 
         // Decode the real producer's pipe bytes, rather than a separately
         // versioned fixture. A protocol bump must not silently sever audio.
+        let videoLine = lines.first { $0.contains("setSpectrumLevels") }!
+        let video = try JSONDecoder().decode(DaemonCommand.self, from: Data(videoLine.utf8))
+        let bars: [Float] = [0, 0.12345679, 1, 0.6]
+        expect(video.action == "setSpectrumLevels" && video.spectrumLevels ==
+            bars.flatMap { Array(repeating: $0, count: 7) }, "Video keeps clamped and resampled Float levels")
+
         let sceneLine = lines.first { $0.contains("publishAudioSpectrum") }!
         let sceneCommand = try SceneDaemonProtocol.decodeCommand(Data(sceneLine.utf8)).get()
         guard case let .publishAudioSpectrum(audio) = sceneCommand else { fatalError("Scene audio command") }
@@ -174,6 +180,9 @@ import Foundation
                 left32: audio.left32, right32: audio.right32,
                 left64: audio.left64, right64: audio.right64, token: audio.captureToken)
         }
+        expect(audio.captureToken.scopeEpoch == demand.scopeEpoch
+            && audio.captureToken.includesCurrentProcessOutput == demand.includesCurrentProcessOutput,
+            "Scene receives its demand scope, not the source tap token")
         expect(publish(audio), "current daemon scope accepts the real wire frame")
         let received = inbox.latest()
         expect(received.generation > 0 && received.left == frame.left && received.right == frame.right
@@ -467,6 +476,7 @@ final class WallpaperEngine {
             sources = [
                 "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
                 "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
+                "MyWallpaperX/Core/Playback/DaemonProtocol.swift",
                 "MyWallpaperX/Core/Playback/PlaybackSpectrumDelivery.swift",
                 "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaSnapshot.swift",
                 "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaSnapshotStore.swift",
