@@ -202,10 +202,10 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
             layers: [SceneScriptLayerMutation],
             ownedBy effects: [SceneScriptOwnerEffects]
         ) {
-            materialFunctionMutations.append(contentsOf: materialFunctions)
-            animationMutations.append(contentsOf: animations)
-            layerMutations.append(contentsOf: layers)
-            ownerEffects.append(contentsOf: effects)
+            materialFunctionMutations.appendFrameEffects(materialFunctions)
+            animationMutations.appendFrameEffects(animations)
+            layerMutations.appendFrameEffects(layers)
+            ownerEffects.appendFrameEffects(effects)
         }
         for registration in registrations where !failedInitializations.contains(registration.target) {
             switch registration.family {
@@ -231,7 +231,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                     layers: frameResult.layerMutations,
                     ownedBy: frameResult.ownerEffects
                 )
-                mediaPlaybackCommands.append(contentsOf: frameResult.mediaPlaybackCommands)
+                mediaPlaybackCommands.appendFrameEffects(frameResult.mediaPlaybackCommands)
                 vector.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
@@ -308,7 +308,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
             layers: remainingVector.layerMutations,
             ownedBy: remainingVector.ownerEffects
         )
-        mediaPlaybackCommands.append(contentsOf: remainingVector.mediaPlaybackCommands)
+        mediaPlaybackCommands.appendFrameEffects(remainingVector.mediaPlaybackCommands)
         vector.merge(remainingVector)
         let remainingString = stringProgram.evaluate(
             inputs: stringInputs,
@@ -360,6 +360,28 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
 
 }
 
+// The remaining owners often produce the only nonempty batch for a program.
+nonisolated private extension Dictionary where Key == SceneDynamicTarget {
+    mutating func mergeFrameResults(_ incoming: Self) {
+        guard !incoming.isEmpty else { return }
+        if isEmpty { self = incoming } else { merge(incoming) { _, new in new } }
+    }
+}
+
+nonisolated private extension Set where Element == SceneDynamicTarget {
+    mutating func unionFrameTargets(_ incoming: Self) {
+        guard !incoming.isEmpty else { return }
+        if isEmpty { self = incoming } else { formUnion(incoming) }
+    }
+}
+
+nonisolated private extension Array {
+    mutating func appendFrameEffects(_ incoming: Self) {
+        guard !incoming.isEmpty else { return }
+        if isEmpty { self = incoming } else { append(contentsOf: incoming) }
+    }
+}
+
 private nonisolated struct VectorAccumulator {
     var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
     var timelineInputTargets: Set<SceneDynamicTarget> = []
@@ -372,15 +394,15 @@ private nonisolated struct VectorAccumulator {
     var ownerEffects: [SceneScriptOwnerEffects] = []
 
     mutating func merge(_ frame: SceneScriptVectorFrameResult) {
-        values.merge(frame.values) { _, new in new }
-        timelineInputTargets.formUnion(frame.timelineInputTargets)
-        failures.merge(frame.failures) { _, new in new }
-        materialFunctions.append(contentsOf: frame.materialFunctionMutations)
-        animations.append(contentsOf: frame.animationMutations)
-        layers.append(contentsOf: frame.layerMutations)
-        mediaPlaybackCommands.append(contentsOf: frame.mediaPlaybackCommands)
-        videoCommandTargets.formUnion(frame.videoCommandTargets)
-        ownerEffects.append(contentsOf: frame.ownerEffects)
+        values.mergeFrameResults(frame.values)
+        timelineInputTargets.unionFrameTargets(frame.timelineInputTargets)
+        failures.mergeFrameResults(frame.failures)
+        materialFunctions.appendFrameEffects(frame.materialFunctionMutations)
+        animations.appendFrameEffects(frame.animationMutations)
+        layers.appendFrameEffects(frame.layerMutations)
+        mediaPlaybackCommands.appendFrameEffects(frame.mediaPlaybackCommands)
+        videoCommandTargets.unionFrameTargets(frame.videoCommandTargets)
+        ownerEffects.appendFrameEffects(frame.ownerEffects)
     }
 
     var result: SceneScriptVectorFrameResult {
@@ -407,12 +429,12 @@ private nonisolated struct StringAccumulator {
     var ownerEffects: [SceneScriptOwnerEffects] = []
 
     mutating func merge(_ frame: SceneScriptStringFrameResult) {
-        values.merge(frame.values) { _, new in new }
-        failures.merge(frame.failures) { _, new in new }
-        materialFunctions.append(contentsOf: frame.materialFunctionMutations)
-        animations.append(contentsOf: frame.animationMutations)
-        layers.append(contentsOf: frame.layerMutations)
-        ownerEffects.append(contentsOf: frame.ownerEffects)
+        values.mergeFrameResults(frame.values)
+        failures.mergeFrameResults(frame.failures)
+        materialFunctions.appendFrameEffects(frame.materialFunctionMutations)
+        animations.appendFrameEffects(frame.animationMutations)
+        layers.appendFrameEffects(frame.layerMutations)
+        ownerEffects.appendFrameEffects(frame.ownerEffects)
     }
 
     var result: SceneScriptStringFrameResult {
@@ -437,13 +459,13 @@ private nonisolated struct ScalarAccumulator {
     var ownerEffects: [SceneScriptOwnerEffects] = []
 
     mutating func merge(_ frame: SceneScriptScalarFrameResult) {
-        values.merge(frame.values) { _, new in new }
-        timelineInputTargets.formUnion(frame.timelineInputTargets)
-        failures.merge(frame.failures) { _, new in new }
-        materialFunctions.append(contentsOf: frame.materialFunctionMutations)
-        animations.append(contentsOf: frame.animationMutations)
-        layers.append(contentsOf: frame.layerMutations)
-        ownerEffects.append(contentsOf: frame.ownerEffects)
+        values.mergeFrameResults(frame.values)
+        timelineInputTargets.unionFrameTargets(frame.timelineInputTargets)
+        failures.mergeFrameResults(frame.failures)
+        materialFunctions.appendFrameEffects(frame.materialFunctionMutations)
+        animations.appendFrameEffects(frame.animationMutations)
+        layers.appendFrameEffects(frame.layerMutations)
+        ownerEffects.appendFrameEffects(frame.ownerEffects)
     }
 
     var result: SceneScriptScalarFrameResult {

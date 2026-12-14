@@ -287,8 +287,13 @@ class SceneFrameVMRoutingTests(unittest.TestCase):
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptStringProgram.swift",
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptScalarProgram.swift",
         ):
-            source = program.read_text(encoding="utf-8")
-            self.assertIn("frameLedger.observeMediaEvents(events)", source)
+            hooks = (program.with_name("SceneScriptVectorProgram+Registrations.swift")
+                     if program == VECTOR_PROGRAM_SOURCE else program)
+            observer = swift_body(hooks.read_text(encoding="utf-8"), "func observeMediaEvents(")
+            # Anchor after evaluate's default JSON string: its "{}" is not the function body.
+            source = swift_body(program.read_text(encoding="utf-8"),
+                                "observedMediaEvents: SceneScriptObservedMediaFrameEvents?")
+            self.assertIn("frameLedger.observeMediaEvents(events)", observer)
             self.assertIn("observedMediaEvents?.", source)
 
 
