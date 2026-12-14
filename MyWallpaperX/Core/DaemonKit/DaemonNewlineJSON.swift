@@ -4,29 +4,29 @@ import Foundation
 /// frames. An incomplete final frame remains buffered for the next append.
 nonisolated struct DaemonNewlineFrameBuffer {
     private var storage = Data()
-    private var scannedByteCount = 0
 
     var pendingByteCount: Int { storage.count }
 
     mutating func append(_ chunk: Data) -> [Data] {
-        storage.append(chunk)
         var frames: [Data] = []
-        var frameStart = storage.startIndex
-        var searchStart = storage.index(storage.startIndex, offsetBy: scannedByteCount)
-
-        while searchStart < storage.endIndex,
-              let newlineIndex = storage[searchStart...].firstIndex(of: 0x0A) {
-            if frameStart < newlineIndex {
-                frames.append(Data(storage[frameStart..<newlineIndex]))
+        chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard let start = bytes.baseAddress else { return }
+            // Scan only this read. Offsets below are relative to bytes, not to
+            // the (possibly nonzero) startIndex of a Data slice.
+            var offset = 0
+            while offset < bytes.count, let lf = memchr(start + offset, 0x0A, bytes.count - offset) {
+                let end = UnsafeRawPointer(lf) - start
+                if !storage.isEmpty {
+                    storage.append(chunk[(chunk.startIndex + offset)..<(chunk.startIndex + end)])
+                    frames.append(storage)
+                    storage = Data()
+                } else if end > offset {
+                    frames.append(Data(bytes: start + offset, count: end - offset))
+                }
+                offset = end + 1
             }
-            frameStart = storage.index(after: newlineIndex)
-            searchStart = frameStart
+            if offset < bytes.count { storage.append(chunk[(chunk.startIndex + offset)...]) }
         }
-
-        if frameStart > storage.startIndex {
-            storage.removeSubrange(storage.startIndex..<frameStart)
-        }
-        scannedByteCount = storage.count
         return frames
     }
 }

@@ -60,6 +60,20 @@ struct Message: Codable, Equatable {
         precondition(buffer.append(Data("\n".utf8)) == [Data("last".utf8)])
         precondition(buffer.pendingByteCount == 0 && fork.pendingByteCount == 0)
 
+        // A slice may start above zero. Keep each returned frame independent
+        // from later input and leave invalid bytes for the endpoint's decoder.
+        var bytes = Data(repeating: 0x61, count: 80)
+        bytes.append(contentsOf: [0x0A, 0x0A, 0x00, 0xFF, 0x0D, 0x0A, 0xE2])
+        let held = buffer.append(bytes.dropFirst(32))
+        bytes[32] = 0
+        precondition(held == [Data(repeating: 0x61, count: 48), Data([0x00, 0xFF, 0x0D])])
+        precondition(buffer.pendingByteCount == 1)
+        let boundary = buffer.append(Data([0x82, 0xAC, 0x0A, 0x0A]))
+        precondition(boundary == [Data("€".utf8)] && buffer.pendingByteCount == 0)
+        precondition(held[0].startIndex == 0 && held[0].first == 0x61)
+        precondition(buffer.append(Data(repeating: 0x0A, count: 4096)).isEmpty)
+        precondition(buffer.pendingByteCount == 0)
+
         let codable = try DaemonNewlineJSON.encode(Message(value: 4))
         precondition(codable.last == 0x0A)
         let fourth = try JSONDecoder().decode(Message.self, from: Data(codable.dropLast()))

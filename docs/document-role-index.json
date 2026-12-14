@@ -176,13 +176,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-13",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "afd5f74d275828824c578ea5cbf6660bad85efa0152303232ba22b9385710b38",
+        "sourceSHA256": "4aa8fda806ed6425bca1ee84efd90961081c489986c29a87c0064d58f170ebf9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对系统桌面写入者与播放事务的职责，检查静态图和截帧链接。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对管道分帧与端点校验的职责边界，检查共享实现和跨块回归入口。",
+        "limitations": "仅核对分帧职责与导航链接，不据此推断 macOS 进程行为、性能或完整协议兼容性。"
       }
     },
     {

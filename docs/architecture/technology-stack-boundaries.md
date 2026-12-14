@@ -120,6 +120,8 @@ XPC 或 bundled helper 只有在需要隔离不可信代码、编译器崩溃、
 
 Video、Web、Scene 采用一致的控制面/播放面隔离：主 App 管用户意图、设置、唯一共享采集与异步会话控制；独立后台 AppKit 播放进程管桌面窗口、时钟、输入和渲染，不依赖主界面逐帧驱动。高频音频经后台有界单向投递，控制和目标身份变化仍由各会话 owner 串行裁决；新输出就绪后才退休旧输出。普通 XPC service 不承担桌面窗口或 WindowServer UI 所有权，窗口 renderer 使用 App 包内的独立 AppKit 入口。[Designing Daemons and Services](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/DesigningDaemons.html)
 
+[共享管道分帧](../../MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift)只在新到字节中查找换行符（LF）。完整行按原顺序交付，忽略空行，仅暂存未完成的尾部。分帧不解码、不裁剪，也不决定是否接收；各端点仍负责帧大小、内容、身份校验和撤销。见[跨块与空行回归](../../script/tests/scene/test_daemon_line_framing.py)。
+
 产品切换事务由 WallpaperManager 的唯一意图权威持有；引擎只报告身份化准备/可交接事实并执行授权的激活、回滚和退休。正常退出等待三类型精确播放进程的实际退出，父死亡兜底独立于子主循环；Web/Video窗口可见确认与Scene实际presented保持不同证据等级。迁移职责与旧分支退出见[播放生命周期设计](playback-lifecycle-transaction-design.md)。
 
 系统锁屏与屏保仅支持Video，使用单一MyWallpaperXSystemWallpaper.appex；App唯一publisher发布视频与静帧，扩展独立用AVFoundation播放，macOS管理远程surface、认证和退出。系统目录只提供screenSaver，desktop为空，不捕获、覆盖或恢复桌面；不依赖主App存活/逐帧驱动。私有协议局限ScreenSaverSources/Native，不改系统Index、不重启服务、不编入Scene/Web。旧.saver源码及target退役，已安装旧组件保留同根别名，确认后按已知ID移除；活动socket只用于桌面暂停。主动即时锁屏尚未实现，自动屏保、锁定及预览按[专项](../development/lock-screen-screensaver-design.md)分别验证。
