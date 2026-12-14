@@ -15,7 +15,7 @@ import Foundation
 // - `days` 是 trend 排序的远端排名区间，不是发布时间过滤；由 QueryKey
 //   贯穿 Swift IPC 到 helper，不得按 timeCreated 删除已返回作品。分面筛选
 //   （类型/分级/分辨率/分类）已于 2026-09-16 经 `taggroups` 实测开放：discovery 服务端执行（面内 OR、
-//   跨面 AND），personal 由 steamKitApplyKeyTagFilters 客户端后筛；作者页显示全部类型。
+//   跨面 AND），personal 由 steamKitPersonalPostProcess 客户端后筛；作者页显示全部类型。
 // - 详情批条目自带网格所需字段（标题/预览/标签/大小/更新时间），
 //   打开详情面板仍走既有按 ID 补全路径。
 extension SteamWorkshopService {
@@ -435,53 +435,37 @@ extension SteamWorkshopService {
         }
     }
 
-    /// 内容分类组内 OR，与其他分面 AND；personal route 的客户端过滤。
-    /// discovery route 不经过此处（服务端 taggroups 单层执行）。
-    private func steamKitApplyKeyTagFilters(
-        _ items: [SteamWorkshopQueryItem],
-        key: SteamKitBrowseStore.Key
-    ) -> [SteamWorkshopQueryItem] {
-        var result = items
-        if !key.contentTypeTags.isEmpty {
-            result = result.filter { item in
-                key.contentTypeTags.contains { modeTag in
-                    item.tags.contains { $0.caseInsensitiveCompare(modeTag) == .orderedSame }
-                }
-            }
-        }
-        guard !key.filters.isEmpty else { return result }
-        return result.filter { key.filters.allows(tags: $0.tags) }
-    }
-
-    /// 个人来源后处理：内容模式/分面过滤 + 标题搜索 +
-    /// 个人排序（rating/favorites 无返回字段，已从菜单移除）。
+    /// 个人来源按原行号筛选并稳定排序，只在最终顺序确定后取出完整条目。
     private func steamKitPersonalPostProcess(
         _ items: [SteamWorkshopQueryItem]
     ) -> [SteamWorkshopQueryItem] {
-        var result = items
         let key = steamKitBrowseStore.currentKey
-        if key?.source == .mySubscriptions {
-            steamSubscriptions.synchronizeAccount()
-            result.removeAll { steamSubscriptions.states[$0.publishedFileId] == .known(false) }
-        }
-        if let key {
-            result = steamKitApplyKeyTagFilters(result, key: key)
-        }
-        if let key, !key.search.isEmpty {
-            let search = key.search
-            result = result.filter { $0.title.localizedStandardContains(search) }
+        let isSubscriptionList = key?.source == .mySubscriptions
+        if isSubscriptionList { steamSubscriptions.synchronizeAccount() }
+        let membership = isSubscriptionList ? steamSubscriptions.states : [:]
+        let contentTypes = key?.contentTypeTags ?? []
+        let search = key?.search ?? ""
+        let accepts = key?.filters.personalTagFilter()
+        var positions = items.indices.filter { index in
+            if isSubscriptionList && membership[items[index].publishedFileId] == .known(false) { return false }
+            if !contentTypes.isEmpty, !contentTypes.contains(where: { mode in
+                items[index].tags.contains { $0.caseInsensitiveCompare(mode) == .orderedSame }
+            }) { return false }
+            if let accepts, !accepts(items[index].tags) { return false }
+            return search.isEmpty || items[index].title.localizedStandardContains(search)
         }
         switch personalSort {
         case .subscriptionDate:
-            result.sort { ($0.timeSubscribed ?? 0) > ($1.timeSubscribed ?? 0) }
+            positions.sort { (items[$0].timeSubscribed ?? 0) > (items[$1].timeSubscribed ?? 0) }
         case .lastUpdated:
-            result.sort { ($0.timeUpdated ?? 0) > ($1.timeUpdated ?? 0) }
+            positions.sort { (items[$0].timeUpdated ?? 0) > (items[$1].timeUpdated ?? 0) }
         case .fileSize:
-            result.sort { ($0.fileSize ?? 0) > ($1.fileSize ?? 0) }
+            positions.sort { (items[$0].fileSize ?? 0) > (items[$1].fileSize ?? 0) }
         case .name:
-            result.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            positions.sort { items[$0].title.localizedStandardCompare(items[$1].title) == .orderedAscending }
         }
-        return result
+        if positions.count == items.count && positions.elementsEqual(items.indices) { return items }
+        return positions.map { items[$0] }
     }
 
 }
@@ -849,7 +833,7 @@ final class SteamKitBrowseStore {
 
     private func acceptPage(_ items: [SteamWorkshopQueryItem], total: Int, more: Bool, page: Int,
                             replacing: Bool, errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError]) -> [SteamWorkshopQueryItem] {
-        let ids = items.map(\.publishedFileId)
+        let ids = page == 1 ? items.map(\.publishedFileId) : []
         // An unchanged first page need not collapse an already loaded feed.
         // Tail pages remain cached, not newly revalidated remote evidence.
         let keepTail = replacing && page == 1 && nextPage > 2 && more && !ids.isEmpty
@@ -863,7 +847,7 @@ final class SteamKitBrowseStore {
     private func merge(_ items: [SteamWorkshopQueryItem], replacing: Bool,
                        errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []) -> [SteamWorkshopQueryItem] {
         if replacing { rawItems = []; partialErrors = [] }
-        var index = Dictionary(uniqueKeysWithValues: rawItems.enumerated().map { ($0.element.publishedFileId, $0.offset) })
+        var index = Dictionary(uniqueKeysWithValues: rawItems.indices.lazy.map { (self.rawItems[$0].publishedFileId, $0) })
         for item in items {
             if let offset = index[item.publishedFileId] { rawItems[offset] = item }
             else { index[item.publishedFileId] = rawItems.count; rawItems.append(item) }

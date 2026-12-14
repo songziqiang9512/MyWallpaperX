@@ -297,7 +297,7 @@ enum SteamWorkshopBrowserLoadState: Equatable {
 /// 空集 = 该面不筛选；ageRating 以 OptionSet 表达（.all = 不筛选），
 /// 集合成员永不包含各枚举的 `.all` case。
 /// discovery route 由服务端 taggroups 执行（2026-09-16 实测语义与
-/// 本合同一致）；author/personal route 由 `allows(tags:)` 后置执行。
+/// 本合同一致）；仅个人来源按当前条件在已加载集合中过滤。
 struct SteamWorkshopBrowseFacetFilters: Equatable {
     var themes: Set<SteamWorkshopThemeFilter> = []
     var ageRating: SteamWorkshopAgeRatingFilter = .all
@@ -312,9 +312,7 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
     /// discovery 服务端分组；组顺序固定（类型→分级→分辨率），保证键稳定。
     var tagGroups: [[String]] {
         var groups: [[String]] = []
-        if !themes.isEmpty {
-            groups.append(canonical(themes).map(\.rawValue))
-        }
+        if let themeTags { groups.append(themeTags) }
         if ageRating != .all, !ageRating.isEmpty {
             groups.append(
                 SteamWorkshopAgeRatingFilter.selectableRatings
@@ -322,26 +320,28 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
                     .map(\.tagValue)
             )
         }
-        if !resolutions.isEmpty {
-            groups.append(WallpaperContentResolution.workshopChoices.filter(resolutions.contains).map(\.rawValue))
-        }
+        if let resolutionTags { groups.append(resolutionTags) }
         return groups
     }
 
-    /// 客户端后置筛选（author/personal route）：每面命中任一选择即通过，
-    /// 跨面 AND；ageRating 复用唯一判定 `.allows(tags:)`。
-    func allows(tags: [String]) -> Bool {
-        let matches: ([String]) -> Bool = { selections in
-            tags.contains { tag in selections.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
-        }
-        if !themes.isEmpty, !matches(canonical(themes).map(\.rawValue)) { return false }
-        if !ageRating.allows(tags: tags) { return false }
-        if !resolutions.isEmpty, !matches(WallpaperContentResolution.workshopChoices.filter(resolutions.contains).map(\.rawValue)) { return false }
-        return true
+    /// nil 表示该面不限；有选择但没有支持的标签时，空数组不匹配任何条目。
+    private var themeTags: [String]? {
+        themes.isEmpty ? nil : SteamWorkshopThemeFilter.allCases.filter(themes.contains).map(\.rawValue)
     }
 
-    /// 面选择按枚举声明序展开（集合本身无序，展示/分组需要稳定顺序）。
-    private func canonical<T: CaseIterable & Equatable>(_ set: Set<T>) -> [T] {
-        T.allCases.filter { set.contains($0) }
+    private var resolutionTags: [String]? {
+        resolutions.isEmpty ? nil : WallpaperContentResolution.workshopChoices.filter(resolutions.contains).map(\.rawValue)
+    }
+
+    /// 个人页每次投影只展开一次选项；分级仍按官方标签优先级判定。
+    func personalTagFilter() -> (([String]) -> Bool)? {
+        guard !isEmpty else { return nil }
+        return { [themeTags, ageRating, resolutionTags] tags in
+            func matches(_ selections: [String]?) -> Bool {
+                guard let selections else { return true }
+                return tags.contains { tag in selections.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
+            }
+            return matches(themeTags) && ageRating.allows(tags: tags) && matches(resolutionTags)
+        }
     }
 }

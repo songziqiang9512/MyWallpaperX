@@ -255,11 +255,16 @@ final class QueryTransport: SteamServiceTransporting {
         let multi = SteamWorkshopBrowseFacetFilters(themes: [.anime, .nature],
             ageRating: .everyone, resolutions: [.uhd4k, .fhd])
         precondition(multi.tagGroups == [["Anime", "Nature"], ["Everyone"], ["3840 x 2160", "1920 x 1080"]])
-        precondition(multi.allows(tags: ["Nature", "Everyone", "1920 x 1080"]))
-        precondition(multi.allows(tags: ["anime", "Everyone", "3840 x 2160"]))
-        precondition(!multi.allows(tags: ["City", "Everyone", "1920 x 1080"]))
-        precondition(!multi.allows(tags: ["Anime", "Everyone", "2560 x 1440"]))
-        precondition(!multi.allows(tags: ["Anime", "Mature", "3840 x 2160"]))
+        guard let accepts = multi.personalTagFilter() else { fatalError("Active selections must filter") }
+        precondition(accepts(["Nature", "Everyone", "1920 x 1080"]))
+        precondition(accepts(["anime", "Everyone", "3840 x 2160"]))
+        precondition(!accepts(["City", "Everyone", "1920 x 1080"]))
+        precondition(!accepts(["Anime", "Everyone", "2560 x 1440"]))
+        precondition(!accepts(["Anime", "Mature", "3840 x 2160"]))
+
+        let unknown = SteamWorkshopBrowseFacetFilters(resolutions: [.other])
+        precondition(unknown.personalTagFilter()?(["Other"]) == false)
+        precondition(accepts(["Mature", "Anime", "EVERYONE", "1920 x 1080"]), "rating precedence is not tag order")
 
         var categories: SteamWorkshopBrowserContentMode = .all
         categories.toggle(.video)
@@ -287,6 +292,14 @@ final class QueryTransport: SteamServiceTransporting {
         let mixed = try await browse.fetch(page: 1, generation: browse.bumpGeneration())
         let visibleIDs = Set(Projection(browse).steamKitPersonalPostProcess(mixed.items).map(\.publishedFileId))
         precondition(visibleIDs == ["31", "32"], "grid projection must keep Video/Scene and reject Web")
+        let reversedPair = [mixed.items[1], mixed.items[0]]
+        browse.resetFor(key: browse.makePersonalKey(source: .myFavorites, accountSteamID: "a",
+            contentMode: categories, filters: multi, search: "3", window: .allTime, personalSort: .fileSize))
+        let personal = Projection(browse)
+        precondition(personal.steamKitPersonalPostProcess(reversedPair).map(\.publishedFileId) == ["31", "32"],
+            "same count does not imply the same order")
+        personal.personalSort = .subscriptionDate
+        precondition(personal.steamKitPersonalPostProcess(reversedPair) == reversedPair, "ties retain source order")
         categories.toggle(.scene)
         precondition(categories == .video)
         categories.toggle(.video)
