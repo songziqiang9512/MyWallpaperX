@@ -187,6 +187,31 @@ enum SceneTimelineCombinedPlaybackChecks {
                 == beforeFailure.animationEvents && beforeFailure.animationEvents == mid
         } else { facts["failedBatchKeepsPublicationCursor"] = false }
 
+        let aliases = SceneTimelinePlaybackRuntime(program: program)
+        let initial = aliases.observationSnapshot()
+        try aliases.apply([.init(target: child, command: .play),
+            .init(target: owner, command: .setFrame(10)),
+            .init(target: child, command: .pause)], sceneTime: 4).get()
+        let pending = aliases.observationSnapshot()
+        let held = aliases.sample(sceneTime: 6)
+        facts["aliasedCommandsRunInOrder"] = group.allSatisfy {
+            held.values[$0.target] == first.values[$0.target]
+        } && held.animationEvents.isEmpty
+        facts["aliasObservationConsumed"] = pending != initial && aliases.observationSnapshot() == initial
+
+        let key = SceneTimelineKeyframe(frame: 0, value: .greatestFiniteMagnitude,
+            back: nil, front: nil, locksAngle: nil, locksLength: nil)
+        let overflow = SceneTimelineBinding(definition: .init(target: child, valueType: .vector3,
+            authoredValue: .vector3(.greatestFiniteMagnitude, 0, 0)), animation: .init(
+                lanes: [[key], [key], [key]], options: root.animation.options,
+                isRelative: true, previewValue: nil), composition: .additive, playbackOwner: owner)
+        let unsafe = SceneTimelinePlaybackRuntime(program: .init(bindings: [root, overflow], diagnostics: []))
+        try unsafe.apply([.init(target: child, command: .play)], sceneTime: 0).get()
+        let waiting = unsafe.observationSnapshot()
+        let refused = unsafe.sample(sceneTime: 1)
+        facts["overflowKeepsWholeGroupUnpublished"] = refused.values.isEmpty
+            && refused.animationEvents.isEmpty && waiting != initial && unsafe.observationSnapshot() == waiting
+
         let retired = SceneTimelinePlaybackRuntime(program: program)
         try retired.apply([.init(target: child, command: .play)], sceneTime: 0).get()
         retired.acceptPublishedEvents(from: retired.sample(sceneTime: 1))

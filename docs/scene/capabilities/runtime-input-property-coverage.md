@@ -82,6 +82,9 @@ Slider 保留 scalar producer。直接 user/value wrapper 的有限等分量 fal
 
 Program 保轨道、作者 key、FPS/length、曲线、relative/Combined 关系和事件。普通帧由唯一 PlaybackRuntime 采样已准备数据；play/pause/stop/setFrame 以及 API 快照共用该 state，不能另建第二 clock。
 
+- 无活动播放状态时不构建投影。有效轨道先按原时钟定位一次，再按目标类型逐分量采样；相对轨道按作者基值加采样值，采样或求和非有限时拒绝整个共享播放组。无曲线成员仍用作者值。
+- 同一播放组的命令仍按原序全部校验和执行。只在成功提交后合并连续同组命令的下一帧观察登记；只有整组投影成功的正式采样才消费观察，预览不消费。
+- Single 事件沿准备好的稳定顺序，从首个晚于已发布位置的事件开始，在超过本次结束帧时停止。同帧重复条目全部保留；区间内没有事件也保留待接纳的结束位置，仍由原发布方确认。
 - 数值插值、Bézier 求根、wrap 与 relative 单位由现 evaluator 消费，关键帧精确命中直接取作者键值；中间时刻沿作者时间连续采样。
 - 非文字对象的绝对 `color` 三通道动画发布原 `.layer(.color)`/vector3，由既有 source tint/模型/灯消费者读取。冷准备复用 `colorRGB` 白缺省及原类型、来源优先级和关系检查，无新颜色状态；粒子 `instanceoverride.colorn` 保出生语义，文字 `.text(.color)` 保字形资源 owner。relative、错 lane 与未支持 host 继续局部拒绝。
 - 灯对象的绝对单 lane `intensity` 轨道发布原 `.layer(.intensity)`。Program 与 canonical 光快照共用作者强度。正交点体积、表面光与聚光锥读当前强度，强度无法表示时原快照入口保上一个合格来源。曲线有限负过冲作零贡献。已发布的 Script、Timeline 和用户属性按原优先级，无有效轨道样本时使用当前合格的低优先级值，缺失才用作者基值，关联组仍按原准入。 [设计与原作验收](../../development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline)

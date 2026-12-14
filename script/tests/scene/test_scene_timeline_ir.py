@@ -103,7 +103,7 @@ enum Harness {
                 "durationSeconds": animation.options.durationSeconds,
                 "events": animation.options.events.map { ["frame": $0.frame, "name": $0.name] },
                 "eventDiagnostics": animation.options.eventDiagnostics,
-            ],
+            ] as [String: Any],
             "lanes": animation.lanes.map { lane in
                 lane.map { keyframe in
                     [

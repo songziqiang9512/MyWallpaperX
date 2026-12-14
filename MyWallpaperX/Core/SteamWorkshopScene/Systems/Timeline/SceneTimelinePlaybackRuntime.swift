@@ -182,7 +182,7 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
     }
 
     func values(sceneTime: Double) -> [SceneDynamicTarget: SceneDynamicValue] {
-        guard sceneTime.isFinite, sceneTime >= 0 else { return [:] }
+        guard sceneTime.isFinite, sceneTime >= 0, !orderedStates.isEmpty else { return [:] }
         var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
         values.reserveCapacity(orderedBindings.count)
         for index in orderedStates.indices {
@@ -193,7 +193,7 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
     }
 
     func sample(sceneTime: Double) -> Sample {
-        guard sceneTime.isFinite, sceneTime >= 0 else {
+        guard sceneTime.isFinite, sceneTime >= 0, !orderedStates.isEmpty else {
             return .init(values: [:], animationEvents: [], publicationPositions: [])
         }
         var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
@@ -208,9 +208,20 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
                   state.rate >= 0 else { continue }
             let end = min(max(0, elapsed), animation.options.length)
             guard end > state.publishedFrame else { continue }
-            let target = orderedBindings[stateMembers[index][0][0]].playbackOwnerTarget
-            for event in animation.options.events where event.frame > state.publishedFrame && event.frame <= end {
-                events.append(.init(target: target, name: event.name, frame: event.frame))
+            // Events are in stable frame order. Always advance the proposed cursor,
+            // even when the published interval contains no occurrence.
+            let table = animation.options.events
+            if let first = table.firstIndex(where: { $0.frame > state.publishedFrame }),
+               table[first].frame <= end {
+                let target = orderedBindings[stateMembers[index][0][0]].playbackOwnerTarget
+                if events.isEmpty, table[table.count - 1].frame <= end {
+                    events.reserveCapacity(table.count - first)
+                }
+                for i in first..<table.count {
+                    let event = table[i]
+                    guard event.frame <= end else { break }
+                    events.append(.init(target: target, name: event.name, frame: event.frame))
+                }
             }
             positions.append(.init(stateIndex: index, end: end))
         }
@@ -268,11 +279,15 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
         switch candidateStates(for: mutations, sceneTime: sceneTime) {
         case let .success(candidate):
             orderedStates = candidate
+            // Commands ran in order above. Only observation work is shared by consecutive aliases.
+            var previousIndex: Int?
             for mutation in mutations {
-                if let index = stateIndices[mutation.target] {
-                    pendingNextFrameObservations.formUnion(
-                        stateMembers[index].joined().map { orderedBindings[$0].target }
-                    )
+                guard let index = stateIndices[mutation.target], index != previousIndex else { continue }
+                previousIndex = index
+                for group in stateMembers[index] {
+                    for member in group {
+                        pendingNextFrameObservations.insert(orderedBindings[member].target)
+                    }
                 }
             }
             return .success(())
@@ -374,16 +389,18 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
             }
         }
         guard observe, !pendingNextFrameObservations.isEmpty else { return true }
-        for index in groups.joined() {
-            let target = orderedBindings[index].target
-            guard pendingNextFrameObservations.remove(target) != nil,
-                  let value = values[target] else { continue }
+        for group in groups {
+            for index in group {
+                let target = orderedBindings[index].target
+                guard pendingNextFrameObservations.remove(target) != nil else { continue }
 #if DEBUG
-            NSLog(
-                "MWX SceneScript VM: animationTarget=%@ state=next-frame elapsedFrames=%.9g value=%@ route=generic-only",
-                String(describing: target), elapsed, String(describing: value)
-            )
+                guard let value = values[target] else { continue }
+                NSLog(
+                    "MWX SceneScript VM: animationTarget=%@ state=next-frame elapsedFrames=%.9g value=%@ route=generic-only",
+                    String(describing: target), elapsed, String(describing: value)
+                )
 #endif
+            }
         }
         return true
     }

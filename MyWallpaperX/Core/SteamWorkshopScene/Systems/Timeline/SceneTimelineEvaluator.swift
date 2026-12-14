@@ -72,21 +72,16 @@ nonisolated enum SceneTimelineEvaluator {
         of animation: SceneTimelineAnimation,
         sceneTime: Double
     ) -> [Double] {
-        let frame = framePosition(of: animation, sceneTime: sceneTime)
-        let wrappingLength = wrappingLength(of: animation)
-        return animation.lanes.map {
-            value(in: $0, atFrame: frame, wrappingLength: wrappingLength)
-        }
+        Array(sampledLanes(of: animation, atFrame: framePosition(of: animation, sceneTime: sceneTime)))
     }
 
-    /// 用显式本地播放帧求全部 component，供唯一 Timeline playback state 消费。
-    nonisolated static func values(
+    /// The typed runtime consumes each lane once, at the same prepared frame.
+    nonisolated static func sampledLanes(
         of animation: SceneTimelineAnimation,
-        elapsedFrames: Double
-    ) -> [Double] {
-        let frame = framePosition(of: animation, elapsedFrames: elapsedFrames)
+        atFrame frame: Double
+    ) -> LazyMapCollection<[[SceneTimelineKeyframe]], Double> {
         let wrappingLength = wrappingLength(of: animation)
-        return animation.lanes.map {
+        return animation.lanes.lazy.map {
             value(in: $0, atFrame: frame, wrappingLength: wrappingLength)
         }
     }

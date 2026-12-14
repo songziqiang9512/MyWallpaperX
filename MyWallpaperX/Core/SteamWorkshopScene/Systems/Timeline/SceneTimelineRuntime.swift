@@ -39,13 +39,8 @@ nonisolated enum SceneTimelineRuntime {
         sceneTime: Double
     ) -> SceneDynamicValue? {
         if binding.animation.lanes.isEmpty { return binding.definition.authoredValue }
-        return value(
-            of: binding,
-            lanes: SceneTimelineEvaluator.values(
-                of: binding.animation,
-                sceneTime: sceneTime
-            )
-        )
+        let frame = SceneTimelineEvaluator.framePosition(of: binding.animation, sceneTime: sceneTime)
+        return value(of: binding, atFrame: frame)
     }
 
     nonisolated static func value(
@@ -53,54 +48,35 @@ nonisolated enum SceneTimelineRuntime {
         elapsedFrames: Double
     ) -> SceneDynamicValue? {
         if binding.animation.lanes.isEmpty { return binding.definition.authoredValue }
-        return value(
-            of: binding,
-            lanes: SceneTimelineEvaluator.values(
-                of: binding.animation,
-                elapsedFrames: elapsedFrames
-            )
-        )
+        let frame = SceneTimelineEvaluator.framePosition(of: binding.animation, elapsedFrames: elapsedFrames)
+        return value(of: binding, atFrame: frame)
     }
 
     private nonisolated static func value(
         of binding: SceneTimelineBinding,
-        lanes sourceLanes: [Double]
+        atFrame frame: Double
     ) -> SceneDynamicValue? {
-        var lanes = sourceLanes
-        guard lanes.allSatisfy(\.isFinite) else { return nil }
-        if binding.composition == .additive {
-            guard let authored = components(of: binding.definition.authoredValue),
-                  authored.count == lanes.count else { return nil }
-            lanes = zip(authored, lanes).map { $0 + $1 }
-            guard lanes.allSatisfy(\.isFinite) else { return nil }
+        let lanes = SceneTimelineEvaluator.sampledLanes(of: binding.animation, atFrame: frame)
+        let value: SceneDynamicValue
+        switch (binding.definition.valueType, lanes.count) {
+        case (.scalar, 1): value = .scalar(lanes[0])
+        case (.vector2, 2): value = .vector2(lanes[0], lanes[1])
+        case (.vector3, 3): value = .vector3(lanes[0], lanes[1], lanes[2])
+        case (.vector4, 4): value = .vector4(lanes[0], lanes[1], lanes[2], lanes[3])
+        default: return nil
         }
-        switch binding.definition.valueType {
-        case .scalar:
-            guard lanes.count == 1 else { return nil }
-            return .scalar(lanes[0])
-        case .vector2:
-            guard lanes.count == 2 else { return nil }
-            return .vector2(lanes[0], lanes[1])
-        case .vector3:
-            guard lanes.count == 3 else { return nil }
-            return .vector3(lanes[0], lanes[1], lanes[2])
-        case .vector4:
-            guard lanes.count == 4 else { return nil }
-            return .vector4(lanes[0], lanes[1], lanes[2], lanes[3])
-        case .bool, .string:
-            return nil
-        }
-    }
+        guard value.isFinite else { return nil }
+        guard binding.composition == .additive else { return value }
 
-    private nonisolated static func components(
-        of value: SceneDynamicValue
-    ) -> [Double]? {
-        switch value {
-        case let .scalar(value): [value]
-        case let .vector2(x, y): [x, y]
-        case let .vector3(x, y, z): [x, y, z]
-        case let .vector4(x, y, z, w): [x, y, z, w]
-        case .bool, .string: nil
+        let sum: SceneDynamicValue
+        switch (binding.definition.authoredValue, value) {
+        case let (.scalar(a), .scalar(x)): sum = .scalar(a + x)
+        case let (.vector2(a, b), .vector2(x, y)): sum = .vector2(a + x, b + y)
+        case let (.vector3(a, b, c), .vector3(x, y, z)): sum = .vector3(a + x, b + y, c + z)
+        case let (.vector4(a, b, c, d), .vector4(x, y, z, w)):
+            sum = .vector4(a + x, b + y, c + z, d + w)
+        default: return nil
         }
+        return sum.isFinite ? sum : nil
     }
 }
