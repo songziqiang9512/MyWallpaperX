@@ -541,17 +541,7 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                 replacingSurfaceOf: frame,
                 with: sample.surface
             )
-            let admittedHits = sample.hits.filter {
-                ownerLayerIDs.contains($0.key) && hasActiveBinding(layerID: $0.key)
-            }
-            let admittedProjections = sample.ownerProjections.filter {
-                ownerLayerIDs.contains($0.key) && hasActiveBinding(layerID: $0.key)
-            }
             let changedSurface = sample.surfaceID != previousSurfaceID
-            let leaving = changedSurface ? Set(previousHits.keys)
-                : Set(previousHits.keys).subtracting(admittedHits.keys)
-            let entering = changedSurface ? Set(admittedHits.keys)
-                : Set(admittedHits.keys).subtracting(previousHits.keys)
             let pressed = sample.primaryButtonIsDown
                 && !previousPrimaryButtonIsDown
             let released = !sample.primaryButtonIsDown
@@ -559,8 +549,14 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             let moved = sample.pointerPosition != nil
                 && previousPointerPosition != nil
                 && (sample.pointerPosition != previousPointerPosition || changedSurface)
-            for binding in bindings where !disabledTargets.contains(binding.ownerTarget) {
-                if leaving.contains(binding.layerID),
+            let hasInput = !previousHits.isEmpty || !sample.hits.isEmpty || !capturedHits.isEmpty
+            let candidates = hasInput ? bindings : []
+            for binding in candidates where !disabledTargets.contains(binding.ownerTarget) {
+                // Retiring a layer disables every binding on it. Read this active
+                // binding's hit directly; filter retained hits after budget failures.
+                let wasHit = previousHits.keys.contains(binding.layerID)
+                let currentHit = sample.hits[binding.layerID]
+                if wasHit, changedSurface || currentHit == nil,
                    let hit = previousHits[binding.layerID] {
                     record(
                         .leave, binding: binding, hit: hit,
@@ -569,21 +565,20 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                             with: sample.leavingSurface ?? previousSurface
                         ) : callbackFrame,
                         surfaceID: previousSurfaceID,
-                        captureActive: capturedHits[binding.layerID] != nil,
+                        captureActive: capturedHits.keys.contains(binding.layerID),
                         currentHit: false
                     )
                 }
-                if entering.contains(binding.layerID),
-                   let hit = admittedHits[binding.layerID] {
+                if let hit = currentHit, changedSurface || !wasHit {
                     record(
                         .enter, binding: binding, hit: hit,
                         callbackFrame: callbackFrame,
                         surfaceID: sample.surfaceID,
-                        captureActive: capturedHits[binding.layerID] != nil,
+                        captureActive: capturedHits.keys.contains(binding.layerID),
                         currentHit: true
                     )
                 }
-                if pressed, let hit = admittedHits[binding.layerID] {
+                if pressed, let hit = currentHit {
                     record(
                         .down, binding: binding, hit: hit,
                         callbackFrame: callbackFrame,
@@ -595,34 +590,34 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                         capturedHits[binding.layerID] = hit
                     }
                 }
-                let captured = capturedHits[binding.layerID] != nil
+                let captured = capturedHits.keys.contains(binding.layerID)
                 let moveHit = captured
-                    ? admittedProjections[binding.layerID]
-                    : admittedHits[binding.layerID]
+                    ? sample.ownerProjections[binding.layerID]
+                    : currentHit
                 if moved, let hit = moveHit {
                     record(
                         .move, binding: binding, hit: hit,
                         callbackFrame: callbackFrame,
                         surfaceID: sample.surfaceID,
                         captureActive: captured,
-                        currentHit: admittedHits[binding.layerID] != nil
+                        currentHit: currentHit != nil
                     )
                     if captured, hasActiveBinding(layerID: binding.layerID) {
                         capturedHits[binding.layerID] = hit
                     }
                 }
                 if released, let captured = capturedHits[binding.layerID] {
-                    let releaseHit = admittedProjections[binding.layerID]
+                    let releaseHit = sample.ownerProjections[binding.layerID]
                         ?? captured
                     record(
                         .up, binding: binding, hit: releaseHit,
                         callbackFrame: callbackFrame,
                         surfaceID: sample.surfaceID,
                         captureActive: true,
-                        currentHit: admittedHits[binding.layerID] != nil,
+                        currentHit: currentHit != nil,
                         nativeShortcutGesture: sample.nativeShortcutGesture
                     )
-                    if admittedHits[binding.layerID] != nil {
+                    if currentHit != nil {
                         record(
                             .click, binding: binding, hit: releaseHit,
                             callbackFrame: callbackFrame,
@@ -640,8 +635,8 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             previousSurface = sample.surface
             previousPointerPosition = sample.pointerPosition
             previousPrimaryButtonIsDown = sample.primaryButtonIsDown
-            previousHits = admittedHits.filter {
-                hasActiveBinding(layerID: $0.key)
+            previousHits = sample.hits.filter {
+                ownerLayerIDs.contains($0.key) && hasActiveBinding(layerID: $0.key)
             }
         }
         for event in candidateEvents {
