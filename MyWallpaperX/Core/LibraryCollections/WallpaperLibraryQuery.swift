@@ -97,12 +97,16 @@ nonisolated enum WallpaperLibraryQuery {
         let members = playlistMembers(for: page, in: relationships)
         // Small lists need only their canonical owners. For dense pages a
         // target set costs more than preparing the full catalog directly.
-        let limit = (catalog.videos.count + catalog.images.count + catalog.downloads.count) / 2
+        let count = catalog.videos.count + catalog.images.count + catalog.downloads.count
         let scope: Resolver.Scope
-        if let members, members.count < limit {
+        if let members, members.count < count / 2 {
             scope = .references(members.map(\.reference))
-        } else if page == .favorites, relationships.favorites.count < limit {
+        } else if page == .favorites, relationships.favorites.count < count / 2 {
             scope = .references(relationships.favorites.map(\.reference))
+        } else if page == .recent, relationships.recent.count + relationships.aliases.count < count / 8 {
+            // A history candidate set includes all alias destinations. Build
+            // that extra set only when it is small relative to the catalog.
+            scope = .candidates(relationships.recent.map(\.reference))
         } else { scope = .all }
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -392,9 +396,9 @@ nonisolated enum WallpaperLibraryQuery {
         let scope: Resolver.Scope
         let limit = (catalog.videos.count + catalog.images.count + catalog.downloads.count) / 2
         if firstIndices.isEmpty || members.isEmpty {
-            scope = .covers([])
+            scope = .candidates([])
         } else if firstIndices.count + relationships.aliases.count < limit {
-            scope = .covers(firstIndices.compactMap { index in index.map { members[$0].reference } })
+            scope = .candidates(firstIndices.compactMap { index in index.map { members[$0].reference } })
         } else { scope = .all }
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
         var entries: [WallpaperPlaylistDirectoryEntry] = []
@@ -442,7 +446,9 @@ nonisolated enum WallpaperLibraryQuery {
 
     struct Resolver {
         private let aliases: [WallpaperReference: WallpaperReference]
-        private var items: [WallpaperReference: WallpaperContentItem] = [:]
+        // Share one row of this immutable snapshot, never an index into a
+        // newer catalog. Only an alias needs its own rewritten card.
+        private var items: [WallpaperReference: ArraySlice<WallpaperContentItem>] = [:]
         private var locators: [WallpaperReference: WallpaperLocator] = [:]
 
         init(aliases: [WallpaperReferenceAlias]) throws {
@@ -452,7 +458,7 @@ nonisolated enum WallpaperLibraryQuery {
         enum Scope {
             case all
             case references([WallpaperReference])
-            case covers([WallpaperReference])
+            case candidates([WallpaperReference])
         }
 
         init(catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot, scope: Scope = .all) throws {
@@ -461,11 +467,11 @@ nonisolated enum WallpaperLibraryQuery {
             switch scope {
             case .all: targets = nil
             case .references(let requests): targets = try Set(requests.map(canonical))
-            case .covers(let covers):
-                // A cover is either its raw reference or an alias destination.
-                // Index this superset without resolving any member before the
-                // catalog and locators have been validated, even on empty lists.
-                targets = covers.isEmpty ? [] : Set(covers).union(aliases.values)
+            case .candidates(let references):
+                // Covers and recent items can only resolve to an original ID or
+                // an alias destination. Leave alias walks to the caller, after
+                // catalog validation and only up to the visible history limit.
+                targets = references.isEmpty ? [] : Set(references).union(aliases.values)
             }
             if targets?.isEmpty == true && aliases.isEmpty { return }
             let single = targets?.count == 1 ? targets?.first : nil
@@ -480,9 +486,10 @@ nonisolated enum WallpaperLibraryQuery {
                 for index in rows.indices {
                     let key = try canonical(rows[index].reference)
                     guard includes(key) else { continue }
-                    let item = rows[index]
-                    guard item.providerReference == key || items[key] == nil else { continue }
-                    let normalized = item.reference == key ? item : WallpaperLibraryQuery.replacingReference(item, with: key)
+                    guard rows[index].providerReference == key || items[key] == nil else { continue }
+                    let normalized: ArraySlice<WallpaperContentItem> = rows[index].reference == key
+                        ? rows[index...index]
+                        : [WallpaperLibraryQuery.replacingReference(rows[index], with: key)]
                     items[key] = normalized
                 }
             }
@@ -508,12 +515,12 @@ nonisolated enum WallpaperLibraryQuery {
 
         func resolve(_ reference: WallpaperReference) throws -> WallpaperContentItem {
             let key = try canonical(reference)
-            return items[key] ?? WallpaperLibraryQuery.unavailable(key, locator: locators[key])
+            return items[key]?.first ?? WallpaperLibraryQuery.unavailable(key, locator: locators[key])
         }
 
         func resolveForPresentation(_ reference: WallpaperReference, loadedProviders: Set<WallpaperProvider>) throws -> WallpaperContentItem? {
             let key = try canonical(reference)
-            if let item = items[key] { return item }
+            if let item = items[key]?.first { return item }
             guard loadedProviders.contains(key.provider) else { return nil }
             return WallpaperLibraryQuery.unavailable(key, locator: locators[key])
         }

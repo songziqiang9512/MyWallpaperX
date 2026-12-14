@@ -908,36 +908,36 @@ import Foundation
                 acquisition: .idle, update: .idle, aliases: [])
             checks["single-no-locator-retains-unknown-fallback"] = noLocatorResult.items == [expectedNoLocator]
             checks["single-no-locator-does-not-prepare-unrelated-dtos-or-indexes"] = noLocatorResult.work == [0, 1, 0, 0]
-
             let repeated = try resolveMeasured("repeated", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["repeated-single-request-keeps-complete-result"] = repeated.items == [tail]
             checks["repeated-single-request-keeps-bounded-preparation"] = repeated.work == [0, 0, 1, 0]
             let updatedTail = item(tailReference, "Updated source", kind: .image, size: 7,
                 path: "/single/new.jpg", acquisition: .init(phase: .failed, failureMessage: "new fact"), capabilities: [.inspect])
+            let captured = try WallpaperLibraryQuery.Resolver(catalog: many, relationships: ordinaryRelations)
             many.images[4999] = updatedTail
+            checks["captured-resolver-keeps-its-source-revision"] = try captured.resolve(tailReference) == tail
             let updated = try resolveMeasured("updated", [tailReference], catalog: many,
                 relationships: resolutionRelationships(locators: [.init(reference: tailReference, locator: .init(titleHint: "Not source"))]))
             checks["next-single-request-uses-updated-source-without-retaining-old-dto-or-locator"] = updated.items == [updatedTail]
             checks["updated-single-keeps-request-local-work"] = updated.work == [0, 0, 1, 0]
             let duplicateResult = try resolveMeasured("duplicates", [tailReference, relocated, missingAlias, tailReference],
                 catalog: mixed, relationships: missingRelations)
-            checks["multi-resolve-keeps-input-order-repeated-request-and-original-owner"] = duplicateResult.items
-                == [tail, nativeLast, expectedMissing, tail]
+            checks["multi-resolve-keeps-input-order-repeated-request-and-original-owner"] = duplicateResult.items == [tail, nativeLast, expectedMissing, tail]
             checks["multi-resolve-only-indexes-requested-owners-and-missing-locators"] = duplicateResult.work == [1, 1, 4, 3]
             let mixedResult = try WallpaperLibraryQuery.resolve([tailReference, missing, tailReference], catalog: many,
                 relationships: resolutionRelationships(locators: [.init(reference: missing, locator: finalLocator)]))
             checks["unaliased-partial-hit-still-uses-stored-locator"] = mixedResult == [updatedTail, expectedMissing, updatedTail]
             let emptyResult = try resolveMeasured("empty", [], catalog: many, relationships: ordinaryRelations)
-            checks["empty-resolve-avoids-unneeded-indexes"] = emptyResult.items.isEmpty
-                && emptyResult.work == [0, 0, 0, 0]
+            checks["empty-resolve-avoids-unneeded-indexes"] = emptyResult.items.isEmpty && emptyResult.work == [0, 0, 0, 0]
 
             let subset = [tailReference, relocated, missingAlias]
             let shortLists = UserCollectionsSnapshot(revision: 1, resetEpoch: relations.resetEpoch, playlists: [playlist],
                 members: subset.enumerated().reversed().map { .init(playlistID: playlist.id, reference: $0.element,
                     position: $0.offset, addedAt: playlist.createdAt) },
-                favorites: subset.map { .init(reference: $0, favoritedAt: nil) }, recent: [],
+                favorites: subset.map { .init(reference: $0) },
+                recent: subset.enumerated().map { .init(reference: $0.element, lastSuccessfulUseAt: nil, commitSequence: Int64(3 - $0.offset)) },
                 aliases: missingRelations.aliases, locators: missingRelations.locators)
-            for (label, page) in [("playlist", WallpaperLibraryPage.playlist(playlist.id)), ("favorites", .favorites)] {
+            for (label, page) in [("playlist", WallpaperLibraryPage.playlist(playlist.id)), ("favorites", .favorites), ("recent", .recent)] {
                 let before = WallpaperLibraryQuery.itemWrites
                 let result = try WallpaperLibraryQuery.project(page: page, state: .init(sort: .sourceOrder),
                     catalog: mixed, relationships: shortLists)
