@@ -92,7 +92,7 @@ import Foundation
         fixture.compilation.diagnostics.filter { $0.code == .propertyKindMismatch }
     }
 
-    static func startupChecks() -> [String: Bool] {
+    static func startupChecks() throws -> [String: Bool] {
         var checks: [String: Bool] = [:]
         for seed in [false, true] {
             for script in [false, true] {
@@ -129,6 +129,21 @@ import Foundation
         checks["comboRequiresTypedOption"] = repeated.effectiveValues(overrides: ["mode": .string("7")]) == repeated.defaultValues
         let ambiguous = SceneUserPropertyDocumentResolver().resolve(root: fixture().root, catalog: repeated, overrides: edits)
         checks["duplicateDoesNotClaimColorKind"] = visibilityValue(ambiguous) == .string("0 1 0")
+        let scene = """
+        {"objects":[
+          {"id":10,"alpha":{"user":"opacity","value":0.1},"effects":[{"visible":{"user":"","value":true}},
+             {"visible":{"user":"palette","value":false}}]},
+          {"id":20,"alpha":{"user":"absent","value":0.2},"visible":{"user":"palette","value":true}}
+        ]}
+        """
+        let root = try JSONSerialization.jsonObject(with: Data(scene.utf8)) as! [String: Any]
+        let siblings = SceneUserPropertyDocumentResolver().resolve(root: root, catalog: fixture().catalog, overrides: [:])
+        checks["layerAndEffectPathsRemainDistinct"] = siblings.bindingReport.bindings.map(\.path.description) ==
+            ["$.objects[0].alpha", "$.objects[0].effects[1].visible", "$.objects[1].alpha", "$.objects[1].visible"]
+        checks["invalidThenMissingPaths"] = siblings.diagnostics.map(\.kind) == [.malformedUserReference, .missingEffectiveValue]
+            && siblings.diagnostics.map(\.path.description) == ["$.objects[0].effects[0].visible", "$.objects[1].alpha"]
+        checks["visibilityDoesNotInheritSiblingResolution"] = siblings.resolvedBindingCount == 1
+            && Set(siblings.startupValuePaths.map(\.description)) == ["$.objects[0].alpha", "$.objects[1].alpha"]
         for raw in ["0 0 0", "1 1 1"] {
             let f = fixture(seed: false)
             let resolved = SceneUserPropertyDocumentResolver().resolve(root: f.root, catalog: f.catalog,
@@ -300,7 +315,7 @@ import Foundation
     }
 
     static func main() throws {
-        let payload = ["startup": startupChecks(), "compiler": try compilerChecks(),
+        let payload = ["startup": try startupChecks(), "compiler": try compilerChecks(),
             "fallback": typedFallbackChecks(), "live": liveChecks()]
         print(String(decoding: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), as: UTF8.self))
     }
