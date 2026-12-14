@@ -59,6 +59,12 @@ enum Harness {
             frameIndex: 104,
             definitions: [definition],
             timelineValues: [target: .scalar(0.5)],
+            sceneScriptValues: [target: .string("0.5")]
+        )
+        // A SceneScript Number can be non-finite. A string is not a Number.
+        let scriptNumber = firstSurface.evaluate(
+            frameIndex: 105, definitions: [definition],
+            timelineValues: [target: .scalar(0.5)],
             sceneScriptValues: [target: .scalar(.nan)]
         )
         let secondChanged = secondSurface.evaluate(
@@ -109,6 +115,7 @@ enum Harness {
                 state(changed, target),
                 state(sourceOnly, target),
                 state(invalidHigherPriority, target),
+                state(scriptNumber, target),
             ],
             "published": [
                 scalar(firstPublished[target]),
@@ -131,6 +138,7 @@ enum Harness {
             "invalidDiagnostics": invalidHigherPriority.diagnostics.map {
                 [$0.source.rawValue, $0.code.rawValue]
             },
+            "numberAccepted": scriptNumber.diagnostics.isEmpty,
             "scoped": scopedSnapshots(),
             "materialFeedback": materialFeedback(),
         ]
@@ -254,11 +262,18 @@ enum Harness {
         let sameValueNewSource = transaction.prepareScoped(
             replacing: [volume], index: index, userValues: [volume: .scalar(0.9)]
         )!
-        let invalidScript = transaction.prepareScoped(
+        let scriptNumber = transaction.prepareScoped(
             replacing: [volume], index: index,
             userValues: [volume: .scalar(0.3)],
             timelineValues: [volume: .scalar(0.45)],
             sceneScriptValues: [volume: .scalar(.nan)]
+        )!
+        let fallback = SceneDynamicValue.vector3(0.45, 2, 3)
+        let invalidScript = transaction.prepareScoped(
+            replacing: [origin], index: index,
+            userValues: [origin: .vector3(0.3, 2, 3)],
+            timelineValues: [origin: fallback],
+            sceneScriptValues: [origin: .vector3(.nan, 2, 3)]
         )!
         let invalidUserAndType = transaction.prepareScoped(
             replacing: [volume], index: index,
@@ -332,7 +347,9 @@ enum Harness {
         return [
             "prepared": state(pending.resolution, volume),
             "sameValueNewSource": state(sameValueNewSource.resolution, volume),
-            "invalidScriptFallback": state(invalidScript.resolution, volume),
+            "scriptNumber": state(scriptNumber.resolution, volume),
+            "scriptNumberAccepted": scriptNumber.diagnostics.isEmpty,
+            "invalidScriptFallback": invalidScript.snapshot[origin] == .init(value: fallback, source: .timeline),
             "invalidScriptDiagnostics": invalidScript.diagnostics.map { $0.code.rawValue },
             "invalidUserAndTypeFallback": state(invalidUserAndType.resolution, volume),
             "invalidUserAndTypeDiagnostics": invalidUserAndType.diagnostics.map { $0.code.rawValue },
@@ -492,8 +509,16 @@ class SceneEvaluationTransactionTests(unittest.TestCase):
         self.assertEqual(invalid[3], "timeline")
         self.assertEqual(
             self.result["invalidDiagnostics"],
-            [["sceneScript", "nonFiniteValue"]],
+            [["sceneScript", "valueTypeMismatch"]],
         )
+
+    def test_script_number_nan_reaches_the_typed_scalar_lane_only(self) -> None:
+        self.assertTrue(self.result["numberAccepted"])
+        self.assertEqual(self.result["firstSurface"][5], ["105", "3", "nan", "sceneScript"])
+        scoped = self.result["scoped"]
+        self.assertTrue(scoped["scriptNumberAccepted"])
+        self.assertEqual(scoped["scriptNumber"], ["900", "3", "nan", "sceneScript"])
+        self.assertTrue(scoped["discardedCandidatesKeepPublication"])
 
     def test_pending_evaluation_is_not_published_until_commit(self) -> None:
         self.assertEqual(
@@ -515,7 +540,7 @@ class SceneEvaluationTransactionTests(unittest.TestCase):
 
     def test_scoped_inputs_reuse_validation_and_explicit_lower_priority_lanes(self) -> None:
         scoped = self.result["scoped"]
-        self.assertEqual(scoped["invalidScriptFallback"][2:], ["0.45", "timeline"])
+        self.assertTrue(scoped["invalidScriptFallback"])
         self.assertEqual(scoped["invalidScriptDiagnostics"], ["nonFiniteValue"])
         self.assertEqual(scoped["invalidUserAndTypeFallback"][2:], ["0.2", "authored"])
         self.assertEqual(scoped["invalidUserAndTypeDiagnostics"],

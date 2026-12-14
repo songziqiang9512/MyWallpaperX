@@ -718,25 +718,28 @@ nonisolated struct SceneDynamicSnapshotResolver {
               timelineValues.keys.allSatisfy(targets.contains),
               sceneScriptValues.keys.allSatisfy(targets.contains) else { return nil }
 
-        var selected: [SceneDynamicTarget: SceneDynamicResolvedValue] = [:]
-        for target in targets { selected[target] = index.authoredValues[target] }
+        var resolved = base.resolvedValuesForPreparation()
+        var affectedTransformLayerIDs: Set<Int> = []
+        for target in targets {
+            resolved[target] = index.authoredValues[target]
+            if let id = target.transformLayerID { affectedTransformLayerIDs.insert(id) }
+        }
         var diagnostics: [SceneDynamicSnapshotDiagnostic] = []
         apply(userValues, source: .userProperty, definitions: index.definitionsByTarget,
-              resolved: &selected, diagnostics: &diagnostics)
+              resolved: &resolved, diagnostics: &diagnostics)
         apply(timelineValues, source: .timeline, definitions: index.definitionsByTarget,
-              resolved: &selected, diagnostics: &diagnostics)
+              resolved: &resolved, diagnostics: &diagnostics)
         apply(sceneScriptValues, source: .sceneScript, definitions: index.definitionsByTarget,
-              resolved: &selected, diagnostics: &diagnostics)
+              resolved: &resolved, diagnostics: &diagnostics)
 
-        var resolved = base.resolvedValuesForPreparation()
-        for (target, value) in selected { resolved[target] = value }
-        let affectedTransformLayerIDs = Set(targets.compactMap(\.transformLayerID))
-        let dynamicTransformLayerIDs = base.dynamicTransformLayerIDsForFrame
-            .subtracting(affectedTransformLayerIDs)
-            .union(Self.dynamicTransformLayerIDs(
+        var dynamicTransformLayerIDs = base.dynamicTransformLayerIDsForFrame
+        if !affectedTransformLayerIDs.isEmpty {
+            dynamicTransformLayerIDs.subtract(affectedTransformLayerIDs)
+            dynamicTransformLayerIDs.formUnion(Self.dynamicTransformLayerIDs(
                 in: resolved,
                 candidates: index.dynamicTransformLayerIDs.intersection(affectedTransformLayerIDs)
             ))
+        }
         return SceneDynamicSnapshotResolution(
             snapshot: base.replacingResolvedValues(
                 frameIndex: base.frameIndex,
@@ -807,9 +810,9 @@ nonisolated struct SceneDynamicSnapshotResolver {
                 values: resolved,
                 authoredValues: index.authoredValueLanes,
                 userPropertyNumericRanges: index.userPropertyNumericRanges,
-                dynamicTransformLayerIDs: Self.dynamicTransformLayerIDs(
-                    in: resolved,
-                    candidates: index.dynamicTransformLayerIDs
+                dynamicTransformLayerIDs: Self.fullTransformLayerIDs(
+                    in: resolved, candidates: index.dynamicTransformLayerIDs,
+                    user: userValues, timeline: timelineValues, script: sceneScriptValues
                 )
             ),
             diagnostics: orderedDiagnostics
@@ -833,10 +836,8 @@ nonisolated struct SceneDynamicSnapshotResolver {
         var diagnostics = base.diagnostics
         var resolved = base.snapshot.resolvedValuesForPreparation()
         apply(
-            timelineValues.filter {
-                (resolved[$0.key]?.source.priority ?? SceneDynamicSource.authored.priority)
-                    <= SceneDynamicSource.timeline.priority
-            },
+            timelineValues,
+            preservingHigherPriority: true,
             source: .timeline,
             definitions: index.definitionsByTarget,
             resolved: &resolved,
@@ -870,21 +871,43 @@ nonisolated struct SceneDynamicSnapshotResolver {
         )
     }
 
+    /// Only a full projection starts from authored seeds. When producers are
+    /// sparse, inspect their final winners. Near parity a dense pass is cheaper.
+    private nonisolated static func fullTransformLayerIDs(
+        in resolved: [SceneDynamicTarget: SceneDynamicResolvedValue], candidates: Set<Int>,
+        user: [SceneDynamicTarget: SceneDynamicValue],
+        timeline: [SceneDynamicTarget: SceneDynamicValue],
+        script: [SceneDynamicTarget: SceneDynamicValue]
+    ) -> Set<Int> {
+        guard !candidates.isEmpty else { return [] }
+        guard user.count + timeline.count + script.count <= candidates.count / 2 else {
+            return dynamicTransformLayerIDs(in: resolved, candidates: candidates)
+        }
+        var active: Set<Int> = []
+        func collect(_ values: [SceneDynamicTarget: SceneDynamicValue]) {
+            for target in values.keys {
+                guard let id = target.transformLayerID, isDynamicVector3(resolved[target]) else { continue }
+                active.insert(id)
+            }
+        }
+        collect(user)
+        collect(timeline)
+        collect(script)
+        return active
+    }
+
+    private nonisolated static func isDynamicVector3(_ resolved: SceneDynamicResolvedValue?) -> Bool {
+        guard let resolved, resolved.source != .authored else { return false }
+        return resolved.value.valueType == .vector3 && resolved.value.isFinite
+    }
+
     private nonisolated static func dynamicTransformLayerIDs(
         in values: [SceneDynamicTarget: SceneDynamicResolvedValue],
         candidates: Set<Int>
     ) -> Set<Int> {
         candidates.filter { layerID in
-            func hasDynamicValue(
-                _ field: SceneDynamicLayerField
-            ) -> Bool {
-                guard let resolved = values[
-                    .layer(layerID: layerID, field: field)
-                ], resolved.source != .authored else { return false }
-                guard case let .vector3(x, y, z) = resolved.value else {
-                    return false
-                }
-                return x.isFinite && y.isFinite && z.isFinite
+            func hasDynamicValue(_ field: SceneDynamicLayerField) -> Bool {
+                isDynamicVector3(values[.layer(layerID: layerID, field: field)])
             }
             return hasDynamicValue(.origin)
                 || hasDynamicValue(.scale)
@@ -909,6 +932,7 @@ nonisolated struct SceneDynamicSnapshotResolver {
     @discardableResult
     private nonisolated func apply(
         _ values: [SceneDynamicTarget: SceneDynamicValue],
+        preservingHigherPriority: Bool = false,
         source: SceneDynamicSource,
         definitions: [SceneDynamicTarget: SceneDynamicTargetDefinition],
         resolved: inout [SceneDynamicTarget: SceneDynamicResolvedValue],
@@ -917,15 +941,19 @@ nonisolated struct SceneDynamicSnapshotResolver {
     ) -> [SceneDynamicTargetDefinition] {
         var addedDefinitions: [SceneDynamicTargetDefinition] = []
         for (target, value) in values {
+            var slot = resolved.index(forKey: target)
+            if preservingHigherPriority, let slot,
+               resolved.values[slot].source.priority > source.priority { continue }
             let definition: SceneDynamicTargetDefinition
             if let prepared = definitions[target] {
-                guard resolved[target] != nil else { continue }
+                guard slot != nil else { continue }
                 definition = prepared
             } else if let candidate = candidateDefinitions[target] {
                 if let diagnostic = candidate.authoredDiagnostic {
                     diagnostics.append(diagnostic)
                     continue
                 }
+                slot = nil // Never carry an index across candidate insertion.
                 resolved[target] = .init(value: candidate.authoredValue, source: .authored)
                 addedDefinitions.append(candidate)
                 definition = candidate
@@ -959,7 +987,9 @@ nonisolated struct SceneDynamicSnapshotResolver {
                 ))
                 continue
             }
-            resolved[target] = .init(value: value, source: source)
+            let winner = SceneDynamicResolvedValue(value: value, source: source)
+            if let slot { resolved.values[slot] = winner }
+            else { resolved[target] = winner }
         }
         return addedDefinitions
     }

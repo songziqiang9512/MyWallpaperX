@@ -1,5 +1,3 @@
-import simd
-
 nonisolated struct SceneDynamicCameraTransform: Equatable, Sendable {
     let origin: SIMD3<Float>
     let zoom: Float

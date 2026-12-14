@@ -19,7 +19,6 @@ SOURCES = [
 
 HARNESS = r'''
 import Foundation
-import simd
 
 @main
 enum Harness {
@@ -437,7 +436,19 @@ enum Harness {
                 lateScale: .vector3(2, 2, 2), lateAngles: .vector3(0, 0, .pi / 2),
                 alpha: .scalar(0.6), duplicate: .scalar(1), unknown: .scalar(1)],
             candidateDefinitions: candidates)
+        let tracks = (0..<16).map {
+            SceneDynamicTarget.layer(layerID: $0, field: .origin)
+        }
+        let sparse = resolver.resolve(frameIndex: 90, generation: 4,
+            definitions: tracks.map { .init(target: $0, valueType: .vector3, authoredValue: .vector3(0, 0, 0)) },
+            userValues: [tracks[0]: .vector3(1, 2, 3)],
+            timelineValues: [tracks[0]: .vector3(.infinity, 0, 0), tracks[1]: .vector3(4, 5, 6)],
+            sceneScriptValues: [tracks[1]: .string("invalid"), tracks[2]: .vector3(7, 8, 9),
+                                tracks[3]: .vector3(0, .nan, 0)])
         let payload: [String: Any] = [
+            "sparseTransforms": sparse.snapshot.dynamicTransformLayerIDsForFrame.sorted(),
+            "sparseSources": tracks.prefix(4).map { sparse.snapshot[$0]?.source.rawValue ?? "missing" },
+            "sparseDiagnostics": sparse.diagnostics.map { diagnostic($0) },
             "coderRoundTrip": coderRoundTrip,
             "valueTypes": values.map { $0.valueType.rawValue },
             "finite": values.map(\.isFinite),
@@ -502,7 +513,7 @@ enum Harness {
                 cameraProperty.shakeAmplitude ?? -999,
                 cameraProperty.shakeRoughness ?? -999,
                 cameraProperty.shakeSpeed ?? -999,
-            ],
+            ] as [Any],
             "boundedZero": resolved(boundedZero.snapshot[boundedDefinition.target]),
             "boundedRange": boundedZero.snapshot.userPropertyNumericRange(
                 for: boundedDefinition.target
@@ -737,6 +748,15 @@ class SceneDynamicSnapshotTests(unittest.TestCase):
             "userPropertyNumericRanges: index.userPropertyNumericRanges",
             source,
         )
+
+    def test_sparse_transforms_follow_final_valid_winners(self) -> None:
+        self.assertEqual(self.result["sparseTransforms"], [0, 1, 2])
+        self.assertEqual(self.result["sparseSources"], ["userProperty", "timeline", "sceneScript", "authored"])
+        self.assertEqual(self.result["sparseDiagnostics"], [
+            ["timeline", "nonFiniteValue"],
+            ["sceneScript", "valueTypeMismatch"],
+            ["sceneScript", "nonFiniteValue"],
+        ])
 
     def test_prepared_transform_candidates_bound_snapshot_projection(self) -> None:
         self.assertEqual(self.result["dynamicTransformLayerIDs"], [21])
