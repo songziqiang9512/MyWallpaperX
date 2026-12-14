@@ -16,17 +16,12 @@ nonisolated enum SteamWorkshopPreviewImageCache {
 
 nonisolated func steamWorkshopPreviewCacheKey(for url: URL) -> String {
     let host = (url.host ?? "").lowercased()
-    let normalizedPath: String = {
-        let path = url.path.isEmpty ? "/" : url.path
-        if path.count > 1, path.hasSuffix("/") {
-            return String(path.dropLast())
+    if host.hasSuffix("steamusercontent.com") {
+        let path = url.path
+        let normalizedPath = path.hasSuffix("/") ? String(path.dropLast()) : path
+        if normalizedPath.contains("/ugc/") {
+            return "steam-preview:\(host)\(normalizedPath)"
         }
-        return path
-    }()
-
-    if host.hasSuffix("steamusercontent.com"),
-       normalizedPath.contains("/ugc/") {
-        return "steam-preview:\(host)\(normalizedPath)"
     }
 
     return "steam-preview:\(url.absoluteString)"
@@ -34,12 +29,13 @@ nonisolated func steamWorkshopPreviewCacheKey(for url: URL) -> String {
 
 nonisolated func steamWorkshopLocalPreviewCacheKey(for url: URL) -> String {
     let fileURL = url.standardizedFileURL
-    let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+    let path = fileURL.path
+    let attributes = try? FileManager.default.attributesOfItem(atPath: path)
     let modificationTime = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
     let fileSize = (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
     let inode = (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
     let device = (attributes?[.systemNumber] as? NSNumber)?.uint64Value ?? 0
-    return "steam-local-preview:\(fileURL.path):\(device):\(inode):\(fileSize):\(modificationTime)"
+    return "steam-local-preview:\(path):\(device):\(inode):\(fileSize):\(modificationTime)"
 }
 
 

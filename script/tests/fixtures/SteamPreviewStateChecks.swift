@@ -13,6 +13,16 @@ import AppKit
         image: { url, _, _, done in images.append((url, done)) }, animation: { _, _, done in animations.append(done) },
         video: { _, done in videos.append(done) }, retryDelay: { _ in nil }, invalidate: { _ in invalidations += 1 }))
     var checks: [String: Bool] = [:]
+    let ugc = URL(string: "https://Images.SteamUserContent.com/ugc/12/cover/?size=256")!
+    let sameAsset = URL(string: "https://images.steamusercontent.com/ugc/12/cover?size=800")!
+    checks["ugcVariantsShareTheRawPreviewKey"] = [ugc, sameAsset].allSatisfy {
+        steamWorkshopPreviewCacheKey(for: $0) == "steam-preview:images.steamusercontent.com/ugc/12/cover"
+    }
+    let otherHost = URL(string: "https://example.invalid/ugc/12/cover?size=256")!
+    let otherPath = URL(string: "https://images.steamusercontent.com/image/12/cover?size=256")!
+    checks["otherPreviewKeysKeepTheFullURL"] = [otherHost, otherPath].allSatisfy {
+        steamWorkshopPreviewCacheKey(for: $0) == "steam-preview:\($0.absoluteString)"
+    }
     var pendingVisibility: [(SteamWorkshopPreviewLoadCancellation, (NSImage?) -> Void)] = []
     let visibility = SteamWorkshopPreviewState(loaders: .init(
         image: { _, _, cancellation, done in pendingVisibility.append((cancellation, done)) },
