@@ -440,6 +440,35 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(restored.navigations == 0 && restoredStore.nextPage == 1,
             "author-page unsubscribe rewinds the saved personal page boundary")
         precondition(restored.browserItems.map(\.id) == ["502"])
+        // Restoring subscriptions reconciles the union, not just visible or successful rows.
+        let unionStore = SteamKitBrowseStore(queryClient: query)
+        unionStore.restore(.init(key: key, nextPage: 7, hasMore: true, rawItems: saved.steamKitBrowseSnapshot.rawItems,
+            partialErrors: [.init(publishedFileId: "501", code: "overlap"),
+                            .init(publishedFileId: "700", code: "keep"),
+                            .init(publishedFileId: "801", code: "errorOnly")],
+            refreshedAt: 1, firstPageIDs: ["501", "502", "801"], remoteTotal: 210))
+        let union = Projection(unionStore)
+        union.browserItems = [.init(id: "501"), .init(id: "702"), .init(id: "803"), .init(id: "701")]
+        let unionSnapshot = union.makeDiscoveryBrowseSnapshot()
+        let removed = ["501", "502", "801", "803"] // overlap, raw-only, error-only, card-only
+        for id in removed { union.steamSubscriptions.refresh(id) }
+        for _ in 0..<1000 {
+            if removed.allSatisfy({ union.steamSubscriptions.state(for: $0) == .known(false) }) { break }
+            await Task.yield()
+        }
+        precondition(removed.allSatisfy { union.steamSubscriptions.state(for: $0) == .known(false) })
+        union.updateDisplayedBrowserItems()
+        precondition(union.displayedBrowserItems.map(\.id) == ["702", "701"], "only known negatives hide cards")
+        let generationBeforeRestore = unionStore.generation
+        union.restoreDiscoveryBrowseSnapshot(unionSnapshot, restoredQuery: "")
+        let reconciled = unionStore.snapshot()
+        precondition(unionStore.generation == generationBeforeRestore + 1 + removed.count && reconciled.nextPage == 3,
+            "restore rewinds once per unique removed ID across all three sources")
+        precondition(reconciled.rawItems.isEmpty && reconciled.firstPageIDs.isEmpty)
+        precondition(reconciled.partialErrors.map(\.publishedFileId) == ["700"])
+        precondition(reconciled.hasMore && reconciled.remoteTotal == 210 && reconciled.refreshedAt == nil)
+        precondition(union.browserItems.map(\.id) == ["702", "701"] && union.displayedBrowserItems.map(\.id) == ["702", "701"])
+
         let observation = restored.steamSubscriptions.beginMembershipObservation()
         payload = page(1, [item("502", 10), item("503", 10)])
         let replay = try await restoredStore.fetchPersonal(page: restoredStore.nextPage, generation: restoredStore.bumpGeneration())

@@ -180,7 +180,15 @@ extension SteamWorkshopService {
         guard browseContext.isAuthorWorkshop else {
             if source == .mySubscriptions {
                 steamSubscriptions.synchronizeAccount()
-                displayedBrowserItems = browserItems.filter { steamSubscriptions.states[$0.id] != .known(false) }
+                let membership = steamSubscriptions.states
+                let items = browserItems
+                guard !membership.isEmpty else {
+                    displayedBrowserItems = items
+                    return
+                }
+                // Keep publishing even if no card is hidden, without rebuilding all card values.
+                let visible = items.indices.filter { membership[items[$0].id] != .known(false) }
+                displayedBrowserItems = visible.count == items.count ? items : visible.map { items[$0] }
             } else {
                 displayedBrowserItems = browserItems
             }
@@ -293,14 +301,24 @@ extension SteamWorkshopService {
         isRefreshingSelectedBrowserItem = false
         steamKitBrowseStore.restore(snapshot.steamKitBrowseSnapshot)
         steamSubscriptions.synchronizeAccount()
-        let cachedIDs = snapshot.steamKitBrowseSnapshot.rawItems.map(\.publishedFileId)
-            + snapshot.steamKitBrowseSnapshot.partialErrors.map(\.publishedFileId)
-            + snapshot.browserItems.map(\.id)
-        let removedIDs = Set(cachedIDs.filter {
-            source == .mySubscriptions && steamSubscriptions.states[$0] == .known(false)
-        })
+        var removedIDs = Set<String>()
+        if source == .mySubscriptions {
+            let membership = steamSubscriptions.states
+            if !membership.isEmpty {
+                func check(_ id: String) {
+                    if membership[id] == .known(false) { removedIDs.insert(id) }
+                }
+                // Each source may contain IDs absent from the others. Read only the ID fields.
+                let cached = snapshot.steamKitBrowseSnapshot
+                for i in cached.rawItems.indices { check(cached.rawItems[i].publishedFileId) }
+                for i in cached.partialErrors.indices { check(cached.partialErrors[i].publishedFileId) }
+                for i in snapshot.browserItems.indices { check(snapshot.browserItems[i].id) }
+            }
+        }
         for id in removedIDs { steamKitBrowseStore.removeSubscribedItem(id) }
-        browserItems = snapshot.browserItems.filter { !removedIDs.contains($0.id) }
+        browserItems = removedIDs.isEmpty
+            ? snapshot.browserItems
+            : snapshot.browserItems.filter { !removedIDs.contains($0.id) }
         browserState = snapshot.browserState
         hasMoreBrowserItems = snapshot.hasMoreBrowserItems
         isLoadingMoreBrowserItems = false

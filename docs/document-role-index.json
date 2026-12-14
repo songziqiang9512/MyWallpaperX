@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c515897f6e638f34fd6a9f9f5661805d4f38c4287ccef233a4628ba2addde790",
+        "sourceSHA256": "41140acb98bc8863ddece6398b6769646a6add8111dd07fac0ce8e08f31cf29e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Steam JobStore 出队、批量取消、历史保留与 v5 恢复的职责和回归入口。",
-        "limitations": "仅复核该合同的任务历史与排队范围，不代表实际账号下载、磁盘故障或 AppKit 验收。"
+        "scope": "核对 Steam 订阅列表展示、浏览返回快照、部分失败与翻页边界的职责和回归入口。",
+        "limitations": "仅复核本次投影与快照路径，不代表真实账号、Combine 通知或 AppKit 验收。"
       }
     },
     {
