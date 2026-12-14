@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3e179c5ce708be5b5ba0b8c8878c77bfd1fce5982c8f5d0b8a47f1a2818900a7",
+        "sourceSHA256": "f2e6c7f18cd3987a54d788c35a37e5d7857f9cbd96b83174933b7dc26464ce40",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对本地资料库的工坊搜索字段、标签复用范围和 ID 搜索与远端操作的分界。",
-        "limitations": "隔离查询与 ID 解析检查不覆盖 macOS 原生本地化、界面和在线操作。"
+        "scope": "核对自建列表加入时间和位置的独立取值、关系页去重及混合来源排序的同值规则。",
+        "limitations": "隔离查询检查覆盖排序和结果顺序，不替代 macOS 本地化及真实窗口检查。"
       }
     },
     {

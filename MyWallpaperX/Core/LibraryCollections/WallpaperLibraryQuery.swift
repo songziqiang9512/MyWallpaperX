@@ -208,14 +208,16 @@ nonisolated enum WallpaperLibraryQuery {
         func unique(_ indices: Range<Int>, resolving: (Int) throws -> WallpaperContentItem?,
                     including: (WallpaperReference) -> Bool = { _ in true }) rethrows {
             var seen = Set<WallpaperReference>()
+            if !omitsPendingMembers, relationships.aliases.isEmpty, page == .favorites || playlistMembers != nil {
+                seen.reserveCapacity(indices.count)
+            }
             for index in indices {
                 guard let item = try resolving(index), seen.insert(item.reference).inserted,
                       including(item.reference) else { continue }
                 admit(item)
             }
         }
-        var addedAt: [WallpaperReference: Date] = [:]
-        var memberPositions: [WallpaperReference: Int] = [:]
+        var memberOrder: [WallpaperReference: (date: Date, position: Int)] = [:]
         var favoritedAt: [WallpaperReference: Date] = [:]
         if sortsItems, sort == .favoritedAt {
             for favorite in relationships.favorites {
@@ -253,10 +255,13 @@ nonisolated enum WallpaperLibraryQuery {
         case .playlist:
             guard let members = playlistMembers else { throw UserCollectionsError.missingPlaylist }
             if sortsItems, sort == .addedAt {
+                memberOrder.reserveCapacity(members.count)
                 for member in members {
                     let reference = try canonical(member.reference)
-                    addedAt[reference] = min(addedAt[reference] ?? member.addedAt, member.addedAt)
-                    memberPositions[reference] = min(memberPositions[reference] ?? member.position, member.position)
+                    // Separate alias rows can supply the earliest date and the first position.
+                    let prior = memberOrder[reference]
+                    memberOrder[reference] = (min(prior?.date ?? member.addedAt, member.addedAt),
+                                              min(prior?.position ?? member.position, member.position))
                 }
             }
             try unique(members.indices, resolving: { try resolveMember(members[$0].reference) })
@@ -284,18 +289,33 @@ nonisolated enum WallpaperLibraryQuery {
                 guard identity == .orderedSame else { return identity }
                 return visible[left].reference.storageKey.compare(visible[right].reference.storageKey, options: [.literal])
             }
+            // Outside file order, ties use the same encoded key in either direction.
+            var storageKeys: [String?] = []
+            func storageKey(_ index: Int) -> String {
+                if storageKeys.isEmpty { storageKeys = Array(repeating: nil, count: visible.count) }
+                if let key = storageKeys[index] { return key }
+                let key = visible[index].reference.storageKey
+                storageKeys[index] = key
+                return key
+            }
+            var hasIdentityTie = false
             func tieBefore(_ left: Int, _ right: Int) -> Bool {
-                guard usesFileOrder else { return visible[left].reference.storageKey < visible[right].reference.storageKey }
-                return titleComparison(left, right) == (ascending ? .orderedAscending : .orderedDescending)
+                if usesFileOrder { return titleComparison(left, right) == (ascending ? .orderedAscending : .orderedDescending) }
+                // A single tie needs no table.
+                guard hasIdentityTie else {
+                    hasIdentityTie = true
+                    return visible[left].reference.storageKey < visible[right].reference.storageKey
+                }
+                return storageKey(left) < storageKey(right)
             }
             // Resolve relationship dates once per card, not per comparison.
             let dates: [Date?]
             switch sort {
             case .favoritedAt: dates = visible.map { favoritedAt[$0.reference] }
             case .lastUsed: dates = visible.map { recentAt[$0.reference] }
-            case .addedAt: dates = visible.map { addedAt[$0.reference] }
             default: dates = []
             }
+            let memberKeys = sort == .addedAt ? visible.map { memberOrder[$0.reference] } : []
             // Move positions rather than full cards during sorting.
             var order = Array(visible.indices)
             order.sort { left, right in
@@ -313,8 +333,8 @@ nonisolated enum WallpaperLibraryQuery {
                                            ascending: ascending, tieBefore: { tieBefore(left, right) })
                 case .lastUsed: return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: { tieBefore(left, right) })
                 case .addedAt:
-                    return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: {
-                        if let lhs = memberPositions[visible[left].reference], let rhs = memberPositions[visible[right].reference], lhs != rhs {
+                    return compareOptional(memberKeys[left]?.date, memberKeys[right]?.date, ascending: ascending, tieBefore: {
+                        if let lhs = memberKeys[left]?.position, let rhs = memberKeys[right]?.position, lhs != rhs {
                             return ascending ? lhs < rhs : lhs > rhs
                         }
                         return tieBefore(left, right)

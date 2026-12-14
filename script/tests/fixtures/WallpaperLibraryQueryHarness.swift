@@ -140,8 +140,8 @@ import Foundation
         checks["sameNumberAcrossProvidersDoesNotCollapse"] = try project(.downloads).items.map(\.reference) == [steam, pixabay]
         checks["playlist-default-is-actual-join-time-descending"] = try project(.playlist(playlist.id)).items.map(\.reference) == [offline, steam, image]
         checks["playlist-explicit-join-time-ascending-is-retained"] = try project(.playlist(playlist.id), .init(sort: .addedAt, ascending: true)).items.map(\.reference) == [image, steam, offline]
-        let joinedTogether = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist], members: [steam, offline, image].enumerated().map {
-                .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: Date(timeIntervalSince1970: 20))
+        let joinedTogether = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist], members: [backing, offline, image, steam].enumerated().map {
+                .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: Date(timeIntervalSince1970: $0.offset == 0 ? 30 : 20))
             }, favorites: [], recent: [], aliases: relations.aliases, locators: relations.locators)
         checks["same-batch-join-time-uses-member-position-instead-of-source-id"] = try WallpaperLibraryQuery.project(
             page: .playlist(playlist.id), state: .init(), catalog: catalog, relationships: joinedTogether).items.map(\.reference) == [image, offline, steam]
@@ -200,8 +200,7 @@ import Foundation
         state = WallpaperLibraryQueryState(providers: [.pixabay])
         checks["providerFilterKeepsOnlyTargetSource"] = try project(.downloads, state).items.map(\.reference) == [pixabay]
         let failed = try WallpaperLibraryQuery.resolve([steam], catalog: catalog, relationships: relations).first
-        checks["failedUpdateKeepsPublishedPlayableItem"] = failed?.update.phase == .failed
-            && failed?.capabilities.contains(.play) == true
+        checks["failedUpdateKeepsPublishedPlayableItem"] = failed?.update.phase == .failed && failed?.capabilities.contains(.play) == true
         do {
             let a = ref(.steamWorkshop, "filter-scene"), b = ref(.steamWorkshop, "filter-acquisition")
             let c = ref(.pixabay, "filter-image"), d = ref(.pixabay, "filter-failed")
@@ -264,6 +263,9 @@ import Foundation
                 let visible = try WallpaperLibraryQuery.project(page: .favorites, state: order, catalog: mixed, relationships: withUndated)
                 checks["filtered-undated-favorites-keep-source-order-after-known-dates-\(ascending)"] =
                     visible.unfilteredCount == 5 && visible.items.map(\.reference) == (ascending ? [c, b, h, a] : [b, c, h, a])
+                let tied = try WallpaperLibraryQuery.project(page: .favorites, state: .init(sort: .lastUsed, ascending: ascending),
+                                                            catalog: mixed, relationships: withUndated)
+                checks["non-file-ties-use-encoded-identity-\(ascending)"] = tied.items.map(\.reference) == [c, h, b, a, e]
             }
             let custom = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist],
                 members: [h, c, a, d, b, e, g, f].enumerated().map {
@@ -275,10 +277,8 @@ import Foundation
                 playlistResult.items.map(\.reference) == [h, a, b] && playlistResult.unfilteredCount == 8 && custom.members.count == 8
         }
         for ascending in [true, false] {
-            state = WallpaperLibraryQueryState(sort: .fileSize, ascending: ascending)
-            checks["unknownSizeAlwaysLast-\(ascending)"] = try project(.downloads, state).items.last?.reference == pixabay
-            state.sort = .createdAt
-            checks["unknownDateAlwaysLast-\(ascending)"] = try project(.downloads, state).items.last?.reference == pixabay
+            checks["unknownSizeAlwaysLast-\(ascending)"] = try project(.downloads, .init(sort: .fileSize, ascending: ascending)).items.last?.reference == pixabay
+            checks["unknownDateAlwaysLast-\(ascending)"] = try project(.downloads, .init(sort: .createdAt, ascending: ascending)).items.last?.reference == pixabay
         }
         // The original source command and title win over its video backing.
         checks["canonicalSourceRetainsOwnerTargetAndMetadata"] = members.items[1].providerReference == steam && members.items[1].title == "Workshop"
