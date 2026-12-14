@@ -222,6 +222,22 @@ import Foundation
             let prefix = "variant\(ordinal)-"
             facts[prefix + "rowsPreserved"] = context.definitions.map(\.key)
                 == ["group", "enabled", modeKey, "policy", "amount", "choices", "unsupported", "malformed", "unknown"]
+            var builds = 0
+            func buildInputs() -> SteamWorkshopService.WebDisplayConditionInputs {
+                builds += 1
+                return context.conditionInputs(values: values)
+            }
+            lazy var shared = buildInputs()
+            facts[prefix + "unconditionalRowsNeedNoInputs"] = service.shouldDisplaySceneProperty(
+                byKey["enabled"]!, inputs: shared, programs: context.conditionPrograms
+            ) && service.visibleScenePropertyOptions(
+                for: byKey["empty_mode"]!, inputs: shared, programs: context.conditionPrograms
+            ).map(\.label) == ["Empty"] && builds == 0
+            facts[prefix + "conditionalRowsShareInputs"] = service.shouldDisplaySceneProperty(
+                byKey["amount"]!, inputs: shared, programs: context.conditionPrograms
+            ) && service.visibleScenePropertyOptions(
+                for: byKey["choices"]!, inputs: shared, programs: context.conditionPrograms
+            ).count == 2 && builds == 1
             facts[prefix + "fullCatalogValues"] = initial.values["enabled"] == .bool(true)
                 && initial.values["policy"] == .bool(true)
                 && context.definitions.contains { $0.key == modeKey }
@@ -404,7 +420,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
     def test_scene_context_preserves_full_catalog_current_reset_and_option_semantics(self) -> None:
         result = subprocess.run([str(self.binary)], check=True, capture_output=True, text=True)
         facts = json.loads(result.stdout)
-        self.assertEqual(len(facts), 24)
+        self.assertEqual(len(facts), 28)
         self.assertTrue(all(facts.values()), {key: value for key, value in facts.items() if not value})
 
 

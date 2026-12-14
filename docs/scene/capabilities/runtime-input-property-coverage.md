@@ -43,6 +43,8 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 
 <a id="author-property-editor-refresh"></a>检查控制器以作品、来源和作者覆盖值决定在途准备。回调与语言变化用最新投影，只有新活动回执与所读源摘要冲突时复读一次。再打开可见的同一作品时保持编辑器，沿原入口复核来源。AppKit 按来源、控件和通用布局决定替换。等效投影保留 token、滚动、焦点及组状态，已提交值沿原服务通知更新。来源失效、结构变化、切作品及关闭重开走原失败或替换路径。签名本的 3848454491、3745828537 原包在实际详情入口重请求时保同一控件，后者保数字焦点。单次 AX 对照中，控件重新可见的检查从旧版 125／293 ms 到 12／16 ms，包含调用和探针等待。归 `.artifacts/scene-property-reentry-20261203/evidence.zip`。
 
+[编辑器](../../../MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift) 核对已有键的变化和删除，再补新增键。每次刷新只在行或选项需要判断条件时建立一份当前输入，仍包含隐藏值和完整目录的 Combo 文本，不跨刷新复用。可见行及顺序相同时省去增删差分，仍按当前可见行核对纹理与快捷操作选择、清理失效反馈并刷新受影响控件。见[条件回归](../../../script/tests/web/test_web_display_conditions.py)与[原生列表回归](../../../script/tests/scene/test_scene_native_property_list.py)。
+
 <a id="scripted-transform-slider"></a>
 ### SceneScript 向量变换的项目滑块
 

@@ -448,28 +448,28 @@ extension SteamWorkshopService {
 
     func shouldDisplaySceneProperty(
         _ definition: SceneUserPropertyDefinition,
-        inputs: SteamWorkshopService.WebDisplayConditionInputs,
+        inputs: @autoclosure () -> WebDisplayConditionInputs,
         programs: [String: WebDisplayConditionProgram] = [:]
     ) -> Bool {
         guard let condition = definition.displayCondition else { return true }
-        if let program = programs[condition] { return program.evaluate(inputs: inputs) }
+        if let program = programs[condition] { return program.evaluate(inputs: inputs()) }
         return Self.evaluateWebDisplayCondition(
             condition,
-            inputs: inputs
+            inputs: inputs()
         )
     }
 
     func visibleScenePropertyOptions(
         for definition: SceneUserPropertyDefinition,
-        inputs: SteamWorkshopService.WebDisplayConditionInputs,
+        inputs: @autoclosure () -> WebDisplayConditionInputs,
         programs: [String: WebDisplayConditionProgram] = [:]
     ) -> [SceneUserPropertyOption] {
         return definition.options.filter { option in
             guard let condition = option.displayCondition else { return true }
-            if let program = programs[condition] { return program.evaluate(inputs: inputs) }
+            if let program = programs[condition] { return program.evaluate(inputs: inputs()) }
             return Self.evaluateWebDisplayCondition(
                 condition,
-                inputs: inputs
+                inputs: inputs()
             )
         }
     }
