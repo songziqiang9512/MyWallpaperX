@@ -504,15 +504,20 @@ nonisolated struct SceneRenderDescriptorBuilder {
             SceneRenderDescriptor.ModelMaterialLink(
                 modelPath: model.relativePath,
                 materialPath: model.materialPath,
-                proceduralSolidSource: proceduralSolids[SceneModelResourceIdentity(model.relativePath).value]
+                proceduralSolidSource: proceduralSolids.isEmpty ? nil
+                    : proceduralSolids[SceneModelResourceIdentity(model.relativePath).value]
             )
         } + directStaticModelMaterialLinks).filter { link in
-            let identity = link.modelPath.replacingOccurrences(of: "\\", with: "/")
-                .localizedLowercase
-            let material = link.materialPath?.replacingOccurrences(of: "\\", with: "/")
-                .localizedLowercase ?? ""
+            let identity = Self.linkPath(link.modelPath)
+            let material = link.materialPath.map(Self.linkPath) ?? ""
             return seen.insert(identity + "\u{0}" + material).inserted
         }
+    }
+
+    // Unlike the model alias used for solids, link keys retain surrounding whitespace.
+    private static func linkPath(_ path: String) -> String {
+        guard path.utf8.contains(UInt8(ascii: "\\")) else { return path.localizedLowercase }
+        return path.replacingOccurrences(of: "\\", with: "/").localizedLowercase
     }
 
     nonisolated private func attachmentBindFrame(
@@ -534,7 +539,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
         checkCancellation: (() throws -> Void)? = nil
     ) rethrows -> [SceneRenderDescriptor.MaterialPassDescriptor] {
         let directMaterials = Set(directStaticModelMaterialLinks.compactMap {
-            $0.materialPath.map { $0.replacingOccurrences(of: "\\", with: "/").localizedLowercase }
+            $0.materialPath.map(Self.linkPath)
         })
         var modelMaterialCompiler = SceneStaticModelMaterialBindingCompiler(
             shaderContracts: directMaterials.isEmpty ? [] : catalog.shaderContracts
@@ -564,9 +569,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
 #if DEBUG
                 descriptor.materialRawSHA256 = material.rawSHA256
 #endif
-                if index == 0, directMaterials.contains(
-                    material.relativePath.replacingOccurrences(of: "\\", with: "/").localizedLowercase
-                ) {
+                if index == 0, !directMaterials.isEmpty, directMaterials.contains(Self.linkPath(material.relativePath)) {
                     descriptor.staticModelDefaultAlbedoAssetPath =
                         modelMaterialCompiler.defaultAlbedoAssetPath(pass: descriptor)
                     try checkCancellation?()

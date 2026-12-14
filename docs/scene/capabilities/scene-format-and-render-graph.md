@@ -10,6 +10,7 @@
 - `SceneResourceView.resolvedResource(forReference:)` 先按原引用查找。仅无扩展名且未命中时，依次尝试 `<引用>.json`、`materials/<引用>.json`、`materials/<引用>.tex`、`<引用>.tex`。每种写法都按 package、loose、stock 的优先级查找，命中即停。stock 还接受 `assets/` 前缀。
 - 每个 Root 的本地化和固定规则查找表都保留首个匹配项，键相同就共用存储，首次分歧才分开。包内目录向上查找父级时，只有已处理过的同一 UTF-8 拼写才能提前结束。
 - `SceneAssetCatalog` 合并作者资源时按首次出现的相对路径身份确定顺序，同时收集模型 JSON 候选。stock 不占作者顺序，按实际引用和动态创建所需的模板读取资源正文。
+- `SceneRenderDescriptorBuilder` 先取目录里的模型链接，再追加静态模型的直接链接。按模型与材质路径组合去重，保留首次出现的原始链接。链接键统一斜线并按当前区域设置转为小写，保留两端空白；程序化固体的模型别名另按 `SceneModelResourceIdentity` 去掉两端空白。空索引只跳过对应查询，不跳过材质通道、取消检查或资源校验。
 - `SceneTexturePathResolver` 优先使用图层提供的基础纹理路径。沿模型查找时，先取材质链接，再取首个匹配的材质通道中的第一张纹理。每张表先顺序查找，累计跳过的行数达到表长的 16 倍后，下次查询才建立行号索引。[顺序查找和索引查找](../../../script/tests/scene/test_scene_resource_view.py)都取首个匹配行，即使该行缺少材质或纹理，也不改取后面的重复项。
 - 内置资源清单、材质与 shader 源码只共用小写十六进制 SHA-256 编码，不共用输入。清单校验原始 payload；材质形状指纹先把各 pass 的字符串 shader 替换为 `$shader`，再按键排序编码 JSON。DEBUG 原始材质和 shader 源文件指纹都按各自文件字节计算；shader 合同仍按规范化载荷计算。
 - Effect definition 的资源类别使用 `effects/**/effect.json`。material 引用独立文件，其 `passes` 继续保序；shader identity 与 `shaders/<identity>.vert/.frag` 对应。
