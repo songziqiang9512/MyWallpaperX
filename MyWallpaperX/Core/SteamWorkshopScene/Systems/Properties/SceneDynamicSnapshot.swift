@@ -383,12 +383,18 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
     /// identity and source metadata for normal consumers.
     nonisolated func values(
         for targets: Set<SceneDynamicTarget>,
-        source: SceneDynamicSource? = nil
+        source: SceneDynamicSource? = nil,
+        including: (SceneDynamicTarget, SceneDynamicValue) -> Bool = { _, _ in true }
     ) -> [SceneDynamicTarget: SceneDynamicValue] {
         var result: [SceneDynamicTarget: SceneDynamicValue] = [:]
         for target in targets {
             guard let resolved = values[target],
-                  source == nil || source == resolved.source else { continue }
+                  source == nil || source == resolved.source,
+                  including(target, resolved.value) else { continue }
+            // Bound the initial growth of dense program inputs. Empty and single hits need no reserve.
+            if result.count == 1, source == nil {
+                result.reserveCapacity(min(targets.count, values.count, 32))
+            }
             result[target] = resolved.value
         }
         return result
@@ -403,14 +409,11 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
         valueTypes: Set<SceneDynamicValueType>,
         source: SceneDynamicSource? = nil
     ) -> [SceneDynamicTarget: SceneDynamicValue] {
-        var result: [SceneDynamicTarget: SceneDynamicValue] = [:]
-        for target in targets {
-            guard let resolved = values[target],
-                  valueTypes.contains(resolved.value.valueType),
-                  source == nil || source == resolved.source else { continue }
-            result[target] = resolved.value
+        guard !targets.isEmpty, !valueTypes.isEmpty else { return [:] }
+        if valueTypes.count == 1, let type = valueTypes.first {
+            return values(for: targets, source: source) { _, value in value.valueType == type }
         }
-        return result
+        return values(for: targets, source: source) { _, value in valueTypes.contains(value.valueType) }
     }
 
     nonisolated func userPropertyNumericRange(

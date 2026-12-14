@@ -107,7 +107,26 @@ enum Harness {
         let discardedPreview = discarded.resolution.snapshot
         let pendingAfterDiscard = pendingSurface.previousValues(for: [target])
 
+        let text = SceneDynamicTarget.text(layerID: 8, field: .content)
+        let inputs: Set<SceneDynamicTarget> = [target, text, .layer(layerID: 9, field: .alpha)]
+        let extras = (10..<50).map {
+            SceneDynamicTargetDefinition(target: .layer(layerID: $0, field: .alpha),
+                valueType: .scalar, authoredValue: .scalar(0.25))
+        }
+        let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 1, generation: 0, definitions: extras + [
+            definition, .init(target: text, valueType: .string, authoredValue: .string("天空"))
+        ], sceneScriptValues: [target: .scalar(0.75)]).snapshot
         let payload: [String: Any] = [
+            "inputs": [
+                snapshot.typedValues(for: Set(extras.map { $0.target }), valueTypes: [.scalar]).count == extras.count,
+                snapshot.typedValues(for: inputs, valueTypes: [.string]) == [text: .string("天空")],
+                snapshot.typedValues(for: inputs, valueTypes: [.scalar, .string], source: .sceneScript)
+                    == [target: .scalar(0.75)],
+                snapshot.typedValues(for: inputs, valueTypes: [.scalar], source: .authored).isEmpty,
+                snapshot.typedValues(for: inputs, valueTypes: []).isEmpty,
+                snapshot.typedValues(for: inputs, valueTypes: [.scalar, .string])
+                    == [target: .scalar(0.75), text: .string("天空")],
+            ],
             "empty": [identity(emptyFirst), identity(emptySecond)],
             "firstSurface": [
                 state(first, target),
@@ -486,6 +505,9 @@ class SceneEvaluationTransactionTests(unittest.TestCase):
     def test_value_change_increments_generation_once(self) -> None:
         changed = self.result["firstSurface"][2]
         self.assertEqual(changed[:3], ["102", "2", "0.5"])
+
+    def test_callback_inputs_require_requested_type_and_source(self) -> None:
+        self.assertEqual(self.result["inputs"], [True] * 6)
 
     def test_previous_values_follow_the_published_snapshot(self) -> None:
         self.assertEqual(

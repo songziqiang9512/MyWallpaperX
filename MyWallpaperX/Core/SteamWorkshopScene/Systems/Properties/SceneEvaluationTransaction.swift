@@ -39,7 +39,7 @@ nonisolated struct SceneEvaluationTransaction {
         userValues: [SceneDynamicTarget: SceneDynamicValue] = [:],
         timelineValues: [SceneDynamicTarget: SceneDynamicValue] = [:]
     ) -> [SceneDynamicTarget: SceneDynamicValue] {
-        lastSnapshot?.values(for: targets, source: .sceneScript).filter { target, _ in
+        lastSnapshot?.values(for: targets, source: .sceneScript) { target, _ in
             guard timelineValues[target] == nil else { return false }
             // A material's named user value seeds its callback. Stable input
             // does not replace the result published by the preceding callback.

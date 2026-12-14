@@ -9,6 +9,8 @@
 
 完整动态快照从作者值起算。三路输入的条目总数不超过候选变换层数的一半时，按输入目标核对最终生效值；否则逐层检查。只有非作者来源、有限的三分量 `origin`、`scale` 或 `angles` 才标记动态层。同帧叠加时，Timeline 不覆盖更高优先级的来源。局部刷新先校验结构与替换范围，再只重置选中目标，并复核受影响层的全部变换字段。准备候选不发布，事务仍按最终值而非来源判断代际变化。
 
+SceneScript 回调只接续上次已提交快照中属于脚本的目标。读取时直接排除本帧有 Timeline 输入的目标；当前用户输入也阻止接续，唯独 `effectConstant` 的稳定用户值只作初始种子。叠加已提交的图层变更并完成预求值后，向量、字符串和标量程序各自按目标与允许类型取值。单类型直接比较，多类型按集合判定；不限制来源时，第二次命中才预留至多 32 项的初始容量，后续仍接纳全部匹配项。回调执行顺序仍由程序决定，不取决于字典遍历顺序。
+
 <a id="visibility-typed-fallback"></a>
 直接绑定的 layer、Puppet animation 与 effect 显隐沿相同 Bool 目标合同：已知非 Bool 属性不覆盖合法 authored Bool，冷 Document 与 BindingProgram 保同一 fallback；错型 writer 局部拒绝，不把 Slider 的0/1强转显隐，不伪造动态 producer 或 Puppet 准备标志。启动期 producer 冲突只核实际 instruction writers；fallback definition 继续提供原值，不冒充独立 Script 的竞争 writer。条件 Combo 仍走原比较域，Script/Timeline 与非法、缺失或冲突 fallback 的边界不变。退役原 Color→普通层显隐专门忽略路径，统一由真实目标类型拒绝 writer、保定义；该固定 fallback 不依赖启动 effective 值，因此不独立增加重建要求。同 key 其他真实消费者已有的重建标记和热更原子性继续保留，不能删除整个 key 或拆开通过。该合同兑现本引擎类型边界，不推断官方错型隐式转换。
 
