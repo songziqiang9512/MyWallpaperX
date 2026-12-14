@@ -184,7 +184,16 @@ let webCompatibilityScriptHostBridge = #"""
         if (Array.isArray(input)) return input.map(normalize);
         if (input && typeof input === 'object') {
           const output = {};
-          for (const key of Object.keys(input).sort()) {
+          const keys = Object.keys(input);
+          // Common type/value and label/value pairs need only one UTF-16 comparison.
+          if (keys.length > 2) {
+            keys.sort();
+          } else if (keys.length === 2 && keys[0] > keys[1]) {
+            const first = keys[0];
+            keys[0] = keys[1];
+            keys[1] = first;
+          }
+          for (const key of keys) {
             const item = input[key];
             if (typeof item !== 'function') {
               output[key] = normalize(item);
@@ -444,6 +453,13 @@ let webCompatibilityScriptHostBridge = #"""
     hostLogger?.post('properties.error', message);
     myWallpaperDispatchResizeAfterPropertyError(message);
   };
+  const myWallpaperSamePropertySignatures = (current, previous) => {
+    if (current.size !== previous.signatures.size) return false;
+    for (const [key, value] of current) {
+      if (previous.signatures.get(key) !== value) return false;
+    }
+    return true;
+  };
   window.__myWallpaperApplyProperties = function(properties) {
     const snapshot = properties || {};
     window.__myWallpaperLastUserProperties = snapshot;
@@ -454,8 +470,7 @@ let webCompatibilityScriptHostBridge = #"""
     const listener = window.wallpaperPropertyListener;
     // A return to the applied value must still replace an unconsumed preview.
     if (!state.pending && last && last.listener === listener && last.callback === listener.applyUserProperties &&
-        signatures.size === last.signatures.size &&
-        Array.from(signatures).every(([key, value]) => last.signatures.get(key) === value)) return;
+        myWallpaperSamePropertySignatures(signatures, last)) return;
     state.pending = { properties: snapshot, signatures };
     state.attempt = 0;
     myWallpaperSchedulePendingPropertyApply(0);

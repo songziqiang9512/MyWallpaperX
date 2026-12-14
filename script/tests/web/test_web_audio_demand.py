@@ -851,6 +851,25 @@ assert.equal(edits.at(-1)[0], 'second');
 assert.deepEqual(Object.keys(edits.at(-1)[1]), ['rendering', 'color', 'enabled'],
   'a new listener object sharing the previous function consumes the complete latest snapshot');
 
+const names = ['\u{10000}', '\uE000'], reads = [], metadata = {};
+for (const key of names.slice().reverse()) {
+  Object.defineProperty(metadata, key, { enumerable: true, get() { reads.push(key); return key; } });
+}
+editor.context.__myWallpaperStablePropertySignature([metadata]);
+assert.deepEqual(reads, names, 'two keys retain UTF-16 sort order before reading values');
+
+const choices = [], menu = page({ applyUserProperties: bag => choices.push(Object.keys(bag)) });
+function update(options) {
+  menu.context.__myWallpaperApplyProperties({ enabled: { value: true }, mode: { value: 1, options } });
+}
+update([{ value: 1, label: '蓝' }]);
+menu.runTimer(0); menu.settled();
+update([{ label: '蓝', value: 1 }]);
+assert.equal(menu.timers.size, 0, 'reordered choice keys retain the same signature');
+update([{ label: '青', value: 1 }]);
+menu.runTimer(0); menu.settled();
+assert.deepEqual(choices, [['enabled', 'mode'], ['mode']], 'a later key changing only metadata is still delivered');
+
 const alreadyConsumed = [];
 const empty = page({ applyUserProperties: value => alreadyConsumed.push(value.speed.value) });
 empty.context.__myWallpaperApplyProperties({ speed: { value: 7 } });
