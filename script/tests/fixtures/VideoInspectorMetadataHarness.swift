@@ -64,6 +64,41 @@ nonisolated final class InspectorMetadataWorkProbe: @unchecked Sendable {
         writePNG(png)
         let h264 = root.appendingPathComponent("real-h264.mov")
         var checks: [String: Bool] = [:]
+#if CURRENT_IMPORT_METADATA
+        do {
+            let index = VideoLibraryIndex()
+            let a = VideoWallpaper(id: "shared", title: "A", path: "/fixtures/a.mov", duration: 7)
+            let b = VideoWallpaper(id: "shared", title: "B", path: "/fixtures/b.mov")
+            let c = VideoWallpaper(id: "other", title: "C", path: b.path)
+            var complete = a
+            complete.fileSize = 8
+            complete.resolution = "HD"
+            index.scheduleInitialMetadata([complete])
+            checks["complete-snapshot-needs-no-metadata-task"] = index.initialMetadataTask == nil
+
+            index.wallpapers = [a, b, b, c]
+            index.applyInitialMetadata([(.init(b), .init(size: 3, duration: 4))])
+            var filled = b
+            filled.fileSize = 3
+            filled.duration = 4
+            checks["single-receipt-needs-both-identifiers-and-updates-only-first-match"] =
+                index.wallpapers == [a, filled, b, c]
+
+            index.applyInitialMetadata([(.init(b), .init(resolution: "HD")), (.init(c), .init(duration: 9))])
+            filled.resolution = "HD"
+            var third = c
+            third.duration = 9
+            checks["same-id-wrong-path-cannot-consume-a-pending-receipt"] =
+                index.wallpapers == [a, filled, b, third]
+
+            index.applyInitialMetadata([(.init(a), .init(size: 8, duration: 10)),
+                                        (.init(b), .init(size: 11)), (.init(a), .init(size: 12))])
+            var first = a
+            first.fileSize = 8
+            checks["repeated-ids-use-first-receipt-per-path-and-keep-known-fields"] =
+                index.wallpapers == [first, filled, b, third]
+        }
+#endif
         let missing = root.appendingPathComponent("missing-video.mp4")
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium

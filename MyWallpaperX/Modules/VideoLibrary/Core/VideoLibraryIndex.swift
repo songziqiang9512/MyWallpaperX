@@ -206,9 +206,23 @@ import Foundation
     }
 
     private func scheduleInitialMetadata(_ rows: [VideoWallpaper]) {
-        let missing = rows.filter { $0.fileSize == nil || $0.duration == nil || $0.resolution == nil }
+        func needsMetadata(_ index: Int) -> Bool {
+            rows[index].fileSize == nil || rows[index].duration == nil || rows[index].resolution == nil
+        }
+        var count = 0
+        for index in rows.indices where needsMetadata(index) { count += 1 }
+        // Share the snapshot when all rows need work; otherwise copy just the missing rows.
+        var missing: [VideoWallpaper] = []
+        if count == rows.count {
+            missing = rows
+        } else if count > 0 {
+            missing.reserveCapacity(count)
+            for index in rows.indices where needsMetadata(index) {
+                missing.append(rows[index])
+            }
+        }
         guard !missing.isEmpty else { return }
-        initialMetadataTask = Task(priority: .utility) { [weak self] in
+        initialMetadataTask = Task(priority: .utility) { [weak self, missing] in
             let (sizes, media) = await Self.initialFileSizes(missing)
             guard !Task.isCancelled else { return }
             self?.applyInitialMetadata(sizes)
@@ -223,11 +237,20 @@ import Foundation
 
     private func applyInitialMetadata(_ updates: [(RowKey, Metadata)]) {
         guard !updates.isEmpty else { return }
-        var wanted = Dictionary(updates, uniquingKeysWith: { first, _ in first })
+        // One late receipt only needs the first current row with the same ID and path.
+        let single = updates.count == 1 ? updates[0] : nil
+        var wanted = single == nil ? Dictionary(updates, uniquingKeysWith: { first, _ in first }) : [:]
         var rows = wallpapers
         var changed = false
         for i in rows.indices {
-            guard let update = wanted.removeValue(forKey: RowKey(rows[i])) else { continue }
+            let update: Metadata
+            if let single {
+                guard RowKey(rows[i]) == single.0 else { continue }
+                update = single.1
+            } else {
+                guard let receipt = wanted.removeValue(forKey: RowKey(rows[i])) else { continue }
+                update = receipt
+            }
             var row = rows[i]
             if row.fileSize == nil { row.fileSize = update.size }
             if row.duration == nil { row.duration = update.duration }
