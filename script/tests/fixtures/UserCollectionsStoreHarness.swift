@@ -115,6 +115,42 @@ import SQLite3
         } catch UserCollectionsError.missingPlaylist {
             checks["failedCurrentBatchPublishesNeitherPlaylistNorMembers"] = try await atomicStore.snapshot() == atomicStart
         }
+        let pair = try await atomicStore.apply([.createPlaylist(playlist), .createPlaylist(duplicateName)], expectedEpoch: atomicStart.resetEpoch)
+        let order = [duplicateName.id, playlist.id]
+        let removalDate = date.addingTimeInterval(60)
+        let batch: [UserCollectionsCommand] = [
+            .reorderPlaylists(order),
+            .addMembers(playlist.id, [item(nfc), item(nfd), item(nfc), item(a), item(b)], date),
+            .removeMembers(playlist.id, [nfc, a, nfc], removalDate)
+        ]
+        let batchURL = root.appendingPathComponent("atomic-batch.sqlite3")
+        let reader = UserCollectionsStore(url: batchURL, allowCreate: false)
+        var batchDB: OpaquePointer?
+        precondition(sqlite3_open(batchURL.path, &batchDB) == SQLITE_OK)
+        for (label, event) in [
+            ("rank", "UPDATE OF sidebar_rank ON playlists WHEN NEW.sidebar_rank=1"),
+            ("add", "INSERT ON members WHEN NEW.position=1"),
+            ("remove", "DELETE ON members WHEN OLD.position=2")
+        ] {
+            let trigger = "CREATE TRIGGER block_batch BEFORE \(event) BEGIN SELECT RAISE(ABORT,'blocked \(label)'); END"
+            precondition(sqlite3_exec(batchDB, trigger, nil, nil, nil) == SQLITE_OK)
+            let check = "secondRowFailureRollsBackWholeBatch_\(label)"
+            do {
+                _ = try await atomicStore.apply(batch, expectedEpoch: pair.resetEpoch)
+                checks[check] = false
+            } catch UserCollectionsError.database(let message) {
+                let durable = try await reader.snapshot()
+                checks[check] = message.contains("blocked \(label)") && durable == pair
+            }
+            precondition(sqlite3_exec(batchDB, "DROP TRIGGER block_batch", nil, nil, nil) == SQLITE_OK)
+        }
+        sqlite3_close(batchDB)
+        let committed = try await atomicStore.apply(batch, expectedEpoch: pair.resetEpoch)
+        let durableBatch = try await reader.snapshot()
+        checks["retryRebindsRanksAndDistinctKeysAndCommitsOnce"] = committed == durableBatch && committed.revision == pair.revision + 1
+            && committed.playlists.map(\.id) == order && committed.playlists.map(\.sidebarRank) == [0, 1]
+            && committed.playlists.map(\.modifiedAt) == [date, removalDate] && committed.members.map(\.reference) == [nfd, b]
+            && committed.members.map(\.position) == [0, 1] && committed.members.map(\.addedAt) == [date, date]
         let concurrent = UserCollectionsStore(url: root.appendingPathComponent("concurrent.sqlite3"))
         let concurrentEpoch = try await concurrent.snapshot().resetEpoch
         try await withThrowingTaskGroup(of: Bool.self) { group in

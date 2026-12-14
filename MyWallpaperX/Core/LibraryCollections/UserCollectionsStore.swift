@@ -87,28 +87,35 @@ actor UserCollectionsStore {
                     try execute("DELETE FROM playlists WHERE id=?", [.text(id.uuidString)])
                 case .reorderPlaylists(let ids):
                     let current = try strings("SELECT id FROM playlists")
-                    guard Set(ids.map(\.uuidString)) == Set(current), ids.count == current.count else { throw UserCollectionsError.invalidOrder }
-                    for (rank, id) in ids.enumerated() {
-                        try execute("UPDATE playlists SET sidebar_rank=? WHERE id=?", [.integer(Int64(rank)), .text(id.uuidString)])
+                    let keys = ids.map(\.uuidString)
+                    guard Set(keys) == Set(current), keys.count == current.count else { throw UserCollectionsError.invalidOrder }
+                    try withBatchWrite("UPDATE playlists SET sidebar_rank=? WHERE id=?") { update in
+                        for (rank, key) in keys.enumerated() { try update([.integer(Int64(rank)), .text(key)]) }
                     }
                 case .addMembers(let id, let items, let date):
                     try requirePlaylist(id)
-                    var position = try integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [.text(id.uuidString)])
+                    let playlist = Value.text(id.uuidString)
+                    var position = try integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [playlist])
                     var changed = false
-                    for item in items {
-                        try requireOrganizable(item)
-                        let reference = try canonical(item.reference)
-                        try remember(reference, locator: item.locator, replacing: false)
-                        try execute("INSERT OR IGNORE INTO members VALUES(?,?,?,?)", [.text(id.uuidString), .text(reference.storageKey), .integer(position), .real(date.timeIntervalSince1970)])
-                        if sqlite3_changes(database) > 0 { position += 1; changed = true }
+                    try withBatchWrite("INSERT OR IGNORE INTO members VALUES(?,?,?,?)") { insert in
+                        for item in items {
+                            try requireOrganizable(item)
+                            let reference = try canonical(item.reference)
+                            try remember(reference, locator: item.locator, replacing: false)
+                            try insert([playlist, .text(reference.storageKey), .integer(position), .real(date.timeIntervalSince1970)])
+                            if sqlite3_changes(database) > 0 { position += 1; changed = true }
+                        }
                     }
                     if changed { try touchPlaylist(id, at: date) }
                 case .removeMembers(let id, let references, let date):
                     try requirePlaylist(id)
                     var changed = false
-                    for reference in references {
-                        try execute("DELETE FROM members WHERE playlist_id=? AND ref_key=?", [.text(id.uuidString), .text(try canonical(reference).storageKey)])
-                        changed = changed || sqlite3_changes(database) > 0
+                    let playlist = Value.text(id.uuidString)
+                    try withBatchWrite("DELETE FROM members WHERE playlist_id=? AND ref_key=?") { delete in
+                        for reference in references {
+                            try delete([playlist, .text(try canonical(reference).storageKey)])
+                            changed = changed || sqlite3_changes(database) > 0
+                        }
                     }
                     if changed { try normalizePositions(id); try touchPlaylist(id, at: date) }
                 case .setFavorite(let item, let enabled, let date):
@@ -488,14 +495,8 @@ actor UserCollectionsStore {
     private func normalizePositions(_ id: UUID) throws {
         let playlist = Value.text(id.uuidString)
         let keys = try strings("SELECT ref_key FROM members WHERE playlist_id=? ORDER BY position,added_at,rowid", [playlist])
-        guard !keys.isEmpty else { return }
-        let update = try prepare("UPDATE members SET position=? WHERE playlist_id=? AND ref_key=?")
-        defer { sqlite3_finalize(update) }
-        for (position, key) in keys.enumerated() {
-            if position > 0 {
-                guard sqlite3_reset(update) == SQLITE_OK, sqlite3_clear_bindings(update) == SQLITE_OK else { throw databaseError() }
-            }
-            try execute(update, [.integer(Int64(position)), playlist, .text(key)])
+        try withBatchWrite("UPDATE members SET position=? WHERE playlist_id=? AND ref_key=?") { update in
+            for (position, key) in keys.enumerated() { try update([.integer(Int64(position)), playlist, .text(key)]) }
         }
     }
 
@@ -771,6 +772,22 @@ actor UserCollectionsStore {
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
         try execute(statement, values)
+    }
+    // A command-local statement: prepare only at the first write, after that row's validation.
+    private func withBatchWrite(_ sql: String, _ body: (_ write: ([Value]) throws -> Void) throws -> Void) throws {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        try body { values in
+            let current: OpaquePointer
+            if let previous = statement {
+                guard sqlite3_reset(previous) == SQLITE_OK, sqlite3_clear_bindings(previous) == SQLITE_OK else { throw databaseError() }
+                current = previous
+            } else {
+                current = try prepare(sql)
+                statement = current
+            }
+            try execute(current, values)
+        }
     }
     private func execute(_ statement: OpaquePointer, _ values: [Value]) throws {
         try bind(values, to: statement)
