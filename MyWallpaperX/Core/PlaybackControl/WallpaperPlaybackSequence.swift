@@ -381,11 +381,11 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             }
         }
         if target == nil, random {
-            let options = entries.filter(eligible)
+            let options = entries.indices.filter { eligible(entries[$0]) }
             guard !options.isEmpty else { return nil }
             let index = chooseIndex(options.count)
             guard options.indices.contains(index) else { return nil }
-            target = options[index]
+            target = entries[options[index]]
         } else if target == nil {
             if let anchor = traversal.after, let start = entries.firstIndex(where: { $0.reference == anchor }) {
                 let indices = orderedIndices(after: start, count: entries.count, direction: traversal.direction)
@@ -407,13 +407,16 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
 
     private mutating func updateHistory(_ change: HistoryChange, target: WallpaperReference, snapshot: Snapshot) {
         let sameSource = committed?.snapshot.source == snapshot.source
-        let members = Set(snapshot.entries.map(\.reference))
         let old = committed?.reference
-        if !sameSource { backHistory.removeAll(); forwardHistory.removeAll() }
+        if !sameSource || change == .reset {
+            backHistory.removeAll()
+            forwardHistory.removeAll()
+        }
+        let members = historyMembers(in: snapshot, previous: old)
         var appendPrevious = true
         switch change {
         case .preserve: appendPrevious = false
-        case .reset: backHistory.removeAll(); forwardHistory.removeAll()
+        case .reset: break
         case .back(let index):
             appendPrevious = false
             backHistory = Array(backHistory.prefix(index))
@@ -426,8 +429,27 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         forwardHistory = Array(forwardHistory.filter { members.contains($0) }.suffix(Self.historyLimit))
     }
 
+    /// At most ten visits each way. For short sources, indexing the entries
+    /// directly is cheaper than building a second table of visits.
+    private func historyMembers(in snapshot: Snapshot, previous: WallpaperReference?) -> Set<WallpaperReference> {
+        if backHistory.isEmpty, forwardHistory.isEmpty {
+            guard let previous, snapshot.entries.contains(where: { $0.reference == previous }) else { return [] }
+            return [previous]
+        }
+        if snapshot.entries.count <= 64 { return Set(snapshot.entries.lazy.map(\.reference)) }
+        var wanted = Set(backHistory)
+        wanted.formUnion(forwardHistory)
+        if let previous { wanted.insert(previous) }
+        var found = Set<WallpaperReference>()
+        for entry in snapshot.entries where wanted.contains(entry.reference) {
+            found.insert(entry.reference)
+            if found.count == wanted.count { break }
+        }
+        return found
+    }
+
     private func replaceSnapshot(_ session: inout Session, with snapshot: Snapshot) {
-        if !snapshot.entries.contains(where: { $0.reference == session.reference }) {
+        if !snapshot.entries.isEmpty, !snapshot.entries.contains(where: { $0.reference == session.reference }) {
             let references = snapshot.entries.map(\.reference), members = Set(references)
             let old = session.snapshot.entries
             let cursor = session.cursor

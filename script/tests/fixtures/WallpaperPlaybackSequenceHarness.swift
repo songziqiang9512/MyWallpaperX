@@ -114,6 +114,57 @@ typealias Sequence = WallpaperPlaybackSequence
         let randomized = withoutHistory.proposeAdvance(.next, policy: .randomHistory, mode: .random, chooseIndex: { $0 - 1 })!
         checks["forwardExhaustionUsesInjectedRandomChoice"] = randomized.entry == c
 
+        do {
+            let revised = Sequence.Entry(reference: d.reference, runtime: .scene, isPlayable: true,
+                                         resourceRevision: "replacement")
+            var choices = start(a, from: try snapshot([a, entry("b", playable: false), c, revised]))
+            var counts: [Int] = []
+            let pick = choices.proposeAdvance(mode: .random, cause: .timer) { count in
+                counts.append(count)
+                return count - 1
+            }!
+            let selectedTicket = ticket(.scene)
+            let staged = choices.stage(pick, ticket: selectedTicket)
+            let retry = choices.retryAfterFailure(selectedTicket) { count in
+                counts.append(count)
+                return 0
+            }
+            checks["randomRanksKeepEntryAndVisitOnlyEligiblePositions"] = staged && pick.entry == revised
+                && retry?.entry == c && counts == [2, 1] && choices.committed?.reference == a.reference
+        }
+
+        do {
+            let visits = (0..<12).map { entry("visit-\($0)") }
+            var edited = start(visits[0], from: try snapshot(visits))
+            for _ in 0..<10 { _ = commit(&edited, edited.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 })!) }
+            let next = edited.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 })!
+            let pending = ticket(.video)
+            let staged = edited.stage(next, ticket: pending)
+            var surviving = visits
+            surviving[5] = entry("visit-5", playable: false)
+            surviving.remove(at: 2)
+            let unvisited = (0..<80).map { entry("extra-\($0)") }
+            edited.updateSource(try snapshot(surviving + unvisited, 2), reason: .explicitMembers, targetTicket: pending)
+            checks["historyPrunesAbsentBeforeLimitButRetainsUnavailableVisits"] = staged
+                && edited.commit(pending)?.reference == visits[11].reference
+                && edited.backHistory == surviving.dropLast().map(\.reference)
+        }
+
+        do {
+            var cleared = start()
+            _ = commit(&cleared, cleared.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 })!)
+            let next = cleared.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 })!
+            let pending = ticket(.video)
+            let staged = cleared.stage(next, ticket: pending)
+            cleared.updateSource(try snapshot([], 2), reason: .explicitMembers, targetTicket: pending)
+            let accepted = cleared.commit(pending)
+            checks["emptySourceSettlesAdmittedIdentityWithoutHistoryOrSuccessor"] = staged
+                && accepted?.reference == c.reference && cleared.committed?.snapshot.entries.isEmpty == true
+                && cleared.backHistory.isEmpty && cleared.forwardHistory.isEmpty
+                && cleared.upcomingReferences(mode: .sequential).isEmpty
+                && cleared.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 }) == nil
+        }
+
         var revisited = start()
         for index in [0, 0, 1, 2] {
             _ = commit(&revisited, revisited.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in index })!)
