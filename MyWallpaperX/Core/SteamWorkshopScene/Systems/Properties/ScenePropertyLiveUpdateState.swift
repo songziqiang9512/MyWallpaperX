@@ -94,16 +94,21 @@ nonisolated struct ScenePropertyLiveUpdateState {
             return false
         }
 
-        var expectedTargets: Set<SceneDynamicTarget> = []
+        func available(_ target: SceneDynamicTarget) -> Bool {
+            activeConsumerTargets.contains(target) && !unavailableConsumerTargets.contains(target)
+        }
         for propertyKey in changedPropertyKeys {
             let instructions = program.instructionsByPropertyKey[propertyKey] ?? []
             // A committed layer deletion ends its event subscriptions. Keep
             // explicit value producers below: a live clone may still consume
             // a prepared input whose identity belongs to its source template.
             let registeredScriptTargets = scriptUserPropertyConsumerTargetsByKey[propertyKey] ?? []
-            let scriptTargets = registeredScriptTargets.subtracting(retiredScriptCallbackTargets)
-            let consumerTargets = Set(instructions.map(\.target))
-                .union(scriptTargets)
+            var hasLiveCallback = false
+            for target in registeredScriptTargets where !retiredScriptCallbackTargets.contains(target) {
+                guard available(target) else { return false }
+                hasLiveCallback = true
+            }
+            guard instructions.allSatisfy({ available($0.target) }) else { return false }
             let preparedTexture = preparedTexturePropertyKeys.contains(propertyKey)
                 && replacements[propertyKey]?.stringValue != nil
                 && effectiveValues[propertyKey]?.stringValue != nil
@@ -115,19 +120,14 @@ nonisolated struct ScenePropertyLiveUpdateState {
                case .bool? = effectiveValues[propertyKey] {
                 valueOnlyBoolean = true
             } else { valueOnlyBoolean = false }
-            guard !consumerTargets.isEmpty || preparedTexture || valueOnlyBoolean
+            guard !instructions.isEmpty || hasLiveCallback || preparedTexture || valueOnlyBoolean
                     || preparedConditionalAtlasPropertyKeys.contains(propertyKey),
-                  consumerTargets.allSatisfy({
-                      activeConsumerTargets.contains($0)
-                          && !unavailableConsumerTargets.contains($0)
-                  }),
                   instructions.isEmpty == false
                     || Self.sameRuntimeValueKind(
                         replacements[propertyKey], effectiveValues[propertyKey]
                     ) else {
                 return false
             }
-            expectedTargets.formUnion(instructions.map(\.target))
         }
 
         var candidateEffectiveValues = effectiveValues
@@ -144,13 +144,12 @@ nonisolated struct ScenePropertyLiveUpdateState {
         // consumers do not observe a false invalidation.
         guard candidateEffectiveValues != effectiveValues else { return true }
 
-        let evaluation = program.evaluate(effectiveValues: candidateEffectiveValues)
-        guard expectedTargets.allSatisfy({ evaluation.userValues[$0] != nil }) else {
-            return false
-        }
+        guard let candidateUserValues = program.updatingUserValues(
+            userValues, effectiveValues: candidateEffectiveValues, changedPropertyKeys: changedPropertyKeys
+        ) else { return false }
 
         effectiveValues = candidateEffectiveValues
-        userValues = evaluation.userValues
+        userValues = candidateUserValues
         revision &+= 1
         return true
     }

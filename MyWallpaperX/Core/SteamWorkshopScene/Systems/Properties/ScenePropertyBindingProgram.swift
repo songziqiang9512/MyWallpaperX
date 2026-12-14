@@ -67,11 +67,66 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
     nonisolated func evaluate(
         effectiveValues: [String: SceneUserPropertyValue]
     ) -> ScenePropertyBindingEvaluation {
-        let definitionsByTarget = validation.definitionsByTarget
         var userValues: [SceneDynamicTarget: SceneDynamicValue] = [:]
         var diagnostics = validation.diagnostics
 
-        for instruction in validation.instructions {
+        apply(validation.instructions, effectiveValues: effectiveValues,
+              userValues: &userValues, diagnostics: &diagnostics)
+
+        for (propertyKey, instructions) in conditionalInstructionsByPropertyKey {
+            guard validSelection(
+                for: propertyKey, instructions: instructions,
+                value: effectiveValues[propertyKey], userValues: userValues
+            ) else {
+                instructions.forEach { userValues.removeValue(forKey: $0.target) }
+                if let instruction = instructions.first {
+                    diagnostics.append(.runtime(
+                        code: .invalidRuntimeValue,
+                        instruction: instruction,
+                        message: String(localized: "A Combo selection must stay within the declared domain and atomically resolve the complete Boolean target group.")
+                    ))
+                }
+                continue
+            }
+        }
+
+        return ScenePropertyBindingEvaluation(
+            userValues: userValues,
+            diagnostics: diagnostics.sorted(by: ScenePropertyBindingDiagnostic.areInIncreasingOrder)
+        )
+    }
+
+    /// Validation admits at most one writer per target. A Combo group is local
+    /// to its key, so a live edit can replace complete groups in the accepted
+    /// projection of this same program. A failed writer rejects the entire edit.
+    nonisolated func updatingUserValues(
+        _ previous: [SceneDynamicTarget: SceneDynamicValue],
+        effectiveValues: [String: SceneUserPropertyValue],
+        changedPropertyKeys: Set<String>
+    ) -> [SceneDynamicTarget: SceneDynamicValue]? {
+        var candidate = previous
+        var diagnostics: [ScenePropertyBindingDiagnostic] = []
+        for key in changedPropertyKeys {
+            guard let instructions = instructionsByPropertyKey[key] else { continue }
+            apply(instructions, effectiveValues: effectiveValues,
+                  userValues: &candidate, diagnostics: &diagnostics)
+            guard diagnostics.isEmpty else { return nil }
+            if let group = conditionalInstructionsByPropertyKey[key],
+               !validSelection(for: key, instructions: group, value: effectiveValues[key], userValues: candidate) {
+                return nil
+            }
+        }
+        return candidate
+    }
+
+    private nonisolated func apply(
+        _ instructions: [ScenePropertyBindingInstruction],
+        effectiveValues: [String: SceneUserPropertyValue],
+        userValues: inout [SceneDynamicTarget: SceneDynamicValue],
+        diagnostics: inout [ScenePropertyBindingDiagnostic]
+    ) {
+        let definitionsByTarget = validation.definitionsByTarget
+        for instruction in instructions {
             guard let value = effectiveValues[instruction.propertyKey] else {
                 diagnostics.append(.runtime(
                     code: .missingEffectiveValue,
@@ -116,51 +171,31 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
                 ))
             }
         }
+    }
 
-        for (propertyKey, instructions) in conditionalInstructionsByPropertyKey {
-            let allTargetsResolved = instructions.allSatisfy {
-                userValues[$0.target] != nil
-            }
-            let hasValidSelection: Bool
-            if let domain = conditionalValueDomainsByPropertyKey[propertyKey] {
-                hasValidSelection = {
-                    guard case let .string(selected)? = effectiveValues[propertyKey],
-                          domain.contains(selected) else { return false }
-                    return instructions.allSatisfy { instruction in
-                        guard case let .string(condition)? = instruction.condition,
-                              domain.contains(condition),
-                              case let .bool(isVisible)? = userValues[instruction.target]
-                        else { return false }
-                        return isVisible == (selected == condition)
-                    }
-                }()
-            } else {
-                // Preserve decode/runtime compatibility for older exact
-                // one-layer-per-option programs that predate domain capture.
-                hasValidSelection = instructions.reduce(into: 0) {
-                    count, instruction in
-                    guard case .bool(true)? = userValues[instruction.target]
-                    else { return }
-                    count += 1
-                } == 1
-            }
-            guard allTargetsResolved, hasValidSelection else {
-                instructions.forEach { userValues.removeValue(forKey: $0.target) }
-                if let instruction = instructions.first {
-                    diagnostics.append(.runtime(
-                        code: .invalidRuntimeValue,
-                        instruction: instruction,
-                        message: String(localized: "A Combo selection must stay within the declared domain and atomically resolve the complete Boolean target group.")
-                    ))
-                }
-                continue
+    private nonisolated func validSelection(
+        for propertyKey: String,
+        instructions: [ScenePropertyBindingInstruction],
+        value: SceneUserPropertyValue?,
+        userValues: [SceneDynamicTarget: SceneDynamicValue]
+    ) -> Bool {
+        if let domain = conditionalValueDomainsByPropertyKey[propertyKey] {
+            guard case let .string(selected)? = value, domain.contains(selected) else { return false }
+            return instructions.allSatisfy { instruction in
+                guard case let .string(condition)? = instruction.condition,
+                      domain.contains(condition),
+                      case let .bool(isVisible)? = userValues[instruction.target]
+                else { return false }
+                return isVisible == (selected == condition)
             }
         }
-
-        return ScenePropertyBindingEvaluation(
-            userValues: userValues,
-            diagnostics: diagnostics.sorted(by: ScenePropertyBindingDiagnostic.areInIncreasingOrder)
-        )
+        // Legacy programs without a captured domain need exactly one selection.
+        var selectedCount = 0
+        for instruction in instructions {
+            guard case let .bool(selected)? = userValues[instruction.target] else { return false }
+            if selected { selectedCount += 1 }
+        }
+        return selectedCount == 1
     }
 
     /// Exact direct bool producers that may keep an authored effect stage in

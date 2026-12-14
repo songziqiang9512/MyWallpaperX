@@ -14,6 +14,8 @@
 
 BindingProgram 在构造/解码时形成验证结果与索引；LaunchContext.liveState 保存当前有效输入和 revision。value-only 更新只写对应状态；资源、combo 或 topology 变化触发原准备/重建边界。混合键按原事务接纳，不能拆开通过其中几项。
 
+属性热更按变更键检查全部直接绑定和仍在订阅的回调。回调退役不免除同一目标的直接绑定检查。验证后的每个目标至多有一个写入者；同一 BindingProgram 内，候选从上次接纳的值开始，只重算变更键的全部指令，并检查整个条件组。显式 Combo 域允许合法选项关闭全部目标；缺少域的旧程序仍要求恰好选中一个。写入或选项校验失败时整批放弃，不发布部分结果，不推进 revision。启动与完整诊断仍用全量求值。
+
 property key、原始 value、Combo value 和 condition 始终使用作者数据；本地化只作用于显示标题与选项 label，不回写运行输入。作者 text/group 是只读说明，unsupported 类型不生成可写运行能力。面板以已接纳的 effective value 显示当前值，fallback、用户 override 与资源替换状态分别保留；条件隐藏控件不删除其输入。资源更新沿原选择/准备/发布事务处理，失败保原选择，不把 UI 临时编辑值冒充热更新已生效。
 
 | 用户属性 | 当前消费与边界 |

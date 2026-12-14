@@ -107,6 +107,42 @@ enum SceneRetiredCallbackLiveUpdateChecks {
                     && unchanged(overlap, beforeInvalid))
             }
 
+            // An invalid, unrelated lane must stay absent during sparse
+            // edits. A later failed write must not inherit a valid old lane.
+            let visible = SceneDynamicTarget.layer(layerID: layerID + 5, field: .visibility)
+            let route = key + "_route"
+            let group = ScenePropertyBindingProgram(
+                definitions: program.definitions + [
+                    .init(target: visible, valueType: .bool, authoredValue: .bool(true))
+                ],
+                instructions: program.instructions + [
+                    .init(propertyKey: route, path: .init(components: [.key(route)]),
+                          target: visible, valueType: .bool, condition: .string("on"))
+                ],
+                conditionalValueDomainsByPropertyKey: [route: ["on", "off"]])
+            var edited = ScenePropertyLiveUpdateState(program: group,
+                effectiveValues: [key: .string("1 1 1"), route: .string("on"), "peer": .string("bad")],
+                activeConsumerTargets: producerTargets.union([visible, peer, live]),
+                scriptUserPropertyConsumerTargetsByKey: [key: [retired, live]])
+            record("sparse-combo", edited.apply(
+                replacements: [key: .string(replacement), route: .string("off")],
+                changedPropertyKeys: [key, route], retiredScriptCallbackTargets: [retired])
+                && edited.revision == 1 && edited.userValues[visible] == .bool(false)
+                && edited.userValues[peer] == nil
+                && edited.userValues == group.evaluate(effectiveValues: edited.effectiveValues).userValues)
+            let beforeInvalidEdit = edited
+            record("invalid-combo-rolls-back", !edited.apply(
+                replacements: [key: .string("1 1 1"), route: .string("unlisted")],
+                changedPropertyKeys: [key, route], retiredScriptCallbackTargets: [retired])
+                && unchanged(edited, beforeInvalidEdit))
+            record("invalid-writer-rolls-back", !edited.apply(
+                replacements: [key: .string("oops"), route: .string("on")],
+                changedPropertyKeys: [key, route], retiredScriptCallbackTargets: [retired])
+                && unchanged(edited, beforeInvalidEdit))
+            record("repair-one-lane", edited.apply(.string("0 1 0"), forPropertyKey: "peer")
+                && edited.revision == 2 && edited.userValues[peer] == .vector3(0, 1, 0)
+                && edited.userValues == group.evaluate(effectiveValues: edited.effectiveValues).userValues)
+
             // Event-only edits still require at least one surviving consumer.
             let empty = Harness.program(bindings: [])
             var events = ScenePropertyLiveUpdateState(program: empty,
