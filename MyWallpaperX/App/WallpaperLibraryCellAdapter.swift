@@ -35,12 +35,16 @@ import Combine
     private let registeredCollections = NSHashTable<NSCollectionView>.weakObjects()
     private let bindings = NSMapTable<NSCollectionViewItem, Binding>(keyOptions: .weakMemory, valueOptions: .strongMemory)
     private final class Prefetch {
-        let assets: [Data]
+        let assets: [String]
         var cancel: () -> Void = {}
         // Pending requests and original cached results remain leased. A
         // completed result evicted or invalidated by its source is reheated.
         var isWarm: () -> Bool = { true }
-        init(assets: [Data]) { self.assets = assets }
+        init(assets: [String]) { self.assets = assets }
+        func matches(_ candidate: [String]) -> Bool {
+            // Keep opaque paths and revisions byte-exact without copying each field to Data.
+            assets.elementsEqual(candidate) { $0.utf8.elementsEqual($1.utf8) }
+        }
     }
     private var prefetches: [WallpaperReference: Prefetch] = [:]
     private let isPlaying: (WallpaperReference) -> Bool
@@ -118,7 +122,7 @@ import Combine
             if case .video = source { return }
             guard isNearby || prefetches[reference] != nil else { return }
             let assets = prefetchAssets(content, source: source, requestKey: requestKey, steamPixelLimit: steamPixelLimit)
-            if let old = prefetches[reference], old.assets == assets, old.isWarm() { return }
+            if let old = prefetches[reference], old.matches(assets), old.isWarm() { return }
             prefetches.removeValue(forKey: reference)?.cancel()
             guard isNearby else { return }
             let demand = Prefetch(assets: assets)
@@ -169,23 +173,26 @@ import Combine
 
     func repairVisiblePreviews() { videoThumbnails.repairVisiblePreviews() }
 
-    private func prefetchAssets(_ content: WallpaperContentItem, source: Source, requestKey: String, steamPixelLimit: Int) -> [Data] {
+    private func prefetchAssets(_ content: WallpaperContentItem, source: Source, requestKey: String, steamPixelLimit: Int) -> [String] {
         var values = [content.locator.path ?? "", content.metadata.thumbnailPath ?? "",
             content.metadata.previewURL?.absoluteString ?? "", content.metadata.previewVideoURL?.absoluteString ?? "",
-            content.metadata.resourceRevision ?? "", String(describing: content.metadata.fileSizeBytes),
+            content.metadata.resourceRevision ?? "", content.metadata.fileSizeBytes.map(String.init) ?? "",
             String(describing: content.metadata.modifiedAt)]
+        let extra: [String]
         switch source {
-        case .image(let value): values += [value.path, requestKey]
-        case .pixabay(let value): values += [value.localURL.absoluteString, value.thumbnailSourceKey ?? "", requestKey]
+        case .image(let value): extra = [value.path, requestKey]
+        case .pixabay(let value): extra = [value.localURL.absoluteString, value.thumbnailSourceKey ?? "", requestKey]
         case .steam(let value):
             let item = value.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: value)
             let urls = steamWorkshopPreviewSources(item: item, record: value)
-            values += [urls.primary?.absoluteString ?? "", urls.fallback?.absoluteString ?? "",
+            extra = [urls.primary?.absoluteString ?? "", urls.fallback?.absoluteString ?? "",
                 value.videoURL?.absoluteString ?? "", String(steam.previewReloadToken), String(steamPixelLimit)]
-        case .onlineImage(let record): values += [record.revision.uuidString, requestKey]
-        case .video, .missing: break
+        case .onlineImage(let record): extra = [record.revision.uuidString, requestKey]
+        case .video, .missing: return values
         }
-        return values.map { Data($0.utf8) }
+        values.reserveCapacity(values.count + extra.count)
+        values.append(contentsOf: extra)
+        return values
     }
 
     func makeCell(collection: NSCollectionView, indexPath: IndexPath, content: WallpaperContentItem,
@@ -247,20 +254,22 @@ import Combine
     private func resolveSources(for references: Set<WallpaperReference>) -> [WallpaperReference: Source] {
         var sources: [WallpaperReference: Source] = [:]
         func collect<Row>(_ values: @autoclosure () -> [Row], provider: WallpaperProvider,
-                          id: (Row) -> String, source: (Row) -> Source) {
-            var pending = Set(references.filter { $0.provider == provider })
+                          id: ([Row], Int) -> String, source: (Row) -> Source) {
+            var pending = references.filter { $0.provider == provider }
             guard !pending.isEmpty else { return }
-            for row in values() {
-                let reference = WallpaperReference(provider: provider, sourceID: id(row))
+            // Borrow just the ID; a full download record can include the entire browser item.
+            let rows = values()
+            for index in rows.indices {
+                let reference = WallpaperReference(provider: provider, sourceID: id(rows, index))
                 guard pending.remove(reference) != nil else { continue }
-                sources[reference] = source(row)
+                sources[reference] = source(rows[index])
                 if pending.isEmpty { break }
             }
         }
-        collect(manager.wallpapers, provider: .videoLibrary, id: { $0.id }, source: Source.video)
-        collect(images.wallpapers, provider: .staticImageLibrary, id: { $0.id }, source: Source.image)
-        collect(steam.downloads, provider: .steamWorkshop, id: { $0.id }, source: Source.steam)
-        collect(pixabay.downloadedContent.entries, provider: .pixabay, id: { String($0.id) }, source: Source.pixabay)
+        collect(manager.wallpapers, provider: .videoLibrary, id: { rows, index in rows[index].id }, source: Source.video)
+        collect(images.wallpapers, provider: .staticImageLibrary, id: { rows, index in rows[index].id }, source: Source.image)
+        collect(steam.downloads, provider: .steamWorkshop, id: { rows, index in rows[index].id }, source: Source.steam)
+        collect(pixabay.downloadedContent.entries, provider: .pixabay, id: { rows, index in String(rows[index].id) }, source: Source.pixabay)
         for reference in references where reference.provider == .wallhaven || reference.provider == .pixiv {
             sources[reference] = OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing
         }

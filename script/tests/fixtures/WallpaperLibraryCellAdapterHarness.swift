@@ -842,6 +842,22 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
         checks["new-target-retires-obsolete-nearby-interest"] = sizeLease.cancelled
             && SILThumbnailProvider.requests.count == sizeCount + 1 && SILThumbnailProvider.thumbnailRequests.last == ThumbnailRequest(width: 320, height: 320, mode: .fill)
 
+        let assetStart = SILThumbnailProvider.requests.count
+        let versions: [(String, Int64?)] = [("é", nil), ("e\u{301}", nil), ("e\u{301}", 0), ("e\u{301}", .max - 1), ("e\u{301}", .max)]
+        for (revision, bytes) in versions {
+            let changed = WallpaperContentItem(reference: sizeImage.reference, providerReference: sizeImage.providerReference,
+                locator: sizeImage.locator, title: sizeImage.title, kind: sizeImage.kind, publishedAvailability: .available,
+                capabilities: sizeImage.capabilities, metadata: .init(fileSizeBytes: bytes, resourceRevision: revision),
+                acquisition: .idle, update: .idle, aliases: [])
+            adapter.updateViewport(visible: [], prefetch: [changed])
+            adapter.updateViewport(visible: [], prefetch: [changed])
+        }
+        let leases = SILThumbnailProvider.requests.dropFirst(assetStart).map { $0.2 }
+        checks["asset-identity-keeps-opaque-revisions-and-exact-optional-byte-counts"] =
+            leases.count == versions.count && leases.dropLast().allSatisfy(\.cancelled) && leases.last?.cancelled == false
+        adapter.updateViewport(visible: [], prefetch: [])
+        checks["leaving-grid-releases-final-asset-interest"] = leases.last?.cancelled == true
+
         for (surface, subject) in [("mixed", adapter), ("picker", pickerAdapter)] {
             subject.updateViewport(visible: [], prefetch: [])
             let source = URL(string: "https://fixture.invalid/steam-sized-\(surface)")!
