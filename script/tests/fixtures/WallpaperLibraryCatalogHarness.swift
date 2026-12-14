@@ -912,6 +912,45 @@
                     (provider == .videoLibrary ? controller.catalog.videos : controller.catalog.images) == [unavailable, rows[3]]
             }
         }
+        do {
+            let clip = root.appendingPathComponent("catalog-order.mp4")
+            try Data([1, 2]).write(to: clip)
+            let first = VideoWallpaper(id: "\u{e9}", title: "First", path: clip.path)
+            let second = VideoWallpaper(id: "e\u{301}", title: "Second", path: clip.path + ".missing")
+            let a = WallpaperReference(provider: .videoLibrary, sourceID: first.id)
+            let b = WallpaperReference(provider: .videoLibrary, sourceID: second.id)
+            controller.replaceVideos([first, second], loaded: true)
+            await controller.videoTask?.value
+            let stamp = controller.catalog.videos[0].metadata.resourceRevision
+            var updated = first
+            updated.duration = 9
+            controller.replaceVideos([updated, second], loaded: true)
+            checks["metadata-refresh-keeps-exact-source-order-and-first-checked-facts"] =
+                controller.videoTask == nil && stamp != nil
+                && controller.localPositions[.videoLibrary] == [a: [0], b: [1]]
+                && controller.catalog.videos[0].metadata.resourceRevision == stamp
+                && controller.catalog.videos[0].metadata.durationSeconds == 9
+                && controller.catalog.videos[1].publishedAvailability == .unavailable
+
+            controller.replaceVideos([second, updated], loaded: true)
+            checks["video-reorder-moves-both-byte-distinct-offsets-without-probing"] =
+                controller.videoTask == nil && controller.localPositions[.videoLibrary] == [a: [1], b: [0]]
+                && controller.catalog.videos[0].publishedAvailability == .unavailable
+
+            let moved = VideoWallpaper(id: second.id, title: "Second", path: clip.path)
+            controller.replaceVideos([moved, updated], loaded: true)
+            checks["same-video-order-does-not-authorize-a-changed-path"] =
+                controller.videoTask != nil && controller.publishedRevisions[.videoLibrary] != controller.revisions[.videoLibrary]
+            await controller.videoTask?.value
+            checks["new-path-receives-its-own-resource-revision"] = controller.catalog.videos[0].metadata.resourceRevision == stamp
+
+            controller.replaceVideos([moved, updated, second], loaded: true)
+            await controller.videoTask?.value
+            checks["repeated-video-keeps-both-offsets"] = controller.localPositions[.videoLibrary] == [a: [1], b: [0, 2]]
+            controller.replaceVideos([moved, updated], loaded: true)
+            checks["removing-a-duplicate-cannot-retain-a-stale-offset"] =
+                controller.videoTask == nil && controller.localPositions[.videoLibrary] == [a: [1], b: [0]]
+        }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
 

@@ -285,38 +285,42 @@ import Foundation
         return revision
     }
 
-    private func previousLocalItem(_ provider: WallpaperProvider) -> (WallpaperReference, String) -> WallpaperContentItem? {
-        let rows = provider == .videoLibrary ? catalog.videos : catalog.images
-        let positions = localPositions[provider] ?? [:]
-        return { reference, path in
-            guard let index = positions[reference]?.first else { return nil }
-            let item = rows[index]
-            return item.locator.path?.utf8.elementsEqual(path.utf8) == true ? item : nil
-        }
-    }
-
     private func replaceVideos(_ values: [VideoWallpaper], loaded: Bool) {
         videoTask?.cancel()
-        let previous = previousLocalItem(.videoLibrary)
+        let rows = catalog.videos
+        let positions = localPositions[.videoLibrary] ?? [:]
         let reuse = !refreshVideos && publishedRevisions[.videoLibrary] == revisions[.videoLibrary]
         let revision = nextRevision(.videoLibrary)
         var pending: [Int] = []
-        let initial = values.enumerated().map { index, value in
+        var sameOrder = positions.count == values.count
+        let initial = values.indices.map { index in
+            let value = values[index]
             let reference = WallpaperReference(provider: .videoLibrary, sourceID: value.id)
-            let prior = previous(reference, value.path)
-            if !reuse || prior == nil { pending.append(index) }
-            let available = prior?.publishedAvailability.isAvailable ?? true
+            let slots = positions[reference]
+            // A repeated ID can have several positions. Rebuild unless every slot is unique and unchanged.
+            sameOrder = sameOrder && slots?.count == 1 && slots?.first == index
+            var available = true
+            var resourceRevision: String?
+            if let prior = slots?.first, rows[prior].locator.path?.utf8.elementsEqual(value.path.utf8) == true {
+                available = rows[prior].publishedAvailability.isAvailable
+                resourceRevision = rows[prior].metadata.resourceRevision
+                if !reuse { pending.append(index) }
+            } else {
+                pending.append(index)
+            }
             return VideoLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
-                resourceRevision: prior?.metadata.resourceRevision))
+                resourceRevision: resourceRevision))
         }
         if pending.isEmpty {
             videoTask = nil
             refreshVideos = false
-            publish(initial, provider: .videoLibrary, revision: revision, loaded: loaded, availability: .reused)
+            publish(initial, provider: .videoLibrary, revision: revision, loaded: loaded,
+                    availability: .reused, positions: sameOrder ? positions : nil)
             return
         }
-        publish(initial, provider: .videoLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.videoLibrary), availability: .provisional)
+        publish(initial, provider: .videoLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.videoLibrary),
+                availability: .provisional, positions: sameOrder ? positions : nil)
         videoTask = Task { [weak self, pending] in
             let all = pending.count == values.count
             let updates = await VideoLibraryLocalFiles.items(for: all ? values : pending.map { values[$0] })
@@ -333,7 +337,13 @@ import Foundation
 
     private func replaceImages(_ values: [SILWallpaper]) {
         imageTask?.cancel()
-        let previous = previousLocalItem(.staticImageLibrary)
+        let rows = catalog.images
+        let positions = localPositions[.staticImageLibrary] ?? [:]
+        let previous: (WallpaperReference, String) -> WallpaperContentItem? = { reference, path in
+            guard let index = positions[reference]?.first else { return nil }
+            let item = rows[index]
+            return item.locator.path?.utf8.elementsEqual(path.utf8) == true ? item : nil
+        }
         let reuse = !refreshImages && publishedRevisions[.staticImageLibrary] == revisions[.staticImageLibrary]
         let revision = nextRevision(.staticImageLibrary)
         let initial = values.map { value in
@@ -461,11 +471,12 @@ import Foundation
     private enum Availability { case provisional, reused, checked }
 
     @discardableResult private func publish(_ items: [WallpaperContentItem], provider: WallpaperProvider, revision: UInt64,
-                                          loaded: Bool = true, scanStatus: WallpaperSourceScanStatus? = nil, availability: Availability = .checked) -> Bool {
+                                          loaded: Bool = true, scanStatus: WallpaperSourceScanStatus? = nil, availability: Availability = .checked,
+                                          positions: Positions? = nil) -> Bool {
         guard revisions[provider] == revision else { return false }
         if availability != .provisional { publishedRevisions[provider] = revision }
         if availability != .checked, provider == .videoLibrary || provider == .staticImageLibrary {
-            localPositions[provider] = Dictionary(grouping: items.indices) { items[$0].providerReference }
+            localPositions[provider] = positions ?? Dictionary(grouping: items.indices) { items[$0].providerReference }
         }
         var next = catalog
         switch provider {
