@@ -7,6 +7,8 @@
 
 基本优先级为作者 fallback → 有效 user property → Timeline → SceneScript；实际目标 compiler 决定允许的来源组合，不把同名值合成无类型字典。缺值、错型或被拒 producer 保原已定义 fallback/current，不能用 resolver 的回退值覆盖一个健康播放状态。
 
+[属性目录](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift)按定义顺序保留每个键最后一个已提供的默认值（包括空字符串、零和 false）。只求有效值且没有覆盖时直接返回默认值。[文档解析](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyResolver.swift)在同一次调用中按原下标核对覆盖与显隐所需的类型，不跨文档复用。重名键保留默认值，但不接纳覆盖，也不据此认定类型；Combo 覆盖仍须匹配原选项的类型和值。见[默认值、覆盖及显隐回归](../../../script/tests/scene/test_scene_color_visibility_bindings.py)。
+
 完整动态快照从作者值起算。三路输入的条目总数不超过候选变换层数的一半时，按输入目标核对最终生效值；否则逐层检查。只有非作者来源、有限的三分量 `origin`、`scale` 或 `angles` 才标记动态层。同帧叠加时，Timeline 不覆盖更高优先级的来源。局部刷新先校验结构与替换范围，再只重置选中目标，并复核受影响层的全部变换字段。准备候选不发布，事务仍按最终值而非来源判断代际变化。
 
 SceneScript 回调只接续上次已提交快照中属于脚本的目标。读取时直接排除本帧有 Timeline 输入的目标；当前用户输入也阻止接续，唯独 `effectConstant` 的稳定用户值只作初始种子。叠加已提交的图层变更并完成预求值后，向量、字符串和标量程序各自按目标与允许类型取值。单类型直接比较，多类型按集合判定；不限制来源时，第二次命中才预留至多 32 项的初始容量，后续仍接纳全部匹配项。回调执行顺序仍由程序决定，不取决于字典遍历顺序。

@@ -185,11 +185,35 @@ nonisolated struct SceneUserPropertyCatalog {
     nonisolated func effectiveValues(
         overrides: [String: SceneUserPropertyValue]
     ) -> [String: SceneUserPropertyValue] {
-        let definitionsByKey = Dictionary(grouping: definitions, by: \.key)
+        guard !overrides.isEmpty else { return defaultValues }
+        return effectiveValues(overrides: overrides, indices: uniqueDefinitionIndices)
+    }
+
+    nonisolated func resolutionInputs(
+        overrides: [String: SceneUserPropertyValue]
+    ) -> (values: [String: SceneUserPropertyValue], kinds: [String: SceneUserPropertyKind]) {
+        let indices = uniqueDefinitionIndices
+        return (effectiveValues(overrides: overrides, indices: indices), indices.mapValues { definitions[$0].kind })
+    }
+
+    private nonisolated var uniqueDefinitionIndices: [String: Int] {
+        var indices = Dictionary<String, Int>(minimumCapacity: definitions.count)
+        var duplicates = Set<String>()
+        for index in definitions.indices {
+            let key = definitions[index].key
+            if indices.updateValue(index, forKey: key) != nil { duplicates.insert(key) }
+        }
+        for key in duplicates { indices.removeValue(forKey: key) }
+        return indices
+    }
+
+    private nonisolated func effectiveValues(
+        overrides: [String: SceneUserPropertyValue],
+        indices: [String: Int]
+    ) -> [String: SceneUserPropertyValue] {
         return overrides.reduce(into: defaultValues) { values, override in
-            guard let matches = definitionsByKey[override.key],
-                  matches.count == 1,
-                  let definition = matches.first else { return }
+            guard let index = indices[override.key] else { return }
+            let definition = definitions[index]
             if definition.kind == .combo,
                !definition.options.contains(where: { $0.value == override.value }) {
                 return

@@ -114,6 +114,21 @@ import Foundation
                 checks["effectiveOnlyDoesNotInferColorKind_\(label)"] = visibilityValue(effectiveOnly) == .string("0.8 0.4 0.6")
             }
         }
+        let choices = SceneUserPropertyDefinitionParser().parse(properties: [
+            "mode": ["type": "combo", "value": "a", "options": [["value": "a"], ["value": 7]]]
+        ])
+        let repeated = SceneUserPropertyCatalog(definitions: choices.definitions + [
+            property("palette", .color, .string("1 0 0")), property("palette", .color, .string("0 1 0")),
+            property("palette", .color, nil),
+        ])
+        let edits: [String: SceneUserPropertyValue] = ["mode": .number(7), "palette": .string("0 0 1"), "missing": .bool(true)]
+        checks["lastNonNilDefaultSurvivesAmbiguity"] = repeated.effectiveValues(overrides: [:]) ==
+            ["mode": .string("a"), "palette": .string("0 1 0")]
+        checks["onlyUniqueOverridesApply"] = repeated.effectiveValues(overrides: edits) ==
+            ["mode": .number(7), "palette": .string("0 1 0")]
+        checks["comboRequiresTypedOption"] = repeated.effectiveValues(overrides: ["mode": .string("7")]) == repeated.defaultValues
+        let ambiguous = SceneUserPropertyDocumentResolver().resolve(root: fixture().root, catalog: repeated, overrides: edits)
+        checks["duplicateDoesNotClaimColorKind"] = visibilityValue(ambiguous) == .string("0 1 0")
         for raw in ["0 0 0", "1 1 1"] {
             let f = fixture(seed: false)
             let resolved = SceneUserPropertyDocumentResolver().resolve(root: f.root, catalog: f.catalog,
