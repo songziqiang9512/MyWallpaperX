@@ -7,6 +7,8 @@
 
 基本优先级为作者 fallback → 有效 user property → Timeline → SceneScript；实际目标 compiler 决定允许的来源组合，不把同名值合成无类型字典。缺值、错型或被拒 producer 保原已定义 fallback/current，不能用 resolver 的回退值覆盖一个健康播放状态。
 
+[属性目录](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift)按定义顺序保留每个键最后一个已提供的默认值（包括空字符串、零和 false）。只求有效值且没有覆盖时直接返回默认值。[文档解析](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyResolver.swift)在同一次调用中按原下标核对覆盖与显隐所需的类型，不跨文档复用。重名键保留默认值，但不接纳覆盖，也不据此认定类型；Combo 覆盖仍须匹配原选项的类型和值。见[默认值、覆盖及显隐回归](../../../script/tests/scene/test_scene_color_visibility_bindings.py)。
+
 完整动态快照从作者值起算。三路输入的条目总数不超过候选变换层数的一半时，按输入目标核对最终生效值；否则逐层检查。只有非作者来源、有限的三分量 `origin`、`scale` 或 `angles` 才标记动态层。同帧叠加时，Timeline 不覆盖更高优先级的来源。局部刷新先校验结构与替换范围，再只重置选中目标，并复核受影响层的全部变换字段。准备候选不发布，事务仍按最终值而非来源判断代际变化。
 
 SceneScript 回调只接续上次已提交快照中属于脚本的目标。读取时直接排除本帧有 Timeline 输入的目标；当前用户输入也阻止接续，唯独 `effectConstant` 的稳定用户值只作初始种子。叠加已提交的图层变更并完成预求值后，向量、字符串和标量程序各自按目标与允许类型取值。单类型直接比较，多类型按集合判定；不限制来源时，第二次命中才预留至多 32 项的初始容量，后续仍接纳全部匹配项。回调执行顺序仍由程序决定，不取决于字典遍历顺序。
@@ -42,6 +44,8 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 作者 Slider 的数字显示同时是原生输入框。提交完整数字时沿鼠标拖动使用的同一范围、步长及作品属性事务，保原精度与条件更新。字段格式随系统小数分隔，允许输入点号小数。无效或非有限输入恢复当前值，Escape 取消编辑。Tab 在列表滚动前提交一次，未编辑或已相同的值不会重新量化。官版已安装模板核到数字输入。本机 AppKit 门核步进小数、越界、无效值、原生 Tab／Escape、相邻文字和拖动，以及 Web 的只读数值路径。
 
 <a id="author-property-editor-refresh"></a>检查控制器以作品、来源和作者覆盖值决定在途准备。回调与语言变化用最新投影，只有新活动回执与所读源摘要冲突时复读一次。再打开可见的同一作品时保持编辑器，沿原入口复核来源。AppKit 按来源、控件和通用布局决定替换。等效投影保留 token、滚动、焦点及组状态，已提交值沿原服务通知更新。来源失效、结构变化、切作品及关闭重开走原失败或替换路径。签名本的 3848454491、3745828537 原包在实际详情入口重请求时保同一控件，后者保数字焦点。单次 AX 对照中，控件重新可见的检查从旧版 125／293 ms 到 12／16 ms，包含调用和探针等待。归 `.artifacts/scene-property-reentry-20261203/evidence.zip`。
+
+[编辑器](../../../MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift) 核对已有键的变化和删除，再补新增键。每次刷新只在行或选项需要判断条件时建立一份当前输入，仍包含隐藏值和完整目录的 Combo 文本，不跨刷新复用。可见行及顺序相同时省去增删差分，仍按当前可见行核对纹理与快捷操作选择、清理失效反馈并刷新受影响控件。见[条件回归](../../../script/tests/web/test_web_display_conditions.py)与[原生列表回归](../../../script/tests/scene/test_scene_native_property_list.py)。
 
 <a id="scripted-transform-slider"></a>
 ### SceneScript 向量变换的项目滑块

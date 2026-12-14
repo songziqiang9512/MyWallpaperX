@@ -68,7 +68,8 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
     /// detail visible travel without a moving strongest-band denominator.
     static func displayLevels(_ amplitudes: [Float]) -> [Float] {
         amplitudes.map { amplitude in
-            guard amplitude > 0 else { return 0 }
+            // Below the fixed -100 dB floor the response is already zero.
+            guard amplitude >= 1e-5 else { return 0 }
             let decibels = 20 * log10(Double(amplitude))
             let unit = min(1, max(0, (decibels + 100) / 90))
             return Float(0.96 * unit * unit * (3 - 2 * unit))
@@ -164,13 +165,15 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
         } else {
             elapsed = 1 / 30
         }
+        let attack = 1 - exp(-elapsed / Self.attackSeconds)
+        let release = 1 - exp(-elapsed / Self.releaseSeconds)
         let left = Self.displayLevels(frequencyAmplitudes(inputs[0]))
-        updateEnvelope(&leftEnvelope, heights: left, elapsed: elapsed)
+        updateEnvelope(&leftEnvelope, heights: left, attack: attack, release: release)
         if inputs.count == 1 {
             rightEnvelope = leftEnvelope
         } else {
             let right = Self.displayLevels(frequencyAmplitudes(inputs[1]))
-            updateEnvelope(&rightEnvelope, heights: right, elapsed: elapsed)
+            updateEnvelope(&rightEnvelope, heights: right, attack: attack, release: release)
         }
         return levelsFromEnvelopes()
     }
@@ -264,11 +267,11 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
         }
     }
 
-    private func updateEnvelope(_ state: inout [Float], heights: [Float], elapsed: Float) {
+    private func updateEnvelope(_ state: inout [Float], heights: [Float], attack: Float, release: Float) {
         for index in state.indices {
             let target = heights[index]
-            let time = target > state[index] ? Self.attackSeconds : Self.releaseSeconds
-            state[index] += (target - state[index]) * (1 - exp(-elapsed / time))
+            let factor = target > state[index] ? attack : release
+            state[index] += (target - state[index]) * factor
             if state[index] < 1e-7 { state[index] = 0 }
         }
     }

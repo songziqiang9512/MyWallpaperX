@@ -159,7 +159,11 @@ struct SpectrumResponseHarness {
         let extreme = tone.indices.map { $0.isMultiple(of: 4) ? -Float.greatestFiniteMagnitude : Float.greatestFiniteMagnitude }
         let extremeLevels = SystemAudioSceneSpectrumAnalyzer()!.analyze(
             SystemAudioSpectrumTestCapture.frame([extreme], sampleRate: rate), sampleRate: rate)
+        let displayFloor: Float = 1e-5
         let report: [String: Any] = [
+            "floorSteps":SystemAudioSceneSpectrumAnalyzer.displayLevels([
+                displayFloor.nextDown, displayFloor, displayFloor.nextUp,
+            ]),
             "toneHeight":settled([(996.09375,0.2)]).left64.max()!,
             "volumeSteps":[Float(0.002),0.02,0.2,0.8].map { settled([(996.09375,$0)]).left64.max()! },
             "independentBassDelta":abs(loudBass.left64[probeIndex]-quietBass.left64[probeIndex]),

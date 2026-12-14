@@ -6,12 +6,8 @@ nonisolated struct SceneUserPropertyDocumentResolver {
         catalog: SceneUserPropertyCatalog,
         overrides: [String: SceneUserPropertyValue]
     ) -> SceneUserPropertyResolution {
-        resolve(
-            root: root,
-            effectiveValues: catalog.effectiveValues(overrides: overrides),
-            propertyKinds: Dictionary(grouping: catalog.definitions, by: \.key)
-                .compactMapValues { $0.count == 1 ? $0[0].kind : nil }
-        )
+        let inputs = catalog.resolutionInputs(overrides: overrides)
+        return resolve(root: root, effectiveValues: inputs.values, propertyKinds: inputs.kinds)
     }
 
     nonisolated func resolve(

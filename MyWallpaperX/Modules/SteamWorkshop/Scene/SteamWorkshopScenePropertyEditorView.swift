@@ -219,7 +219,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
 
     /// Only condition dependants are evaluated after a value change; hidden values remain in inputs.
     private func project(indices: Set<Int>) {
-        let inputs = context.conditionInputs(values: values)
+        lazy var inputs = context.conditionInputs(values: values)
         for index in indices where titleContents[index] != nil {
             let definition = context.definitions[index]
             var show = service.shouldDisplaySceneProperty(definition, inputs: inputs,
@@ -269,7 +269,8 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     }
 
     private func updateValues(_ accepted: [String: SceneUserPropertyValue], forceRows: Set<Int> = []) {
-        let keys = Set(values.keys).union(accepted.keys).filter { values[$0] != accepted[$0] }
+        var keys = values.compactMap { accepted[$0.key] == $0.value ? nil : $0.key }
+        for key in accepted.keys where values[key] == nil { keys.append(key) }
         values = accepted
         var affected = forceRows
         for key in keys {
@@ -291,9 +292,11 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         let anchorRow = anchorID.flatMap { old.firstIndex(of: $0) }
         let offset = anchorRow.map { origin.y - (flowLayout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))?.frame.minY ?? origin.y) } ?? 0
         project(indices: affected)
-        let oldIDs = Set(old), newIDs = Set(visibleRows)
-        let removed = IndexSet(old.indices.filter { !newIDs.contains(old[$0]) })
-        let inserted = IndexSet(visibleRows.indices.filter { !oldIDs.contains(visibleRows[$0]) })
+        let changed = old != visibleRows
+        let oldIDs = changed ? Set(old) : []
+        let newIDs = Set(visibleRows)
+        let removed = changed ? IndexSet(old.indices.filter { !newIDs.contains(old[$0]) }) : []
+        let inserted = changed ? IndexSet(visibleRows.indices.filter { !oldIDs.contains(visibleRows[$0]) }) : []
         if let selection = textureSelection, !newIDs.contains(selection.index) { cancelTextureSelection() }
         if let selection = shortcutSelection, !newIDs.contains(selection.index) { cancelShortcutSelection() }
         if !textureFeedbackRequests.isEmpty {

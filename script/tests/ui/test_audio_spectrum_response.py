@@ -50,6 +50,11 @@ class AudioSpectrumResponseTests(unittest.TestCase):
         self.assertLess(self.result["independentTrebleDelta"], 0.002)
         self.assertGreater(self.result["lowResponseDelta"], 0.2)
 
+    def test_display_floor_retains_the_first_float_above_minus_100_db(self) -> None:
+        below, at, above = self.result["floorSteps"]
+        self.assertEqual((below, at), (0, 0))
+        self.assertGreater(above, 0)
+
     def test_projection_keeps_scale_and_canonical_height_semantics(self) -> None:
         self.assertLess(self.result["projectionMeanError"], 1e-6)
         for value in self.result["projectionConstant"]:

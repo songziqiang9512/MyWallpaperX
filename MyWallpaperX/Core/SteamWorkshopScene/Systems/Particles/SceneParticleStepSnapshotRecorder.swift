@@ -19,7 +19,9 @@ nonisolated struct SceneParticleStepParticle: Equatable, Sendable {
     let size: Float
     let color: SIMD3<Float>
     let alpha: Float
+}
 
+nonisolated extension SceneParticleStepParticle {
     nonisolated init(_ state: SceneParticleState) {
         id = state.id
         position = SIMD3(

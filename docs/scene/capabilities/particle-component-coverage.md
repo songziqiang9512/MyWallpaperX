@@ -241,6 +241,8 @@ Sphere沿原DefinitionParser一次准备显式local origin、radius及bouncefact
 
 两种标量算子共用冷准备的相位、频率及尺度跨度。以稳定粒子单位样本 `u` 同时在相位与频率区间取值，振荡系数为 `scaleMin + u × (scaleMax − scaleMin) × (sin((粒龄秒 + 相位) × 频率) + 1) / 2`。频率缺省 1…10，相位 0…2π。Alpha 尺度缺省0…1，Size .8…1.2。固定尺度直接采用作者值。粒龄沿原固定模拟步，blend 以归一寿命把系数向 1 混合后乘当前属性。基线重置及作者顺序继续归原 Simulator。
 
+[标量振荡循环](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator%2BOperators.swift)只共用计算和写入代码。每条作者算子仍在自己的位置执行，单独读取计划、借用存活区间并乘入当时的 Alpha 或 Size；不合并采样或跨算子持有缓冲区。两种诊断仍分开记录。见[带死亡前缀、前置曲线和保留快照的检查](../../../script/tests/scene/test_scene_particle_prewarm_work.py)。
+
 与持续 Turbulence 共用原粒子身份取样语义，不进发射 RNG，也不新增逐粒缓存。退役旧相位外加、余弦起点及不受粒子幅值约束的各自采样。Position 振荡仍消费自身向量与位移合同。验收覆盖固定频率/相位、相位变体、Size 与 Alpha 同源、固定端点、作者混合及既有 position 邻例。固定实机轨迹以单粒亮度和卡片宽度测量，真实作者以原图层实际合成验证。成熟覆盖继续以同龄 Sprite/Trail 分别比较。[官方作者说明](https://docs.wallpaperengine.io/en/scene/particles/component/operator.html#oscillate-alpha) · [定相位与原包复验](runtime-evidence-current.md#particle-scalar-oscillation)
 
 <a id="operators"></a>
@@ -320,6 +322,8 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 原root/template拥有共享材质与source资源；输出只持实际几何Plan、orientation/camera及必要instances/history。Sprite帧、Rope整图和REFRACT的color/normal是原资源的不同consumer view，按实际需求各准备一次并共享同身份texture，不能为Rope全局抹掉animation或重建材质/源图。材质状态沿原compiler冷编一次；退出whole-definition的camera选择及其混入material state的字段，实际prepared renderer/DrawBatch向原CameraFrame供相机约定，REFRACT和ordinary输入边界保持。
 
 一次advance后只消费一次step snapshots，Sprite/SpriteTrail读取同次current/transient population，Rope读当前粒子，RopeTrail保各自有界历史与死亡排空。不同RopeTrail采样策略由原StepSnapshotRecorder按冷准备的唯一policy分别保必要间隔/容量；同一步需要的particle snapshot只转换一次并共享，不增加模拟推进、全局clock或每帧建图。相同policy不重复录制，不用最细间隔配某个单策略容量截短另一条尾迹。snapshot/restore、pause/stop、显隐与退休覆盖全部输出，population、事件与生命周期计数不按renderer倍增。
+
+[RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
 
 RopeTrail 每次历史更新只从校验通过的粒子生成一份活动 ID 集，最终绘制复用该集合判断退役轨迹；活粒子仍按原输入顺序绘制。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
 
