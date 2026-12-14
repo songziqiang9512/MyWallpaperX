@@ -30,15 +30,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
         let normalizedPoint = normalizedPoint(for: screenLocation, in: destinationSurface)
         guard admitPassivePointerMove(normalizedPoint, to: destinationSurface) else { return }
-        let script = String(
-            format: "window.__myWallpaperSetPassiveMouseState(true, %.6f, %.6f, %d); window.__myWallpaperDispatchMouseEvent('pointermove', %.6f, %.6f, 0, %d, 1);",
-            normalizedPoint.x,
-            normalizedPoint.y,
-            buttonMask,
-            normalizedPoint.x,
-            normalizedPoint.y,
-            buttonMask
-        )
+        let script = passiveMouseScript(at: normalizedPoint, buttons: buttonMask)
         destinationSurface.webView.evaluateJavaScript(script, completionHandler: nil)
         lastHoveredScreenID = destinationSurface.screenID
     }
@@ -105,26 +97,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
 
         let normalizedPoint = normalizedPoint(for: screenLocation, in: destinationSurface)
-        let interactionRegion = interactiveRegionHit(
-            normalizedX: normalizedPoint.x,
-            normalizedY: normalizedPoint.y,
-            screenID: destinationSurface.screenID
-        )
-        let preheatedRegion = interactiveRegionPreheatHit(
-            normalizedX: normalizedPoint.x,
-            normalizedY: normalizedPoint.y,
-            screenID: destinationSurface.screenID
-        )
-
         if event.type == .mouseMoved {
-            updateHoverPreheat(
-                for: destinationSurface,
-                preheatedRegion: preheatedRegion,
-                normalizedPoint: normalizedPoint
-            )
+            updateHoverPreheat(for: destinationSurface, normalizedPoint: normalizedPoint)
         }
 
-        if shouldHandleViaTransientCapture(event, interactionRegion: interactionRegion) {
+        if shouldHandleViaTransientCapture(event, at: normalizedPoint, screenID: destinationSurface.screenID) {
             handleTransientCaptureEvent(
                 event,
                 on: destinationSurface,
@@ -240,16 +217,21 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
-    func shouldHandleViaTransientCapture(_ event: NSEvent, interactionRegion: InteractiveRegion?) -> Bool {
-        guard let interactionRegion else { return false }
+    func shouldHandleViaTransientCapture(
+        _ event: NSEvent, at point: CGPoint, screenID: CGDirectDisplayID
+    ) -> Bool {
+        let dragging: Bool
         switch event.type {
         case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
-            return interactionRegion.allowsClick
+            dragging = false
         case .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
-            return interactionRegion.allowsDrag || transientCaptureActiveScreenID != nil
+            dragging = true
         default:
             return false
         }
+        guard let region = interactiveRegionHit(normalizedX: point.x, normalizedY: point.y, screenID: screenID)
+        else { return false }
+        return dragging ? region.allowsDrag || transientCaptureActiveScreenID != nil : region.allowsClick
     }
 
     var isWithinActiveClickWarmup: Bool {
@@ -267,11 +249,12 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
-    func updateHoverPreheat(
-        for surface: HostSurface,
-        preheatedRegion: InteractiveRegion?,
-        normalizedPoint: CGPoint
-    ) {
+    func updateHoverPreheat(for surface: HostSurface, normalizedPoint: CGPoint) {
+        let preheatedRegion = interactiveRegionPreheatHit(
+            normalizedX: normalizedPoint.x,
+            normalizedY: normalizedPoint.y,
+            screenID: surface.screenID
+        )
         let nextRegionID = preheatedRegion?.id
         if lastPreheatedRegionIDByScreen[surface.screenID] != nextRegionID {
             lastPreheatedRegionIDByScreen[surface.screenID] = nextRegionID
@@ -312,51 +295,32 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         to targetSurface: HostSurface,
         normalizedPoint: CGPoint
     ) {
-        let normalizedX = normalizedPoint.x
-        let normalizedY = normalizedPoint.y
         let buttonMask = eventButtonMask(event)
-        let eventType = domMouseEventType(for: event)
-        let button = domMouseButton(for: event)
-        let pointerID = pointerIdentifier(for: event)
         if event.type == .mouseMoved, buttonMask == 0,
            !admitPassivePointerMove(normalizedPoint, to: targetSurface) { return }
-        let script: String
-        if let eventType {
-            if eventType == "wheel" {
-                script = String(
-                    format: "window.__myWallpaperSetPassiveMouseState(true, %.6f, %.6f, %d); window.__myWallpaperDispatchWheelEvent(%.6f, %.6f, %.6f, %.6f, %d);",
-                    normalizedX,
-                    normalizedY,
-                    buttonMask,
-                    normalizedX,
-                    normalizedY,
-                    event.scrollingDeltaX,
-                    event.scrollingDeltaY,
-                    buttonMask
-                )
-            } else {
-                script = String(
-                    format: "window.__myWallpaperSetPassiveMouseState(true, %.6f, %.6f, %d); window.__myWallpaperDispatchMouseEvent('%@', %.6f, %.6f, %d, %d, %d);",
-                    normalizedX,
-                    normalizedY,
-                    buttonMask,
-                    eventType,
-                    normalizedX,
-                    normalizedY,
-                    button,
-                    buttonMask,
-                    pointerID
-                )
-            }
-        } else {
-            script = String(
-                format: "window.__myWallpaperSetPassiveMouseState(true, %.6f, %.6f, %d);",
-                normalizedX,
-                normalizedY,
-                buttonMask
-            )
-        }
+        let script = passiveMouseScript(at: normalizedPoint, buttons: buttonMask, event: event)
         targetSurface.webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    private func passiveMouseScript(at point: CGPoint, buttons: Int, event: NSEvent? = nil) -> String {
+        let position = String(format: "%.6f, %.6f", point.x, point.y)
+        // Keep the original %d wire width, even for high native button bits.
+        let mask = Int32(truncatingIfNeeded: buttons)
+        let state = "window.__myWallpaperSetPassiveMouseState(true, \(position), \(mask));"
+        let type: String
+        if let event {
+            guard let eventType = domMouseEventType(for: event) else { return state }
+            if eventType == "wheel" {
+                let delta = String(format: "%.6f, %.6f", event.scrollingDeltaX, event.scrollingDeltaY)
+                return "\(state) window.__myWallpaperDispatchWheelEvent(\(position), \(delta), \(mask));"
+            }
+            type = eventType
+        } else {
+            type = "pointermove"
+        }
+        let button = Int32(truncatingIfNeeded: event.map { domMouseButton(for: $0) } ?? 0)
+        let pointerID = Int32(truncatingIfNeeded: event.map { pointerIdentifier(for: $0) } ?? 1)
+        return "\(state) window.__myWallpaperDispatchMouseEvent('\(type)', \(position), \(button), \(mask), \(pointerID));"
     }
 
     func eventButtonMask(_ event: NSEvent) -> Int {
@@ -370,8 +334,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let buttonNumber = max(0, Int(event.buttonNumber))
             let buttonMask = buttonNumber < Int.bitWidth ? (1 << buttonNumber) : 0
             return pressedButtons | buttonMask
-        case .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseUp, .rightMouseUp, .otherMouseUp, .mouseMoved, .scrollWheel:
-            return pressedButtons
         default:
             return pressedButtons
         }

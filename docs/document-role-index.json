@@ -1169,10 +1169,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b94680374164282bd4b6a19bc28e7c8ed063990d57a621ae8c79420700130ef4",
+        "sourceSHA256": "a8f1165ab395aecf5b52e787172c7a0eed5eb8c31b6a2e2d53dcc36b2b58b780",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域和按屏撤销频谱需求的入口。",
-        "limitations": "按当前实现核对入口，未覆盖真实账号、多屏或全部作者内容。"
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发与按屏撤销频谱需求的入口。",
+        "limitations": "按当前实现核对入口，隔离输入检查不代表 AppKit、WebKit 实际桌面交互或全部作者内容验收。"
       }
     },
     {
