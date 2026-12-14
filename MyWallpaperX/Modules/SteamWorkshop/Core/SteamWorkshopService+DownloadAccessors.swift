@@ -77,22 +77,6 @@ extension SteamWorkshopService {
         return nil
     }
 
-    /// Match the first download per opaque ID in one pass. Keep only the
-    /// requested rows, without a persistent index to invalidate on publication.
-    func latestDownloadRecords(for references: [WallpaperReference]) -> [WallpaperReference: SteamWorkshopDownloadRecord] {
-        let rows = downloads
-        guard !rows.isEmpty, !references.isEmpty else { return [:] }
-        var pending = Set(references)
-        var result: [WallpaperReference: SteamWorkshopDownloadRecord] = [:]
-        for index in rows.indices {
-            let key = WallpaperReference(provider: .steamWorkshop, sourceID: rows[index].id)
-            guard pending.remove(key) != nil else { continue }
-            result[key] = rows[index]
-            if pending.isEmpty { break }
-        }
-        return result
-    }
-
     func downloadRecord(for itemID: String) -> SteamWorkshopDownloadRecord? {
         guard let record = latestDownloadRecord(for: itemID),
               record.status == .ready else {

@@ -489,6 +489,13 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
         checks["onlineAndSubscriptionPickInstalledPreviewBeforeRemote"] = selected.primary == local && selected.fallback == online.previewImageURL
         checks["incompleteDownloadKeepsRemotePreview"] = steamWorkshopPreviewSources(item: online,
             record: record(online, preview: local, status: .downloading)).primary == online.previewImageURL
+        let cachedItem = item(online.id, remote.appendingPathComponent("cached.gif"))
+        let cachedRecord = record(cachedItem, preview: local)
+        let liveCard = steamWorkshopPreviewSources(item: online, record: cachedRecord)
+        checks["cardRemotePrecedesCachedRemoteFallback"] = liveCard.primary == local && liveCard.fallback == online.previewImageURL
+        let fileCard = steamWorkshopPreviewSources(item: item(online.id, local), record: cachedRecord)
+        checks["fileCardRetainsCachedRemoteFallback"] = fileCard.primary == local && fileCard.fallback == cachedItem.previewImageURL
+        checks["fileURLNeverBecomesRemoteFallback"] = steamWorkshopPreviewSources(item: item(online.id, local), record: nil).fallback == nil
         let state = SteamWorkshopPreviewState()
         var observedLoading = false
         state.onChange = { if state.placeholder == .loading { observedLoading = true } }

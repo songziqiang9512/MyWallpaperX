@@ -45,8 +45,37 @@ final class SteamWorkshopService: ObservableObject {
     /// 追加页失败只发布展示状态；已加载页、页码与查询 generation 仍由
     /// `SteamKitBrowseStore` 唯一持有。非 nil 时网格底部提供显式重试。
     @Published var browserLoadMoreFailureMessage: String?
+    // The viewport builds only positions, never records or file/access facts.
+    // Invalidate before intent reconciliation, which can publish again.
+    private var gridDownloadPositions: [String: Int] = [:]
+    private var indexedDownloadCount = 0
     @Published var downloads: [SteamWorkshopDownloadRecord] = [] {
-        didSet { refreshDownloadIntentProjection() }
+        didSet {
+            gridDownloadPositions = [:]
+            indexedDownloadCount = 0
+            refreshDownloadIntentProjection()
+        }
+    }
+
+    /// Visible cards never wait for, or pay to build, the prefetch index.
+    func gridDownloadRecord(for itemID: String, prefetch: Bool = false) -> SteamWorkshopDownloadRecord? {
+        if !prefetch, indexedDownloadCount == 0 { return latestDownloadRecord(for: itemID) }
+        let rows = downloads
+        // Swift String equality can fold distinct UTF-8 spellings. On a
+        // collision, search from the beginning for the first exact row.
+        if let index = gridDownloadPositions[itemID] {
+            return rows[index].id.utf8.elementsEqual(itemID.utf8) ? rows[index] : latestDownloadRecord(for: itemID)
+        }
+        guard indexedDownloadCount < rows.count else { return nil }
+        guard prefetch else { return latestDownloadRecord(for: itemID) }
+        let remaining = indexedDownloadCount..<rows.count
+        let found = remaining.first { rows[$0].id == itemID && rows[$0].id.utf8.elementsEqual(itemID.utf8) }
+        let end = found.map { $0 + 1 } ?? rows.count
+        gridDownloadPositions.reserveCapacity(end)
+        let inspected = (indexedDownloadCount..<end).lazy.map { (rows[$0].id, $0) }
+        gridDownloadPositions.merge(inspected, uniquingKeysWith: { first, _ in first })
+        indexedDownloadCount = end
+        return found.map { rows[$0] }
     }
     var removingDownloadIDs: Set<String> = []
     /// M0.5：最近一次"设为壁纸/播放"pending 的记录 ID。点击立即置位

@@ -37,7 +37,8 @@ enum SteamWorkshopItemMenu {
     var navigationVersion = 0
     @Published var displayedBrowserItems: [SteamWorkshopBrowserItem] = []
     @Published var activeDownloadItemIDs: Set<String> = []
-    @Published var downloads: [SteamWorkshopDownloadRecord] = []
+    // PRODUCTION_DOWNLOAD_PROJECTION
+    func refreshDownloadIntentProjection() {}
     @Published var launchPendingRecordID: String?
     @Published var previewReloadToken = 0
     @Published var isRefreshingBrowserFeed = false
@@ -157,18 +158,31 @@ private final class SteamTopGapClip: NSClipView {
                              .init(id: reference.sourceID, requiredWebDependencyID: "first"),
                              .init(id: reference.sourceID, requiredWebDependencyID: "later"),
                              .init(id: "unrequested")]
-        let matched = service.latestDownloadRecords(for: [reference, alternate, reference,
-            .init(provider: .steamWorkshop, sourceID: "missing")])
-        precondition(matched.count == 2 && matched[reference]?.requiredWebDependencyID == "first"
-            && matched[alternate]?.requiredWebDependencyID == "alternate")
+        func preview(_ id: String) -> String? { service.gridDownloadRecord(for: id, prefetch: true)?.requiredWebDependencyID }
+        precondition(preview(alternate.sourceID) == "alternate")
+        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
+        let targets = [reference.sourceID, alternate.sourceID, reference.sourceID, "missing"]
+        precondition(targets.map(preview) == ["first", "alternate", "first", nil])
         precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
         precondition(service.latestDownloadRecord(for: alternate.sourceID)?.requiredWebDependencyID == "alternate")
         precondition(service.latestDownloadRecord(for: "missing") == nil)
         service.downloads.remove(at: 1)
         precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "later")
-        precondition(service.latestDownloadRecords(for: [reference])[reference]?.requiredWebDependencyID == "later")
+        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "later")
+        precondition(preview(reference.sourceID) == "later")
+        service.downloads = [.init(id: "123", requiredWebDependencyID: "old"),
+                             .init(id: "0123", requiredWebDependencyID: "leading"),
+                             .init(id: "123", requiredWebDependencyID: "duplicate")]
+        precondition(preview("123") == "old")
+        precondition(service.gridDownloadRecord(for: "0123")?.requiredWebDependencyID == "leading")
+        precondition(preview("123\0") == nil && preview("123") == "old")
+        service.downloads.swapAt(0, 1)
+        precondition(service.gridDownloadRecord(for: "123")?.requiredWebDependencyID == "old")
+        precondition(preview("0123") == "leading")
+        service.downloads[0].requiredWebDependencyID = "edited"
+        precondition(preview("0123") == "edited")
         service.downloads = []
-        precondition(service.latestDownloadRecords(for: [reference]).isEmpty)
+        precondition(preview(reference.sourceID) == nil && service.gridDownloadRecord(for: "0123") == nil)
         precondition(service.latestDownloadRecord(for: reference.sourceID) == nil)
         var window = NSWindow(contentRect: NSRect(x: 14000, y: 14000, width: 1150, height: 680),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)

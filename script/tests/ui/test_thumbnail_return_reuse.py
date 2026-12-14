@@ -56,6 +56,7 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
                 ROOT / "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
                 core / "SteamWorkshopModels.swift", core / "SteamWorkshopPreviewImageSupport.swift",
                 core / "SteamWorkshopPreviewSource.swift", core / "SteamWorkshopPreviewRequestCoordinator.swift",
+                core / "SteamWorkshopPreviewSelection.swift",
                 core / "SteamWorkshopService+BrowseHydration.swift",
                 core / "SteamWorkshopDownloadThumbnailPipeline.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",

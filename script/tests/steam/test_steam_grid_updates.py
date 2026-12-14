@@ -99,8 +99,12 @@ class SteamGridUpdateTests(unittest.TestCase):
             # Only expose state for settling/geometry checks. Keep the real
             # provider, delegate, bindings and layout/snapshot scheduling.
             downloads = (UI.parent / 'Core/SteamWorkshopService+DownloadAccessors.swift').read_text()
-            lookups = '\n'.join(method(downloads, name) for name in (
-                '    func latestDownloadRecord(', '    func latestDownloadRecords('))
+            lookups = method(downloads, '    func latestDownloadRecord(')
+            owner = (UI.parent / 'Core/SteamWorkshopService.swift').read_text()
+            projection = owner[owner.index('    private var gridDownloadPositions:'):owner.index('    var removingDownloadIDs:')]
+            harness = work / 'Harness.swift'
+            harness.write_text((ROOT / 'script/tests/fixtures/SteamBrowserContainerHarness.swift').read_text()
+                               .replace('    // PRODUCTION_DOWNLOAD_PROJECTION', projection))
             source.write_text((UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text().replace('private ', '')
                               + '\nextension SteamWorkshopService {\n' + lookups + '\n}\n')
             preview = work / 'ActualPreviewSources.swift'
@@ -109,7 +113,7 @@ class SteamGridUpdateTests(unittest.TestCase):
                      'SteamWorkshopGridKeyboardNavigation.swift', 'SteamWorkshopBrowserFooterSupport.swift',
                      'AppKitSteamWorkshopBrowserFooterComponents.swift']
             binary = work / 'container'
-            sources = [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift', ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift', ROOT / 'script/tests/fixtures/SteamBrowserContainerHarness.swift', source,
+            sources = [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift', ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift', harness, source,
                        *[UI / name for name in names], ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryGridMetrics.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift']

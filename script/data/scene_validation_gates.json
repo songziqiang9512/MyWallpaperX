@@ -5238,6 +5238,7 @@
         "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSelection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",

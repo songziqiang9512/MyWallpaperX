@@ -531,7 +531,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
                 continue
             }
             guard let cell = collectionView.item(at: indexPath) as? AppKitSteamWorkshopBrowserItem else { continue }
-            guard itemsByID[id] != nil else { continue }
             configureCell(cell, for: id)
         }
     }
@@ -556,7 +555,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         guard let item = itemsByID[id] else { return }
         let organization = makeOrganization?(item)
         let jobState = service.currentAccountDownloadJob(for: id)?.state
-        let record = service.latestDownloadRecord(for: id)
+        let record = service.gridDownloadRecord(for: id)
         let state = selection.current()
         cell.configure(
             displayContext: .browser,
@@ -774,10 +773,11 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             neighborLimit: min(24, currentColumnCount * 2), direction: direction)
         let rows = itemsByID.rows
         let demand = (indices + visible).filter(rows.indices.contains)
-        let records = service.latestDownloadRecords(for: demand.map { Self.reference(rows[$0].id) })
+        let hasDownloads = !service.downloads.isEmpty
         let candidates = demand.map { index -> SteamWorkshopPreviewPrefetchController.Candidate in
             let item = rows[index]
-            return .init(id: item.id, item: item, record: records[Self.reference(item.id)], startsIfMissing: !visible.contains(index))
+            return .init(id: item.id, item: item, record: hasDownloads ? service.gridDownloadRecord(for: item.id, prefetch: true) : nil,
+                         startsIfMissing: !visible.contains(index))
         }
         let pixels = min(800, GridThumbnailDecoder.pixelLimit(width: flowLayout.itemSize.width,
             scale: window?.backingScaleFactor ?? 2))
