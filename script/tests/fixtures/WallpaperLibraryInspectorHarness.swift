@@ -366,6 +366,21 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         checks["trusted-alias-routes-detail-to-current-provider-and-shows-canonical-membership"] = coordinator.inspectedReference == remote && aliasView.actions.state.playlistNames == ["Mixed"]
         aliasView.actions.onChoosePlaylist(nil)
         checks["alias-organization-action-uses-canonical-ref"] = memberships == [video, remote]
+        let priorLists = workspace.relationships
+        let secondList = WallpaperPlaylist(name: "Also here", sidebarRank: 1)
+        let cycle = WallpaperReference(provider: .videoLibrary, sourceID: "unrelated-cycle")
+        for broken in [false, true] {
+            var members = priorLists.members + [WallpaperPlaylistMember(playlistID: secondList.id, reference: remote, position: 0, addedAt: Date()),
+                .init(playlistID: secondList.id, reference: video, position: 1, addedAt: Date())]
+            if broken { members.append(.init(playlistID: list.id, reference: cycle, position: 1, addedAt: Date())) }
+            workspace.relationships = .init(revision: broken ? 3 : 2, resetEpoch: priorLists.resetEpoch, playlists: [secondList, list],
+                members: members, favorites: [], recent: [], aliases: priorLists.aliases + [.init(alias: cycle, canonical: cycle, proof: .restoredSourceRecord)], locators: [])
+            coordinator.syncSelection(content: remoteValue)
+            checks[broken ? "member-cycle-reverts-entire-inspector-to-exact-membership" : "alias-membership-follows-list-order-once-per-list"] =
+                aliasView.actions.state.playlistNames == (broken ? ["Also here"] : ["Also here", "Mixed"])
+        }
+        workspace.relationships = priorLists
+        coordinator.syncSelection(content: remoteValue)
         window.makeKeyAndOrderFront(nil)
         app.activate(ignoringOtherApps: true)
         let keyDeadline = Date().addingTimeInterval(2)

@@ -174,7 +174,7 @@ Video 当前“添加时间”分支读取 lastUsed，不能直接当成统一�
 
 选中 Steam 项打开原 Steam 详情；选中 Pixabay 项打开**原 PixabayDownloadsInspectorView**，其排版、按钮、元数据、缩略图和隐藏滚动条保持不变。混合页通过已选内容引用委托对应 provider 挂载 InspectorHost，不让 Pixabay 详情伪装成 Steam record，也不把原页面选择集整份复制进两家服务。
 
-“原详情不变”不允许继续双写：Video/SIL 详情保留布局与来源元数据，其原心形/标签按钮必须注入固定规范引用和新关系命令，标签改称“添加到列表”，状态订阅统一 store；不能临时改来源全局 selection 后再调用旧 addTag/toggleFavorite。Pixabay 原 footer 仍保留两按钮，不强塞新组织按钮；该来源通过右键和主菜单完成新组织动作。原 Web/Scene 属性入口和开发调试能力保留，已退役的不可见诊断入口不恢复。
+“原详情不变”不允许继续双写：Video/SIL 详情保留布局与来源元数据，其原心形/标签按钮必须注入固定规范引用和新关系命令，标签改称“添加到列表”，状态订阅统一 store；不能临时改来源全局 selection 后再调用旧 addTag/toggleFavorite。当前没有面板时，卡片的详情按钮只在打开时解析一次内容；切换已有详情时保留原卡片身份和回调后的复查。详情只收集当前引用所属的列表 ID，按关系快照里的列表顺序显示名称。别名匹配只在本次准备中复用；别名冲突或目标、任一成员遇到环时，整组按原始引用匹配，不保留部分归并结果。Pixabay 原 footer 仍保留两按钮，不强塞新组织按钮；该来源通过右键和主菜单完成新组织动作。原 Web/Scene 属性入口和开发调试能力保留，已退役的不可见诊断入口不恢复。
 
 下载任务面板用[NSTableViewDiffableDataSource](https://developer.apple.com/documentation/appkit/nstableviewdiffabledatasource-c5gl)及原生行复用，仅创建可见控件；保留400×460面板、76pt任务行、48pt图片、16pt横向内边距和分组/提示、动作、键盘、关闭行为。不截断历史，不限制原首屏外图片准备；来源snapshot、执行与持久化不变，面板只观察原进度/错误，只呈现来源真实支持的取消/重试。Steam账号仅管Steam，离线/未登录不阻断Pixabay及本地内容。
 

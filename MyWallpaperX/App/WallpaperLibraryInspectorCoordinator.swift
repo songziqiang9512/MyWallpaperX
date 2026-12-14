@@ -107,10 +107,12 @@ import QuickLookUI
     /// the card's own inspection path, so it does not depend on the responder
     /// chain reaching the split controller's toggle action.
     func toggleInspect(content: WallpaperContentItem, toggleCurrent: (InspectorCardToken) -> Bool) {
-        let current = resolved(content)
-        if let inspection, inspection.content.reference == current.reference,
-           inspection.content.providerReference == current.providerReference,
-           toggleCurrent(inspection.token) { return }
+        if let inspection {
+            let current = resolved(content)
+            if inspection.content.reference == current.reference,
+               inspection.content.providerReference == current.providerReference,
+               toggleCurrent(inspection.token) { return }
+        }
         inspect(content: content)
     }
 
@@ -266,15 +268,38 @@ import QuickLookUI
         }
     }
 
+    private func playlistNames(for reference: WallpaperReference, in relationships: UserCollectionsSnapshot) -> [String] {
+        guard !relationships.members.isEmpty, !relationships.playlists.isEmpty else { return [] }
+        func names(matching matches: (WallpaperReference) throws -> Bool) rethrows -> [String] {
+            var ids = Set<UUID>()
+            for member in relationships.members where try matches(member.reference) { ids.insert(member.playlistID) }
+            guard !ids.isEmpty else { return [] }
+            return relationships.playlists.compactMap { ids.contains($0.id) ? $0.name : nil }
+        }
+
+        // Remember only aliases within this publication. A broken chain
+        // invalidates the entire join, even for an unrelated member.
+        if !relationships.aliases.isEmpty,
+           let resolver = try? WallpaperLibraryQuery.Resolver(aliases: relationships.aliases),
+           let target = try? resolver.canonical(reference) {
+            var matches: [WallpaperReference: Bool] = [:]
+            let result = try? names { member in
+                if let matched = matches[member] { return matched }
+                let resolved = try resolver.canonical(member)
+                let matched = resolved == target
+                if resolved != member { matches[member] = matched }
+                return matched
+            }
+            if let result { return result }
+        }
+        return names { $0 == reference }
+    }
+
     private func actions(for content: WallpaperContentItem, token: InspectorCardToken, tracksSelection: Bool) -> WallpaperInspectorActions {
         let reference = content.reference
         let relationships = workspace.relationships
         let epoch = relationships.resetEpoch
-        let aliases = (try? WallpaperLibraryQuery.canonicalReferences(Set(relationships.members.map(\.reference)).union([reference]),
-            relationships: relationships)) ?? [:]
-        let canonical = aliases[reference] ?? reference
-        let members = relationships.members.filter { (aliases[$0.reference] ?? $0.reference) == canonical }.map(\.playlistID)
-        let names = relationships.playlists.filter { members.contains($0.id) }.map(\.name)
+        let names = playlistNames(for: reference, in: relationships)
         let primary = makePrimaryAction(content)
         let favorite = makeFavoriteAction(content, tracksSelection)
         let state = WallpaperInspectorActions.State(isPlaying: workspace.isPlaying(reference), isSwitching: isSwitching?(reference) == true, isFavorite: workspace.isFavorite(reference),

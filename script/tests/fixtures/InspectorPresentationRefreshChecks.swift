@@ -83,13 +83,17 @@ private final class InspectorCardRouteProbe {
         makeFavoriteAction: { _, _ in nil }, canOrganize: { true },
         availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
     let route = InspectorCardRouteProbe(workspace: workspace, inspector: coordinator, split: split)
-    route.onInspect(first); await WallpaperLibraryInspectorHarness.pump()
+    let readsBeforeOpen = workspace.contentReads
+    route.onInspect(first)
+    let openingReads = workspace.contentReads - readsBeforeOpen
+    await WallpaperLibraryInspectorHarness.pump()
     let firstToken = coordinator.inspectorToken
     workspace.catalog.catalog.downloads[0] = content("card-one", title: "First, details completed")
     workspace.catalog.catalog.revision += 1
     workspace.publishPresentation(); route.synchronizeSelectedContent(); await WallpaperLibraryInspectorHarness.pump()
     var checks = ["first-card-details-completion-keeps-panel-open-with-its-original-token":
         coordinator.inspectedReference == first.reference && coordinator.inspectorToken == firstToken && firstToken != nil]
+    checks["closed-card-opens-with-one-current-content-resolution"] = openingReads == 1
     _ = route.grid.select([first.reference], focus: first.reference)
     route.onInspect(second); await WallpaperLibraryInspectorHarness.pump()
     let secondToken = coordinator.inspectorToken
