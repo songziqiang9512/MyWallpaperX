@@ -7,7 +7,6 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
   window.__myWallpaperRewriteLocalFileURL = function(rawValue) {
     if (rawValue === null || rawValue === undefined) return '';
     const value = String(rawValue).trim();
-    const normalizedValue = value.toLowerCase();
     if (!value) return '';
     if (value.startsWith('mwx-local://')) return value;
     if (value.startsWith('/') && !value.startsWith('//')) {
@@ -20,7 +19,7 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
         return `mwx-local://wallpaper/__absolute__/${segments.join('/')}`;
       }
     }
-    if (!normalizedValue.startsWith('file:///')) return value;
+    if (!value.includes(':///') || !value.toLowerCase().startsWith('file:///')) return value;
     try {
       const parsed = new URL(value);
       const decodedPath = decodeURIComponent(parsed.pathname || '');
@@ -88,9 +87,14 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
         && parent instanceof HTMLMediaElement) delete parent.__mwxMissingSource;
     } catch (_) {}
   };
+  const hasLocalStyleURL = (value) => {
+    // Ordinary colors and animated styles can't acquire :/// by lowercasing.
+    if (typeof value === 'string' && (value.length < 'file:///'.length || !value.includes(':///'))) return false;
+    return value.toLowerCase().includes('file:///');
+  };
   const rewriteStyleValue = (value) => {
     const normalized = String(value || '');
-    if (!normalized || normalized.toLowerCase().includes('file:///') === false) {
+    if (!normalized || hasLocalStyleURL(normalized) === false) {
       return normalized;
     }
     const rewrittenURLFunctions = normalized.replace(
@@ -213,7 +217,7 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
       const rewriteInlineStyleURLs = (node) => {
         if (!node || typeof node.getAttribute !== 'function') return;
         const currentStyle = node.getAttribute('style');
-        if (!currentStyle || currentStyle.toLowerCase().includes('file:///') === false) return;
+        if (!currentStyle || hasLocalStyleURL(currentStyle) === false) return;
         const rewrittenStyle = rewriteStyleValue(currentStyle);
         if (rewrittenStyle !== currentStyle) {
           originalSetAttribute.call(node, 'style', rewrittenStyle);

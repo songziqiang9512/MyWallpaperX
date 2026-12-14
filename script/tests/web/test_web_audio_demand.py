@@ -475,6 +475,51 @@ console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true,
             "sourceChanges": True, "lateFailure": True, "currentFailure": True,
         })
 
+    def test_resource_urls_and_style_mutations_preserve_local_file_rewriting(self):
+        resource = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text()
+        bootstrap = resource.split('#"""', 1)[1].rsplit('"""#', 1)[0]
+        script = r'''
+const vm = require('node:vm'), assert = require('node:assert/strict');
+let observe;
+class Element {
+  constructor() { this.attrs = new Map(); this.writes = 0; }
+  setAttribute(name, value) { this.attrs.set(name, String(value)); this.writes++; }
+  getAttribute(name) { return this.attrs.get(name) ?? null; }
+}
+class CSSStyleDeclaration {
+  setProperty(name, value, priority) { this.last = [name, value, priority]; }
+}
+const context = {URL, Element, CSSStyleDeclaration,
+  MutationObserver: class { constructor(callback) { observe = callback; } observe() {} },
+  document: {querySelectorAll: () => [], addEventListener() {}}, setTimeout() {}};
+context.window = context;
+vm.runInNewContext(PRODUCTION, context);
+const element = new Element(), css = new CSSStyleDeclaration();
+const raw = 'FiLe:///tmp/蓝%20Sky.jpg', local = 'mwx-local://wallpaper/__absolute__/tmp/%E8%93%9D%20Sky.jpg';
+for (const [value, expected] of [[raw, local], ['images/蓝.jpg', 'images/蓝.jpg'],
+  ['https://example.invalid/蓝', 'https://example.invalid/蓝'], [local, local],
+  ['/tmp/蓝 Sky.jpg', local], ['file:///tmp/%ZZ', 'file:///tmp/%ZZ']]) {
+  element.setAttribute('href', '  ' + value + '  ');
+  assert.equal(element.getAttribute('href'), expected);
+}
+const style = 'color:#0ab; background:URL("' + raw + '"), url(cover.jpg);';
+const rewritten = 'color:#0ab; background:url("' + local + '"), url(cover.jpg);';
+for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'], ['', ''],
+  ['url(images/蓝.jpg)', 'url(images/蓝.jpg)'], ['url(other:///a)', 'url(other:///a)']]) {
+  css.setProperty('background', value, 'important');
+  assert.deepEqual(css.last, ['background', expected, 'important']);
+  element.setAttribute('style', value);
+  assert.equal(element.getAttribute('style'), expected);
+  element.attrs.set('style', value);
+  const writes = element.writes;
+  observe([{target: element}, {target: element}]);
+  assert.equal(element.getAttribute('style'), expected);
+  assert.equal(element.writes - writes, value === expected ? 0 : 1);
+}
+'''.replace("PRODUCTION", json.dumps(bootstrap))
+        run = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
     def test_native_registration_retirement_multidisplay_and_old_callbacks(self):
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
         registry = source_block(types, "final class WebWallpaperFrameEndpointRegistry")
