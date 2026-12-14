@@ -316,7 +316,6 @@ import Foundation
             _ = try WallpaperLibraryQuery.project(page: .downloads, state: .init(), catalog: catalog, relationships: loop)
             checks["invalidAliasCycleRejectsSnapshotRatherThanHanging"] = false
         } catch UserCollectionsError.corruptData { checks["invalidAliasCycleRejectsSnapshotRatherThanHanging"] = true }
-
         let fallbackVideo = VideoLibraryContentProjection.project(
             VideoWallpaper(id: "fallback-title", title: "", path: "/not-visible-private-parent/Visible Filename.mp4"),
             facts: .init(isPublishedLocally: true, isAvailable: true, canPlay: true, canDelete: true))
@@ -325,7 +324,6 @@ import Foundation
             && WallpaperLibraryQuery.project(page: .videos, state: .init(search: "Visible Filename"), catalog: fallbackCatalog, relationships: relations).items.map(\.reference) == [fallbackVideo.reference]
         checks["fallback-title-search-does-not-expose-hidden-parent-path"] = try WallpaperLibraryQuery.project(page: .videos,
             state: .init(search: "not-visible-private-parent"), catalog: fallbackCatalog, relationships: relations).items.isEmpty
-
         // Search preserves original source fields, without making private video
         // paths or retired source tags into a second playlist-membership owner.
         let searchSteam = ref(.steamWorkshop, "123456789"), searchImage = ref(.staticImageLibrary, "123456789")
@@ -362,24 +360,26 @@ import Foundation
                 try searched($0, term) == [searchSteam]
             }
         }
-        checks["image-path-search-preserved-on-images-and-mixed-pages"] = try ([.images] + mixedPages).allSatisfy {
-            try searched($0, "image-path-only") == [searchImage]
-        }
-        checks["offline-image-retains-path-search-without-source-or-IO"] = try mixedPages.allSatisfy {
-            try searched($0, "offline-image-only") == [missingImage]
-        }
-        checks["offline-Steam-retains-canonical-ID-search-without-source-or-IO"] = try mixedPages.allSatisfy {
-            try searched($0, "https://steamcommunity.com/sharedfiles/filedetails/?id=987654321") == [missingSteam]
-        }
+        for (name, pages, term, expected) in [
+            ("image-path-search-preserved-on-images-and-mixed-pages", [.images] + mixedPages, "image-path-only", [searchImage]),
+            ("offline-image-retains-path-search-without-source-or-IO", mixedPages, "offline-image-only", [missingImage]),
+            ("offline-Steam-retains-canonical-ID-search-without-source-or-IO", mixedPages,
+             "https://steamcommunity.com/sharedfiles/filedetails/?id=987654321", [missingSteam]),
+            ("retired-local-source-tags-never-resurrect-playlist-search", [.videos, .images] + mixedPages, "RetiredLocalTag", [])
+        ] { checks[name] = try pages.allSatisfy { try searched($0, term) == expected } }
+        let tagged = WallpaperLibraryCatalog(downloads: [
+            item(searchSteam, "A", summary: "Same", description: "Same", tags: ["Café"]),
+            item(missingSteam, "B", summary: "Lake", description: "Moon", tags: ["Café"] + (0..<80).map { "custom\($0)" })])
+        checks["Steam-repeated-tags-still-find-late-tags-and-distinct-details"] =
+            try searched(.downloads, "CAFE", catalog: tagged) == [missingSteam, searchSteam]
+            && searched(.downloads, "custom79", catalog: tagged) == [missingSteam]
+            && searched(.downloads, "moon", catalog: tagged) == [missingSteam]
         checks["workshop-URL-ID-does-not-search-other-provider-numeric-identities"] = try searched(.videos, "id=123456789").isEmpty
             && searched(.images, "id=123456789").isEmpty
         checks["video-Pixabay-and-Steam-paths-are-not-new-search-fields"] = try ([.videos, .downloads] + mixedPages).allSatisfy { page in
             try ["video-private-path", "pixabay-private-path", "steam-private-path", "offline-steam-private"].allSatisfy {
                 try searched(page, $0).isEmpty
             }
-        }
-        checks["retired-local-source-tags-never-resurrect-playlist-search"] = try ([.videos, .images] + mixedPages).allSatisfy {
-            try searched($0, "RetiredLocalTag").isEmpty
         }
         checks["actual-playlist-membership-name-stays-searchable"] = try mixedPages.allSatisfy {
             try searched($0, "Current Mixed List").count == searchRefs.count

@@ -5,6 +5,10 @@ import Foundation
 nonisolated enum WallpaperProvider: String, Codable, CaseIterable, Sendable {
     case videoLibrary, staticImageLibrary, steamWorkshop, pixabay, wallhaven, pixiv
 
+    private static let workshopItemExpression = try? NSRegularExpression(
+        pattern: #"(?:^|[?&\s])id=(\d{6,})\b"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators])
+
     /// Search normalization only. It neither validates remote actions nor
     /// changes opaque reference identity, including leading zeros.
     static func workshopItemIDSearchID(from query: String) -> String? {
@@ -14,8 +18,7 @@ nonisolated enum WallpaperProvider: String, Codable, CaseIterable, Sendable {
            trimmed.unicodeScalars.allSatisfy({ (48...57).contains($0.value) }) {
             return trimmed
         }
-        guard let regex = try? NSRegularExpression(pattern: #"(?:^|[?&\s])id=(\d{6,})\b"#,
-                                                   options: [.caseInsensitive, .dotMatchesLineSeparators]),
+        guard let regex = workshopItemExpression,
               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
               let range = Range(match.range(at: 1), in: trimmed) else { return nil }
         return String(trimmed[range])

@@ -157,6 +157,16 @@ nonisolated enum WallpaperLibraryQuery {
             providerMatches[provider] = matched
             return matched
         }
+        // Common Workshop tags recur across cards. Reuse only byte-identical
+        // terms on this page and bound the index for custom tag collections.
+        var tagMatches: [String: (text: String, matched: Bool)] = [:]
+        func matchesTag(_ tag: String) -> Bool {
+            guard tagMatches.count < 32, tag.utf8.count <= 64 else { return matches(tag) }
+            if let hit = tagMatches[tag], hit.text.utf8.elementsEqual(tag.utf8) { return hit.matched }
+            let matched = matches(tag)
+            tagMatches[tag] = (tag, matched)
+            return matched
+        }
         func matchesQuery(_ item: WallpaperContentItem) -> Bool {
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
                   state.kinds.isEmpty || state.kinds.contains(item.kind),
@@ -167,8 +177,12 @@ nonisolated enum WallpaperLibraryQuery {
             switch item.providerReference.provider {
             case .steamWorkshop:
                 let metadata = item.metadata
-                if metadata.author.map(matches) == true || metadata.summary.map(matches) == true
-                    || metadata.descriptionText.map(matches) == true || metadata.sourceTags.contains(where: matches) { return true }
+                if metadata.author.map(matches) == true || metadata.summary.map(matches) == true { return true }
+                // Local downloads without a browser snapshot publish the same text twice.
+                if let detail = metadata.descriptionText,
+                   (metadata.summary?.utf8.count != detail.utf8.count ||
+                    metadata.summary?.utf8.elementsEqual(detail.utf8) != true), matches(detail) { return true }
+                if metadata.sourceTags.contains(where: matchesTag) { return true }
             case .staticImageLibrary:
                 if let path = item.locator.path, matches(path) { return true }
             default: break
