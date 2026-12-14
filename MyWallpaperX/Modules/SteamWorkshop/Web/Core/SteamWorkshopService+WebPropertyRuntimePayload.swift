@@ -90,6 +90,7 @@ extension SteamWorkshopService {
             return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
         }
 
+        lazy var conditionInputs = WebDisplayConditionInputs(values: effectiveValues, definitions: resolvedDefinitions)
         var normalizedProperties: [String: [String: Any]] = [:]
         for definition in resolvedDefinitions where definition.kind != .label && definition.kind != .group {
             let property = runtimeProperties[definition.key]
@@ -97,11 +98,7 @@ extension SteamWorkshopService {
                 for: definition,
                 runtimeValue: property?.value ?? definition.defaultValue,
                 binding: property?.binding,
-                visibleOptions: visibleWebPropertyOptions(
-                    for: definition,
-                    values: effectiveValues,
-                    definitions: resolvedDefinitions
-                )
+                visibleOptions: visibleWebPropertyOptions(for: definition, inputs: conditionInputs)
             )
         }
 

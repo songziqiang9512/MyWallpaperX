@@ -178,49 +178,25 @@ extension SteamWorkshopService {
         if definition.options.isEmpty { return [] }
         let definitions = webPropertyDefinitions(for: record)
         let values = effectiveWebPropertyValues(for: record, definitions: definitions)
-        return visibleWebPropertyOptions(
-            for: definition,
-            values: values,
-            definitions: definitions
-        )
+        lazy var inputs = WebDisplayConditionInputs(values: values, definitions: definitions)
+        return visibleWebPropertyOptions(for: definition, inputs: inputs)
     }
 
     nonisolated func visibleWebPropertyOptions(
         for definition: SteamWorkshopWebPropertyDefinition,
-        values: [String: SteamWorkshopWebPropertyValue],
-        definitions: [SteamWorkshopWebPropertyDefinition]
+        inputs: @autoclosure () -> WebDisplayConditionInputs
     ) -> [SteamWorkshopWebPropertyOption] {
         definition.options.filter { option in
             guard let condition = option.displayCondition else { return true }
-            return Self.evaluateWebDisplayCondition(
-                condition,
-                values: values,
-                definitions: definitions
-            )
+            return Self.evaluateWebDisplayCondition(condition, inputs: inputs())
         }
-    }
-
-    func shouldDisplayWebProperty(_ definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) -> Bool {
-        guard let condition = definition.displayCondition else { return true }
-        let definitions = webPropertyDefinitions(for: record)
-        let values = effectiveWebPropertyValues(for: record, definitions: definitions)
-        return Self.evaluateWebDisplayCondition(
-            condition,
-            values: values,
-            definitions: definitions
-        )
     }
 
     nonisolated func shouldDisplayWebProperty(
         _ definition: SteamWorkshopWebPropertyDefinition,
-        values: [String: SteamWorkshopWebPropertyValue],
-        definitions: [SteamWorkshopWebPropertyDefinition]
+        inputs: @autoclosure () -> WebDisplayConditionInputs
     ) -> Bool {
         guard let condition = definition.displayCondition else { return true }
-        return Self.evaluateWebDisplayCondition(
-            condition,
-            values: values,
-            definitions: definitions
-        )
+        return Self.evaluateWebDisplayCondition(condition, inputs: inputs())
     }
 }

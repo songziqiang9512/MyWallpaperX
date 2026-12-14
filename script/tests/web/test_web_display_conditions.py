@@ -16,7 +16,14 @@ SWIFT_SOURCES = [
     WEB_ROOT / "SteamWorkshopWebPropertyModels.swift",
     WEB_ROOT / "SteamWorkshopService+WebDisplayConditionParsing.swift",
     WEB_ROOT / "SteamWorkshopService+WebDisplayConditionSupport.swift",
+    WEB_ROOT / "SteamWorkshopService+WebPropertyControlSupport.swift",
 ]
+
+# Only unused project and launch labels need Apple's String(localized:) in these probes.
+LABELS = """#if os(Linux)
+extension String { init(localized value: String) { self = value } }
+#endif
+"""
 
 HARNESS_SOURCE = r'''
 import Foundation
@@ -111,12 +118,30 @@ enum Harness {
             SteamWorkshopService.evaluateWebDisplayCondition($0, inputs: prepared)
                 && SteamWorkshopService.evaluateWebDisplayCondition($0, values: values, definitions: definitions)
         }
-        let renamedDefinition = SteamWorkshopWebPropertyDefinition(
-            key: "configuration", title: "Renamed", kind: .combo, runtimeType: "combo", order: 0,
-            minimumValue: nil, maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
-            displayCondition: nil, directoryMode: nil, fileType: nil, defaultValue: .string("automatic"),
-            options: [.init(label: "Renamed Automatic", value: .string("automatic"), displayCondition: nil)]
+        func combo(_ key: String) -> SteamWorkshopWebPropertyDefinition {
+            .init(key: key, title: "Show HUD & Diagnostics", kind: .combo, runtimeType: "combo", order: 0,
+                  minimumValue: nil, maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
+                  displayCondition: "mode.text == 'Automatic'", directoryMode: nil, fileType: nil, defaultValue: .string("automatic"),
+                  options: [.init(label: "Renamed Automatic", value: .string("automatic"), displayCondition: nil)])
+        }
+        let renamedDefinition = combo("configuration")
+        let service = SteamWorkshopService()
+        result["suppressionUsesNormalizedKeysOnly"] = [" FPS ", "userID", "supportsAudioProcessing", "internal", "showDebugStats"]
+            .allSatisfy { service.shouldSuppressNoisyWebPropertyControl(combo($0)) }
+            && ["fpsCounter", "userID2", "internal2", "showHUD", "帧率"].allSatisfy { !service.shouldSuppressNoisyWebPropertyControl(combo($0)) }
+        let disabled = SteamWorkshopService.WebDisplayConditionInputs(
+            values: ["enabled": .bool(false)], definitions: definitions
         )
+        result["currentOptionsAndHiddenText"] = service.visibleWebPropertyOptions(for: definitions[0], inputs: prepared)
+            .map(\.label) == ["Custom"] && service.shouldDisplayWebProperty(renamedDefinition, inputs: prepared)
+            && !service.shouldDisplayWebProperty(renamedDefinition, inputs: updated)
+            && service.visibleWebPropertyOptions(for: definitions[0], inputs: disabled).map(\.label) == ["Automatic", "Custom"]
+        func unexpectedInputs() -> SteamWorkshopService.WebDisplayConditionInputs {
+            fatalError("Unconditional or unsupported expressions do not need an input snapshot.")
+        }
+        result["lazyInputs"] = service.shouldDisplayWebProperty(definitions[0], inputs: unexpectedInputs())
+            && service.visibleWebPropertyOptions(for: renamedDefinition, inputs: unexpectedInputs()) == renamedDefinition.options
+            && SteamWorkshopService.evaluateWebDisplayCondition("x ? y : z", inputs: unexpectedInputs())
         let renamed = SteamWorkshopService.WebDisplayConditionInputs(
             values: ["configuration": .string("automatic")], definitions: [renamedDefinition]
         )
@@ -289,7 +314,12 @@ class WebDisplayConditionTests(unittest.TestCase):
         cls.temporary_directory = tempfile.TemporaryDirectory(prefix="mwx-web-condition-")
         directory = Path(cls.temporary_directory.name)
         harness = directory / "Harness.swift"
-        harness.write_text(HARNESS_SOURCE, encoding="utf-8")
+        from script.tests.scene.test_scene_property_live_routing import method_body
+        web = (WEB_ROOT / "SteamWorkshopService+WebProperties.swift").read_text()
+        methods = [method_body(web, "    nonisolated func " + name + "(")
+                   for name in ("visibleWebPropertyOptions", "shouldDisplayWebProperty")]
+        harness.write_text(LABELS + HARNESS_SOURCE + "\nextension SteamWorkshopService {\n"
+                           + "\n".join(methods) + "\n}\n", encoding="utf-8")
         cls.binary = directory / "web-condition"
         subprocess.run(
             [swiftc, *(str(path) for path in SWIFT_SOURCES), str(harness), "-o", str(cls.binary)],
@@ -326,8 +356,8 @@ class WebDisplayConditionTests(unittest.TestCase):
             "preparedMatchesLegacy", "hiddenSelectedOptionKeepsText", "currentValueUpdatesText",
             "previousInputRemainsImmutable", "restoredDefaultUpdatesText", "absentCurrentKeepsUndefined",
             "unmatchedOptionUsesCurrentText", "unsupportedAndMalformedFallbackParity",
-            "renamedKeyAndOptionKeepsSemantics",
-            "programMatchesCurrentAndDefault", "invalidProgramDoesNotInventDependencies",
+            "renamedKeyAndOptionKeepsSemantics", "currentOptionsAndHiddenText", "lazyInputs",
+            "suppressionUsesNormalizedKeysOnly", "programMatchesCurrentAndDefault", "invalidProgramDoesNotInventDependencies",
             "identifierReferencesKeepCaseAndIgnoreLiterals", "largeNumberComparisonDoesNotTrap",
         ]:
             with self.subTest(name=name):
@@ -355,7 +385,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
             ]) + "\n}\n"
         )
         harness = directory / "Harness.swift"
-        harness.write_text(SCENE_PROJECTION_HARNESS)
+        harness.write_text(LABELS + SCENE_PROJECTION_HARNESS)
         cls.binary = directory / "scene-condition"
         subprocess.run(
             [swiftc, *map(str, SWIFT_SOURCES), str(scene / "SceneUserProperty.swift"),

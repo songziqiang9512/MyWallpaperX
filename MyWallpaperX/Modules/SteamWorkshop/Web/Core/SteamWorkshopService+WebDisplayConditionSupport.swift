@@ -70,10 +70,10 @@ extension SteamWorkshopService {
 
     nonisolated static func evaluateWebDisplayCondition(
         _ condition: String,
-        inputs: WebDisplayConditionInputs
+        inputs: @autoclosure () -> WebDisplayConditionInputs
     ) -> Bool {
         guard let tokens = webDisplayConditionTokens(condition) else { return true }
-        return evaluateWebDisplayCondition(tokens: tokens, inputs: inputs)
+        return evaluateWebDisplayCondition(tokens: tokens, inputs: inputs())
     }
 
     private nonisolated static func webDisplayConditionTokens(

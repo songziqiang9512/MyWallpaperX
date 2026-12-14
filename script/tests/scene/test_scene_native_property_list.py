@@ -115,8 +115,6 @@ struct NativeWebDescriptor {
     func updateWebAudioListening(_ enabled: Bool, recordID: String) {}
     func resolvedWebProjectDescriptor(for record: SteamWorkshopDownloadRecord) -> NativeWebDescriptor? { webDescriptor }
     func effectiveWebPropertyValues(for record: SteamWorkshopDownloadRecord, descriptor: NativeWebDescriptor) -> [String: SteamWorkshopWebPropertyValue] { webValues }
-    func visibleWebPropertyOptions(for definition: SteamWorkshopWebPropertyDefinition,
-                                   values: [String: SteamWorkshopWebPropertyValue], definitions: [SteamWorkshopWebPropertyDefinition]) -> [SteamWorkshopWebPropertyOption] { definition.options }
     func resetWebPropertyValues(for record: SteamWorkshopDownloadRecord) {
         webResetCount += 1
         setWebPropertyAudioListening(true, for: record.id)
@@ -1173,6 +1171,7 @@ class NativeScenePropertyListTests(unittest.TestCase):
             method_body(service, '    func projectedScenePropertyContext('),
             method_body(web, '    func shouldRenderWebPropertyControl('),
             method_body(web, '    nonisolated func shouldDisplayWebProperty('),
+            method_body(web, '    nonisolated func visibleWebPropertyOptions('),
             '    private static let webPropertyAudioDisabledPrefix = "SteamWorkshop.webPropertyAudioDisabled."',
             method_body(web, '    func webPropertyListensToAudio('),
             method_body(web, '    func setWebPropertyAudioListening(').replace('WallpaperEngine.shared.', 'self.'),

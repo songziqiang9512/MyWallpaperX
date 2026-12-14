@@ -33,18 +33,11 @@ extension SteamWorkshopService {
             .lowercased()
         guard normalizedKey.isEmpty == false else { return false }
 
-        let suppressedExactKeys: Set<String> = [
-            "fps",
-            "userid",
-            "ugcid",
-            "contentrating",
-            "contentwarning",
-            "previewmode",
-            "supportsaudioprocessing",
-            "internal"
-        ]
-        if suppressedExactKeys.contains(normalizedKey) {
+        switch normalizedKey {
+        case "fps", "userid", "ugcid", "contentrating", "contentwarning", "previewmode", "supportsaudioprocessing", "internal":
             return true
+        default:
+            break
         }
 
         // 抑制只看内部 key：title 是作者展示文本或本地化译文，用它做片段匹配会误杀

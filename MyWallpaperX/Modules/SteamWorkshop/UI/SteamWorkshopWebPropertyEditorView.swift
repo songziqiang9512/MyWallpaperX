@@ -82,16 +82,17 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
 
         let values = service.effectiveWebPropertyValues(for: record, descriptor: descriptor)
         let definitions = descriptor.propertyDefinitions
+        lazy var conditionInputs = SteamWorkshopService.WebDisplayConditionInputs(values: values, definitions: definitions)
         func canRender(_ definition: SteamWorkshopWebPropertyDefinition) -> Bool {
             service.shouldRenderWebPropertyControl(definition, staticContentSummary: descriptor.staticContentSummary)
         }
         func isVisible(_ definition: SteamWorkshopWebPropertyDefinition) -> Bool {
-            service.shouldDisplayWebProperty(definition, values: values, definitions: definitions)
+            service.shouldDisplayWebProperty(definition, inputs: conditionInputs)
         }
         func addProperty(_ definition: SteamWorkshopWebPropertyDefinition, title: WorkshopPropertyTextContent) {
             let row = webPropertyControl(definition: definition, titleContent: title,
                 value: values[definition.key] ?? definition.defaultValue,
-                visibleOptions: service.visibleWebPropertyOptions(for: definition, values: values, definitions: definitions), record: record)
+                visibleOptions: service.visibleWebPropertyOptions(for: definition, inputs: conditionInputs), record: record)
             addRow(row)
         }
 

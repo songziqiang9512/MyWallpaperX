@@ -1234,13 +1234,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "db8fbfa5cbc14d09eee3d76ef6ee6a5b131e76de72c2ddce0bf8f7f620e05eb3",
+        "sourceSHA256": "c05e574be4e6890fec4431df2fe6a1024da4f594ee73cb11ab28b693271cfde8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主题色、逐作品监听偏好及播放请求的来源与交接。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对 Web 面板、全量及单项属性载荷的条件输入、选项筛选与当前标签来源。",
+        "limitations": "仅复核本次条件投影合同与链接，不代表实际 AppKit、WebKit 或全部作品验收。"
       }
     },
     {
