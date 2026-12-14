@@ -323,6 +323,8 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 
 一次advance后只消费一次step snapshots，Sprite/SpriteTrail读取同次current/transient population，Rope读当前粒子，RopeTrail保各自有界历史与死亡排空。不同RopeTrail采样策略由原StepSnapshotRecorder按冷准备的唯一policy分别保必要间隔/容量；同一步需要的particle snapshot只转换一次并共享，不增加模拟推进、全局clock或每帧建图。相同policy不重复录制，不用最细间隔配某个单策略容量截短另一条尾迹。snapshot/restore、pause/stop、显隐与退休覆盖全部输出，population、事件与生命周期计数不按renderer倍增。
 
+[RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
+
 RopeTrail 每次历史更新只从校验通过的粒子生成一份活动 ID 集，最终绘制复用该集合判断退役轨迹；活粒子仍按原输入顺序绘制。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
 
 原Metal上传key扩展为layer、child-template与renderer ordinal，避免prepare多batch时覆写同一可变buffer/count；不按kind合并重复组件，不新增GPU owner、缓存或compositor。原command completion、cancel、在途slot和按layer退休释放承接所有ordinal。root与child已有Sprite/SpriteTrail/Rope消费者一并退出scalar选择；未实现的几何/纹理/child组合仍只在其真实消费处失败，不新增组件数量或名称许可。

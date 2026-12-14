@@ -143,7 +143,7 @@ extension Harness {
         for (index, point) in points.enumerated() {
             values = history.advance(
                 by: index == 0 ? 0 : 0.25,
-                particles: [SceneParticleRopeTrailParticle(
+                particles: [SceneParticleStepParticle(
                     id: 1,
                     position: SIMD3(point.x, point.y, 0),
                     // GPU records expose half the authored particle size. Keep
@@ -159,11 +159,33 @@ extension Harness {
         var replay = history
         let ghost = replay.advance(by: 0, particles: [], layerAlpha: 1)
         let retiredOnce = replay.retiredTrackCount == 1 && ghost.count == values.count
-        let endpoint = SceneParticleRopeTrailParticle(
+        let endpoint = SceneParticleStepParticle(
             id: 1, position: SIMD3(0.6, 0.2, 0), size: 0.24, color: SIMD3(repeating: 1), alpha: 1
         )
         let revived = replay.advance(by: 0, particles: [endpoint], layerAlpha: 1)
         let revivedOnce = replay.retiredTrackCount == 0 && revived.count == values.count
+        let invalid = SceneParticleStepParticle(
+            id: 2, position: .zero, size: -1, color: SIMD3(repeating: 1), alpha: 1
+        )
+        let mixedSnapshots = [[endpoint, invalid], [invalid, endpoint]].allSatisfy { particles in
+            var mixed = history
+            let snapshot = SceneParticleStepSnapshot(duration: 0, particles: particles)
+            mixed.ingest(by: snapshot.duration, particles: snapshot.particles)
+            let tail = mixed.advance(by: 0, particles: [invalid], layerAlpha: 1)
+            return mixed.totalTrackCount == 1 && mixed.retiredTrackCount == 1
+                && tail.map(\.positionAndSize) == revived.map(\.positionAndSize)
+        }
+        let retirementOrder: [Float] = SceneParticleRopeTrailPlan(renderer: renderer, maximumParticleCount: 3).map { plan in
+            var lanes = SceneParticleRopeTrailHistory(plan: plan)
+            for step in 0...2 {
+                let ids: [UInt64] = step == 2 ? [2, 1] : [3, 2, 1]
+                lanes.ingest(by: 0.25, particles: ids.map { id in
+                    .init(id: id, position: SIMD3(Float(step), Float(id), 0), size: 1,
+                          color: SIMD3(repeating: 1), alpha: 1)
+                })
+            }
+            return lanes.advance(by: 0.25, particles: [], layerAlpha: 1).map { $0.positionAndSize.y }
+        } ?? []
         let next = replay.advance(by: 0.125, particles: [endpoint], layerAlpha: 1)
         let drained = replay.advance(by: 1, particles: [], layerAlpha: 1)
 
@@ -266,6 +288,8 @@ extension Harness {
             .max() ?? 0
         return [
             "available": true,
+            "mixedSnapshotsRetainOnlyValidParticles": mixedSnapshots,
+            "retirementOrder": retirementOrder,
             "retiredAndRevivedOnce": retiredOnce && revivedOnce,
             "sameTimeHeadRetained": abs((next.first?.positionAndSize.x ?? 0) - 0.2) < 0.0001,
             "expiredAtBoundary": drained.isEmpty && replay.totalTrackCount == 0,

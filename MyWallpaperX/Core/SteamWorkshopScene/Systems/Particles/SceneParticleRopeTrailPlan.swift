@@ -91,28 +91,6 @@ nonisolated struct SceneParticleRopeTrailPlan: Equatable, Sendable {
     }
 }
 
-nonisolated struct SceneParticleRopeTrailParticle: Equatable, Sendable {
-    let id: UInt64
-    let position: SIMD3<Float>
-    let size: Float
-    let color: SIMD3<Float>
-    let alpha: Float
-
-    nonisolated init(
-        id: UInt64,
-        position: SIMD3<Float>,
-        size: Float,
-        color: SIMD3<Float>,
-        alpha: Float
-    ) {
-        self.id = id
-        self.position = position
-        self.size = size
-        self.color = color
-        self.alpha = alpha
-    }
-}
-
 /// Keeps a bounded, oversampled history per live particle and converts each
 /// path segment into an existing particle quad instance. Reusing that pipeline
 /// preserves TEX sampling, mip selection, blend, and refraction behavior.
@@ -125,7 +103,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
     nonisolated private struct Track {
         var committed: [TimedSample]
         var current: TimedSample
-        var appearance: SceneParticleRopeTrailParticle
+        var appearance: SceneParticleStepParticle
         /// Dead-particle retirement. Retired tracks stop appending samples
         /// and drain inside the authored retention window instead of
         /// disappearing at the frame the particle died.
@@ -155,7 +133,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
 
     mutating func advance(
         by frameDelta: TimeInterval,
-        particles: [SceneParticleRopeTrailParticle],
+        particles: [SceneParticleStepParticle],
         layerAlpha: Float
     ) -> [SceneParticleGPUInstance] {
         let (validParticles, liveIDs) = update(by: frameDelta, particles: particles)
@@ -184,18 +162,24 @@ nonisolated struct SceneParticleRopeTrailHistory {
 
     mutating func ingest(
         by frameDelta: TimeInterval,
-        particles: [SceneParticleRopeTrailParticle]
+        particles: [SceneParticleStepParticle]
     ) {
         _ = update(by: frameDelta, particles: particles)
     }
 
     private mutating func update(
         by frameDelta: TimeInterval,
-        particles: [SceneParticleRopeTrailParticle]
-    ) -> ([SceneParticleRopeTrailParticle], Set<UInt64>) {
+        particles: [SceneParticleStepParticle]
+    ) -> ([SceneParticleStepParticle], Set<UInt64>) {
         let delta = frameDelta.isFinite ? max(frameDelta, 0) : 0
         elapsed += delta
-        let validParticles = particles.filter(Self.valid)
+        var validParticles = particles
+        if let firstInvalid = particles.firstIndex(where: { !Self.valid($0) }) {
+            validParticles = Array(particles[..<firstInvalid])
+            for particle in particles[(firstInvalid + 1)...] where Self.valid(particle) {
+                validParticles.append(particle)
+            }
+        }
         let liveIDs = Set(validParticles.lazy.map(\.id))
         // Revival is an explicit transition recorded in the same value as
         // retirement, so a rolled-back frame restores both flags together: a
@@ -224,10 +208,13 @@ nonisolated struct SceneParticleRopeTrailHistory {
         // the window the track is fully drained and removed. Same-frame deaths
         // enter the queue in ascending id order so ghost drain order never
         // depends on dictionary iteration order.
-        for id in tracks.keys.filter({ !liveIDs.contains($0) }).sorted() {
-            guard var track = tracks[id], !track.isRetired else { continue }
-            track.isRetired = true
-            tracks[id] = track
+        var newlyRetired: [UInt64] = []
+        for (id, track) in tracks where !track.isRetired && !liveIDs.contains(id) {
+            newlyRetired.append(id)
+        }
+        newlyRetired.sort()
+        for id in newlyRetired {
+            tracks[id]?.isRetired = true
             retiredIDs.append(id)
         }
         while let front = retiredIDs.first,
@@ -460,7 +447,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
         Float(min(max(1 - (elapsed - sampleTime) / length, 0), 1))
     }
 
-    private static func valid(_ particle: SceneParticleRopeTrailParticle) -> Bool {
+    private static func valid(_ particle: SceneParticleStepParticle) -> Bool {
         particle.position.x.isFinite
             && particle.position.y.isFinite
             && particle.position.z.isFinite

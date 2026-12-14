@@ -378,24 +378,6 @@ nonisolated extension SceneParticleRuntime {
     }
 }
 
-nonisolated extension SceneParticleRopeTrailParticle {
-    nonisolated init(state: SceneParticleState) {
-        id = state.id
-        position = SIMD3(
-            Float(state.position.x),
-            Float(state.position.y),
-            Float(state.position.z)
-        )
-        size = Float(state.size)
-        color = SIMD3(
-            Float(state.color.x),
-            Float(state.color.y),
-            Float(state.color.z)
-        )
-        alpha = Float(state.alpha)
-    }
-}
-
 nonisolated extension SceneParticleRopeTrailHistory {
     mutating func advance(
         snapshots: [SceneParticleStepSnapshot],
@@ -405,23 +387,13 @@ nonisolated extension SceneParticleRopeTrailHistory {
         for snapshot in snapshots {
             ingest(
                 by: snapshot.duration,
-                particles: snapshot.particles.map(SceneParticleRopeTrailParticle.init)
+                particles: snapshot.particles
             )
         }
         return advance(
             by: 0,
-            particles: currentParticles.map(SceneParticleRopeTrailParticle.init(state:)),
+            particles: currentParticles.map(SceneParticleStepParticle.init),
             layerAlpha: layerAlpha
         )
-    }
-}
-
-nonisolated extension SceneParticleRopeTrailParticle {
-    nonisolated init(_ value: SceneParticleStepParticle) {
-        id = value.id
-        position = value.position
-        size = value.size
-        color = value.color
-        alpha = value.alpha
     }
 }
