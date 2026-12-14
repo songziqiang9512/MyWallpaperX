@@ -333,6 +333,24 @@ CHECKS = r'''
         host.feed(1000,true,inside:20);host.feed(1001,false,inside:20)
         let deferred = host.prepare(overflow,failed:true)
         out["snapshotFailureKeepsQueue"] = deferred.samples.isEmpty && host.prepare(overflow).samples.count == 2
+        let merged = SceneDesktopWallpaperSession()
+        merged.feed(2,false,inside:10,position:0.25)
+        merged.feed(1,false,inside:20,position:0.125)
+        merged.feed(2,false,inside:20,position:0.5)
+        merged.feed(3,false,inside:10,position:0.75,source:.poll)
+        _ = merged.prepare(noOwners,failed:true)
+        let replayed = merged.prepare(noOwners).samples
+        out["mergedIDs"] = replayed.compactMap { $0.surfaceID }
+        out["mergedX"] = replayed.compactMap { $0.pointerPosition?.x }
+        for i in 0...SceneSurfacePointerEventBuffer.maximumEventCount {
+            let id: UInt32 = i.isMultiple(of:2) ? 10 : 20
+            merged.surfaces[id]!.metalView.events.append(.init(normalizedPosition:.zero,
+                isInside:true,primaryButtonIsDown:true,timestamp:Double(i)))
+        }
+        _ = merged.prepare(noOwners,failed:true)
+        let oversized = merged.prepare(noOwners)
+        out["mergedOverflow"] = oversized.overflowed
+        out["rebasedX"] = oversized.samples.compactMap { $0.pointerPosition?.x }
         let singleHost = SceneDesktopWallpaperSession()
         singleHost.surfaces.removeValue(forKey:20)
         let (single,_) = try make([(.origin,script)])
@@ -555,6 +573,12 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
         self.assertTrue(self.result['overflowRejected'])
         self.assertTrue(self.result['overflowQuiet'])
         self.assertTrue(self.result['snapshotFailureKeepsQueue'])
+
+    def test_time_groups_keep_last_projection_and_restore_all_displays_on_retry(self):
+        self.assertEqual(self.result['mergedIDs'], [20,20,10])
+        self.assertEqual(self.result['mergedX'], [0.125,0.5,0.75])
+        self.assertTrue(self.result['mergedOverflow'])
+        self.assertEqual(self.result['rebasedX'], [0.75])
 
     def test_same_local_position_on_new_surface_produces_leave_and_enter(self):
         self.assertEqual(self.result['surfaceHoverEdges'],[2,1,20])

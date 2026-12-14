@@ -22,8 +22,16 @@ extension SceneDesktopWallpaperSession {
         let edge = program.edgeStateSnapshot()
         let monitorsPrimaryButton = localPointerEventMonitor != nil || globalPointerEventMonitor != nil
         let displayIDs = surfaces.keys.sorted()
-        var groups: [Double: [CGDirectDisplayID: SceneSurfacePointerEvent]] = [:]
-        var current: [CGDirectDisplayID: SceneSurfacePointerEvent] = [:]
+        typealias Projection = (id: CGDirectDisplayID, pointer: SceneSurfacePointerEvent)
+        // Draining in display order keeps each timestamp's projections ordered.
+        // Repeated events on one display overwrite its last slot, not its peers.
+        func store(_ event: SceneSurfacePointerEvent, for id: CGDirectDisplayID, in row: inout [Projection]) {
+            if row.last?.id == id { row.removeLast() }
+            row.append((id, event))
+        }
+        var groups: [Double: [Projection]] = [:]
+        var current: [Projection] = []
+        current.reserveCapacity(displayIDs.count)
         var drainedEvents: [CGDirectDisplayID: SceneSurfacePointerEventBatch] = [:]
         var overflowed = false
         for displayID in displayIDs {
@@ -33,23 +41,21 @@ extension SceneDesktopWallpaperSession {
                 drainedEvents[displayID] = drained
             }
             overflowed = overflowed || drained.overflowed
-            for event in drained.events {
-                groups[event.timestamp, default: [:]][displayID] = event
+            if !overflowed && !drained.events.isEmpty {
+                for event in drained.events {
+                    store(event, for: displayID, in: &groups[event.timestamp, default: []])
+                }
+                overflowed = groups.count > SceneSurfacePointerEventBuffer.maximumEventCount
             }
             let pointer = view.pointerState
-            current[displayID] = .init(
+            current.append((displayID, .init(
                 normalizedPosition: pointer.sceneScriptCurrent,
                 isInside: pointer.isInside,
                 primaryButtonIsDown: pointer.sceneScriptPrimaryButtonIsDown
-            )
+            )))
         }
-        overflowed = overflowed || groups.count > SceneSurfacePointerEventBuffer.maximumEventCount
-        // A native event is projected once per surface at ingress with the same
-        // timestamp. Replay one ordered physical stream, including its final
-        // state. Any lost surface queue rejects the whole physical batch.
-        let ordered = (overflowed ? [] : groups.keys.sorted().compactMap { groups[$0] }) + [current]
         var capturedSurfaceID = edge.capturedSurfaceID
-        var frameSurfaceID = capturedSurfaceID.flatMap { current[$0] == nil ? nil : $0 }
+        var frameSurfaceID = capturedSurfaceID.flatMap { id in current.first { $0.id == id }?.id }
         var captureCandidates = Set(edge.capturedHits.keys)
         var previousSurfaceID = edge.previousSurfaceID
         var wasDown = edge.previousPrimaryButtonIsDown
@@ -72,23 +78,25 @@ extension SceneDesktopWallpaperSession {
             return worldFramesBySurface[displayID] ?? [:]
         }
         var previousInput: SceneSurfacePointerEvent?
-        for group in ordered {
-            let displayID = capturedSurfaceID.flatMap { group[$0] != nil ? $0 : nil }
-                ?? displayIDs.first { group[$0]?.isInside == true }
-                ?? previousSurfaceID.flatMap { group[$0] != nil ? $0 : nil }
-                ?? displayIDs.first { group[$0] != nil }
-            guard let displayID, var pointer = group[displayID],
-                  let view = surfaces[displayID]?.metalView else { continue }
+        func route(_ group: [Projection]) {
+            let selected = capturedSurfaceID.flatMap { id in group.first { $0.id == id } }
+                ?? group.first { $0.pointer.isInside }
+                ?? previousSurfaceID.flatMap { id in group.first { $0.id == id } }
+                ?? group.first
+            guard let selected, let view = surfaces[selected.id]?.metalView else { return }
+            let displayID = selected.id
+            var pointer = selected.pointer
             if monitorsPrimaryButton && !pointer.hasPrimaryButtonEdge && !overflowed {
                 pointer.primaryButtonIsDown = wasDown
             }
             var input = pointer
             input.timestamp = 0
             input.hasPrimaryButtonEdge = false
-            if previousInput == input && previousSurfaceID == displayID { continue }
+            if previousInput == input && previousSurfaceID == displayID { return }
             previousInput = input
             let leavingSurface = previousSurfaceID.flatMap { previousID -> SceneScriptSurfaceInput? in
-                guard previousID != displayID, var previousPointer = group[previousID],
+                guard previousID != displayID,
+                      var previousPointer = group.first(where: { $0.id == previousID })?.pointer,
                       let previousView = surfaces[previousID]?.metalView else { return nil }
                 previousPointer.primaryButtonIsDown = pointer.primaryButtonIsDown
                 return previousView.sceneScriptSurfaceInput(
@@ -126,12 +134,21 @@ extension SceneDesktopWallpaperSession {
             wasDown = pointer.primaryButtonIsDown
             previousSurfaceID = displayID
         }
+        // Replay one ordered physical stream, including its final poll.
+        // A rejected batch only rebases to the poll.
+        if !overflowed {
+            for timestamp in groups.keys.sorted() {
+                if let group = groups[timestamp] { route(group) }
+            }
+        }
+        route(current)
         if frameSurfaceID == nil {
             frameSurfaceID = displayIDs.count == 1
-                ? displayIDs.first : displayIDs.first { current[$0]?.isInside == true }
+                ? displayIDs.first : current.first { $0.pointer.isInside }?.id
         }
         let surface: SceneScriptSurfaceInput?
-        if let displayID = frameSurfaceID, let pointer = current[displayID],
+        if let displayID = frameSurfaceID,
+           let pointer = current.first(where: { $0.id == displayID })?.pointer,
            let view = surfaces[displayID]?.metalView {
             if previousSurfaceID == displayID, previousInput == pointer {
                 surface = samples.last?.surface
