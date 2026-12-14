@@ -92,7 +92,7 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
 
         return ScenePropertyBindingEvaluation(
             userValues: userValues,
-            diagnostics: diagnostics.sorted(by: ScenePropertyBindingDiagnostic.areInIncreasingOrder)
+            diagnostics: ScenePropertyBindingDiagnostic.sorted(diagnostics)
         )
     }
 
@@ -417,6 +417,20 @@ nonisolated struct ScenePropertyBindingEvaluation: Equatable {
 }
 
 nonisolated struct ScenePropertyBindingCompiler {
+    // The complete key, including separators, determines stable ordering.
+    // Construct it once per row and move indices, not whole binding records.
+    nonisolated static func ordered<Row>(_ rows: [Row], by key: (Row) -> String) -> [Row] {
+        guard rows.count > 1 else { return rows }
+        if rows.count == 2 {
+            return key(rows[1]) < key(rows[0]) ? [rows[1], rows[0]] : rows
+        }
+        let keys = rows.map(key)
+        var order = Array(rows.indices)
+        order.sort { keys[$0] < keys[$1] }
+        if order.elementsEqual(rows.indices) { return rows }
+        return order.map { rows[$0] }
+    }
+
     nonisolated func compile(
         report: SceneUserPropertyBindingReport,
         catalog: SceneUserPropertyCatalog,
@@ -425,7 +439,7 @@ nonisolated struct ScenePropertyBindingCompiler {
         var diagnostics = report.diagnostics.compactMap(Self.inputDiagnostic)
         var rebuildRequiredKeys = Set(report.diagnostics.compactMap(\.propertyKey))
         let propertiesByKey = Dictionary(grouping: catalog.definitions, by: \.key)
-        let sortedBindings = report.bindings.sorted(by: Self.bindingOrder)
+        let sortedBindings = Self.ordered(report.bindings, by: Self.bindingKey)
         let bindingsByPropertyKey = Dictionary(
             grouping: sortedBindings.filter {
                 $0.reference.isConditional && $0.target.acceptsConditionalBoolean
@@ -685,9 +699,9 @@ nonisolated struct ScenePropertyBindingCompiler {
             ))
         }
 
-        definitions.sort { Self.definitionKey($0) < Self.definitionKey($1) }
-        instructions.sort { Self.instructionKey($0) < Self.instructionKey($1) }
-        diagnostics.sort(by: ScenePropertyBindingDiagnostic.areInIncreasingOrder)
+        definitions = Self.ordered(definitions, by: Self.definitionKey)
+        instructions = Self.ordered(instructions, by: Self.instructionKey)
+        diagnostics = ScenePropertyBindingDiagnostic.sorted(diagnostics)
         return .init(
             program: .init(
                 definitions: definitions,
@@ -813,13 +827,6 @@ nonisolated struct ScenePropertyBindingCompiler {
         return optionValues
     }
 
-    private nonisolated static func bindingOrder(
-        _ lhs: SceneUserPropertyBinding,
-        _ rhs: SceneUserPropertyBinding
-    ) -> Bool {
-        bindingKey(lhs) < bindingKey(rhs)
-    }
-
     private nonisolated static func bindingKey(_ binding: SceneUserPropertyBinding) -> String {
         let target = map(binding.target)?.target
         return [
@@ -835,7 +842,7 @@ nonisolated struct ScenePropertyBindingCompiler {
         ScenePropertyBindingDiagnostic.targetKey(definition.target)
     }
 
-    private nonisolated static func instructionKey(
+    nonisolated static func instructionKey(
         _ instruction: ScenePropertyBindingInstruction
     ) -> String {
         [

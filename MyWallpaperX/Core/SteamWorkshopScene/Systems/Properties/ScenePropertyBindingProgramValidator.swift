@@ -71,7 +71,7 @@ nonisolated struct ScenePropertyBindingProgramValidator {
         let validDefinitions = definitionsByTarget.compactMapValues { definitions in
             definitions.count == 1 ? definitions.first : nil
         }
-        diagnostics.sort(by: ScenePropertyBindingDiagnostic.areInIncreasingOrder)
+        diagnostics = ScenePropertyBindingDiagnostic.sorted(diagnostics)
         return .init(
             definitionsByTarget: validDefinitions,
             instructions: Self.sorted(validInstructions),
@@ -82,17 +82,7 @@ nonisolated struct ScenePropertyBindingProgramValidator {
     private nonisolated static func sorted(
         _ instructions: [ScenePropertyBindingInstruction]
     ) -> [ScenePropertyBindingInstruction] {
-        instructions.sorted {
-            let lhs = [targetKey($0.target), $0.path.description, $0.propertyKey]
-                .joined(separator: "\u{1f}")
-            let rhs = [targetKey($1.target), $1.path.description, $1.propertyKey]
-                .joined(separator: "\u{1f}")
-            return lhs < rhs
-        }
-    }
-
-    private nonisolated static func targetKey(_ target: SceneDynamicTarget) -> String {
-        ScenePropertyBindingDiagnostic.targetKey(target)
+        ScenePropertyBindingCompiler.ordered(instructions, by: ScenePropertyBindingCompiler.instructionKey)
     }
 }
 
@@ -167,11 +157,8 @@ nonisolated struct ScenePropertyBindingDiagnostic: Codable, Equatable {
         )
     }
 
-    nonisolated static func areInIncreasingOrder(
-        _ lhs: ScenePropertyBindingDiagnostic,
-        _ rhs: ScenePropertyBindingDiagnostic
-    ) -> Bool {
-        lhs.sortKey < rhs.sortKey
+    nonisolated static func sorted(_ diagnostics: [Self]) -> [Self] {
+        ScenePropertyBindingCompiler.ordered(diagnostics, by: \.sortKey)
     }
 
     nonisolated static func targetKey(_ target: SceneDynamicTarget?) -> String {
