@@ -23,9 +23,10 @@ nonisolated struct SceneUserPropertyDocumentResolver {
         var resolvedCount = 0
         var startupValuePaths: Set<SceneUserPropertyPath> = []
         var diagnostics = report.diagnostics
+        var path: [SceneUserPropertyPathComponent] = []
         let resolved = resolveValue(
             root,
-            path: [],
+            path: &path,
             root: root,
             effectiveValues: effectiveValues,
             preservedVisibilityPaths: preservedVisibilityPaths,
@@ -45,7 +46,7 @@ nonisolated struct SceneUserPropertyDocumentResolver {
 
     private nonisolated func resolveValue(
         _ value: Any,
-        path: [SceneUserPropertyPathComponent],
+        path: inout [SceneUserPropertyPathComponent],
         root: [String: Any],
         effectiveValues: [String: SceneUserPropertyValue],
         preservedVisibilityPaths: Set<SceneUserPropertyPath>,
@@ -61,9 +62,10 @@ nonisolated struct SceneUserPropertyDocumentResolver {
                     result[key] = child
                     continue
                 }
+                path.append(.key(key))
                 result[key] = resolveValue(
                     child,
-                    path: path + [.key(key)],
+                    path: &path,
                     root: root,
                     effectiveValues: effectiveValues,
                     preservedVisibilityPaths: preservedVisibilityPaths,
@@ -72,6 +74,7 @@ nonisolated struct SceneUserPropertyDocumentResolver {
                     startupValuePaths: &startupValuePaths,
                     diagnostics: &diagnostics
                 )
+                path.removeLast()
             }
             guard case let .success(reference?) = parser.reference(in: dictionary) else {
                 return result
@@ -103,9 +106,11 @@ nonisolated struct SceneUserPropertyDocumentResolver {
         }
         if let array = value as? [Any] {
             return array.enumerated().map { index, child in
-                resolveValue(
+                path.append(.index(index))
+                defer { path.removeLast() }
+                return resolveValue(
                     child,
-                    path: path + [.index(index)],
+                    path: &path,
                     root: root,
                     effectiveValues: effectiveValues,
                     preservedVisibilityPaths: preservedVisibilityPaths,

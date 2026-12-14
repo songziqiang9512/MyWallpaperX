@@ -1,5 +1,16 @@
 import Foundation
 
+// All current filter labels fit in 16 bytes. Limit the shortcut to short
+// printable ASCII: folding only A...Z preserves byte count in that domain.
+nonisolated func steamWorkshopTagMatches(_ lhs: String, _ rhs: String) -> Bool {
+    if lhs.utf8.count <= 16, rhs.utf8.count <= 16,
+       lhs.utf8.allSatisfy({ (0x20...0x7E).contains($0) }),
+       rhs.utf8.allSatisfy({ (0x20...0x7E).contains($0) }) {
+        return lhs.utf8.count == rhs.utf8.count && lhs.lowercased() == rhs.lowercased()
+    }
+    return lhs.caseInsensitiveCompare(rhs) == .orderedSame
+}
+
 nonisolated struct SteamWorkshopBrowserContentMode: OptionSet, CaseIterable, Identifiable, Hashable {
     let rawValue: Int
     nonisolated init(rawValue: Int) { self.rawValue = rawValue }
@@ -50,7 +61,7 @@ nonisolated struct SteamWorkshopBrowserContentMode: OptionSet, CaseIterable, Ide
 
     nonisolated func allows(tags: [String]) -> Bool {
         isAll || queryTags.contains { selected in
-            tags.contains { $0.caseInsensitiveCompare(selected) == .orderedSame }
+            tags.contains { steamWorkshopTagMatches($0, selected) }
         }
     }
 
@@ -339,7 +350,7 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
         return { [themeTags, ageRating, resolutionTags] tags in
             func matches(_ selections: [String]?) -> Bool {
                 guard let selections else { return true }
-                return tags.contains { tag in selections.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
+                return tags.contains { tag in selections.contains { steamWorkshopTagMatches($0, tag) } }
             }
             return matches(themeTags) && ageRating.allows(tags: tags) && matches(resolutionTags)
         }

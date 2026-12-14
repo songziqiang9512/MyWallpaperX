@@ -35,7 +35,7 @@ extension SteamWorkshopAgeRatingFilter {
         guard self != .all else { return true }
         guard !isEmpty else { return false }
         guard let rating = Self.selectableRatings.first(where: { candidate in
-            tags.contains { $0.caseInsensitiveCompare(candidate.tagValue) == .orderedSame }
+            tags.contains { steamWorkshopTagMatches($0, candidate.tagValue) }
         }) else {
             return false
         }

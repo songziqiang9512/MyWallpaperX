@@ -626,8 +626,17 @@ nonisolated final class DemandDataGate: @unchecked Sendable {
         reserved.loadRawDataAsync(forKey: "visible-source", loader: { await visibleGate.wait(); return bytes }) { _ in reservedFinished += 1 }
         checks["pendingPrefetchPromotionUsesReservedSourceSlot"] = pump { lowGates[2].waiting }
         checks["newVisibleSourceUsesOtherReservedSlot"] = pump { visibleGate.waiting }
+        let withdrawn = ThumbnailCacheRequestCancellation()
+        var joinedRaw: Data?
+        reserved.loadRawDataAsync(forKey: "visible-source", loader: { joinEvents.record("duplicate-raw"); return nil },
+            cancellation: withdrawn) { _ in joinEvents.record("cancelled-raw") }
+        reserved.loadRawDataAsync(forKey: "visible-source", loader: { joinEvents.record("duplicate-raw"); return nil }) {
+            joinedRaw = $0
+        }
+        withdrawn.cancel()
         lowGates.forEach { $0.release() }; visibleGate.release()
         checks["allReservedSourceConsumersFinish"] = pump { reservedFinished == 5 }
+        checks["rawJoinSharesBytesAfterAnotherConsumerCancels"] = pump { joinedRaw == bytes } && joinEvents.values == ["promoted"]
         checks["visibleJoinAlonePromotesTheSurvivingPrefetch"] = joinEvents.values == ["promoted"]
         reserved.clearAll()
 

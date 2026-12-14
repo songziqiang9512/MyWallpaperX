@@ -446,10 +446,11 @@ extension SteamWorkshopService {
         let contentTypes = key?.contentTypeTags ?? []
         let search = key?.search ?? ""
         let accepts = key?.filters.personalTagFilter()
-        var positions = items.indices.filter { index in
+        let allVisible = membership.isEmpty && contentTypes.isEmpty && accepts == nil && search.isEmpty
+        var positions = allVisible ? Array(items.indices) : items.indices.filter { index in
             if isSubscriptionList && membership[items[index].publishedFileId] == .known(false) { return false }
             if !contentTypes.isEmpty, !contentTypes.contains(where: { mode in
-                items[index].tags.contains { $0.caseInsensitiveCompare(mode) == .orderedSame }
+                items[index].tags.contains { steamWorkshopTagMatches($0, mode) }
             }) { return false }
             if let accepts, !accepts(items[index].tags) { return false }
             return search.isEmpty || items[index].title.localizedStandardContains(search)

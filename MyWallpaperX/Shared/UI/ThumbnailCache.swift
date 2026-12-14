@@ -418,6 +418,18 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
             onPriorityPromotion: onPriorityPromotion, completion: deliver)
     }
 
+    // Images and raw bytes use distinct keys. A published image is only
+    // finishing its disk write and can no longer deliver to new consumers.
+    private func requestLocked(for key: RequestKey) -> (request: Request, startsProducer: Bool) {
+        if let current = requests[key] {
+            if current.publishedImage == nil { return (current, false) }
+            _ = retireImageLocked(current, key: key)
+        }
+        let created = Request()
+        requests[key] = created
+        return (created, true)
+    }
+
     private func registerImageRequest(
         key: String, target: ThumbnailRequest?, signature: Data? = nil, priority: ThumbnailCacheRequestPriority,
         cancellation: (any ThumbnailCacheLoadCancellation)?, sourceDataKey: String? = nil,
@@ -428,15 +440,10 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         let consumer = UUID()
         let requestKey = RequestKey.image(key, target, signature)
         lock.lock()
-        if let previous = requests[requestKey], previous.publishedImage != nil {
-            _ = retireImageLocked(previous, key: requestKey)
-        }
-        let startsProducer = requests[requestKey] == nil
-        let request = requests[requestKey] ?? Request()
+        let (request, startsProducer) = requestLocked(for: requestKey)
         if startsProducer {
             request.sourceDataKey = sourceDataKey
             request.onPriorityPromotion = onPriorityPromotion
-            requests[requestKey] = request
         }
         if let beforePublication, case .none = request.sourcePublication {
             request.sourcePublication = .required(beforePublication)
@@ -659,9 +666,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
             if cancellation?.cancelled != true { completion(data) }
         }
         lock.lock()
-        let startsProducer = requests[.raw(key)] == nil
-        let request = requests[.raw(key)] ?? Request()
-        if startsProducer { requests[.raw(key)] = request }
+        let (request, startsProducer) = requestLocked(for: .raw(key))
         request.rawCompletions[consumer] = deliver
         register(consumer: consumer, priority: priority, cancellation: cancellation, request: request)
         lock.unlock()

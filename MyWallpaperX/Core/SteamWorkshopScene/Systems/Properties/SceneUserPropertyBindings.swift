@@ -243,9 +243,10 @@ nonisolated struct SceneUserPropertyBindingParser {
     nonisolated func parse(root: [String: Any]) -> SceneUserPropertyBindingReport {
         var bindings: [SceneUserPropertyBinding] = []
         var diagnostics: [SceneUserPropertyBindingDiagnostic] = []
+        var path: [SceneUserPropertyPathComponent] = []
         visit(
             root,
-            path: [],
+            path: &path,
             root: root,
             bindings: &bindings,
             diagnostics: &diagnostics
@@ -493,7 +494,7 @@ nonisolated struct SceneUserPropertyBindingParser {
 
     private nonisolated func visit(
         _ value: Any,
-        path: [SceneUserPropertyPathComponent],
+        path: inout [SceneUserPropertyPathComponent],
         root: [String: Any],
         bindings: inout [SceneUserPropertyBinding],
         diagnostics: inout [SceneUserPropertyBindingDiagnostic]
@@ -513,23 +514,27 @@ nonisolated struct SceneUserPropertyBindingParser {
                 guard !(ownsProviderFallback && key == "value"),
                       !Self.skipsInactiveParticleBrightness(key, under: path, root: root),
                       let child = dictionary[key] else { continue }
+                path.append(.key(key))
                 visit(
                     child,
-                    path: path + [.key(key)],
+                    path: &path,
                     root: root,
                     bindings: &bindings,
                     diagnostics: &diagnostics
                 )
+                path.removeLast()
             }
         } else if let array = value as? [Any] {
             for (index, child) in array.enumerated() {
+                path.append(.index(index))
                 visit(
                     child,
-                    path: path + [.index(index)],
+                    path: &path,
                     root: root,
                     bindings: &bindings,
                     diagnostics: &diagnostics
                 )
+                path.removeLast()
             }
         }
     }
