@@ -463,22 +463,22 @@
             && validWeb[0].capabilities.contains([.play, .organize])
         var revisedWeb = web
         revisedWeb.publishedRevision = "different-publication"
+        let published = record(id: "42", video: sharedFile)
         let priorWeb = missingWeb + validWeb
-        let reusedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
+        let reusedWeb = await steam.libraryContentItems(from: [web, published], jobs: [], account: nil,
             reusing: priorWeb, previousRecords: [web, revisedWeb])
         let changedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
             reusing: priorWeb, previousRecords: [revisedWeb, web])
         let targetedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
             reusing: priorWeb, previousRecords: [web], refreshAvailabilityFor: [selectedWeb[0].providerReference])
         checks["web-reuse-takes-first-card-and-first-matching-resource-by-id"] =
-            reusedWeb.first?.publishedAvailability == .unavailable && changedWeb.first?.publishedAvailability == .available
+            reusedWeb.map(\.publishedAvailability) == [.unavailable, .available] && changedWeb.first?.publishedAvailability == .available
         checks["targeted-web-refresh-rechecks-the-selected-file-despite-reusable-facts"] =
             targetedWeb.first?.capabilities.contains(.play) == true
         let failed = record(id: "failed-local-intent", video: root.appendingPathComponent("not-published.mp4"), status: .failed("failed"))
         let failedItems = await steam.libraryContentItems(from: [failed], jobs: [], account: nil, reusing: [], previousRecords: [])
         checks["failed-initial-intent-retains-original-owner-discard-without-fake-media"] = failedItems[0].publishedAvailability == .remote
             && failedItems[0].capabilities.contains([.delete, .retryDownload]) && !failedItems[0].capabilities.contains(.play)
-        let published = record(id: "42", video: sharedFile)
         var earlier = job(state: .failed), tied = job(state: .failed)
         earlier.updatedAt = earlier.updatedAt.addingTimeInterval(-1)
         earlier.failureMessage = "older"
@@ -569,8 +569,7 @@
         let refreshes = pixabay.refreshRequests
         controller.refreshAvailability()
         checks["explicit-catalog-refresh-delegates-once-to-existing-online-source"] = pixabay.refreshRequests == refreshes + 1
-        var accountIntent = record(id: "account-intent", video: sharedFile, title: "A private failure", status: .failed("A error"))
-        accountIntent.intentAccountSteamID = "account-A"
+        let accountIntent = record(id: "account-intent", video: sharedFile, title: "A private failure", status: .failed("A error"), owner: "account-A")
         let ownIntent = await steam.libraryContentItems(from: [accountIntent], jobs: [], account: "account-A", reusing: [], previousRecords: [])
         checks["typed-task-provenance-retains-current-account-metadata"] = ownIntent.first?.title == "A private failure"
             && ownIntent.first?.acquisition.failureMessage == "A error"
@@ -592,7 +591,8 @@
         checks["logout-synchronously-revokes-derived-facts"] = controller.catalog.downloads.isEmpty
         let publishedSameID = record(id: "account-intent", video: sharedFile, title: "shared published")
         let sharedItems = await steam.libraryContentItems(from: [accountIntent, publishedSameID], jobs: [], account: "account-B", reusing: [], previousRecords: [])
-        checks["foreign-task-with-same-id-cannot-hide-real-shared-publication"] = sharedItems.count == 1
+        let initialShared = steam.initialLibraryContentItems(from: [publishedSameID, accountIntent], jobs: [], account: "account-B")
+        checks["foreign-task-with-same-id-cannot-hide-real-shared-publication"] = sharedItems.count == 1 && initialShared == sharedItems
             && sharedItems.first?.title == "shared published" && sharedItems.first?.capabilities.contains(.play) == true
         steam.downloads = [publishedSameID]
         _ = await wait { controller.catalog.downloads.first?.title == "shared published" }

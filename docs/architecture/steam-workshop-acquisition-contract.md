@@ -62,6 +62,8 @@ Steam 预取把可见项与近邻合成一次视口需求，按来源 ID 的 UTF
 
 目录按当前账号和作品引用选取传输状态，优先取队列中首个活动任务，否则取最近一次失败，同时间取先到者。未发布时显示获取状态，已有本地发布时显示更新状态。仅活动进度变化时复用同一资源的本地可用性，终态新增、变化或撤销时重新检查对应作品。跨来源任务面板另按[下载尝试](../development/main-window-playlists-redesign.md#53-下载页详情与账号)分组。
 
+[工坊目录投影](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BLibraryContent.swift)在首屏和后台复查前，都按这次传入的账号筛选临时任务。账号非空且 UTF-8 字节完全相同才显示对应任务；无账号标记的本地行共享。遇到首个不可见项才复制可见行，保持原序和重复项。强制复查、缺少上次卡片或记录时，不生成逐行的空复用结果，后台仍按可见行逐项检查取消和本地资源。可复用时，仍按同一引用取首张旧卡和首条旧记录核对资源。后台汇总同批重复引用时，最后一条的本地事实生效；首屏仍逐行投影。见[目录回归用例](../../script/tests/fixtures/WallpaperLibraryCatalogHarness.swift)。
+
 <a id="source-video-facts"></a>
 已就绪的 Video 详情从实际播放的 `record.videoURL` 读取首个视频轨道，显示方向修正后分辨率、编码和标称帧率。标称值描述文件轨道，VFR 的逐帧间隔和当前播放器呈现速率另有口径。工坊页面的作者分辨率继续显示在原字段。片源规格只在详情需求下读取，片源身份复用预览为同一本地候选取得的设备、文件节点、大小和修改时间。条目或文件变化就结束旧读取，读不到的片源字段不显示。持续共用[本地 Video 详情的 AVFoundation 入口](../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift)。
 

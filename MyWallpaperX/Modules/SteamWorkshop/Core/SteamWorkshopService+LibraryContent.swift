@@ -54,8 +54,8 @@ extension SteamWorkshopService {
             (Self.libraryContentReference(previousRecords[$0].id), $0)
         }, uniquingKeysWith: { first, _ in first })
         let transfers = libraryContentTransfers(from: jobs, account: account)
-        let reused = records.map { record -> WallpaperContentLocalFacts? in
-            guard !refreshAll, !previousRecords.isEmpty else { return nil }
+        let needsFreshFacts = refreshAll || previousRecords.isEmpty || previous.isEmpty
+        let reused = needsFreshFacts ? nil : records.map { record -> WallpaperContentLocalFacts? in
             let reference = Self.libraryContentReference(record.id)
             guard !references.contains(reference), let itemIndex = oldItems[reference],
                   let recordIndex = oldRecords[reference],
@@ -65,11 +65,12 @@ extension SteamWorkshopService {
                                             localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
         }
         let worker = Task.detached(priority: .utility) { [self] in
-            var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]
-            for (record, reuse) in zip(records, reused) {
+            var facts = Dictionary<WallpaperReference, WallpaperContentLocalFacts>(minimumCapacity: records.count)
+            for index in records.indices {
                 guard !Task.isCancelled else { return facts }
+                let record = records[index]
                 let reference = Self.libraryContentReference(record.id)
-                if let reuse { facts[reference] = reuse; continue }
+                if let reuse = reused?[index] { facts[reference] = reuse; continue }
                 var launchable = false
                 var localURL = record.folderURL
                 if record.status == .ready {
@@ -103,11 +104,17 @@ extension SteamWorkshopService {
 
     private func libraryContentRecords(_ records: [SteamWorkshopDownloadRecord], account: String?) -> [SteamWorkshopDownloadRecord] {
         // Account publishers precede the deferred intent refresh; local records remain shared.
-        records.filter { record in
+        func visible(_ record: SteamWorkshopDownloadRecord) -> Bool {
             guard let owner = record.intentAccountSteamID else { return true }
             guard let account, !account.isEmpty else { return false }
             return owner.utf8.elementsEqual(account.utf8)
         }
+        guard let firstHidden = records.firstIndex(where: { !visible($0) }) else { return records }
+        var result = Array(records[..<firstHidden])
+        for index in (firstHidden + 1)..<records.count where visible(records[index]) {
+            result.append(records[index])
+        }
+        return result
     }
 
     private func libraryContentTransfers(from jobs: [SteamDownloadJob], account: String?)
