@@ -11,12 +11,13 @@
     var captures = 0
     var shouldFail = false
     var capturedReferences: [WallpaperReference] = []
+    // ACTUAL_PLAYBACK_ENTRIES
     func capturePlaybackSnapshot(for reference: WallpaperReference,
-        resolvedProjection: (catalogRevision: UInt64, relationshipsRevision: Int64, resetEpoch: UUID, items: [WallpaperContentItem])?
+        resolvedProjection: (catalogRevision: UInt64, relationshipsRevision: Int64, resetEpoch: UUID, entries: [WallpaperPlaybackSequence.Entry])?
     ) throws -> WallpaperPlaybackSequence.Snapshot {
         captures += 1
         if shouldFail { throw CocoaError(.fileReadUnknown) }
-        capturedReferences = resolvedProjection?.items.map(\.reference) ?? []
+        capturedReferences = resolvedProjection?.entries.map(\.reference) ?? []
         return try .init(source: .page(.videos), revision: resolvedProjection?.catalogRevision ?? 0, entries: [])
     }
 }

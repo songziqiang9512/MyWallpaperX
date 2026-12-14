@@ -684,7 +684,7 @@ import Combine
             }
             let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships,
                                                              scope: .references(references))
-            let sourceItems = try references.prefix(pageItems.count).map { try resolver.resolve($0) }
+            let sourceEntries = try workspace.playbackEntries(for: references.prefix(pageItems.count), resolver: resolver)
             downloadedContent = try downloadOwners.mapValues { try resolver.resolve($0) }
             let projection = try WallpaperLibraryCardStateProjection(items: pageItems, relationships: relationships,
                 committedReference: committed?.reference, sequenceTicket: committed?.ticket, runtimeTicket: manager.playbackSwitch.committed?.ticket,
@@ -697,9 +697,9 @@ import Combine
             for member in relationships.members {
                 if let name = names[member.playlistID] { playlistNames[projection.canonical(member.reference), default: []].append(name) }
             }
-            sourceSnapshot = try state.page.isRemoteBrowse ? nil : sourceItems.first.map {
+            sourceSnapshot = try state.page.isRemoteBrowse ? nil : sourceEntries.first.map {
                 try workspace.capturePlaybackSnapshot(for: $0.reference,
-                    resolvedProjection: (catalog.revision, relationships.revision, relationships.resetEpoch, sourceItems))
+                    resolvedProjection: (catalog.revision, relationships.revision, relationships.resetEpoch, sourceEntries))
             }
         } catch {
             cardState = nil; sourceSnapshot = nil; downloadedContent = [:]; playlistNames = [:]

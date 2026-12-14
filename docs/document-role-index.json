@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a88e7ea9330c92f1a82afccbd5cd090589c05be222e838af380861ac7244fa5d",
+        "sourceSHA256": "ad02ab069d27616cdfb46d8dfb19f0846bfd01230a8ee349d5fb1e9eb9557e47",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对来源页切换和搜索、跨来源覆盖、隐藏与排除项及别名错误处理。",
-        "limitations": "仅核对来源页查询和导航，不替代 macOS 输入响应、列表显示或动画验收。"
+        "scope": "核对页面播放条目准备、版本和重置代次校验、失效回执重查与重复条目处理。",
+        "limitations": "仅核对切页和播放快照准备，不替代 macOS 网格显示、播放切换或首帧验收。"
       }
     },
     {

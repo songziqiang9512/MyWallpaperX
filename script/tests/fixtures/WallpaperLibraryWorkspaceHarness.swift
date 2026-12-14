@@ -198,17 +198,29 @@ struct WorkspacePause { let isUserPaused: Bool }
         workspace.catalog.publish(catalog)
         checks["app-publishes-source-values-before-explicit-play"] = await wait { workspace.presentation.queryResult.items.map(\.reference) == [video] }
         checks["background-catalog-and-page-navigation-do-not-start-wallpapers"] = WallpaperLibraryPlaybackRouting.dispatched.isEmpty && manager.libraryPlaybackSequence.committed == nil
+        let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: workspace.relationships)
+        let prepared = try workspace.playbackEntries(for: [video, video][...], resolver: resolver)
+        checks["render-entries-retain-positions-before-snapshot-validation"] = prepared.count == 2
+            && prepared.allSatisfy { $0 == .init(reference: video, runtime: .video, isPlayable: true, resourceRevision: "v1") }
         let currentReceipt = (catalogRevision: catalog.revision, relationshipsRevision: workspace.relationships.revision,
-            resetEpoch: workspace.relationships.resetEpoch, items: [values[0]])
+            resetEpoch: workspace.relationships.resetEpoch, entries: prepared)
         let reused = try workspace.capturePlaybackSnapshot(for: video, resolvedProjection: currentReceipt)
         checks["same-owner-render-receipt-keeps-snapshot-constructor-semantics"] = reused.entries.map(\.reference) == [video]
             && reused.entries.first?.isPlayable == true && reused.source == .page(.videos)
+        let invalidDuplicate = WallpaperPlaybackSequence.Entry(reference: video, runtime: nil, isPlayable: true)
+        do {
+            _ = try workspace.capturePlaybackSnapshot(for: video, resolvedProjection: (catalog.revision,
+                workspace.relationships.revision, workspace.relationships.resetEpoch, prepared + [invalidDuplicate]))
+            checks["later-duplicate-still-requires-a-valid-runtime"] = false
+        } catch WallpaperPlaybackSequence.Failure.invalidSnapshot {
+            checks["later-duplicate-still-requires-a-valid-runtime"] = true
+        }
         let wrongReference = WallpaperReference(provider: .videoLibrary, sourceID: "stale-render-only")
-        let staleReceiptItems = [content(wrongReference, "Wrong", .video)]
+        let staleEntries = [WallpaperPlaybackSequence.Entry(reference: wrongReference, runtime: .video, isPlayable: true)]
         let changedRevision = try workspace.capturePlaybackSnapshot(for: video,
-            resolvedProjection: (catalog.revision, workspace.relationships.revision + 1, workspace.relationships.resetEpoch, staleReceiptItems))
+            resolvedProjection: (catalog.revision, workspace.relationships.revision + 1, workspace.relationships.resetEpoch, staleEntries))
         let changedEpoch = try workspace.capturePlaybackSnapshot(for: video,
-            resolvedProjection: (catalog.revision, workspace.relationships.revision, UUID(), staleReceiptItems))
+            resolvedProjection: (catalog.revision, workspace.relationships.revision, UUID(), staleEntries))
         checks["stale-render-revision-or-reset-epoch-requeries-current-source"] = changedRevision.entries.map(\.reference) == [video]
             && changedEpoch.entries.map(\.reference) == [video]
         let id = try await workspace.collections!.createPlaylist(name: "Mixed", members: values.map(\.organizationItem))
@@ -400,8 +412,9 @@ struct WorkspacePause { let isUserPaused: Bool }
 
             // The catalog updates before the queued view refresh. Keep the displayed order,
             // but neither a stale receipt nor an old ticket can grant playback to a removed owner.
+            let references = bound.presentation.queryResult.items.map(\.reference)
             let receipt = (inputs.revision, bound.relationships.revision, bound.relationships.resetEpoch,
-                           bound.presentation.queryResult.items)
+                           try bound.playbackEntries(for: references[...], resolver: .init(catalog: inputs, relationships: bound.relationships)))
             inputs.revision += 1
             inputs.loadedProviders.insert(.steamWorkshop)
             inputs.downloads = [content(nfd, "Newly published", .scene)]

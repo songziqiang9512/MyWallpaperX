@@ -46,6 +46,9 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             if case .page(let page) = source, page.isRemoteBrowse || page == .playlists { throw Failure.invalidSource }
             if case .single(let reference) = source, reference.sourceID.isEmpty { throw Failure.invalidSource }
             var seen = Set<WallpaperReference>(), unique: [Entry] = []
+            // Page rows are normally unique. Reserve only the temporary set;
+            // the retained array still grows with actual first occurrences.
+            if case .page = source { seen.reserveCapacity(entries.count) }
             for entry in entries {
                 guard !entry.reference.sourceID.isEmpty, !entry.isPlayable || entry.runtime != nil else { throw Failure.invalidSnapshot }
                 if case .single(let reference) = source, reference != entry.reference { throw Failure.invalidSource }

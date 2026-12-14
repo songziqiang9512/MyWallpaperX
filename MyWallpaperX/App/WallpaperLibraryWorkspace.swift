@@ -278,7 +278,7 @@ import Foundation
     /// The displayed ordered/filter result is captured only by an explicit
     /// action. Merely navigating to a page never changes a running source.
     func capturePlaybackSnapshot(for reference: WallpaperReference,
-        resolvedProjection: (catalogRevision: UInt64, relationshipsRevision: Int64, resetEpoch: UUID, items: [WallpaperContentItem])? = nil
+        resolvedProjection: (catalogRevision: UInt64, relationshipsRevision: Int64, resetEpoch: UUID, entries: [WallpaperPlaybackSequence.Entry])? = nil
     ) throws -> WallpaperPlaybackSequence.Snapshot {
         let page = presentation.page
         if page.isRemoteBrowse {
@@ -288,17 +288,25 @@ import Foundation
         if let resolvedProjection, resolvedProjection.catalogRevision == catalog.catalog.revision,
            resolvedProjection.relationshipsRevision == relationships.revision,
            resolvedProjection.resetEpoch == relationships.resetEpoch {
-            return try makeSnapshot(source: .page(page), items: resolvedProjection.items, query: presentation.queryState)
+            return try WallpaperPlaybackSequence.Snapshot(source: .page(page), revision: projectionRevision,
+                entries: resolvedProjection.entries, sourceQuery: presentation.queryState)
         }
         // Resolve current facts in display order without copying a second page of cards.
         let references = presentation.queryResult.items.map(\.reference)
         let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog.catalog, relationships: relationships,
                                                          scope: .references(references))
-        let entries = try references.map { reference in
-            try resolver.withResolvedItem(reference) { Self.playbackEntry(for: $0, as: $0.reference) }
-        }
+        let entries = try playbackEntries(for: references[...], resolver: resolver)
         return try WallpaperPlaybackSequence.Snapshot(source: .page(page), revision: projectionRevision,
             entries: entries, sourceQuery: presentation.queryState)
+    }
+
+    // Both preparation and a stale receipt rebuild preserve every display position.
+    // Leave validation and first-reference deduplication to the snapshot constructor.
+    func playbackEntries(for references: ArraySlice<WallpaperReference>,
+                         resolver: WallpaperLibraryQuery.Resolver) throws -> [WallpaperPlaybackSequence.Entry] {
+        try references.map { reference in
+            try resolver.withResolvedItem(reference) { Self.playbackEntry(for: $0, as: $0.reference) }
+        }
     }
 
     func play(_ reference: WallpaperReference, from captured: WallpaperPlaybackSequence.Snapshot? = nil,

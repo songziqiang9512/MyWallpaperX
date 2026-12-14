@@ -122,6 +122,9 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace(capture_owner, capture_owner + '\n    var inspectorCaptureEntries = 0', 1)
         capture = declaration(fixture, '    func capturePlaybackSnapshot(for ref:')
         fixture = fixture.replace(capture, capture.replace('{', '{inspectorCaptureEntries += 1;return ', 1), 1)
+        self.assertEqual(fixture.count('// ACTUAL_PLAYBACK_ENTRIES'), 1)
+        fixture = fixture.replace('// ACTUAL_PLAYBACK_ENTRIES', '\n'.join(declaration(workspace_path.read_text(), signature)
+            for signature in ('    func playbackEntries(', '    private static func playbackEntry(')))
         fixture = fixture.replace('// ACTUAL_CARD_STATE_PREPARATION', declaration(composition, '    private func prepareCardState('))
         signature_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryRenderSignature.swift'
         signature = declaration(signature_path.read_text(), 'struct WallpaperLibraryRenderSignature:')
