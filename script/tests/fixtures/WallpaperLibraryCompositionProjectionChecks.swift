@@ -274,6 +274,40 @@
             owner.downloadedContent == [download: native, target: native] && owner.workspace.captures == 0
             && owner.cardState?.isFavorite(target) == true && owner.playlistNames == [target: ["Shared"]]
     }
+    do {
+        let suite = "mwx.source-projection." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
+        let updated = content(a, title: "Updated title")
+        var rows = WallpaperLibraryCatalog(videos: [content(a), content(b)], downloads: [content(download)], revision: 2)
+        checks["opening-a-source-preserves-order-and-count"] =
+            model.update(catalog: rows, relationships: relationships) && model.switchPage(.videos)
+            && model.queryResult.items == [content(a), content(b)] && model.queryResult.unfilteredCount == 2
+        let captured = model.queryResult.items
+        checks["source-search-keeps-the-unfiltered-count"] = model.setQueryState(.init(search: "Updated"))
+            && model.queryResult.items.isEmpty && model.queryResult.unfilteredCount == 2
+        rows.downloads.append(updated)
+        rows.revision += 1
+        checks["source-search-sees-a-later-native-owner-in-another-source"] =
+            model.update(catalog: rows, relationships: relationships) && model.queryResult.items == [updated]
+            && model.queryResult.unfilteredCount == 2 && captured == [content(a), content(b)]
+        rows.downloads.removeAll()
+        rows.videos.append(content(download))
+        rows.revision += 1
+        checks["unique-foreign-video-reference-does-not-enter-the-video-page"] =
+            model.update(catalog: rows, relationships: relationships) && model.setQueryState(.init())
+            && model.queryResult.items == captured && model.queryResult.unfilteredCount == 2
+        let x = WallpaperReference(provider: .videoLibrary, sourceID: "absent-x")
+        let y = WallpaperReference(provider: .videoLibrary, sourceID: "absent-y")
+        let broken = UserCollectionsSnapshot(revision: 8, resetEpoch: epoch, playlists: [], members: [],
+            favorites: [], recent: [], aliases: [.init(alias: x, canonical: y, proof: .publishedDownload),
+                .init(alias: y, canonical: x, proof: .publishedDownload)],
+            locators: [.init(reference: x, locator: .init(mediaKind: .video))])
+        checks["invalid-unrelated-locator-still-rejects-source-refresh-and-retains-the-page"] =
+            !model.update(catalog: rows, relationships: broken) && model.lastError != nil
+            && model.queryResult.items == captured && model.queryResult.unfilteredCount == 2
+    }
     let ticketState = state, ticketRelations = ticketRelationships()
     let ticketCatalog = WallpaperLibraryCatalog(videos: [content(a), content(b), content(outside)],
         downloads: [content(download)], revision: 2)

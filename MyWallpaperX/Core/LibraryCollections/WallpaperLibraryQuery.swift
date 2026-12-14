@@ -107,6 +107,8 @@ nonisolated enum WallpaperLibraryQuery {
             // A history candidate set includes all alias destinations. Build
             // that extra set only when it is small relative to the catalog.
             scope = .candidates(relationships.recent.map(\.reference))
+        } else if page == .videos || page == .images || page == .downloads {
+            scope = .sourceRows
         } else { scope = .all }
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,6 +211,10 @@ nonisolated enum WallpaperLibraryQuery {
             unfilteredCount += 1
             if !filtersItems || matchesQuery(item) { visible.append(item) }
         }
+        func admitSource(_ rows: [WallpaperContentItem]) {
+            unfilteredCount = rows.count
+            visible = filtersItems ? rows.filter(matchesQuery) : rows
+        }
         func unique(_ indices: Range<Int>, resolving: (Int) throws -> WallpaperContentItem?,
                     including: (WallpaperReference) -> Bool = { _ in true }) rethrows {
             var seen = Set<WallpaperReference>()
@@ -236,15 +242,28 @@ nonisolated enum WallpaperLibraryQuery {
         }
         switch page {
         case .videos:
+            if resolver.preservesSourceRows, excluded.isEmpty,
+               catalog.videos.indices.allSatisfy({ catalog.videos[$0].reference.provider == .videoLibrary }) {
+                admitSource(catalog.videos)
+                break
+            }
             try unique(catalog.videos.indices, resolving: { try resolve(catalog.videos[$0].reference) }) {
                 $0.provider == .videoLibrary && !excluded.contains($0)
             }
         case .images:
+            if resolver.preservesSourceRows, excluded.isEmpty {
+                admitSource(catalog.images)
+                break
+            }
             try unique(catalog.images.indices, resolving: { try resolve(catalog.images[$0].reference) }) {
                 !excluded.contains($0)
             }
         case .downloads:
             let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
+            if resolver.preservesSourceRows, hidden.isEmpty, catalog.excludedDownloadReferences.isEmpty {
+                admitSource(catalog.downloads)
+                break
+            }
             try unique(catalog.downloads.indices, resolving: { index in
                 guard !catalog.excludedDownloadReferences.contains(catalog.downloads[index].providerReference) else { return nil }
                 return try resolve(catalog.downloads[index].reference)
@@ -450,13 +469,14 @@ nonisolated enum WallpaperLibraryQuery {
         // newer catalog. Only an alias needs its own rewritten card.
         private var items: [WallpaperReference: ArraySlice<WallpaperContentItem>] = [:]
         private var locators: [WallpaperReference: WallpaperLocator] = [:]
+        private(set) var preservesSourceRows = false
 
         init(aliases: [WallpaperReferenceAlias]) throws {
             self.aliases = try WallpaperLibraryQuery.aliasMap(aliases)
         }
 
         enum Scope {
-            case all
+            case all, sourceRows
             case references([WallpaperReference])
             case candidates([WallpaperReference])
         }
@@ -465,7 +485,7 @@ nonisolated enum WallpaperLibraryQuery {
             try self.init(aliases: relationships.aliases)
             let targets: Set<WallpaperReference>?
             switch scope {
-            case .all: targets = nil
+            case .all, .sourceRows: targets = nil
             case .references(let requests): targets = try Set(requests.map(canonical))
             case .candidates(let references):
                 // Covers and recent items can only resolve to an original ID or
@@ -498,8 +518,13 @@ nonisolated enum WallpaperLibraryQuery {
                     items[key] = normalized
                 }
             }
+            // One distinct key per original row rules out duplicates and
+            // cross-source ownership overrides, including later native rows.
+            preservesSourceRows = aliases.isEmpty && items.count == rowCount
             // A stored locator can only supply a missing owner. With aliases,
             // even an unrelated locator may still expose a cycle.
+            // Source pages only resolve references already present in the catalog.
+            if aliases.isEmpty, case .sourceRows = scope { return }
             if aliases.isEmpty, let targets, items.count == targets.count { return }
             for item in relationships.locators {
                 let key = try canonical(item.reference)
