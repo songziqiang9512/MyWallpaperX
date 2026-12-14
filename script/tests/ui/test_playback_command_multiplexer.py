@@ -65,13 +65,20 @@ final class Handler: PlaybackEngineControlling {
         let freshMute = PlaybackMuteState(defaults: suite)
         precondition(!freshMute.isMuted, "absent current mute intent defaults to unmuted")
         let defaults = UserDefaults.standard
+        let retiredSourceKey = "sceneMediaPlayerSource"
         defaults.removeObject(forKey: SceneMediaSourcePreference.key)
-        defaults.set("music", forKey: "sceneMediaPlayerSource")
-        precondition(!SceneMediaSourcePreference.isEnabled, "retired source selection cannot enable current media info")
+        defaults.removeObject(forKey: retiredSourceKey)
+        precondition(SceneMediaSourcePreference.isEnabled, "media info defaults on without either key")
+        defaults.set("music", forKey: retiredSourceKey)
+        precondition(SceneMediaSourcePreference.isEnabled, "current media info defaults on; the retired source key has no effect")
+        precondition(defaults.object(forKey: SceneMediaSourcePreference.key) == nil,
+            "reading a retired source must not persist a new preference")
         defaults.set(true, forKey: SceneMediaSourcePreference.key)
         precondition(SceneMediaSourcePreference.isEnabled)
         defaults.set(false, forKey: SceneMediaSourcePreference.key)
         precondition(!SceneMediaSourcePreference.isEnabled)
+        defaults.removeObject(forKey: retiredSourceKey)
+        precondition(!SceneMediaSourcePreference.isEnabled, "clearing the retired source cannot undo an explicit opt-out")
         // E2c: alias registration — the same handler under .web executes
         // exactly once per broadcast (identity dedup).
         mux.register(video, as: .web)
