@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c86908095770f6881995a967450f614a0a02d1a4b94342696e9ed6f1c6738e60",
+        "sourceSHA256": "523d7317a69f84e0c58d4bb50a38ef4e73ed696c8b2105104251454eda1c9d19",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊目录首屏与后台投影的账号筛选、资源复用顺序及相关回归入口。",
-        "limitations": "限本次工坊目录投影与链接。隔离本地样本不代表真实账号、界面通知或端到端播放验收。"
+        "scope": "核对个人工坊列表的分面标签、无条件排序、订阅状态与对应离线测试入口。",
+        "limitations": "仅核对个人列表投影合同和相关链接，不代表真实账号、macOS 本地化或界面验收。"
       }
     },
     {

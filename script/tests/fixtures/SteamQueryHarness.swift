@@ -266,6 +266,20 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(unknown.personalTagFilter()?(["Other"]) == false)
         precondition(accepts(["Mature", "Anime", "EVERYONE", "1920 x 1080"]), "rating precedence is not tag order")
 
+        let folded = SteamWorkshopBrowseFacetFilters(themes: [.scifi], ageRating: .everyone,
+            resolutions: [.fhd]).personalTagFilter()!
+        precondition(folded(["sci-FI", "everyone", "1920 X 1080"]))
+        precondition(!folded(["Sci-Fi ", "Everyone", "1920 x 1080"]))
+        precondition(!folded(["Sci-Fi", "Everyone", "1920x1080"]))
+        let mode = SteamWorkshopBrowserContentMode.scene
+        for tag in ["ſcene", "ſCENE", "Sce\u{301}ne", "Scene\n", "Scene\u{0}", "Scene 🌙", "", "scene"] {
+            precondition(mode.allows(tags: [tag]) == (tag.caseInsensitiveCompare("Scene") == .orderedSame))
+        }
+        for tag in ["Sci-ﬁ", "Ｓci-Fi", "Sci-Fi\u{200B}", "SCI-FI", "Sci-Fi and more tags"] {
+            precondition(folded([tag, "Everyone", "1920 x 1080"]) ==
+                ("Sci-Fi".caseInsensitiveCompare(tag) == .orderedSame))
+        }
+
         var categories: SteamWorkshopBrowserContentMode = .all
         categories.toggle(.video)
         categories.toggle(.scene)
@@ -300,6 +314,9 @@ final class QueryTransport: SteamServiceTransporting {
             "same count does not imply the same order")
         personal.personalSort = .subscriptionDate
         precondition(personal.steamKitPersonalPostProcess(reversedPair) == reversedPair, "ties retain source order")
+        browse.resetFor(key: browse.makePersonalKey(source: .myFavorites, accountSteamID: "a",
+            contentMode: .all, filters: .none, search: "31", window: .allTime, personalSort: .subscriptionDate))
+        precondition(personal.steamKitPersonalPostProcess(reversedPair) == [mixed.items[0]], "search alone restricts rows")
         categories.toggle(.scene)
         precondition(categories == .video)
         categories.toggle(.video)
