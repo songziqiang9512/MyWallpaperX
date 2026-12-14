@@ -474,7 +474,7 @@ extension SteamWorkshopService {
 /// 查询条目 → 网格模型：新 route 条目自带网格所需字段；缺失的详情
 /// 字段（作者/描述等）在打开详情面板时由既有按 ID 补全路径填充。
 extension SteamWorkshopBrowserItem {
-    static func make(from item: SteamWorkshopQueryItem) -> SteamWorkshopBrowserItem {
+    @MainActor static func make(from item: SteamWorkshopQueryItem) -> SteamWorkshopBrowserItem {
         let updatedDate = item.timeUpdated.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         // 复用产品唯一的大小文本，不随本机 locale 变化；不用
         // ByteCountFormatter 的本地化输出。
@@ -484,21 +484,12 @@ extension SteamWorkshopBrowserItem {
         let updatedText = updatedDate.map {
             Self.relativeFormatter.localizedString(for: $0, relativeTo: Date())
         }
-        let detailURL = URL(string:
-            "https://steamcommunity.com/sharedfiles/filedetails/?id=\(item.publishedFileId)&appid=431960"
-        ) ?? URL(string: "https://steamcommunity.com/")!
-        let authorProfileURL = item.creatorSteamId.flatMap {
-            URL(string: "https://steamcommunity.com/profiles/\($0)/")
-        }
-        let authorWorkshopURL = item.creatorSteamId.flatMap {
-            URL(string: "https://steamcommunity.com/profiles/\($0)/myworkshopfiles/?appid=431960")
-        }
         return SteamWorkshopBrowserItem(
             id: item.publishedFileId,
             title: item.title,
             author: item.creatorName ?? "",
-            authorProfileURL: authorProfileURL,
-            authorWorkshopURL: authorWorkshopURL,
+            authorProfileURL: item.links.authorProfileURL,
+            authorWorkshopURL: item.links.authorWorkshopURL,
             hasAdultContent: SteamWorkshopContentRatingSupport.hasAdultContent(tags: item.tags),
             summary: "",
             descriptionText: "",
@@ -508,7 +499,7 @@ extension SteamWorkshopBrowserItem {
             genreText: nil,
             categoryText: nil,
             dependencyIDs: item.dependencyIds,
-            previewImageURL: item.previewUrl.flatMap(URL.init(string:)),
+            previewImageURL: item.links.previewImageURL,
             previewVideoURL: nil,
             previewAssetKind: .stillImage,
             fileSizeText: sizeText,
@@ -524,12 +515,12 @@ extension SteamWorkshopBrowserItem {
             visibilityText: nil,
             moderationText: nil,
             detailFields: [],
-            detailURL: detailURL,
-            authorAvatarURL: item.creatorAvatarUrl.flatMap(URL.init(string:))
+            detailURL: item.links.detailURL,
+            authorAvatarURL: item.links.authorAvatarURL
         )
     }
 
-    static func makeDetailed(
+    @MainActor static func makeDetailed(
         from item: SteamWorkshopQueryItem,
         fallback: SteamWorkshopBrowserItem
     ) -> SteamWorkshopBrowserItem {
@@ -538,15 +529,11 @@ extension SteamWorkshopBrowserItem {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let summary = description.isEmpty ? fallback.summary : description
         let creator = item.creatorSteamId
-        let authorProfileURL = creator.flatMap {
-            URL(string: "https://steamcommunity.com/profiles/\($0)/")
-        } ?? fallback.authorProfileURL
-        let authorWorkshopURL = creator.flatMap {
-            URL(string: "https://steamcommunity.com/profiles/\($0)/myworkshopfiles/?appid=431960")
-        } ?? fallback.authorWorkshopURL
+        let authorProfileURL = item.links.authorProfileURL ?? fallback.authorProfileURL
+        let authorWorkshopURL = item.links.authorWorkshopURL ?? fallback.authorWorkshopURL
         let sameCreator = creator == nil || SteamWorkshopService.creatorID(from: fallback.authorProfileURL) == creator
         let author = item.creatorName ?? (sameCreator ? fallback.author : "")
-        let authorAvatarURL = item.creatorAvatarUrl.flatMap(URL.init(string:))
+        let authorAvatarURL = item.links.authorAvatarURL
             ?? (sameCreator ? fallback.authorAvatarURL : nil)
         let workshopType = SteamWorkshopService.preferredTag(
             in: tags,
@@ -589,7 +576,7 @@ extension SteamWorkshopBrowserItem {
             genreText: genre,
             categoryText: category,
             dependencyIDs: item.dependencyIds,
-            previewImageURL: item.previewUrl.flatMap(URL.init(string:)) ?? fallback.previewImageURL,
+            previewImageURL: item.links.previewImageURL ?? fallback.previewImageURL,
             previewVideoURL: fallback.previewVideoURL,
             previewAssetKind: fallback.previewAssetKind,
             fileSizeText: fileSizeText,

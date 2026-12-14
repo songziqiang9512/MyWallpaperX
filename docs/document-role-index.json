@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8ba5da24cac3a8553c62631521144a16cd5f951065e284d3a7e6a5fe44ffd0bf",
+        "sourceSHA256": "d2299b1298c2fd3ed9eea29fe2c14213ed8249848fde784d0984a20fb6f50bdc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已下载详情到作者工坊的重载、日志缺席与受保护恢复、补扫和任务对账的时序。",
-        "limitations": "仅核对离线目录、任务和导航；未验真实 Steam 网络、macOS 文件系统或网格首帧。"
+        "scope": "核对工坊分页字段校验、链接解析范围、同 ID 回包覆盖、快照恢复与详情回退。",
+        "limitations": "仅核对离线回复、查询和网格数据准备；未验真实 Steam 网络、macOS 相对时间显示或 AppKit 绘制。"
       }
     },
     {

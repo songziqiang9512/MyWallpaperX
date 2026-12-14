@@ -87,8 +87,28 @@ final class QueryTransport: SteamServiceTransporting {
             .array([.string("1"), .int(1), .bool(true), .double(1.25), .null, .object(["flag": .bool(false)])]),
             .array([])
         ]), "string arrays must preserve duplicates and mixed values must keep their wire types")
-        for (key, value) in [("tags", ["Video", 1]), ("dependencyIds", ["20", true]),
-                             ("banned", 0), ("fileSize", true), ("views", 1.25)] as [(String, Any)] {
+        let counts = ["fileSize", "timeUpdated", "timeCreated", "timeSubscribed", "visibility",
+                      "subscriptions", "favorited", "lifetimeSubscriptions", "lifetimeFavorited", "views"]
+        let texts = ["previewUrl", "description", "banReason", "creatorSteamId", "creatorName", "creatorAvatarUrl"]
+        var invalid: [(String, Any)] = [("tags", ["Video", 1]), ("dependencyIds", ["20", true]),
+                                        ("banned", 0), ("fileSize", true), ("views", 1.25)]
+        for key in counts { invalid.append((key, -1)); invalid.append((key, "0")) }
+        for key in texts { invalid.append((key, 0)) }
+        var sparse = item("1", 10)
+        for key in counts + texts + ["banned"] { sparse[key] = nil }
+        payload = page(1, [sparse])
+        let missing = try await query.browse(sort: .newest, page: 1)
+        for key in counts + texts + ["banned"] { sparse[key] = NSNull() }
+        payload = page(1, [sparse])
+        let nulls = try await query.browse(sort: .newest, page: 1)
+        precondition(missing == nulls && nulls.items[0].fileSize == nil && nulls.items[0].creatorSteamId == nil)
+        for (offset, key) in counts.enumerated() { sparse[key] = offset }
+        payload = page(1, [sparse])
+        let row = try await query.browse(sort: .newest, page: 1).items[0]
+        let decoded = [row.fileSize, row.timeUpdated, row.timeCreated, row.timeSubscribed, row.visibility,
+                       row.subscriptions, row.favorited, row.lifetimeSubscriptions, row.lifetimeFavorited, row.views]
+        precondition(decoded == counts.indices.map { Optional($0) })
+        for (key, value) in invalid {
             var bad = item("1", 10)
             bad[key] = value
             payload = page(1, [bad])

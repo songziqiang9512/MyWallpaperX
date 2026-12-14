@@ -7,11 +7,44 @@ import Foundation
 
 /// SK3.1：结构化查询的 Swift 侧模型（helper IPC 是唯一数据源；无 UI 缓存）。
 struct SteamWorkshopQueryItem: Equatable {
-    let publishedFileId: String
-    let creatorSteamId: String?
+    // Row copies share only URL parsing. A replacement, even for the same
+    // Workshop ID, owns fresh inputs. Equality never reads the lazy fields.
+    @MainActor final class Links: Equatable {
+        nonisolated let publishedFileId: String
+        nonisolated let creatorSteamId: String?
+        private nonisolated let previewUrl: String?
+        private nonisolated let creatorAvatarUrl: String?
+
+        init(publishedFileId: String, creatorSteamId: String?, previewUrl: String?, creatorAvatarUrl: String?) {
+            self.publishedFileId = publishedFileId
+            self.creatorSteamId = creatorSteamId
+            self.previewUrl = previewUrl
+            self.creatorAvatarUrl = creatorAvatarUrl
+        }
+
+        nonisolated static func == (lhs: Links, rhs: Links) -> Bool {
+            lhs.publishedFileId == rhs.publishedFileId && lhs.creatorSteamId == rhs.creatorSteamId
+                && lhs.previewUrl == rhs.previewUrl && lhs.creatorAvatarUrl == rhs.creatorAvatarUrl
+        }
+
+        private(set) lazy var detailURL = URL(string:
+            "https://steamcommunity.com/sharedfiles/filedetails/?id=\(publishedFileId)&appid=431960"
+        ) ?? URL(string: "https://steamcommunity.com/")!
+        private(set) lazy var authorProfileURL = creatorSteamId.flatMap {
+            URL(string: "https://steamcommunity.com/profiles/\($0)/")
+        }
+        private(set) lazy var authorWorkshopURL = creatorSteamId.flatMap {
+            URL(string: "https://steamcommunity.com/profiles/\($0)/myworkshopfiles/?appid=431960")
+        }
+        private(set) lazy var previewImageURL = previewUrl.flatMap(URL.init(string:))
+        private(set) lazy var authorAvatarURL = creatorAvatarUrl.flatMap(URL.init(string:))
+    }
+
+    let links: Links
+    var publishedFileId: String { links.publishedFileId }
+    var creatorSteamId: String? { links.creatorSteamId }
     let title: String
     let description: String?
-    let previewUrl: String?
     let fileSize: Int?
     let timeUpdated: Int?
     let timeCreated: Int?
@@ -28,7 +61,6 @@ struct SteamWorkshopQueryItem: Equatable {
     let dependencyIds: [String]
     let tags: [String]
     var creatorName: String? = nil
-    var creatorAvatarUrl: String? = nil
 }
 
 struct SteamWorkshopQueryPage: Equatable {
@@ -428,25 +460,39 @@ final class SteamWorkshopQueryClient {
                   object["consumerAppid"]?.intValue == 431960,
                   let dependencyValues = object["dependencyIds"]?.arrayValue,
                   let tagValues = object["tags"]?.arrayValue else { throw malformed }
-            for key in ["fileSize", "timeUpdated", "timeCreated", "timeSubscribed", "visibility",
-                        "subscriptions", "favorited", "lifetimeSubscriptions", "lifetimeFavorited", "views"] {
-                if let value = object[key], value != .null {
-                    guard let number = value.intValue, number >= 0 else { throw malformed }
+            // Extract each optional field once. Only missing/null count as
+            // absent; wrong wire types still reject the whole page.
+            @MainActor func number(_ key: String) throws -> Int? {
+                switch object[key] {
+                case nil, .null: return nil
+                case .int(let n) where n >= 0: return n
+                default: throw malformed
                 }
             }
-            if let preview = object["previewUrl"], preview != .null, preview.stringValue == nil { throw malformed }
-            for key in ["description", "banReason"] {
-                if let value = object[key], value != .null, value.stringValue == nil { throw malformed }
+            @MainActor func text(_ key: String) throws -> String? {
+                switch object[key] {
+                case nil, .null: return nil
+                case .string(let s): return s
+                default: throw malformed
+                }
             }
-            if let banned = object["banned"], banned != .null, banned.boolValue == nil { throw malformed }
-            if let creator = object["creatorSteamId"], creator != .null, creator.stringValue == nil {
-                throw malformed
+            let fileSize = try number("fileSize"), timeUpdated = try number("timeUpdated")
+            let timeCreated = try number("timeCreated"), timeSubscribed = try number("timeSubscribed")
+            let visibility = try number("visibility"), subscriptions = try number("subscriptions")
+            let favorited = try number("favorited"), lifetimeSubscriptions = try number("lifetimeSubscriptions")
+            let lifetimeFavorited = try number("lifetimeFavorited"), views = try number("views")
+            let previewUrl = try text("previewUrl"), description = try text("description")
+            let banReason = try text("banReason")
+            let banned: Bool?
+            switch object["banned"] {
+            case nil, .null: banned = nil
+            case .bool(let value): banned = value
+            default: throw malformed
             }
-            if let name = object["creatorName"], name != .null, name.stringValue == nil { throw malformed }
-            if let avatar = object["creatorAvatarUrl"], avatar != .null, avatar.stringValue == nil { throw malformed }
-            let creatorName = object["creatorName"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let creatorAvatarUrl = object["creatorAvatarUrl"]?.stringValue
-            let creatorSteamId = object["creatorSteamId"]?.stringValue
+            let creatorSteamId = try text("creatorSteamId")
+            let name = try text("creatorName")
+            let creatorAvatarUrl = try text("creatorAvatarUrl")
+            let creatorName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let creatorSteamId, !validID(creatorSteamId) { throw malformed }
             let tags = try tagValues.map { tag -> String in
                 guard let text = tag.stringValue else { throw malformed }; return text
@@ -456,20 +502,20 @@ final class SteamWorkshopQueryClient {
                 return id
             }
             guard Set(dependencyIds).count == dependencyIds.count else { throw malformed }
-            return SteamWorkshopQueryItem(publishedFileId: id, creatorSteamId: creatorSteamId, title: title,
-                description: object["description"]?.stringValue,
-                previewUrl: object["previewUrl"]?.stringValue, fileSize: object["fileSize"]?.intValue,
-                timeUpdated: object["timeUpdated"]?.intValue, timeCreated: object["timeCreated"]?.intValue,
-                timeSubscribed: object["timeSubscribed"]?.intValue,
-                consumerAppId: 431960, visibility: object["visibility"]?.intValue,
-                banned: object["banned"]?.boolValue, banReason: object["banReason"]?.stringValue,
-                subscriptions: object["subscriptions"]?.intValue,
-                favorited: object["favorited"]?.intValue,
-                lifetimeSubscriptions: object["lifetimeSubscriptions"]?.intValue,
-                lifetimeFavorited: object["lifetimeFavorited"]?.intValue,
-                views: object["views"]?.intValue, dependencyIds: dependencyIds, tags: tags,
-                creatorName: creatorName?.isEmpty == false ? creatorName : nil,
+            let links = SteamWorkshopQueryItem.Links(publishedFileId: id, creatorSteamId: creatorSteamId,
+                previewUrl: previewUrl,
                 creatorAvatarUrl: creatorAvatarUrl?.isEmpty == false ? creatorAvatarUrl : nil)
+            return SteamWorkshopQueryItem(links: links, title: title,
+                description: description, fileSize: fileSize,
+                timeUpdated: timeUpdated, timeCreated: timeCreated,
+                timeSubscribed: timeSubscribed,
+                consumerAppId: 431960, visibility: visibility,
+                banned: banned, banReason: banReason,
+                subscriptions: subscriptions, favorited: favorited,
+                lifetimeSubscriptions: lifetimeSubscriptions,
+                lifetimeFavorited: lifetimeFavorited,
+                views: views, dependencyIds: dependencyIds, tags: tags,
+                creatorName: creatorName?.isEmpty == false ? creatorName : nil)
         }
         guard Set(items.map(\.publishedFileId)).count == items.count else { throw malformed }
         let partial: [SteamServiceJSON]

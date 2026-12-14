@@ -142,6 +142,39 @@ import Combine
         precondition(brief.author == "Author" && brief.authorWorkshopURL != nil && brief.detailFields.isEmpty)
         precondition(SteamWorkshopDetailRefreshSupport.needsRefresh(brief),
             "a downloaded list snapshot still needs details when its author is present")
+        // A repeated ID replaces its links without changing an earlier page snapshot.
+        do {
+            let store = SteamKitBrowseStore(queryClient: query)
+            store.resetFor(key: store.makeAuthorKey(creatorSteamID: typed.creatorSteamId!))
+            let generation = store.bumpGeneration()
+            var original = value(brief.id)
+            original["previewUrl"] = "https://images.example.test/art%20one?size=2"
+            original["creatorAvatarUrl"] = "https://images.example.test/avatar-1"
+            reply = page(1, [original], more: true)
+            let first = try await store.fetch(page: 1, generation: generation)
+            let before = SteamWorkshopBrowserItem.make(from: first.items[0])
+            let snapshot = store.snapshot()
+            precondition(before.previewImageURL?.absoluteString == original["previewUrl"] as? String
+                && before.authorAvatarURL?.lastPathComponent == "avatar-1" && first.items[0] != typed)
+            var replacement = original
+            replacement["creatorSteamId"] = "76561198389424717"
+            replacement["creatorAvatarUrl"] = ""
+            replacement["previewUrl"] = "https://images.example.test/art-2"
+            reply = page(2, [value("100003"), replacement])
+            let next = try await store.fetch(page: 2, generation: generation)
+            let cards = next.items.map(SteamWorkshopBrowserItem.make(from:))
+            precondition(cards.map(\.id) == [brief.id, "100003"] && cards[0].detailURL == before.detailURL
+                && cards[0].authorProfileURL?.lastPathComponent == "76561198389424717"
+                && cards[0].authorWorkshopURL?.absoluteString == "https://steamcommunity.com/profiles/76561198389424717/myworkshopfiles/?appid=431960"
+                && cards[0].previewImageURL?.lastPathComponent == "art-2" && cards[0].authorAvatarURL == nil)
+            let refreshed = SteamWorkshopBrowserItem.makeDetailed(from: next.items[0], fallback: before)
+            precondition(refreshed.authorAvatarURL == nil && refreshed.previewImageURL == cards[0].previewImageURL)
+            let inherited = SteamWorkshopBrowserItem.makeDetailed(from: typed, fallback: before)
+            precondition(inherited.authorAvatarURL == before.authorAvatarURL && inherited.previewImageURL == before.previewImageURL)
+            store.restore(snapshot)
+            precondition(store.rawItems.map(SteamWorkshopBrowserItem.make(from:)) == [before])
+            reply = page(0, [value(brief.id)])
+        }
         service.records[brief.id] = .init()
         let cacheScope = SteamWorkshopService(query)
         let writesBeforeScopeChange = SteamWorkshopService.detailCacheWrites.count
