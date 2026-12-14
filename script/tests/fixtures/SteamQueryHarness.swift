@@ -79,6 +79,22 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(first.items[0].description == "detail-1")
         precondition(first.items[0].subscriptions == 12 && first.items[0].views == 50)
         precondition(first.items[0].dependencyIds == ["20", "21"])
+        let frame = try SteamServiceFrameDecoder.decode(
+            #"{"v":1,"type":"event","event":"probe","data":[["01","标签","01"],["1",1,true,1.25,null,{"flag":false}],[]]}"#
+        ).get()
+        precondition(frame.root["data"] == .array([
+            .array([.string("01"), .string("标签"), .string("01")]),
+            .array([.string("1"), .int(1), .bool(true), .double(1.25), .null, .object(["flag": .bool(false)])]),
+            .array([])
+        ]), "string arrays must preserve duplicates and mixed values must keep their wire types")
+        for (key, value) in [("tags", ["Video", 1]), ("dependencyIds", ["20", true]),
+                             ("banned", 0), ("fileSize", true), ("views", 1.25)] as [(String, Any)] {
+            var bad = item("1", 10)
+            bad[key] = value
+            payload = page(1, [bad])
+            do { _ = try await query.browse(sort: .newest, page: 1); fatalError("wrong type accepted: \(key)") }
+            catch SteamServiceClient.RequestError.helperError(let code, _) { precondition(code == "protocolMismatch") }
+        }
         var legacyColumns = item("1", 10)
         legacyColumns["fileType"] = 0; legacyColumns["hcontentFile"] = "123456789"
         payload = page(1, [legacyColumns])

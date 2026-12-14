@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "523d7317a69f84e0c58d4bb50a38ef4e73ed696c8b2105104251454eda1c9d19",
+        "sourceSHA256": "4413a3165f5fe72baa0f5150767226dc5492c859755f7693fa366364b63a8656",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对个人工坊列表的分面标签、无条件排序、订阅状态与对应离线测试入口。",
-        "limitations": "仅核对个人列表投影合同和相关链接，不代表真实账号、macOS 本地化或界面验收。"
+        "scope": "核对工坊回包的数值精度、字符串数组解码、混合类型保留及查询层拒绝行为。",
+        "limitations": "仅核对协议与离线查询路径，不代表 Steam 联网、真实账号或 macOS 网格首帧验收。"
       }
     },
     {

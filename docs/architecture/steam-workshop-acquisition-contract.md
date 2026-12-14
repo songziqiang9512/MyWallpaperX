@@ -31,6 +31,8 @@
 
 双端使用有界 UTF-8 NDJSON，stdout 仅协议，stderr 为脱敏诊断；SteamID、Workshop ID、manifest ID 使用十进制字符串。协议当前限制单帧 1 MiB、256 个业务 pending 及 8 个保留控制准入；接收登记、超时、取消与唯一 terminal 共同防止重复完成和无限等待。progress 可合并，terminal 不得因节流丢失。
 
+工坊列表回包在主线程解码，整型计数、文本和对象优先匹配，整数先于浮点数读取。标签、依赖 ID 等全字符串数组可一次解码，保留顺序、重复项和原文。混合数组仍逐项保留类型，查询层照常拒绝不合规的标签、依赖或数值，不做类型转换或丢弃坏项。
+
 ready 必须校验版本与命令所需 capability。下载要求 `download-staging-ack-v2`、`download-cdn-auth-retry-v1`；趋势时间窗要求 `query-trend-days-v1`，缺失时在发命令前明确拒绝，不能以协议大版本相同静默降级。helper 标准位置为 `Contents/Resources/SteamService/SteamService`；开发覆盖仍须显式、可追踪，空值、缺失或不可执行项不回退旧获取器。
 
 ## 3. 浏览、缓存与 UI 投影
