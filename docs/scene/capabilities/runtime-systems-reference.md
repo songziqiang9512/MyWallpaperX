@@ -29,6 +29,8 @@
 
 Session 先冻结时间、完整 wall date、属性、音频和媒体，按已提交成员采样 Puppet 动画、推进原 pose/physics 并准备 VM 可读的骨骼与 cursor 投影。执行真实 VM 和 typed mutation 后，应用骨骼写入并完成 skinning/attachment，准备各 Surface 的当前投影、粒子与冻结帧。Sprite 时间在现有 Surface 循环前由同一会话 clock 求值一次。Surface 只推进属于自己的屏幕相关模拟。
 
+Sprite 注册时复用 TEX 已准备的不可变 `Float` 帧时长和累计结束时间。同源校验仍比较两者，不能因累计值舍入相同就接受不同的帧时长。回调前按已注册图层生成快照：跟随共享时钟的图层只查一次帧号；脱离后独立采样本地帧与共享帧，`join` 恢复共享。快照不取代渲染前的播放时间求值。
+
 View 消费冻结结果及 Rendering 资源。无 drawable、GPU busy、未提交取消与 DEBUG 重绘不能重新执行已消费的 VM、timer、出生或事件。暂停重绘可采用已就绪媒体，但不推进模拟。
 
 - delta 来自单调时钟；wall date 与日历独立。恢复先重锚，暂停时长不注入恢复首个 simulation delta。

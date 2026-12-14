@@ -400,6 +400,23 @@ enum Harness {
         facts["newConsumerCanUseSource"] = isSuccess(runtime.register(layerID: 43,
             sourceIdentity: "shared", animation: animation))
             && runtime.snapshots(sceneTime: 14)[43]?.isPlaying == true
+
+        let first = spriteFrame(originX: 0, duration: 4096)
+        let roundedA = SceneSpriteAnimation(frames: [first, spriteFrame(originX: 0.25, duration: 0.5)])!
+        let roundedB = SceneSpriteAnimation(frames: [first, spriteFrame(originX: 0.25, duration: Float(0.5).nextUp)])!
+        let accepted = runtime.register(layerID: 51, sourceIdentity: "rounded", animation: roundedA)
+        let conflict = runtime.register(layerID: 52, sourceIdentity: "rounded", animation: roundedB)
+        facts["distinctDurationsDespiteEqualEndTimes"] = roundedA.frameEndTimes == roundedB.frameEndTimes
+            && roundedA.frameDurations != roundedB.frameDurations && isSuccess(accepted) && isFailure(conflict)
+        let detached = runtime.apply([.init(layerID: 51, action: .setFrame(1)),
+            .init(layerID: 51, action: .pause)], sceneTime: 0)
+        let paused = runtime.snapshots(sceneTime: 0.25)[51]
+        facts["localFrameDoesNotReplaceSharedFrame"] = isSuccess(detached)
+            && paused?.currentFrame == 1 && paused?.sharedCurrentFrame == 0
+        let joined = runtime.apply([.init(layerID: 51, action: .join)], sceneTime: 0.25)
+        let shared = runtime.snapshots(sceneTime: 0.25)[51]
+        facts["joinRestoresSharedFrame"] = isSuccess(joined)
+            && shared?.currentFrame == 0 && shared?.sharedCurrentFrame == 0
         return facts
     }
 

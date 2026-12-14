@@ -1057,13 +1057,13 @@
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "Scene 组件职责",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-11-03",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7955ede945760c253d2814692d68bd8574612eaa26d7254f99175c1ecabdc2ec",
+        "sourceSHA256": "b0cddfab1aee6780855c00895113a523e399a3953ec65ddbbb026ecdaf2086ea",
         "method": "document_registry --audit + document_health --check",
-        "scope": "当前源码职责、工具入口与文档引用核对。",
-        "limitations": "文档核对未新增App、GPU、官方对照或性能运行。"
+        "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册、脚本快照和渲染取时的交接。",
+        "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。"
       }
     },
     {

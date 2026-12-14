@@ -15,14 +15,16 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
 
     nonisolated private struct Definition: Equatable {
         let sourceIdentity: String
-        let frameDurations: [Double]
-        let frameEndTimes: [Double]
+        // Share the immutable atlas buffers. Durations still distinguish sources
+        // whose cumulative end times happen to round to the same Float values.
+        let frameDurations: [Float]
+        let frameEndTimes: [Float]
         let duration: Double
 
         init(sourceIdentity: String, animation: SceneSpriteAnimation) {
             self.sourceIdentity = sourceIdentity
-            frameDurations = animation.frameDurations.map(Double.init)
-            frameEndTimes = animation.frameEndTimes.map(Double.init)
+            frameDurations = animation.frameDurations
+            frameEndTimes = animation.frameEndTimes
             duration = Double(animation.duration)
         }
 
@@ -38,7 +40,7 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         func playbackTime(forFrame frame: Double) -> Double {
             guard frameCount > 0 else { return 0 }
             let index = min(max(Int(frame), 0), frameCount - 1)
-            return index == 0 ? 0 : frameEndTimes[index - 1]
+            return index == 0 ? 0 : Double(frameEndTimes[index - 1])
         }
 
         func samplingTime(_ value: Double) -> Float {
@@ -50,7 +52,7 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
 
         func frame(atPlaybackTime value: Double) -> Double {
             guard frameCount > 0, duration > 0 else { return 0 }
-            let time = Double(samplingTime(value))
+            let time = samplingTime(value)
             var lower = 0
             var upper = frameEndTimes.count
             while lower < upper {
@@ -126,26 +128,28 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
     func snapshots(sceneTime: TimeInterval) -> [Int: SceneTextureAnimationSnapshot] {
         lock.lock()
         defer { lock.unlock() }
-        return definitions.reduce(into: [:]) { output, entry in
-            let (layerID, definition) = entry
+        var output: [Int: SceneTextureAnimationSnapshot] = [:]
+        if definitions.count > 1 { output.reserveCapacity(definitions.count) }
+        for (layerID, definition) in definitions {
             let sharedTime = definition.normalizedPlaybackTime(sceneTime)
+            let sharedFrame = definition.frame(atPlaybackTime: sharedTime)
             let state = localStates[layerID]
-            let playbackTime = state?.playbackTime(
-                at: sceneTime,
-                definition: definition
-            ) ?? sharedTime
+            let currentFrame = state.map {
+                definition.frame(atPlaybackTime: $0.playbackTime(at: sceneTime, definition: definition))
+            } ?? sharedFrame
             output[layerID] = SceneTextureAnimationSnapshot(
                 layerID: layerID,
                 frameCount: definition.frameCount,
                 duration: definition.duration,
                 rate: state?.rate ?? 1,
-                currentFrame: definition.frame(atPlaybackTime: playbackTime),
+                currentFrame: currentFrame,
                 isPlaying: state?.isPlaying ?? true,
                 sharedRate: 1,
-                sharedCurrentFrame: definition.frame(atPlaybackTime: sharedTime),
+                sharedCurrentFrame: sharedFrame,
                 sharedIsPlaying: true
             )
         }
+        return output
     }
 
     func playbackTimes<LayerIDs: Sequence>(
