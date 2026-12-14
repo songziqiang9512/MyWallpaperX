@@ -9,6 +9,7 @@ nonisolated struct WallpaperSourceImportResult: Sendable {
         let disposition: Disposition
         let organizationItem: WallpaperOrganizationItem?
         let failureMessage: String?
+        var isFailure: Bool { disposition == .failed || organizationItem?.isAvailable == false }
     }
     let items: [Item]
 
@@ -23,11 +24,25 @@ nonisolated struct WallpaperSourceImportResult: Sendable {
         }
         return result
     }
-    var addedCount: Int { items.count(where: { $0.disposition == .added }) }
-    var existingCount: Int { items.count(where: { $0.disposition == .existing }) }
-    var failures: [Item] {
-        let failed: (Item) -> Bool = { $0.disposition == .failed || $0.organizationItem?.isAvailable == false }
-        return items.allSatisfy(failed) ? items : items.filter(failed)
+
+    static func summary(_ results: [Self], failureLimit: Int) -> (added: Int, existing: Int, failed: Int, examples: [Item]) {
+        var added = 0, existing = 0, failed = 0
+        var examples: [Item] = []
+        for result in results {
+            for index in result.items.indices {
+                let item = result.items[index]
+                switch item.disposition {
+                case .added: added += 1
+                case .existing: existing += 1
+                case .failed: break
+                }
+                // An unreadable source still counts as added or existing.
+                guard item.isFailure else { continue }
+                failed += 1
+                if examples.count < failureLimit { examples.append(item) }
+            }
+        }
+        return (added, existing, failed, examples)
     }
 }
 

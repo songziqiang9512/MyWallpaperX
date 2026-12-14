@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -358,7 +359,9 @@ class WallpaperLibraryImportTests(unittest.TestCase):
         marker = '    nonisolated static func rank('
         self.assertEqual(source.count(marker), 1)
         rank = declaration(source, marker).replace('nonisolated ', '')
-        with tempfile.TemporaryDirectory(prefix='mwx-import-rank-', dir='/private/tmp') as directory:
+        linux = sys.platform.startswith('linux')
+        compiler = ['swiftc'] if linux else ['xcrun', 'swiftc']
+        with tempfile.TemporaryDirectory(prefix='mwx-import-rank-', dir=None if linux else '/private/tmp') as directory:
             work = Path(directory)
             checks = work / 'Checks.swift'
             checks.write_text('''import Foundation
@@ -380,17 +383,21 @@ enum ImportRank {
         let parentDirs: [String: Int] = ["/rank-fixture/folder": 2]
         let checks: [String: Bool] = [
             "root-directory-is-an-ancestor": ImportRank.rank(for: "/rank-fixture/root/file.mov",
-                fileRanks: rootFile, directoryRanks: root) == 0,
+                fileRanks: rootFile, directoryRanks: root, firstDirectoryRank: 0) == 0,
             "nested-parent-precedes-deeper-directory": ImportRank.rank(for: "/rank-fixture/library/nested/file.mov",
-                fileRanks: nestedFile, directoryRanks: nestedDirs) == 2,
+                fileRanks: nestedFile, directoryRanks: nestedDirs, firstDirectoryRank: 2) == 2,
             "individually-selected-file-retains-its-rank": ImportRank.rank(for: "/rank-fixture/single.mov",
-                fileRanks: singleFile, directoryRanks: [:]) == 4,
+                fileRanks: singleFile, directoryRanks: [:], firstDirectoryRank: Int.max) == 4,
             "same-prefix-sibling-is-not-a-parent": ImportRank.rank(for: "/rank-fixture/library-extra/file.mov",
-                fileRanks: siblingFile, directoryRanks: siblingDirs) == 2,
+                fileRanks: siblingFile, directoryRanks: siblingDirs, firstDirectoryRank: 1) == 2,
             "single-file-can-precede-its-parent": ImportRank.rank(for: "/rank-fixture/folder/file.mov",
-                fileRanks: fileWins, directoryRanks: parentDirs) == 1,
+                fileRanks: fileWins, directoryRanks: parentDirs, firstDirectoryRank: 2) == 1,
+            "unranked-file-without-directories": ImportRank.rank(for: "/rank-fixture/other/file.mov",
+                fileRanks: singleFile, directoryRanks: [:], firstDirectoryRank: Int.max) == Int.max,
+            "earliest-folder-in-other-branch-does-not-match": ImportRank.rank(for: "/rank-fixture/folder/file.mov",
+                fileRanks: [:], directoryRanks: ["/rank-fixture/other": 0, "/rank-fixture/folder": 8], firstDirectoryRank: 0) == 8,
             "unmatched-path-ranks-last": ImportRank.rank(for: "/rank-fixture/other/file.mov",
-                fileRanks: nestedFile, directoryRanks: nestedDirs) == Int.max,
+                fileRanks: nestedFile, directoryRanks: nestedDirs, firstDirectoryRank: 2) == Int.max,
         ]
         let data = try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
@@ -398,7 +405,7 @@ enum ImportRank {
 }
 ''')
             binary = work / 'checks'
-            built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-parse-as-library',
+            built = subprocess.run([*compiler, *SWIFT_ISOLATION_FLAGS, '-parse-as-library',
                 str(checks), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
@@ -408,6 +415,7 @@ enum ImportRank {
             self.assertEqual(set(result), {
                 'root-directory-is-an-ancestor', 'nested-parent-precedes-deeper-directory',
                 'individually-selected-file-retains-its-rank', 'same-prefix-sibling-is-not-a-parent',
+                'unranked-file-without-directories', 'earliest-folder-in-other-branch-does-not-match',
                 'single-file-can-precede-its-parent', 'unmatched-path-ranks-last'})
             for name, passed in result.items():
                 with self.subTest(name=name): self.assertIs(passed, True)

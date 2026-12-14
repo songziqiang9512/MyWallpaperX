@@ -702,8 +702,16 @@ struct ImportAlert { let title: String; let message: String }
                 .init(sourceURL: missingImage, disposition: .failed, organizationItem: nil, failureMessage: "missing"),
                 attempt(imageB), attempt(imageA)])
             checks["FirstEligibleReceiptWinsInInputOrder"] = mixed.organizationItems.compactMap(\.locator.path) == [imageA.path, imageB.path]
-            checks["SkippedOrganizationKeepsPerInputCountsAndFailures"] = mixed.addedCount == 1 && mixed.existingCount == 4
-                && mixed.failures.map(\.sourceURL) == [unreadableImage, missingImage]
+            let summary = WallpaperSourceImportResult.summary([mixed], failureLimit: 8)
+            checks["SkippedOrganizationKeepsPerInputCountsAndFailures"] = summary.added == 1 && summary.existing == 4
+                && summary.failed == 2 && summary.examples.map(\.sourceURL) == [unreadableImage, missingImage]
+            let extra = WallpaperSourceImportResult(items: (0..<9).map {
+                .init(sourceURL: imageA, disposition: .failed, organizationItem: nil, failureMessage: "reason-\($0)")
+            })
+            let combined = WallpaperSourceImportResult.summary([mixed, extra], failureLimit: 8)
+            checks["FailureExamplesKeepReceiptOrderAndFullCount"] = combined.added == 1 && combined.existing == 4
+                && combined.failed == 11 && combined.examples.map(\.failureMessage)
+                    == ["unreadable", "missing", "reason-0", "reason-1", "reason-2", "reason-3", "reason-4", "reason-5"]
         }
         checks["ActualImageWorkerReportsPerInputAddedExistingAndMissing"] = sourceResult.items.filter { $0.sourceURL == imageA }.map(\.disposition) == [.added, .existing]
             && sourceResult.items.contains { $0.sourceURL == missingImage && $0.disposition == .failed && $0.failureMessage == String(localized: "File not found") }
@@ -773,9 +781,10 @@ struct ImportAlert { let title: String; let message: String }
         manager.processImportedVideos(.library([videoA], completion: { samePathVideo = $0 }))
         videoHold.1.signal()
         try await wait { firstVideo != nil && secondVideo != nil && samePathVideo != nil }
-        checks["TwoIndependentVideoCommandsBothCompleteWithoutSuperseding"] = firstVideo?.addedCount == 1 && secondVideo?.addedCount == 1
+        checks["TwoIndependentVideoCommandsBothCompleteWithoutSuperseding"] = firstVideo?.items.count(where: { $0.disposition == .added }) == 1
+            && secondVideo?.items.count(where: { $0.disposition == .added }) == 1
             && manager.wallpapers.map(\.path) == [manager.normalizedPath(videoA.path), manager.normalizedPath(videoB.path)]
-        checks["ConcurrentSamePathVideoCommandReusesCommittedSourceID"] = samePathVideo?.existingCount == 1
+        checks["ConcurrentSamePathVideoCommandReusesCommittedSourceID"] = samePathVideo?.items.count(where: { $0.disposition == .existing }) == 1
             && samePathVideo?.organizationItems.first?.reference == firstVideo?.organizationItems.first?.reference
             && manager.wallpapers.count == 2
         checks["ActualVideoWorkerPreservesPerInputOrderAndFailureReasons"] = firstVideo?.items.map(\.sourceURL.path)

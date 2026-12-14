@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f2e6c7f18cd3987a54d788c35a37e5d7857f9cbd96b83174933b7dc26464ce40",
+        "sourceSHA256": "ca9c5121bff686dad786c664635e8f35cfbae9e93baf3b0c7f714d1b97b435c6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对自建列表加入时间和位置的独立取值、关系页去重及混合来源排序的同值规则。",
-        "limitations": "隔离查询检查覆盖排序和结果顺序，不替代 macOS 本地化及真实窗口检查。"
+        "scope": "核对混合导入的目录与显式文件排序、回执计数及失败展示顺序。",
+        "limitations": "仅核对导入投影合同和验证入口，隔离回执检查不替代 macOS 导入窗口与完整来源写入验收。"
       }
     },
     {

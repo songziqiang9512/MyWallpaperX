@@ -190,7 +190,7 @@ nonisolated private struct PreparedImport: Sendable {
                           Data(receipt.sourceURL.resolvingSymlinksInPath().standardizedFileURL.path.utf8) == selectedPath,
                           let replacement = receipt.organizationItem, replacement.reference.provider == reference.provider,
                           replacement.isPublishedLocally, replacement.isAvailable else {
-                        throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: result.failures.first?.failureMessage ?? String(localized: "The selected file couldn’t be added to the library; the original link is unchanged.")])
+                        throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: result.items.first(where: \.isFailure)?.failureMessage ?? String(localized: "The selected file couldn’t be added to the library; the original link is unchanged.")])
                     }
                     let recovered = replacement.reference != reference ? await self.originalIsAvailable(reference) : false
                     guard self.relocationGeneration == generation, collections.snapshot.resetEpoch == epoch,
@@ -256,14 +256,19 @@ nonisolated private struct PreparedImport: Sendable {
     }
 
     nonisolated static func rank(for path: String?, fileRanks: [String: Int],
-                                 directoryRanks: [String: Int]) -> Int {
+                                 directoryRanks: [String: Int], firstDirectoryRank: Int) -> Int {
         guard let path else { return Int.max }
         let normalized = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
         var rank = fileRanks[normalized] ?? Int.max
+        // No ancestor can precede the earliest selected folder.
+        guard rank > firstDirectoryRank else { return rank }
         var prefix = normalized
         while let slash = prefix.lastIndex(of: "/") {
             prefix = String(prefix[..<slash])
-            if let directoryRank = directoryRanks[prefix] { rank = min(rank, directoryRank) }
+            if let directoryRank = directoryRanks[prefix] {
+                rank = min(rank, directoryRank)
+                if rank == firstDirectoryRank { return rank }
+            }
         }
         // The ancestor walk drops the leading empty component; a selected
         // filesystem root is still an ancestor of every absolute path.
@@ -275,15 +280,19 @@ nonisolated private struct PreparedImport: Sendable {
 
     private func finish(_ batch: Batch, page: WallpaperLibraryPage, collections: UserCollectionsController, epoch: UUID) {
         let imported = batch.results.flatMap(\.organizationItems)
-        let paths = imported.map { $0.locator.path }
         let fileRanks = batch.fileRanks
         let directoryRanks = batch.directoryRanks
         Task { @MainActor [self] in
-            let order = await Task.detached(priority: .userInitiated) {
-                let ranks = paths.map { Self.rank(for: $0, fileRanks: fileRanks, directoryRanks: directoryRanks) }
-                return paths.indices.sorted { ranks[$0] == ranks[$1] ? $0 < $1 : ranks[$0] < ranks[$1] }
+            let ordered = await Task.detached(priority: .userInitiated) {
+                guard !imported.isEmpty else { return imported }
+                let firstDirectoryRank = directoryRanks.values.min() ?? Int.max
+                let ranks = imported.map {
+                    Self.rank(for: $0.locator.path, fileRanks: fileRanks,
+                              directoryRanks: directoryRanks, firstDirectoryRank: firstDirectoryRank)
+                }
+                guard ranks.indices.dropFirst().contains(where: { ranks[$0 - 1] > ranks[$0] }) else { return imported }
+                return ranks.indices.sorted { ranks[$0] == ranks[$1] ? $0 < $1 : ranks[$0] < ranks[$1] }.map { imported[$0] }
             }.value
-            let ordered = order.map { imported[$0] }
             guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
             do {
                 if !ordered.isEmpty {
@@ -306,12 +315,10 @@ nonisolated private struct PreparedImport: Sendable {
                 self.workspace.didEditMembers(of: page)
                 }
                 guard collections.snapshot.resetEpoch == epoch else { return }
-                let added = batch.results.reduce(0) { $0 + $1.addedCount }
-                let existing = batch.results.reduce(0) { $0 + $1.existingCount }
-                let failures = batch.results.flatMap(\.failures)
-                var lines = [String(localized: "Added to library: \(added)"), String(localized: "Already in Library: \(existing)"), String(localized: "Not completed: \(failures.count)")]
-                lines += failures.prefix(8).map { $0.sourceURL.lastPathComponent + "：" + ($0.failureMessage ?? String(localized: "Incomplete")) }
-                if failures.count > 8 { lines.append(String(localized: "\(failures.count - 8) more not shown")) }
+                let (added, existing, failed, examples) = WallpaperSourceImportResult.summary(batch.results, failureLimit: 8)
+                var lines = [String(localized: "Added to library: \(added)"), String(localized: "Already in Library: \(existing)"), String(localized: "Not completed: \(failed)")]
+                lines += examples.map { $0.sourceURL.lastPathComponent + "：" + ($0.failureMessage ?? String(localized: "Incomplete")) }
+                if failed > examples.count { lines.append(String(localized: "\(failed - examples.count) more not shown")) }
                 let alert = makeAppAlert(title: String(localized: "Import Results"), message: lines.joined(separator: "\n"))
                 presentAppAlert(alert, in: self.hostWindow())
             } catch {
