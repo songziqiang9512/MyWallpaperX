@@ -10,7 +10,16 @@ nonisolated enum SteamWorkshopContentRatingSupport {
         if isMarkedAdult { return .adult }
         var rating = WallpaperContentRating.unknown
         for tag in tags {
-            switch tag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            let label: String
+            // Printable, non-space ASCII endpoints cannot be trimmed. Keep Foundation
+            // for any other boundary, including Unicode whitespace and newlines.
+            if let first = tag.utf8.first, let last = tag.utf8.last,
+               (0x21...0x7E).contains(first), (0x21...0x7E).contains(last) {
+                label = tag
+            } else {
+                label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            switch label.lowercased() {
             case "mature", "nudity": return .adult
             case "questionable": rating = .sensitive
             case "everyone": if rating == .unknown { rating = .safe }

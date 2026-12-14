@@ -369,9 +369,9 @@ import Combine
         let authorKey = service.steamKitBrowseStore.currentKey!
         precondition(authorKey.contentTypeTags.isEmpty && authorKey.filters.isEmpty)
         var webResult = value("100002", kind: "Web")
-        webResult["tags"] = ["Web", "96x720", "🌃 Wide 3440 × 1440", "1920x1080"]
+        webResult["tags"] = ["Web", "96x720", "🌃 Wide 3440 × 1440", "1920x1080", "Everyone", "\u{a0}mAtUrE\t"]
         var videoResult = value("100003", kind: "Video")
-        videoResult["tags"] = ["Video", "1920✕1080", "3840X2160"]
+        videoResult["tags"] = ["Video", "Wallpaper", "1920✕1080", "3840X2160", "Everyone", "QuEsTiOnAbLe"]
         reply = page(1, [value("3221354414"), webResult, videoResult], more: true)
         let author = try await service.steamKitBrowseStore.fetch(page: 1, generation: service.steamKitBrowseStore.bumpGeneration())
         service.browserItems = author.items.map(SteamWorkshopBrowserItem.make(from:))
@@ -379,6 +379,13 @@ import Combine
             "resolution keeps the first matching tag verbatim; short dimensions and lookalikes do not count")
         precondition(SteamWorkshopService.isResolutionTag("800x600")
             && SteamWorkshopService.isResolutionTag("１２３４\t×\u{a0}７２０"))
+        precondition(service.browserItems.map(\.hasAdultContent) == [false, true, false],
+            "Unicode-padded official adult tags still override an earlier general rating")
+        precondition(SteamWorkshopContentRatingSupport.contentRating(tags: author.items[2].tags) == .sensitive)
+        precondition(SteamWorkshopContentRatingSupport.contentRating(tags: ["Matured", "Nudity!"]) == .unknown)
+        precondition(SteamWorkshopContentRatingSupport.contentRating(tags: ["Everyone"], isMarkedAdult: true) == .adult)
+        precondition(!SteamWorkshopService.isResolutionTag("Wallpaper")
+            && SteamWorkshopService.isResolutionTag("١٢٣ x ٤٥٦"), "Unicode decimal digits stay eligible for ICU")
         service.browserState = .loaded; service.hasMoreBrowserItems = true
         service.setBrowserQuery("no-match")
         let grid = GridProbe(service)

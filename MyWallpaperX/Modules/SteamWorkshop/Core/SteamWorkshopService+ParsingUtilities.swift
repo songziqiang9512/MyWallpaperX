@@ -92,6 +92,8 @@ extension SteamWorkshopService {
     nonisolated static func isResolutionTag(_ tag: String) -> Bool {
         let length = tag.utf16.count
         guard length >= 7 else { return false } // At least three digits per side and one separator.
+        // Reject only digit-free ASCII labels. ICU still decides all non-ASCII cases.
+        guard tag.utf8.contains(where: { $0 >= 0x80 || (48...57).contains($0) }) else { return false }
         return resolutionTagExpression.firstMatch(in: tag, range: NSRange(location: 0, length: length)) != nil
     }
 
