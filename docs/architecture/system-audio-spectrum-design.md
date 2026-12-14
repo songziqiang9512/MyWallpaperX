@@ -23,6 +23,8 @@ Video helper仍首次开启才建子层并采用已接纳高度；空数组表�
 
 现 `frequencyAmplitudes` 的64带轴、覆盖面积均值和固定频率增益归显示域。Scene只在短窗得到实证的物理格上归约，并从同一份64档准备值折叠。格式权重沿原冷准备更新，各域计算一次，每屏读取同一结果。
 
+[显示域分析器](../../MyWallpaperX/Core/Playback/SystemAudioSceneSpectrumAnalyzer.swift) 对低于 −100 dB 的幅度直接取目标高度零，不跳过衰减。一次有效采集按原时间差各求一次上升和释放系数，左右声道共用；每带仍按自己的目标和历史高度选用系数。重复或乱序时间戳不推进包络。边界与时序见[频谱响应回归](../../script/tests/ui/test_audio_spectrum_response.py)。
+
 | 消费域 | 合同与资格 |
 |---|---|
 | Video/Web现有显示响应 | 保原64带轴、固定频率tilt、-100…-10dB/0.96 smoothstep及30/140ms高度包络。Overlay先求立体声均值再投影并用静态style/sensitivity，Web拼接左右64。不将其提升为官方作者标定。 |
