@@ -112,7 +112,6 @@ def prepare_inspector_sources(workdir: pathlib.Path, *, observe: bool = True) ->
                 "\n        InspectorContentBuildProbe.bodiesByView[ObjectIdentifier(self), default: 0] += 1\n", 1), 1)
             entry = declaration(content, "    private var currentWallpaper:")
             observed = entry.replace("{\n", "{\n        if let scope = InspectorPreviewLookupProbe.scope { InspectorPreviewLookupProbe.reads[scope, default: 0] += 1 }\n", 1)
-            observed = observed.replace("        wallpaperManager.wallpapers.first", "        return wallpaperManager.wallpapers.first", 1)
             content = content.replace(entry, observed, 1)
             entry = declaration(content, "    private func loadPreviewImage(")
             observed = entry.replace("{\n", "{\n        let previousLookupScope = InspectorPreviewLookupProbe.scope\n"

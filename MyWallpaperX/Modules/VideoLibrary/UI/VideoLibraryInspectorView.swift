@@ -28,7 +28,7 @@ final class VideoLibraryInspectorView: NSView {
     private var noticeSection: NSView?
 
     private var currentWallpaper: VideoWallpaper {
-        wallpaperManager.wallpapers.first { $0.id.utf8.elementsEqual(wallpaperID.utf8) } ?? initialWallpaper
+        return AppKitThumbnailProvider.currentVideo(withID: wallpaperID, in: wallpaperManager.wallpapers) ?? initialWallpaper
     }
 
     init(wallpaper: VideoWallpaper, wallpaperManager: WallpaperManager, libraryActions: WallpaperInspectorActions) {

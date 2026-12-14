@@ -90,6 +90,20 @@ final class WallpaperManager: @unchecked Sendable {
             manager.release.signal(); spin()
             checks[mutation + "-rejects-old-preview-repair-at-main-commit"] = entered && manager.prepared == before
         }
+        let folded = VideoWallpaper(id: "é", path: "/nfc", thumbnailPath: nil)
+        let exact = VideoWallpaper(id: "e\u{301}", path: "/nfd", thumbnailPath: nil)
+        manager.wallpapers = [folded, exact]
+        let prior = manager.prepared.count
+        provider.updateVisiblePreviewDemand(with: [exact])
+        checks["visible-repair-distinguishes-canonically-equal-video-ids"] =
+            pump { manager.prepared.count > prior } && manager.prepared.last?.utf8.elementsEqual(exact.id.utf8) == true
+        provider.updateVisiblePreviewDemand(with: [])
+        let sentinel = VideoWallpaper(id: "after-duplicate", path: "/after", thumbnailPath: nil)
+        manager.wallpapers = [VideoWallpaper(id: exact.id, path: "/replaced", thumbnailPath: nil), exact, sentinel]
+        let beforeDuplicate = manager.prepared.count
+        provider.updateVisiblePreviewDemand(with: [exact, sentinel])
+        checks["first-exact-id-with-replaced-path-rejects-repair-even-if-later-row-matches"] =
+            pump { manager.prepared.last == sentinel.id } && manager.prepared.count == beforeDuplicate + 1
         let revised = VideoWallpaper(id: "revised", path: "/revised", thumbnailPath: nil)
         let revisedID = Data(revised.id.utf8)
         let beforeRevision = manager.prepared

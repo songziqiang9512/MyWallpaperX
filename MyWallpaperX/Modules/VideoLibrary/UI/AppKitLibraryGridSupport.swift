@@ -52,6 +52,20 @@ final class AppKitThumbnailProvider {
         visiblePreviews.values.forEach { $0.cancellation.cancel() }
     }
 
+    /// Resolve the first byte-exact ID in the live publication. A later
+    /// duplicate must not stand in for a changed or missing first row.
+    static func currentVideo(withID id: String, in rows: [VideoWallpaper]) -> VideoWallpaper? {
+        var target = id
+        return target.withUTF8 { expected in
+            for index in rows.indices {
+                let candidate = rows[index].id.utf8
+                let same = candidate.withContiguousStorageIfAvailable { $0.elementsEqual(expected) }
+                if same ?? candidate.elementsEqual(expected) { return rows[index] }
+            }
+            return nil
+        }
+    }
+
     /// Visibility grants this provider permission to repair its derived asset.
     /// Repeated geometry/state input retains the same lease and does no I/O.
     func updateVisiblePreviewDemand(with wallpapers: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) {
@@ -94,7 +108,7 @@ final class AppKitThumbnailProvider {
                 guard let self, let demand else { return }
                 demand.isChecking = false
                 guard !cancellation.cancelled, self.visiblePreviews[identity] === demand, needsPreview,
-                      let current = manager.wallpapers.first(where: { $0.id.utf8.elementsEqual(snapshot.id.utf8) }),
+                      let current = Self.currentVideo(withID: snapshot.id, in: manager.wallpapers),
                       current.path == snapshot.path, current.thumbnailPath == snapshot.thumbnailPath else { return }
                 manager.ensurePreviewAssetsForWallpaper(current, expectedGeneration: generation)
             }
