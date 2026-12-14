@@ -72,7 +72,7 @@ Web Combo 按原 option identity 选择与提交，可保留同标题不同值�
 - Web 与视频、Scene 的产品状态分离，但共享高层播放切换、显示器、系统中断和音频采集合同。显式暂停由 WebKit 原生媒体门与所有 frame 的页面调度门执行，冻结 RAF、定时器、CSS/Web Animations；恢复保留作者自行暂停的动画。调度门不接管 Web Worker 等独立执行域，不承诺冻结任意后台计算。
 - 每个播放 request 使用显式 identity；旧 navigation、旧 surface、旧 property replay 和旧异步回调不得修改新 request。
 - Web 项目通过受控本地 scheme 和明确的资源根加载，不以任意 `file://` 权限换取兼容。mwx-local 请求路径的百分号合同：三条生产路径（入口构造、randomFile/`__absolute__` 逐段编码、页面 `encodeURIComponent`）都恰好编码一次，resolve 侧取 `percentEncodedPath` 按段解码恰好一次（`WebWallpaperLocalSchemeHandler.decodedRequestPath`，`+Resolve.swift`）——既不做第二次整体解码（字面 `%XX` 文件名会解析到错误路径且缓存键碰撞），也不用 `URL.path`（它把段内 `%2F` 解码成路径分隔符）。
-- Wallpaper Engine property、audio、media、pause、input 等桥接按声明和需求启用；存在 handler 或路由不等于用户可见行为已经通过。
+- Wallpaper Engine property、audio、media、pause、input 等桥接按声明和需求启用；存在 handler 或路由不等于用户可见行为已经通过。属性、文档标识和目录通知共用脚本字符串转义。宿主按原始 UTF-8 跳过不可能命中的替换，仍依次处理反斜杠、双引号、换行、回车、U+2028 和 U+2029。目录数组按原顺序直接拼接，保留重复项与空字符串，不替代路径授权。
 - macOS 桌面输入不宣称与 Windows Wallpaper Engine 等价。单宿主的 click-through、hit test 和短时接管必须以“不吞桌面输入、不产生长期 focus/Space 副作用”为上限。宿主确认桌面输入资格或手势归属后，移动只查预热区，按下、拖动和释放只查实际交互区，滚轮两者都不查。预热仍先于位置去重。原生事件与轮询先更新被动状态，再派发对应事件，同次复用六位小数坐标和按钮掩码。
 - 不新增第二套生产 Web 宿主。只有现有宿主无法满足且有可复现证据时，才允许提出替代方案；替代必须同批撤销旧 owner。
 

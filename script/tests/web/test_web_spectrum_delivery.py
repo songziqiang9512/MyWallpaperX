@@ -1,6 +1,7 @@
 """Run the production spectrum payload and delivery with delayed WebKit replies."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -67,7 +68,20 @@ enum WKContentWorld { case page }
     @MainActor static func settle() async {
         for _ in 0..<8 { await Task.yield() }
     }
+    @MainActor static func checkBridgeLiterals() {
+        let path = "A\\B\"C\r\n\u{2028}\u{2029}"
+        let quoted = #""A\\B\"C\r\n\u2028\u2029""#
+        let title = "图集 🌿\tCafé/e\u{301} — 1"
+        let expected = "[\"\",\"" + title + "\"," + quoted + "," + quoted + "]"
+        expect(WebWallpaperHostSupport.javaScriptQuotedString(path).utf8.elementsEqual(quoted.utf8),
+               "retain the six ordered escapes for individual frame values")
+        expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: []) == "[]", "no phantom empty path")
+        expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: [""]) == "[\"\"]", "one empty path")
+        let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: ["", title, path, path])
+        expect(files.utf8.elementsEqual(expected.utf8), "keep directory order, spelling, escapes and duplicates")
+    }
     @MainActor static func main() async {
+        checkBridgeLiterals()
         let adapter = Adapter(), first = WKWebView(), second = WKWebView()
         let endpoint1 = adapter.frameEndpointRegistry.register(documentNonce: "one", frameInfo: WKFrameInfo(1), in: first)!
         let endpoint2 = adapter.frameEndpointRegistry.register(documentNonce: "two", frameInfo: WKFrameInfo(2), in: first)!
@@ -177,16 +191,15 @@ class WebSpectrumDeliveryTests(unittest.TestCase):
         methods = "\n".join(method(delivery, marker) for marker in [
             "func sequencedPushScript(", "func pushAudioSpectrum(", "private func deliverAudioSpectrum(",
         ])
-        support = (HOST.parent / "Support/WebWallpaperHostSupport.swift").read_text()
-        quoting = "enum WebWallpaperHostSupport {\n" + method(support, "static func javaScriptQuotedString(") + "\n}"
-        harness = HARNESS.replace("// PRODUCTION_TYPES",
-                                  quoting + "\n@MainActor\n" + payload + "\n@MainActor\n" + registry)
+        support = HOST.parent / "Support/WebWallpaperHostSupport.swift"
+        harness = HARNESS.replace("// PRODUCTION_TYPES", "@MainActor\n" + payload + "\n@MainActor\n" + registry)
         harness = harness.replace("// PRODUCTION_METHODS", methods)
         with tempfile.TemporaryDirectory(prefix="mwx-web-spectrum-delivery-") as temporary:
             source = Path(temporary) / "Harness.swift"
             binary = Path(temporary) / "harness"
             source.write_text(harness)
-            compiled = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(source), "-o", str(binary)],
+            compiler = ["swiftc"] if sys.platform.startswith("linux") else ["xcrun", "swiftc"]
+            compiled = subprocess.run([*compiler, "-parse-as-library", str(support), str(source), "-o", str(binary)],
                                       capture_output=True, text=True, timeout=90)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)

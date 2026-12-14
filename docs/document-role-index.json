@@ -1169,10 +1169,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a8f1165ab395aecf5b52e787172c7a0eed5eb8c31b6a2e2d53dcc36b2b58b780",
+        "sourceSHA256": "b863ab97014b3133108b33ba59c09d4a49dfc4bd6d91e9e86f47e051c8dc6259",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域、被动鼠标转发与按屏撤销频谱需求的入口。",
-        "limitations": "按当前实现核对入口，隔离输入检查不代表 AppKit、WebKit 实际桌面交互或全部作者内容验收。"
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。",
+        "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
       }
     },
     {

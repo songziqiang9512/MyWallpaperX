@@ -29,18 +29,37 @@ enum WebWallpaperHostSupport {
     }
 
     static func javaScriptQuotedString(_ raw: String) -> String {
-        let escaped = raw
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
-            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
-        return "\"\(escaped)\""
+        "\"\(javaScriptEscaped(raw))\""
+    }
+
+    private static func javaScriptEscaped(_ raw: String) -> String {
+        // Check the original bytes only: no replacement introduces a later search character.
+        // E2 covers both Unicode line separators. Keep Foundation's ordered replacements.
+        var source = raw
+        return source.withUTF8 { bytes in
+            var escaped = raw
+            if bytes.contains(0x5C) { escaped = escaped.replacingOccurrences(of: "\\", with: "\\\\") }
+            if bytes.contains(0x22) { escaped = escaped.replacingOccurrences(of: "\"", with: "\\\"") }
+            if bytes.contains(0x0A) { escaped = escaped.replacingOccurrences(of: "\n", with: "\\n") }
+            if bytes.contains(0x0D) { escaped = escaped.replacingOccurrences(of: "\r", with: "\\r") }
+            if bytes.contains(0xE2) {
+                escaped = escaped
+                    .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+                    .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+            }
+            return escaped
+        }
     }
 
     static func javaScriptArrayLiteral(from strings: [String]) -> String {
-        let quoted = strings.map { javaScriptQuotedString($0) }
-        return "[\(quoted.joined(separator: ","))]"
+        guard let first = strings.first else { return "[]" }
+        var result = "[\""
+        result += javaScriptEscaped(first)
+        for value in strings.dropFirst() {
+            result += "\",\""
+            result += javaScriptEscaped(value)
+        }
+        result += "\"]"
+        return result
     }
 }
