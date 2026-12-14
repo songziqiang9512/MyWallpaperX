@@ -285,16 +285,20 @@ import Foundation
             let target = try content(for: reference)
             return try makeSnapshot(source: .single(target.reference), items: [target], query: nil)
         }
-        let values: [WallpaperContentItem]
         if let resolvedProjection, resolvedProjection.catalogRevision == catalog.catalog.revision,
            resolvedProjection.relationshipsRevision == relationships.revision,
            resolvedProjection.resetEpoch == relationships.resetEpoch {
-            values = resolvedProjection.items
-        } else {
-            values = try WallpaperLibraryQuery.resolve(presentation.queryResult.items.map(\.reference),
-                catalog: catalog.catalog, relationships: relationships)
+            return try makeSnapshot(source: .page(page), items: resolvedProjection.items, query: presentation.queryState)
         }
-        return try makeSnapshot(source: .page(page), items: values, query: presentation.queryState)
+        // Resolve current facts in display order without copying a second page of cards.
+        let references = presentation.queryResult.items.map(\.reference)
+        let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog.catalog, relationships: relationships,
+                                                         scope: .references(references))
+        let entries = try references.map { reference in
+            try resolver.withResolvedItem(reference) { Self.playbackEntry(for: $0, as: $0.reference) }
+        }
+        return try WallpaperPlaybackSequence.Snapshot(source: .page(page), revision: projectionRevision,
+            entries: entries, sourceQuery: presentation.queryState)
     }
 
     func play(_ reference: WallpaperReference, from captured: WallpaperPlaybackSequence.Snapshot? = nil,
@@ -353,6 +357,20 @@ import Foundation
         }
     }
 
+    private static func playbackEntry(for item: WallpaperContentItem, as reference: WallpaperReference) -> WallpaperPlaybackSequence.Entry {
+        let runtime: WallpaperRuntimeKind?
+        switch item.kind {
+        case .video: runtime = .video
+        case .image: runtime = .systemStill
+        case .web: runtime = .web
+        case .scene: runtime = .scene
+        case .unknown: runtime = nil
+        }
+        return .init(reference: reference, runtime: runtime,
+            isPlayable: item.capabilities.contains(.play) && runtime != nil,
+            resourceRevision: item.metadata.resourceRevision)
+    }
+
     private func makeSnapshot(source: WallpaperPlaybackSequence.Source, items: [WallpaperContentItem],
                               query: WallpaperLibraryQueryState?, preserving original: WallpaperPlaybackSequence.Snapshot? = nil,
                               preferredReference: WallpaperReference? = nil) throws -> WallpaperPlaybackSequence.Snapshot {
@@ -390,17 +408,7 @@ import Foundation
                     continue
                 }
             }
-            let runtime: WallpaperRuntimeKind?
-            switch items[index].kind {
-            case .video: runtime = .video
-            case .image: runtime = .systemStill
-            case .web: runtime = .web
-            case .scene: runtime = .scene
-            case .unknown: runtime = nil
-            }
-            entries.append(.init(reference: reference, runtime: runtime,
-                isPlayable: items[index].capabilities.contains(.play) && runtime != nil,
-                resourceRevision: items[index].metadata.resourceRevision))
+            entries.append(Self.playbackEntry(for: items[index], as: reference))
         }
         return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
             entries: entries, sourceQuery: query)

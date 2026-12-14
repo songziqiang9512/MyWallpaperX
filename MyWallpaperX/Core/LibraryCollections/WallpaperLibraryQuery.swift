@@ -479,14 +479,19 @@ nonisolated enum WallpaperLibraryQuery {
                 if let single { return key == single }
                 return targets?.contains(key) ?? true
             }
+            let rowCount = catalog.videos.count + catalog.images.count + catalog.downloads.count
             if targets == nil, aliases.isEmpty {
-                items.reserveCapacity(catalog.videos.count + catalog.images.count + catalog.downloads.count)
+                items.reserveCapacity(rowCount)
             }
             for rows in [catalog.videos, catalog.images, catalog.downloads] {
                 for index in rows.indices {
                     let key = try canonical(rows[index].reference)
                     guard includes(key) else { continue }
                     guard rows[index].providerReference == key || items[key] == nil else { continue }
+                    // Skip all-miss, single and speculative cover/history requests.
+                    if items.isEmpty, case .references = scope, let targets, targets.count > 1 {
+                        items.reserveCapacity(min(targets.count, rowCount))
+                    }
                     let normalized: ArraySlice<WallpaperContentItem> = rows[index].reference == key
                         ? rows[index...index]
                         : [WallpaperLibraryQuery.replacingReference(rows[index], with: key)]
@@ -514,8 +519,14 @@ nonisolated enum WallpaperLibraryQuery {
         }
 
         func resolve(_ reference: WallpaperReference) throws -> WallpaperContentItem {
+            return try withResolvedItem(reference) { $0 }
+        }
+
+        /// Project straight from the immutable row, keeping the same fallback as a full card.
+        func withResolvedItem<Result>(_ reference: WallpaperReference, _ project: (WallpaperContentItem) -> Result) throws -> Result {
             let key = try canonical(reference)
-            return items[key]?.first ?? WallpaperLibraryQuery.unavailable(key, locator: locators[key])
+            if let row = items[key] { return project(row[row.startIndex]) }
+            return project(WallpaperLibraryQuery.unavailable(key, locator: locators[key]))
         }
 
         func resolveForPresentation(_ reference: WallpaperReference, loadedProviders: Set<WallpaperProvider>) throws -> WallpaperContentItem? {

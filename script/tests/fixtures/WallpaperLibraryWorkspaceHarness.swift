@@ -397,6 +397,21 @@ struct WorkspacePause { let isUserPaused: Bool }
                 projected.dropFirst().first?.resourceRevision == "v1"
                 && projected.last?.reference == nfd && projected.last?.isPlayable == false
                 && projected.last?.resourceRevision == nil
+
+            // The catalog updates before the queued view refresh. Keep the displayed order,
+            // but neither a stale receipt nor an old ticket can grant playback to a removed owner.
+            let receipt = (inputs.revision, bound.relationships.revision, bound.relationships.resetEpoch,
+                           bound.presentation.queryResult.items)
+            inputs.revision += 1
+            inputs.loadedProviders.insert(.steamWorkshop)
+            inputs.downloads = [content(nfd, "Newly published", .scene)]
+            bound.catalog.publish(inputs)
+            let fresh = try bound.capturePlaybackSnapshot(for: nfd)
+            let retried = try bound.capturePlaybackSnapshot(for: nfd, resolvedProjection: receipt)
+            checks["play-click-resolves-current-owners-and-locator-fallback-in-display-order"] = fresh == retried
+                && fresh.entries.map(\.reference) == [local] + unknown
+                && fresh.entries.dropFirst().first == .init(reference: unknown[0], runtime: .web, isPlayable: false)
+                && fresh.entries.last == .init(reference: nfd, runtime: .scene, isPlayable: true, resourceRevision: "v1")
         }
         checks.merge(try await runWorkspaceRotationSourceChecks(root: database.deletingLastPathComponent()), uniquingKeysWith: { _, newer in newer })
         let applyManager = WallpaperManager()
