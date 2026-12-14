@@ -288,6 +288,25 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
                 )
             }
 
+            do {
+                var padded: [Float] = [0.25, -0.5, 99, -.zero, .nan, 99, 1.5, 0.75, 99]
+                let capture = SystemAudioCaptureBuffer(maximumFrameCount: 3)
+                var layout = format(flags: kAudioFormatFlagIsFloat, bits: 32, channelCount: 2, interleaved: true)
+                layout.mBytesPerFrame = 12
+                layout.mBytesPerPacket = 12
+                let list = AudioBufferList.allocate(maximumBuffers: 1)
+                defer { list.unsafeMutablePointer.deallocate() }
+                list.count = 1
+                let accepted = padded.withUnsafeMutableBufferPointer { values in
+                    list[0] = AudioBuffer(mNumberChannels: 2, mDataByteSize: 36, mData: values.baseAddress)
+                    return capture.append(list.unsafePointer, streamDescription: layout)
+                }
+                expect(accepted, "padded stereo accepted")
+                let channels = capture.decodedFrame!.signedChannels
+                expect(channels[0].map(\.bitPattern) == [Float(0.25), -.zero, 1.5].map(\.bitPattern)
+                    && channels[1] == [-0.5, 0, 0.75], "padded stereo skips padding and sanitizes only nonfinite input")
+            }
+
             let invalidPCM = capturedFloatInterleaved([Float.nan, Float.infinity], channelCount: 1)
             expect(invalidPCM.signedChannels[0] == [0, 0], "capture should sanitize non-finite PCM")
             let signedEdges = capturedFloatInterleaved([-Float.zero, -1, 1, -.infinity], channelCount: 1)
@@ -295,10 +314,10 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
                 == [-Float.zero, -1, 1, Float.zero].map(\.bitPattern),
                 "finite signed samples and negative zero retain their exact bits")
             let int16Edges = capturedInt16Interleaved([.min, .max, -1, 0], channelCount: 1)
-            expect(int16Edges.signedChannels[0] == [-1, Float(Int16.max) / 32_768, -1 / 32_768, 0],
+            expect(int16Edges.signedChannels[0] == [-1, Float(Int16.max) / 32_768, Float(-1) / 32_768, 0],
                 "Int16 signed endpoints retain their exact normalization")
             let int32Edges = capturedInt32Interleaved([.min, .max, -1, 0], channelCount: 1)
-            expect(int32Edges.signedChannels[0] == [-1, Float(Int32.max) / 2_147_483_648, -1 / 2_147_483_648, 0],
+            expect(int32Edges.signedChannels[0] == [-1, Float(Int32.max) / 2_147_483_648, Float(-1) / 2_147_483_648, 0],
                 "Int32 signed endpoints retain their exact normalization")
 
             let sampleRate: Float = 48_000
@@ -331,8 +350,12 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             expect(saved[0] == (3...7).map { Float($0*100)/32768 },"copy has exact latest samples")
             expect(saved[1] == saved[0].map { -$0 },"planar stereo stays aligned")
             expect(appendPlanar(8,6),"wrapped callback accepted")
+            let wrapped = history.decodedFrame!.signedChannels
+            expect(wrapped[0] == (6...13).map { Float($0*100)/32768 }
+                && wrapped[1] == wrapped[0].map { -$0 }, "direct ring decoding preserves both sides of the wrap")
             expect(windowCopy.decodedFrame!.signedChannels == saved,"pending snapshot immutable")
             expect(history.copyLatestFrames(8,to:windowCopy),"wrapped window copied")
+            expect(windowCopy.decodedFrame!.signedChannels == wrapped, "linear worker copy matches the wrapped ring")
             expect(windowCopy.decodedFrame!.signedChannels[0] == (6...13).map { Float($0*100)/32768 },"ring reads chronologically")
             expect(appendPlanar(14,20),"oversized callback keeps bounded tail")
             expect(history.copyLatestFrames(8,to:windowCopy),"oversized tail copied")

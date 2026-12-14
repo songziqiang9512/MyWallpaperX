@@ -176,16 +176,37 @@ nonisolated final class SystemAudioCaptureBuffer {
             channelCounts.prefix(capturedBufferCount).reduce(0, +)
         )
 
+        // The oldest frame can precede slot zero by at most one ring.
+        let start = writeFrameIndex - capturedFrameCount
+        let firstFrame = start < 0 ? start + maximumFrameCount : start
+        let framesUntilWrap = maximumFrameCount - firstFrame
+        let sampleBytes = sampleFormat.byteCount
         for bufferIndex in 0..<capturedBufferCount {
+            let bytes = storage[bufferIndex]
+            let byteCount = byteCounts[bufferIndex]
+            let stride = frameStrides[bufferIndex]
             for channelIndex in 0..<channelCounts[bufferIndex] {
-                var channel = Array(repeating: Float(0), count: capturedFrameCount)
-                for frameIndex in 0..<capturedFrameCount {
-                    channel[frameIndex] = decodedSample(
-                        format: sampleFormat,
-                        bufferIndex: bufferIndex,
-                        frameIndex: frameIndex,
-                        channelIndex: channelIndex
-                    )
+                let channelOffset = channelIndex * sampleBytes
+                func decode(_ load: (Int) -> Float) -> [Float] {
+                    (0..<capturedFrameCount).map { frameIndex in
+                        let physicalFrame = frameIndex < framesUntilWrap
+                            ? firstFrame + frameIndex : frameIndex - framesUntilWrap
+                        let offset = physicalFrame * stride + channelOffset
+                        guard offset + sampleBytes <= byteCount else { return 0 }
+                        return load(offset)
+                    }
+                }
+                let channel: [Float]
+                switch sampleFormat {
+                case .float32:
+                    channel = decode { offset in
+                        let value = bytes.load(fromByteOffset: offset, as: Float.self)
+                        return value.isFinite ? value : 0
+                    }
+                case .int16:
+                    channel = decode { Float(bytes.load(fromByteOffset: $0, as: Int16.self)) / 32_768 }
+                case .int32:
+                    channel = decode { Float(bytes.load(fromByteOffset: $0, as: Int32.self)) / 2_147_483_648 }
                 }
                 channels.append(channel)
             }
@@ -197,31 +218,6 @@ nonisolated final class SystemAudioCaptureBuffer {
 
     func reset() {
         invalidate()
-    }
-
-    private func decodedSample(
-        format: SampleFormat,
-        bufferIndex: Int,
-        frameIndex: Int,
-        channelIndex: Int
-    ) -> Float {
-        let physicalFrame = (writeFrameIndex - capturedFrameCount + maximumFrameCount + frameIndex)
-            % maximumFrameCount
-        let offset = physicalFrame * frameStrides[bufferIndex] + channelIndex * format.byteCount
-        guard offset + format.byteCount <= byteCounts[bufferIndex] else { return 0 }
-
-        let value: Float
-        switch format {
-        case .float32:
-            value = storage[bufferIndex].load(fromByteOffset: offset, as: Float.self)
-        case .int16:
-            let sample = storage[bufferIndex].load(fromByteOffset: offset, as: Int16.self)
-            value = Float(sample) / 32_768
-        case .int32:
-            let sample = storage[bufferIndex].load(fromByteOffset: offset, as: Int32.self)
-            value = Float(sample) / 2_147_483_648
-        }
-        return value.isFinite ? value : 0
     }
 
     private func invalidate() {
