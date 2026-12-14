@@ -729,7 +729,7 @@ nonisolated struct WallpaperLibraryCardStateProjection {
 
     init(items: [WallpaperContentItem], relationships: UserCollectionsSnapshot,
          committedReference: WallpaperReference?, sequenceTicket: PlaybackSwitchTicket?, runtimeTicket: PlaybackSwitchTicket?,
-         additionalItems: [WallpaperContentItem] = [], additionalReferences: [WallpaperReference] = [],
+         additionalReferences: [WallpaperReference] = [],
          pendingReference: WallpaperReference? = nil, pendingSequenceTicket: PlaybackSwitchTicket? = nil,
          pendingRuntimeTicket: PlaybackSwitchTicket? = nil) throws {
         // With no aliases, canonical(_:) already falls back to the input.
@@ -739,9 +739,8 @@ nonisolated struct WallpaperLibraryCardStateProjection {
         if !relationships.aliases.isEmpty {
             var references = Set(additionalReferences)
             references.formUnion(relationships.favorites.lazy.map(\.reference))
-            for rows in [items, additionalItems] {
-                for index in rows.indices { references.insert(rows[index].reference) }
-            }
+            // Resolved owners are already canonical. Only the raw inputs can need aliases.
+            for index in items.indices { references.insert(items[index].reference) }
             let playbackReferences = Set([committedReference, pendingReference].compactMap { $0 })
             let transientReferences = playbackReferences.subtracting(references)
             references.formUnion(playbackReferences)

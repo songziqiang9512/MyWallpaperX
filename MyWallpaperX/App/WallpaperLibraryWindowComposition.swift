@@ -667,31 +667,28 @@ import Combine
                     pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket, canonical: canonical)
                 return
             }
-            // Keep the page-first raw order. Aliases can share a resolved
-            // owner, while the page may still need repeated positions.
+            // Keep every page position. Only the first row per provider reference supplies
+            // actions, but validate conflicting references too, in original order.
             let pageItems = state.queryResult.items
-            var positions: [WallpaperReference: Int] = [:]
-            var references: [WallpaperReference] = []
-            for rows in [pageItems, catalog.downloads] {
-                for index in rows.indices {
-                    let reference = rows[index].reference
-                    guard positions[reference] == nil else { continue }
-                    positions[reference] = references.count
-                    references.append(reference)
-                }
-            }
-            let resolved = try WallpaperLibraryQuery.resolve(references, catalog: catalog, relationships: relationships)
-            var downloads: [WallpaperReference: WallpaperContentItem] = [:]
+            var references = pageItems.map(\.reference)
+            var downloadOwners: [WallpaperReference: WallpaperReference] = [:]
             for index in catalog.downloads.indices {
                 let provider = catalog.downloads[index].providerReference
-                guard downloads.index(forKey: provider) == nil,
-                      let position = positions[catalog.downloads[index].reference] else { continue }
-                downloads[provider] = resolved[position]
+                let reference = catalog.downloads[index].reference
+                if let first = downloadOwners[provider] {
+                    if first == reference { continue }
+                } else {
+                    downloadOwners[provider] = reference
+                }
+                references.append(reference)
             }
-            downloadedContent = downloads
+            let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships,
+                                                             scope: .references(references))
+            let sourceItems = try references.prefix(pageItems.count).map { try resolver.resolve($0) }
+            downloadedContent = try downloadOwners.mapValues { try resolver.resolve($0) }
             let projection = try WallpaperLibraryCardStateProjection(items: pageItems, relationships: relationships,
                 committedReference: committed?.reference, sequenceTicket: committed?.ticket, runtimeTicket: manager.playbackSwitch.committed?.ticket,
-                additionalItems: resolved, additionalReferences: relationships.members.map(\.reference),
+                additionalReferences: relationships.aliases.isEmpty ? [] : relationships.members.map(\.reference),
                 pendingReference: pending?.proposal.entry.reference, pendingSequenceTicket: pending?.ticket,
                 pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket)
             cardState = projection
@@ -699,9 +696,6 @@ import Combine
             playlistNames = [:]
             for member in relationships.members {
                 if let name = names[member.playlistID] { playlistNames[projection.canonical(member.reference), default: []].append(name) }
-            }
-            let sourceItems = pageItems.indices.compactMap { index in
-                positions[pageItems[index].reference].map { resolved[$0] }
             }
             sourceSnapshot = try state.page.isRemoteBrowse ? nil : sourceItems.first.map {
                 try workspace.capturePlaybackSnapshot(for: $0.reference,

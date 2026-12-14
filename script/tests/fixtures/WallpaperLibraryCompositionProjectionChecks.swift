@@ -253,6 +253,27 @@
             && owner.playlistNames.isEmpty && owner.workspace.presentation.errors == 1 && owner.workspace.captures == 1
             && owner.downloadedContentWrites == 3
     }
+    do {
+        // The online grid has no local page rows. A relocated download must still
+        // use its current native owner for actions, favorites and playlist labels.
+        let owner = ProjectionComposition()
+        var page = WallpaperLibraryPresentationState()
+        page.page = .workshop
+        let middle = WallpaperReference(provider: .steamWorkshop, sourceID: "moved")
+        let target = WallpaperReference(provider: .steamWorkshop, sourceID: "current")
+        let native = content(target, title: "Current native row")
+        let online = WallpaperLibraryCatalog(downloads: [content(download), native], revision: 2)
+        let input = UserCollectionsSnapshot(revision: 7, resetEpoch: epoch,
+            playlists: [.init(id: listID, name: "Shared", sidebarRank: 0)],
+            members: [.init(playlistID: listID, reference: middle, position: 0, addedAt: .distantPast)],
+            favorites: [.init(reference: download)], recent: [],
+            aliases: [.init(alias: download, canonical: middle, proof: .explicitUserRelocation),
+                      .init(alias: middle, canonical: target, proof: .explicitUserRelocation)], locators: [])
+        owner.prepare(page, catalog: online, relationships: input, signature: signature(page), previous: nil)
+        checks["online-only-downloads-follow-relocations-to-native-actions-and-badges"] =
+            owner.downloadedContent == [download: native, target: native] && owner.workspace.captures == 0
+            && owner.cardState?.isFavorite(target) == true && owner.playlistNames == [target: ["Shared"]]
+    }
     let ticketState = state, ticketRelations = ticketRelationships()
     let ticketCatalog = WallpaperLibraryCatalog(videos: [content(a), content(b), content(outside)],
         downloads: [content(download)], revision: 2)
