@@ -2,12 +2,14 @@ import Foundation
 
 extension SILService {
     func libraryContentItems(from values: [SILWallpaper],
-        reusing previous: ((WallpaperReference, String) -> WallpaperContentItem?)? = nil) async -> [WallpaperContentItem] {
+        reusing confirmed: [Bool?] = []) async -> [WallpaperContentItem] {
         // SILWallpaper stays on its actor. Only immutable file inputs cross to the worker.
-        let inputs = values.map { value in
+        // Only this exact ordered snapshot can supply known facts. Unknown slots still require a probe.
+        let aligned = confirmed.count == values.count
+        let inputs = values.indices.map { index in
+            let value = values[index]
             let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-            let reuse = previous?(reference, value.path)?.publishedAvailability.isAvailable
-            return (reference, value.path, reuse)
+            return (reference, value.path, aligned ? confirmed[index] : nil)
         }
         let worker = Task.detached(priority: .utility) {
             var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]

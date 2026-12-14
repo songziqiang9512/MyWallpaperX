@@ -339,23 +339,28 @@ import Foundation
         imageTask?.cancel()
         let rows = catalog.images
         let positions = localPositions[.staticImageLibrary] ?? [:]
-        let previous: (WallpaperReference, String) -> WallpaperContentItem? = { reference, path in
-            guard let index = positions[reference]?.first else { return nil }
-            let item = rows[index]
-            return item.locator.path?.utf8.elementsEqual(path.utf8) == true ? item : nil
-        }
         let reuse = !refreshImages && publishedRevisions[.staticImageLibrary] == revisions[.staticImageLibrary]
         let revision = nextRevision(.staticImageLibrary)
-        let initial = values.map { value in
-            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-            let available = previous(reference, value.path)?.publishedAvailability.isAvailable ?? true
-            return StaticImageLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
+        var sameOrder = positions.count == values.count
+        var confirmed = reuse ? [Bool?](repeating: nil, count: values.count) : []
+        let initial = values.indices.map { index in
+            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: values[index].id)
+            let slots = positions[reference]
+            sameOrder = sameOrder && slots?.count == 1 && slots?.first == index
+            var available = true
+            if let first = slots?.first, rows[first].locator.path?.utf8.elementsEqual(values[index].path.utf8) == true {
+                available = rows[first].publishedAvailability.isAvailable
+                if reuse { confirmed[index] = available }
+            }
+            return StaticImageLibraryContentProjection.project(values[index], facts: .init(isPublishedLocally: true,
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
-                localURL: URL(fileURLWithPath: value.path)))
+                localURL: URL(fileURLWithPath: values[index].path)))
         }
-        publish(initial, provider: .staticImageLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional)
-        imageTask = Task { [weak self, images] in
-            let items = await images.libraryContentItems(from: values, reusing: reuse ? previous : nil)
+        publish(initial, provider: .staticImageLibrary, revision: revision,
+                loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional,
+                positions: sameOrder ? positions : nil)
+        imageTask = Task { [weak self, images, confirmed] in
+            let items = await images.libraryContentItems(from: values, reusing: confirmed)
             guard !Task.isCancelled, let self, self.publish(items, provider: .staticImageLibrary, revision: revision) else { return }
             self.refreshImages = false
         }

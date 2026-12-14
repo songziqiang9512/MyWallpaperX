@@ -950,6 +950,22 @@
             controller.replaceVideos([moved, updated], loaded: true)
             checks["removing-a-duplicate-cannot-retain-a-stale-offset"] =
                 controller.videoTask == nil && controller.localPositions[.videoLibrary] == [a: [1], b: [0]]
+
+            let still = try image(id: first.id, path: first.path)
+            let offline = try image(id: second.id, path: second.path)
+            let movedStill = try image(id: first.id, path: second.path)
+            controller.replaceImages([still, offline])
+            await controller.imageTask?.value
+            controller.replaceImages([still, offline, movedStill])
+            await controller.imageTask?.value
+            checks["image-duplicate-consumes-last-file-facts-even-with-a-checked-first-row"] =
+                controller.catalog.images.map(\.publishedAvailability) == [.unavailable, .unavailable, .unavailable]
+            controller.replaceImages([still, offline])
+            await controller.imageTask?.value
+            let key = WallpaperReference(provider: .staticImageLibrary, sourceID: first.id)
+            checks["image-removal-rebuilds-offsets-and-probes-a-different-first-path"] =
+                controller.localPositions[.staticImageLibrary]?[key] == [0]
+                && controller.catalog.images.map(\.publishedAvailability) == [.available, .unavailable]
         }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
