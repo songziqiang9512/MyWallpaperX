@@ -334,7 +334,14 @@ actor OnlineImageThumbnailCache {
             // Disk eviction already bounds these files. Inspect names once on
             // account change instead of retaining every URL ever requested.
             for file in (try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil)) ?? [] {
-                let name = file.lastPathComponent.replacingOccurrences(of: "_", with: "/").replacingOccurrences(of: "-", with: "+")
+                let filename = file.lastPathComponent
+                // Keep Foundation's original handling for non-ASCII or escaped names.
+                let needsConversion = filename.utf8.contains {
+                    $0 >= 0x80 || $0 == UInt8(ascii: "_") || $0 == UInt8(ascii: "-")
+                }
+                let name = needsConversion
+                    ? filename.replacingOccurrences(of: "_", with: "/").replacingOccurrences(of: "-", with: "+")
+                    : filename
                 guard let data = Data(base64Encoded: name), let key = String(data: data, encoding: .utf8),
                       key.hasPrefix(scope.keyPrefix) else { continue }
                 try? FileManager.default.removeItem(at: file)
@@ -450,9 +457,15 @@ actor OnlineImageThumbnailCache {
 
     private func cacheFile(for url: URL) -> URL {
         // URL → 安全文件名（用 base64 编码避免特殊字符）
-        let name = Data(url.absoluteString.utf8).base64EncodedString()
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "+", with: "-")
+        let encoded = Data(url.absoluteString.utf8).base64EncodedString()
+        let bytes = encoded.utf8.map { byte -> UInt8 in
+            switch byte {
+            case UInt8(ascii: "/"): UInt8(ascii: "_")
+            case UInt8(ascii: "+"): UInt8(ascii: "-")
+            default: byte
+            }
+        }
+        let name = String(decoding: bytes, as: UTF8.self)
         return cacheDir.appendingPathComponent(name)
     }
 }

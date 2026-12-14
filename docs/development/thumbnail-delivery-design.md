@@ -172,6 +172,8 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 
 R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。已取得Data仅在冷准备入口计算一次32B内容签名，挂到原请求键和LRU Entry以免同URL不同Data误合并或旧大图吞新图；暖peek不哈希，不另建revision索引。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
 
+[在线缩略图原始缓存](../../MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift)。
+
 - R114先贯穿共享缓存、SIL/Video、原Grid/Adapter/picker和两类详情。共用`ThumbnailRequest`只含实际二维backing像素和fill/fit，置于`Shared`值类型层，Core不依赖UI缓存；矩形比例不因两轴独立取档改变，原方卡64px档仍可用于方形需求。
 - 覆盖匹配允许每轴1个整数栅格像素的舍入，仍如实记录实际像素；两像素不足拒绝，旧225派生不能据此冒原生上限。真实AV的576px fit目标曾返回575×324，严格比较使候选重复提帧；此规则修正实际舍入语义，不加重试上限掩盖问题。
 - 首次需求由图像框自身[`setFrameSize`](https://developer.apple.com/documentation/appkit/nsview/setframesize%28_%3A%29)的实际尺寸变化通知原Inspector，先调用super；父层不轮询深层bounds，也不在每轮layout重复查模型。挂载/换屏沿原生命周期重授予，不加尺寸影子状态、不改约束或同步绘制。真实窗口首挂、拆挂、取消与不变模型读取预算已由两类详情原生门验证。
