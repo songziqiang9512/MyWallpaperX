@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-15",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "15ac1a71e5d2c5949704564afec07669cd2834bd7ce932547429146ef8362e40",
+        "sourceSHA256": "ade329d7a83575165d24add5a18f10b47f587c8c23cca2b2ad010e43e6767aef",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Steam 浏览暖返回的滚动身份、快照串行、同存储复用和原始 ID 保留。",
-        "limitations": "Linux 只核对实际 Swift 前置与受控布局回执；未验真实账号、AppKit 首帧或实体滚动。"
+        "scope": "核对工坊串行入库的复制权交接、取消与账号复核，保留现有下载准入和发布边界。",
+        "limitations": "Linux 以模拟 helper 和临时目录验证执行器；未验 macOS 文件系统与在线 Steam 下载。"
       }
     },
     {

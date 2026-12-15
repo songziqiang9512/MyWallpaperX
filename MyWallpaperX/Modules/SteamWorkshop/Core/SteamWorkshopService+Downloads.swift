@@ -255,7 +255,10 @@ extension SteamWorkshopService {
                 self.steamServiceClient.removeEventObserver(observer)
                 self.activeDownloadTasks[key] = nil
                 self.cancellationFeedbackByDownloadJobKey.removeValue(forKey: key)
-                if self.libraryCopyJobKey == key { self.libraryCopyJobKey = nil }
+                if self.libraryCopyJobKey == key {
+                    self.libraryCopyJobKey = nil
+                    for waiter in self.libraryCopyWaiters.values { waiter.finish() }
+                }
                 if self.activeDownloadJobKeysByItemID[request.id] == key {
                     self.activeDownloadJobKeysByItemID[request.id] = nil
                     self.activeDownloadItemIDs.remove(request.id)
@@ -573,7 +576,13 @@ extension SteamWorkshopService {
     private func claimLibraryCopy(jobKey: String) async throws {
         // Each copy measures the volume after the preceding copy has finished writing.
         while libraryCopyJobKey != nil {
-            try await Task.sleep(nanoseconds: 100_000_000)
+            // Registration and release share MainActor. Cancellation ends only this wait.
+            let release = AsyncStream<Void>.makeStream()
+            libraryCopyWaiters[jobKey] = release.continuation
+            var waiter = release.stream.makeAsyncIterator()
+            _ = await waiter.next()
+            libraryCopyWaiters[jobKey] = nil
+            try Task.checkCancellation()
         }
         libraryCopyJobKey = jobKey
     }

@@ -371,6 +371,7 @@ final class SteamWorkshopService: ObservableObject {
     /// 恢复即移出并复用既有出队路径。重启后按普通 queued 任务自然续跑。
     var pausedDownloadItemIDs: Set<String> = []
     var libraryCopyJobKey: String?
+    var libraryCopyWaiters: [String: AsyncStream<Void>.Continuation] = [:]
     let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     let steamLibraryVersionLeaseRegistry = SteamWorkshopLibraryVersionLeaseRegistry()
     var libraryVersionReclamationTask: Task<Void, Never>?

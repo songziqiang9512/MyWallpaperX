@@ -260,6 +260,7 @@ final class Transport: SteamServiceTransporting {
         SceneDaemonClient.shared.stopped = true
         SceneDaemonClient.shared.completion = { done(true) }
     }
+    let copyBarrier = SteamDownloadCleanupBarrier()
     let stagingCleanupBarrier = SteamDownloadCleanupBarrier()
     var removingDownloadIDs: Set<String> = []
     // 2305fea3 把暂停集合的用法加进了 +Downloads.swift（属性在主类上）；
@@ -282,6 +283,7 @@ final class Transport: SteamServiceTransporting {
     var activeDownloadTasks: [String: Task<Void, Never>] = [:]
     var cancellationFeedbackByDownloadJobKey: [String: Bool] = [:]
     var libraryCopyJobKey: String?
+    var libraryCopyWaiters: [String: AsyncStream<Void>.Continuation] = [:]
     var statusMessage = ""; var downloadError: String?
     var isAuthenticating = false; var isLoginSheetPresented = false
     enum Phase { case credentials, awaitingGuardCode }; var authPhase = Phase.credentials
@@ -373,7 +375,7 @@ final class Transport: SteamServiceTransporting {
         transport.failJobStoreBeforeAllocatedEvent = mode == "staging-save-failure"; transport.rejectStagingAcknowledgementWithIntegrity = mode == "staging-ack-timeout"
         transport.allocatedEventHasWrongAccountEpoch = mode == "allocated-wrong-account-epoch"; transport.allocatedEventOmitsAccountEpoch = mode == "allocated-missing-account-epoch"
         transport.allocatedEventHasWrongBirth = mode == "allocated-wrong-birth"; transport.terminalReceiptHasWrongBirth = mode == "terminal-wrong-birth"
-        transport.hold = mode.hasPrefix("late-cleanup-") || mode.hasPrefix("ready-update-delete") || ["cancel", "switch", "concurrent-cancel", "concurrent-success",
+        transport.hold = mode.hasPrefix("copy-") || mode.hasPrefix("late-cleanup-") || mode.hasPrefix("ready-update-delete") || ["cancel", "switch", "concurrent-cancel", "concurrent-success",
             "prebind-replacement", "allocated-wrong-account-epoch",
             "allocated-missing-account-epoch", "allocated-wrong-birth"].contains(mode)
         transport.replaceStagingBeforeProgress = mode == "prebind-replacement"
@@ -574,6 +576,73 @@ final class Transport: SteamServiceTransporting {
             }, "an unscoped or physically mismatched allocated event must never release helper writes")
             precondition(service.downloadJobStore.job(id: key.split(separator: "-").dropLast().joined(separator: "-"))?.stagingPath == nil)
             transport.finishHeldCancellation(jobId: key)
+        }
+        if mode.hasPrefix("copy-") {
+            let first = service.downloadJobStore.activeJob(forWorkshopItemId: "123456")!
+            service.copyBarrier.heldJobID = first.id
+            service.downloadWorkshopItem(id: "654321", pageTitle: "second")
+            let second = service.downloadJobStore.activeJob(forWorkshopItemId: "654321")!
+            let secondKey = "\(second.id)-\(second.attempt)"
+            while transport.commands.filter({ $0["command"] as? String == "acknowledgeDownloadStaging" }).count < 2 {
+                await Task.yield()
+            }
+            transport.finishHeldSuccess(jobId: key)
+            while service.copyBarrier.enteredJob == nil { await Task.yield() }
+            transport.finishHeldSuccess(jobId: secondKey)
+            while service.libraryCopyWaiters[secondKey] == nil { await Task.yield() }
+            precondition(service.downloadJobStore.job(id: second.id)?.state == .staged)
+            service.downloadWorkshopItem(id: "654321", pageTitle: "duplicate")
+            precondition(service.activeDownloadTasks.count == 2 && service.downloadJobStore.jobs.count == 2)
+            precondition(service.libraryCopyJobKey == key)
+            switch mode {
+            case "copy-handoff":
+                service.downloadWorkshopItem(id: "789123", pageTitle: "third")
+                precondition(service.activeDownloadTasks.count == 2
+                    && service.downloadJobStore.activeJob(forWorkshopItemId: "789123")?.state == .queued)
+                service.cancelDownload(itemID: "789123")
+            case "copy-owner-cancel": service.cancelDownload(itemID: "123456")
+            case "copy-owner-error":
+                let stage = URL(fileURLWithPath: transport.receipt["stagingPath"] as! String)
+                try Data("wrong".utf8).write(to: stage.appendingPathComponent("index.html"))
+            case "copy-waiter-cancel":
+                service.cancelDownload(itemID: "654321")
+                while service.activeDownloadTasks[secondKey] != nil { await Task.yield() }
+                precondition(service.libraryCopyJobKey == key && service.libraryCopyWaiters.isEmpty)
+            case "copy-epoch":
+                service.steamServiceClient.accountEpoch += 1
+                service.steamAuth.steamId = "76561198000000001"
+            default: break
+            }
+            service.copyBarrier.release()
+            while !service.activeDownloadTasks.isEmpty { await Task.yield() }
+            precondition(service.libraryCopyJobKey == nil && service.libraryCopyWaiters.isEmpty)
+            let firstState: SteamDownloadJobState = mode == "copy-owner-error" ? .failed
+                : (mode == "copy-owner-cancel" || mode == "copy-epoch") ? .cancelled : .completed
+            let secondState: SteamDownloadJobState = (mode == "copy-waiter-cancel" || mode == "copy-epoch") ? .cancelled : .completed
+            precondition(service.downloadJobStore.job(id: first.id)?.state == firstState)
+            precondition(service.downloadJobStore.job(id: second.id)?.state == secondState)
+            for (id, state, old) in [("123456", firstState, "OLD READY POINTER"), ("654321", secondState, "OLD SECOND READY POINTER")] {
+                let data = try Data(contentsOf: service.downloadMetadataIndexDirectoryURL().appendingPathComponent(id + ".json"))
+                if state == .completed {
+                    let snapshot = try JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data)
+                    precondition(snapshot.commit?.workshopId == id)
+                } else {
+                    precondition(data == Data(old.utf8))
+                }
+            }
+            if mode == "copy-owner-error" {
+                try Data("hello".utf8).write(to: URL(fileURLWithPath: transport.receipt["stagingPath"] as! String)
+                    .appendingPathComponent("index.html"))
+                transport.hold = false
+                service.downloadWorkshopItem(id: "123456", pageTitle: "retry")
+                while !service.activeDownloadTasks.isEmpty { await Task.yield() }
+                let retry = service.downloadJobStore.job(id: first.id)!
+                precondition(retry.attempt == first.attempt + 1 && retry.state == .completed)
+                precondition(service.libraryCopyJobKey == nil && service.libraryCopyWaiters.isEmpty)
+            }
+            await service.steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return
         }
         if mode == "concurrent-cancel" {
             service.downloadWorkshopItem(id: "654321", pageTitle: "second")

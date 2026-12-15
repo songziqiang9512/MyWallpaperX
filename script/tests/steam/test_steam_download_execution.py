@@ -98,14 +98,18 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             '".mywallpaperx-steam-metadata", isDirectory: true) }\n'
             + '\n'.join(methods) + '\n}\nextension SteamWorkshopDownloadMetadataSnapshot {\n' + date_resolution + '\n}'
         )
-        # Hold only the asynchronous cleanup input leaf. The complete product
-        # executor and descriptor-bound cleanup bodies below remain unchanged.
+        # Suspend at the two handoff boundaries without replacing acquisition,
+        # descriptor-bound preparation, publication, or cleanup.
         downloads = (CORE / 'SteamWorkshopService+Downloads.swift').read_text()
         boundary = '                        try await self.removeOwnedDownloadStaging(cleanupJob)'
         if downloads.count(boundary) != 1:
             raise AssertionError('expected the one original catch cleanup boundary')
         downloads = downloads.replace(boundary,
             '                        await self.stagingCleanupBarrier.wait(for: cleanupJob)\n' + boundary)
+        claim = '                try await self.claimLibraryCopy(jobKey: key)'
+        if downloads.count(claim) != 1:
+            raise AssertionError('expected one library copy acquisition')
+        downloads = downloads.replace(claim, claim + '\n                await self.copyBarrier.wait(for: job)')
         executor = folder / 'Downloads.swift'
         executor.write_text(downloads)
         cls.binary = folder / 'execution'
@@ -139,7 +143,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
                 with (retained / 'payload').open('wb') as stream:
                     stream.truncate(17 * 1024 * 1024 * 1024)
             second_stage = root / 'staging' / ('job-' + 'b' * 32)
-            if mode.startswith('late-cleanup-') or mode in ('concurrent-cancel', 'concurrent-success', 'missing-resume-fresh'):
+            if mode.startswith(('late-cleanup-', 'copy-')) or mode in ('concurrent-cancel', 'concurrent-success', 'missing-resume-fresh'):
                 second_stage.mkdir(parents=True)
                 for name, value in files.items():
                     (second_stage / name).write_bytes(value)
@@ -147,7 +151,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             index.mkdir(parents=True)
             (index.parent / '.test-trash').mkdir()
             (index / '123456.json').write_text('OLD READY POINTER')
-            if mode in ('concurrent-cancel', 'concurrent-success'):
+            if mode.startswith('copy-') or mode in ('concurrent-cancel', 'concurrent-success'):
                 (index / '654321.json').write_text('OLD SECOND READY POINTER')
             if mode == 'publish-failure':
                 index.rename(root / 'outside-index')
@@ -337,6 +341,11 @@ class SteamDownloadExecutionTests(unittest.TestCase):
 
     def test_two_successes_serialize_library_copy_and_publish_both(self):
         self.run_case('concurrent-success')
+
+    def test_staged_copy_handoff_keeps_one_owner_and_rechecks_waiting_jobs(self):
+        for mode in ('copy-handoff', 'copy-owner-cancel', 'copy-owner-error', 'copy-waiter-cancel', 'copy-epoch'):
+            with self.subTest(mode=mode):
+                self.run_case(mode)
 
     def test_old_published_metadata_is_not_imported_or_rewritten(self):
         self.run_case('current-only-metadata')
