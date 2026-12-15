@@ -2,8 +2,86 @@ import Combine
 import Foundation
 
 @main struct WallpaperLibraryPresentationHarness {
+    @MainActor static func cachedLocateSortChecks() throws -> [String: Bool] {
+        let key = "mwx-locate-cache-" + UUID().uuidString
+        let coldDefaults = UserDefaults(suiteName: key)!
+        let staleDefaults = UserDefaults(suiteName: key + "-stale")!
+        defer {
+            coldDefaults.removePersistentDomain(forName: key)
+            staleDefaults.removePersistentDomain(forName: key + "-stale")
+        }
+        let date = Date(timeIntervalSince1970: 15)
+        let playlist = WallpaperPlaylist(name: "Playback list", createdAt: date, sidebarRank: 0)
+        let page = WallpaperLibraryPage.playlist(playlist.id)
+        let target = WallpaperReference(provider: .videoLibrary, sourceID: "target")
+        let ids = (0..<360).map { WallpaperReference(provider: .videoLibrary, sourceID: "item-\($0)") } + [target]
+        func rows(_ prefix: String) -> [WallpaperContentItem] {
+            ids.enumerated().map { pos, reference in
+                let label = reference == target ? "Target" : (pos % 2 == 0 ? "Alpha" : "Beta")
+                let spelling = pos % 3 == 0 ? "Café" : "Cafe\u{301}"
+                let title = "\(label) \(spelling) \((pos * 71) % 29) \(prefix)"
+                return .init(reference: reference, providerReference: reference,
+                    locator: .init(titleHint: title, mediaKind: .video), title: title, kind: .video,
+                    publishedAvailability: .available, capabilities: [.play, .inspect],
+                    metadata: .init(createdAt: date.addingTimeInterval(Double(pos % 7))),
+                    acquisition: .idle, update: .idle, aliases: [])
+            }
+        }
+        let relationships = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist],
+            members: ids.enumerated().map { pos, reference in
+                .init(playlistID: playlist.id, reference: reference, position: pos, addedAt: date)
+            }, favorites: [], recent: [], aliases: [], locators: [])
+        let current = WallpaperLibraryCatalog(videos: rows("new"), revision: 2, loadedProviders: [.videoLibrary])
+        let previous = WallpaperLibraryCatalog(videos: rows("old"), revision: 1, loadedProviders: [.videoLibrary])
+        let alpha = WallpaperLibraryQueryState(search: "Alpha", sort: .name, ascending: false, preferredColumns: 3, scrollOffset: 12)
+        var beta = alpha; beta.search = "Beta"
+        var all = alpha; all.clearFacets(); all.search = ""
+        let expectedAlpha = try WallpaperLibraryQuery.project(page: page, state: alpha, catalog: current, relationships: relationships)
+        let expectedBeta = try WallpaperLibraryQuery.project(page: page, state: beta, catalog: current, relationships: relationships)
+        let expectedAll = try WallpaperLibraryQuery.project(page: page, state: all, catalog: current, relationships: relationships)
+        let cold = WallpaperLibraryPresentation(collections: nil, defaults: coldDefaults)
+        precondition(cold.update(catalog: previous, relationships: relationships) && cold.switchPage(page)
+            && cold.setQueryState(alpha) && cold.switchPage(.images) && cold.update(catalog: current, relationships: relationships))
+        var publications = 0
+        var reentered: [WallpaperContentItem] = []
+        // Retain the publisher through the locate, but do not make the test's
+        // own filter changes part of that event count.
+        let observation = cold.$state.dropFirst().sink { state in
+            publications += 1
+            if state.selectionState.focusedReference == target { reentered = state.queryResult.items }
+        }
+        let didLocate = cold.locate(target, on: page, playbackQuery: beta)
+        observation.cancel()
+        let focused = didLocate && cold.queryState == all && cold.selectionState.focusedReference == target
+            && cold.queryResult.items == expectedAll.items && reentered == expectedAll.items && publications == 1
+        let cachedAlpha = cold.setQueryState(alpha) && cold.queryResult.items == expectedAlpha.items
+            && cold.queryResult.unfilteredCount == expectedAlpha.unfilteredCount
+        let cachedBeta = cold.setQueryState(beta) && cold.queryResult.items == expectedBeta.items
+            && cold.queryResult.unfilteredCount == expectedBeta.unfilteredCount
+
+        // A cached unfiltered page with the same revision can legally contain
+        // earlier input. Keep the independently projected filtered rows intact.
+        var historical = previous; historical.revision = current.revision
+        let stale = WallpaperLibraryPresentation(collections: nil, defaults: staleDefaults)
+        precondition(stale.update(catalog: historical, relationships: relationships) && stale.switchPage(page)
+            && stale.setQueryState(alpha) && stale.setQueryState(all) && stale.setQueryState(beta)
+            && stale.switchPage(.images))
+        // Preserve the old unfiltered key but leave the newly tried Alpha
+        // query uncached on this revision by varying only its effective facets.
+        var freshAlpha = alpha; freshAlpha.kinds = [.video]
+        let expectedFresh = try WallpaperLibraryQuery.project(page: page, state: freshAlpha, catalog: current, relationships: relationships)
+        precondition(stale.update(catalog: current, relationships: relationships))
+        let sameRevision = stale.locate(target, on: page, playbackQuery: freshAlpha)
+            && stale.setQueryState(freshAlpha) && stale.queryResult.items == expectedFresh.items
+        return [
+            "locate-cold-filter-fallback-publishes-original-full-order-and-focus-once": focused,
+            "locate-cold-fallback-retains-both-filtered-sorted-cache-pages": cachedAlpha && cachedBeta,
+            "locate-does-not-replace-fresh-filtered-rows-with-a-same-revision-warm-superset": sameRevision,
+        ]
+    }
+
     @MainActor static func main() async throws {
-        var checks: [String: Bool] = [:]
+        var checks = try cachedLocateSortChecks()
         let suite = "mwx.presentation." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }

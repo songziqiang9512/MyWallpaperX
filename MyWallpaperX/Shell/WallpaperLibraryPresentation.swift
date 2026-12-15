@@ -129,7 +129,11 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             self.relationshipsKnown = relationshipsKnown
         }
     }
-    private var projectionCache: [ProjectionKey: WallpaperLibraryPageResult] = [:]
+    private final class LocationAttempt {
+        var deferredKeys: [ProjectionKey] = []
+    }
+
+    private var projectionCache: [ProjectionKey: WallpaperLibraryQuery.PreparedLocation] = [:]
     // Releasing unreachable rows must not extend the eight-insertion window.
     private var projectionInsertions = 0
     private struct PendingSelectionOperation {
@@ -270,7 +274,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 let expired = projectionCache.lazy.filter { key, _ in
                     key.catalogRevision < catalog.revision || key.relationshipsRevision < relationships.revision
                 }
-                if let key = expired.max(by: { $0.value.items.count < $1.value.items.count })?.key {
+                if let key = expired.max(by: { $0.value.result.items.count < $1.value.result.items.count })?.key {
                     projectionCache.removeValue(forKey: key)
                 }
             }
@@ -304,8 +308,12 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         unfiltered.search = ""
         unfiltered.clearFacets()
         if !queries.contains(unfiltered) { queries.append(unfiltered) }
+        // A failed attempt can defer ordering only during this locate.
+        // Finish any survivor even if no later attempt found the target.
+        let attempt = LocationAttempt()
+        defer { finishLocationProjections(attempt) }
         return queries.contains { query in
-            present(destination, query: query, entering: destination != page, locating: reference)
+            present(destination, query: query, entering: destination != page, locating: reference, locationAttempt: attempt)
         }
     }
 
@@ -577,19 +585,23 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     }
 
     private func present(_ requestedPage: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
-                         entering: Bool, locating reference: WallpaperReference? = nil) -> Bool {
+                         entering: Bool, locating reference: WallpaperReference? = nil,
+                         locationAttempt: LocationAttempt? = nil) -> Bool {
         do {
             guard query.scrollAnchor?.sourceID.isEmpty != true else { throw UserCollectionsError.invalidReference }
             guard (3...6).contains(query.preferredColumns), query.scrollOffset?.isFinite != false else { throw SettingsFailure.invalid }
             let result: WallpaperLibraryPageResult
+            var freshlyPrepared = false
             var directory: DirectoryProjection?
             var session = sessions[requestedPage] ?? Session()
             let clearsSelection = entering || reference != nil || session.selection.isSelecting && (
                 query.search != session.query.search || !query.hasSameFacets(as: session.query))
             session.query = query
             if let catalog, let relationships {
-                result = try projectCached(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
-                if let reference, !result.items.contains(where: { $0.reference == reference }) { return false }
+                guard let located = try prepareCached(page: requestedPage, query: query, catalog: catalog,
+                    relationships: relationships, relationshipsKnown: relationshipsKnown, locating: reference,
+                    locationAttempt: locationAttempt, freshlyPrepared: &freshlyPrepared) else { return false }
+                result = located
                 if requestedPage == .playlists {
                     directory = try DirectoryProjection(query: query, catalog: catalog, relationships: relationships)
                 }
@@ -602,6 +614,16 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             } else {
                 guard reference == nil else { return false }
                 result = WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
+            }
+            if let locationAttempt, !locationAttempt.deferredKeys.isEmpty {
+                // A cached superset may predate a same-revision update.
+                let reusable = freshlyPrepared && !query.hasFacets
+                    && query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let key = reusable ? catalog.flatMap { catalog in relationships.map {
+                    ProjectionKey(page: requestedPage, query: query, catalogRevision: catalog.revision,
+                        relationshipsRevision: $0.revision, relationshipsKnown: relationshipsKnown)
+                } } : nil
+                finishLocationProjections(locationAttempt, using: key.map { _ in result.items }, key: key)
             }
             if clearsSelection {
                 sessions[page]?.selection = WallpaperLibrarySelectionState()
@@ -621,6 +643,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             persistSettings()
             return true
         } catch {
+            // report publishes synchronously and can reenter with new inputs.
+            if let locationAttempt { finishLocationProjections(locationAttempt) }
             report(error)
             return false
         }
@@ -629,14 +653,42 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     private func projectCached(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
                                catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
                                relationshipsKnown: Bool) throws -> WallpaperLibraryPageResult {
+        var freshlyPrepared = false
+        return try prepareCached(page: page, query: query, catalog: catalog, relationships: relationships,
+            relationshipsKnown: relationshipsKnown, locating: nil, locationAttempt: nil,
+            freshlyPrepared: &freshlyPrepared) ?? .init(items: [], unfilteredCount: 0)
+    }
+
+    private func prepareCached(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
+                               catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
+                               relationshipsKnown: Bool, locating: WallpaperReference?,
+                               locationAttempt: LocationAttempt?, freshlyPrepared: inout Bool) throws -> WallpaperLibraryPageResult? {
         let key = ProjectionKey(page: page, query: query, catalogRevision: catalog.revision,
             relationshipsRevision: relationships.revision, relationshipsKnown: relationshipsKnown)
-        if let cached = projectionCache[key] { return cached }
-        let result = try project(page: page, query: query, catalog: catalog, relationships: relationships,
-            relationshipsKnown: relationshipsKnown)
-        if projectionInsertions >= 8 { clearProjections(keepingCapacity: true) }
-        projectionCache[key] = result
-        projectionInsertions += 1
+        let prepared: WallpaperLibraryQuery.PreparedLocation
+        if let cached = projectionCache[key] {
+            prepared = cached
+        } else {
+            if !relationshipsKnown, case .playlist = page {
+                prepared = .init(.init(items: [], unfilteredCount: 0))
+            } else {
+                prepared = try WallpaperLibraryQuery.prepareLocation(page: page, state: query, catalog: catalog,
+                    relationships: relationships, omitsPendingMembers: true, locating: locationAttempt == nil ? nil : locating)
+            }
+            if projectionInsertions >= 8 { clearProjections(keepingCapacity: true) }
+            projectionCache[key] = prepared
+            projectionInsertions += 1
+            freshlyPrepared = true
+            if prepared.ordering != nil { locationAttempt?.deferredKeys.append(key) }
+        }
+        if let locating {
+            if freshlyPrepared, prepared.ordering != nil { return nil }
+            // Deferred rows must be searched again on a later request. They
+            // are not missing for a different target in the same query.
+            guard prepared.result.items.contains(where: { $0.reference == locating }) else { return nil }
+        }
+        let result = prepared.materialized()
+        if prepared.ordering != nil { projectionCache[key] = .init(result) }
         return result
     }
 
@@ -645,15 +697,28 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         projectionInsertions = 0
     }
 
-    private func project(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
-                         catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
-                         relationshipsKnown: Bool) throws -> WallpaperLibraryPageResult {
-        // Recovery has no authority to infer that an unreadable UUID was
-        // deleted. Keep its saved page/query until a real snapshot is available.
-        if !relationshipsKnown, case .playlist = page {
-            return WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
+    private func finishLocationProjections(_ locationAttempt: LocationAttempt,
+                                           using allRows: [WallpaperContentItem]? = nil,
+                                           key: ProjectionKey? = nil) {
+        // The exact base input and sorting settings must match. Filtering an
+        // already sorted superset then keeps each admitted row and tie order.
+        let pending = locationAttempt.deferredKeys
+        locationAttempt.deferredKeys.removeAll()
+        for attempt in pending {
+            guard let prepared = projectionCache[attempt], prepared.ordering != nil else { continue }
+            if let allRows, let key, attempt.sort == key.sort, attempt.ascending == key.ascending,
+               attempt.catalogRevision == key.catalogRevision,
+               attempt.relationshipsRevision == key.relationshipsRevision,
+               attempt.relationshipsKnown == key.relationshipsKnown {
+                let target = Set(prepared.result.items.map(\.reference))
+                let rows = allRows.filter { target.contains($0.reference) }
+                if target.count == prepared.result.items.count, rows.count == target.count {
+                    projectionCache[attempt] = .init(.init(items: rows, unfilteredCount: prepared.result.unfilteredCount))
+                    continue
+                }
+            }
+            projectionCache[attempt] = .init(prepared.materialized())
         }
-        return try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog, relationships: relationships, omitsPendingMembers: true)
     }
 
     /// Avoid a page-wide set for sparse selections. A drag can leave focus
