@@ -6381,6 +6381,7 @@
         "test_wallpaper_library_grid",
         "test_wallpaper_library_inspector",
         "test_wallpaper_library_page_chrome",
+        "test_wallpaper_library_query",
         "test_wallpaper_library_sidebar",
         "test_wallpaper_playlist_editor",
         "test_wallpaper_playlist_picker",
