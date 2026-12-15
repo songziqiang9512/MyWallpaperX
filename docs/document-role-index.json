@@ -300,13 +300,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "34a1bd6bed220674dbb008635f6d9bf8d572717be8651ea0f3fb0df2d0a7ea6b",
+        "sourceSHA256": "651d2b22adcd28de9d90c278fc68aa5bd4ab21190cc45696edca40b773892b9e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对添加壁纸、屏保视频和全局播放共用的来源联合查询、顺序、成员搜索和别名校验。",
-        "limitations": "仅核对查询和选择输入，不替代 macOS 面板、键盘、网格动画或播放验收。"
+        "scope": "核对工具栏和菜单的选中行顺序、在线已发布项匹配，以及播放条与命令共用的收藏判定和别名拒绝条件。",
+        "limitations": "仅审阅命令、快照与受控刷新路径；不替代 macOS 控件、真实封面加载、SQLite 撤销和原生菜单交互验收。"
       }
     },
     {

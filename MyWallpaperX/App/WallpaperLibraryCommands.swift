@@ -39,11 +39,22 @@ import Combine
     var selection: [WallpaperContentItem] {
         let state = workspace.presentation.selectionState
         guard !state.references.isEmpty else { return [] }
-        if workspace.presentation.page.isRemoteBrowse {
-            let published = workspace.catalog.catalog.downloads.filter { state.references.contains($0.providerReference) }
-            return published.count == state.references.count ? published : []
+        let remote = workspace.presentation.page.isRemoteBrowse
+        let rows = remote ? workspace.catalog.catalog.downloads : workspace.presentation.queryResult.items
+        // A remote action needs exactly as many matching published rows as selected IDs.
+        if remote, state.references.count >= rows.count {
+            guard state.references.count == rows.count else { return [] }
+            return rows.indices.allSatisfy { state.references.contains(rows[$0].providerReference) } ? rows : []
         }
-        return workspace.presentation.queryResult.items.filter { state.references.contains($0.reference) }
+        let only = state.references.count == 1 ? state.references.first : nil
+        var selected: [WallpaperContentItem] = []
+        if !remote { selected.reserveCapacity(min(rows.count, state.references.count)) }
+        for index in rows.indices {
+            let reference = remote ? rows[index].providerReference : rows[index].reference
+            let matches = only.map { $0 == reference } ?? state.references.contains(reference)
+            if matches { selected.append(rows[index]) }
+        }
+        return !remote || selected.count == state.references.count ? selected : []
     }
     var canOrganize: Bool { workspace.presentation.canEditCollections && relationshipUndo?.undoManager.isApplyingTransaction != true }
     var availabilityChanges: AnyPublisher<Void, Never> {
@@ -56,15 +67,34 @@ import Combine
     var favoriteActionState: WallpaperLibraryFavoriteActionState { favoriteActionState(for: selection) }
 
     func favoriteActionState(for items: [WallpaperContentItem]) -> WallpaperLibraryFavoriteActionState {
-        guard !items.isEmpty, let state = favoriteState(for: items) else { return .unavailable }
-        return .init(canEdit: canOrganize, hasItems: !items.isEmpty,
-            allFavorite: items.allSatisfy { state.isFavorite($0.reference) },
+        guard !items.isEmpty, let allFavorite = try? allFavorites(items) else { return .unavailable }
+        return .init(canEdit: canOrganize, hasItems: true, allFavorite: allFavorite,
             allOrganizable: items.allSatisfy { $0.capabilities.contains(.organize) })
     }
 
-    private func favoriteState(for items: [WallpaperContentItem]) -> WallpaperLibraryCardStateProjection? {
-        try? WallpaperLibraryCardStateProjection(items: items, relationships: workspace.relationships,
-            committedReference: nil, sequenceTicket: nil, runtimeTicket: nil)
+    private func allFavorites(_ items: [WallpaperContentItem]) throws -> Bool {
+        let relationships = workspace.relationships
+        if relationships.aliases.isEmpty && relationships.favorites.isEmpty { return false }
+        let resolver = try WallpaperLibraryQuery.Resolver(aliases: relationships.aliases)
+        // A single heart needs one answer, not a card projection for every favorite.
+        if items.count == 1 {
+            let target = try resolver.canonical(items[0].reference)
+            var found = false
+            for favorite in relationships.favorites where try resolver.canonical(favorite.reference) == target {
+                if relationships.aliases.isEmpty { return true }
+                found = true
+            }
+            return found
+        }
+        // Even after a hit or a miss, a later alias cycle must disable the command.
+        var favorites = Set<WallpaperReference>(minimumCapacity: relationships.favorites.count)
+        for favorite in relationships.favorites { favorites.insert(try resolver.canonical(favorite.reference)) }
+        var all = true
+        for index in items.indices where try !favorites.contains(resolver.canonical(items[index].reference)) {
+            if relationships.aliases.isEmpty { return false }
+            all = false
+        }
+        return all
     }
 
     func makeFavoriteAction(_ references: [WallpaperReference]? = nil,

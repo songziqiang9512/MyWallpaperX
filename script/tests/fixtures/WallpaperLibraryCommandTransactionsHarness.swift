@@ -315,9 +315,6 @@ private struct RemovalFileResult {
     var admittedWrites = 0
     private var playlists: PlaylistOrganizationActions?
     var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
-    var selection: [WallpaperContentItem] {
-        workspace.presentation.queryResult.items.filter { workspace.presentation.selectionState.references.contains($0.reference) }
-    }
     init(_ workspace: RemovalWorkspace) {
         self.workspace = workspace
         let actions = PlaylistOrganizationActions(collections: workspace.collections!, hostWindow: { nil })
@@ -752,6 +749,8 @@ private struct RemovalFileResult {
             let revision = controller.snapshot.revision
             let admitted = commands.admittedWrites
             commands.toggleFavorite()
+            checks["favorite-command-keeps-visible-selection-order"] = commands.selection.count == 2
+                && commands.selection == view.presentation.queryResult.items
             checks["mixed-offline-favorite-and-unfavorited-online-row-do-not-advertise-noop"] = !commands.canFavorite
                 && !commands.favoriteActionState.canExecute && controller.snapshot.revision == revision && commands.admittedWrites == admitted
             view.presentation.setSelection([a], focused: a)
@@ -794,6 +793,14 @@ private struct RemovalFileResult {
             heldRemoval()
             checks["actual-favorite-factory-never-inverts-its-rendered-intent"] = controller.snapshot.revision == removedRevision
                 && controller.snapshot.favorites.isEmpty && commands.admittedWrites == afterJoin
+
+            let corrupt = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [], members: [],
+                favorites: [a, b].map { .init(reference: $0, favoritedAt: nil, migrationOrder: nil) }, recent: [],
+                aliases: [.init(alias: b, canonical: b, proof: .publishedDownload)], locators: [])
+            let invalid = UserCollectionsController(store: store, snapshot: corrupt)
+            let rejected = RemovalCommands(RemovalWorkspace(invalid, .init(), defaults: defaults))
+            checks["single-favorite-hit-cannot-mask-a-later-alias-cycle"] =
+                rejected.favoriteActionState(for: [content(a)]) == .unavailable
 
         }
         do {

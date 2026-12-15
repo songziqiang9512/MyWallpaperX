@@ -55,7 +55,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace('// ACTUAL_FAVORITE_STATE', declaration(commands, 'nonisolated struct WallpaperLibraryFavoriteActionState'))
         fixture = fixture.replace('// ACTUAL_CARD_STATE', declaration(commands, 'nonisolated struct WallpaperLibraryCardStateProjection'))
         fixture = fixture.replace('// ACTUAL_FAVORITE_COMMANDS', '\n'.join(declaration(commands, signature) for signature in (
-            '    var canFavorite:', '    var favoriteActionState:', '    func favoriteActionState(', '    private func favoriteState(',
+            '    var selection: [WallpaperContentItem]', '    var canFavorite:', '    var favoriteActionState:',
+            '    func favoriteActionState(', '    private func allFavorites(',
             '    func toggleFavorite(', '    func makeFavoriteAction(', '    private func resolveSelection(')))
         fixture = fixture.replace('// ACTUAL_RECENT_MENU', '\n'.join(declaration(commands, signature) for signature in (
             '    func makeRecentMenu(', '    private func clearRecent(', '    private func perform(')))
