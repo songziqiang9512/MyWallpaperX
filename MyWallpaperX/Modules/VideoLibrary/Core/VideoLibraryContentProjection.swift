@@ -14,12 +14,13 @@ nonisolated enum VideoLibraryContentProjection {
         metadata.createdAt = wallpaper.firstIndexedAt
         metadata.thumbnailPath = wallpaper.thumbnailPath
         metadata.resourceRevision = facts.resourceRevision
+        let title = wallpaper.displayTitle
         return WallpaperContentItem(
             reference: reference, providerReference: original,
             locator: WallpaperLocator(path: facts.localURL?.path ?? wallpaper.path,
-                                      titleHint: wallpaper.displayTitle, mediaKind: .video,
+                                      titleHint: title, mediaKind: .video,
                                       provenance: alias == nil ? "video-library" : "published-download-backing"),
-            title: wallpaper.displayTitle, kind: .video, publishedAvailability: facts.availability,
+            title: title, kind: .video, publishedAvailability: facts.availability,
             capabilities: facts.capabilities, metadata: metadata, acquisition: .idle, update: .idle,
             aliases: alias.map { [$0] } ?? [])
     }

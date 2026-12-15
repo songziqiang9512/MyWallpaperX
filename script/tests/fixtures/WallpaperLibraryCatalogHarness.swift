@@ -915,7 +915,7 @@
         do {
             let clip = root.appendingPathComponent("catalog-order.mp4")
             try Data([1, 2]).write(to: clip)
-            let first = VideoWallpaper(id: "\u{e9}", title: "First", path: clip.path)
+            let first = VideoWallpaper(id: "\u{e9}", title: "", path: clip.path)
             let second = VideoWallpaper(id: "e\u{301}", title: "Second", path: clip.path + ".missing")
             let a = WallpaperReference(provider: .videoLibrary, sourceID: first.id)
             let b = WallpaperReference(provider: .videoLibrary, sourceID: second.id)
@@ -928,8 +928,8 @@
             checks["metadata-refresh-keeps-exact-source-order-and-first-checked-facts"] =
                 controller.videoTask == nil && stamp != nil
                 && controller.localPositions[.videoLibrary] == [a: [0], b: [1]]
-                && controller.catalog.videos[0].metadata.resourceRevision == stamp
-                && controller.catalog.videos[0].metadata.durationSeconds == 9
+                && controller.catalog.videos[0].metadata.resourceRevision == stamp && controller.catalog.videos[0].metadata.durationSeconds == 9
+                && [controller.catalog.videos[0].title, controller.catalog.videos[0].locator.titleHint] == [clip.lastPathComponent, clip.lastPathComponent]
                 && controller.catalog.videos[1].publishedAvailability == .unavailable
 
             controller.replaceVideos([second, updated], loaded: true)

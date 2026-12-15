@@ -255,10 +255,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a3b6852aad061f842f6b8a76e3f607a1886df231d95ee2c4b571790380890cab",
+        "sourceSHA256": "030473e14e01bd6c1f6452678a0419ce291e64bb77362a0514ce1afdda4c7692",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SIL 首显路径投影、原后台文件检查、空页通知，以及 Pixabay 网格进入时的同步来源投影。",
-        "limitations": "Linux 分别覆盖 JSON 首发布与原反馈投影；不证明 AppKit 像素、真实图库或 macOS 冷盘时延。"
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。",
+        "limitations": "Linux 覆盖真实 SQLite 与文件事实、受控发布；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
     {
