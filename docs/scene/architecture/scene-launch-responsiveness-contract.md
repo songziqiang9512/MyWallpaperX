@@ -41,6 +41,8 @@ Scene entry 一次解析保留作者原文和值投影。通过同一原文数�
 
 QuickJS 首次安装层目录把同次描述符的有序作者初始配置 JSON 同时用于目录签名和 C 端逐层注册；写完即释放临时副本。后续按实际描述符比较同字节签名，不缓存跨候选配置，也不跳过 Swift 身份核对或 C 端准入。该准备段不代表 GPU 完成或首帧呈现。
 
+C 层目录收齐后，大目录用一次性排序索引确认作者身份唯一、父层存在；错误仍按作者槽位顺序报告，同槽先报告重复身份。小目录和临时分配失败均沿原扫描路径。索引只活在本次校验，不重排已注册层，不改变准入预算或 GPU/首帧就绪条件。
+
 设备资源任务、上传队列和 GPU warmup 是原准备链的一部分；首 Surface 仍有必要的实例装配。准备线程转交前不得继续访问已接管 VM。实际首帧/候选协议归[daemon 合同](scene-runtime-daemon-contract.md#candidate)。
 
 视频声明、AV readyToPlay 或 metadata 就绪不等于首帧。每 Surface 的选中视频须取得完整 publication；当前缺失可 deferred，不能借旧源或占位帧宣布候选 ready。可见视频切换保原有界呈现等待，隐藏消费者仍需要真实资源。细节归[视频合同](../capabilities/material-video-assets.md)。

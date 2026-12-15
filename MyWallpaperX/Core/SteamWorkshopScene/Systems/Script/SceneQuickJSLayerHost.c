@@ -264,12 +264,65 @@ static bool valid_layer_identity(int64_t identity) {
         identity <= 9007199254740991LL;
 }
 
+typedef struct {
+    int64_t id;
+    uint32_t index;
+} MWXSceneQuickJSAuthoredLayerIdentity;
+
+static int compare_authored_layer_identity(const void *lhs, const void *rhs) {
+    const int64_t a = ((const MWXSceneQuickJSAuthoredLayerIdentity *)lhs)->id;
+    const int64_t b = ((const MWXSceneQuickJSAuthoredLayerIdentity *)rhs)->id;
+    return (a > b) - (a < b);
+}
+
+// The catalog is already bounded by MWX_SCENE_QUICKJS_MAX_LAYERS.
+// A missing scratch allocation selects the existing scan, not a new failure.
+static bool validate_indexed_authored_layer_catalog(
+    const MWXSceneQuickJSDomain *domain, uint32_t start, const char **failure
+) {
+    const uint32_t count = domain->authored_layer_count;
+    MWXSceneQuickJSAuthoredLayerIdentity *identities = malloc(count * sizeof(*identities));
+    if (identities == NULL) return false;
+    for (uint32_t index = 0; index < count; ++index)
+        identities[index] = (MWXSceneQuickJSAuthoredLayerIdentity){domain->layers[index].layer_id, index};
+    qsort(identities, count, sizeof(*identities), compare_authored_layer_identity);
+    uint32_t first_duplicate = count;
+    for (uint32_t index = 1; index < count; ++index) {
+        if (identities[index - 1].id != identities[index].id) continue;
+        if (identities[index - 1].index < first_duplicate) first_duplicate = identities[index - 1].index;
+        if (identities[index].index < first_duplicate) first_duplicate = identities[index].index;
+    }
+    // Diagnostics follow the original authored slots, not sorted identity order.
+    *failure = first_duplicate == count ? NULL : "duplicate authored layer identity";
+    for (uint32_t index = start; index < first_duplicate; ++index) {
+        const MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
+        if (!record->has_parent) continue;
+        const MWXSceneQuickJSAuthoredLayerIdentity parent = {.id = record->parent_id};
+        // The descriptor setter rejects self-parenting before catalog validation.
+        if (bsearch(&parent, identities, count, sizeof(*identities), compare_authored_layer_identity) == NULL) {
+            *failure = "invalid authored parent identity";
+            break;
+        }
+    }
+    free(identities);
+    return true;
+}
+
 static bool validate_complete_layer_catalog(
     MWXSceneQuickJSDomain *domain,
     char *diagnostic,
     size_t diagnostic_capacity
 ) {
     for (uint32_t index = 0; index < domain->authored_layer_count; ++index) {
+        // Keep early inexpensive rejections and avoid indexing small catalogs.
+        if (index == 8 && domain->authored_layer_count >= 512) {
+            const char *failure;
+            if (validate_indexed_authored_layer_catalog(domain, index, &failure)) {
+                if (failure != NULL)
+                    mwx_scene_quickjs_write_diagnostic(diagnostic, diagnostic_capacity, failure);
+                return failure == NULL;
+            }
+        }
         MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
         for (uint32_t candidate = index + 1;
              candidate < domain->authored_layer_count; ++candidate) {

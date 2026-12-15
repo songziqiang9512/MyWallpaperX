@@ -1,10 +1,73 @@
 #include "SceneScriptQuickJSFixture.h"
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
+static int64_t catalog_fixture_identity(uint32_t index) {
+    if (index == 0) return -9007199254740991LL;
+    if (index == 1) return 9007199254740991LL;
+    return (int64_t)(index * 131 % 10007) - 5003;
+}
+
+static void check_complete_catalog_order(MWXSceneScriptQuickJSFixture *fixture) {
+    const struct {
+        uint32_t count, orphan, duplicate;
+        const char *diagnostic;
+    } cases[] = {
+        {511, UINT32_MAX, UINT32_MAX, ""},
+        {512, UINT32_MAX, UINT32_MAX, ""},
+        {513, UINT32_MAX, UINT32_MAX, ""},
+        {640, 7, UINT32_MAX, "invalid authored parent identity"},
+        {640, 27, 29, "invalid authored parent identity"},
+        {640, 27, 27, "duplicate authored layer identity"},
+        {640, 29, 27, "duplicate authored layer identity"},
+        {640, 639, UINT32_MAX, "invalid authored parent identity"},
+        {MWX_SCENE_QUICKJS_MAX_LAYERS, UINT32_MAX, UINT32_MAX, ""},
+    };
+    const double origin[3] = {0, 0, 0};
+    const double size[2] = {15, 20};
+    for (size_t run = 0; run < sizeof(cases) / sizeof(cases[0]); ++run) {
+        char diagnostic[256] = "";
+        MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
+            2 * 1024 * 1024, 512 * 1024, 100000, diagnostic, sizeof(diagnostic)
+        );
+        fixture->failures += mwx_fixture_check(domain != NULL,
+            "large authored catalog domain creates", diagnostic);
+        if (domain == NULL) continue;
+        const uint32_t count = cases[run].count;
+        MWXSceneQuickJSResult result = mwx_scene_quickjs_domain_configure_layer_catalog(
+            domain, count, 0, diagnostic, sizeof(diagnostic)
+        );
+        uint32_t remaining = count;
+        // Configure in reverse so storage order does not equal registration order.
+        while (remaining != 0 && result == MWX_SCENE_QUICKJS_OK) {
+            const uint32_t index = --remaining;
+            const uint32_t idIndex = index == count - 1 && cases[run].duplicate != UINT32_MAX
+                ? cases[run].duplicate : index;
+            const bool orphan = index == cases[run].orphan;
+            const bool hasParent = count != 513 && (index == 2 || (index > 2 && index % 2 == 0) || orphan);
+            const int64_t parent = orphan ? 9007199254740990LL
+                : catalog_fixture_identity(index == 2 ? count - 2 : 0);
+            result = mwx_scene_quickjs_domain_set_layer_descriptor(
+                domain, index, catalog_fixture_identity(idIndex), hasParent ? 1 : 0, parent,
+                "layer", 5, origin, size, diagnostic, sizeof(diagnostic)
+            );
+        }
+        const char *expected = cases[run].diagnostic;
+        fixture->failures += mwx_fixture_check(
+            remaining == 0 && strcmp(diagnostic, expected) == 0 && result ==
+                (*expected == '\0' ? MWX_SCENE_QUICKJS_OK : MWX_SCENE_QUICKJS_INVALID_ARGUMENT),
+            "complete catalog reports the first authored slot, with duplicate preceding missing parent",
+            diagnostic
+        );
+        mwx_scene_quickjs_domain_destroy(domain);
+    }
+}
+
 void mwx_fixture_layer_catalog_admission_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    check_complete_catalog_order(fixture);
     MWXSceneQuickJSDomain *invalid_parent_domain = mwx_scene_quickjs_domain_create(
         2 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic)
     );
