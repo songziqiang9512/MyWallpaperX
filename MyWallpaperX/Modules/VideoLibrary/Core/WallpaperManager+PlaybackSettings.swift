@@ -477,9 +477,8 @@ extension WallpaperManager {
     }
 
     /// 播放模式/自动切换 → 引擎 loop 策略的单点投影。video daemon 是
-    /// "循环当前项"的唯一消费者；web/scene 没有"播完"语义，不下发。
+    /// "循环当前项"的唯一消费者，自行判断是否有已接纳的视频请求。
     func projectLoopPolicyToEngine(settings source: WallpaperSettings? = nil) {
-        guard activeWallpaperRuntime == .video else { return }
         WallpaperEngine.shared.setLoopCurrentItem(
             shouldLoopCurrentItemInEngine(settings: source)
         )

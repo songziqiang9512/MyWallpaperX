@@ -378,14 +378,35 @@ protocol PlaybackResourceLifetime: AnyObject {}
             '    var playbackIntentEpoch:UInt64=0\n    var videoEndDeliveryAdmission:(()->Bool)?\n'
             '    var currentWebRecordID:String?\n    func setWebAudioSpectrumRequested(_ value:Bool){}')
         shell = shell.replace('func adoptIntentEpoch(_ epoch: UInt64) {}', declaration(engine_text, '    public func adoptIntentEpoch('))
+        shell = shell.replace('    var activeVideoPlayback: ActiveVideoPlayback?',
+            declaration(engine_text, '    var activeVideoPlayback: ActiveVideoPlayback?'))
         shell = shell.replace('func replayDeferredVideoEndIfNeeded() {}',
             declaration(event_path.read_text(), '    func replayDeferredVideoEndIfNeeded('))
-        shell = shell.replace('// REAL_VIDEO_PAUSE', declaration(pause_path.read_text(), '    func sendPlaybackPaused('))
+        shell = shell.replace('// REAL_VIDEO_PAUSE', '\n'.join(declaration(pause_path.read_text(), signature) for signature in (
+            '    func sendPlaybackPaused(', '    func applyPlaybackPaused(')))
         shell = shell.replace('// REAL_WEB_PROPERTIES', '')
         types = types_path.read_text()
         shell += '\n' + '\n'.join(source_block(types, signature) for signature in (
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
+        control = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
+        routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        owner = owner.replace(source_block(owner, 'func handlePlaybackEnded('), '\n'.join((
+            source_block(control, 'func handlePlaybackEnded('),
+            source_block(control, 'func advanceLibraryPlayback('),
+            source_block(control, 'var librarySequenceMode:'),
+            source_block(routing, 'func handleLibraryPlaybackPause('),
+        )))
+        owner = owner.replace('@discardableResult func advanceLibraryPlayback(cause:WallpaperPlaybackCause)->Bool{timerFires += 1;return false}',
+            'var fixturePlaybackMode: PlaybackMode = .sequential\n    func playbackMode() -> PlaybackMode { fixturePlaybackMode }')
+        settings = (MANAGER / 'WallpaperManager+PlaybackSettings.swift').read_text()
+        loop_projection = '\n'.join(source_block(settings, signature) for signature in (
+            'func projectLoopPolicyToEngine(', 'func shouldLoopCurrentItemInEngine('))
+        owner = owner.replace('    func shouldLoopCurrentItemInEngine()->Bool{true}',
+            loop_projection.replace('WallpaperSettings', 'Settings'))
+        owner = owner.replace('    struct Settings {', '    enum PlaybackMode { case loop, random, sequential }\n    struct Settings {\n'
+            '        var loopPlayback = false, randomPlayback = false, sequentialPlayback = true')
+        shell += '\nextension WallpaperEngine {\n' + source_block(engine_text, 'public func setLoopCurrentItem(') + '\n}\n'
         owner = owner.replace('var autoSwitchTimer:Timer?',
             '    var autoSwitchTimer:Timer?')
         fixture = fixture_path.read_text().replace('// ACTUAL_PRIMARY_ACTIONS', '\n'.join(declaration(commands, signature) for signature in (

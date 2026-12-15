@@ -13,6 +13,7 @@ extension WallpaperEngine {
             sendPlaybackPaused(paused, to: session)
         }
         refreshSystemAudioSpectrumCapture()
+        if !paused { replayDeferredVideoEndIfNeeded() }
     }
 
     /// Also sent after every play request, so a new/restarted helper cannot miss

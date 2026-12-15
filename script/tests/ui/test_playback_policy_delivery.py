@@ -50,6 +50,7 @@ final class WallpaperEngine {
     func isPlaying() -> Bool { !playbackPaused }
     func setVolume(_ value: Float) {}
     func refreshSystemAudioSpectrumCapture() {}
+    func replayDeferredVideoEndIfNeeded() {}
     func dispatchWebRuntimeCommand(_ command: WebWallpaperRuntimeCommand) { webCommands.append(command) }
     func send(_ command: DaemonCommand, to session: DisplayDaemonSession) { session.commands.append(command) }
     // VIDEO_METHODS

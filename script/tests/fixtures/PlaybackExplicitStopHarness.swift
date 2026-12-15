@@ -62,7 +62,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
 }
 
 @main enum PlaybackExplicitStopChecks {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         var checks: [String: Bool] = [:]
         let paths = ["/controlled-first.mp4", "/controlled-second.mp4"]
         let references = paths.map { WallpaperReference(provider: .videoLibrary, sourceID: $0) }
@@ -260,6 +260,186 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 manager.stopCurrentPlayback()
             }
             for screen in screens { screen.transport.end() }
+        }
+        for mode in ["ended", "timer", "loop", "stop", "successor", "rollback"] {
+            let (manager, engine, _, _) = setup()
+            manager.settings.autoSwitchEnabled = mode == "timer"
+            manager.fixturePlaybackMode = mode == "loop" ? .loop : .sequential
+            engine.videoEndDeliveryAdmission = { [weak manager] in manager?.hasSettledVideoSelection() == true }
+            let mux = PlaybackCommandMultiplexer.shared
+            func projectPause(_ paused: Bool) {
+                mux.isPlaybackPaused = paused
+                manager.handleLibraryPlaybackPause(paused)
+                engine.applyPlaybackPaused(paused)
+            }
+            func drainEvents() async {
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            let (ticket, original) = prepare(manager, engine, index: 0); show(engine, original)
+            let screens = original.sessions.values.sorted { $0.displayID < $1.displayID }
+            var deliveries = 0
+            let observer = NotificationCenter.default.addObserver(forName: WallpaperEngine.playbackEndedNotification,
+                object: nil, queue: nil) { notification in
+                guard let path = notification.userInfo?["videoPath"] as? String else { return }
+                MainActor.assumeIsolated {
+                    deliveries += 1
+                    manager.handlePlaybackEnded(forPath: path)
+                }
+            }
+            defer { NotificationCenter.default.removeObserver(observer); mux.isPlaybackPaused = false }
+            // Decode a real EOF, then enter system pause before its queued delivery.
+            for screen in screens {
+                engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: original, session: screen)), for: screen)
+            }
+            projectPause(true)
+            if mode == "stop" {
+                manager.stopCurrentPlayback()
+            } else if mode == "successor" || mode == "rollback" {
+                let (next, successor) = prepare(manager, engine, index: 1)
+                func acknowledge(_ type: String, _ execution: WallpaperEngine.VideoSwitchExecution) throws {
+                    for screen in screens {
+                        let command = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
+                        var ack = event(type, execution: execution, session: screen)
+                        ack.activityID = command.activityID; ack.outputActive = command.outputActive
+                        engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(ack), for: screen)
+                    }
+                }
+                try acknowledge("outputActivityChanged", original)
+                if mode == "successor" {
+                    show(engine, successor)
+                } else {
+                    manager.switchFailed(next, reason: "controlled failure")
+                    try acknowledge("cancelled", successor)
+                    projectPause(false); await drainEvents()
+                    precondition(manager.playbackSwitch.activity?.active == true
+                        && manager.playbackSwitch.committed?.ticket == ticket && manager.playbackSwitch.pending == nil,
+                        "end must wait until original output restoration is acknowledged")
+                    // Refresh and pause commands may follow the control; ACK its exact identity.
+                    for screen in screens {
+                        let activity = engine.videoOutputAcknowledgements.keys.first!
+                        var ack = event("outputActivityChanged", execution: original, session: screen)
+                        ack.activityID = activity; ack.outputActive = true
+                        engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(ack), for: screen)
+                    }
+                }
+            }
+            await drainEvents()
+            if mode == "ended" || mode == "timer" || mode == "loop" {
+                checks["paused-end-not-consumed-" + mode] = engine.videoEndState?.delivered == false
+                    && manager.libraryPlaybackSequence.pending == nil && !manager.isPlaying && deliveries == 0
+            }
+            if mode == "ended" {
+                projectPause(false); projectPause(true)
+                await drainEvents()
+                checks["another-pause-before-main-replay-keeps-end"] = deliveries == 0
+                    && engine.videoEndState?.delivered == false && manager.libraryPlaybackSequence.pending == nil
+            }
+            projectPause(false); projectPause(false)
+            await drainEvents()
+            let pending = manager.libraryPlaybackSequence.pending
+            switch mode {
+            case "ended", "rollback":
+                checks["resumed-end-advances-once-" + mode] = pending?.proposal.cause == .ended
+                    && pending?.proposal.entry.reference == references[1]
+                    && engine.videoEndState?.delivered == true && manager.playbackSwitch.committed?.ticket == ticket
+            case "timer", "loop":
+                checks["resumed-end-preserves-policy-" + mode] = pending == nil
+                    && engine.videoEndState?.delivered == true && manager.playbackSwitch.committed?.ticket == ticket
+            case "successor":
+                for screen in screens {
+                    engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: original, session: screen)), for: screen)
+                }
+                await drainEvents()
+                checks["new-commit-discards-paused-old-end"] = deliveries == 0
+                    && manager.libraryPlaybackSequence.pending == nil && engine.videoEndState == nil
+                    && manager.libraryPlaybackSequence.committed?.reference == references[1]
+            default:
+                checks["stop-discards-paused-end"] = deliveries == 0 && pending == nil && manager.playbackSwitch.committed == nil
+            }
+            if ["ended", "timer", "loop", "rollback"].contains(mode) {
+                for screen in screens {
+                    engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: original, session: screen)), for: screen)
+                }
+                await drainEvents()
+                checks["cohort-end-delivered-once-" + mode] = deliveries == 1
+                    && manager.libraryPlaybackSequence.pending?.ticket == pending?.ticket
+            }
+            manager.stopCurrentPlayback()
+            for screen in screens { screen.transport.end() }
+        }
+        for runtime: WallpaperRuntimeKind in [.web, .scene, .systemStill, .video] {
+            for phase in ["cold", "prepared", "rapid"] {
+                let (manager, engine, _, _) = setup()
+                manager.activeWallpaperRuntime = runtime
+                manager.settings.autoSwitchEnabled = phase != "cold"
+                let (_, execution) = prepare(manager, engine, index: 0)
+                let screen = execution.sessions[1]!
+                let writes = screen.transport.sent.count
+                if phase != "cold" {
+                    for value in (phase == "rapid" ? [false, true, false] : [false]) {
+                        // Settings uses the incoming value before @Published's setter.
+                        var settings = manager.settings; settings.autoSwitchEnabled = value
+                        manager.projectLoopPolicyToEngine(settings: settings)
+                        manager.settings = settings
+                    }
+                }
+                show(engine, execution)
+                let updates = try screen.transport.sent.dropFirst(writes).map {
+                    try JSONDecoder().decode(DaemonCommand.self, from: $0)
+                }.filter { $0.action == "setLoop" }.compactMap(\.shouldLoopCurrentItem)
+                let expected: [Bool] = phase == "cold" ? [] : phase == "rapid" ? [false, true, false] : [false]
+                checks["candidate-loop-\(runtime.rawValue)-\(phase)"] = updates == expected
+                    && !execution.shouldLoop && !engine.currentShouldLoopCurrentItem
+                manager.stopCurrentPlayback()
+                for session in execution.sessions.values { session.transport.end() }
+            }
+        }
+        for action in ["idle", "stop", "supersede"] {
+            let (manager, engine, _, _) = setup()
+            manager.activeWallpaperRuntime = .web
+            let process = engine.ensureSession(for: 1)!
+            if action != "idle" {
+                _ = prepare(manager, engine, index: 0)
+                if action == "stop" { manager.stopCurrentPlayback() }
+                else { _ = manager.beginPlaybackIntent(runtime: .scene) }
+            }
+            precondition(engine.videoCandidate == nil)
+            let writes = process.transport.sent.count
+            var settings = manager.settings; settings.autoSwitchEnabled = true
+            manager.projectLoopPolicyToEngine(settings: settings)
+            manager.settings = settings
+            checks["loop-no-admitted-video-" + action] = !engine.currentShouldLoopCurrentItem
+                && process.transport.sent.count == writes
+            let (_, next) = prepare(manager, engine, index: 1)
+            let controls = try next.sessions[1]!.transport.sent.map { try JSONDecoder().decode(DaemonCommand.self, from: $0) }
+            checks["next-play-uses-actual-settings-" + action] = controls.last { $0.action == "play" }?.shouldLoopCurrentItem == true
+                && next.shouldLoop
+            manager.stopCurrentPlayback()
+            process.transport.end()
+            for session in next.sessions.values { session.transport.end() }
+        }
+        do {
+            let (manager, engine, _, _) = setup()
+            // An existing handoff can keep a fully visible Video candidate
+            // unfinalized. No new play request exists for the deferred ticket yet.
+            let (_, old) = prepare(manager, engine, index: 0); show(engine, old)
+            engine.switchPrepared = { _, endpoint in endpoint.activate() }
+            engine.switchVisible = { _, _ in }
+            let (_, visible) = prepare(manager, engine, index: 1); show(engine, visible)
+            let ticket = PlaybackSwitchTicket(epoch: visible.ticket.epoch + 1, id: UUID(), runtime: .video)
+            engine.prepareVideoSwitch(.init(path: paths[0]), ticket: ticket, multiDisplayEnabled: true,
+                videoFillMode: "fill", shouldLoopCurrentItem: false)
+            precondition(engine.deferredVideoPreparation?.ticket == ticket && visible.hasCompleteVisibility)
+            manager.settings.autoSwitchEnabled = true
+            manager.projectLoopPolicyToEngine()
+            precondition(engine.deferredVideoPreparation?.shouldLoop == true && old.shouldLoop && visible.shouldLoop)
+            manager.settings.autoSwitchEnabled = false
+            manager.projectLoopPolicyToEngine()
+            checks["loop-last-value-applies-to-retained-video-and-deferred-ticket"] =
+                engine.deferredVideoPreparation?.ticket == ticket
+                && engine.deferredVideoPreparation?.shouldLoop == false && !old.shouldLoop && !visible.shouldLoop
+            manager.stopCurrentPlayback()
+            for session in old.sessions.values { session.transport.end() }
         }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }

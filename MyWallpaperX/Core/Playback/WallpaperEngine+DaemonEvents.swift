@@ -84,6 +84,8 @@ extension WallpaperEngine {
             guard let self, let active = self.activeVideoPlayback,
                   self.videoEndState?.playbackID == end.playbackID,
                   self.videoEndState?.delivered == false,
+                  // Pause can arrive after EOF was queued on the main thread.
+                  !self.playbackPaused,
                   active.id == end.playbackID,
                   self.currentPlaybackContentKind == .video,
                   self.currentContentPath == active.path,

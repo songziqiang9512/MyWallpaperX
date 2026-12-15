@@ -55,6 +55,7 @@ struct VideoWallpaper {let path:String;var id:String{path}}
     var activeVideoExecution:Execution?
     var videoEndState:(playbackID:UUID,delivered:Bool)?
     var videoEndDeliveryAdmission:(()->Bool)?
+    var playbackPaused = false
     var currentPlaybackContentKind:Kind = .video
     var currentContentPath:String?
     var videoCandidate:Int?

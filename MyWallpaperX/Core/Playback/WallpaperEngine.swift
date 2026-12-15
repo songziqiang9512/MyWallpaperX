@@ -255,7 +255,9 @@ public final class WallpaperEngine: NSObject {
 
     public func setLoopCurrentItem(_ shouldLoop: Bool) {
         // 只更新循环状态，不重载视频，避免切换自动切换开关时画面闪烁。
-        // 不做去重，确保每次开关操作都能可靠送达 daemon。
+        // The previous non-Video wallpaper may still own the desktop, but
+        // an admitted or queued Video preparation already owns its policy.
+        guard activeVideoExecution?.retired == false || videoCandidate != nil || deferredVideoPreparation != nil else { return }
         currentShouldLoopCurrentItem = shouldLoop
         updateVideoExecutionPolicies(shouldLoop: shouldLoop)
         for session in displaySessions.values where session.process.isRunning {
