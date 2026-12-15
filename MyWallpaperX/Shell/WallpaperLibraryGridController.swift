@@ -206,10 +206,11 @@ import AppKit
         isPageDisplayed = true
         synchronizeViewportVisibility()
     }
+    /// onApplied acknowledges grid ownership of the projection, not a finished scroll.
     func update(page: WallpaperLibraryPage, items: [WallpaperContentItem], selection: WallpaperLibrarySelectionState,
                 preferredColumns: Int, permitsDragging: Bool, scrollAnchor: WallpaperReference?,
                 scrollOffset: Double? = nil, scrollAtTop: Bool? = nil, resetScroll: Bool = false,
-                header: Header? = nil, footerText: String? = nil, animatesStructure: Bool = true) {
+                header: Header? = nil, footerText: String? = nil, animatesStructure: Bool = true, onApplied: (() -> Void)? = nil) {
         loadViewIfNeeded()
         let orderChanged = self.items.count != items.count || (!self.items.span.isIdentical(to: items.span)
             && items.indices.contains { self.items[$0].reference != items[$0].reference })
@@ -254,7 +255,7 @@ import AppKit
                 queuedUpdate = (page, selection.sessionID, animateQueued, { [weak self] in
                     self?.update(page: page, items: items, selection: selection, preferredColumns: preferredColumns,
                         permitsDragging: permitsDragging, scrollAnchor: scrollAnchor, scrollOffset: scrollOffset,
-                        scrollAtTop: scrollAtTop, resetScroll: resetScroll, header: header, footerText: footerText, animatesStructure: animateQueued)
+                        scrollAtTop: scrollAtTop, resetScroll: resetScroll, header: header, footerText: footerText, animatesStructure: animateQueued, onApplied: onApplied)
                 })
                 if self.page == page, !resetScroll {
                     // Keep native counts fixed until the batch completes, but
@@ -298,7 +299,6 @@ import AppKit
             }
         }
 
-        // Reloading replaces all cells. Only an animated diff needs to match surviving owners.
         var animateStructure = animatesStructure && orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
             && !self.items.isEmpty && viewportIsVisible
         var incoming: [WallpaperReference: Int] = [:]
@@ -401,7 +401,7 @@ import AppKit
         }
         centerPendingSelection()
         scheduleViewport()
-        appliedUpdateGeneration &+= 1
+        appliedUpdateGeneration &+= 1; onApplied?()
     }
     func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
                         at indexPath: IndexPath) -> NSView {

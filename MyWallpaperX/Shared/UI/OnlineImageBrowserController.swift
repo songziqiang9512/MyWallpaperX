@@ -11,7 +11,7 @@ import Combine
     private let commitSelection: (WallpaperLibrarySelectionState) -> UUID?
     private var anchor: (WallpaperReference?, Double?, Bool?) = (nil, nil, true)
     private var returnAnchor: ((WallpaperReference?, Double?, Bool?), Int)?
-    private var resetScroll = false
+    private var scrollReceipt: UUID?
     private var shown = false
     private var permitsDisplay = true
     private final class Prefetch {
@@ -147,7 +147,7 @@ import Combine
             if commitSelection(.init(sessionID: current.sessionID)) != nil { onSelectionChange?(nil) }
         }
         session.onResetScroll = { [weak self] in
-            self?.resetScroll = true; self?.anchor = (nil, nil, true); self?.autoLoadedCursor = nil
+            self?.scrollReceipt = UUID(); self?.anchor = (nil, nil, true); self?.autoLoadedCursor = nil
             self?.cancelPrefetch()
         }
         session.onCaptureReturnScroll = { [weak self] in
@@ -156,8 +156,9 @@ import Combine
         session.onRestoreReturnScroll = { [weak self] in
             guard let self else { return }
             anchor = returnAnchor?.0 ?? (nil, nil, true)
-            if let columns = returnAnchor?.1 { onRestoreColumns?(columns) }
-            returnAnchor = nil; resetScroll = true; autoLoadedCursor = nil
+            let columns = returnAnchor?.1
+            returnAnchor = nil; scrollReceipt = UUID(); autoLoadedCursor = nil
+            if let columns { onRestoreColumns?(columns) }
         }
         session.$state.receive(on: DispatchQueue.main).sink { [weak self] _ in
             guard let self else { return }
@@ -237,16 +238,22 @@ import Combine
                 onSelectionChange?(selectedContent)
             }
         }
-        let previousItems = grid.items
-        let isAppend = !previousItems.isEmpty && items.count > previousItems.count
+        let receipt = scrollReceipt, previousItems = grid.items
+        let isAppend = receipt == nil && !previousItems.isEmpty && items.count > previousItems.count
             && items.prefix(previousItems.count).elementsEqual(previousItems, by: { $0.reference == $1.reference })
         let oldDocumentHeight = grid.scrollView.documentView?.bounds.height ?? 0
         let oldViewportHeight = grid.scrollView.contentView.bounds.height
         let oldOriginY = grid.scrollView.contentView.bounds.origin.y
+        let didApply: (() -> Void)? = receipt.map { intent in
+            { [weak self] in
+                guard self?.scrollReceipt == intent else { return }
+                self?.scrollReceipt = nil
+            }
+        }
         grid.update(page: page, items: items, selection: selection, preferredColumns: preferredColumns,
             permitsDragging: false, scrollAnchor: anchor.0, scrollOffset: anchor.1, scrollAtTop: anchor.2,
-            resetScroll: resetScroll, footerText: footerText(state, count: items.count),
-            animatesStructure: !cardTransitions.isActive && !isAppend)
+            resetScroll: receipt != nil, footerText: footerText(state, count: items.count),
+            animatesStructure: !cardTransitions.isActive && !isAppend, onApplied: didApply)
         if isAppend {
             grid.scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY)
             DispatchQueue.main.async { [weak self] in
@@ -275,7 +282,6 @@ import Combine
                 authorTransitionTicket = nil
             }
         }
-        resetScroll = false
         emptyState.isHidden = !items.isEmpty
         emptyState.arrangedSubviews.first?.isHidden = state.isLoading
         empty.stringValue = state.isLoading ? String(localized: "Loading…") : (state.error ?? (state.next != nil

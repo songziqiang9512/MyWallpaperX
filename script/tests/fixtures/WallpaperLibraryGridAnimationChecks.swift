@@ -254,6 +254,31 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
             && centeredViewport.midY > initialViewport.midY
             && targetCenter.map { abs($0 - centeredViewport.midY) < 2 } == true
 
+        WallpaperLibraryGridAnimationProbe.reduceMotion = false
+        selection = .init()
+        publish(values, page: .pixiv); settle(0.04)
+        WallpaperLibraryGridAnimationProbe.holding = true
+        publish(Array(values.reversed()), page: .pixiv); settle()
+        let anchor = values[20].reference
+        var scrollIntent: UUID? = UUID(), receipts: [String] = []
+        func restore(_ intent: UUID?, name: String) {
+            grid.update(page: .pixiv, items: values, selection: selection, preferredColumns: 5,
+                permitsDragging: false, scrollAnchor: anchor, scrollOffset: 37,
+                scrollAtTop: false, resetScroll: intent != nil, animatesStructure: false) {
+                    receipts.append(name)
+                    if scrollIntent == intent { scrollIntent = nil }
+                }
+        }
+        restore(scrollIntent, name: "superseded")
+        restore(scrollIntent, name: "accepted")
+        checks["queued-scroll-intent-is-not-acknowledged-before-native-apply"] =
+            WallpaperLibraryGridAnimationProbe.pending.count == 1 && scrollIntent != nil && receipts.isEmpty
+        WallpaperLibraryGridAnimationProbe.release(); settle(0.05)
+        let anchorTop = grid.collection.collectionViewLayout?.layoutAttributesForItem(at: .init(item: 20, section: 0))?.frame.minY
+        checks["latest-queued-scroll-intent-is-acknowledged-once-and-restored"] =
+            receipts == ["accepted"] && scrollIntent == nil && identitiesMatch(values)
+            && anchorTop.map { abs($0 - grid.scrollView.gridViewportRect.minY - 37) < 2 } == true
+
         let opaque = [
             WallpaperReference(provider: .videoLibrary, sourceID: "é"),
             WallpaperReference(provider: .videoLibrary, sourceID: "e\u{301}"),
