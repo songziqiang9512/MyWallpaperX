@@ -277,6 +277,21 @@ final class GridCell: NSCollectionViewItem {
         DispatchQueue.main.async { restoredFirstTurn = browser.itemsByID["01"] == restoredFirst }
         checks["readyDiscoveryReturnRefreshesRowsOnFirstDelivery"] = pump { restoredFirstTurn != nil && idle() }
             && restoredFirstTurn == true && browser.service.pendingBrowserScrollRestoreOffset == nil
+        let reversed = Array(all.reversed())
+        update(reversed)
+        let installedReversed = pump { idle() && browser.actualIDs() == reversed.map(\.id) }
+        consumedInCurrentFeed = true
+        browser.service.onConsume = { [weak browser] in
+            guard let browser else { return }
+            consumedInCurrentFeed = consumedInCurrentFeed && browser.actualIDs() == all.map(\.id)
+        }
+        browser.service.pendingBrowserScrollRestoreOffset = 650
+        update(all)
+        checks["sameCountDifferentOrderCannotConsumeReturnOffsetEarly"] = installedReversed && pump {
+            idle() && browser.service.pendingBrowserScrollRestoreOffset == nil && browser.actualIDs() == all.map(\.id)
+                && abs(browser.scrollView.contentView.bounds.origin.y - 650) < 1
+        } && consumedInCurrentFeed
+        browser.service.onConsume = nil
         browser.service.hasMoreBrowserItems = true
         browser.service.browserLoadMoreFailureMessage = nil
         update(all)
@@ -309,6 +324,10 @@ final class GridCell: NSCollectionViewItem {
         checks["footerRemovalPublishesEvenAfterStateChanged"] = pump { idle() && browser.dataSource.snapshot().itemIdentifiers.isEmpty }
         let policy = SteamWorkshopGridLayoutSupport.shouldAnimateChange
         let original = SteamWorkshopGridItems(all), shorter = SteamWorkshopGridItems(removed)
+        let differentSpelling = SteamWorkshopGridItems([GridEntry(id: "e\u{301}")])
+        let freshSpelling = SteamWorkshopGridItems([GridEntry(id: "é", title: "New metadata")], replacing: differentSpelling)
+        checks["equivalentIDWithNewStorageKeepsOriginalLatestBytesAndMetadata"] =
+            freshSpelling.orderedIDs.first?.utf8.elementsEqual("é".utf8) == true && freshSpelling["e\u{301}"]?.title == "New metadata"
         let single = SteamWorkshopGridItems([GridEntry(id: "36")])
         checks["smallDeletionUsesNaturalAnimation"] = policy(original, shorter, 9, false)
         checks["reducedMotionDisablesMovement"] = !policy(original, shorter, 9, true)

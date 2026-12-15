@@ -36,11 +36,29 @@ struct SteamWorkshopGridItems {
 
     init(_ rows: [SteamWorkshopBrowserItem] = [], replacing previous: Self? = nil) {
         self.rows = rows
+        if let previous, rows.count == previous.rows.count, Self.sharesRows(rows, previous.rows) {
+            orderedIDs = previous.orderedIDs
+            indexByID = previous.indexByID
+            return
+        }
         orderedIDs = rows.map(\.id)
         if let previous, orderedIDs == previous.orderedIDs {
             indexByID = previous.indexByID
         } else {
             indexByID = Dictionary(uniqueKeysWithValues: zip(orderedIDs, rows.indices))
+        }
+    }
+
+    /// Identical Array storage proves row identity without comparing every ID.
+    /// Otherwise keep the original Swift String equality and feed ordering.
+    static func hasSameOrderedIDs(_ rows: [SteamWorkshopBrowserItem], as current: [SteamWorkshopBrowserItem]) -> Bool {
+        guard rows.count == current.count else { return false }
+        return sharesRows(rows, current) || rows.indices.allSatisfy { rows[$0].id == current[$0].id }
+    }
+
+    private static func sharesRows(_ rows: [SteamWorkshopBrowserItem], _ current: [SteamWorkshopBrowserItem]) -> Bool {
+        rows.withUnsafeBufferPointer { buffer in
+            current.withUnsafeBufferPointer { buffer.baseAddress == $0.baseAddress }
         }
     }
 

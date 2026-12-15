@@ -846,7 +846,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
               let documentView = scrollView.documentView else { return }
         let viewport = scrollView.gridViewportRect
         guard viewport.width > 1, viewport.height > 0,
-              orderedIDs == service.displayedBrowserItems.map(\.id),
+              SteamWorkshopGridItems.hasSameOrderedIDs(itemsByID.rows, as: service.displayedBrowserItems),
               footerState == SteamWorkshopBrowserFooterSupport.resolvedState(
                 failureMessage: service.browserLoadMoreFailureMessage,
                 isLoadingMore: service.isLoadingMoreBrowserItems,

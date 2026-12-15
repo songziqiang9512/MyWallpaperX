@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "71a7277749256591ae530a73770782521b9812198eae8bbf93869aa8a99102b8",
+        "sourceSHA256": "15ac1a71e5d2c5949704564afec07669cd2834bd7ce932547429146ef8362e40",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作者工坊已载集合、非空搜索字段与 ID 匹配顺序、查询内复用和分页边界。",
-        "limitations": "仅验证离线检索到发布及现有账号分页夹具；未验真实 Steam 网络、AppKit 首帧或物理滚动。"
+        "scope": "核对 Steam 浏览暖返回的滚动身份、快照串行、同存储复用和原始 ID 保留。",
+        "limitations": "Linux 只核对实际 Swift 前置与受控布局回执；未验真实账号、AppKit 首帧或实体滚动。"
       }
     },
     {
