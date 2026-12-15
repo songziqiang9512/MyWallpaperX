@@ -648,9 +648,18 @@ nonisolated extension SceneScriptQuickJSDomain {
     nonisolated static func catalogSignature(
         for descriptor: SceneRenderDescriptor
     ) throws -> String {
+        try projectCatalogSignature(for: descriptor, captureInitialConfiguration: nil)
+    }
+
+    private static func projectCatalogSignature(
+        for descriptor: SceneRenderDescriptor, captureInitialConfiguration: ((String?) -> Void)?
+    ) throws -> String {
         let camera = descriptor.camera.orthoHeight.map { String($0) }
             ?? "perspective"
-        let layers = try descriptor.layers.enumerated().map { index, layer in
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        var signature = "camera=\(camera)|"
+        for (index, layer) in descriptor.layers.enumerated() {
             let origin = layer.originXYZ ?? [0, 0, 0]
             let scale = layer.scaleXYZ ?? [1, 1, 1]
             let angles = layer.anglesXYZ ?? [0, 0, 0]
@@ -658,9 +667,14 @@ nonisolated extension SceneScriptQuickJSDomain {
             let attachment = layer.parentAttachmentBindFrame ?? []
             let effectIdentity = layer.effects.map { [$0.id, $0.name ?? ""] }
             let capabilities = layerCapabilities(layer)
-            return "\(index):\(layer.id):\(layer.parentID.map(String.init) ?? "root"):\(layer.name ?? ""):\(origin):\(scale):\(angles):size=\(size):perspective=\(layer.usesPerspective.map(String.init) ?? "inherit"):alignment=\(layer.imageAlignment ?? "center"):attachment=\(attachment):capabilities=\(capabilities):effects=\(effectIdentity):initial=\(try initialConfigurationJSON(layer) ?? "unavailable")"
-        }.joined(separator: "|")
-        return "camera=\(camera)|\(layers)"
+            let configuration = try layer.initialConfiguration.map {
+                String(decoding: try encoder.encode($0), as: UTF8.self)
+            }
+            captureInitialConfiguration?(configuration)
+            if index != 0 { signature += "|" }
+            signature += "\(index):\(layer.id):\(layer.parentID.map(String.init) ?? "root"):\(layer.name ?? ""):\(origin):\(scale):\(angles):size=\(size):perspective=\(layer.usesPerspective.map(String.init) ?? "inherit"):alignment=\(layer.imageAlignment ?? "center"):attachment=\(attachment):capabilities=\(capabilities):effects=\(effectIdentity):initial=\(configuration ?? "unavailable")"
+        }
+        return signature
     }
 
     private static func layerCapabilities(_ layer: SceneRenderDescriptor.Layer) -> UInt32 {
@@ -669,15 +683,6 @@ nonisolated extension SceneScriptQuickJSDomain {
         }
         return layer.contentKind == "text" && layer.text != nil && layer.textStyle != nil
             ? UInt32(MWX_SCENE_QUICKJS_LAYER_CAPABILITY_TEXT) : 0
-    }
-
-    private static func initialConfigurationJSON(
-        _ layer: SceneRenderDescriptor.Layer
-    ) throws -> String? {
-        guard let configuration = layer.initialConfiguration else { return nil }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return String(decoding: try encoder.encode(configuration), as: UTF8.self)
     }
 
     func configurePreparedResourceLayerCatalog(
@@ -776,8 +781,8 @@ nonisolated extension SceneScriptQuickJSDomain {
                 "SceneScript layer catalog exceeds its identity contract"
             )
         }
-        let signature = try Self.catalogSignature(for: descriptor)
         if let configured = layerCatalogSignature {
+            let signature = try Self.catalogSignature(for: descriptor)
             guard configured == signature,
                   layerWorldTransformProjection?.catalogSignature
                     == signature else {
@@ -786,6 +791,13 @@ nonisolated extension SceneScriptQuickJSDomain {
                 )
             }
             return
+        }
+
+        // The signature is built before touching the C catalog. Publish the
+        // same sorted JSON bytes in the same layer order, without re-encoding.
+        var initialConfigurations: [String?] = []
+        let signature = try Self.projectCatalogSignature(for: descriptor) {
+            initialConfigurations.append($0)
         }
 
         guard let worldTransformProjection =
@@ -836,7 +848,8 @@ nonisolated extension SceneScriptQuickJSDomain {
                     Self.layerDiagnostic(diagnostic)
                 )
             }
-            if let configuration = try Self.initialConfigurationJSON(layer) {
+            if let configuration = initialConfigurations[index] {
+                initialConfigurations[index] = nil
                 let status = configuration.withCString { json in
                     mwx_scene_quickjs_domain_set_layer_initial_configuration(
                         handle, UInt32(index), json, configuration.utf8.count,

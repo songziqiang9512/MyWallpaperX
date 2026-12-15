@@ -937,10 +937,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a78abf3af4f36303c801a3cd4ca4485e84f61ec44f444f058ec71a49721b9b68",
+        "sourceSHA256": "5cccbff2b76cf9326572c5206b2e0155284fd2ef7aab833f496bb91dcc167fc7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 作者存储事务和 entry 原文转换位置、重复项拒绝与回退入口。",
-        "limitations": "原作者存储证据见主仓 82cd66408；原文转换仅测 Linux 准备段，未做原生首帧验收。"
+        "scope": "保留作者存储和原文转换审查，复核 QuickJS 层目录的签名、临时 JSON 与 C 注册边界。",
+        "limitations": "原作者存储证据见主仓 82cd66408；原文转换与目录注册仅测 Linux 准备段，未做原生首帧验收。"
       }
     },
     {

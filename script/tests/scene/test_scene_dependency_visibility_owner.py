@@ -82,6 +82,17 @@ enum Harness {
         )
 
         let catalogToken = positiveCandidate.domain?.layerCatalogSignature
+        let configuredDomain = positiveCandidate.domain
+        try configuredDomain?.configureLayerCatalog(descriptor)
+        var changedCatalog = descriptor
+        changedCatalog.layers[1].initialConfiguration = .object(["name": .string("changed")])
+        var changedCatalogRejected = false
+        do {
+            try configuredDomain?.configureLayerCatalog(changedCatalog)
+        } catch let failure as SceneScriptScalarRuntimeFailure {
+            changedCatalogRejected = failure.code == "invalid-argument"
+                && failureMessage(failure).contains("layer catalog identity changed")
+        }
         let tokenResolution = SceneDynamicSnapshotResolver().resolve(
             frameIndex: 3, generation: 3,
             definitions: positiveCandidate.vectorProgram.definitions
@@ -108,6 +119,7 @@ enum Harness {
             tokenFailureMessage = failureMessage(failure)
         } catch {}
 
+        let authorsRead = configuredDomain.map(readAuthoredCatalog) ?? false
         let mutableHandleProjection = SceneScriptVectorProgram.project(
             descriptor: descriptor,
             scriptBindings: [binding(source: mutableHandleSource)]
@@ -141,6 +153,9 @@ enum Harness {
             "catalogSignatureMatchesToken":
                 try SceneScriptQuickJSDomain.catalogSignature(for: descriptor)
                     == catalogToken,
+            "authorsRead": authorsRead,
+            "changedCatalogRejected": changedCatalogRejected,
+            "tokenKeptAfterRejection": configuredDomain?.layerCatalogSignature == catalogToken,
             "tokenPublishSucceeded": tokenPublishSucceeded,
             "tokenFailureCode": tokenFailureCode,
             "tokenFailureMessage": tokenFailureMessage,
@@ -150,6 +165,32 @@ enum Harness {
             options: [.sortedKeys]
         )
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func readAuthoredCatalog(_ domain: SceneScriptQuickJSDomain) -> Bool {
+        let program = """
+        export function update(value) {
+          const config = thisScene.getInitialLayerConfig(1);
+          return config?.metadata?.title === '虹 / Café'
+              && config.metadata.flags[0] === null && config.metadata.flags[1] === true
+              && thisScene.getInitialLayerConfig(0) === null ? 42 : -1;
+        }
+        """
+        var diagnostic = [CChar](repeating: 0, count: 512)
+        let created = program.withCString {
+            mwx_scene_quickjs_owner_create(domain.handle, $0, program.utf8.count,
+                                           41, &diagnostic, diagnostic.count)
+        }
+        guard let owner = created else { return false }
+        defer { mwx_scene_quickjs_owner_destroy(owner) }
+        guard mwx_scene_quickjs_owner_configure_layer_identity(
+            owner, 22, &diagnostic, diagnostic.count) == MWX_SCENE_QUICKJS_OK else { return false }
+        var frame = MWXSceneQuickJSFrameInput()
+        frame.frame_time = 1.0 / 60.0
+        var result = Double.nan
+        let status = mwx_scene_quickjs_owner_update_scalar(
+            owner, 41, 0, &frame, &result, &diagnostic, diagnostic.count)
+        return status == MWX_SCENE_QUICKJS_OK && result == 42
     }
 
     static func makeDescriptor() -> SceneRenderDescriptor {
@@ -185,7 +226,11 @@ enum Harness {
                     )]
                 )],
                 dependencyLayerIDs: [21],
-                authoredDependencies: [21]
+                authoredDependencies: [21],
+                initialConfiguration: .object([
+                    "name": .string("front-video"),
+                    "metadata": .object(["title": .string("虹 / Café"), "flags": .array([.null, .bool(true)])]),
+                ])
             ),
         ])
     }
@@ -372,6 +417,9 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
 
     def test_launch_frozen_catalog_token_gates_snapshot_publication(self) -> None:
         self.assertTrue(self.value["catalogSignatureMatchesToken"])
+        self.assertTrue(self.value["authorsRead"])
+        self.assertTrue(self.value["changedCatalogRejected"])
+        self.assertTrue(self.value["tokenKeptAfterRejection"])
         self.assertTrue(self.value["tokenPublishSucceeded"])
         self.assertEqual(self.value["tokenFailureCode"], "invalid-argument")
         self.assertIn(
