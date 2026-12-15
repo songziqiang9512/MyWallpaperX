@@ -42,6 +42,24 @@ typealias Sequence = WallpaperPlaybackSequence
                        Sequence.Entry(reference: ref("e\u{301}"), runtime: .video, isPlayable: true),
                        Sequence.Entry(reference: ref("\u{E9}", .pixabay), runtime: .video, isPlayable: true)]
         checks["canonicalOpaqueIdentityDedupsExactBytesOnly"] = try snapshot(unicode + [unicode[0]]).entries == unicode
+        do {
+            let prior = try snapshot(unicode)
+            let revised = Sequence.Entry(reference: unicode[1].reference, runtime: nil, isPlayable: false, resourceRevision: "later")
+            let next = [unicode[0], revised, unicode[2]]
+            let changed = try Sequence.Snapshot(source: source, revision: 2, entries: next, previous: prior)
+            checks["sameOrderUsesIncomingFacts"] = changed.entries == next && changed.revision == 2
+            let repeated = try Sequence.Snapshot(source: source, revision: 3, entries: [revised, revised, unicode[2]], previous: changed)
+            checks["equalCountIsNotIdentityOrUniqueness"] = repeated.entries == [revised, unicode[2]]
+            let invalid = Sequence.Entry(reference: revised.reference, runtime: nil, isPlayable: true)
+            do {
+                _ = try Sequence.Snapshot(source: source, revision: 4, entries: [unicode[0], invalid, unicode[2]], previous: prior)
+                checks["matchedReferencesCannotAdmitInvalidRuntime"] = false
+            } catch Sequence.Failure.invalidSnapshot { checks["matchedReferencesCannotAdmitInvalidRuntime"] = true }
+            do {
+                _ = try Sequence.Snapshot(source: .single(unicode[0].reference), revision: 4, entries: unicode, previous: prior)
+                checks["matchedReferencesCannotAdmitForeignSingleRows"] = false
+            } catch Sequence.Failure.invalidSource { checks["matchedReferencesCannotAdmitForeignSingleRows"] = true }
+        }
         var model = start()
         let old = model.committed!, oldBack = model.backHistory
         checks["queueUsesCapturedOrderAndOmitsUnavailableEntries"] =

@@ -419,7 +419,7 @@ import Foundation
             entries.append(Self.playbackEntry(for: items[index], as: reference))
         }
         return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
-            entries: entries, sourceQuery: query)
+            entries: entries, sourceQuery: query, previous: original)
     }
 
     private var capturedPlaybackSources: [(snapshot: WallpaperPlaybackSequence.Snapshot, ticket: PlaybackSwitchTicket, reference: WallpaperReference)] {
@@ -429,12 +429,27 @@ import Foundation
         return result
     }
 
+    // A Snapshot contains distinct references. A complete positional match
+    // in the only populated source rules out duplicates and competing owners.
+    private func alignedRows(for original: WallpaperPlaybackSequence.Snapshot) -> [WallpaperContentItem]? {
+        let current = catalog.catalog
+        guard relationships.aliases.isEmpty, !original.entries.isEmpty,
+              original.entries.count == current.videos.count + current.images.count + current.downloads.count else { return nil }
+        for rows in [current.videos, current.images, current.downloads] where rows.count == original.entries.count {
+            let last = rows.count - 1
+            guard rows[last].reference == original.entries[last].reference else { return nil }
+            for index in rows.indices.dropLast() where rows[index].reference != original.entries[index].reference { return nil }
+            return rows
+        }
+        return nil
+    }
+
     private func refreshPlaybackAvailability() {
         let generation = manager.libraryPlaybackSequence.rotationGeneration
         for captured in capturedPlaybackSources {
             let original = captured.snapshot
             do {
-                let current = try WallpaperLibraryQuery.resolve(original.entries.map(\.reference),
+                let current = try alignedRows(for: original) ?? WallpaperLibraryQuery.resolve(original.entries.map(\.reference),
                     catalog: catalog.catalog, relationships: relationships)
                 if let onCommittedArtwork, captured.ticket == manager.playbackSwitch.committed?.ticket {
                     let index = original.entries.firstIndex { $0.reference == captured.reference }

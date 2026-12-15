@@ -426,6 +426,32 @@ struct WorkspacePause { let isUserPaused: Bool }
                 && fresh.entries.dropFirst().first == .init(reference: unknown[0], runtime: .web, isPlayable: false)
                 && fresh.entries.last == .init(reference: nfd, runtime: .scene, isPlayable: true, resourceRevision: "v1")
         }
+        do {
+            let playback = WallpaperManager()
+            let bound = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: initial), manager: playback,
+                images: SILService(), steam: SteamWorkshopService(), pixabay: PixabayService(), defaults: defaults)
+            let other = WallpaperReference(provider: .videoLibrary, sourceID: "other")
+            let missing = WallpaperContentItem(reference: other, providerReference: other, locator: .init(mediaKind: .video),
+                title: "Missing", kind: .video, publishedAvailability: .unavailable, capabilities: [.inspect],
+                metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+            let current = content(video, "Playing", .video)
+            bound.catalog.publish(.init(videos: [current, missing], revision: 1))
+            let captured = try WallpaperPlaybackSequence.Snapshot(source: .page(.videos), revision: bound.projectionRevision,
+                entries: [video, other].map { .init(reference: $0, runtime: .video, isPlayable: true) })
+            var artwork: [WallpaperContentItem?] = []
+            bound.onCommittedArtwork = { [weak bound] item in
+                artwork.append(item)
+                bound?.catalog.publish(.init(videos: [content(other, "Now available", .video)], revision: 2, loadedProviders: [.videoLibrary]))
+            }
+            let ticket = playback.requestLibraryPlayback(reference: video, from: captured, cause: .restore)
+            playback.presentPreparedTarget()
+            bound.onCommittedArtwork = nil
+            let receipt = playback.sourceSnapshots.first
+            checks["artwork-reentry-keeps-current-cards-and-observes-current-readiness"] = ticket != nil
+                && receipt?.1 == ticket && artwork == [current]
+                && receipt?.0.entries == [.init(reference: video, runtime: .video, isPlayable: true, resourceRevision: "v1"),
+                                           .init(reference: other, runtime: .video, isPlayable: false)]
+        }
         checks.merge(try await runWorkspaceRotationSourceChecks(root: database.deletingLastPathComponent()), uniquingKeysWith: { _, newer in newer })
         let applyManager = WallpaperManager()
         let applyWorkspace = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: initial),
