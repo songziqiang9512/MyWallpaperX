@@ -79,6 +79,7 @@ nonisolated struct OnlineImageFixtureThumbnailRequest: Sendable {
         snapshot.records.first { $0.assetID.reference == reference }
     }
     func localURL(for record: OnlineImageLocalRecord) -> URL? { root.appendingPathComponent(record.relativePath) }
+    func catalogPath(for record: OnlineImageLocalRecord) -> String? { localURL(for: record)?.path }
     func content(for reference: WallpaperReference) -> WallpaperContentItem? {
         guard let record = record(for: reference), let url = localURL(for: record) else { return nil }
         return OnlineImageContentProjection.local(record, url: url, available: !snapshot.unavailable.contains(record.id))

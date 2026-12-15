@@ -485,8 +485,8 @@ import Foundation
             guard let status = snapshot.sourceStatuses[source] else { continue }
             replacements[source.provider] = (recordIndices[source] ?? []).compactMap { index -> WallpaperContentItem? in
                 let record = snapshot.records[index]
-                guard let url = onlineImages.localURL(for: record) else { return nil }
-                return OnlineImageContentProjection.local(record, url: url, available: !snapshot.unavailable.contains(record.id))
+                guard let path = onlineImages.catalogPath(for: record) else { return nil }
+                return OnlineImageContentProjection.local(record, path: path, available: !snapshot.unavailable.contains(record.id))
             }
             publishedRevisions[source.provider] = nextRevision(source.provider)
             if status.hasSuccessfulScan { next.loadedProviders.insert(source.provider) }

@@ -2,20 +2,24 @@ import Foundation
 
 nonisolated enum OnlineImageContentProjection {
     static func local(_ record: OnlineImageLocalRecord, url: URL, available: Bool) -> WallpaperContentItem {
+        local(record, path: url.path, available: available)
+    }
+
+    static func local(_ record: OnlineImageLocalRecord, path: String, available: Bool) -> WallpaperContentItem {
+        let revision = record.revision.uuidString
         let facts = WallpaperContentLocalFacts(isPublishedLocally: true, isAvailable: available,
-            canPlay: true, canDelete: true, canQuickLook: true, canExport: true, localURL: url,
-            resourceRevision: record.revision.uuidString)
+            canPlay: true, canDelete: true, canQuickLook: true, canExport: true)
         var capabilities = facts.capabilities
         if !record.sourceURL.isFileURL {
             capabilities.insert(.openSource)
             if !available { capabilities.insert(.retryDownload) }
         }
         return make(reference: record.assetID.reference, title: record.title,
-            locator: .init(path: url.path, titleHint: record.title, mediaKind: .image, provenance: record.sourceURL.absoluteString),
+            locator: .init(path: path, titleHint: record.title, mediaKind: .image, provenance: record.sourceURL.absoluteString),
             availability: facts.availability, capabilities: capabilities,
             metadata: .init(author: record.author, sourceTags: record.tags, contentRating: record.rating, fileSizeBytes: record.fileSizeBytes,
                 resolutionText: "\(record.pixelWidth) × \(record.pixelHeight)", createdAt: record.firstDownloadedAt,
-                sourceURL: record.sourceURL, thumbnailPath: url.path, resourceRevision: record.revision.uuidString))
+                sourceURL: record.sourceURL, thumbnailPath: path, resourceRevision: revision))
     }
 
     static func remote(_ artwork: OnlineImageArtwork) -> WallpaperContentItem {

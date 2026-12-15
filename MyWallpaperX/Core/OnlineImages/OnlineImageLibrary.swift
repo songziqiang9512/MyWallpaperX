@@ -255,6 +255,8 @@ import Foundation
 
     func localURL(for record: OnlineImageLocalRecord) -> URL? { try? store.fileURL(for: record) }
 
+    func catalogPath(for record: OnlineImageLocalRecord) -> String? { try? store.catalogPath(for: record) }
+
     func content(for reference: WallpaperReference) -> WallpaperContentItem? {
         guard let record = record(for: reference), let url = localURL(for: record) else { return nil }
         return OnlineImageContentProjection.local(record, url: url, available: !snapshot.unavailable.contains(record.id))

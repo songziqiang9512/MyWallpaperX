@@ -170,6 +170,12 @@ actor OnlineImageLibraryStore {
         try relativeURL(relativePath: record.relativePath)
     }
 
+    /// Card metadata uses the decoded path text, not the URL's directory flag.
+    /// Real URL consumers and containment checks still infer the directory.
+    nonisolated func catalogPath(for record: OnlineImageLocalRecord) throws -> String {
+        try relativeURL(relativePath: record.relativePath, omitsDirectoryProbe: true).path
+    }
+
     private func ensureLoaded(_ source: OnlineImageSource) throws {
         if manifests[source] == nil { _ = try load([source]) }
     }
@@ -254,9 +260,11 @@ actor OnlineImageLibraryStore {
               components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw StoreError.invalidPath }
     }
 
-    nonisolated private func relativeURL(relativePath: String) throws -> URL {
+    nonisolated private func relativeURL(relativePath: String, omitsDirectoryProbe: Bool = false) throws -> URL {
         try validateRelativePath(relativePath)
-        return root.appendingPathComponent(relativePath).standardizedFileURL
+        let url = omitsDirectoryProbe ? root.appendingPathComponent(relativePath, isDirectory: false)
+            : root.appendingPathComponent(relativePath)
+        return url.standardizedFileURL
     }
 
     nonisolated private func containedURL(relativePath: String) throws -> (url: URL, leafAttributes: [FileAttributeKey: Any]?) {

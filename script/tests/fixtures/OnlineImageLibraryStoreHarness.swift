@@ -76,8 +76,28 @@ nonisolated private struct SourceImageIndex: Encodable {
         let joint = try await store.load([.wallhaven])
         let expectedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
         let projected = try joint.records.map { try store.fileURL(for: $0).absoluteString }
+        let expectedURLs = (wall + pix).map {
+            expectedRoot.appendingPathComponent($0.relativePath).standardizedFileURL.absoluteString
+        }
         let pixivReadFirst = OnlineImageStoreProbe.shared.readPaths == [indices[.pixiv]!.path, indices[.wallhaven]!.path]
         let unavailable = try await store.scan(.wallhaven)
+        let locatorRecords = [wall[0], wall[1], record(.pixiv, "02", "Photo Set/100% #雪.jpg"), pix[0]]
+        let regularURL = try store.fileURL(for: locatorRecords[0])
+        try Data([1, 2, 3]).write(to: regularURL)
+        let directoryURL = try store.fileURL(for: locatorRecords[1])
+        try files.createDirectory(at: directoryURL, withIntermediateDirectories: false)
+        let samePaths = try locatorRecords.allSatisfy { entry in
+            let url = try store.fileURL(for: entry)
+            let path = try store.catalogPath(for: entry)
+            return path.utf8.elementsEqual(url.path.utf8) && [true, false].allSatisfy { isAvailable in
+                let expected = OnlineImageContentProjection.local(entry, url: url, available: isAvailable)
+                let projected = OnlineImageContentProjection.local(entry, path: path, available: isAvailable)
+                return projected == expected && projected.locator.path == url.path
+                    && projected.metadata.thumbnailPath == url.path
+                    && projected.metadata.resourceRevision == entry.revision.uuidString
+                    && projected.capabilities.contains(.play) == isAvailable
+            }
+        }
 
         let bad = SourceImageIndex(records: wall, retiredPaths: [wall[0].relativePath])
         let badBytes = try encoder.encode(bad)
@@ -92,9 +112,8 @@ nonisolated private struct SourceImageIndex: Encodable {
                 && firstPixiv.sourceStatuses[.pixiv] == .initial,
             "manifest-merge-keeps-source-order-and-inside-source-order": joint.records == wall + pix
                 && joint.revision == firstPixiv.revision + 1 && firstPixiv.records == pix,
-            "manifest-locator-creates-the-original-file-url-for-real-consumers": projected == (wall + pix).map {
-                expectedRoot.appendingPathComponent($0.relativePath).standardizedFileURL.absoluteString
-            },
+            "manifest-locator-creates-the-original-file-url-for-real-consumers": projected == expectedURLs,
+            "catalog-path-matches-real-url-text-for-present-directory-and-missing-media": samePaths,
             "manifest-background-scan-keeps-earlier-receipt-and-marks-missing-on-its-own": unavailable.unavailable == Set(wall.map(\.id))
                 && unavailable.records == joint.records && joint.unavailable.isEmpty
                 && unavailable.sourceStatuses[.wallhaven]?.hasSuccessfulScan == true,
