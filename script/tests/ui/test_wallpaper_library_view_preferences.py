@@ -44,7 +44,8 @@ class WallpaperLibraryViewPreferencesTests(unittest.TestCase):
             print(json.dumps(checks, sort_keys=True))
             preparations = [line.removeprefix('FACET PREPARATIONS ').split()
                 for line in run.stderr.splitlines() if line.startswith('FACET PREPARATIONS ')]
-            expected = {'active-kinds', 'known-0', 'known-1', 'updated-catalog', 'failed-update',
+            expected = {'active-kinds', 'changed-kinds', 'changed-search', 'active-update',
+                        'known-0', 'known-1', 'updated-catalog', 'failed-update',
                         'unknown-playlist', 'unknown-missing', 'uninitialized', *{f'empty-{i}' for i in range(5)}}
             self.assertEqual({label for label, _, _ in preparations}, expected, run.stderr)
             print(json.dumps({'facetPreparations': preparations}, sort_keys=True))

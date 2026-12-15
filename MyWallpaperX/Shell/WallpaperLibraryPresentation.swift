@@ -36,21 +36,34 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     var directoryScrollAnchor: UUID? { state.directoryScrollAnchor }
     var directoryScrollOffset: Double? { state.directoryScrollOffset }
     var directoryScrollAtTop: Bool? { state.directoryScrollAtTop }
+    // Retain only one successful count, never its projected rows. The selected
+    // types, sort order and viewport do not affect this unrestricted count.
+    private var unrestrictedCounts: (page: WallpaperLibraryPage, query: WallpaperLibraryQueryState, values: [WallpaperMediaKind: Int])?
+
     /// Type counts honor the other facets and search. The
     /// active type is removed only for these counts; no source owner is read.
     var mediaKindCounts: [WallpaperMediaKind: Int] {
         guard let catalog, let relationships else { return [:] }
         var result = queryResult
-        if !queryState.kinds.isEmpty || !relationshipsKnown {
-            var query = queryState
+        var query = queryState
+        let active = !query.kinds.isEmpty
+        if active || !relationshipsKnown {
             query.kinds = []
             query.sort = .sourceOrder
+            if let last = unrestrictedCounts, last.page == page,
+               last.query.hasSameFacets(as: query), last.query.search.utf8.elementsEqual(query.search.utf8) {
+                return last.values
+            }
             guard let projected = try? WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog, relationships: relationships, omitsPendingMembers: true) else { return [:] }
             result = projected
         }
         let items = result.items
         var counts: [WallpaperMediaKind: Int] = [:]
         for index in items.indices { counts[items[index].kind, default: 0] += 1 }
+        if active, relationshipsKnown {
+            query.scrollAnchor = nil
+            unrestrictedCounts = (page, query, counts)
+        }
         return counts
     }
     /// The injected relationship writer. Recovery can browse without one.
@@ -196,6 +209,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             if didReset || nextPage != page { pendingRemovals.removeAll() }
             else { advanceRemovalSessions(page: nextPage, from: previousSessionID, to: session.selection.sessionID) }
             try settleRemovals(in: &session, page: nextPage, items: result.items, catalog: catalog, relationships: relationships)
+            // Every accepted input replaces the count scope, even at the same revision.
+            unrestrictedCounts = nil
             self.catalog = catalog
             self.relationships = relationships
             self.relationshipsKnown = relationshipsKnown
@@ -683,6 +698,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     /// source data. Ordinary recovery never overwrites unsupported saved bytes.
     func resetViewState() {
         sessions.removeAll()
+        unrestrictedCounts = nil
         projectionCache.removeAll()
         pendingRemovals.removeAll()
         mayWriteSettings = true

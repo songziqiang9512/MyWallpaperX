@@ -200,7 +200,17 @@ import Foundation
             FileHandle.standardError.write(Data("FACET PREPARATIONS \(label) \(ceiling) \(WallpaperLibraryQuery.fullResolverInitializations - before)\n".utf8))
             return counts
         }
-        _ = facetCounts(facets, "active-kinds", ceiling: 1)
+        _ = facetCounts(facets, "active-kinds")
+        var otherKinds = mixedFacetQuery
+        otherKinds.kinds = [.video]
+        otherKinds.sort = .sourceOrder
+        checks["type-switch-keeps-counts-but-replaces-visible-results-in-current-order"] =
+            facets.setQueryState(otherKinds) && facetCounts(facets, "changed-kinds") == [.video: 2, .scene: 1]
+            && facets.queryResult.items.map(\.reference.sourceID) == ["video", "stock"]
+        otherKinds.search = "background"
+        checks["active-type-counts-follow-search-even-when-selected-type-has-no-matches"] =
+            facets.setQueryState(otherKinds) && facetCounts(facets, "changed-search", ceiling: 1) == [.web: 1]
+            && facets.queryResult.items.isEmpty
         for (index, original) in [facetQuery, mixedFacetQuery].enumerated() {
             var query = original
             query.kinds = []; query.sort = index == 0 ? .fileSize : .name; query.ascending = index == 0
@@ -237,6 +247,12 @@ import Foundation
         checks["counts-with-active-kinds-use-same-admitted-members-as-unrestricted-kinds"] =
             facets.setQueryState(mixedFacetQuery) && facets.mediaKindCounts == allKinds
             && facets.queryResult.items.map(\.reference.sourceID) == ["scene"] && facets.queryResult.unfilteredCount == 8
+        updated.revision += 1
+        updated.sessionHiddenDownloadReferences.insert(facetCatalog.downloads[1].reference)
+        checks["active-type-counts-drop-newly-hidden-source-after-catalog-publication"] =
+            facets.update(catalog: updated, relationships: relationships)
+            && facetCounts(facets, "active-update", ceiling: 1) == [.video: 2, .image: 1, .unknown: 1]
+            && facets.queryResult.items.isEmpty && facets.queryResult.unfilteredCount == 7
         defaults.removeObject(forKey: WallpaperLibraryPresentation.settingsKey)
         let unknown = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
         let unknownRelationships = UserCollectionsSnapshot(revision: 1, resetEpoch: relationships.resetEpoch, playlists: [mixed], members: Array(facetCatalog.downloads.prefix(2)).enumerated().map {
