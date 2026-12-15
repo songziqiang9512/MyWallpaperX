@@ -125,7 +125,9 @@ import Foundation
         if reset, state.isLoading { leave() }
         let id = UUID(); generation = id
         let query = state.query, source = self.source
-        state.isLoading = true; state.error = nil
+        var loading = state
+        loading.isLoading = true; loading.error = nil
+        state = loading
         task = Task { [weak self, library] in
             var preparedScope: String?
             do {
@@ -156,33 +158,38 @@ import Foundation
                 let page = try await fetchPage(sentRequest, refreshAuthorSnapshot && !replacesScope)
                 guard !Task.isCancelled, generation == id, state.query == query else { return }
                 guard library.requestScope(source) == currentScope else { resetScope(); return }
+                var completed = state
                 if reset || replacesScope {
-                    state.seenCursors = [sentRequest]
+                    completed.seenCursors = [sentRequest]
                 } else {
-                    state.seenCursors.insert(sentRequest)
+                    completed.seenCursors.insert(sentRequest)
                 }
                 let next = page.next.flatMap { candidate in
-                    candidate == sentRequest || self.state.seenCursors.contains(candidate) ? nil : candidate
+                    candidate == sentRequest || completed.seenCursors.contains(candidate) ? nil : candidate
                 }
                 if background && !replacesScope {
-                    let byID = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-                    state.items = state.items.map { byID[$0.id] ?? $0 }
-                    if state.firstPageIDs != page.items.map(\.id) { state.notice = String(localized: "New content available") }
+                    if !page.items.isEmpty {
+                        let byID = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+                        completed.items = completed.items.map { byID[$0.id] ?? $0 }
+                    }
+                    if completed.firstPageIDs != page.items.map(\.id) { completed.notice = String(localized: "New content available") }
                 } else if reset || replacesScope {
-                    state.items = Self.unique(page.items)
-                    state.firstPageIDs = page.items.map(\.id)
-                    state.next = next; state.notice = page.notice
+                    completed.items = Self.unique(page.items)
+                    completed.firstPageIDs = page.items.map(\.id)
+                    completed.next = next; completed.notice = page.notice
+                    // Scroll callbacks still receive the accepted rows before loading ends.
+                    state = completed
                     onResetScroll?()
+                    completed = state
                 } else {
-                    let previousCount = state.items.count
-                    if !page.items.isEmpty { state.items = Self.merging(page.items, into: state.items) }
-                    state.next = next; state.notice = page.notice
-                    if state.items.count == previousCount, state.query.authorIdentifier != nil {
-                        state.notice = page.notice ?? String(localized: "No more content yet")
+                    let previousCount = completed.items.count
+                    if !page.items.isEmpty { completed.items = Self.merging(page.items, into: completed.items) }
+                    completed.next = next; completed.notice = page.notice
+                    if completed.items.count == previousCount, completed.query.authorIdentifier != nil {
+                        completed.notice = page.notice ?? String(localized: "No more content yet")
                     }
                 }
                 scope = currentScope
-                var completed = state
                 completed.total = page.total; completed.checkedAt = Date(); completed.hasLoaded = true
                 completed.isLoading = false
                 state = completed; task = nil

@@ -120,8 +120,14 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.enter(); session.enter(); await Task.yield()
     checks[prefix + "repeated-entry-coalesces-the-inflight-initial-page"] = library.client.requests.count == 1
     let first = [artwork(source, "11", "first"), artwork(source, "11", "duplicate"), artwork(source, "12")]
+    var resetPublications: [OnlineImageBrowserSession.State] = []
+    let resetObservation = session.$state.dropFirst().sink { resetPublications.append($0) }
     try await respond(library, index: initial, result: .success(.init(items: first, next: second, total: 72)))
     try await waitFor("initial page") { !session.state.isLoading }
+    resetObservation.cancel()
+    checks[prefix + "accepted-reset-receipts-keep-only-rows-before-scroll-and-one-terminal"] =
+        resetPublications.count == 2 && resetPublications[0].items == session.state.items
+        && resetPublications[0].isLoading && !resetPublications[1].isLoading
     checks[prefix + "initial-page-deduplicates-in-first-occurrence-order"] = session.state.items.map(\.artworkID) == ["11", "12"]
         && session.state.items.first?.title == "first"
     checks[prefix + "reset-callback-keeps-items-before-terminal-status-publication"] = resetStates.count == 1
@@ -152,6 +158,8 @@ private struct BrowseFixtureFailure: LocalizedError {
     checks[prefix + "continuation-never-publishes-partially-merged-items"] = !continuationItems.isEmpty
         && continuationItems.allSatisfy { $0 == session.state.items }
     continuationObservation.cancel()
+    checks[prefix + "accepted-continuation-has-no-intermediate-publication"] =
+        continuationStates.count == 1 && continuationStates[0].next == third
     checks[prefix + "continuation-publishes-one-complete-terminal-state"] = session.state.total == 73
         && isCompleteTerminal(continuationStates, before: continuationBefore, final: session.state)
     terminalObservation.cancel()
@@ -171,6 +179,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     checks[prefix + "same-home-identities-do-not-create-new-content-notice"] = session.state.notice == nil
     checks[prefix + "background-publishes-one-complete-terminal-state-and-clears-total"] = session.state.total == nil
         && isCompleteTerminal(backgroundStates, before: backgroundBefore, final: session.state)
+    checks[prefix + "accepted-background-refresh-is-one-complete-publication"] = backgroundStates.count == 1
     backgroundObservation.cancel()
     session.fixtureExpireCache(); session.enter()
     let changed = try await request(library, count: 4)
@@ -611,6 +620,37 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.leave()
 }
 
+@MainActor private func refreshedIdentity(_ checks: inout [String: Bool], source: OnlineImageSource) async throws {
+    let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: source, library: library)
+    let prior = artwork(source, "Cafe\u{0301}", "Original")
+    let continued = OnlineImagePageRequest(page: 2)
+    session.enter()
+    let initial = try await request(library, count: 1)
+    try await respond(library, index: initial,
+        result: .success(.init(items: [prior, artwork(source, "held")], next: continued)))
+    try await waitFor("Unicode home page") { !session.state.isLoading }
+    session.fixtureExpireCache(); session.enter()
+    let first = artwork(source, prior.artworkID, "Earlier")
+    let last = artwork(source, "Café", "Fresh bytes")
+    let foreign = artwork(source == .pixiv ? .wallhaven : .pixiv, last.artworkID, "Other source")
+    let refresh = try await request(library, count: 2)
+    try await respond(library, index: refresh, result: .success(.init(items: [first, last, foreign], next: nil)))
+    try await waitFor("Unicode refreshed home page") { !session.state.isLoading }
+    checks[source.rawValue + ":background-match-keeps-incoming-bytes-and-source-boundary"] =
+        session.state.items.map(\.title) == [last.title, "held"]
+        && session.state.items[0].artworkID.utf8.elementsEqual(last.artworkID.utf8)
+        && session.state.items[0].source == source && session.state.next == continued
+    let preserved = session.state.items
+    session.fixtureExpireCache(); session.enter()
+    let empty = try await request(library, count: 3)
+    try await respond(library, index: empty, result: .success(.init(items: [], next: nil)))
+    try await waitFor("empty refreshed home page") { !session.state.isLoading }
+    checks[source.rawValue + ":empty-background-refresh-keeps-origin-items-and-continuation"] =
+        session.state.items == preserved && session.state.next == continued && session.state.total == nil
+        && session.state.notice == String(localized: "New content available")
+    session.leave()
+}
+
 @main private struct OnlineImageBrowseHarness {
     @MainActor static func main() async throws {
         var checks: [String: Bool] = [:]
@@ -628,6 +668,8 @@ private struct BrowseFixtureFailure: LocalizedError {
         try await authorBackgroundContinuation(&checks)
         try await authorEmptyContinuation(&checks, source: .wallhaven)
         try await authorEmptyContinuation(&checks, source: .pixiv)
+        try await refreshedIdentity(&checks, source: .wallhaven)
+        try await refreshedIdentity(&checks, source: .pixiv)
         try await scopeChanges(&checks)
         try await preparedCookieScope(&checks)
         try await sourceScopeConsumption(&checks, source: .wallhaven)
