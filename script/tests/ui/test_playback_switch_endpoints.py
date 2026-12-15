@@ -228,6 +228,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
 HARNESS_PATH = ROOT / "script/tests/fixtures/PlaybackSwitchEndpointChecks.swift"
 HARNESS = HARNESS_PATH.read_text()
+WEB_HARNESS_PATH = ROOT / "script/tests/fixtures/playback-lifecycle/WebPlaybackSwitchEndpointChecks.swift"
 
 
 class PlaybackSwitchEndpointTests(unittest.TestCase):
@@ -479,7 +480,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
                     binary = directory / ("harness-debug" if debug else "harness-release")
                     compilation = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-default-isolation", "MainActor",
                         *(["-D", "DEBUG"] if debug else []),
-                        *[str(ROOT / "MyWallpaperX" / item) for item in sources], str(support), str(harness), "-o", str(binary)],
+                        *[str(ROOT / "MyWallpaperX" / item) for item in sources],
+                        str(support), str(harness), str(WEB_HARNESS_PATH), "-o", str(binary)],
                         capture_output=True, text=True, timeout=60)
                     self.assertEqual(compilation.returncode, 0, compilation.stderr)
                     modes = ([], ["--mwx-debug-web-startup-report"]) if debug else ([],)
