@@ -263,8 +263,6 @@ final class Transport: SteamServiceTransporting {
     let copyBarrier = SteamDownloadCleanupBarrier()
     let stagingCleanupBarrier = SteamDownloadCleanupBarrier()
     var removingDownloadIDs: Set<String> = []
-    // 2305fea3 把暂停集合的用法加进了 +Downloads.swift（属性在主类上）；
-    // 该 fixture 的最小服务类需要同名属性才能编译整个文件。
     var pausedDownloadItemIDs: Set<String> = []
     let steamLibraryVersionLeaseRegistry = SteamWorkshopLibraryVersionLeaseRegistry()
     func referencedLibraryStorageIdentities() -> Set<String> { steamLibraryVersionLeaseRegistry.protectedStorageIdentities() }
@@ -345,6 +343,66 @@ final class Transport: SteamServiceTransporting {
         author: String, authorProfileURL: URL?, authorWorkshopURL: URL?) -> SteamWorkshopBrowserItem {
         SteamWorkshopBrowserItem(id: id, title: title ?? "test")
     }
+
+    func exercisePause(_ mode: String, transport: Transport) async throws {
+        let id = "123456", store = downloadJobStore
+        var prepared = 0, restored = 0
+        prepareExplicitLibraryRestoration = { _ in
+            prepared += 1
+            return { restored += 1 }
+        }
+        transport.hold = true
+        if mode == "pause-queued" { libraryCopyJobKey = "busy" }
+        downloadWorkshopItem(id: id, pageTitle: "fallback", item: .init(id: id, title: "original"))
+        if mode == "pause-queued" {
+            precondition(store.jobs.first?.state == .queued)
+            libraryCopyJobKey = nil
+            processNextQueuedDownloadIfPossible()
+        }
+        while !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
+        let original = store.jobs.first!
+        for attempt in 1...2 {
+            let key = activeDownloadJobKeysByItemID[id]!
+            pauseDownload(itemID: id)
+            resumeDownload(itemID: id) // Too early: still waiting for the original transfer to stop.
+            while !transport.commands.contains(where: {
+                $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == key
+            }) { await Task.yield() }
+            transport.finishHeldCancellation(jobId: key)
+            while !activeDownloadTasks.isEmpty { await Task.yield() }
+            let held = store.job(id: original.id)!
+            precondition(held.state == .queued && held.attempt == attempt && held.stagingLeaseIdentity == original.stagingLeaseIdentity)
+            precondition(isDownloadPaused(itemID: id) && prepared == 1 && restored == 0)
+            if mode == "pause-cancel-write-failure" {
+                let url = transport.jobStoreURL!, backup = url.appendingPathExtension("backup")
+                try FileManager.default.moveItem(at: url, to: backup)
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+                cancelDownloadImmediately(itemID: id, showFeedback: false)
+                precondition(!store.lastSaveSucceeded)
+                try FileManager.default.removeItem(at: url)
+                try FileManager.default.moveItem(at: backup, to: url)
+                processNextQueuedDownloadIfPossible()
+                precondition(isDownloadPaused(itemID: id) && activeDownloadTasks.isEmpty && store.job(id: original.id) == held,
+                             "a failed cancellation must not resume the paused transfer")
+                precondition(downloadError != nil && FileManager.default.fileExists(atPath: held.stagingPath!))
+                cancelDownloadImmediately(itemID: id, showFeedback: false)
+                while terminalDownloadCleanupTask != nil { await Task.yield() }
+                precondition(store.job(id: original.id)?.state == .cancelled && !isDownloadPaused(itemID: id))
+                precondition(!FileManager.default.fileExists(atPath: held.stagingPath!) && restored == 0 && steamJobItemPayloads.isEmpty)
+                return
+            }
+            transport.observedPersistedIdentityBeforeAcknowledgement = false
+            resumeDownload(itemID: id)
+            while !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
+        }
+        transport.finishHeldSuccess()
+        while !activeDownloadTasks.isEmpty { await Task.yield() }
+        let url = downloadMetadataIndexDirectoryURL().appendingPathComponent("123456.json")
+        let published = try JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: Data(contentsOf: url))
+        precondition(store.job(id: original.id)?.state == .completed && steamJobItemPayloads.isEmpty)
+        precondition(prepared == 1 && restored == 1 && published.item.title == "original",
+                     "pause/resume must keep the original request and only restore once, after publication")
+    }
 }
 @main struct Harness {
     @MainActor static func main() async throws {
@@ -381,6 +439,12 @@ final class Transport: SteamServiceTransporting {
         transport.replaceStagingBeforeProgress = mode == "prebind-replacement"
         transport.startErrorCode = ["network-failure", "missing-resume-fresh", "busy-retry", "abandon"].contains(mode) ? "network" : mode == "manifest-mismatch" ? "integrity" : mode == "disk-full" ? "diskFull" : nil
         let service = SteamWorkshopService(base: base, transport: transport)
+        if mode.hasPrefix("pause-") {
+            try await service.exercisePause(mode, transport: transport)
+            await service.steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return
+        }
         if mode.hasPrefix("ready-update-delete") || mode == "opaque-source-delete" { service.hasCompletedInstalledLibraryLoad = true }
         if try await service.runOpaqueDeletionFixtureIfNeeded(mode: mode) { return }
         if try await service.runReadyUpdateDeletionFixtureIfNeeded(mode: mode, transport: transport) { return }

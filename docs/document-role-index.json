@@ -159,9 +159,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e39a6c3a5bfb66ca5867b59471d9f4af48d1c475b42c0ddca05b14117c39045d",
+        "sourceSHA256": "c53d37f3db62ab45ccdff2d355731baeb6d596d401b0db26e3ad5f730334a3a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊浏览暖返回、个人主题与分辨率标签边界、入库复制权交接、取消、账号复核及 v2 收据摘要顺序。",
+        "scope": "核对工坊浏览暖返回、分面标签、暂停恢复和取消写回、串行入库交接与账号复核、v2 收据摘要顺序。",
         "limitations": "Linux 用模拟 helper、临时目录、摘要向量及 Swift 投影回放；未验 macOS 原生框架、C# helper、AppKit 首帧和真实账号/在线下载。"
       }
     },

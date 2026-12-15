@@ -267,6 +267,11 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def test_terminal_receipt_cannot_replace_allocated_birth_identity(self):
         self.run_case('terminal-wrong-birth')
 
+    def test_pause_preserves_explicit_request_and_survives_a_failed_cancel_write(self):
+        for mode in ('pause-direct', 'pause-queued', 'pause-cancel-write-failure'):
+            with self.subTest(mode=mode):
+                self.run_case(mode)
+
     def test_cancel_sends_exact_job_and_does_not_publish(self):
         self.run_case('cancel')
 

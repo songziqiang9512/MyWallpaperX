@@ -262,7 +262,6 @@ extension SteamWorkshopService {
                 if self.activeDownloadJobKeysByItemID[request.id] == key {
                     self.activeDownloadJobKeysByItemID[request.id] = nil
                     self.activeDownloadItemIDs.remove(request.id)
-                    self.steamJobItemPayloads.removeValue(forKey: request.id)
                 }
                 self.scheduleTerminalDownloadCleanup()
                 self.processNextQueuedDownloadIfPossible()
@@ -404,6 +403,8 @@ extension SteamWorkshopService {
                 // 此处消费标记，出队会立即断点续传重启，暂停退化为短暂中断）。
                 if self.pausedDownloadItemIDs.contains(request.id) {
                     if self.downloadJobStore.apply(.paused, toID: job.id) != nil {
+                        // 暂停交还原请求和隐藏版本回执；恢复不是新的显式下载。
+                        self.steamJobItemPayloads[request.id] = request
                         self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
                         self.upsertTransientRecord(
                             id: request.id,
@@ -637,23 +638,25 @@ extension SteamWorkshopService {
     }
 
     func cancelDownloadImmediately(itemID: String? = nil, showFeedback: Bool) {
-        if let itemID {
-            pausedDownloadItemIDs.remove(itemID)
-        }
         let keys: [String]
         if let itemID {
             if let key = activeDownloadJobKeysByItemID[itemID] {
                 keys = [key]
             } else {
-                if let job = downloadJobStore.activeJob(forWorkshopItemId: itemID),
-                   downloadJobStore.cancel(id: job.id) != nil {
+                if let job = downloadJobStore.activeJob(forWorkshopItemId: itemID) {
+                    guard downloadJobStore.cancel(id: job.id) != nil else {
+                        // 保留暂停标记，避免队列推进时意外续传。
+                        downloadError = String(localized: "Couldn’t save the abandoned download task. Try again.")
+                        return
+                    }
                     steamJobItemPayloads.removeValue(forKey: itemID)
                     removeTransientRecord(id: itemID)
                     scheduleTerminalDownloadCleanup()
                     if showFeedback { statusMessage = String(localized: "Removed from the download queue.") }
                 }
-                return
+                keys = []
             }
+            pausedDownloadItemIDs.remove(itemID)
         } else {
             keys = Array(activeDownloadTasks.keys)
         }
@@ -711,7 +714,8 @@ extension SteamWorkshopService {
                 excluding: pausedDownloadItemIDs
               ) {
             let before = activeDownloadTasks.count
-            startDownloadRequest(steamJobItemPayloads[next.workshopItemId] ?? SteamWorkshopPendingDownloadRequest(
+            let request = steamJobItemPayloads.removeValue(forKey: next.workshopItemId)
+            startDownloadRequest(request ?? SteamWorkshopPendingDownloadRequest(
                 id: next.workshopItemId,
                 pageTitle: next.title,
                 item: nil
