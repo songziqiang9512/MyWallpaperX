@@ -320,29 +320,32 @@ nonisolated enum WallpaperLibraryQuery {
             let usesFileOrder: Bool
             switch page { case .downloads, .playlist: usesFileOrder = true; default: usesFileOrder = false }
             let locale = Locale(identifier: "en_US_POSIX")
+            // Cache folded titles in file order and encoded tie keys on other pages.
+            // Keep the first fold of equivalent titles, then reuse it by row.
             var foldedTitles: [String: String] = [:]
+            var keys: [String?] = []
+            func key(_ index: Int) -> String {
+                if keys.isEmpty { keys = Array(repeating: nil, count: visible.count) }
+                if let cached = keys[index] { return cached }
+                let value: String
+                if usesFileOrder {
+                    let title = visible[index].title
+                    if let cached = foldedTitles[title] { value = cached }
+                    else {
+                        value = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+                        foldedTitles[title] = value
+                    }
+                } else { value = visible[index].reference.storageKey }
+                keys[index] = value
+                return value
+            }
             func titleComparison(_ left: Int, _ right: Int) -> ComparisonResult {
                 guard usesFileOrder else { return visible[left].title.localizedStandardCompare(visible[right].title) }
-                func folded(_ title: String) -> String {
-                    if let cached = foldedTitles[title] { return cached }
-                    let value = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
-                    foldedTitles[title] = value
-                    return value
-                }
-                let comparison = folded(visible[left].title).compare(folded(visible[right].title), options: [.numeric], locale: locale)
+                let comparison = key(left).compare(key(right), options: [.numeric], locale: locale)
                 if comparison != .orderedSame { return comparison }
                 let identity = visible[left].reference.sourceID.compare(visible[right].reference.sourceID, options: [.literal])
                 guard identity == .orderedSame else { return identity }
                 return visible[left].reference.storageKey.compare(visible[right].reference.storageKey, options: [.literal])
-            }
-            // Outside file order, ties use the same encoded key in either direction.
-            var storageKeys: [String?] = []
-            func storageKey(_ index: Int) -> String {
-                if storageKeys.isEmpty { storageKeys = Array(repeating: nil, count: visible.count) }
-                if let key = storageKeys[index] { return key }
-                let key = visible[index].reference.storageKey
-                storageKeys[index] = key
-                return key
             }
             var hasIdentityTie = false
             func tieBefore(_ left: Int, _ right: Int) -> Bool {
@@ -352,11 +355,13 @@ nonisolated enum WallpaperLibraryQuery {
                     hasIdentityTie = true
                     return visible[left].reference.storageKey < visible[right].reference.storageKey
                 }
-                return storageKey(left) < storageKey(right)
+                return key(left) < key(right)
             }
-            // Resolve relationship dates once per card, not per comparison.
+            // Read the requested date once per card, not per comparison.
             let dates: [Date?]
             switch sort {
+            case .createdAt: dates = visible.map { $0.metadata.createdAt }
+            case .modifiedAt: dates = visible.map { $0.metadata.modifiedAt }
             case .favoritedAt: dates = visible.map { favoritedAt[$0.reference] }
             case .lastUsed: dates = visible.map { recentAt[$0.reference] }
             default: dates = []
@@ -371,13 +376,8 @@ nonisolated enum WallpaperLibraryQuery {
                 case .fileSize:
                     return compareOptional(visible[left].metadata.fileSizeBytes, visible[right].metadata.fileSizeBytes,
                                            ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .createdAt:
-                    return compareOptional(visible[left].metadata.createdAt, visible[right].metadata.createdAt,
-                                           ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .modifiedAt:
-                    return compareOptional(visible[left].metadata.modifiedAt, visible[right].metadata.modifiedAt,
-                                           ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .lastUsed: return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: { tieBefore(left, right) })
+                case .createdAt, .modifiedAt, .lastUsed:
+                    return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: { tieBefore(left, right) })
                 case .addedAt:
                     return compareOptional(memberKeys[left]?.date, memberKeys[right]?.date, ascending: ascending, tieBefore: {
                         if let lhs = memberKeys[left]?.position, let rhs = memberKeys[right]?.position, lhs != rhs {

@@ -580,6 +580,22 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
         checks["numericTitlesAndEqualTitlesHaveDeterministicReverse"] = try numericOrder == ["01", "1", "2", "3"]
             && (try sortedIDs()) == numericOrder.reversed()
 
+        let fileTitles = [sortable("3", "Café 10", 3, 5), sortable("2", "Cafe\u{301} 2", 3, 5),
+            sortable("01", "CAFÉ 2", 3, 5), sortable("1", "Café 2", 3, 5), sortable("4", "Café 1", 4, 6)]
+        for ascending in [true, false] {
+            let tie = ascending ? ["01", "1", "2", "3"] : ["3", "2", "1", "01"]
+            for sort in [WallpaperLibrarySort.name, .createdAt, .fileSize, .modifiedAt] {
+                let first = sort == .name || sort == .modifiedAt ? ascending : !ascending
+                let expected = first ? ["4"] + tie : tie + ["4"]
+                queryState = .init(sort: sort, ascending: ascending)
+                service.downloads = fileTitles
+                let forward = try sortedIDs()
+                service.downloads = Array(fileTitles.reversed())
+                checks["file-order-folded-ties-\(sort.rawValue)-\(ascending)"] =
+                    try forward == expected && sortedIDs() == expected
+            }
+        }
+
         // Pure source/query checks can run without creating any AppKit window.
         if CommandLine.arguments.contains("--source-only") {
             print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
