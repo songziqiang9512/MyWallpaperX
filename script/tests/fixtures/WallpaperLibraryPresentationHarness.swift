@@ -711,6 +711,21 @@ import Foundation
             checks["revisiting-recent-after-both-advances-keeps-the-current-owner"] =
                 view.switchPage(.videos) && view.switchPage(.recent)
                 && view.queryResult.items == [item(b, title: "New title")] && view.lastError == nil
+            let lateOwner = item(b, title: "Last native row")
+            var scan = WallpaperLibraryCatalog(videos: [item(b)], downloads: [lateOwner], revision: 3)
+            checks["video-page-accepts-the-last-native-row-in-another-source"] =
+                view.switchPage(.videos) && view.update(catalog: scan, relationships: nextVisit)
+                && view.queryResult.items == [lateOwner] && view.queryResult.unfilteredCount == 1
+            view.setScrollAnchor(b, offset: -17.25, atTop: false)
+            scan.revision += 1
+            scan.sourceScanStatuses[.pixiv] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+            checks["unrelated-image-scan-preserves-the-video-projection-and-anchor"] =
+                view.update(catalog: scan, relationships: nextVisit) && view.queryResult.items == [lateOwner]
+                && view.queryState.scrollAnchor == b && view.queryState.scrollOffset == -17.25
+            scan.revision += 1
+            scan.downloads.removeAll()
+            checks["next-catalog-does-not-use-the-resolved-owner-from-an-older-scan"] =
+                view.update(catalog: scan, relationships: nextVisit) && view.queryResult.items == [item(b)]
         }
         let priorErrorEvent = model.state.lastErrorEvent
         let repeated = NSError(domain: "notice-test", code: 1, userInfo: [NSLocalizedDescriptionKey: "重复错误"])

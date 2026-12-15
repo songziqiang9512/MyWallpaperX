@@ -492,6 +492,9 @@ nonisolated enum WallpaperLibraryQuery {
         // Share one row of this immutable snapshot, never an index into a
         // newer catalog. Only an alias needs its own rewritten card.
         private var items: [WallpaperReference: ArraySlice<WallpaperContentItem>] = [:]
+        // Source-only queries without aliases need no per-row slices.
+        private var sourceRows: [[WallpaperContentItem]] = []
+        private var sourcePositions: [WallpaperReference: (source: Int, offset: Int)] = [:]
         private var locators: [WallpaperReference: WallpaperLocator] = [:]
         private(set) var preservesSourceRows = false
 
@@ -524,6 +527,20 @@ nonisolated enum WallpaperLibraryQuery {
                 return targets?.contains(key) ?? true
             }
             let rowCount = catalog.videos.count + catalog.images.count + catalog.downloads.count
+            if aliases.isEmpty, case .sourceRows = scope {
+                sourceRows = [catalog.videos, catalog.images, catalog.downloads]
+                sourcePositions.reserveCapacity(rowCount)
+                for (source, rows) in sourceRows.enumerated() {
+                    for offset in rows.indices {
+                        let key = rows[offset].reference
+                        if rows[offset].providerReference == key || sourcePositions[key] == nil {
+                            sourcePositions[key] = (source, offset)
+                        }
+                    }
+                }
+                preservesSourceRows = sourcePositions.count == rowCount
+                return
+            }
             if targets == nil, aliases.isEmpty {
                 items.reserveCapacity(rowCount)
             }
@@ -547,8 +564,6 @@ nonisolated enum WallpaperLibraryQuery {
             preservesSourceRows = aliases.isEmpty && items.count == rowCount
             // A stored locator can only supply a missing owner. With aliases,
             // even an unrelated locator may still expose a cycle.
-            // Source pages only resolve references already present in the catalog.
-            if aliases.isEmpty, case .sourceRows = scope { return }
             if aliases.isEmpty, let targets, items.count == targets.count { return }
             for item in relationships.locators {
                 let key = try canonical(item.reference)
@@ -575,12 +590,14 @@ nonisolated enum WallpaperLibraryQuery {
         func withResolvedItem<Result>(_ reference: WallpaperReference, _ project: (WallpaperContentItem) -> Result) throws -> Result {
             let key = try canonical(reference)
             if let row = items[key] { return project(row[row.startIndex]) }
+            if let p = sourcePositions[key] { return project(sourceRows[p.source][p.offset]) }
             return project(WallpaperLibraryQuery.unavailable(key, locator: locators[key]))
         }
 
         func resolveForPresentation(_ reference: WallpaperReference, loadedProviders: Set<WallpaperProvider>) throws -> WallpaperContentItem? {
             let key = try canonical(reference)
             if let item = items[key]?.first { return item }
+            if let p = sourcePositions[key] { return sourceRows[p.source][p.offset] }
             guard loadedProviders.contains(key.provider) else { return nil }
             return WallpaperLibraryQuery.unavailable(key, locator: locators[key])
         }

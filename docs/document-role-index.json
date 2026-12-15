@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3964d7abe1499466903cc8798e761e9fbf2d5a54344724ae3d76a09c2ae829ec",
+        "sourceSHA256": "a2d0432f405e213305f98b01def8112b3fbaf407fb40b23b714bb8572e4f765d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录、关系修订推进时页面缓存的卡片释放、命中期限、失败重试和重置。",
-        "limitations": "Linux 验证了受控页面更新、回调和数组留存，未在 macOS 验证原生窗口、Combine 派发或进程内存。"
+        "scope": "核对启动与来源扫描回执中的行索引、重复引用覆盖顺序、别名与定位校验。",
+        "limitations": "Linux 验证了纯查询、页面投影以及合成来源扫描回执；未验证 macOS 原生加载和网格绘制。"
       }
     },
     {
