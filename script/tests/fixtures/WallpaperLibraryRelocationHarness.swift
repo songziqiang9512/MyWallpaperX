@@ -28,9 +28,46 @@ import UniformTypeIdentifiers
     static func png(_ url: URL) throws {
         try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh3sAAAAASUVORK5CYII=")!.write(to: url)
     }
+    @MainActor static func eligibilityChecks() throws -> [String: Bool] {
+        let target = WallpaperReference(provider: .videoLibrary, sourceID: "Café")
+        let differentSpelling = WallpaperReference(provider: .videoLibrary, sourceID: "Cafe\u{301}")
+        let otherProvider = WallpaperReference(provider: .staticImageLibrary, sourceID: target.sourceID)
+        let old = WallpaperReference(provider: .videoLibrary, sourceID: "previous")
+        let cycleA = WallpaperReference(provider: .videoLibrary, sourceID: "cycle-a")
+        let cycleB = WallpaperReference(provider: .videoLibrary, sourceID: "cycle-b")
+        let list = WallpaperPlaylist(name: "Retained entries", createdAt: Date(timeIntervalSince1970: 1), sidebarRank: 0)
+        let epoch = UUID()
+        let unavailable = try WallpaperLibraryQuery.resolve(target, catalog: .init(),
+            relationships: .init(revision: 0, resetEpoch: epoch, playlists: [], members: [], favorites: [], recent: [], aliases: [], locators: []))
+        func allows(members: [WallpaperReference] = [], favorites: [WallpaperReference] = [], recent: [WallpaperReference] = [],
+                    aliases: [WallpaperReferenceAlias] = []) -> Bool {
+            let relations = UserCollectionsSnapshot(revision: 1, resetEpoch: epoch, playlists: [list],
+                members: members.enumerated().map { .init(playlistID: list.id, reference: $0.element,
+                    position: $0.offset, addedAt: list.createdAt) }, favorites: favorites.map { .init(reference: $0) },
+                recent: recent.enumerated().map { .init(reference: $0.element, lastSuccessfulUseAt: nil, commitSequence: Int64($0.offset + 1)) },
+                aliases: aliases, locators: [])
+            return WallpaperLibraryImportCoordinator.canRelocate(unavailable, relationships: relations)
+        }
+        let proof = WallpaperReferenceAlias(alias: old, canonical: target, proof: .explicitUserRelocation)
+        let cycle: [WallpaperReferenceAlias] = [
+            .init(alias: cycleA, canonical: cycleB, proof: .explicitUserRelocation),
+            .init(alias: cycleB, canonical: cycleA, proof: .explicitUserRelocation)]
+        return [
+            "eligibility-sees-each-retained-relation-without-extra-proof": allows(members: [target])
+                && allows(favorites: [target]) && allows(recent: [target]),
+            "eligibility-requires-the-same-provider-and-raw-id": !allows(members: [differentSpelling], favorites: [otherProvider])
+                && !allows(),
+            "eligibility-accepts-an-alias-to-the-missing-reference": allows(recent: [old], aliases: [proof]),
+            "eligibility-validates-a-later-cycle-even-after-finding-the-target": !allows(members: [target], recent: [cycleB], aliases: cycle),
+            "eligibility-does-not-reject-unused-cycle-without-a-participating-relationship": allows(members: [target], aliases: cycle),
+            "eligibility-refuses-conflicting-aliases-before-opening-a-picker": !allows(members: [target], aliases: [proof,
+                .init(alias: old, canonical: cycleA, proof: .explicitUserRelocation)]),
+        ]
+    }
+
     @MainActor static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
-        var checks: [String: Bool] = [:]
+        var checks = try eligibilityChecks()
         var serial = 0
         func setup(_ provider: WallpaperProvider, minimalLocator: Bool = false) async throws -> (UserCollectionsStore, UserCollectionsController, WallpaperLibraryWorkspace,
             WallpaperManager, SILService, WallpaperLibraryImportCoordinator, WallpaperReference, URL) {

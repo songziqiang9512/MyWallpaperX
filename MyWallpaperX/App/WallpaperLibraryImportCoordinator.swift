@@ -136,6 +136,11 @@ nonisolated private struct PreparedImport: Sendable {
              (.staticImageLibrary, .image), (.staticImageLibrary, .unknown): break
         default: return false
         }
+        if relationships.aliases.isEmpty {
+            return relationships.members.contains { $0.reference == content.reference }
+                || relationships.favorites.contains { $0.reference == content.reference }
+                || relationships.recent.contains { $0.reference == content.reference }
+        }
         let references = relationships.members.map(\.reference) + relationships.favorites.map(\.reference) + relationships.recent.map(\.reference)
         guard let resolved = try? WallpaperLibraryQuery.canonicalReferences(Set(references), relationships: relationships) else { return false }
         return references.contains { resolved[$0] == content.reference }
