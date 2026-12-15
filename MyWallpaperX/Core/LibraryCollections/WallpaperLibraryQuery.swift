@@ -148,6 +148,16 @@ nonisolated enum WallpaperLibraryQuery {
 
     static func project(pages: [WallpaperLibraryPage], state: WallpaperLibraryQueryState,
                         catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
+        try project(pages: pages, state: state, catalog: catalog, relationships: relationships) { result, rows in
+            if result.isEmpty { result = rows }
+            else if !rows.isEmpty { result.append(contentsOf: rows) }
+        }
+    }
+
+    /// Use the same page order and checked resolver without flattening an intermediate array of cards.
+    static func project<Result>(pages: [WallpaperLibraryPage], state: WallpaperLibraryQueryState,
+                                catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
+                                append: (inout [Result], [WallpaperContentItem]) -> Void) throws -> [Result] {
         let localPages = pages.filter { $0 != .playlists && !$0.isRemoteBrowse }
         guard !localPages.isEmpty else { return [] }
         // Source-only batches never need a missing owner's locator. Mixed
@@ -156,13 +166,12 @@ nonisolated enum WallpaperLibraryQuery {
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: sourcesOnly ? .sourceRows : .all)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let memberships = try searchMemberships(search: search, relationships: relationships, resolver: resolver)
-        var result: [WallpaperContentItem] = []
+        var result: [Result] = []
         for page in localPages {
             let rows = try project(page: page, state: state, catalog: catalog, relationships: relationships,
                                    resolver: resolver, search: search, memberships: memberships,
                                    playlistMembers: playlistMembers(for: page, in: relationships)).items
-            if result.isEmpty { result = rows }
-            else if !rows.isEmpty { result.append(contentsOf: rows) }
+            append(&result, rows)
         }
         return result
     }

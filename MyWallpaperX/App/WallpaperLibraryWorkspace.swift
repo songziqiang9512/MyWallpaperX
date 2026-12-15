@@ -336,9 +336,14 @@ import Foundation
                 return try makeSnapshot(source: .single(item.reference), items: [item], query: nil)
             case .global:
                 guard catalog.catalog.loadedProviders == Set(WallpaperProvider.allCases) else { return nil }
-                let values = try WallpaperLibraryQuery.project(pages: [.videos, .images, .downloads], state: .init(),
-                    catalog: catalog.catalog, relationships: relationships)
-                return try makeSnapshot(source: .global, items: values, query: nil)
+                let entries: [WallpaperPlaybackSequence.Entry] = try WallpaperLibraryQuery.project(
+                    pages: [.videos, .images, .downloads], state: .init(), catalog: catalog.catalog,
+                    relationships: relationships) { entries, rows in
+                        for index in rows.indices {
+                            entries.append(Self.playbackEntry(for: rows[index], as: rows[index].reference))
+                        }
+                    }
+                return try WallpaperPlaybackSequence.Snapshot(source: .global, revision: projectionRevision, entries: entries)
             case .page(let page):
                 let query: WallpaperLibraryQueryState
                 if cause == .userSelection, presentation.page == page { query = presentation.queryState }

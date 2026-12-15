@@ -66,11 +66,13 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                     self.assertEqual(source.count(marker), 1, marker)
                     source = source.replace(marker, marker + "\n            defer { WorkspaceBackingProbe.completed += 1 }", 1)
                     start = "                guard catalog.catalog.loadedProviders == Set(WallpaperProvider.allCases) else { return nil }"
-                    end = "                return try makeSnapshot(source: .global, items: values, query: nil)"
                     self.assertEqual(source.count(start), 1)
-                    self.assertEqual(source.count(end), 1)
-                    source = source.replace(start, start + "\n                let preparationsBefore = WallpaperLibraryQuery.fullResolverInitializations", 1)
-                    source = source.replace(end, '                FileHandle.standardError.write(Data("CATALOG PREPARATIONS global 3 \\(WallpaperLibraryQuery.fullResolverInitializations - preparationsBefore)\\n".utf8))\n' + end, 1)
+                    preparation_probe = (
+                        "\n                let preparationsBefore = WallpaperLibraryQuery.fullResolverInitializations\n"
+                        '                defer { FileHandle.standardError.write(Data("CATALOG PREPARATIONS global 3 '
+                        '\\(WallpaperLibraryQuery.fullResolverInitializations - preparationsBefore)\\n".utf8)) }'
+                    )
+                    source = source.replace(start, start + preparation_probe, 1)
                     (work / Path(path).name).write_text(source)
                 elif path == "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift":
                     source = instrument_catalog_preparations((ROOT / path).read_text())

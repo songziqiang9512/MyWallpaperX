@@ -203,11 +203,12 @@ struct WorkspacePause { let isUserPaused: Bool }
         let image = WallpaperReference(provider: .staticImageLibrary, sourceID: "local-i")
         let download = WallpaperReference(provider: .steamWorkshop, sourceID: "web:remote")
         let pixabayReference = WallpaperReference(provider: .pixabay, sourceID: "9")
-        func content(_ ref: WallpaperReference, _ title: String, _ kind: WallpaperMediaKind) -> WallpaperContentItem {
+        func content(_ ref: WallpaperReference, _ title: String, _ kind: WallpaperMediaKind,
+                     createdAt: Date? = nil, revision: String = "v1") -> WallpaperContentItem {
             WallpaperContentItem(reference: ref, providerReference: ref,
                 locator: .init(path: "/controlled/\(ref.sourceID)", titleHint: title, mediaKind: kind), title: title,
                 kind: kind, publishedAvailability: .available, capabilities: [.inspect, .play, .organize],
-                metadata: .init(resourceRevision: "v1"), acquisition: .idle, update: .idle, aliases: [])
+                metadata: .init(createdAt: createdAt, resourceRevision: revision), acquisition: .idle, update: .idle, aliases: [])
         }
         let values = [content(video, "Alpha", .video), content(image, "Alpha image", .image),
                       content(download, "Beta", .web), content(pixabayReference, "Alpha online", .video)]
@@ -505,6 +506,25 @@ struct WorkspacePause { let isUserPaused: Bool }
         let freshGlobal = manager.libraryPlaybackSnapshotProvider?(added, .global, .manualNavigation)
         checks["next-global-request-uses-current-catalog-rather-than-a-retained-preparation"] = freshGlobal?.entries.map(\.reference)
             == [added, video, image, download, pixabayReference]
+        let dated = WallpaperReference(provider: .pixiv, sourceID: "dated")
+        let hidden = WallpaperReference(provider: .wallhaven, sourceID: "hidden")
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        freshCatalog.revision += 1
+        freshCatalog.sessionHiddenDownloadReferences = [hidden]
+        freshCatalog.downloads = [
+            content(download, "Harbor 1", .scene, revision: "superseded"),
+            content(dated, "Harbor 2", .image, createdAt: date),
+            content(hidden, "Harbor 99", .image, createdAt: date),
+            content(download, "Harbor 10", .web, createdAt: date, revision: "picked"),
+            values[3]
+        ]
+        workspace.catalog.publish(freshCatalog)
+        let sortedGlobal = manager.libraryPlaybackSnapshotProvider?(download, .global, .restore)
+        checks["global-playback-keeps-source-order-numeric-date-ties-and-missing-dates"] =
+            sortedGlobal?.entries.map(\.reference) == [added, video, image, download, dated, pixabayReference]
+        checks["global-playback-retains-current-native-runtime-and-resource-revision"] = sortedGlobal?.source == .global
+            && sortedGlobal?.sourceQuery == nil && sortedGlobal?.entries.first(where: { $0.reference == download })?.runtime == .web
+            && sortedGlobal?.entries.first(where: { $0.reference == download })?.resourceRevision == "picked"
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }
