@@ -214,11 +214,24 @@ extension WallpaperEngine {
             })
     }
 
-    func videoDidBecomeVisible(_ event: DaemonEvent, session: DisplayDaemonSession) {
-        guard let execution = videoExecution(for: event, session: session),
+    private func pendingVideoActivation(_ event: DaemonEvent, session: DisplayDaemonSession) -> VideoSwitchExecution? {
+        guard event.displayID == session.displayID, let execution = videoExecution(for: event, session: session),
               videoCandidate === execution, execution.activated, !execution.cancelling,
               event.activationID == execution.activationID,
-              event.preparationGeneration == execution.generations[session.displayID],
+              let generation = execution.generations[session.displayID], event.preparationGeneration == generation,
+              !execution.visibleDisplays.contains(session.displayID) else { return nil }
+        return execution
+    }
+
+    func videoActivationDeferred(_ event: DaemonEvent, session: DisplayDaemonSession) {
+        // Off-Space the helper already rolled back this slot. Cancel the
+        // cohort now; only cancellation ACKs or exits can restore old output.
+        guard let execution = pendingVideoActivation(event, session: session) else { return }
+        failVideoExecution(execution, message: String(localized: "Wallpaper Switch Failed"))
+    }
+
+    func videoDidBecomeVisible(_ event: DaemonEvent, session: DisplayDaemonSession) {
+        guard let execution = pendingVideoActivation(event, session: session),
               let evidence = event.visibility, evidence.count == 1,
               evidence[0].displayID == session.displayID,
               evidence[0].expectedPID == session.process.processIdentifier,

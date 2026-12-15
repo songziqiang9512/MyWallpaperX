@@ -196,6 +196,71 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             for session in sessions { session.transport.end() }
             manager.stopAutoSwitchTimer()
         }
+        // The helper has already rolled its own slot back off-Space. This
+        // terminal is not the cancellation ACK for either screen.
+        for stop in [false, true] {
+            let (manager, engine, _, _) = setup()
+            let (ticket, old) = prepare(manager, engine, index: 0); show(engine, old)
+            let (_, next) = prepare(manager, engine, index: 1)
+            let screens = next.sessions.values.sorted { $0.displayID < $1.displayID }
+            func receive(_ value: DaemonEvent, on screen: WallpaperEngine.DisplayDaemonSession) throws {
+                engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(value), for: screen)
+            }
+            func acknowledgeOutput(_ active: Bool) throws {
+                for screen in screens {
+                    let command = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
+                    precondition(command.action == "setOutputActivity" && command.cohortID == old.id && command.outputActive == active)
+                    var ack = event("outputActivityChanged", execution: old, session: screen)
+                    ack.activityID = command.activityID; ack.outputActive = active
+                    try receive(ack, on: screen)
+                }
+            }
+            var deferred = event("activationDeferred", execution: next, session: screens[1])
+            deferred.visibility = nil
+            try receive(deferred, on: screens[1])
+            precondition(!next.activated && !next.cancelling)
+            try acknowledgeOutput(false)
+            try receive(deferred, on: screens[0])
+            try receive(event("ready", execution: next, session: screens[0]), on: screens[0])
+            var stale = deferred; stale.preparationGeneration = 2
+            try receive(stale, on: screens[1])
+            stale = deferred; stale.activationID = UUID()
+            try receive(stale, on: screens[1])
+            try receive(event("activationDeferred", execution: next, session: screens[0]), on: screens[0])
+            precondition(next.visibleDisplays == [screens[0].displayID] && !next.cancelling)
+            try receive(deferred, on: screens[1])
+            checks["off-space-cancels-without-timeout-stop-\(stop)"] = next.cancelling && engine.videoCandidate == nil
+                && manager.playbackSwitch.pending == nil && manager.playbackSwitch.cancellations.count == 1
+                && manager.playbackSwitch.committed?.ticket == ticket && engine.activeVideoExecution === old
+            guard next.cancelling else { continue }
+            for screen in screens {
+                let cancel = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
+                precondition(cancel.action == "cancelVideoPreparation" && cancel.cohortID == next.id
+                    && cancel.activationID == next.activationID && cancel.preparationGeneration == 1
+                    && cancel.requestID == next.requests[screen.displayID])
+            }
+            let writes = screens.map { $0.transport.sent.count }
+            try receive(deferred, on: screens[1])
+            try receive(event("ready", execution: next, session: screens[1]), on: screens[1])
+            try receive(event("cancelled", execution: next, session: screens[0]), on: screens[0])
+            precondition(!manager.playbackSwitch.committedOutputActive && manager.playbackSwitch.activity == nil
+                && screens.map { $0.transport.sent.count } == writes && !next.retired)
+            if stop { manager.stopCurrentPlayback() }
+            try receive(event("cancelled", execution: next, session: screens[1]), on: screens[1])
+            if stop {
+                checks["off-space-stop-revokes-late-restore"] = manager.playbackSwitch.committed == nil
+                    && manager.playbackSwitch.activity == nil && engine.activeVideoExecution == nil
+                    && screens.allSatisfy { $0.transport.stopRequested }
+            } else {
+                try acknowledgeOutput(true)
+                checks["off-space-last-cancel-ack-restores-original-video"] = next.retired && !old.retired
+                    && manager.playbackSwitch.committedOutputActive && manager.playbackSwitch.cancellations.isEmpty
+                    && manager.libraryPlaybackSequence.committed?.ticket == ticket && engine.activeVideoExecution === old
+                    && screens.allSatisfy { !$0.transport.stopRequested }
+                manager.stopCurrentPlayback()
+            }
+            for screen in screens { screen.transport.end() }
+        }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }

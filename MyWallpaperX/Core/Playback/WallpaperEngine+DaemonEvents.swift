@@ -44,6 +44,7 @@ extension WallpaperEngine {
 #endif
         case "prepared": videoDidPrepare(event, session: session)
         case "ready": videoDidBecomeVisible(event, session: session)
+        case "activationDeferred": videoActivationDeferred(event, session: session)
         case "cancelled": videoDidCancel(event, session: session)
         case "outputActivityChanged": videoDidChangeOutputActivity(event, session: session)
         case "failed":
