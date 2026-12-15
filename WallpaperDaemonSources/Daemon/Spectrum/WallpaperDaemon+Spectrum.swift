@@ -119,6 +119,12 @@ extension WallpaperDaemon {
     }
 
     func updateSpectrumLevels(_ levels: [Float]) {
+        // Only skip already-presented silence. Even identical nonzero frames
+        // must advance the peak decay. A rebuilt layer still needs its first draw.
+        if (levels.first ?? 0) == 0, levels.allSatisfy({ $0 == 0 }),
+           spectrumLevels.allSatisfy({ $0 == 0 }), spectrumPeakLevels.allSatisfy({ $0 == 0 }),
+           spectrumBarLayers.isEmpty || lastRenderedBarHeights.first == 0 { return }
+
         if levels.isEmpty {
             spectrumLevels = Array(repeating: 0, count: spectrumBarCount)
         } else if levels.count == spectrumBarCount {

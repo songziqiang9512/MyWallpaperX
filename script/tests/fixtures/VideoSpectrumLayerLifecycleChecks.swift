@@ -10,9 +10,9 @@ enum VideoSpectrumLayerLifecycleChecks {
          "children": daemon.spectrumContainerLayer.sublayers?.count ?? 0]
     }
 
-    static func command(_ fields: [String: Any]) -> DaemonCommand {
+    static func command(_ fields: [String: Any], action: String = "setSpectrumConfig") -> DaemonCommand {
         var object = fields
-        object["action"] = "setSpectrumConfig"
+        object["action"] = action
         return try! JSONDecoder().decode(DaemonCommand.self,
             from: JSONSerialization.data(withJSONObject: object))
     }
@@ -170,10 +170,41 @@ enum VideoSpectrumLayerLifecycleChecks {
         precondition(zip(warmBars, daemon.spectrumBarLayers).allSatisfy { $0 === $1 }
             && daemon.spectrumBarLayers[4].frame.height > 2,
             "warm resize relayouts the same objects and reapplies current audio")
+        func publish(_ levels: [Float]) {
+            daemon.handle(command(["spectrumLevels": levels], action: "setSpectrumLevels"))
+        }
+        // A repeated positive frame still lets a higher peak decay.
+        publish([0.9]); publish([0.2])
+        let peaks = daemon.spectrumPeakLevels
+        daemon.lastSpectrumPresentationAt = CACurrentMediaTime() - 0.3
+        publish([0.2])
+        precondition(zip(peaks, daemon.spectrumPeakLevels).allSatisfy { $0 > $1 && $1 >= 0.2 })
+        // The first zero (including the pause/disable barrier) clears warm
+        // bars and caps; only later zeros may skip presentation.
+        daemon.handle(command([:], action: "pause"))
+        publish([0])
+        precondition(daemon.paused && daemon.spectrumBarLayers.allSatisfy { $0.frame.height == 0 && $0.opacity == 0 }
+            && daemon.spectrumPeakLayers.allSatisfy { $0.opacity == 0 })
+        let quietClock = daemon.lastSpectrumPresentationAt
+        for zeros: [Float] in [[], [0], [-0.0], Array(repeating: 0, count: daemon.spectrumBarCount)] {
+            publish(zeros)
+        }
+        precondition(daemon.lastSpectrumPresentationAt == quietClock, "settled silence advanced the presentation clock")
         daemon.setSpectrumEnabled(false)
         daemon.applySpectrumConfiguration(from: command(["spectrumBarCount": 28]))
         precondition(coldCounts(daemon) == ["bars": 28, "peaks": 28, "children": 56],
             "after materialization hidden count changes retain the original warm lifecycle")
+        daemon.handle(command([:], action: "resume"))
+        daemon.handle(command(["spectrumEnabled": true], action: "setSpectrumEnabled"))
+        publish([0.7])
+        precondition(!daemon.paused && daemon.spectrumBarLayers.allSatisfy { $0.opacity > 0 }
+            && daemon.spectrumPeakLayers.allSatisfy { $0.opacity > 0 })
+        publish([0])
+        precondition(daemon.spectrumLevels.count == 28
+            && daemon.spectrumBarLayers.allSatisfy { $0.opacity == 0 }
+            && daemon.spectrumPeakLayers.allSatisfy { $0.opacity == 0 },
+            "newly materialized bars must still accept a real silence boundary")
+        daemon.setSpectrumEnabled(false)
         return ["cold": ["bars": 0, "peaks": 0, "children": 0],
             "firstMaterialized": ["bars": firstBars.count, "peaks": firstPeaks.count],
             "warmFinal": coldCounts(daemon), "pendingPreserved": true, "identityStable": true,

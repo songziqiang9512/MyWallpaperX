@@ -157,6 +157,14 @@ import Foundation
         }
         let original = daemon.activePlayer.currentItem
         let originalLayer = daemon.activeLayer
+        func spectrum(_ value: Float, action: String = "setSpectrumLevels") {
+            let json = #"{"action":"\#(action)","spectrumEnabled":true,"spectrumLevels":[\#(value)]}"#
+            daemon.handle(try! JSONDecoder().decode(DaemonCommand.self, from: Data(json.utf8)))
+        }
+        spectrum(0.4, action: "setSpectrumEnabled")
+        let overlay = daemon.spectrumBarLayers.first!
+        precondition(overlay.opacity > 0)
+        spectrum(0)
         let cohortB = UUID(), activationB = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 2, cohortID: cohortB)
         until { daemon.videoPreparation?.isPrepared == true }
@@ -178,14 +186,26 @@ import Foundation
         precondition(originalLayer.opacity == 0 && daemon.activeLayer.opacity == 1,
             "only the new picture should be visible before finalize")
         precondition(daemon.inactivePlayer.currentItem === original, "previous item released before finalize")
+        spectrum(0.7)
         daemon.handle(command("cancelVideoPreparation", request: 2, cohort: cohortB, generation: generationB, activation: UUID()))
         precondition(daemon.currentRequestID == 2, "stale cancel affected candidate")
+        precondition(daemon.spectrumBarLayers.first === overlay && overlay.opacity > 0,
+            "switching or a stale media cancellation discarded current overlay levels")
+        spectrum(0)
+        precondition(overlay.opacity == 0 && daemon.spectrumPeakLayers.allSatisfy { $0.opacity == 0 })
+        let clearedAt = daemon.lastSpectrumPresentationAt
+        spectrum(-0.0)
+        precondition(daemon.lastSpectrumPresentationAt == clearedAt,
+            "after switching the second silence frame still needs no presentation work")
         daemon.handle(command("cancelVideoPreparation", request: 2, cohort: cohortB, generation: generationB, activation: activationB))
         precondition(daemon.currentRequestID == 1 && daemon.activePlayer.currentItem === original)
         precondition(originalLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
         precondition(daemon.outputActivityAllowed && daemon.activePlayer.rate == 0, "restore overwrote paused policy")
+        spectrum(0.6)
+        precondition(daemon.spectrumBarLayers.first === overlay && overlay.opacity > 0,
+            "retained video must receive new levels after rollback")
         let cohortC = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 3, cohortID: cohortC)
         daemon.handle(command("cancelVideoPreparation", request: 3, cohort: cohortC, activation: UUID()))
