@@ -42,6 +42,17 @@ typealias Sequence = WallpaperPlaybackSequence
                        Sequence.Entry(reference: ref("e\u{301}"), runtime: .video, isPlayable: true),
                        Sequence.Entry(reference: ref("\u{E9}", .pixabay), runtime: .video, isPlayable: true)]
         checks["canonicalOpaqueIdentityDedupsExactBytesOnly"] = try snapshot(unicode + [unicode[0]]).entries == unicode
+        let refreshedDuplicate = Sequence.Entry(reference: unicode[0].reference, runtime: .scene,
+            isPlayable: true, resourceRevision: "changed")
+        checks["late-duplicates-cannot-change-the-first-entry-or-prefix-order"] = try snapshot(
+            [unicode[2], unicode[0], refreshedDuplicate, unicode[1], unicode[2]]).entries == [unicode[2], unicode[0], unicode[1]]
+        let invalidDuplicate = Sequence.Entry(reference: unicode[0].reference, runtime: nil, isPlayable: true)
+        do {
+            _ = try snapshot(unicode + [refreshedDuplicate, invalidDuplicate])
+            checks["even-after-deduplication-an-invalid-duplicate-fails-admission"] = false
+        } catch Sequence.Failure.invalidSnapshot {
+            checks["even-after-deduplication-an-invalid-duplicate-fails-admission"] = true
+        }
         do {
             let prior = try snapshot(unicode)
             let revised = Sequence.Entry(reference: unicode[1].reference, runtime: nil, isPlayable: false, resourceRevision: "later")

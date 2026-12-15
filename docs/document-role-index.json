@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e0458a4cd8e6eb5df6f4caa75ca7e716ab40cac0e9ddf1e4d080c032c5e6493a",
+        "sourceSHA256": "0a9c4684cff13511a39eea3f320bcd31a3386346c937a7e8c266267cb0380495",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对恢复等待的单项内容查询、原生与备用优先级、定位回退及准备后重查。",
-        "limitations": "Linux 对照了真实恢复与内容查询逻辑，桌面屏幕、权限验证和渲染交接未在 macOS 执行。"
+        "scope": "核对首次恢复至播放申请的队列构建、去重、校验顺序和退单项。",
+        "limitations": "Linux 验证了真实恢复、查询和队列逻辑；未运行 macOS 原生播放器交接或画面验收。"
       }
     },
     {

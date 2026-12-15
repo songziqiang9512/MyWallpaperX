@@ -385,29 +385,32 @@ import Foundation
     private func makeSnapshot(source: WallpaperPlaybackSequence.Source, items: [WallpaperContentItem],
                               query: WallpaperLibraryQueryState?, preserving original: WallpaperPlaybackSequence.Snapshot? = nil,
                               preferredReference: WallpaperReference? = nil) throws -> WallpaperPlaybackSequence.Snapshot {
+        guard let original else {
+            let entries = items.indices.map { Self.playbackEntry(for: items[$0], as: items[$0].reference) }
+            return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
+                entries: entries, sourceQuery: query)
+        }
         var stableReferences: [WallpaperReference: WallpaperReference] = [:]
         // Only aliases can collapse captured identities. Keep the first
         // literal unless this ticket's own reference appears in the capture.
-        if let original {
-            let aliases = relationships.aliases
-            if !aliases.isEmpty {
-                let resolver = try WallpaperLibraryQuery.Resolver(aliases: aliases)
-                for entry in original.entries {
-                    let resolved = try resolver.canonical(entry.reference)
-                    if stableReferences[resolved] == nil || entry.reference == preferredReference {
-                        stableReferences[resolved] = entry.reference
-                    }
+        let aliases = relationships.aliases
+        if !aliases.isEmpty {
+            let resolver = try WallpaperLibraryQuery.Resolver(aliases: aliases)
+            for entry in original.entries {
+                let resolved = try resolver.canonical(entry.reference)
+                if stableReferences[resolved] == nil || entry.reference == preferredReference {
+                    stableReferences[resolved] = entry.reference
                 }
             }
         }
         let loadedProviders = catalog.catalog.loadedProviders
-        lazy var previousEntries = Dictionary((original?.entries ?? []).lazy.map { ($0.reference, $0) },
+        lazy var previousEntries = Dictionary(original.entries.lazy.map { ($0.reference, $0) },
                                               uniquingKeysWith: { _, latest in latest })
         var entries: [WallpaperPlaybackSequence.Entry] = []
         entries.reserveCapacity(items.count)
         for index in items.indices {
             let reference = stableReferences[items[index].reference] ?? items[index].reference
-            if let original, !items[index].publishedAvailability.isAvailable,
+            if !items[index].publishedAvailability.isAvailable,
                !loadedProviders.contains(items[index].providerReference.provider) {
                 // An unloaded provider cannot invalidate a previously accepted entry.
                 if original.entries.indices.contains(index), original.entries[index].reference == reference {

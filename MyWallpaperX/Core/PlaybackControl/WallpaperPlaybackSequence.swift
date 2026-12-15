@@ -50,19 +50,31 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             let sameOrder = previous.map { old in
                 old.entries.count == entries.count && entries.indices.allSatisfy { old.entries[$0].reference == entries[$0].reference }
             } ?? false
-            var seen = Set<WallpaperReference>(), unique: [Entry] = []
-            // Page rows are normally unique. Reserve only the temporary set;
-            // the retained array still grows with actual first occurrences.
-            if !sameOrder, case .page = source { seen.reserveCapacity(entries.count) }
-            for entry in entries {
+            func validate(_ entry: Entry) throws {
                 guard !entry.reference.sourceID.isEmpty, !entry.isPlayable || entry.runtime != nil else { throw Failure.invalidSnapshot }
                 if case .single(let reference) = source, reference != entry.reference { throw Failure.invalidSource }
-                if !sameOrder, seen.insert(entry.reference).inserted { unique.append(entry) }
+            }
+
+            var result = entries
+            var seen = Set<WallpaperReference>()
+            if !sameOrder, case .page = source { seen.reserveCapacity(entries.count) }
+            for index in entries.indices {
+                let entry = entries[index]
+                try validate(entry)
+                guard !sameOrder, !seen.insert(entry.reference).inserted else { continue }
+                // The entire prefix is already valid and distinct.
+                var unique = Array(entries[..<index])
+                for later in entries[(index + 1)...] {
+                    try validate(later)
+                    if seen.insert(later.reference).inserted { unique.append(later) }
+                }
+                result = unique
+                break
             }
             if sourceQuery != nil, case .page = source {} else if sourceQuery != nil { throw Failure.invalidSource }
             self.source = source
             self.revision = revision
-            self.entries = sameOrder ? entries : unique
+            self.entries = result
             self.sourceQuery = Self.playbackQuery(sourceQuery)
         }
     }
