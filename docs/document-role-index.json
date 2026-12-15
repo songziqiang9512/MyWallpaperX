@@ -332,13 +332,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "12e91aa1582fe2b815bfcf1c666ae9039f09ecc9365b12fe3117acdb4a88f425",
+        "sourceSHA256": "bd5911b439083e059c2fcc161f5e38af550a93251326adfbb05de838933d54bc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对以角色索引选取正文、保存归档证据与退出逐文件预算的流程。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对文档角色与归档证据流程，及独立 Git 夹具的仓库级环境隔离。",
+        "limitations": "核对流程入口和链接，并在 Linux 临时仓对照接管边界；不据此推断全部治理或运行覆盖。"
       }
     },
     {

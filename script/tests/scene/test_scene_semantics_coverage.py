@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -67,6 +68,19 @@ def frozen_git_swift_sources(base_ref: str, roots: list[str]) -> dict[str, str]:
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
         return {member.name: archive.extractfile(member).read().decode("utf-8")
                 for member in archive if member.isfile() and member.name.endswith(".swift")}
+
+
+@contextmanager
+def isolated_git_fixture(prefix: str | None = None):
+    # A caller may be inspecting another checkout or index; none of its
+    # repository-specific environment should affect these local Git fixtures.
+    local_git_vars = set(subprocess.check_output(
+        ["git", "rev-parse", "--local-env-vars"], text=True,
+        env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
+    ).splitlines()) | {"GIT_NAMESPACE"}
+    fixture_env = {name: value for name, value in os.environ.items() if name not in local_git_vars}
+    with patch.dict(os.environ, fixture_env, clear=True), tempfile.TemporaryDirectory(prefix=prefix) as folder:
+        yield Path(folder)
 
 
 class SceneSemanticsCoverageTests(unittest.TestCase):
@@ -404,8 +418,7 @@ class SceneSemanticsCoverageTests(unittest.TestCase):
         self.assertEqual(violations, [])
 
     def test_ci_base_rejects_committed_receipt_tampering_and_invalid_base(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="mwx-authority-ci-base-") as temporary:
-            root = Path(temporary)
+        with isolated_git_fixture(prefix="mwx-authority-ci-base-") as root:
             def git(*arguments: str) -> str:
                 return subprocess.run(["git", *arguments], cwd=root, check=True,
                                       capture_output=True, text=True).stdout.strip()
@@ -968,8 +981,7 @@ class SceneSemanticsCoverageTests(unittest.TestCase):
             self.assertIn("second: occurrences 2 != baseline 1", violations[0])
 
     def test_documentation_links_include_untracked_but_exclude_ignored_artifacts(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+        with isolated_git_fixture() as root:
             subprocess.run(["git", "init", "--quiet"], cwd=root, check=True, capture_output=True)
             (root / ".gitignore").write_text("docs/evidence/\n")
             (root / "docs/evidence").mkdir(parents=True)
