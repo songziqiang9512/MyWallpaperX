@@ -47,12 +47,69 @@ nonisolated private struct SourceImageIndex: Encodable {
         return bytes as Data
     }
 
+    static func manifestLaunchChecks(in work: URL) async throws -> [String: Bool] {
+        // Read existing indexes without discovery or ImageIO; scan still owns
+        // the real file check and does not mutate a previously published snapshot.
+        let root = work.appendingPathComponent("manifest-launch", isDirectory: true)
+        let files = FileManager.default
+        let encoder = JSONEncoder()
+        let store = OnlineImageLibraryStore(root: root)
+        func record(_ source: OnlineImageSource, _ id: String, _ name: String) -> OnlineImageLocalRecord {
+            .init(assetID: .init(source: source, artworkID: id), title: name,
+                sourceURL: URL(string: "https://example.org/images")!, author: nil, authorID: nil, tags: [],
+                relativePath: source.displayName + "/" + name, pixelWidth: 20, pixelHeight: 30,
+                fileSizeBytes: 80, firstDownloadedAt: Date(timeIntervalSince1970: 5), revision: UUID())
+        }
+        let wall = [record(.wallhaven, "wall-b", "夜景 #2.jpg"), record(.wallhaven, "wall-a", "Café.png")]
+        let pix = [record(.pixiv, "03", "3.webp"), record(.pixiv, "01", "1.webp")]
+        var indices: [OnlineImageSource: URL] = [:]
+        for (source, records) in [(OnlineImageSource.wallhaven, wall), (.pixiv, pix)] {
+            let directory = root.appendingPathComponent(source.displayName, isDirectory: true)
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            let index = directory.appendingPathComponent("." + source.rawValue + ".json")
+            let manifest = SourceImageIndex(records: records, retiredPaths: [source.displayName + "/old copy.png"])
+            try encoder.encode(manifest).write(to: index)
+            indices[source] = index
+        }
+        OnlineImageStoreProbe.shared.resetReads()
+        let firstPixiv = try await store.load([.pixiv])
+        let joint = try await store.load([.wallhaven])
+        let expectedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
+        let projected = try joint.records.map { try store.fileURL(for: $0).absoluteString }
+        let pixivReadFirst = OnlineImageStoreProbe.shared.readPaths == [indices[.pixiv]!.path, indices[.wallhaven]!.path]
+        let unavailable = try await store.scan(.wallhaven)
+
+        let bad = SourceImageIndex(records: wall, retiredPaths: [wall[0].relativePath])
+        let badBytes = try encoder.encode(bad)
+        try badBytes.write(to: indices[.wallhaven]!)
+        var rejected = false
+        do { _ = try await store.load([.wallhaven]) }
+        catch OnlineImageLibraryStore.StoreError.invalidManifest { rejected = true }
+        let afterFailure = await store.failed(.wallhaven, message: "record also listed as retired")
+        return [
+            "manifest-first-request-only-reads-pixiv-and-does-not-confirm-a-scan": pixivReadFirst
+                && firstPixiv.records == pix && firstPixiv.sourceStatuses[.wallhaven] == nil
+                && firstPixiv.sourceStatuses[.pixiv] == .initial,
+            "manifest-merge-keeps-source-order-and-inside-source-order": joint.records == wall + pix
+                && joint.revision == firstPixiv.revision + 1 && firstPixiv.records == pix,
+            "manifest-locator-creates-the-original-file-url-for-real-consumers": projected == (wall + pix).map {
+                expectedRoot.appendingPathComponent($0.relativePath).standardizedFileURL.absoluteString
+            },
+            "manifest-background-scan-keeps-earlier-receipt-and-marks-missing-on-its-own": unavailable.unavailable == Set(wall.map(\.id))
+                && unavailable.records == joint.records && joint.unavailable.isEmpty
+                && unavailable.sourceStatuses[.wallhaven]?.hasSuccessfulScan == true,
+            "manifest-rejects-duplicate-retired-path-without-changing-published-records-or-index": try rejected
+                && afterFailure.records == unavailable.records && afterFailure.unavailable == unavailable.unavailable
+                && afterFailure.revision == unavailable.revision && Data(contentsOf: indices[.wallhaven]!) == badBytes,
+        ]
+    }
+
     static func main() async throws {
         let work = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let root = work.appendingPathComponent("library", isDirectory: true)
         let files = FileManager.default
         let store = OnlineImageLibraryStore(root: root)
-        var checks: [String: Bool] = [:]
+        var checks = try await manifestLaunchChecks(in: work)
         let first = try await store.load()
         checks["absent-index-load-is-unconfirmed-empty-without-creating-a-directory"] = !first.status.hasSuccessfulScan
             && first.records.isEmpty && !files.fileExists(atPath: root.path)

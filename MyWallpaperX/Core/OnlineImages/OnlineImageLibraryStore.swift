@@ -214,6 +214,8 @@ actor OnlineImageLibraryStore {
         return value
     }
 
+    /// Manifest admission uses the same path syntax as consumers, without
+    /// materializing locators that would immediately be discarded.
     private func validate(_ value: Manifest) throws {
         var assets = Set<OnlineImageAssetID>(), paths = Set<String>()
         for record in value.records {
@@ -223,11 +225,11 @@ actor OnlineImageLibraryStore {
                   assets.insert(record.assetID).inserted, paths.insert(record.relativePath).inserted else {
                 throw StoreError.invalidManifest
             }
-            _ = try relativeURL(relativePath: record.relativePath)
+            try validateRelativePath(record.relativePath)
         }
         for path in value.retiredPaths {
             guard paths.insert(path).inserted else { throw StoreError.invalidManifest }
-            _ = try relativeURL(relativePath: path)
+            try validateRelativePath(path)
         }
     }
 
@@ -246,10 +248,14 @@ actor OnlineImageLibraryStore {
         return (width, height, Int64(size), ext)
     }
 
-    nonisolated private func relativeURL(relativePath: String) throws -> URL {
+    nonisolated private func validateRelativePath(_ relativePath: String) throws {
         let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
         guard root.isFileURL, !components.isEmpty, !relativePath.utf8.contains(0),
               components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw StoreError.invalidPath }
+    }
+
+    nonisolated private func relativeURL(relativePath: String) throws -> URL {
+        try validateRelativePath(relativePath)
         return root.appendingPathComponent(relativePath).standardizedFileURL
     }
 
