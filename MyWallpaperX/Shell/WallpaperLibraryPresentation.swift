@@ -87,11 +87,11 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         let sort: WallpaperLibrarySort?
         let ascending: Bool
         let catalogRevision: UInt64
-        let relationshipsRevision: Int64?
+        let relationshipsRevision: Int64
         let relationshipsKnown: Bool
 
         init(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
-             catalogRevision: UInt64, relationshipsRevision: Int64?, relationshipsKnown: Bool) {
+             catalogRevision: UInt64, relationshipsRevision: Int64, relationshipsKnown: Bool) {
             self.page = page; search = query.search; providers = query.providers
             kinds = query.kinds; ratings = query.ratings; resolutions = query.resolutions
             sort = query.sort; ascending = query.ascending
@@ -101,6 +101,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         }
     }
     private var projectionCache: [ProjectionKey: WallpaperLibraryPageResult] = [:]
+    // Releasing unreachable rows must not extend the eight-insertion window.
+    private var projectionInsertions = 0
     private struct PendingSelectionOperation {
         let page: WallpaperLibraryPage
         let resetEpoch: UUID
@@ -188,8 +190,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         do {
             var nextSessions = sessions
             let didReset = self.relationships.map { $0.resetEpoch != relationships.resetEpoch } ?? false
-            if didReset { projectionCache.removeAll() }
             if didReset {
+                clearProjections()
                 // The store's reset epoch is the existing authority. Revoke
                 // every view receipt, including remote pages, before any late
                 // catalog can make an old reference visible again.
@@ -212,6 +214,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             try settleRemovals(in: &session, page: nextPage, items: result.items, catalog: catalog, relationships: relationships)
             // Every accepted input replaces the count scope, even at the same revision.
             unrestrictedCounts = nil
+            let advanced = self.catalog?.revision != catalog.revision || self.relationships?.revision != relationships.revision
             self.catalog = catalog
             self.relationships = relationships
             self.relationshipsKnown = relationshipsKnown
@@ -230,6 +233,16 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 directoryScrollAtTop: didReset ? nil : removedAnchor ? (directoryScrollAtTop == true ? true : nil) : directoryScrollAtTop,
                 lastError: settingsError, allowsEditing: state.allowsEditing)
             persistSettings()
+            // Retire at most one large page per advance after notifying observers.
+            // Newer projections can still be retried after a failed reconciliation.
+            if advanced, projectionCache.count > 1 {
+                let expired = projectionCache.lazy.filter { key, _ in
+                    key.catalogRevision < catalog.revision || key.relationshipsRevision < relationships.revision
+                }
+                if let key = expired.max(by: { $0.value.items.count < $1.value.items.count })?.key {
+                    projectionCache.removeValue(forKey: key)
+                }
+            }
             return true
         } catch {
             report(error)
@@ -573,9 +586,15 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         if let cached = projectionCache[key] { return cached }
         let result = try project(page: page, query: query, catalog: catalog, relationships: relationships,
             relationshipsKnown: relationshipsKnown)
-        if projectionCache.count >= 8 { projectionCache.removeAll(keepingCapacity: true) }
+        if projectionInsertions >= 8 { clearProjections(keepingCapacity: true) }
         projectionCache[key] = result
+        projectionInsertions += 1
         return result
+    }
+
+    private func clearProjections(keepingCapacity: Bool = false) {
+        projectionCache.removeAll(keepingCapacity: keepingCapacity)
+        projectionInsertions = 0
     }
 
     private func project(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
@@ -727,7 +746,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     func resetViewState() {
         sessions.removeAll()
         unrestrictedCounts = nil
-        projectionCache.removeAll()
+        clearProjections()
         pendingRemovals.removeAll()
         mayWriteSettings = true
         settingsError = nil

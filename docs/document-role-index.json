@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0aa1531a644ec1dbb2498599b776d54cafe8e7f0793cd46903c6c272a1321972",
+        "sourceSHA256": "3964d7abe1499466903cc8798e761e9fbf2d5a54344724ae3d76a09c2ae829ec",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对切页、滚动结算与来源回执的页面设置顺序、写入时机、恢复和字节一致性。",
-        "limitations": "Linux 验证了 UserDefaults、SQLite 与受控发布回调，未在 macOS 验证原生滚动、Combine 或窗口关闭时序。"
+        "scope": "核对目录、关系修订推进时页面缓存的卡片释放、命中期限、失败重试和重置。",
+        "limitations": "Linux 验证了受控页面更新、回调和数组留存，未在 macOS 验证原生窗口、Combine 派发或进程内存。"
       }
     },
     {

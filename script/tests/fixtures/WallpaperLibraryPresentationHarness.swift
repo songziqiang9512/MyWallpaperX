@@ -688,6 +688,30 @@ import Foundation
             checks["offset-only-edit-writes-the-same-bytes-as-a-fresh-save"] =
                 bytes != nil && bytes == local.data(forKey: WallpaperLibraryPresentation.settingsKey)
         }
+        do {
+            let name = suite + ".page-revisions", local = UserDefaults(suiteName: name)!
+            defer { local.removePersistentDomain(forName: name) }
+            let view = WallpaperLibraryPresentation(collections: nil, defaults: local)
+            func history(_ revision: Int64, _ target: WallpaperReference) -> UserCollectionsSnapshot {
+                .init(revision: revision, resetEpoch: initial.resetEpoch, playlists: [], members: [], favorites: [],
+                      recent: [.init(reference: target, lastSuccessfulUseAt: nil, commitSequence: revision)], aliases: [], locators: [])
+            }
+            let old = WallpaperLibraryCatalog(videos: [item(a), item(b)], revision: 1)
+            let firstVisit = history(1, a), nextVisit = history(2, b)
+            _ = view.update(catalog: old, relationships: firstVisit)
+            _ = view.switchPage(.recent)
+            let held = view.queryResult
+            let published = WallpaperLibraryCatalog(videos: [item(a), item(b, title: "New title")], revision: 2)
+            checks["recent-rejects-each-late-owner-even-when-the-other-advanced"] =
+                view.update(catalog: old, relationships: nextVisit) && view.queryResult.items == [item(b)]
+                && view.update(catalog: published, relationships: nextVisit)
+                && !view.update(catalog: old, relationships: history(3, a))
+                && !view.update(catalog: .init(revision: 3), relationships: firstVisit)
+                && view.queryResult.items == [item(b, title: "New title")] && held.items == [item(a)]
+            checks["revisiting-recent-after-both-advances-keeps-the-current-owner"] =
+                view.switchPage(.videos) && view.switchPage(.recent)
+                && view.queryResult.items == [item(b, title: "New title")] && view.lastError == nil
+        }
         let priorErrorEvent = model.state.lastErrorEvent
         let repeated = NSError(domain: "notice-test", code: 1, userInfo: [NSLocalizedDescriptionKey: "重复错误"])
         model.report(repeated)
