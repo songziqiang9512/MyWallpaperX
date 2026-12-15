@@ -157,6 +157,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
             for modes in [["startup"], ["offline", "reconnected"], ["startup-alias"], ["bounded"], ["callbacks"], ["fallback-write", "fallback-read"],
                           ["empty-write", "empty-read"], ["bad-fallback"], ["startup-merge"],
                           ["startup-failure-write", "startup-failure-read"], ["startup-retry"],
+                          ["startup-open-retry-wal"], ["startup-open-retry-rollback"],
                           ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
                           ["first-indexed"], ["first-indexed-sql-write", "first-indexed-sql-read"],
                           ["tag-json-write", "tag-json-read"],

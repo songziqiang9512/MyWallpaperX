@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import CryptoKit
 import Foundation
+import SQLite3
 
 // This storage gate does not accept a playback Pending. Actual sequence/ticket
 // behavior is covered by its focused gate; only the typed boundary is needed.
@@ -88,6 +89,39 @@ nonisolated enum WallpaperPlaybackSequence {
             precondition(Date() < deadline, reason)
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
         }
+    }
+    @MainActor static func checkOpenRetry(index: VideoLibraryIndex, store: WallpaperIndexStore, journal: String,
+                                          checks: inout [String: Bool]) throws {
+        let root = ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!
+        var blocker: OpaquePointer?
+        precondition(sqlite3_open(URL(fileURLWithPath: root).appendingPathComponent("index.sqlite3").path, &blocker) == SQLITE_OK)
+        defer { sqlite3_close(blocker) }
+        func sql(_ command: String) { precondition(sqlite3_exec(blocker, command, nil, nil, nil) == SQLITE_OK, command) }
+        sql("PRAGMA journal_mode=\(journal)")
+        sql("CREATE TABLE preserved(value TEXT)")
+        sql("INSERT INTO preserved VALUES ('untouched')")
+        sql("BEGIN IMMEDIATE")
+        index.loadWallpapers()
+        wait("first open did not return an error") { !index.initialIndexLoadInFlight }
+        let row = record("queued-after-open-failure", path: root + "/queued.mp4")
+        index.append([row]); index.saveWallpapers()
+        wait("second open did not return an error") { !index.initialIndexLoadInFlight }
+        checks["failedOpenDoesNotPublishAnEmptySuccessfulBaseline"] = !index.didFinishInitialIndexLoad
+            && index.wallpapers == [row] && index.defaults.data(forKey: index.initialIndexChangesKey) != nil
+            && store.savedIDsForAudit().isEmpty
+        sql("ROLLBACK")
+        index.saveWallpapers()
+        wait("releasing the writer did not allow the same owner to initialize and persist")
+            { index.didFinishInitialIndexLoad && index.wallpaperIndexSaveInFlight == nil && index.pendingWallpaperIndexSave == nil }
+        let durable = try store.loadInitialIndex()
+        checks["releasedWriterLetsSameStoreCommitStartupChangesOnce"] = durable.initialized && durable.wallpapers == [row]
+            && index.defaults.data(forKey: index.initialIndexChangesKey) == nil && store.savedIDsForAudit() == [[row.id]]
+        var preserved: OpaquePointer?
+        precondition(sqlite3_prepare_v2(blocker, "SELECT value FROM preserved", -1, &preserved, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(preserved) }
+        checks["reopeningLeavesExistingUnrelatedBytesUntouched"] = sqlite3_step(preserved) == SQLITE_ROW
+            && sqlite3_column_text(preserved, 0).map { String(cString: $0) } == "untouched"
+            && sqlite3_step(preserved) == SQLITE_DONE
     }
     @MainActor static func pump() { RunLoop.main.run(until: Date().addingTimeInterval(0.04)) }
     @MainActor static func main() throws {
@@ -416,6 +450,10 @@ nonisolated enum WallpaperPlaybackSequence {
             wait("restart did not replay pending delete/import") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
             checks["restartReplaysTombstoneAndImportAgainstOldDB"] = try store.loadWallpapers() == [c, b]
             checks["restartClearsJournalOnlyAfterDurableMerge"] = manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) == nil
+
+        case "startup-open-retry-wal", "startup-open-retry-rollback":
+            try checkOpenRetry(index: manager.videoLibrary, store: store,
+                               journal: mode.hasSuffix("wal") ? "WAL" : "DELETE", checks: &checks)
 
         case "startup-retry":
             try store.saveWallpapers([a])

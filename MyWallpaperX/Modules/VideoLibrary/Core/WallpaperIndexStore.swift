@@ -181,10 +181,17 @@ final class WallpaperIndexStore {
         }
         db = openedDB
 
-        try exec("PRAGMA journal_mode=WAL;")
-        try exec("PRAGMA synchronous=NORMAL;")
-        try exec("PRAGMA temp_store=MEMORY;")
-        try createSchemaIfNeeded()
+        do {
+            try exec("PRAGMA journal_mode=WAL;")
+            try exec("PRAGMA synchronous=NORMAL;")
+            try exec("PRAGMA temp_store=MEMORY;")
+            try createSchemaIfNeeded()
+        } catch {
+            // A later call must retry setup rather than use a half-initialized handle.
+            sqlite3_close_v2(openedDB)
+            db = nil
+            throw error
+        }
     }
 
     private func createSchemaIfNeeded() throws {
