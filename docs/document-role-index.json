@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c53d37f3db62ab45ccdff2d355731baeb6d596d401b0db26e3ad5f730334a3a2",
+        "sourceSHA256": "25944157b93e8adbbc946240b8eebab5fa9daec72988d4ad52a24af918212eb2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊浏览暖返回、分面标签、暂停恢复和取消写回、串行入库交接与账号复核、v2 收据摘要顺序。",
-        "limitations": "Linux 用模拟 helper、临时目录、摘要向量及 Swift 投影回放；未验 macOS 原生框架、C# helper、AppKit 首帧和真实账号/在线下载。"
+        "scope": "核对工坊暖返回目标快照与导航代次、分面标签、暂停恢复和取消写回、串行入库交接与账号复核、v2 收据摘要顺序。",
+        "limitations": "Linux 用模拟 helper、临时目录、摘要向量及 Swift 投影与受控快照完成回放；未验 macOS 原生框架、C# helper、AppKit 像素/首帧和真实账号/在线下载。"
       }
     },
     {

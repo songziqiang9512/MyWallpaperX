@@ -124,7 +124,14 @@ extension SteamWorkshopService {
 
     func returnToDiscoveryBrowse(selectOrigin: Bool = true) {
         guard browseContext.isAuthorWorkshop else { return }
-        NotificationCenter.default.post(name: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: self)
+        let destination = authorWorkshopReturnDestination ?? (source.isPersonal ? .personal : .discovery)
+        let returnsToBrowse: Bool
+        switch destination {
+        case .discovery, .personal: returnsToBrowse = selectOrigin
+        case .downloads, .library: returnsToBrowse = false
+        }
+        NotificationCenter.default.post(name: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"),
+            object: self, userInfo: ["returnsToBrowse": returnsToBrowse])
         browserFetchTask?.cancel()
         browserFetchTask = nil
         dismissItemDetail()
@@ -135,7 +142,6 @@ extension SteamWorkshopService {
         browserLoadMoreFailureMessage = nil
         browserLoadMoreRetryAfter = .distantPast
         consecutiveEmptyLoadMorePages = 0
-        let destination = authorWorkshopReturnDestination ?? (source.isPersonal ? .personal : .discovery)
         authorWorkshopReturnDestination = nil
         let restoredQuery = savedDiscoveryQueryBeforeAuthorBrowse ?? ""
         savedDiscoveryQueryBeforeAuthorBrowse = nil

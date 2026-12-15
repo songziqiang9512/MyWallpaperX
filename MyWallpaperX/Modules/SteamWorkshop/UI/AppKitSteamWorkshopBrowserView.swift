@@ -189,7 +189,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             .sink { [weak self] _ in self?.gridView.resetSelection() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: service)
-            .sink { [weak self] _ in
+            .sink { [weak self] notification in
                 guard let self else { return }
                 self.authorTransitionPending = true
                 self.authorTransitionWatchdog?.cancel()
@@ -202,7 +202,8 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
                 self.authorTransitionWatchdog = watchdog
                 DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: watchdog)
                 self.gridView.beginRouteTransition(overlayHost: self.contentHost, animated: self.animatesContentAppearance)
-                self.gridView.clearForRouteTransition()
+                self.clearGridForAuthorTransition(allowRestoredRows: notification.userInfo?["returnsToBrowse"] as? Bool == true,
+                    watchdog: watchdog)
             }
             .store(in: &cancellables)
         let syncPublishers: [AnyPublisher<Void, Never>] = [
@@ -234,6 +235,20 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
                 self.syncSelectedInspectorItem(self.service.selectedBrowserItem)
             }
             .store(in: &cancellables)
+    }
+
+    private func clearGridForAuthorTransition(allowRestoredRows: Bool, watchdog: DispatchWorkItem) {
+        guard allowRestoredRows else { gridView.clearForRouteTransition(); return }
+        let destinationVersion = service.navigationVersion + 1
+        // The service restores Back synchronously. Read its result before
+        // committing an empty AppKit snapshot in front of ready rows.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.authorTransitionPending, self.authorTransitionWatchdog === watchdog,
+                  self.service.navigationVersion == destinationVersion,
+                  !self.service.isBrowsingAuthorWorkshop else { return }
+            if self.service.browserState == .loaded, !self.service.displayedBrowserItems.isEmpty { return }
+            self.gridView.clearForRouteTransition()
+        }
     }
 
     private func observeInspectorHost() {

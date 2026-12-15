@@ -144,12 +144,15 @@ class SteamGridUpdateTests(unittest.TestCase):
         browser = (UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text()
         browser_methods = '\n'.join(method(browser, signature) for signature in [
             '    private func applyItems(', '    private func applyPendingItemsIfReady(',
+            '    func beginRouteTransition(', '    func clearForRouteTransition(',
             '    private func commitItems(', '    private func finishContentCommit(', '    private func refreshFooterState(',
             '    private func publishListThumbnailTint(', '    private func reloadVisibleMetadata(',
             '    func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath)',
             '    private func ensureKeyboardFocus(', '    private func focusItem(', '    private nonisolated static func reference(',
             '    private func restoreScrollOffset(',
             '    private func restorePendingScrollOffsetIfReady(']).replace('private nonisolated static func reference(', 'nonisolated static func reference(')
+        view = (UI / 'AppKitSteamWorkshopBrowserView.swift').read_text()
+        clear = method(view, '    private func clearGridForAuthorTransition(').replace('private func ', 'func ', 1)
         # Use the two production publishers/sinks, including receive(on:), so
         # restoring data and offset in one turn exercises their real ordering.
         start = browser.index('        service.$displayedBrowserItems')
@@ -165,7 +168,8 @@ class SteamGridUpdateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-steam-grid-test-', dir='/private/tmp') as folder:
             work = Path(folder)
             source = work / 'Harness.swift'
-            source.write_text(template.replace('// BROWSER_METHODS', browser_methods).replace('// BROWSER_BINDINGS', bindings))
+            source.write_text(template.replace('// BROWSER_METHODS', browser_methods).replace('// BROWSER_BINDINGS', bindings)
+                              .replace('// AUTHOR_CLEAR', clear))
             binary = work / 'grids'
             preview = work / 'ActualPreviewSources.swift'
             preview.write_text(steam_source_projection()[1])

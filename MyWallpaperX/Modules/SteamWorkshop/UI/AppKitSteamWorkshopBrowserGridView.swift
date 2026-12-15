@@ -447,7 +447,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             snapshot.appendItems([SteamWorkshopBrowserFooterSupport.itemID], toSection: .status)
         }
         applyingSnapshotCount += 1
-        let isPaginationAppend = !previousOrderedIDs.isEmpty && orderedIDs.count > previousOrderedIDs.count && orderedIDs.prefix(previousOrderedIDs.count).elementsEqual(previousOrderedIDs)
+        let isPaginationAppend = applyTicket == nil && !previousOrderedIDs.isEmpty && orderedIDs.count > previousOrderedIDs.count && orderedIDs.prefix(previousOrderedIDs.count).elementsEqual(previousOrderedIDs)
         let animate = !isPaginationAppend && !cardTransitions.isActive
             && SteamWorkshopGridLayoutSupport.shouldAnimateChange(
                 from: previousItemsByID, to: itemsByID, visibleCount: collectionView.indexPathsForVisibleItems().count,
@@ -489,11 +489,11 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     func beginRouteTransition(overlayHost: NSView, animated: Bool = true) {
-        cardTransitionTicket = cardTransitions.begin(.routeChange, collection: collectionView,
+        pendingItems = nil
+        let ticket = cardTransitions.begin(.routeChange, collection: collectionView,
             overlayHost: overlayHost, policy: .online(animated: animated))
-        if let ticket = cardTransitionTicket {
-            cardTransitions.prepareVisible(in: collectionView, for: ticket)
-        }
+        cardTransitionTicket = ticket
+        cardTransitions.prepareVisible(in: collectionView, for: ticket)
     }
 
     func cancelRouteTransition() {

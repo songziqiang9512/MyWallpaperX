@@ -5,8 +5,10 @@ struct GridEntry: Equatable { let id: String; var title: String = "Wallpaper" }
 typealias SteamWorkshopBrowserItem = GridEntry
 typealias SteamWorkshopDownloadRecord = GridEntry
 @MainActor final class GridService {
-    enum BrowserState { case loaded }
+    enum BrowserState { case loading, loaded }
     var browserState = BrowserState.loaded
+    var navigationVersion = 0
+    var isBrowsingAuthorWorkshop = false
     var previewReloadToken = 0
     func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { nil }
     @Published var displayedBrowserItems: [GridEntry] = []
@@ -23,11 +25,13 @@ enum GridSection { case main, status }
     let source: NSCollectionViewDiffableDataSource<GridSection, String>
     var holdCompletions = false
     var heldCompletions: [() -> Void] = []
+    var submissions: [[String]] = []
     init(_ source: NSCollectionViewDiffableDataSource<GridSection, String>) { self.source = source }
     func snapshot() -> NSDiffableDataSourceSnapshot<GridSection, String> { source.snapshot() }
     func itemIdentifier(for path: IndexPath) -> String? { source.itemIdentifier(for: path) }
     func apply(_ snapshot: NSDiffableDataSourceSnapshot<GridSection, String>, animatingDifferences: Bool,
                completion: @escaping () -> Void) {
+        submissions.append(snapshot.itemIdentifiers.filter { $0 != SteamWorkshopBrowserFooterSupport.itemID })
         source.apply(snapshot, animatingDifferences: animatingDifferences) { [weak self] in
             if let self, self.holdCompletions { self.heldCompletions.append(completion) }
             else { completion() }
@@ -125,6 +129,20 @@ final class GridCell: NSCollectionViewItem {
     func reloadVisibleItems() {}
     func configureVisibleFooterIfNeeded() {}
     // BROWSER_METHODS
+}
+
+@MainActor final class AuthorReturnProbe {
+    let gridView: BrowserProbe
+    var service: GridService { gridView.service }
+    var authorTransitionPending = true
+    var authorTransitionWatchdog: DispatchWorkItem?
+    init(_ gridView: BrowserProbe) { self.gridView = gridView }
+    func prepare() {
+        let watchdog = DispatchWorkItem {}
+        authorTransitionWatchdog = watchdog
+        clearGridForAuthorTransition(allowRestoredRows: true, watchdog: watchdog)
+    }
+    // AUTHOR_CLEAR
 }
 
 @main struct SteamGridUpdateHarness {
@@ -268,6 +286,64 @@ final class GridCell: NSCollectionViewItem {
         }
         checks["readyAuthorReturnCommitsLiveMetadataOnFirstDelivery"] = pump { firstTurn != nil && idle() }
             && firstTurn == true
+        update(Array(all.prefix(2)))
+        let authorSettled = pump { idle() && browser.actualIDs().count == 2 }
+        browser.service.isBrowsingAuthorWorkshop = true
+        let authorReturn = AuthorReturnProbe(browser)
+        browser.beginRouteTransition(overlayHost: root, animated: false)
+        let submissionsBeforeBack = browser.dataSource.submissions.count
+        authorReturn.prepare()
+        browser.service.navigationVersion += 1
+        browser.service.isBrowsingAuthorWorkshop = false
+        update(Array(all.prefix(2))); update(all)
+        browser.service.pendingBrowserScrollRestoreOffset = 650
+        let warmBack = pump {
+            idle() && browser.actualIDs() == all.map(\.id)
+                && browser.service.pendingBrowserScrollRestoreOffset == nil
+        }
+        checks["warmBackSubmitsOnlyRestoredRowsAndConsumesTheirOffset"] = authorSettled && warmBack
+            && Array(browser.dataSource.submissions.dropFirst(submissionsBeforeBack)) == [all.map(\.id)]
+            && browser.cardTransitionTicket == nil && abs(browser.scrollView.gridViewportRect.minY - 650) < 1
+        browser.service.isBrowsingAuthorWorkshop = true
+        browser.beginRouteTransition(overlayHost: root, animated: false)
+        let submissionsBeforeColdBack = browser.dataSource.submissions.count
+        authorReturn.prepare()
+        browser.service.navigationVersion += 1
+        browser.service.isBrowsingAuthorWorkshop = false
+        browser.service.browserState = .loading
+        update([])
+        let coldBack = pump { idle() && browser.actualIDs().isEmpty }
+        checks["coldBackStillClearsBeforeAnyResponse"] = coldBack
+            && Array(browser.dataSource.submissions.dropFirst(submissionsBeforeColdBack)) == [[]]
+            && browser.cardTransitionTicket != nil
+        browser.service.browserState = .loaded
+        update(all)
+        _ = pump { idle() && browser.cardTransitionTicket == nil && browser.actualIDs() == all.map(\.id) }
+        let visibleForSharedID = browser.collectionView.indexPathsForVisibleItems().first { $0.section == 0 }?.item ?? 0
+        var sharedRows = all
+        sharedRows[visibleForSharedID].title = "Latest discovery title"
+        var oldSelection = browser.selectionProbe.state
+        oldSelection.isSelecting = true
+        oldSelection.references = [BrowserProbe.reference(all[visibleForSharedID].id)]
+        oldSelection.focusedReference = oldSelection.references.first
+        _ = browser.selectionProbe.binding.commit(oldSelection)
+        browser.service.isBrowsingAuthorWorkshop = true
+        browser.beginRouteTransition(overlayHost: root, animated: false)
+        let sameIDsBefore = browser.dataSource.submissions.count
+        let metadataBefore = browser.metadataIDs.count
+        authorReturn.prepare()
+        browser.service.navigationVersion += 1
+        browser.collectionView.clearSelection() // The parent navigation publisher resets the old route's selection.
+        browser.service.isBrowsingAuthorWorkshop = false
+        update(all); update(sharedRows)
+        browser.service.pendingBrowserScrollRestoreOffset = 650
+        checks["warmBackWithSharedIDsUpdatesMetadataSelectionAndOffset"] = pump {
+            idle() && browser.cardTransitionTicket == nil && browser.service.pendingBrowserScrollRestoreOffset == nil
+        } && browser.dataSource.submissions.count == sameIDsBefore
+            && browser.itemsByID[all[visibleForSharedID].id] == sharedRows[visibleForSharedID]
+            && browser.metadataIDs.dropFirst(metadataBefore).contains(all[visibleForSharedID].id)
+            && browser.selectionProbe.state.references.isEmpty && !browser.selectionProbe.state.isSelecting
+            && browser.keyboardFocusedID == all.first?.id && abs(browser.scrollView.gridViewportRect.minY - 650) < 1
         var restored = all
         restored[0].title = "Restored discovery"
         let restoredFirst = restored.first
