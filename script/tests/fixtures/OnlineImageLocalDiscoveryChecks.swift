@@ -53,6 +53,10 @@ extension OnlineImageLibraryHarness {
         try png.write(to: looseURL)
         let beforeReads = source.credentialReads, beforeEvents = source.events.count
         let value = OnlineImageLibrary(root: directory), probe = OnlineImageLocalScanProbe.shared
+        func browserCard(_ record: OnlineImageLocalRecord) -> WallpaperContentItem? {
+            value.localBrowserContent(for: .init(source: record.id.source, artworkID: record.id.artworkID,
+                                                title: "online", sourceURL: record.sourceURL))
+        }
         var terminals: [DownloadTerminalReceipt] = []
         let terminalObservation = value.downloadTerminals.sink { terminals.append($0) }
         defer { terminalObservation.cancel(); probe.release() }
@@ -100,6 +104,10 @@ extension OnlineImageLibraryHarness {
         check("explicit-second-source-load-merges-records-with-independent-readiness",
               value.record(for: pixiv.id.reference) == pixiv && value.record(for: wall.id.reference) == wall
               && value.snapshot.records.contains(local) && value.snapshot.status.hasSuccessfulScan && probe.scans(at: wallDirectory) == 1)
+        check("browser-first-asset-matches-published-content-across-both-sources", [wall, pixiv, local].allSatisfy {
+            guard let card = browserCard($0) else { return false }
+            return card == value.content(for: $0.id.reference) && card.metadata.resourceRevision == $0.revision.uuidString
+        })
         let pixivIndex = directory.appendingPathComponent("Pixiv/.pixiv.json")
         let goodIndex = try Data(contentsOf: pixivIndex), beforeFailure = value.snapshot
         try Data("broken source index".utf8).write(to: pixivIndex)
@@ -116,6 +124,8 @@ extension OnlineImageLibraryHarness {
         await value.refreshLocal([.wallhaven]).value
         check("missing-discovered-content-keeps-local-identity-without-remote-retry",
               value.record(for: local.id.reference) == local && value.snapshot.unavailable.contains(local.id)
+              && browserCard(local)?.publishedAvailability == .unavailable
+              && browserCard(local) == value.content(for: local.id.reference)
               && value.content(for: local.id.reference)?.capabilities.contains(.play) == false
               && value.content(for: local.id.reference)?.capabilities.contains(.retryDownload) == false && terminals.isEmpty)
     }

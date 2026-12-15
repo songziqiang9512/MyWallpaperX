@@ -206,9 +206,8 @@ import Combine
             var artworks = Dictionary<WallpaperReference, OnlineImageArtwork>(minimumCapacity: projectedArtworks.count)
             var contents = Dictionary<WallpaperReference, WallpaperContentItem>(minimumCapacity: projectedArtworks.count)
             projectedItems = projectedArtworks.map { artwork in
-                let reference = artwork.firstAssetID.reference
-                let item = library.content(for: reference) ?? OnlineImageContentProjection.remote(artwork)
-                artworks[reference] = artwork
+                let item = library.localBrowserContent(for: artwork) ?? OnlineImageContentProjection.remote(artwork)
+                artworks[artwork.firstAssetID.reference] = artwork
                 contents[item.reference] = item
                 return item
             }

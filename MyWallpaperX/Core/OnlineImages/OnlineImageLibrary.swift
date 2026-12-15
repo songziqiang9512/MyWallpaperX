@@ -249,7 +249,12 @@ import Foundation
     }
 
     func record(for reference: WallpaperReference) -> OnlineImageLocalRecord? {
-        guard let id = OnlineImageAssetID(reference: reference), let index = recordIndex.indices[id] else { return nil }
+        guard let id = OnlineImageAssetID(reference: reference) else { return nil }
+        return record(for: id)
+    }
+
+    private func record(for id: OnlineImageAssetID) -> OnlineImageLocalRecord? {
+        guard let index = recordIndex.indices[id] else { return nil }
         return recordIndex.records[index]
     }
 
@@ -260,6 +265,12 @@ import Foundation
     func content(for reference: WallpaperReference) -> WallpaperContentItem? {
         guard let record = record(for: reference), let url = localURL(for: record) else { return nil }
         return OnlineImageContentProjection.local(record, url: url, available: !snapshot.unavailable.contains(record.id))
+    }
+
+    func localBrowserContent(for artwork: OnlineImageArtwork) -> WallpaperContentItem? {
+        guard !artwork.artworkID.isEmpty, let record = record(for: artwork.firstAssetID),
+              let path = catalogPath(for: record) else { return nil }
+        return OnlineImageContentProjection.local(record, path: path, available: !snapshot.unavailable.contains(record.id))
     }
 
     func detail(_ artwork: OnlineImageArtwork) async throws -> OnlineImageArtwork {
