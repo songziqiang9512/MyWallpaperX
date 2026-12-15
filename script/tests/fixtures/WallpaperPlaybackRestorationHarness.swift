@@ -22,6 +22,7 @@ private struct SavedPlayback: Codable {
     var endpoints:[NativeEndpoint]=[]
     var errors:[String]=[]
     var resolverAction:(()->Void)?
+    var preparationAction:(()->Void)?
     var dependencies=Set(WallpaperProvider.allCases)
     var rejects=false
     let epoch=UUID()
@@ -47,7 +48,7 @@ private struct SavedPlayback: Codable {
             snapshotQueries.append(query);return source == .page(.recent) ? recentSnapshot : snapshot
         },contentResolver:{[unowned self] ref in
             let action=resolverAction;resolverAction=nil;action?();return items[ref]
-        },dependencyProvider:{[unowned self] _,_ in dependencies},prepareProviders:{[unowned self] in preparedProviders.append($0)},report:{[unowned self] error in errors.append(error.localizedDescription)})
+        },dependencyProvider:{[unowned self] _,_ in dependencies},prepareProviders:{[unowned self] in preparedProviders.append($0);preparationAction?()},report:{[unowned self] error in errors.append(error.localizedDescription)})
         manager.libraryPlaybackDispatcher={[unowned self] pending in
             requests.append(pending)
             if rejects{return false}
@@ -86,6 +87,16 @@ private struct SavedPlayback: Codable {
 @main enum WallpaperPlaybackRestorationChecks {
     @MainActor static func main()throws {
         var checks:[String:Bool]=[:]
+        do {
+            let p = RestorationProbe(); defer { p.close() }
+            p.save(source: .single(p.a), ref: p.a)
+            p.start()
+            p.preparationAction = { [unowned p] in p.add(p.a, .video, available: false) }
+            p.ready([.videoLibrary])
+            checks["preparing-providers-can-revoke-readiness-before-restore"] =
+                p.preparedProviders == [[]] && p.requests.isEmpty && p.errors.count == 1
+                && p.stored()?.reference == p.a
+        }
         do {
             let p=RestorationProbe();defer{p.close()}
             p.save(source:.single(p.a),ref:p.a);p.items[p.a]=nil;p.start()

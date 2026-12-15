@@ -61,6 +61,26 @@ nonisolated enum WallpaperLibraryQuery {
         return state.providers.isEmpty ? result : result.intersection(state.providers)
     }
 
+    static func resolve(_ reference: WallpaperReference, catalog: WallpaperLibraryCatalog,
+                        relationships: UserCollectionsSnapshot) throws -> WallpaperContentItem {
+        guard relationships.aliases.isEmpty else {
+            return try Resolver(catalog: catalog, relationships: relationships, scope: .references([reference])).resolve(reference)
+        }
+        // A later native row wins, otherwise keep the earliest backing.
+        var backing: ArraySlice<WallpaperContentItem>?
+        for rows in [catalog.downloads, catalog.images, catalog.videos] {
+            for index in rows.indices.reversed() {
+                let candidate = rows[index].reference
+                guard candidate.provider == reference.provider, candidate.matchesSourceID(reference.sourceID) else { continue }
+                if rows[index].providerReference == reference { return rows[index] }
+                backing = rows[index...index]
+            }
+        }
+        if let item = backing?.first { return item }
+        let locator = relationships.locators.last { $0.reference == reference }?.locator
+        return unavailable(reference, locator: locator)
+    }
+
     static func resolve(_ references: [WallpaperReference], catalog: WallpaperLibraryCatalog,
                         relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: .references(references))

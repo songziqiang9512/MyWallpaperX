@@ -185,7 +185,7 @@ import Foundation
     }
 
     func content(for reference: WallpaperReference) throws -> WallpaperContentItem {
-        try WallpaperLibraryQuery.resolve([reference], catalog: catalog.catalog, relationships: relationships)[0]
+        try WallpaperLibraryQuery.resolve(reference, catalog: catalog.catalog, relationships: relationships)
     }
 
     func playbackSourceTitle(for source: WallpaperPlaybackSequence.Source) -> String? {
@@ -234,8 +234,8 @@ import Foundation
         default: immediate = nil
         }
         guard let immediate else { return projected }
-        return try WallpaperLibraryQuery.resolve([reference],
-            catalog: WallpaperLibraryCatalog(downloads: [immediate]), relationships: relationships)[0]
+        return try WallpaperLibraryQuery.resolve(reference,
+            catalog: WallpaperLibraryCatalog(downloads: [immediate]), relationships: relationships)
     }
 
     /// Original source buttons request one explicit local item; browsing does

@@ -570,5 +570,26 @@ struct WorkspacePause { let isUserPaused: Bool }
     let (opaque, _) = try fixture(favorite: nfc, playing: nfc)
     checks["identity-flags-preserve-opaque-reference-byte-distinction"] = opaque.isFavorite(nfc) && !opaque.isFavorite(nfd)
         && opaque.isPlaying(nfc) && !opaque.isPlaying(nfd)
+    func observation(_ owner: WallpaperReference, title: String, available: Bool) -> WallpaperContentItem {
+        .init(reference: target, providerReference: owner, locator: .init(titleHint: title, mediaKind: .video),
+              title: title, kind: .video, publishedAvailability: available ? .available : .unavailable,
+              capabilities: available ? [.play, .inspect] : [.inspect], metadata: .init(resourceRevision: title),
+              acquisition: .idle, update: .idle, aliases: [])
+    }
+    let backing = observation(first, title: "Earliest backing", available: true)
+    let shadow = observation(second, title: "Later backing", available: true)
+    let earlier = observation(target, title: "Older native", available: true)
+    let latest = observation(target, title: "Native now unavailable", available: false)
+    let (bound, _) = try fixture(committed: false, catalog: .init(videos: [backing, earlier],
+                                                                 downloads: [latest, shadow], revision: 1))
+    checks["scalar-content-keeps-last-native-even-if-another-backing-is-playable"] = try bound.content(for: target) == latest
+    bound.catalog.publish(.init(videos: [backing], downloads: [shadow], revision: 2))
+    checks["scalar-content-keeps-first-backing-if-no-native-row-remains"] = try bound.content(for: target) == backing
+    do {
+        _ = try unrelatedLocator.content(for: target)
+        checks["scalar-content-still-validates-an-unrelated-locator-cycle"] = false
+    } catch let error as UserCollectionsError {
+        checks["scalar-content-still-validates-an-unrelated-locator-cycle"] = error == .corruptData("alias cycle")
+    }
     return checks
 }
