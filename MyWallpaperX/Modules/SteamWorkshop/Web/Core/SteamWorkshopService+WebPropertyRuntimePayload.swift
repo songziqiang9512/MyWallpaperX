@@ -58,6 +58,7 @@ extension SteamWorkshopService {
     ) -> String? {
         let resolvedDefinitions = definitions ?? webPropertyDefinitions(for: record)
         let effectiveValues = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: resolvedDefinitions)
+        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys
         var runtimeProperties = Dictionary(uniqueKeysWithValues: resolvedDefinitions.map { definition in
             let rawValue = effectiveValues[definition.key] ?? definition.defaultValue
             return (
@@ -66,7 +67,7 @@ extension SteamWorkshopService {
                     forKey: definition.key,
                     definition: definition,
                     rawValue: rawValue,
-                    record: record, bindingContext: bindingContext
+                    record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys
                 )
             )
         })
@@ -80,7 +81,7 @@ extension SteamWorkshopService {
                 forKey: key,
                 definition: nil,
                 rawValue: rawValue,
-                record: record, bindingContext: bindingContext
+                record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys
             )
             let value = binding.flatMap { $0.resolvedPath }.map(SteamWorkshopWebPropertyValue.string) ?? rawValue
             runtimeProperties[key] = (value, binding)

@@ -58,6 +58,7 @@ nonisolated final class Trace: @unchecked Sendable {
     let lock = NSLock()
     var reads: [(String, Int, Bool)] = []
     var parses = 0
+    var pathlikeKeyBuilds = 0
     var optionCalls: [String: Int] = [:]
     var readGate: Gate?
     var parseGate: Gate?
@@ -67,7 +68,9 @@ nonisolated final class Trace: @unchecked Sendable {
     }
     func parse() { let gate = lock.withLock { parses += 1; return parseGate }; gate?.pause() }
     func options(_ key: String) { lock.withLock { optionCalls[key, default: 0] += 1 } }
-    func reset() { lock.withLock { reads = []; parses = 0; optionCalls = [:]; readGate = nil; parseGate = nil } }
+    func pathlikeKeys() { lock.withLock { pathlikeKeyBuilds += 1 } }
+    func reset() { lock.withLock { reads = []; parses = 0; pathlikeKeyBuilds = 0; optionCalls = [:]; readGate = nil; parseGate = nil } }
+    var pathlikeKeyBuildCount: Int { lock.withLock { pathlikeKeyBuilds } }
     var rows: [(String, Int, Bool)] { lock.withLock { reads } }
     var parseCount: Int { lock.withLock { parses } }
     var optionsByKey: [String: Int] { lock.withLock { optionCalls } }
@@ -404,6 +407,35 @@ CHECKS = r'''
         let presetExpected: NSDictionary = ["background_image": ["type": "file", "filetype": "image",
             "value": own.appendingPathComponent("preview.png").path]]
         check(presetObject == presetExpected, "a definition-free pathlike preset keeps its bound file payload")
+
+        let file = own.appendingPathComponent("water.png")
+        try write("fixture", "water.png", own)
+        let pathContext = SteamWorkshopService.WebAuthorBindingContext(candidateRoots: [.init(source: .recordFolder, url: own)],
+            pathlikePresetValues: ["  IMÁGEN  ": .string("preview.png")])
+        let pathDefs = SteamWorkshopService.webPropertyDefinitions(projectRoot: ["general": ["properties": [
+            "imágen": ["type": "textinput", "value": "preview.png"],
+            "caption": ["type": "textinput", "value": "Quiet sea 静かな海 🌊"],
+            "heading": ["type": "textinput", "value": "Nightfall"],
+            "choice": ["type": "file", "value": "preview.png"]
+        ]]])
+        let latest: [String: SteamWorkshopWebPropertyValue] = ["imágen": .string("water.png")]
+        trace.reset()
+        let fromCurrent = try object(service.effectiveWebPropertiesJSONString(for: record, definitions: pathDefs,
+            valuesOverride: latest, bindingContext: pathContext))
+        check(trace.pathlikeKeyBuildCount == 1, "payload builds captured pathlike keys once, not once per text")
+        check((fromCurrent["imágen"] as? NSDictionary)?["value"] as? String == file.path
+            && (fromCurrent["caption"] as? NSDictionary)?["value"] as? String == "Quiet sea 静かな海 🌊"
+            && (fromCurrent["choice"] as? NSDictionary)?["value"] as? String == own.appendingPathComponent("preview.png").path,
+            "normalized membership retains current path, unrelated text and typed file semantics")
+        trace.reset()
+        let currentGrants = service.resolvedWebResourceGrants(for: record, definitions: pathDefs,
+            valuesOverride: latest, effectiveRootURL: own, bindingContext: pathContext)
+        check(trace.pathlikeKeyBuildCount == 1 && currentGrants.contains { $0.kind == .file && $0.url == file },
+            "grant projection reuses only authored membership, while resolving the actual current file")
+        trace.reset()
+        _ = service.effectiveWebPropertiesJSONString(for: record, definitions: pathDefs,
+            valuesOverride: latest, bindingContext: noBindings)
+        check(trace.pathlikeKeyBuildCount == 0, "an empty captured set does not need to be built")
         // Compare the actual payload across isolated fixture roots after its full path assertion.
         var projectedPreset = presetObject["background_image"] as! [String: Any]
         projectedPreset["value"] = String((projectedPreset["value"] as! String).dropFirst(own.path.count))
@@ -450,6 +482,9 @@ def harness_source() -> str:
     for name in FILES:
         text = (WEB / name).read_text()
         if name == 'SteamWorkshopService+WebAuthorInput.swift':
+            marker = "var pathlikeKeys: Set<String> { Set("
+            assert text.count(marker) == 1
+            text = text.replace(marker, "var pathlikeKeys: Set<String> { trace.pathlikeKeys(); return Set(", 1)
             text = text.replace('        if !revision.isCurrent { unstable = true }', '        trace.record(url, data.count, false)\n        if !revision.isCurrent { unstable = true }', 2)
         if name == 'SteamWorkshopWebResolvedRuntimeModels.swift':
             text = text.replace('        let sourceRoot = Self.loadWebProjectRootStatic(data:', '        trace.parse()\n        let sourceRoot = Self.loadWebProjectRootStatic(data:', 1)

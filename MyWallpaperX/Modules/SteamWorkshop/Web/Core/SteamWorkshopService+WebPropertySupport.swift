@@ -78,13 +78,15 @@ extension SteamWorkshopService {
         return values
     }
 
+    // Callers may share only the pure key set derived from this bindingContext.
     func resolvedWebResourceBinding(
         forKey key: String,
         definition: SteamWorkshopWebPropertyDefinition?,
         rawValue: SteamWorkshopWebPropertyValue,
         record: SteamWorkshopDownloadRecord,
         usesBookmarks: Bool = true,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        knownPathlikeKeys: @autoclosure () -> Set<String>? = nil
     ) -> ResolvedWebResourceBinding? {
         guard let rawPath = rawValue.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawPath.isEmpty else {
@@ -101,7 +103,8 @@ extension SteamWorkshopService {
             kind = .directory
         } else if isFileDefinition {
             kind = .file
-        } else if (bindingContext?.pathlikeKeys ?? webShellResourcePathLikeKeys(for: record)).contains(normalizedKey) {
+        } else if bindingContext?.pathlikePresetValues.isEmpty != true,
+                  (knownPathlikeKeys() ?? bindingContext?.pathlikeKeys ?? webShellResourcePathLikeKeys(for: record)).contains(normalizedKey) {
             kind = .pathlikePreset
         } else {
             return nil
@@ -200,13 +203,14 @@ extension SteamWorkshopService {
         definition: SteamWorkshopWebPropertyDefinition,
         rawValue: SteamWorkshopWebPropertyValue,
         record: SteamWorkshopDownloadRecord,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        knownPathlikeKeys: @autoclosure () -> Set<String>? = nil
     ) -> (value: SteamWorkshopWebPropertyValue, binding: ResolvedWebResourceBinding?) {
         let binding = resolvedWebResourceBinding(
             forKey: key,
             definition: definition,
             rawValue: rawValue,
-            record: record, bindingContext: bindingContext
+            record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys()
         )
         if definition.kind == .color,
            case let .string(rawString) = rawValue,
@@ -234,17 +238,19 @@ extension SteamWorkshopService {
         bindingContext: WebAuthorBindingContext? = nil
     ) -> [WebWallpaperResourceGrant] {
         let values = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: definitions)
+        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys
         var bindings: [ResolvedWebResourceBinding] = []
         for definition in definitions {
             if let binding = resolvedWebResourceBinding(forKey: definition.key, definition: definition,
-                rawValue: values[definition.key] ?? definition.defaultValue, record: record, bindingContext: bindingContext) {
+                rawValue: values[definition.key] ?? definition.defaultValue, record: record, bindingContext: bindingContext,
+                knownPathlikeKeys: knownPathlikeKeys) {
                 bindings.append(binding)
             }
         }
         let definitionKeys = Set(definitions.map(\.key))
         for (key, value) in (bindingContext?.pathlikePresetValues ?? webShellResourcePathLikePresetValues(for: record)) where !definitionKeys.contains(key) {
             if let binding = resolvedWebResourceBinding(forKey: key, definition: nil,
-                rawValue: values[key] ?? value, record: record, bindingContext: bindingContext) { bindings.append(binding) }
+                rawValue: values[key] ?? value, record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys) { bindings.append(binding) }
         }
         let resourceGrants = bindings.compactMap { binding -> WebWallpaperResourceGrant? in
             guard binding.source != .unresolved, binding.source != .absolutePath,
