@@ -3,7 +3,11 @@ import Foundation
 
 // These leaves control ready pixels and completion, not production viewport
 // demand, task ownership, identity checks, or the NSView lifecycle callbacks.
-struct PixabayVideoItem { let id: Int; let previewThumbnailURL: URL? }
+struct PixabayVideoItem {
+    let id: Int
+    let previewThumbnailURL: URL?
+    var thumbnailURLSource: String? = nil
+}
 enum OnlineImageThumbnailRequestPriority { case visible, prefetch }
 @MainActor final class OnlineImageThumbnailCache {
     static let shared = OnlineImageThumbnailCache()
@@ -41,7 +45,8 @@ enum OnlineImageThumbnailRequestPriority { case visible, prefetch }
     // ONLINE_PREFETCH_STATE
     // ONLINE_PREFETCH_METHODS
     func seed() {
-        items = (0..<60).map { PixabayVideoItem(id: $0, previewThumbnailURL: URL(string: "https://fixture.test/\($0)")!) }
+        items = (0..<60).map { PixabayVideoItem(id: $0, previewThumbnailURL: URL(string: "https://fixture.test/\($0)")!,
+            thumbnailURLSource: "https://fixture.test/\($0)") }
         itemIndexByID = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($0.element.id, $0.offset) })
     }
     func requestCount(_ id: Int) -> Int { OnlineImageThumbnailCache.shared.history[items[id].previewThumbnailURL!, default: 0] }
@@ -272,6 +277,33 @@ private enum Failure: Error { case assertion(String) }
         service.prioritizeVisibleItemIDs([25, 26], request: .init(width: 320, height: 320, mode: .fill))
         try eventually("new grid target replaces old lease") { service.requestCount(27) == countBeforeResize + 1 }
         try expect(cache.targets[service.items[27].previewThumbnailURL!] == .init(width: 320, height: 320, mode: .fill), "resized preheat retained the old target")
+        service.cancelThumbnailPrefetch(); cache.drain()
+
+        // The same Swift String under canonical comparison can produce a
+        // different URL. Changing a row must still follow URL identity.
+        let original = "https://fixture.test/café.jpg"
+        let replacement = "https://fixture.test/cafe\u{0301}.jpg"
+        let originalURL = URL(string: original)!
+        let replacementURL = URL(string: replacement)!
+        let request = ThumbnailRequest(width: 512, height: 512, mode: .fill)
+        service.items[27] = .init(id: 27, previewThumbnailURL: originalURL, thumbnailURLSource: original)
+        service.prioritizeVisibleItemIDs([25, 26], request: request)
+        try eventually("original source requested") { cache.pending.values.contains { $0.url == originalURL } }
+        let originalRequest = service.requestID(27)
+        service.prioritizeVisibleItemIDs([25, 26], request: request)
+        try expect(service.requestID(27) == originalRequest, "same authored source must retain the producer")
+        service.items[27] = .init(id: 27, previewThumbnailURL: replacementURL, thumbnailURLSource: replacement)
+        service.prioritizeVisibleItemIDs([25, 26], request: request)
+        try expect((service.requestID(27) == originalRequest) == (replacementURL == originalURL),
+            "source edits must keep the original URL equivalence boundary, not Swift String equivalence")
+        if replacementURL != originalURL {
+            try eventually("replacement source requested") { cache.pending.values.contains { $0.url == replacementURL } }
+            cache.complete(originalURL, image: NSImage(size: NSSize(width: 1, height: 1)))
+            pump()
+            try expect(!service.requestCompleted(27), "old source must not complete the new request")
+            cache.complete(replacementURL, image: NSImage(size: NSSize(width: 1, height: 1)))
+            try eventually("new source completed") { service.requestCompleted(27) }
+        }
         service.cancelThumbnailPrefetch(); cache.drain()
     }
 

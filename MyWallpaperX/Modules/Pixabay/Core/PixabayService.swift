@@ -98,6 +98,7 @@ final class PixabayService: ObservableObject {
     private var searchTask: Task<Void, Never>?
     private struct ThumbnailPrefetch {
         let id: UUID
+        let source: String
         let url: URL
         let request: ThumbnailRequest
         let task: Task<Void, Never>
@@ -210,7 +211,7 @@ final class PixabayService: ObservableObject {
         previousVisibleStart = first
         let indices = GridThumbnailPrefetchDemand.indices(visibleIndices: visibleIndexes,
             itemCount: items.count, neighborLimit: Constants.visibleThumbnailPrefetchLimit, direction: direction)
-        prefetchThumbnailImages(for: indices.map { items[$0] }, visibleIDs: Set(ids), request: request)
+        prefetchThumbnailImages(for: indices, visibleIDs: Set(ids), request: request)
     }
 
     func thumbnailPrefetchNeedsRefresh() -> Bool {
@@ -672,18 +673,34 @@ final class PixabayService: ObservableObject {
         return c?.url
     }
 
-    private func prefetchThumbnailImages(for items: [PixabayVideoItem], visibleIDs: Set<Int>, request target: ThumbnailRequest) {
-        let candidates = items.compactMap { item -> (Int, URL)? in
-            item.previewThumbnailURL.map { (item.id, $0) }
-        }
+    private func prefetchThumbnailImages(for indices: [Int], visibleIDs: Set<Int>, request target: ThumbnailRequest) {
+        var candidates: [(Int, String, URL)] = []
+        candidates.reserveCapacity(indices.count)
         // Keep a near->visible lease until it leaves both sets, so its newly
         // visible card has time to join the existing producer.
-        let nextIDs = Set(candidates.map(\.0)).union(visibleIDs)
+        var nextIDs = visibleIDs
+        nextIDs.reserveCapacity(visibleIDs.count + indices.count)
+        for index in indices {
+            let item = items[index]
+            guard let source = item.thumbnailURLSource else { continue }
+            let url: URL?
+            // Reuse only the original URL text of this live prefetch.
+            if let previous = thumbnailPrefetches[item.id],
+               previous.source.utf8.elementsEqual(source.utf8) {
+                url = previous.url
+            } else {
+                url = URL(string: source)
+            }
+            if let url {
+                candidates.append((item.id, source, url))
+                nextIDs.insert(item.id)
+            }
+        }
         for (id, request) in thumbnailPrefetches where !nextIDs.contains(id) {
             request.task.cancel()
             thumbnailPrefetches.removeValue(forKey: id)
         }
-        for (id, url) in candidates {
+        for (id, source, url) in candidates {
             let previous = thumbnailPrefetches[id]
             if let current = previous, current.url == url, current.request == target {
                 if !current.completed || OnlineImageThumbnailCache.shared.hasReadyImage(for: url, request: target) { continue }
@@ -705,7 +722,7 @@ final class PixabayService: ObservableObject {
                 self.thumbnailPrefetches[id]?.failed = failed
                 self.thumbnailPrefetches[id]?.generation = generation
             }
-            thumbnailPrefetches[id] = ThumbnailPrefetch(id: requestID, url: url, request: target, task: task)
+            thumbnailPrefetches[id] = ThumbnailPrefetch(id: requestID, source: source, url: url, request: target, task: task)
         }
     }
 }

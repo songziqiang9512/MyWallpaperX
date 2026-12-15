@@ -137,10 +137,12 @@ struct PixabayVideoItem: Decodable, Identifiable, Equatable {
         return nil
     }
 
-    var previewThumbnailURL: URL? {
-        if let u = videos.medium?.thumbnail, !u.isEmpty { return URL(string: u) }
-        if let u = videos.small?.thumbnail,  !u.isEmpty { return URL(string: u) }
-        if let u = videos.tiny?.thumbnail,   !u.isEmpty { return URL(string: u) }
+    var previewThumbnailURL: URL? { thumbnailURLSource.flatMap { URL(string: $0) } }
+
+    var thumbnailURLSource: String? {
+        if let u = videos.medium?.thumbnail, !u.isEmpty { return u }
+        if let u = videos.small?.thumbnail,  !u.isEmpty { return u }
+        if let u = videos.tiny?.thumbnail,   !u.isEmpty { return u }
         return nil
     }
 
