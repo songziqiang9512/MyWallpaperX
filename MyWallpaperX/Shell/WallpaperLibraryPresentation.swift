@@ -487,29 +487,45 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         guard !eligible.isEmpty else { return }
         // Filters are not deletion evidence. Check the unfiltered page using
         // the same query owner and normalize any aliases learned while waiting.
-        let present = Set(try WallpaperLibraryQuery.project(page: page, state: .init(), catalog: catalog,
+        // Download date/title order is only for presentation. Here only
+        // presence matters, and adjacency still uses the captured display.
+        let presenceQuery = page == .downloads ? WallpaperLibraryQueryState(sort: .sourceOrder) : .init()
+        let present = Set(try WallpaperLibraryQuery.project(page: page, state: presenceQuery, catalog: catalog,
             relationships: relationships).items.map(\.reference))
-        let all = eligible.values.reduce(into: Set<WallpaperReference>()) {
-            $0.formUnion($1.displayed); $0.formUnion($1.targets); $0.formUnion($1.selection.references)
-            if let focus = $1.selection.focusedReference { $0.insert(focus) }
+        let aliases: [WallpaperReference: WallpaperReference]?
+        if relationships.aliases.isEmpty { aliases = nil }
+        else {
+            let all = eligible.values.reduce(into: Set<WallpaperReference>()) {
+                $0.formUnion($1.displayed); $0.formUnion($1.targets); $0.formUnion($1.selection.references)
+                if let focus = $1.selection.focusedReference { $0.insert(focus) }
+            }
+            aliases = try WallpaperLibraryQuery.canonicalReferences(all, relationships: relationships)
         }
-        let aliases = try WallpaperLibraryQuery.canonicalReferences(all, relationships: relationships)
-        let visible = Set(items.map(\.reference))
+        func canonical(_ reference: WallpaperReference) -> WallpaperReference? {
+            if let aliases { return aliases[reference] }
+            return reference
+        }
+        func canonicalSet(_ references: Set<WallpaperReference>) -> Set<WallpaperReference> {
+            aliases == nil ? references : Set(references.compactMap(canonical))
+        }
+        var visibleReferences: Set<WallpaperReference>?
         for (id, pending) in eligible {
-            let succeeded = Set(pending.succeeded!.compactMap { aliases[$0] })
+            let succeeded = canonicalSet(pending.succeeded!)
             guard succeeded.isDisjoint(with: present) else { continue }
+            let visible = visibleReferences ?? Set(items.map(\.reference))
+            visibleReferences = visible
             let original = pending.selection
-            let selected = Set(original.references.compactMap { aliases[$0] })
-            let ordered = pending.displayed.compactMap { aliases[$0] }
+            let selected = canonicalSet(original.references)
+            let ordered = aliases == nil ? pending.displayed : pending.displayed.compactMap(canonical)
             var next = session.selection
             next.references = selected.subtracting(succeeded).intersection(visible)
-            let originalFocus = original.focusedReference.flatMap { aliases[$0] }
+            let originalFocus = original.focusedReference.flatMap(canonical)
             next.focusedReference = originalFocus.flatMap { next.references.contains($0) ? $0 : nil }
                 ?? ordered.first(where: { next.references.contains($0) })
-            let targets = Set(pending.targets.compactMap { aliases[$0] })
+            let targets = canonicalSet(pending.targets)
             next.isSelecting = original.isSelecting && (succeeded != targets || targets != selected)
             if !original.isSelecting, pending.targets.count == 1, selected.count == 1,
-               let target = pending.targets.first.flatMap({ aliases[$0] }), selected.contains(target),
+               let target = pending.targets.first.flatMap(canonical), selected.contains(target),
                succeeded.contains(target), let index = ordered.firstIndex(of: target) {
                 let following = ordered.dropFirst(index + 1).first { visible.contains($0) && !succeeded.contains($0) }
                 let preceding = ordered.prefix(index).last { visible.contains($0) && !succeeded.contains($0) }

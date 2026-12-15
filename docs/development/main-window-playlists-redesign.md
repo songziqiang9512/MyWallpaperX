@@ -284,7 +284,7 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 
 改造前 Pixabay `deleteLocalFile(at:)` 吞掉文件删除错误后更新集合；现原来源 owner 的 `deleteLocalFiles(at:)` 已返回可验证逐项结果，仅成功项退出本地快照（基础W11/W13，状态见§10）。混合投影不得把 downloadedIDs 消失当物理删除成功。删除失败保留真实可用资源和失败项，不假移走；成功项才更新来源快照，完成不能清理后来建立的选择会话。
 
-下载会话隐藏由App持有的原CatalogController独占，以canonical引用及原隐藏revision提供恢复回执；Catalog只投影集合。Commands先完成原最近记录事务再隐藏，不写SQL exclusion；显式重新下载成功仅撤本次接纳时的隐藏，迟到成功不能撤销后来移除。下载Query不再应用旧SQL隐藏，账号/任务排除仍由原来源管理。旧下载provider隐藏不再经个人设置传播；无页面来源证据的Video/SIL旧行保留其本地页语义，不清库、不猜删。在线目录发现/分源索引按[在线图片持久化合同](wallhaven-online-browser-design.md#42-身份记录和持久化)执行，已有快照先呈现、校验/发现走后台。
+下载会话隐藏由App持有的原CatalogController独占，以canonical引用及原隐藏revision提供恢复回执；Catalog只投影集合。Commands先完成原最近记录事务再隐藏，不写SQL exclusion；显式重新下载成功仅撤本次接纳时的隐藏，迟到成功不能撤销后来移除。下载Query不再应用旧SQL隐藏，账号/任务排除仍由原来源管理。移除回执仍用当前未筛选的下载投影及原排除规则确认实际不在，不为该存在性检查做日期或标题排序。没有别名时直接沿用确认前的引用；有别名仍在存在性判断前验证并归一整份捕获。只有已确认离开后才构造当前可见选择集合。选下一张仍按确认时的显示顺序，不使用查找顺序，不改当前页排序或锚点。旧下载provider隐藏不再经个人设置传播；无页面来源证据的Video/SIL旧行保留其本地页语义，不清库、不猜删。在线目录发现/分源索引按[在线图片持久化合同](wallhaven-online-browser-design.md#42-身份记录和持久化)执行，已有快照先呈现、校验/发现走后台。
 
 <a id="ownership"></a>
 ## 7. 共享职责、数据流与耦合控制

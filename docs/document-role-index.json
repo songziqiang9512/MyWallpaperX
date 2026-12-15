@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4ccb5cc268fe49ffa72015c61a8e2b062bbdaaf63fcca0a21d276ef533a1c69c",
+        "sourceSHA256": "5ca5c9070a68ff6b5bf23a62f9fd67b4456fdbff93a3f177f822e15a17649aa7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录搜索、按名匹配后成员分组与列表源身份/排名的边界。",
-        "limitations": "云端覆盖改动范围内的目录状态发布、封面和错误顺序；不代表 macOS 网格渲染或用户库耗时。"
+        "scope": "核对下载移除回执使用当前未筛选投影、别名校验、原邻项和界面锚点。",
+        "limitations": "云端覆盖回执与真实来源更新对选择模型的影响，未运行 macOS 网格或实际媒体删除。"
       }
     },
     {

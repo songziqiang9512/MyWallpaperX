@@ -586,6 +586,54 @@ import Foundation
             checks["receiptSurvivesOnlyAutomaticFilterPruningUntilRealAbsence"] = view.selectionState.references == [two]
         }
         do {
+            let name = suite + ".download-presence", isolated = UserDefaults(suiteName: name)!
+            defer { isolated.removePersistentDomain(forName: name) }
+            let view = WallpaperLibraryPresentation(collections: controller, defaults: isolated)
+            let input = UserCollectionsSnapshot(revision: 5, resetEpoch: relations.resetEpoch, playlists: [], members: [],
+                favorites: [], recent: [], aliases: [], locators: [])
+            var current = removalCatalog(45, [one, two, three])
+            current.downloads.append(item(one, title: "A", owner: backing))
+            view.update(catalog: current, relationships: input)
+            view.switchPage(.downloads)
+            view.setQueryState(.init(sort: .name, scrollAnchor: two, scrollOffset: -12))
+            view.setSelection([one], focused: one)
+            let receipt = view.beginRemoval([one], from: .downloads)
+            view.completeRemoval(receipt, succeeded: [one])
+            view.setQueryState(.init(sort: .name, ascending: false, scrollAnchor: two, scrollOffset: -12))
+            current.revision += 1
+            current.excludedDownloadReferences = [one]
+            view.update(catalog: current, relationships: input)
+            checks["download-removal-keeps-waiting-if-another-provider-still-admits-the-reference"] =
+                view.selectionState.focusedReference == one && view.queryResult.items.contains { $0.reference == one }
+            current.revision += 1
+            current.sessionHiddenDownloadReferences = [one]
+            view.update(catalog: current, relationships: input)
+            checks["download-removal-uses-real-hide-and-captured-neighbor-with-original-anchor"] =
+                view.queryResult.items.map(\.reference) == [three, two] && view.selectionState.focusedReference == two
+                    && view.queryState.scrollAnchor == two && view.queryState.scrollOffset == -12
+        }
+        do {
+            let name = suite + ".receipt-cycle", isolated = UserDefaults(suiteName: name)!
+            defer { isolated.removePersistentDomain(forName: name) }
+            let view = WallpaperLibraryPresentation(collections: controller, defaults: isolated)
+            let empty = UserCollectionsSnapshot(revision: 30, resetEpoch: relations.resetEpoch, playlists: [], members: [],
+                favorites: [], recent: [], aliases: [], locators: [])
+            view.update(catalog: removalCatalog(46, [one, two, three]), relationships: empty)
+            view.switchPage(.downloads)
+            view.setQueryState(.init(sort: .name))
+            view.setSelection([one], focused: one)
+            let receipt = view.beginRemoval([one], from: .downloads)
+            let ghost = ref(.pixabay, "cycle outside current catalog")
+            let cycle = UserCollectionsSnapshot(revision: 31, resetEpoch: empty.resetEpoch, playlists: [], members: [],
+                favorites: [], recent: [], aliases: [.init(alias: two, canonical: ghost, proof: .explicitUserRelocation),
+                    .init(alias: ghost, canonical: two, proof: .explicitUserRelocation)], locators: [])
+            let accepted = view.update(catalog: removalCatalog(47, [one, three]), relationships: cycle)
+            let previous = view.selectionState
+            view.completeRemoval(receipt, succeeded: [one])
+            checks["waiting-download-receipt-still-validates-captured-aliases-before-existence"] =
+                accepted && view.lastError != nil && view.selectionState == previous && view.queryResult.items.map(\.reference) == [one, three]
+        }
+        do {
             let view = deletionModel(removalCatalog(50, [one, two, three]))
             view.setSelection([three], focused: three)
             let receipt = view.beginRemoval([two], from: .downloads)
