@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4659589ad2ab48007e0f1053f8fc1e2fb43c597648f69260d9a4996798685297",
+        "sourceSHA256": "fb0c8da8d5b3dd6bcd3dab268621b8905fc7b6e49135624581b33e291f75dab3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对我的下载与自建列表的名称和日期排序、数字标题、同名决胜、Unicode 等价与本地化比较边界。",
-        "limitations": "Linux 使用受控菜单和网格验证查询与排序；未在 macOS 验证 Foundation 排序结果、AppKit 动画或实际显示时间。"
+        "scope": "核对我的下载的来源顺序、空分区清除、加载和扫描状态发布、重复与迟到回执。",
+        "limitations": "Linux 验证了受控来源的目录发布与页面更新；未在 macOS 验证真实文件授权、Combine 派发或首屏耗时。"
       }
     },
     {

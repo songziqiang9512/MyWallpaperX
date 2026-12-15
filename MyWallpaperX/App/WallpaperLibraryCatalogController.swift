@@ -428,9 +428,20 @@ import Foundation
     }
 
     private func mergedDownloads(
-        _ current: [WallpaperContentItem], replacing replacements: [WallpaperProvider: [WallpaperContentItem]]
+        _ current: [WallpaperContentItem], replacing replacements: [WallpaperProvider: [WallpaperContentItem]],
+        statusChanged: Bool
     ) -> [WallpaperContentItem] {
         let order: [WallpaperProvider] = [.steamWorkshop, .pixabay, .wallhaven, .pixiv]
+        // An empty scan can still clear an existing partition. Share the buffer
+        // only when a status change already requires publication and the entire
+        // array consists of untouched providers in the final order.
+        if statusChanged, replacements.values.allSatisfy(\.isEmpty) {
+            var index = 0
+            for provider in order where replacements[provider] == nil {
+                while index < current.count, current[index].providerReference.provider == provider { index += 1 }
+            }
+            if index == current.count { return current }
+        }
         // Keep runs, not copies of superseded cards. A provider can occupy several runs;
         // preserve their relative order and every occurrence of an ambiguous ID.
         var retained: [WallpaperProvider: [Range<Int>]] = [:]
@@ -469,8 +480,7 @@ import Foundation
             if status.hasSuccessfulScan { next.loadedProviders.insert(source.provider) }
             next.sourceScanStatuses[source.provider] = status
         }
-        next.downloads = mergedDownloads(next.downloads, replacing: replacements)
-        install(next)
+        install(next, replacing: replacements)
     }
 
     private enum Availability { case provisional, reused, checked }
@@ -484,22 +494,27 @@ import Foundation
             localPositions[provider] = positions ?? Dictionary(grouping: items.indices) { items[$0].providerReference }
         }
         var next = catalog
+        var replacements: [WallpaperProvider: [WallpaperContentItem]]?
         switch provider {
         case .videoLibrary: next.videos = items
         case .staticImageLibrary: next.images = items
         case .steamWorkshop, .pixabay, .wallhaven, .pixiv:
-            next.downloads = mergedDownloads(next.downloads, replacing: [provider: items])
+            replacements = [provider: items]
         }
         if loaded { next.loadedProviders.insert(provider) }
         if let scanStatus { next.sourceScanStatuses[provider] = scanStatus }
-        install(next)
+        install(next, replacing: replacements)
         return true
     }
 
-    private func install(_ value: WallpaperLibraryCatalog) {
+    private func install(_ value: WallpaperLibraryCatalog,
+                         replacing replacements: [WallpaperProvider: [WallpaperContentItem]]?) {
         var next = value
-        if next.videos != catalog.videos || next.images != catalog.images || next.downloads != catalog.downloads
-            || next.loadedProviders != catalog.loadedProviders || next.sourceScanStatuses != catalog.sourceScanStatuses {
+        let statusChanged = next.loadedProviders != catalog.loadedProviders || next.sourceScanStatuses != catalog.sourceScanStatuses
+        if let replacements {
+            next.downloads = mergedDownloads(next.downloads, replacing: replacements, statusChanged: statusChanged)
+        }
+        if statusChanged || next.videos != catalog.videos || next.images != catalog.images || next.downloads != catalog.downloads {
             next.revision &+= 1
             catalog = next
         }

@@ -708,8 +708,7 @@
         checks["two-image-provider-replacements-publish-once-in-the-original-source-order"] = imagePublications.count == 1
             && imagePublications.first?.downloads.map(\.reference) == otherProviders.map(\.reference) + [wallhaven.id.reference, pixiv.id.reference]
             && imagePublications.first?.downloads == controller.catalog.downloads
-        let imageDownloads = controller.catalog.downloads
-        let extraPage = onlineRecord(.pixiv, page: 3)
+        let imageDownloads = controller.catalog.downloads, extraPage = onlineRecord(.pixiv, page: 3)
         imagePublications.removeAll()
         OnlineImageLibrary.shared.snapshot = .init(records: [extraPage, wallhaven, pixiv, extraPage],
             unavailable: [wallhaven.id], sourceStatuses: [.pixiv: readyWarnings], revision: imageSnapshot.revision + 1)
@@ -722,43 +721,44 @@
             && imagePublications.first?.sourceScanStatuses[.pixiv] == readyWarnings
         imageSnapshot.revision += 2
         OnlineImageLibrary.shared.snapshot = imageSnapshot
-        imagePublications.removeAll()
+        func publishNextImageSnapshot() {
+            imagePublications.removeAll()
+            imageSnapshot.revision += 1
+            OnlineImageLibrary.shared.snapshot = imageSnapshot
+        }
         imageSnapshot.sourceStatuses = onlineStatuses(.init(phase: .failed(message: "Shared image scan failed"), hasSuccessfulScan: true))
-        imageSnapshot.revision += 1
-        OnlineImageLibrary.shared.snapshot = imageSnapshot
+        publishNextImageSnapshot()
         checks["shared-image-scan-failure-publishes-one-complete-status-without-losing-content-or-readiness"] = imagePublications.count == 1
             && imagePublications.first?.downloads == imageDownloads
             && imagePublications.first?.loadedProviders.isSuperset(of: [.wallhaven, .pixiv]) == true
             && imagePublications.first?.sourceScanStatuses[.wallhaven] == imageSnapshot.status
             && imagePublications.first?.sourceScanStatuses[.pixiv] == imageSnapshot.status
-        imagePublications.removeAll()
         imageSnapshot.unavailable = [wallhaven.id]
-        imageSnapshot.revision += 1
-        OnlineImageLibrary.shared.snapshot = imageSnapshot
+        publishNextImageSnapshot()
         checks["both-image-availability-changes-arrive-in-one-catalog-value"] = imagePublications.count == 1
             && imagePublications.first?.downloads.first { $0.reference == wallhaven.id.reference }?.publishedAvailability == .unavailable
             && imagePublications.first?.downloads.first { $0.reference == pixiv.id.reference }?.publishedAvailability == .available
-        imagePublications.removeAll()
         imageSnapshot.records.removeFirst()
-        imageSnapshot.revision += 1
-        OnlineImageLibrary.shared.snapshot = imageSnapshot
+        publishNextImageSnapshot()
         checks["single-image-provider-removal-preserves-the-other-provider-and-download-subsets"] = imagePublications.count == 1
             && imagePublications.first?.downloads.map(\.reference) == otherProviders.map(\.reference) + [wallhaven.id.reference]
             && imagePublications.first?.downloads.first { $0.reference == wallhaven.id.reference }?.publishedAvailability == .unavailable
-        imagePublications.removeAll()
         let imageRevisions = controller.revisions
-        imageSnapshot.revision += 1
-        OnlineImageLibrary.shared.snapshot = imageSnapshot
+        publishNextImageSnapshot()
         checks["identical-image-rescan-does-not-publish-but-advances-both-source-receipts"] = imagePublications.isEmpty
             && OnlineImageSource.allCases.allSatisfy { source in
                 controller.revisions[source.provider] == (imageRevisions[source.provider] ?? 0) &+ 1
                     && controller.publishedRevisions[source.provider] == controller.revisions[source.provider]
             }
-        imagePublications.removeAll()
+        let retained = controller.catalog
+        imageSnapshot.revision += 1
+        OnlineImageLibrary.shared.snapshot = .init(sourceStatuses: [.pixiv: warmLoading], revision: imageSnapshot.revision)
+        checks["empty-pixiv-scan-publishes-loading-and-keeps-existing-wallhaven"] = imagePublications.count == 1
+            && imagePublications.first?.downloads == retained.downloads && controller.catalog.revision == retained.revision &+ 1
+            && controller.catalog.sourceScanStatuses[.pixiv] == warmLoading
         imageSnapshot.records = []; imageSnapshot.unavailable = []
         imageSnapshot.sourceStatuses = onlineStatuses(.init(phase: .ready(warnings: []), hasSuccessfulScan: true))
-        imageSnapshot.revision += 1
-        OnlineImageLibrary.shared.snapshot = imageSnapshot
+        publishNextImageSnapshot()
         checks["successful-empty-image-rescan-publishes-both-ready-subsets-once-and-preserves-other-sources"] = imagePublications.count == 1
             && imagePublications.first?.downloads == otherProviders
             && imagePublications.first?.videos == preservedVideos && imagePublications.first?.images == preservedImages
