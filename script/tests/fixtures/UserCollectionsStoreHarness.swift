@@ -148,6 +148,7 @@ import SQLite3
         precondition(sqlite3_open(batchURL.path, &batchDB) == SQLITE_OK)
         for (label, event) in [
             ("rank", "UPDATE OF sidebar_rank ON playlists WHEN NEW.sidebar_rank=1"),
+            ("locator", "INSERT ON locators WHEN NEW.ref_key='\(nfd.storageKey)'"),
             ("add", "INSERT ON members WHEN NEW.position=1"),
             ("remove", "DELETE ON members WHEN OLD.position=2")
         ] {
@@ -170,6 +171,24 @@ import SQLite3
             && committed.playlists.map(\.id) == order && committed.playlists.map(\.sidebarRank) == [0, 1]
             && committed.playlists.map(\.modifiedAt) == [date, removalDate] && committed.members.map(\.reference) == [nfd, b]
             && committed.members.map(\.position) == [0, 1] && committed.members.map(\.addedAt) == [date, date]
+        // Repeated input must see a new alias written after the first insert, not a cached answer.
+        let liveURL = root.appendingPathComponent("live-lookup.sqlite3")
+        let live = UserCollectionsStore(url: liveURL)
+        let liveStart = try await live.snapshot()
+        var liveDB: OpaquePointer?
+        precondition(sqlite3_open(liveURL.path, &liveDB) == SQLITE_OK)
+        let redirect = """
+            CREATE TRIGGER redirect AFTER INSERT ON members WHEN NEW.position=0 BEGIN
+                INSERT INTO aliases VALUES('\(a.storageKey)','\(b.storageKey)','publishedDownload');
+            END
+            """
+        precondition(sqlite3_exec(liveDB, redirect, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(liveDB)
+        let secondHint = WallpaperOrganizationItem(reference: a, locator: .init(), isPublishedLocally: true, isAvailable: true)
+        let redirected = try await live.apply([.createPlaylist(playlist), .addMembers(playlist.id, [item(a), secondHint, item(b)], date)],
+                                              expectedEpoch: liveStart.resetEpoch)
+        checks["repeatedKeySeesAnAliasAddedDuringTheBatch"] = redirected.members.map(\.reference) == [a, b]
+            && redirected.locators.first { $0.reference == b }?.locator == secondHint.locator
         let concurrent = UserCollectionsStore(url: root.appendingPathComponent("concurrent.sqlite3"))
         let concurrentEpoch = try await concurrent.snapshot().resetEpoch
         try await withThrowingTaskGroup(of: Bool.self) { group in

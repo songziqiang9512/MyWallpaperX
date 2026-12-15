@@ -97,13 +97,17 @@ actor UserCollectionsStore {
                     let playlist = Value.text(id.uuidString)
                     var position = try integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [playlist])
                     var changed = false
-                    try withBatchWrite("INSERT OR IGNORE INTO members VALUES(?,?,?,?)") { insert in
-                        for item in items {
-                            try requireOrganizable(item)
-                            let reference = try canonical(item.reference)
-                            try remember(reference, locator: item.locator, replacing: false)
-                            try insert([playlist, .text(reference.storageKey), .integer(position), .real(date.timeIntervalSince1970)])
-                            if sqlite3_changes(database) > 0 { position += 1; changed = true }
+                    try withBatchWrite(Self.appendMemberSQL) { insert in
+                        try withBatchWrite(Self.insertLocatorSQL) { remember in
+                            var lookup: OpaquePointer?
+                            defer { sqlite3_finalize(lookup) }
+                            for item in items {
+                                try requireOrganizable(item)
+                                let reference = try canonical(item.reference, lookup: &lookup)
+                                try remember(locatorValues(reference, item.locator))
+                                try insert([playlist, .text(reference.storageKey), .integer(position), .real(date.timeIntervalSince1970)])
+                                if sqlite3_changes(database) > 0 { position += 1; changed = true }
+                            }
                         }
                     }
                     if changed { try touchPlaylist(id, at: date) }
@@ -112,8 +116,10 @@ actor UserCollectionsStore {
                     var changed = false
                     let playlist = Value.text(id.uuidString)
                     try withBatchWrite("DELETE FROM members WHERE playlist_id=? AND ref_key=?") { delete in
+                        var lookup: OpaquePointer?
+                        defer { sqlite3_finalize(lookup) }
                         for reference in references {
-                            try delete([playlist, .text(try canonical(reference).storageKey)])
+                            try delete([playlist, .text(try canonical(reference, lookup: &lookup).storageKey)])
                             changed = changed || sqlite3_changes(database) > 0
                         }
                     }
@@ -219,27 +225,36 @@ actor UserCollectionsStore {
                     description_text=excluded.description_text,custom_cover_asset_id=excluded.custom_cover_asset_id
                     """, playlistValues(playlist))
             }
-            for item in payload.locators { try remember(try canonical(item.reference), locator: item.locator, replacing: true) }
+            var lookup: OpaquePointer?
+            defer { sqlite3_finalize(lookup) }
+            try withBatchWrite(Self.replaceLocatorSQL) { remember in
+                for item in payload.locators {
+                    let reference = try canonical(item.reference, lookup: &lookup)
+                    try remember(locatorValues(reference, item.locator))
+                }
+            }
             // Existing member order/added dates are retained. Imported positions
             // determine only the order of newly appended, canonicalized members.
             let ordered = payload.members.enumerated().sorted {
                 if $0.element.position != $1.element.position { return $0.element.position < $1.element.position }
                 return $0.offset < $1.offset
             }
-            var nextPositions: [UUID: Int64] = [:]
-            for (_, member) in ordered {
-                let id = member.playlistID
-                guard member.position >= 0 else { throw UserCollectionsError.personalSettingsConflict }
-                try requirePlaylist(id); try requireFinite(member.addedAt)
-                let key = try canonical(member.reference).storageKey
-                let position = try nextPositions[id] ?? integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [.text(id.uuidString)])
-                try execute("INSERT OR IGNORE INTO members VALUES(?,?,?,?)", [.text(id.uuidString), .text(key), .integer(position), .real(member.addedAt.timeIntervalSince1970)])
-                let inserted = sqlite3_changes(database) > 0
-                nextPositions[id] = inserted ? min(position, Int64.max - 1) + 1 : position
+            try withBatchWrite(Self.appendMemberSQL) { insert in
+                var nextPositions: [UUID: Int64] = [:]
+                for (_, member) in ordered {
+                    let id = member.playlistID
+                    guard member.position >= 0 else { throw UserCollectionsError.personalSettingsConflict }
+                    try requirePlaylist(id); try requireFinite(member.addedAt)
+                    let key = try canonical(member.reference, lookup: &lookup).storageKey
+                    let position = try nextPositions[id] ?? integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [.text(id.uuidString)])
+                    try insert([.text(id.uuidString), .text(key), .integer(position), .real(member.addedAt.timeIntervalSince1970)])
+                    let inserted = sqlite3_changes(database) > 0
+                    nextPositions[id] = inserted ? min(position, Int64.max - 1) + 1 : position
+                }
             }
             var seenFavorites: [WallpaperReference: Bool] = [:]
             for favorite in payload.favoriteStates {
-                let reference = try canonical(favorite.reference)
+                let reference = try canonical(favorite.reference, lookup: &lookup)
                 if let previous = seenFavorites.updateValue(favorite.isFavorite, forKey: reference), previous != favorite.isFavorite {
                     throw UserCollectionsError.personalSettingsConflict
                 }
@@ -250,7 +265,7 @@ actor UserCollectionsStore {
             }
             var exclusions: [WallpaperReference: Bool] = [:]
             for state in payload.libraryExclusionStates {
-                let reference = try canonical(state.reference)
+                let reference = try canonical(state.reference, lookup: &lookup)
                 if let previous = exclusions.updateValue(state.isExcluded, forKey: reference), previous != state.isExcluded {
                     throw UserCollectionsError.personalSettingsConflict
                 }
@@ -344,12 +359,24 @@ actor UserCollectionsStore {
     }
 
     private func canonical(_ reference: WallpaperReference) throws -> WallpaperReference {
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        return try canonical(reference, lookup: &lookup)
+    }
+
+    private func canonical(_ reference: WallpaperReference, lookup: inout OpaquePointer?) throws -> WallpaperReference {
         guard !reference.sourceID.isEmpty else { throw UserCollectionsError.invalidReference }
         var key = reference.storageKey
         var visited = Set<String>()
         while true {
             guard visited.insert(key).inserted else { throw UserCollectionsError.corruptData("alias cycle") }
-            guard let next = try strings("SELECT canonical_key FROM aliases WHERE alias_key=?", [.text(key)]).first else { break }
+            let query = try reuse("SELECT canonical_key FROM aliases WHERE alias_key=?", &lookup)
+            var next: String?
+            try rows(query, [.text(key)]) { row in
+                let value = try text(row, 0)
+                if next == nil { next = value }
+            }
+            guard let next else { break }
             key = next
         }
         guard let result = WallpaperReference(storageKey: key) else { throw UserCollectionsError.invalidReference }
@@ -498,10 +525,16 @@ actor UserCollectionsStore {
             """, [.text(key), recent.lastSuccessfulUseAt.map { .real($0.timeIntervalSince1970) } ?? .null, .integer(recent.commitSequence), recent.migrationOrder.map { .integer(Int64($0)) } ?? .null])
     }
 
-    private func remember(_ reference: WallpaperReference, locator: WallpaperLocator, replacing: Bool) throws {
+    private static let insertLocatorSQL = "INSERT OR IGNORE INTO locators VALUES(?,?)"
+    private static let replaceLocatorSQL = "INSERT OR REPLACE INTO locators VALUES(?,?)"
+
+    private func locatorValues(_ reference: WallpaperReference, _ locator: WallpaperLocator) throws -> [Value] {
         guard !reference.sourceID.isEmpty else { throw UserCollectionsError.invalidReference }
-        let data = try JSONEncoder().encode(locator)
-        try execute(replacing ? "INSERT OR REPLACE INTO locators VALUES(?,?)" : "INSERT OR IGNORE INTO locators VALUES(?,?)", [.text(reference.storageKey), .blob(data)])
+        return [.text(reference.storageKey), .blob(try JSONEncoder().encode(locator))]
+    }
+
+    private func remember(_ reference: WallpaperReference, locator: WallpaperLocator, replacing: Bool) throws {
+        try execute(replacing ? Self.replaceLocatorSQL : Self.insertLocatorSQL, locatorValues(reference, locator))
     }
 
     private func normalizePositions(_ id: UUID) throws {
@@ -537,6 +570,7 @@ actor UserCollectionsStore {
          playlist.customCoverAssetID.map { .text($0.uuidString) } ?? .null]
     }
 
+    private static let appendMemberSQL = "INSERT OR IGNORE INTO members VALUES(?,?,?,?)"
     private static let insertPlaylistSQL = "INSERT INTO playlists VALUES(?,?,?,?,?,?,?)"
     private func insertPlaylist(_ playlist: WallpaperPlaylist) throws {
         try validatePlaylistForInsert(playlist)
@@ -795,31 +829,30 @@ actor UserCollectionsStore {
         defer { sqlite3_finalize(statement) }
         try execute(statement, values)
     }
-    // A command-local statement: prepare only at the first write, after that row's validation.
+    // One SQL string per command-local slot. Always rebind and execute against the current transaction.
+    private func reuse(_ sql: String, _ statement: inout OpaquePointer?) throws -> OpaquePointer {
+        if let existing = statement {
+            guard sqlite3_reset(existing) == SQLITE_OK, sqlite3_clear_bindings(existing) == SQLITE_OK else { throw databaseError() }
+            return existing
+        }
+        let current = try prepare(sql)
+        statement = current
+        return current
+    }
     private func withBatchWrite(_ sql: String, _ body: (_ write: ([Value]) throws -> Void) throws -> Void) throws {
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
-        try body { values in
-            let current: OpaquePointer
-            if let previous = statement {
-                guard sqlite3_reset(previous) == SQLITE_OK, sqlite3_clear_bindings(previous) == SQLITE_OK else { throw databaseError() }
-                current = previous
-            } else {
-                current = try prepare(sql)
-                statement = current
-            }
-            try execute(current, values)
-        }
+        try body { try execute(reuse(sql, &statement), $0) }
     }
     private func execute(_ statement: OpaquePointer, _ values: [Value]) throws {
-        try bind(values, to: statement)
-        var result = sqlite3_step(statement)
-        while result == SQLITE_ROW { result = sqlite3_step(statement) }
-        guard result == SQLITE_DONE else { throw databaseError() }
+        try rows(statement, values) { _ in }
     }
     private func rows(_ sql: String, _ values: [Value] = [], body: (OpaquePointer) throws -> Void) throws {
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
+        try rows(statement, values, body: body)
+    }
+    private func rows(_ statement: OpaquePointer, _ values: [Value], body: (OpaquePointer) throws -> Void) throws {
         try bind(values, to: statement)
         var result = sqlite3_step(statement)
         while result == SQLITE_ROW { try body(statement); result = sqlite3_step(statement) }

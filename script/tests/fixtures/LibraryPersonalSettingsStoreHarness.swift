@@ -74,8 +74,24 @@ import SQLite3
         let failing = LibraryCollectionsPersonalSettingsImport(playlists: [rollbackPlaylist],
             members: [.init(playlistID: rollbackPlaylist.id, reference: a, position: 0, addedAt: date),
                       .init(playlistID: rollbackPlaylist.id, reference: c, position: 0, addedAt: date)],
-            favoriteStates: [.init(reference: b, isFavorite: true)])
+            favoriteStates: [.init(reference: b, isFavorite: true)],
+            locators: [.init(reference: b, locator: .init(path: "/earlier")),
+                       .init(reference: c, locator: .init(path: "/new/景", titleHint: "third")),
+                       .init(reference: alias, locator: .init())])
         let failureCommand = UUID(), priorFailure = state
+        let independent = UserCollectionsStore(url: url, allowCreate: false)
+        for (table, condition) in [("locators", "NEW.ref_key='\(c.storageKey)'"), ("members", "NEW.position=1")] {
+            try sql(url, "CREATE TRIGGER profile_fail BEFORE INSERT ON \(table) WHEN \(condition) BEGIN SELECT RAISE(ABORT,'blocked \(table)'); END")
+            let check = "profile-second-\(table)-write-rolls-back-across-connections"
+            do {
+                _ = try await store.applyPersonalSettings(failing, commandID: failureCommand, expectedOrganization: state.organizationState, expectedEpoch: epoch)
+                checks[check] = false
+            } catch UserCollectionsError.database(let message) {
+                let visible = try await independent.snapshot()
+                checks[check] = visible == priorFailure && message.contains("blocked \(table)")
+            }
+            try sql(url, "DROP TRIGGER profile_fail")
+        }
         try sql(url, "CREATE TRIGGER profile_fail BEFORE INSERT ON favorites BEGIN SELECT RAISE(ABORT,'controlled profile failure'); END")
         do {
             _ = try await store.applyPersonalSettings(failing, commandID: failureCommand, expectedOrganization: state.organizationState, expectedEpoch: epoch)
@@ -84,6 +100,10 @@ import SQLite3
         try sql(url, "DROP TRIGGER profile_fail")
         state = try await store.applyPersonalSettings(failing, commandID: failureCommand, expectedOrganization: state.organizationState, expectedEpoch: epoch)
         checks["failed-profile-command-can-retry-and-commit-once"] = state.playlists.contains { $0.id == rollbackPlaylist.id }
+        let durableProfile = try await independent.snapshot()
+        checks["profile-last-canonical-locator-overrides-and-clears-old-optional-fields"] = state == durableProfile
+            && state.revision == priorFailure.revision + 1 && state.locators.first { $0.reference == b }?.locator == WallpaperLocator()
+            && state.locators.first { $0.reference == c }?.locator == WallpaperLocator(path: "/new/景", titleHint: "third")
         checks["profile-member-positions-roll-back-and-restart-on-the-same-command-retry"] = state.members.filter { $0.playlistID == rollbackPlaylist.id }.map(\.reference) == [a,c]
             && state.members.filter { $0.playlistID == rollbackPlaylist.id }.map(\.position) == [0,1]
         let aliasSafetyBefore = state
