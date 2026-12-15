@@ -600,6 +600,7 @@ func checkWebPlaybackSwitchEndpoints() throws {
     optional.active = nil
     try checkExitedWebCandidateRecovery()
     try checkWebOffSpaceActivation()
+    try checkInvalidatedWebCandidateExitBarrier()
 }
 
 @MainActor
@@ -904,5 +905,57 @@ private func checkWebOffSpaceActivation() throws {
         precondition(trace.tx.committed == nil && trace.adapter.active == nil && trace.adapter.candidate == nil
             && trace.adapter.pendingRecovery == nil && trace.adapter.recoveryWorkItem == nil,
             "Stop or an old terminal receipt must not resurrect playback")
+    }
+}
+
+@MainActor
+private func checkInvalidatedWebCandidateExitBarrier() throws {
+    func stage() throws -> (WebExitRecoveryTrace, WebDaemonHostAdapter.Session, WebDaemonHostAdapter.Session) {
+        let trace=WebExitRecoveryTrace()
+        let a=trace.start("old"); trace.present(a)
+        let b=trace.start("reload-during-candidate")
+        let surface=WebDaemonSurfaceIdentity(displayID:1,surfaceID:UUID(),navigationGeneration:5,windowID:104)
+        trace.adapter.receive(.preparationCohort(.init(generation:9,surfaces:[surface])),from:b)
+        let removal = a.outputActivityCompletions.first(where:{!$0.value.desired})!.key
+        trace.adapter.receive(.outputActivityChanged(removal,false),from:a)
+        precondition(b.activationSent && !b.visibilityConfirmed && !trace.tx.committedOutputActive)
+        let id=b.activationIdentity!
+        for e: WebDaemonEvent in [.activationFailed(id,"web-presentation-invalidated"), .error("web-presentation-invalidated")] {
+            b.transport.onOutput?(try DaemonNewlineJSON.encode(WebDaemonEnvelope(requestID:b.request.id,payload:e)))
+        }
+        precondition(trace.tx.pending==nil && trace.failed==[b.ticket] && trace.tx.cancellations.count==1)
+        precondition(trace.adapter.active === a && trace.tx.committed?.ticket==a.ticket
+            && a.outputActivityCompletions.isEmpty && b.isCancelling && !b.transport.stopRequested)
+        let cancel=try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self,from:b.transport.sent.last!)
+        guard case let .cancelActivation(requestID) = cancel.payload, requestID==id else {
+            preconditionFailure("parent must cancel exact activation")
+        }
+        return (trace,a,b)
+    }
+    do {
+        let (trace,a,b) = try stage()
+        precondition(!b.didObserveExit && trace.tx.cancellations.count==1 && a.outputActivityCompletions.isEmpty)
+        b.transport.end()
+        precondition(b.didObserveExit && trace.tx.cancellations.isEmpty && !b.transport.stopRequested)
+        let resume=a.outputActivityCompletions.first(where:{$0.value.desired})!.key
+        trace.adapter.receive(.outputActivityChanged(resume,true),from:a)
+        precondition(trace.tx.committed?.ticket==a.ticket && trace.tx.committedOutputActive)
+        b.transport.end()
+        precondition(trace.failed==[b.ticket] && trace.commits.count==1)
+    }
+    do {
+        let (trace,a,b) = try stage()
+        let c=trace.start("new-C")
+        let surface=WebDaemonSurfaceIdentity(displayID:1,surfaceID:UUID(),navigationGeneration:1,windowID:110)
+        trace.adapter.receive(.preparationCohort(.init(generation:1,surfaces:[surface])),from:c)
+        precondition(!c.activationSent && !b.didObserveExit && a.outputActivityCompletions.isEmpty)
+        b.transport.end(); b.transport.end()
+        precondition(trace.tx.committed?.ticket==a.ticket && trace.tx.pending?.selection.ticket==c.ticket
+                     && c.activationSent && a.outputActivityCompletions.isEmpty && trace.failed==[b.ticket])
+        trace.apply(trace.tx.stop())
+        trace.adapter.handle(.stop)
+        c.transport.end(); a.transport.end()
+        precondition(trace.tx.committed==nil && trace.adapter.active==nil && trace.adapter.candidate==nil)
+        print("new C and Stop keep physical boundaries and cannot resurrect A")
     }
 }

@@ -3,6 +3,7 @@ from pathlib import Path
 import fcntl
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -510,6 +511,45 @@ protocol PlaybackResourceLifetime: AnyObject {}
                         result = subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=10)
                         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                         self.assertIn("playback-switch-endpoints-pass", result.stdout)
+
+    def test_web_invalidated_activation_retires_only_on_the_exact_cancel(self):
+        process = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Process"
+        runtime = (process / "WebDaemonRuntime.swift").read_text()
+        protocol = (process / "WebDaemonProtocol.swift").read_text()
+        fixtures = ROOT / "script/tests/fixtures/playback-lifecycle"
+        template = (fixtures / "WebInvalidatedActivationHarness.swift").read_text()
+        # Only the window, IPC and process boundaries use deterministic leaves.
+        # Read the actual runtime functions for each source under test.
+        from script.tests.ui.test_ui_library_algorithms import declaration
+        declarations = "\n".join(declaration(protocol, f"nonisolated struct {name}") for name in (
+            "WebDaemonSurfaceIdentity", "WebDaemonPreparedCohort",
+            "WebDaemonActivationIdentity", "WebDaemonActivationRequest",
+        ))
+        def methods(names):
+            return "\n".join(declaration(runtime, f"    private func {name}(") for name in names)
+
+        harness = template.replace("// PRODUCTION_PROTOCOL", declarations).replace(
+            "        // PRODUCTION_INVALIDATION",
+            declaration(runtime, "        host.presentationInvalidationHandler ="),
+        ).replace("    // PRODUCTION_PREPARATION", methods(("preparePresentation", "confirmPreparationMedia"))).replace(
+            "    // PRODUCTION_CONTROL", methods((
+                "activate", "confirmActivationMedia", "checkActivationVisibility", "stopActivationWork",
+                "failActivation", "cancelActivation", "confirmCancellation", "shutdown",
+            )),
+        )
+        swift = ["xcrun", "swiftc"] if shutil.which("xcrun") else ["swiftc"]
+        with tempfile.TemporaryDirectory(prefix="mwx-invalidated-web-activation-") as temporary:
+            directory = Path(temporary)
+            source = directory / "Harness.swift"
+            source.write_text(harness)
+            for optimization in ("-Onone", "-O"):
+                with self.subTest(optimization=optimization):
+                    binary = directory / f"harness{optimization}"
+                    built = subprocess.run([*swift, "-parse-as-library", "-default-isolation", "MainActor",
+                        optimization, str(source), "-o", str(binary)], capture_output=True, text=True, timeout=60)
+                    self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+                    run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_actual_engine_assembly_typechecks_against_endpoint_contract(self):
         with tempfile.TemporaryDirectory(prefix="mwx-engine-assembly-") as raw:

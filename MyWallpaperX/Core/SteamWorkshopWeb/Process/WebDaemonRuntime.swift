@@ -33,6 +33,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
     private var preparedSurfaces: [WebDaemonSurfaceIdentity] = []
     private var preparationSnapshotReady = false
     private var activation: WebDaemonActivationRequest?
+    private var invalidatedActivationAwaitingRetirement: WebDaemonActivationIdentity?
     private var activationMediaReady = false
     private var mediaConfirmationRevision: UInt64 = 0
     private var activityID: UUID?
@@ -76,8 +77,10 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         host.outputActivityAllowed = false
         host.presentationInvalidationHandler = { [weak self] in
             guard let self, !self.finalized, !self.stopping else { return }
-            if let activation = self.activation {
-                self.failActivation(activation.identity, reason: "web-presentation-invalidated")
+            let invalidated = self.activation?.identity
+            self.invalidatedActivationAwaitingRetirement = invalidated
+            if let invalidated {
+                self.failActivation(invalidated, reason: "web-presentation-invalidated")
             }
             self.preparationGeneration &+= 1
             let generation = self.preparationGeneration
@@ -228,6 +231,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
 
     private func preparePresentation() {
         guard host.phase == .ready, !host.surfaces.isEmpty, activation == nil, !committed else { return }
+        invalidatedActivationAwaitingRetirement = nil
         preparationGeneration &+= 1
         let generation = preparationGeneration
         didPrepare = false
@@ -315,6 +319,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
 #endif
         pendingCancellation = nil
         activityID = nil
+        invalidatedActivationAwaitingRetirement = nil
         activation = request
         activationMediaReady = false
         finalized = false
@@ -429,7 +434,15 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
     }
 
     private func cancelActivation(_ identity: WebDaemonActivationIdentity) {
-        guard preparationGeneration == identity.generation, !finalized,
+        guard !stopping, !finalized else { return }
+        if activation == nil, invalidatedActivationAwaitingRetirement == identity,
+           preparationGeneration == identity.generation &+ 1 {
+            // This process invalidated the exact candidate before its cancel
+            // arrived. There is no valid cohort to acknowledge; exit is proof.
+            shutdown()
+            return
+        }
+        guard preparationGeneration == identity.generation,
               activation == nil || activation?.identity == identity else { return }
         stopActivationWork()
         activation = nil; committed = false
@@ -529,6 +542,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         DaemonParentLifetime.shared.requestShutdown()
         guard !stopping else { return }
         stopping = true
+        invalidatedActivationAwaitingRetirement = nil
         stopActivationWork()
         inbox.close()
         host.handle(.stop)
