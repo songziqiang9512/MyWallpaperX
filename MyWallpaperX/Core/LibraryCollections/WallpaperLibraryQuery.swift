@@ -465,9 +465,23 @@ nonisolated enum WallpaperLibraryQuery {
         guard !state.hasFacets else {
             throw WallpaperLibraryQueryError.unsupportedDirectoryFilter
         }
+        let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        func matchesName(_ name: String) -> Bool {
+            name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        // With aliases, even an unmatched list may be the first validation failure.
+        let filtersBeforePreparation = !search.isEmpty && relationships.aliases.isEmpty
+        let playlists = filtersBeforePreparation ? relationships.playlists.filter { matchesName($0.name) } : relationships.playlists
+        if filtersBeforePreparation, playlists.isEmpty { return [] }
         let members = relationships.members
-        let groups = Dictionary(grouping: members.indices) { members[$0].playlistID }
-        let firstIndices = relationships.playlists.map { playlist in
+        let groups: [UUID: [Int]]
+        if filtersBeforePreparation, playlists.count < relationships.playlists.count / 2 {
+            let matchedIDs = Set(playlists.map(\.id))
+            groups = Dictionary(grouping: members.indices.lazy.filter { matchedIDs.contains(members[$0].playlistID) }) {
+                members[$0].playlistID
+            }
+        } else { groups = Dictionary(grouping: members.indices) { members[$0].playlistID } }
+        let firstIndices = playlists.map { playlist in
             groups[playlist.id]?.min {
                 let lhs = members[$0].position, rhs = members[$1].position
                 return lhs == rhs ? $0 < $1 : lhs < rhs
@@ -482,8 +496,14 @@ nonisolated enum WallpaperLibraryQuery {
         } else { scope = .all }
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
         var entries: [WallpaperPlaylistDirectoryEntry] = []
-        for (playlist, first) in zip(relationships.playlists, firstIndices) {
+        for (playlist, first) in zip(playlists, firstIndices) {
             let indices = groups[playlist.id] ?? []
+            if !search.isEmpty, !filtersBeforePreparation, !matchesName(playlist.name) {
+                // A hidden list can still fail canonical validation. Validate in
+                // the original member order without constructing its result.
+                for index in indices { _ = try resolver.canonical(members[index].reference) }
+                continue
+            }
             var seen = Set<WallpaperReference>(minimumCapacity: indices.count)
             var cover: WallpaperReference?
             for index in indices {
@@ -496,10 +516,6 @@ nonisolated enum WallpaperLibraryQuery {
                                  createdAt: playlist.createdAt, modifiedAt: playlist.modifiedAt))
         }
         let ranks = Dictionary(relationships.playlists.map { ($0.id, $0.sidebarRank) }, uniquingKeysWith: { first, _ in first })
-        let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !search.isEmpty {
-            entries.removeAll { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) == nil }
-        }
         entries.sort { left, right in
             let a = ranks[left.id] ?? 0, b = ranks[right.id] ?? 0
             return a == b ? left.id.uuidString < right.id.uuidString : a < b

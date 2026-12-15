@@ -245,6 +245,43 @@ import Foundation
         checks["directoryDoesNotSilentlyIgnoreUnsupportedMediaFilter"] = !model.setQueryState(.init(kinds: [.scene])) && model.directoryEntries == entries && model.queryState == validDirectoryQuery
         model.setQueryState(.init(search: "alpha"))
         checks["directorySearchFiltersOnlyDirectoryNotMembers"] = model.directoryEntries.map(\.id) == [second] && controller.snapshot == relations
+        do {
+            let directoryDefaults = UserDefaults(suiteName: suite + ".directory-search")!
+            defer { directoryDefaults.removePersistentDomain(forName: suite + ".directory-search") }
+            let view = WallpaperLibraryPresentation(collections: controller, defaults: directoryDefaults)
+            let date = Date(timeIntervalSince1970: 130)
+            let extras = (0..<4).map { WallpaperPlaylist(name: "Gallery \($0)", createdAt: date, sidebarRank: $0) }
+            let lists = [
+                WallpaperPlaylist(id: first, name: "Library duplicate", createdAt: date, sidebarRank: 9),
+                WallpaperPlaylist(id: first, name: "Café Horizon", createdAt: date, sidebarRank: 0),
+                WallpaperPlaylist(id: second, name: "Café Moon", createdAt: date, sidebarRank: 5)
+            ] + extras
+            var rows = [WallpaperPlaylistMember(playlistID: first, reference: steam, position: Int.max, addedAt: date),
+                        .init(playlistID: first, reference: steam, position: Int.max, addedAt: date),
+                        .init(playlistID: second, reference: missing, position: 1, addedAt: date)]
+            rows += extras.flatMap { playlist in
+                    refs.map { WallpaperPlaylistMember(playlistID: playlist.id, reference: $0, position: 0, addedAt: date) }
+                }
+            let sparse = UserCollectionsSnapshot(revision: 2, resetEpoch: relations.resetEpoch, playlists: lists,
+                members: rows, favorites: [], recent: [], aliases: [], locators: [])
+            var backingCatalog = catalog
+            backingCatalog.videos.insert(item(steam, owner: backing), at: 0)
+            backingCatalog.downloads.removeAll { $0.reference == steam }
+            checks["directory-search-preserves-first-rank-of-a-hidden-duplicate-id"] =
+                view.update(catalog: backingCatalog, relationships: sparse) && view.switchPage(.playlists)
+                && view.setQueryState(.init(search: "  cafe  "))
+                && view.directoryEntries.map(\.id) == [second, first] && view.directoryEntries.map(\.count) == [1, 1]
+            checks["no-match-directory-search-does-not-become-a-load-error"] =
+                view.setQueryState(.init(search: "No playlist")) && view.directoryEntries.isEmpty && view.lastError == nil
+            checks["single-hit-directory-search-resolves-the-current-backing-cover"] =
+                view.setQueryState(.init(search: "HORIZON")) && view.directoryEntries.count == 1
+                && view.directoryEntries.first?.coverReference == backing
+            backingCatalog.revision += 1
+            backingCatalog.downloads.append(item(steam, kind: .scene))
+            checks["single-hit-directory-search-uses-published-native-cover-on-next-receipt"] =
+                view.update(catalog: backingCatalog, relationships: sparse) && view.directoryEntries.count == 1
+                && view.directoryEntries.first?.coverReference == steam && view.directoryEntries.first?.count == 1
+        }
         model.switchPage(.playlist(first))
         checks["directoryQueryDoesNotLeakIntoMemberPage"] = model.queryState == memberQuery && model.queryResult.items.count == 8
         model.setSelection([image], focused: image)
