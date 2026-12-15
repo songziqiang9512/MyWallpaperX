@@ -40,6 +40,13 @@ import SQLite3
             && WallpaperReference(storageKey: bomKey) == bomReference.flatMap { $0.storageKey == bomKey ? $0 : nil }
             && ["videoLibrary:/w==", "videoLibrary:YQ=", "videoLibrary:YQ==\n", "videoLibrary:YR=="]
                 .allSatisfy { WallpaperReference(storageKey: $0) == nil }
+        checks["persistent-reference-separator-does-not-consume-neighboring-text"] =
+            ["videoLibrary:\u{301}YQ==", "videoLibrary\u{600}:YQ==", "videoLibrary::YQ=="]
+                .allSatisfy { WallpaperReference(storageKey: $0) == nil }
+            && WallpaperProvider.allCases.allSatisfy { provider in
+                let reference = WallpaperReference(provider: provider, sourceID: "景:é:e\u{301}:🎧")
+                return WallpaperReference(storageKey: reference.storageKey) == reference
+            }
         let date = Date(timeIntervalSince1970: 100)
         let playlist = WallpaperPlaylist(name: "混合列表", createdAt: date, sidebarRank: 0)
         let duplicateName = WallpaperPlaylist(name: "混合列表", createdAt: date, sidebarRank: 1)
@@ -336,6 +343,47 @@ import SQLite3
             _ = try await UserCollectionsStore(url: future).snapshot()
             checks["unknownSchemaDoesNotOverwriteOriginalDatabase"] = false
         } catch UserCollectionsError.unsupportedSchema(999) { checks["unknownSchemaDoesNotOverwriteOriginalDatabase"] = try Data(contentsOf: future) == bytes }
+        let repeatedURL = root.appendingPathComponent("repeated-members.sqlite3")
+        let repeatedStore = UserCollectionsStore(url: repeatedURL)
+        let repeatedEpoch = try await repeatedStore.snapshot().resetEpoch
+        let repeatedList = WallpaperPlaylist(id: UUID(uuidString: "0E729DC9-D6BB-4CE2-AD28-30928B10F798")!,
+            name: "Repeated owner", createdAt: date, sidebarRank: 0)
+        let otherList = WallpaperPlaylist(id: UUID(uuidString: "AAA9989D-D6BB-4CE2-AD28-30928B10F799")!,
+            name: "Next owner", createdAt: date, sidebarRank: 1)
+        let saved = try await repeatedStore.apply([.createPlaylist(repeatedList), .createPlaylist(otherList),
+            .addMembers(repeatedList.id, [firstLocator, lastLocator], date),
+            .addMembers(otherList.id, [firstLocator], date)], expectedEpoch: repeatedEpoch)
+        var repeatedDB: OpaquePointer?
+        precondition(sqlite3_open(repeatedURL.path, &repeatedDB) == SQLITE_OK)
+        defer { sqlite3_close(repeatedDB) }
+        let updateMember = "UPDATE members SET playlist_id="
+        let lastMember = " WHERE ref_key='\(b.storageKey)' AND position=1"
+        let idBytes = Data(repeatedList.id.uuidString.utf8)
+        func hexText(_ data: Data) -> String {
+            "CAST(x'" + data.map { String(format: "%02x", $0) }.joined() + "' AS TEXT)"
+        }
+        var invalidBytes = idBytes; invalidBytes.append(0xFF)
+        precondition(sqlite3_exec(repeatedDB, updateMember + hexText(invalidBytes) + lastMember, nil, nil, nil) == SQLITE_OK)
+        do {
+            _ = try await repeatedStore.snapshot()
+            checks["member-after-byte-identical-group-still-rejects-invalid-utf8"] = false
+        } catch UserCollectionsError.corruptData("invalid UTF-8 text") {
+            checks["member-after-byte-identical-group-still-rejects-invalid-utf8"] = true
+        }
+        let trailingNull = idBytes + Data([0])
+        precondition(sqlite3_exec(repeatedDB, updateMember + hexText(trailingNull) + lastMember, nil, nil, nil) == SQLITE_OK)
+        let expectedTrailing = UUID(uuidString: String(decoding: trailingNull, as: UTF8.self))
+        do {
+            let reread = try await repeatedStore.snapshot()
+            checks["nonidentical-length-member-owner-reaches-the-original-uuid-parser"] =
+                expectedTrailing == repeatedList.id && reread == saved
+        } catch UserCollectionsError.corruptData("member playlist") {
+            checks["nonidentical-length-member-owner-reaches-the-original-uuid-parser"] = expectedTrailing == nil
+        }
+        precondition(sqlite3_exec(repeatedDB, updateMember + hexText(idBytes) + lastMember, nil, nil, nil) == SQLITE_OK)
+        checks["unchanged-member-owners-restore-ordered-snapshot-after-a-rejected-read"] =
+            try await repeatedStore.snapshot() == saved
+            && saved.members.map(\.playlistID) == [repeatedList.id, repeatedList.id, otherList.id]
         let corrupt = root.appendingPathComponent("corrupt.sqlite3")
         try Data("invalid database".utf8).write(to: corrupt)
         do {

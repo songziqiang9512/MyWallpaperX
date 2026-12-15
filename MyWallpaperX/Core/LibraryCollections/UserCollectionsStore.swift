@@ -641,11 +641,12 @@ actor UserCollectionsStore {
         // Members arrive grouped by playlist. Only reuse an ID for an exact repeat of validated text.
         var lastPlaylist: (key: String, id: UUID)?
         try rows("SELECT playlist_id,ref_key,position,added_at FROM members ORDER BY playlist_id,position") { statement in
-            let key = try text(statement, 0)
+            let bytes = try textBytes(statement, 0)
             let id: UUID
-            if let previous = lastPlaylist, previous.key.utf8.elementsEqual(key.utf8) {
+            if let previous = lastPlaylist, Self.matchesText(bytes, previous.key) {
                 id = previous.id
             } else {
+                let key = try Self.decodedText(bytes)
                 guard let parsed = UUID(uuidString: key) else { throw UserCollectionsError.corruptData("member playlist") }
                 lastPlaylist = (key, parsed)
                 id = parsed
@@ -843,11 +844,29 @@ actor UserCollectionsStore {
     private func setMeta(_ key: String, _ value: String) throws {
         try execute("INSERT OR REPLACE INTO collections_meta VALUES(?,?)", [.text(key), .text(value)])
     }
-    private func text(_ statement: OpaquePointer, _ index: Int32) throws -> String {
+    // This column view is only used synchronously, before any step/reset or
+    // encoding conversion. Read the byte count after requesting UTF-8.
+    private func textBytes(_ statement: OpaquePointer, _ index: Int32) throws -> UnsafeBufferPointer<UInt8> {
         guard let raw = sqlite3_column_text(statement, index) else { throw UserCollectionsError.corruptData("null text") }
-        let count = Int(sqlite3_column_bytes(statement, index))
-        guard let text = String(bytes: UnsafeBufferPointer(start: raw, count: count), encoding: .utf8) else { throw UserCollectionsError.corruptData("invalid UTF-8 text") }
+        return UnsafeBufferPointer(start: raw, count: Int(sqlite3_column_bytes(statement, index)))
+    }
+
+    private static func matchesText(_ bytes: UnsafeBufferPointer<UInt8>, _ value: String) -> Bool {
+        let expected = value.utf8
+        guard expected.count == bytes.count else { return false }
+        return expected.withContiguousStorageIfAvailable { key in
+            guard let lhs = bytes.baseAddress, let rhs = key.baseAddress else { return bytes.isEmpty }
+            return memcmp(lhs, rhs, bytes.count) == 0
+        } ?? expected.elementsEqual(bytes)
+    }
+
+    private static func decodedText(_ bytes: UnsafeBufferPointer<UInt8>) throws -> String {
+        guard let text = String(bytes: bytes, encoding: .utf8) else { throw UserCollectionsError.corruptData("invalid UTF-8 text") }
         return text
+    }
+
+    private func text(_ statement: OpaquePointer, _ index: Int32) throws -> String {
+        try Self.decodedText(textBytes(statement, index))
     }
     private func reference(_ statement: OpaquePointer, _ index: Int32) throws -> WallpaperReference {
         guard let value = WallpaperReference(storageKey: try text(statement, index)) else { throw UserCollectionsError.corruptData("reference") }
