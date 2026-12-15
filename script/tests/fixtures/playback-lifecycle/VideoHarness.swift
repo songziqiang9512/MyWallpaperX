@@ -55,6 +55,16 @@ import Foundation
             return value
         }
         daemon.paused = true
+        if !checksAudio && selectedDownload == nil {
+            let empty = UUID()
+            daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill",
+                shouldLoopCurrentItem: true, requestID: 100, cohortID: empty)
+            until { daemon.videoPreparation?.isPrepared == true }
+            daemon.handle(command("cancelVideoPreparation", request: 100, cohort: empty, generation: UInt64(daemon.switchToken)))
+            precondition(daemon.currentVideoPath == nil && daemon.videoPreparation == nil
+                && daemon.players.allSatisfy { $0.currentItem == nil && $0.rate == 0 }
+                && daemon.activeLayer.opacity == 0 && daemon.inactiveLayer.opacity == 0)
+        }
         let cohortA = UUID(), activationA = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 1, cohortID: cohortA)
         until { daemon.videoPreparation?.isPrepared == true }
@@ -154,6 +164,32 @@ import Foundation
             precondition(daemon.outputActivityAllowed && daemon.activePlayer.rate > 0)
             print("selected-video-playback loops=\(loops) duration=\(duration) layerReady=\(daemon.activeLayer.isReadyForDisplay)")
             return
+        }
+        // An uncommitted candidate has not acquired sound or a media clock.
+        // Its cancellation must neither withdraw nor restore the retained grant.
+        for revoked in [false, true] {
+            let interrupted = UUID()
+            daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill",
+                shouldLoopCurrentItem: true, requestID: 101, cohortID: interrupted)
+            until { daemon.videoPreparation?.isPrepared == true }
+            precondition(daemon.inactivePlayer.rate == 0 && daemon.inactivePlayer.volume == 0)
+            if revoked {
+                daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: false, activity: UUID()))
+            }
+            daemon.handle(command("resume", request: 1, cohort: cohortA))
+            let retained = daemon.activePlayer.currentItem
+            daemon.handle(command("cancelVideoPreparation", request: 101, cohort: interrupted, generation: UInt64(daemon.switchToken)))
+            precondition(daemon.currentRequestID == 1 && daemon.activePlayer.currentItem === retained
+                && daemon.videoPreparation == nil && daemon.inactivePlayer.currentItem == nil
+                && daemon.outputActivityAllowed == !revoked)
+            if revoked {
+                precondition(daemon.activePlayer.rate == 0 && daemon.activePlayer.volume == 0)
+                daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
+            }
+            let position = daemon.activePlayer.currentTime().seconds
+            until { daemon.activePlayer.rate > 0 && daemon.activePlayer.volume > 0
+                && abs(daemon.activePlayer.currentTime().seconds - position) > 0.05 }
+            daemon.handle(command("pause", request: 1, cohort: cohortA))
         }
         let original = daemon.activePlayer.currentItem
         let originalLayer = daemon.activeLayer

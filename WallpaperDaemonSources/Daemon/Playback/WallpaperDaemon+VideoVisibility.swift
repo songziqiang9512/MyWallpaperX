@@ -93,9 +93,11 @@ extension WallpaperDaemon {
 
     func cancelVideoPreparationCommand(_ command: DaemonCommand) {
         if matchesVideoPreparation(command) {
-            // Typed cancellation withdraws the candidate's audio grant before
-            // restoring the old picture. The parent separately restores old activity.
-            if command.cohortID != nil || command.activationID != nil { outputActivityAllowed = false }
+            // Only a committed candidate acquired output. Before commit,
+            // preserve the old slot's grant (including an explicit revocation).
+            if videoPreparation?.isCommitted == true, command.cohortID != nil || command.activationID != nil {
+                outputActivityAllowed = false
+            }
             cancelVideoPreparation(requestID: command.requestID)
             lastVideoCancellation = command
         } else if lastVideoCancellation?.requestID != command.requestID
