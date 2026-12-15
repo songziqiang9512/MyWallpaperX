@@ -8,15 +8,12 @@ import Combine
 
 @main
 enum MyWallpaperXApplication {
-    /// App owns this one launch result. Shell receives it explicitly after
-    /// startup; it is never inferred from an empty relationship snapshot.
     @MainActor private(set) static var libraryWorkspace: WallpaperLibraryWorkspace?
     @MainActor private(set) static var downloadTasks: DownloadTasksController?
     @MainActor private(set) static var personalSettings: PersonalSettingsImportCoordinator?
     @MainActor private static var personalSettingsSubscriptions = Set<AnyCancellable>()
     @MainActor private static var personalSettingsRecoveryURL: URL?
     @MainActor private static var isPreparingLibraryTermination = false
-    @MainActor private(set) static var userCollectionsStartup: LibraryCollectionsStartupOutcome?
 #if DEBUG
     private static var runsIsolatedWebWorkshopSample: Bool {
         ProcessInfo.processInfo.arguments.contains("--mwx-debug-run-web-workshop-id")
@@ -102,6 +99,9 @@ enum MyWallpaperXApplication {
 #else
         let usesDirectPlaybackHarness = false
 #endif
+        // Hand the initial snapshot to the workspace once. Keeping it through
+        // app.run() would pin the original library even after a reset.
+        var userCollectionsStartup: LibraryCollectionsStartupOutcome?
         if !usesDirectPlaybackHarness {
             do {
                 let url = try LibraryCollectionsStartupAdmission.databaseURL()
@@ -260,7 +260,7 @@ enum MyWallpaperXApplication {
             NSLog("MWX STARTUP: launch replay suppressed for isolated product-entry measurement")
         }
 #endif
-        if !usesDirectPlaybackHarness, let startup = userCollectionsStartup {
+        if !usesDirectPlaybackHarness, let startup = userCollectionsStartup.take() {
 #if DEBUG
             DebugPlaybackCoexistenceRunner.prepareIfRequested()
 #endif

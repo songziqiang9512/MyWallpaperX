@@ -45,7 +45,7 @@ import Foundation
 
     private func enqueueOperation(expectedEpoch: UUID? = nil, undoName: String? = nil,
         afterCommit: (@MainActor (UserCollectionsSnapshot, UserCollectionsSnapshot) -> Void)? = nil,
-        _ operation: @escaping @MainActor (UserCollectionsSnapshot, UUID) async throws -> UserCollectionsSnapshot) async throws -> UserCollectionsSnapshot {
+        _ operation: @escaping @MainActor (UserCollectionsSnapshot, UUID) async throws -> UserCollectionsSnapshot?) async throws -> UserCollectionsSnapshot {
         guard !isResetting, expectedEpoch == nil || expectedEpoch == snapshot.resetEpoch else { throw UserCollectionsError.staleResetEpoch }
         let generation = admission, epoch = expectedEpoch ?? snapshot.resetEpoch, preceding = tail
         let task = Task { @MainActor in
@@ -55,6 +55,8 @@ import Foundation
             do {
                 let state = try await operation(before, epoch)
                 guard self.admission == generation else { throw UserCollectionsError.staleResetEpoch }
+                // Cover maintenance has no relationship result to publish.
+                guard let state else { self.lastError = nil; return before }
                 self.snapshot = state
                 self.lastError = nil
                 afterCommit?(before, state)
@@ -161,10 +163,11 @@ import Foundation
     }
 
     func pruneUnreferencedPlaylistCoverAssets(expectedEpoch: UUID) async throws {
-        _ = try await enqueueOperation(expectedEpoch: expectedEpoch) { state, epoch in
-            guard !self.hasIssuedOrganizationUndo else { return state }
-            try await self.store.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: epoch)
-            return state
+        _ = try await enqueueOperation(expectedEpoch: expectedEpoch) { _, epoch in
+            if !self.hasIssuedOrganizationUndo {
+                try await self.store.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: epoch)
+            }
+            return nil
         }
     }
 

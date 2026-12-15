@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SQLite3
 
@@ -230,18 +231,40 @@ import SQLite3
         let reopenedState = try await reopened.snapshot()
         let reopenedCover = try await reopened.playlistCoverAsset(id: firstCover.id, expectedEpoch: epoch)
         checks["reopen-preserves-metadata-assets-and-hidden-record-identities"] = reopenedState == state && reopenedCover == firstCover
+        var skippedPublications = 0
+        let skipped = controller.$snapshot.dropFirst().sink { _ in skippedPublications += 1 }
         try await controller.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: epoch)
+        skipped.cancel()
+        checks["undo-protected-gc-does-not-republish-relationships"] = skippedPublications == 0
         let retainedForRedo = try await controller.playlistCoverAsset(id: secondCover.id, expectedEpoch: epoch)
         checks["gc-fifo-guard-skips-after-a-real-organization-undo-transaction"] = retainedForRedo == secondCover
         // Simulate the documented next-startup/no-Undo safe point. The shared
         // live cover remains; the replaced, now unreferenced copy can leave.
         let nextStartup = UserCollectionsController(store: reopened, snapshot: state)
+        var revisions: [Int64] = []
+        let observed = nextStartup.$snapshot.dropFirst().sink { revisions.append($0.revision) }
+        _ = try sql(url, "CREATE TRIGGER deny_prune BEFORE DELETE ON playlist_cover_assets BEGIN SELECT RAISE(ABORT,'prune failed'); END;")
+        do {
+            try await nextStartup.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: epoch)
+            checks["failed-gc-reports-without-changing-relationships"] = false
+        } catch UserCollectionsError.database {
+            let retained = try await reopened.playlistCoverAsset(id: secondCover.id, expectedEpoch: epoch)
+            checks["failed-gc-reports-without-changing-relationships"] = nextStartup.lastError != nil
+                && retained == secondCover && nextStartup.snapshot == state && revisions.isEmpty
+        }
+        _ = try sql(url, "DROP TRIGGER deny_prune;")
         try await nextStartup.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: epoch)
+        checks["startup-gc-clears-error-without-republishing-relationships"] = nextStartup.lastError == nil && revisions.isEmpty
         let afterGC = try await reopened.snapshot()
         let retainedLiveCover = try await reopened.playlistCoverAsset(id: firstCover.id, expectedEpoch: epoch)
         let removedOldCover = try await reopened.playlistCoverAsset(id: secondCover.id, expectedEpoch: epoch)
         checks["startup-safe-gc-removes-only-unreferenced-copies-without-changing-relationships"] = afterGC == state
             && retainedLiveCover == firstCover && removedOldCover == nil
+        let updated = try await nextStartup.perform([.setLibraryExcluded([b], true), .setLibraryExcluded([a], true)])
+        observed.cancel()
+        checks["next-atomic-edit-publishes-once-after-gc"] = updated.revision == state.revision + 1
+            && revisions == [updated.revision] && updated == nextStartup.snapshot
+            && updated.excludedLibraryReferences.contains { $0.reference == b }
         try await controller.reset()
         let resetState = controller.snapshot
         let resetCover = try await store.playlistCoverAsset(id: firstCover.id, expectedEpoch: resetState.resetEpoch)
