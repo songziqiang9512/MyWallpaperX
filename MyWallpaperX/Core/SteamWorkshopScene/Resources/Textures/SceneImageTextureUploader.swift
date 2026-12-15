@@ -467,74 +467,73 @@ nonisolated enum SceneImageTextureUploader {
         }
         guard sawEnd, finished, Int(stream.total_out) == inflatedCount else { return nil }
         var pixels = Data(count: width * height * 4)
-        var cursor = 0
-        for (startX, startY, stepX, stepY) in passes {
-            let columns = extent(width, startX, stepX), rows = extent(height, startY, stepY)
-            guard columns > 0, rows > 0 else { continue }
-            let rowBytes = columns * 4
-            var previous = [UInt8](repeating: 0, count: rowBytes)
-            for rowIndex in 0..<rows {
-                let filter = inflated[cursor]
-                guard filter <= 4 else { return nil }
-                cursor += 1
-                var row = Array(inflated[cursor..<(cursor + rowBytes)])
-                cursor += rowBytes
-                if filter != 0 {
-                    // Borrow each row once; byte reconstruction must not pay
-                    // Array uniqueness or generic Range iteration per channel.
-                    previous.withUnsafeBufferPointer { prior in
-                        row.withUnsafeMutableBufferPointer { current in
-                            var index = 0
-                            while index < rowBytes {
-                                let left = index < 4 ? 0 : Int(current[index - 4])
-                                let above = Int(prior[index])
-                                let upperLeft = index < 4 ? 0 : Int(prior[index - 4])
-                                let prediction: Int
-                                switch filter {
-                                case 1: prediction = left
-                                case 2: prediction = above
-                                case 3: prediction = (left + above) / 2
-                                case 4:
-                                    let p = left + above - upperLeft
-                                    let a = abs(p - left), b = abs(p - above), c = abs(p - upperLeft)
-                                    prediction = a <= b && a <= c ? left : (b <= c ? above : upperLeft)
-                                default: prediction = 0
+        // Rebuild contiguous rows in the result and sparse rows in their
+        // already-inflated storage. The previous row lives through its pass.
+        let zeroRow = [UInt8](repeating: 0, count: width * 4)
+        let reconstructed = pixels.withUnsafeMutableBytes { output in
+            inflated.withUnsafeMutableBufferPointer { scanlines in
+                zeroRow.withUnsafeBufferPointer { zeros -> Bool in
+                    guard let destination = output.bindMemory(to: UInt8.self).baseAddress,
+                          let payload = scanlines.baseAddress, let initial = zeros.baseAddress else { return false }
+                    var cursor = 0
+                    for (startX, startY, stepX, stepY) in passes {
+                        let columns = extent(width, startX, stepX), rows = extent(height, startY, stepY)
+                        guard columns > 0, rows > 0 else { continue }
+                        let rowBytes = columns * 4
+                        var previous = initial
+                        for rowIndex in 0..<rows {
+                            let filter = payload[cursor]
+                            guard filter <= 4 else { return false }
+                            let row = payload + cursor + 1
+                            cursor += rowBytes + 1
+                            let y = startY + rowIndex * stepY
+                            let target = destination + (y * width + startX) * 4
+                            if stepX == 1 {
+                                // The row and its predecessor are contiguous in the final image.
+                                target.update(from: row, count: rowBytes)
+                                reconstructPNGRGBA8Row(target, prior: previous, count: rowBytes, filter: filter)
+                                previous = UnsafePointer(target)
+                            } else {
+                                // Adam7's sparse passes reuse their still-owned scanline.
+                                reconstructPNGRGBA8Row(row, prior: previous, count: rowBytes, filter: filter)
+                                for x in 0..<columns {
+                                    (target + x * stepX * 4).update(from: row + x * 4, count: 4)
                                 }
-                                current[index] &+= UInt8(prediction)
-                                index += 1
+                                previous = UnsafePointer(row)
                             }
                         }
                     }
+                    return true
                 }
-                let y = startY + rowIndex * stepY
-                if stepX == 1 {
-                    // Ordinary rows and Adam7's final pass are contiguous.
-                    // Copy once per row instead of rebuilding a slice for
-                    // every pixel; preserve transparent RGB unchanged.
-                    let destination = (y * width + startX) * 4
-                    pixels.withUnsafeMutableBytes { output in
-                        row.withUnsafeBytes { source in
-                            (output.baseAddress! + destination).copyMemory(
-                                from: source.baseAddress!, byteCount: rowBytes)
-                        }
-                    }
-                } else {
-                    pixels.withUnsafeMutableBytes { output in
-                        let channels = output.bindMemory(to: UInt8.self)
-                        for x in 0..<columns {
-                            let destination = (y * width + startX + x * stepX) * 4
-                            let source = x * 4
-                            channels[destination] = row[source]
-                            channels[destination + 1] = row[source + 1]
-                            channels[destination + 2] = row[source + 2]
-                            channels[destination + 3] = row[source + 3]
-                        }
-                    }
-                }
-                previous = row
             }
         }
-        return .still(pixels)
+        return reconstructed ? .still(pixels) : nil
+    }
+
+    private static func reconstructPNGRGBA8Row(_ row: UnsafeMutablePointer<UInt8>,
+                                              prior: UnsafePointer<UInt8>, count: Int, filter: UInt8) {
+        // The caller already validated the filter and set the predecessor for
+        // this pass. The first pixel has no left or upper-left neighbor.
+        switch filter {
+        case 1:
+            for i in 4..<count { row[i] &+= row[i - 4] }
+        case 2:
+            for i in 0..<count { row[i] &+= prior[i] }
+        case 3:
+            for i in 0..<4 { row[i] &+= prior[i] >> 1 }
+            for i in 4..<count {
+                row[i] &+= UInt8((UInt16(row[i - 4]) + UInt16(prior[i])) >> 1)
+            }
+        case 4:
+            for i in 0..<4 { row[i] &+= prior[i] }
+            for i in 4..<count {
+                let left = Int(row[i - 4]), above = Int(prior[i]), corner = Int(prior[i - 4])
+                let p = left + above - corner
+                let a = abs(p - left), b = abs(p - above), c = abs(p - corner)
+                row[i] &+= UInt8(a <= b && a <= c ? left : (b <= c ? above : corner))
+            }
+        default: break
+        }
     }
 
     // The supported macOS Metal GPU families allow at most 16384 per 2D axis.

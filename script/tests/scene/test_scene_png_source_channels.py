@@ -31,6 +31,7 @@ def png(width, height, pixels, interlaced=False, row_filter=0, raw=None):
             if not row:
                 continue
             previous = previous or bytes(len(row))
+            selected_filter = row_filter(y, dx, dy) if callable(row_filter) else row_filter
             encoded = bytearray()
             for i, value in enumerate(row):
                 left = row[i - 4] if i >= 4 else 0
@@ -38,9 +39,9 @@ def png(width, height, pixels, interlaced=False, row_filter=0, raw=None):
                 corner = previous[i - 4] if i >= 4 else 0
                 p = left + above - corner
                 paeth = min((left, above, corner), key=lambda v: abs(p - v))
-                prediction = [0, left, above, (left + above) // 2, paeth][row_filter]
+                prediction = [0, left, above, (left + above) // 2, paeth][selected_filter]
                 encoded.append((value - prediction) % 256)
-            scanlines.extend(bytes([row_filter]) + encoded)
+            scanlines.extend(bytes([selected_filter]) + encoded)
             previous = row
     header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, int(interlaced))
     return (SIGNATURE + chunk(b'IHDR', header)
@@ -115,6 +116,24 @@ for path in CommandLine.arguments.dropFirst(edgesOnly ? 2 : 1) {
                 with self.subTest(size=(width, height), interlaced=interlaced):
                     outputs = self.decode(*(png(width, height, pixels, interlaced, f) for f in range(5)))
                     self.assertEqual(outputs, [list(pixels)] * 5)
+
+    def test_mixed_row_filters_restart_at_each_interlace_pass(self):
+        # Different first-row predictors across Adam7 passes, transparent
+        # color bytes, odd widths and filter changes within a complete row stream.
+        for width, height in [(5, 7), (19, 23), (71, 37)]:
+            pixels = bytes(v for i in range(width * height)
+                           for v in [(i * 11) % 256, 255 - ((i * 17) % 256),
+                                     (i * 29 + 37) % 256, (0, 63, 255)[i % 3]])
+            choose_filter = lambda y, dx, dy: (y * 3 + dx + dy) % 5
+            for interlaced in [False, True]:
+                source = png(width, height, pixels, interlaced, choose_filter)
+                offset = len(SIGNATURE) + 25
+                length = struct.unpack_from('>I', source, offset)[0]
+                payload = source[offset + 8:offset + 8 + length]
+                fragmented = source[:offset] + b''.join(chunk(b'IDAT', payload[i:i + 23])
+                                                        for i in range(0, length, 23)) + source[-12:]
+                with self.subTest(size=(width, height), interlaced=interlaced):
+                    self.assertEqual(self.decode(source, fragmented), [list(pixels)] * 2)
 
     def test_corruption_and_bounded_decode_fail_without_image_fallback(self):
         good = png(1, 1, bytes([231, 17, 149, 0]))
