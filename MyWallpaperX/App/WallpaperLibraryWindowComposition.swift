@@ -591,8 +591,12 @@ import Combine
             updateHeaderAndGrid()
         }
         detail.present(grid)
-        let selected = state.selectionState.references.count == 1 ? state.queryResult.items.first { state.selectionState.references.contains($0.reference) } : nil
-        inspector.syncSelection(content: state.selectionState.isSelecting ? nil : selected)
+        let selection = state.selectionState, items = state.queryResult.items
+        let selected: WallpaperContentItem?
+        if !selection.isSelecting, selection.references.count == 1, let target = selection.references.first {
+            selected = items.indices.first { items[$0].reference == target }.map { items[$0] }
+        } else { selected = nil }
+        inspector.syncSelection(content: selected)
         bindLocalTint(state)
     }
     private func bindLocalTint(_ state: WallpaperLibraryPresentationState) {

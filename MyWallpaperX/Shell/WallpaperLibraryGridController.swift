@@ -211,8 +211,8 @@ import AppKit
                 scrollOffset: Double? = nil, scrollAtTop: Bool? = nil, resetScroll: Bool = false,
                 header: Header? = nil, footerText: String? = nil, animatesStructure: Bool = true) {
         loadViewIfNeeded()
-        let orderChanged = self.items.count != items.count
-            || items.indices.contains { self.items[$0].reference != items[$0].reference }
+        let orderChanged = self.items.count != items.count || (!self.items.span.isIdentical(to: items.span)
+            && items.indices.contains { self.items[$0].reference != items[$0].reference })
         let zoomChanged = self.preferredColumns != preferredColumns
         let headerChanged = headerContent?.view !== header?.view
         let footerChanged = footerLabel.stringValue.isEmpty != (footerText?.isEmpty != false)
@@ -284,8 +284,9 @@ import AppKit
         let reloadTopology = orderChanged || entering || headerChanged || footerChanged
         var replacedCells = Set<IndexPath>()
         if !reloadTopology {
-            // Equal references in the same order; only the owning provider or cell class can change.
-            for index in items.indices where self.items[index].providerReference.provider != items[index].providerReference.provider {
+            // Recheck after callbacks. Even identical rows can require another cell class.
+            let ownerChecks = self.items.span.isIdentical(to: items.span) ? 0..<0 : items.indices
+            for index in ownerChecks where self.items[index].providerReference.provider != items[index].providerReference.provider {
                 replacedCells.insert(IndexPath(item: index, section: 0))
             }
             if let needsCellReplacement {

@@ -70,8 +70,15 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
         grid.loadViewIfNeeded()
         grid.collection.register(GridAnimationCell.self, forItemWithIdentifier: reuse)
         grid.collection.register(GridAnimationUnavailableCell.self, forItemWithIdentifier: unavailable)
-        grid.needsCellReplacement = { cell, item in (cell is GridAnimationUnavailableCell) != (item.publishedAvailability == .unavailable) }
-        grid.updateCell = { cell, item, _ in (cell as? GridAnimationCell)?.label.stringValue = item.title }
+        var probed = Set<WallpaperReference>(), focused = Set<WallpaperReference>()
+        grid.needsCellReplacement = { cell, item in
+            probed.insert(item.reference)
+            return (cell is GridAnimationUnavailableCell) != (item.publishedAvailability == .unavailable)
+        }
+        grid.updateCell = { cell, item, state in
+            if state.isFocused { focused.insert(item.reference) }
+            (cell as? GridAnimationCell)?.label.stringValue = item.title
+        }
         grid.setCellVisible = { cell, state in
                 let visible = state != nil
             if visible, let ref = cell.representedObject as? WallpaperReference { leases[ObjectIdentifier(cell)] = ref }
@@ -116,6 +123,15 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
         publish(initial); settle(0.05)
         let mounted = cells(), startFrames = frames(mounted), initialArrivals = WallpaperLibraryGridAnimationProbe.arrivals
         checks["reflow-first-publication-does-not-animate-or-create-another-state-owner"] = mounted.count == initial.count && initialArrivals == 0
+        let originalSelection = selection
+        selection = .init(references: [initial[1].reference], focusedReference: initial[1].reference)
+        probed.removeAll(); focused.removeAll()
+        publish(initial)
+        checks["shared-rows-still-probe-visible-classes-and-refresh-focus"] = probed == Set(mounted.keys)
+            && focused == selection.references && grid.selection == selection
+            && grid.collection.selectionIndexPaths == [IndexPath(item: 1, section: 0)]
+        selection = originalSelection
+        publish(initial)
         let reordered = [initial.last!] + Array(initial.dropLast())
         WallpaperLibraryGridAnimationProbe.holding = true
         publish(reordered)
