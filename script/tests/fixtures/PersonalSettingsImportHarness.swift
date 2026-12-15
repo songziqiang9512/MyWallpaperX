@@ -85,6 +85,42 @@ extension Notification.Name {
                        firstIndexedAt: Date? = nil) -> PersonalSettingsLocalSource {
         .init(reference: ref(id, provider), path: path, title: title, firstIndexedAt: firstIndexedAt)
     }
+    static func checkOrderedImport(_ existing: WallpaperPlaylist, state: UserCollectionsSnapshot,
+                                   preferences: PersonalSettingsPreferences, checks: inout [String: Bool]) throws {
+        let originalDate = existing.createdAt
+        let locator = WallpaperLocator(path: "/explicit/hint", titleHint: "Hint", mediaKind: .video)
+        let declared = source("incoming", "/alias/movie", "First")
+        let retained = source("local", "/original/movie", "Original", firstIndexedAt: originalDate)
+        let unrelated = source("unrelated", "/other", "Other")
+        let intent = declared.reference
+        var selected = preferences
+        selected.screenSaver = .init(reference: intent)
+        let relations = LibraryCollectionsPersonalSettingsImport(playlists: [existing],
+            members: [.init(playlistID: existing.id, reference: intent, position: 2, addedAt: originalDate)],
+            favoriteStates: [.init(reference: intent, isFavorite: true, favoritedAt: originalDate)],
+            locators: [.init(reference: intent, locator: locator)],
+            aliases: [.init(alias: ref("alias"), canonical: intent, proof: .publishedDownload)],
+            libraryExclusionStates: [.init(reference: intent, isExcluded: true)])
+        for remap in [false, true] {
+            let expected = remap ? retained.reference : intent
+            let input = PersonalSettingsPayload(exportedAt: originalDate, preferences: selected,
+                sources: remap ? [declared, unrelated, declared, source("last", retained.path, "Final")]
+                               : [declared, unrelated, declared], collections: relations)
+            let planned = try LibraryPersonalSettings.plan(input, sources: remap ? [retained] : [],
+                beforePreferences: preferences, targetPreferences: preferences,
+                state: state, normalizedPaths: [declared.path: retained.path], missingPathCount: 0)
+            let output = planned.collections
+            checks["OrderedSourcePatchesAndPreImportValue-\(remap)"] = planned.sourcePatches.map { $0.target.reference } == [expected, unrelated.reference]
+                && planned.sourcePatches.first?.before == (remap ? retained : nil)
+                && planned.sourcePatches.first?.target.title == (remap ? "Final" : "First")
+                && planned.sourcePatches.first?.target.firstIndexedAt == (remap ? originalDate : nil)
+            checks["ProfileReferencesAndProofFollowPlannedIdentity-\(remap)"] = output.members.map(\.reference) == [expected]
+                && output.favoriteStates.map(\.reference) == [expected] && output.libraryExclusionStates.map(\.reference) == [expected]
+                && output.locators.first == .init(reference: expected, locator: locator)
+                && output.aliases == [.init(alias: ref("alias"), canonical: expected, proof: .restoredSourceRecord)]
+                && planned.targetPreferences.screenSaver?.reference == expected
+        }
+    }
     @MainActor static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let manager = WallpaperManager()
@@ -309,6 +345,10 @@ extension Notification.Name {
             && patchPlan.sourcePatches.map { $0.target.reference } == patchSources.map(\.reference)
         checks["SourcePatchLocatorMembershipDeduplicatesRemappedPathsWithoutCollapsingOpaqueIDs"] = patchPlan.collections.locators.count == 302
             && patchPlan.collections.locators.suffix(2).map(\.reference) == patchSources.suffix(2).map(\.reference)
+        checks["MergedNewSourceKeepsNilBeforeAndLastTitle"] = patchPlan.sourcePatches.first?.before == nil
+            && patchPlan.sourcePatches.first?.target.title == "Merged source"
+            && patchPlan.summary.createdWallpaperCount == patchSources.count && patchPlan.summary.mergedWallpaperCount == 0
+        try checkOrderedImport(existing, state: initial, preferences: patchPayload.preferences, checks: &checks)
         let onlineRefs = [ref("Ab001", .wallhaven), ref("001234:p0", .pixiv), ref("001234:p2", .pixiv)]
         let onlineList = WallpaperPlaylist(name: "Offline online images", sidebarRank: 0)
         let onlineMembers = onlineRefs.enumerated().map {

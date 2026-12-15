@@ -68,6 +68,7 @@ nonisolated enum LibraryPersonalSettings {
                      state: UserCollectionsSnapshot, normalizedPaths: [String: String], missingPathCount: Int,
                      commandID: UUID = UUID()) throws -> LibraryPersonalSettingsPlan {
         var sourceByRef: [WallpaperReference: PersonalSettingsLocalSource] = [:]
+        sourceByRef.reserveCapacity(sources.count)
         var sourceByPath: [WallpaperProvider: [String: PersonalSettingsLocalSource]] = [:]
         for source in sources {
             try validate(source)
@@ -77,11 +78,16 @@ nonisolated enum LibraryPersonalSettings {
             sourceByPath[source.reference.provider, default: [:]][normalizedPaths[source.path] ?? source.path] = source
         }
         var remapping: [WallpaperReference: WallpaperReference] = [:]
-        var patches: [WallpaperReference: PersonalSettingsSourcePatch] = [:]
-        var patchOrder: [WallpaperReference] = []
+        var patchIndex: [WallpaperReference: Int] = [:]
+        var patches: [PersonalSettingsSourcePatch] = []
         var merged = 0, created = 0
 
-        func merge(_ source: PersonalSettingsLocalSource) throws -> WallpaperReference {
+        let incoming = payload.collections
+        var declarations: [WallpaperReference: PersonalSettingsLocalSource] = [:]
+        for source in payload.sources {
+            if let previous = declarations.updateValue(source, forKey: source.reference), previous != source {
+                throw PersonalSettingsError.invalidPayload(String(localized: "Source ID Declaration Conflict"))
+            }
             try validate(source)
             let normalizedPath = normalizedPaths[source.path] ?? source.path
             let existing = sourceByRef[source.reference]
@@ -91,36 +97,32 @@ nonisolated enum LibraryPersonalSettings {
             let firstIndexedAt = reference.provider == .videoLibrary ? (existing?.firstIndexedAt ?? source.firstIndexedAt) : nil
             let target = PersonalSettingsLocalSource(reference: reference, path: existing?.path ?? normalizedPath,
                                                      title: title, firstIndexedAt: firstIndexedAt)
-            if patches[reference] == nil {
-                patchOrder.append(reference)
+            // Multiple declarations can converge on one local path. Keep its
+            // first position and pre-import value, replacing just the target.
+            if let index = patchIndex[reference] {
+                patches[index] = .init(before: patches[index].before, target: target)
+            } else {
+                patchIndex[reference] = patches.count
+                patches.append(.init(before: existing, target: target))
                 if existing == nil { created += 1 } else { merged += 1 }
             }
-            let before = patches[reference].map(\.before) ?? existing
-            patches[reference] = PersonalSettingsSourcePatch(before: before, target: target)
             sourceByRef[reference] = target
             sourceByPath[reference.provider, default: [:]][normalizedPath] = target
-            remapping[source.reference] = reference
-            return reference
-        }
-
-        let incoming = payload.collections
-        var declarations: [WallpaperReference: PersonalSettingsLocalSource] = [:]
-        for source in payload.sources {
-            if let previous = declarations[source.reference], previous != source {
-                throw PersonalSettingsError.invalidPayload(String(localized: "Source ID Declaration Conflict"))
-            }
-            declarations[source.reference] = source
-            _ = try merge(source)
+            remapping[source.reference] = reference == source.reference ? nil : reference
         }
         func mapped(_ reference: WallpaperReference) -> WallpaperReference { remapping[reference] ?? reference }
         var collections = incoming
-        collections.members = incoming.members.map {
-            .init(playlistID: $0.playlistID, reference: mapped($0.reference), position: $0.position, addedAt: $0.addedAt)
+        // With unchanged IDs, retain these immutable value arrays. Alias proof and
+        // hidden-source validation below are still required even without remapping.
+        if !remapping.isEmpty {
+            collections.members = incoming.members.map {
+                .init(playlistID: $0.playlistID, reference: mapped($0.reference), position: $0.position, addedAt: $0.addedAt)
+            }
+            collections.favoriteStates = incoming.favoriteStates.map {
+                .init(reference: mapped($0.reference), isFavorite: $0.isFavorite, favoritedAt: $0.favoritedAt)
+            }
+            collections.locators = incoming.locators.map { .init(reference: mapped($0.reference), locator: $0.locator) }
         }
-        collections.favoriteStates = incoming.favoriteStates.map {
-            .init(reference: mapped($0.reference), isFavorite: $0.isFavorite, favoritedAt: $0.favoritedAt)
-        }
-        collections.locators = incoming.locators.map { .init(reference: mapped($0.reference), locator: $0.locator) }
         collections.aliases = incoming.aliases.compactMap {
             let alias = mapped($0.alias), canonical = mapped($0.canonical)
             return alias == canonical ? nil : .init(alias: alias, canonical: canonical, proof: .restoredSourceRecord)
@@ -130,9 +132,9 @@ nonisolated enum LibraryPersonalSettings {
                 && (mapped($0.reference).provider == .videoLibrary || mapped($0.reference).provider == .staticImageLibrary)
         }.map { .init(reference: mapped($0.reference), isExcluded: $0.isExcluded) }
         collections.expectedLibraryExclusions = state.excludedLibraryReferences
-        var locatedReferences = Set(collections.locators.map(\.reference))
-        for reference in patchOrder {
-            guard let target = patches[reference]?.target else { continue }
+        var locatedReferences = Set(collections.locators.lazy.map(\.reference))
+        for patch in patches {
+            let target = patch.target, reference = target.reference
             if locatedReferences.insert(reference).inserted {
                 collections.locators.append(.init(reference: reference, locator: .init(path: target.path, titleHint: target.title,
                     mediaKind: reference.provider == .videoLibrary ? .video : .image, provenance: "personal-settings")))
@@ -153,7 +155,7 @@ nonisolated enum LibraryPersonalSettings {
             targetPreferences.screenSaver = screenSaver
         }
         return .init(commandID: commandID, resetEpoch: state.resetEpoch, expectedOrganization: state.organizationState,
-                     sourcePatches: patchOrder.compactMap { patches[$0] }, beforePreferences: beforePreferences,
+                     sourcePatches: patches, beforePreferences: beforePreferences,
                      targetPreferences: targetPreferences, collections: collections,
                      summary: .init(mergedWallpaperCount: merged, createdWallpaperCount: created,
                                     missingPathCount: missingPathCount, tagCount: collections.playlists.count))
