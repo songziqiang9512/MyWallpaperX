@@ -49,18 +49,3 @@ nonisolated struct SceneSourceReceiptReference: Codable, Equatable, Sendable {
     let storageIdentity: String
     let contentDigest: String
 }
-
-/// File facts used only while checking the staged download's copy digest.
-/// Playback reads the current selected resources and never verifies this tree.
-nonisolated enum SceneSourceManifest {
-    static func isSHA256(_ value: String) -> Bool {
-        value.utf8.count == 64
-            && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
-    }
-
-    struct FileFact: Codable, Equatable, Sendable {
-        let path: String
-        let size: Int64
-        let sha256: String
-    }
-}

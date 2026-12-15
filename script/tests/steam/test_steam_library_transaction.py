@@ -570,6 +570,27 @@ class SteamLibraryTransactionTests(unittest.TestCase):
     def test_publish_and_preserve_old_playback(self):
         self.scenario()
 
+    def test_receipt_digest_orders_normalized_paths_and_frames_raw_file_hashes(self):
+        block = bytes(range(256)) * 256
+        files = {
+            '💧/图/e\u0301.txt': block + b'\x00\xfe',
+            'z-last.bin': block[:-1],
+            'd/nested/file': block + block + b'\xff',
+            'd!': block,  # sorts before d/nested despite the parent directory sorting first
+            'empty': b'',
+            'project.json': b'{"type":"web","file":"d!"}',
+            'É-low': b'\x00\x01\xfe\xff',
+            'a/01': b'\x01',
+        }
+        self.assertEqual(digest(files), 'a9af964847dbb0eff7d45ac018d1f316415e486ed21df826c928844e53fee259')
+        self.scenario(files=files, expected_type='web',
+                      mutate=lambda _, stage: (stage / 'empty-directory').mkdir())
+
+    def test_staging_change_with_canonically_equivalent_spelling_is_not_published(self):
+        # Overwrites on normalization-insensitive volumes; adds another entry elsewhere.
+        self.scenario(files={'e\u0301.txt': b'old'}, accepted=False,
+                      mutate=lambda _, stage: (stage / 'é.txt').write_bytes(b'new'))
+
     def test_published_metadata_targeted_fd_reads_and_complete_failures(self):
         with tempfile.TemporaryDirectory(prefix='mwx-steam-metadata-', dir='/private/tmp') as temporary:
             result = subprocess.run([str(self.binary), temporary, 'published-metadata'],

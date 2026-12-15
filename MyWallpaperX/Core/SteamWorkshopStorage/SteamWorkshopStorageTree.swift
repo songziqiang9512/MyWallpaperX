@@ -152,9 +152,9 @@ nonisolated enum SteamWorkshopStorageTree {
         guard sameSnapshot(try info(fd, regular: true), before) else { throw IntegrityError.sourceChanged }
         return data
     }
-    /// Hash and copy the staged file in one bounded stream.
-    static func streamFile(_ input: FD, entry: FileEntry, output: FD? = nil,
-                           checkCancellation: (() throws -> Void)? = nil) throws -> SceneSourceManifest.FileFact {
+    /// Feed each file into the receipt digest in the NFC UTF-8 order supplied by files(_:).
+    static func streamFile(_ input: FD, entry: FileEntry, output: FD, tree: inout SHA256,
+                           checkCancellation: (() throws -> Void)? = nil) throws {
         let before = try info(input, regular: true)
         guard before.st_size == entry.size else { throw IntegrityError.sourceChanged }
         var offset: Int64 = 0
@@ -167,32 +167,17 @@ nonisolated enum SteamWorkshopStorageTree {
             guard n > 0 else { throw IntegrityError.sourceChanged }
             let data = Data(bytes.prefix(n))
             hash.update(data: data)
-            if let output { try write(data, to: output) }
+            try write(data, to: output)
             offset += Int64(n)
         }
         try checkCancellation?()
         guard sameSnapshot(try info(input, regular: true), before) else { throw IntegrityError.sourceChanged }
-        return SceneSourceManifest.FileFact(path: entry.path, size: entry.size,
-            sha256: hash.finalize().map { String(format: "%02x", $0) }.joined())
-    }
-    static func treeDigest(_ facts: [SceneSourceManifest.FileFact]) throws -> String {
-        var tree = SHA256()
-        for fact in facts.sorted(by: { pathPrecedes($0.path, $1.path) }) {
-            _ = try parts(fact.path)
-            try require(fact.size >= 0 && SceneSourceManifest.isSHA256(fact.sha256))
-            let path = Data(fact.path.precomposedStringWithCanonicalMapping.utf8)
-            var length = UInt32(path.count).littleEndian
-            var size = UInt64(fact.size).littleEndian
-            withUnsafeBytes(of: &length) { tree.update(data: Data($0)) }
-            tree.update(data: path)
-            withUnsafeBytes(of: &size) { tree.update(data: Data($0)) }
-            let bytes = Array(fact.sha256.utf8)
-            let digest = stride(from: 0, to: bytes.count, by: 2).map { index -> UInt8 in
-                func nibble(_ x: UInt8) -> UInt8 { x <= 57 ? x - 48 : x - 87 }
-                return nibble(bytes[index]) * 16 + nibble(bytes[index + 1])
-            }
-            tree.update(data: Data(digest))
-        }
-        return tree.finalize().map { String(format: "%02x", $0) }.joined()
+        let path = Data(entry.path.precomposedStringWithCanonicalMapping.utf8)
+        var length = UInt32(path.count).littleEndian
+        var size = UInt64(entry.size).littleEndian
+        withUnsafeBytes(of: &length) { tree.update(bufferPointer: $0) }
+        tree.update(data: path)
+        withUnsafeBytes(of: &size) { tree.update(bufferPointer: $0) }
+        hash.finalize().withUnsafeBytes { tree.update(bufferPointer: $0) }
     }
 }

@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ade329d7a83575165d24add5a18f10b47f587c8c23cca2b2ad010e43e6767aef",
+        "sourceSHA256": "fc8eeff69e23abdc3e86a477e07697b83e014d3600ab68e45b287bc57e3948ae",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊串行入库的复制权交接、取消与账号复核，保留现有下载准入和发布边界。",
-        "limitations": "Linux 以模拟 helper 和临时目录验证执行器；未验 macOS 文件系统与在线 Steam 下载。"
+        "scope": "核对工坊入库复制权交接、取消、账号复核和 v2 收据摘要折叠顺序。",
+        "limitations": "Linux 用临时目录、模拟 helper 和独立摘要向量验证；未验 macOS 原生框架、C# helper 和在线下载。"
       }
     },
     {

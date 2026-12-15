@@ -89,7 +89,7 @@ CDN 候选与 token 只属于当前账号 lease 的单个作业。manifest/chunk
 
 ## 5. receipt、v3 发布与消费生命周期
 
-helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、相等的 verified/total bytes 和独占 lease。App 在复制流中按原 NFC UTF-8 路径顺序核路径及字节摘要，复制前无需再读全文。元数据、依赖、预览或内容能否播放不决定下载是否成功。
+helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、相等的 verified/total bytes 和独占 lease。App 只对盘点结果按 NFC UTF-8 路径排序一次，复制时跳过目录的摘要，按顺序将小端路径字节数（32 位）、规范路径字节、小端文件长度（64 位）和文件 SHA-256 原始 32 字节计入总摘要。仅最终摘要转小写十六进制与收据比对。元数据、依赖、预览或内容能否播放不决定下载是否成功。
 
 v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`，内容放在 `Video|Web|Scene|Other/<WorkshopID>`。已知目录分类取有界读取的作者元数据，缺失、超预算、不可解析或未知类型归 Other。准备阶段只保存安全可定位的已有入口提示。发布后按 commit 与目录标记识别已保存的作品，解析、入口和依赖由消费者处理。已保存而不可播放的版本仍列入下载，可重开、显示文件夹、更新和移除。失败沿原 journal 回滚，旧代在关联或播放持有时沿原租约保护。首次入库时间和后台目录统计沿原链。
 

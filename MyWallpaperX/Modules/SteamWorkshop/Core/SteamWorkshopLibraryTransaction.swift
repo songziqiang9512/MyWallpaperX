@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Darwin
 
 /// The existing metadata index publishes this pointer. Version directories alone are never ready.
@@ -447,7 +448,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
         }
         let destination = try directory(version, "content", create: true, exclusive: true)
         var total: Int64 = 0
-        var fileFacts: [SceneSourceManifest.FileFact] = []
+        var tree = SHA256()
         var project: [String: Any]?
         for entry in inventory {
             try Task.checkCancellation()
@@ -460,10 +461,9 @@ nonisolated enum SteamWorkshopLibraryTransaction {
                         String(localized: "The download changed before it was added to the library."))
             let input = try openFile(source, entry.path)
             let output = try openFile(destination, entry.path, create: true, readableOutput: true)
-            let fact = try SteamWorkshopStorageTree.streamFile(input, entry: entry, output: output,
-                                                              checkCancellation: { try Task.checkCancellation() })
+            try SteamWorkshopStorageTree.streamFile(input, entry: entry, output: output, tree: &tree,
+                                                     checkCancellation: { try Task.checkCancellation() })
             try require(fsync(output.value) == 0, String(localized: "The downloaded file couldn’t be synced to disk."))
-            fileFacts.append(fact)
             total += entry.size
             if entry.path == "project.json",
                let data = try? SteamWorkshopStorageTree.readData(output, maximumBytes: maximumCatalogProjectBytes,
@@ -471,7 +471,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
                 project = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             }
         }
-        let digest = try SteamWorkshopStorageTree.treeDigest(fileFacts)
+        let digest = tree.finalize().map { String(format: "%02x", $0) }.joined()
         try require(total == verifiedBytes, String(localized: "The download changed before it was added to the library."))
         try require(digest == expectedDigest, String(localized: "The download changed before it was added to the library."))
         let declaredType = (project?["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
