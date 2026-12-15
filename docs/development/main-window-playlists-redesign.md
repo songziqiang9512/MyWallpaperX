@@ -317,7 +317,7 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 | PlaylistMember | playlistID、规范 reference、position、addedAt；对 playlistID + reference 唯一，位置事务内整体重排/校验 |
 | Favorite | 规范 reference、favoritedAt?、migrationOrder?；只有已知时间才填时间，无时间的旧标记保稳定顺序。播放条、工具栏与菜单判定收藏时，单项直接核对记录，多项建立本次规范收藏集合；有别名时即使命中或已知有未收藏作品，仍检查全部收藏和目标引用。冲突或可达的环禁用动作 |
 | Recent | 规范 reference、lastSuccessfulUseAt?、commitSequence、migrationOrder?；最多 50；旧快照未知时间不伪造；本地标题/封面提示可有可无，不取得资源 authority |
-| 页面状态 | 按 PageID / PlaylistID 保存搜索、筛选、排序、缩放、scrollAnchor；不按可变名称保存；不把搜索结果当实际成员 |
+| 页面状态 | 按 PageID / PlaylistID 保存搜索、筛选、排序、缩放、scrollAnchor；不按可变名称保存；不把搜索结果当实际成员。切页和滚动结算仍即时保存。仅在已访问页面的数量和标识全部匹配时沿用上次编码的页序，各页设置仍从当前会话读取。当前页、目录锚点及偏移、置顶状态和各页设置均相同才跳过重复编码；搜索按 UTF-8 字节核对，偏移按浮点位型核对。恢复后的首次保存仍编码并比较原字节，重置时清空记录 |
 | 播放来源 | 持久化来源描述与上次规范引用，可重建候选；不持久化 NSView、URLSessionTask、daemon execution 或过期租约 |
 
 `UserCollectionsStore` 用独立的版本化 SQLite 关系库，在事务内处理同名合并、关系增删、删除列表与撤销。相邻成员行的列表 ID 只有在 UTF-8 字节完全相同时才复用已解析的 UUID，成员引用仍逐行读取。每次整理一个列表的成员位置时只准备一次更新语句，逐项重新绑定参数。读取关系快照和校验导入设置时，先拒绝重复的别名键，再逐行标记当前遍历。回到本次走过的行才是环；汇入已验证的链可以复用结论。

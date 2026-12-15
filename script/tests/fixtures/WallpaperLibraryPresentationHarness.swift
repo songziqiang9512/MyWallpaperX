@@ -668,6 +668,26 @@ import Foundation
                 !view.update(catalog: reduced, relationships: cycle) && view.selectionState == prior
                 && view.queryState.scrollAnchor == missing && view.relationshipsRevision == snapshot.revision && view.lastError != nil
         }
+        do {
+            let name = suite + ".settings-bytes", local = UserDefaults(suiteName: name)!
+            defer { local.removePersistentDomain(forName: name) }
+            let view = WallpaperLibraryPresentation(collections: nil, defaults: local)
+            var query = WallpaperLibraryQueryState(search: "caf\u{e9}", scrollAnchor: a, scrollOffset: 0)
+            _ = view.setQueryState(query)
+            query.search = "cafe\u{301}"
+            _ = view.setQueryState(query)
+            let spelling = WallpaperLibraryPresentation(collections: nil, defaults: local)
+            checks["equal-looking-search-preserves-the-latest-utf8-spelling"] =
+                spelling.queryState.search.utf8.elementsEqual(query.search.utf8)
+            query.scrollOffset = -0.0
+            _ = view.setQueryState(query)
+            let bytes = local.data(forKey: WallpaperLibraryPresentation.settingsKey)
+            local.removeObject(forKey: WallpaperLibraryPresentation.settingsKey)
+            let fresh = WallpaperLibraryPresentation(collections: nil, defaults: local)
+            _ = fresh.setQueryState(query)
+            checks["offset-only-edit-writes-the-same-bytes-as-a-fresh-save"] =
+                bytes != nil && bytes == local.data(forKey: WallpaperLibraryPresentation.settingsKey)
+        }
         let priorErrorEvent = model.state.lastErrorEvent
         let repeated = NSError(domain: "notice-test", code: 1, userInfo: [NSLocalizedDescriptionKey: "重复错误"])
         model.report(repeated)

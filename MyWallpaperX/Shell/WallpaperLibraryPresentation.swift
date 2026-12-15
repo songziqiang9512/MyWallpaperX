@@ -159,6 +159,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     private var sessions: [WallpaperLibraryPage: Session] = [:]
     private var mayWriteSettings = true
     private var lastSavedData: Data?
+    private var encodedSettings: SavedState?
     private var settingsError: String?
     private var catalog: WallpaperLibraryCatalog?
     var relationshipsRevision: Int64? { relationships?.revision }
@@ -673,16 +674,43 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
 
     private func persistSettings() {
         guard mayWriteSettings else { return }
-        let values = sessions.sorted { $0.key.persistenceKey < $1.key.persistenceKey }.map { SavedQuery(page: $0.key, query: $0.value.query) }
+        var values: [SavedQuery] = []
+        if let previous = encodedSettings, previous.queries.count == sessions.count {
+            // Carry forward only the page order. Every query comes from the
+            // live session, and an equally sized replacement must sort again.
+            values.reserveCapacity(sessions.count)
+            for prior in previous.queries {
+                guard let query = sessions[prior.page]?.query else { break }
+                values.append(SavedQuery(page: prior.page, query: query))
+            }
+        }
+        if values.count != sessions.count {
+            values = sessions.map { (key: $0.key.persistenceKey, value: SavedQuery(page: $0.key, query: $0.value.query)) }
+                .sorted { $0.key < $1.key }.map(\.value)
+        }
         let saved = SavedState(page: page, queries: values, directoryScrollAnchor: directoryScrollAnchor,
             directoryScrollOffset: directoryScrollOffset, directoryScrollAtTop: directoryScrollAtTop)
+        // Only compare with a successfully encoded state, never the raw
+        // settings just restored. Unicode spellings and signed zero matter.
+        if let prior = encodedSettings, prior.page == saved.page,
+           prior.directoryScrollAnchor == saved.directoryScrollAnchor,
+           prior.directoryScrollOffset?.bitPattern == saved.directoryScrollOffset?.bitPattern,
+           prior.directoryScrollAtTop == saved.directoryScrollAtTop, prior.queries.count == values.count,
+           values.indices.allSatisfy({ index in
+               let lhs = values[index], rhs = prior.queries[index]
+               return lhs.page == rhs.page && lhs.query == rhs.query
+                   && lhs.query.search.utf8.elementsEqual(rhs.query.search.utf8)
+                   && lhs.query.scrollOffset?.bitPattern == rhs.query.scrollOffset?.bitPattern
+           }) { return }
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let data = try encoder.encode(saved)
-            guard data != lastSavedData else { return }
-            defaults.set(data, forKey: Self.settingsKey)
-            lastSavedData = data
+            if data != lastSavedData {
+                defaults.set(data, forKey: Self.settingsKey)
+                lastSavedData = data
+            }
+            encodedSettings = saved
         }
         catch { report(error) }
     }
@@ -704,6 +732,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         mayWriteSettings = true
         settingsError = nil
         lastSavedData = nil
+        encodedSettings = nil
         state = WallpaperLibraryPresentationState()
         if let catalog, let relationships {
             _ = update(catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
