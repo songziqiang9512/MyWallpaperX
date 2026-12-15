@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "651d2b22adcd28de9d90c278fc68aa5bd4ab21190cc45696edca40b773892b9e",
+        "sourceSHA256": "cf88a84cc1880aba3956554a37f3f53d3121a6447519bc4364281a092201b816",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工具栏和菜单的选中行顺序、在线已发布项匹配，以及播放条与命令共用的收藏判定和别名拒绝条件。",
-        "limitations": "仅审阅命令、快照与受控刷新路径；不替代 macOS 控件、真实封面加载、SQLite 撤销和原生菜单交互验收。"
+        "scope": "核对本地多选与独立焦点的可见性、滚动锚点的别名解析、页面代次与迟到操作的拒绝边界。",
+        "limitations": "仅覆盖会话、命令和受控网格入口；不能替代 macOS 原生键盘与框选、焦点和控件绘制体验验收。"
       }
     },
     {

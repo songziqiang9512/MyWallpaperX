@@ -273,8 +273,10 @@ import Foundation
             && model.relationshipsRevision == relations.revision && model.queryResult.items == beforeItems && model.selectionState == beforeSelection && model.page == .videos
         checks["failedInputDoesNotReplaceLastValidQueryAuthority"] = model.setQueryState(videoQuery) && model.queryResult.items == beforeItems && model.lastError == nil
         catalog.videos.removeAll { $0.reference == a || $0.reference == b }
-        model.update(catalog: catalog, relationships: relations)
-        checks["samePageRemovalPrunesSelectionButRetainsOtherPageSession"] = model.selectionState.references.isEmpty
+        catalog.revision += 1 // A published row removal advances the catalog projection key.
+        checks["samePageRemovalPrunesSelectionButRetainsOtherPageSession"] = model.update(catalog: catalog, relationships: relations)
+            && model.queryResult.items.map(\.reference) == [nfc, nfd] && model.selectionState.references.isEmpty
+            && model.selectionState.focusedReference == nil && model.selectionState.sessionID != beforeSelection.sessionID
         model.switchPage(.images)
         checks["otherPageDensityAndScrollGeometryRestoreWithoutRetiredSelection"] = model.selectionState.references.isEmpty
             && !model.selectionState.isSelecting
@@ -639,6 +641,32 @@ import Foundation
             view.setSelection([missing], focused: missing)
             checks["changedSelectionStillPrunesUnknownReferencesAndPublishes"] = publications == 1
                 && view.selectionState.references.isEmpty && view.selectionState.focusedReference == nil
+            var gesture = view.selectionState
+            let pair: Set<WallpaperReference> = [rows[0].reference, rows[1].reference]
+            gesture.isSelecting = true
+            gesture.references = pair
+            gesture.focusedReference = target
+            let acceptedID = view.acceptSelection(gesture)
+            checks["early-multi-hit-does-not-drop-late-unselected-focus"] = acceptedID == view.selectionState.sessionID
+                && view.selectionState.references == pair && view.selectionState.focusedReference == target && publications == 2
+            gesture.references.insert(missing)
+            checks["old-selection-cannot-replace-the-new-gesture"] = view.acceptSelection(gesture) == nil && publications == 2
+            gesture.sessionID = view.selectionState.sessionID
+            checks["invisible-multi-extras-do-not-revoke-the-same-gesture"] = view.acceptSelection(gesture) == acceptedID && publications == 2
+            let reduced = WallpaperLibraryCatalog(videos: Array(rows.prefix(2)), revision: 2)
+            checks["refresh-can-prune-only-the-independent-focus"] = view.update(catalog: reduced, relationships: controller.snapshot)
+                && view.selectionState.references == pair && view.selectionState.focusedReference == nil
+                && view.selectionState.isSelecting && view.selectionState.sessionID != acceptedID && publications == 3
+
+            view.setScrollAnchor(missing)
+            let prior = view.selectionState, snapshot = controller.snapshot
+            let cycle = UserCollectionsSnapshot(revision: snapshot.revision + 1, resetEpoch: snapshot.resetEpoch,
+                playlists: [], members: [], favorites: [], recent: [], aliases: [
+                    .init(alias: missing, canonical: target, proof: .explicitUserRelocation),
+                    .init(alias: target, canonical: missing, proof: .explicitUserRelocation)], locators: [])
+            checks["cycle-only-reachable-from-scroll-anchor-still-rejects-refresh"] =
+                !view.update(catalog: reduced, relationships: cycle) && view.selectionState == prior
+                && view.queryState.scrollAnchor == missing && view.relationshipsRevision == snapshot.revision && view.lastError != nil
         }
         let priorErrorEvent = model.state.lastErrorEvent
         let repeated = NSError(domain: "notice-test", code: 1, userInfo: [NSLocalizedDescriptionKey: "重复错误"])
@@ -665,10 +693,10 @@ import Foundation
         }?.addedAt == Date(timeIntervalSince1970: 300)
         checks["actual-sql-rejoined-member-sorts-first"] = try WallpaperLibraryQuery.project(page: .playlist(joined), state: .init(),
             catalog: catalog, relationships: rejoined).items.map(\.reference) == [a, b]
-        let downloadScrollCatalog = WallpaperLibraryCatalog(downloads: [item(steam)],
+        let downloadScrollCatalog = WallpaperLibraryCatalog(downloads: [item(steam)], revision: catalog.revision + 1,
             loadedProviders: Set(WallpaperProvider.allCases))
         let downloadScrollRelations = try await store.snapshot()
-        _ = model.update(catalog: downloadScrollCatalog, relationships: downloadScrollRelations)
+        checks["next-download-projection-is-accepted"] = model.update(catalog: downloadScrollCatalog, relationships: downloadScrollRelations)
         _ = model.switchPage(.downloads)
         model.setQueryState(.init(preferredColumns: 4, scrollAnchor: steam, scrollOffset: -19.25, scrollAtTop: false))
         let downloadQuery = model.queryState

@@ -573,7 +573,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         return try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog, relationships: relationships, omitsPendingMembers: true)
     }
 
-    /// Skip a page-wide set for zero or one selection. A drag can leave focus
+    /// Avoid a page-wide set for sparse selections. A drag can leave focus
     /// on a visible but unselected card, so validate it independently.
     private func visibleSelection(_ references: Set<WallpaperReference>, focus: WallpaperReference?,
                                   in items: [WallpaperContentItem]) -> (Set<WallpaperReference>, WallpaperReference?) {
@@ -586,6 +586,16 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             let focused = focus == target ? selected.first : focus.flatMap { visible($0) ? $0 : nil }
             return (selected, focused)
         }
+        if references.count <= items.count / 4 {
+            // Track sparse targets once; duplicate rows cannot satisfy a missing ID.
+            var missing = references
+            if let focus { missing.insert(focus) }
+            for index in items.indices {
+                missing.remove(items[index].reference)
+                if missing.isEmpty { return (references, focus) }
+            }
+            return (references.subtracting(missing), focus.flatMap { missing.contains($0) ? nil : $0 })
+        }
         var visible = Set<WallpaperReference>(minimumCapacity: items.count)
         for index in items.indices { visible.insert(items[index].reference) }
         return (references.intersection(visible), focus.flatMap { visible.contains($0) ? $0 : nil })
@@ -597,17 +607,21 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         // its absent local catalog is not evidence that its selection vanished.
         guard !page.isRemoteBrowse else { return }
         var references = session.selection.references
-        if let focus = session.selection.focusedReference { references.insert(focus) }
-        if let anchor = session.query.scrollAnchor { references.insert(anchor) }
-        let aliases = try WallpaperLibraryQuery.canonicalReferences(references, relationships: relationships)
-        let (selected, focused) = visibleSelection(Set(session.selection.references.compactMap { aliases[$0] }),
-            focus: session.selection.focusedReference.flatMap { aliases[$0] }, in: items)
+        var focus = session.selection.focusedReference
+        if !relationships.aliases.isEmpty {
+            let resolver = try WallpaperLibraryQuery.Resolver(aliases: relationships.aliases)
+            var canonical = Set<WallpaperReference>(minimumCapacity: references.count)
+            for reference in references { canonical.insert(try resolver.canonical(reference)) }
+            references = canonical
+            focus = try focus.map(resolver.canonical)
+            session.query.scrollAnchor = try session.query.scrollAnchor.map(resolver.canonical)
+        }
+        let (selected, focused) = visibleSelection(references, focus: focus, in: items)
         if selected != session.selection.references || focused != session.selection.focusedReference {
             session.selection.sessionID = UUID()
             session.selection.references = selected
             session.selection.focusedReference = focused
         }
-        if let anchor = session.query.scrollAnchor { session.query.scrollAnchor = aliases[anchor] ?? anchor }
     }
 
     private func restoreSettings() {
