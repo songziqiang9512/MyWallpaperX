@@ -60,7 +60,7 @@ extension SteamWorkshopService {
                           pixels: maxPixelSize, startsIfMissing: candidate.startsIfMissing)
         }
         let previousSources = desiredSources
-        desiredSources = Dictionary(sources.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+        desiredSources = Dictionary(sources.lazy.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         // Cancel obsolete leases immediately, before asynchronous file checks.
         for id in Array(demands.keys) {
             let old = previousSources[id]
@@ -81,9 +81,12 @@ extension SteamWorkshopService {
         let epoch = lifecycle
         Self.preparationQueue.async { [weak self] in
             let prepared = sources.map { source in
-                Prepared(source: source,
-                    primaryKey: steamWorkshopPreviewStillKey(for: source.primary, maxPixelSize: source.pixels),
-                    fallbackKey: source.fallback.map { steamWorkshopPreviewStillKey(for: $0, maxPixelSize: source.pixels) })
+                let primaryKey = steamWorkshopPreviewStillKey(for: source.primary, maxPixelSize: source.pixels)
+                // A remote-only card names the same preview in both slots.
+                let fallbackKey = source.fallback.map {
+                    $0 == source.primary ? primaryKey : steamWorkshopPreviewStillKey(for: $0, maxPixelSize: source.pixels)
+                }
+                return Prepared(source: source, primaryKey: primaryKey, fallbackKey: fallbackKey)
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }

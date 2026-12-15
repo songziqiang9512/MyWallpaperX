@@ -146,6 +146,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 
 1. **来源身份归原来源owner。** 传消费者真正需要的当前文件/远端版本、帧选规则、账户scope；不把完整业务模型下传缓存，不在内部反复stat/hash。相同文件的调用者回到同一已有来源入口，不按面板另建命名空间或缓存。不同路径不做全文哈希去重。
    [Steam 预览键](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift)只在小写主机名以 `steamusercontent.com` 结尾，且 `URL.path` 去掉至多一个末尾斜杠后仍含 `/ugc/` 时，按小写主机名和该路径复用原始数据。其他远端来源保留完整 URL。本地每次构造键仍重新读取属性，只在本次调用内复用标准化路径；属性可用时，同路径、同大小、同时间的原子替换仍按设备号和文件号区分。见[来源与迟到回调测试](../../script/tests/fixtures/SteamPreviewStateChecks.swift)。
+   [工坊网格预取](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift)中，同一张卡的主图和备图指向同一远端 URL 时，只在这次准备中计算一次静态图键，仍保留主备双键身份。已安装的本地预览和独立的远端备图分别算键，前者失败才请求后者。
 2. **显示需求是二维backing像素及fill/fit语义。** 尺寸档只在共享入口计算一次，visible与prefetch用同一需求；方卡、矩形详情、48pt小行均显式传入实际需要，退出旧16:9假设和散落的256/520×300/800默认值。
 3. **共同的准备只做一次。** 原`ThumbnailCache`及解码/LRU实现承接请求、合并、优先级、取消与发布；来源provider只做本地/网络/视频的必要获取。在线原owner保HTTP/账户/重试，但重复的解码、变体匹配、就绪缓存和预取算法应迁入共享实现，不能只在外面加wrapper。
    [共享缩略图队列](../../MyWallpaperX/Shared/UI/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift)。

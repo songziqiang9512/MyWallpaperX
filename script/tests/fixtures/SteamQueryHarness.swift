@@ -346,6 +346,21 @@ final class QueryTransport: SteamServiceTransporting {
                 ("Sci-Fi".caseInsensitiveCompare(tag) == .orderedSame))
         }
 
+        var activeFacets = SteamWorkshopBrowseFacetFilters(themes: [.scifi, .anime, .nature],
+            resolutions: [.other, .fhd, .uhd4k])
+        let selectedFacets = activeFacets.personalTagFilter()!
+        for tag in ["", "ſci-Fi", "Sci-ﬁ", "Sci-Fi\u{0}", "Nature\n", "Anime ", "Ｓci-Fi", "Sci-Fi",
+                    "NATURE", "aNiMe", "City", "0123456789abcdef", "0123456789abcdefg"] {
+            let expected = ["Sci-Fi", "Anime", "Nature"].contains { $0.caseInsensitiveCompare(tag) == .orderedSame }
+            precondition(selectedFacets([tag, tag, "1920 X 1080"]) == expected)
+        }
+        precondition(!selectedFacets([]) && !selectedFacets(["Anime", "1920x1080"]))
+        activeFacets.themes = [.city]
+        precondition(!activeFacets.personalTagFilter()!(["Anime", "3840 x 2160"]))
+        precondition(selectedFacets(["Anime", "3840 x 2160"]))
+        activeFacets = .none
+        precondition(activeFacets.personalTagFilter() == nil)
+
         var categories: SteamWorkshopBrowserContentMode = .all
         categories.toggle(.video)
         categories.toggle(.scene)

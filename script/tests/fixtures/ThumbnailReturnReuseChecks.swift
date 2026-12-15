@@ -49,6 +49,7 @@ nonisolated enum ReuseInputObservation {
 // This wrapper is used only by the temporary production prefetch copy.
 nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
     precondition(!Thread.isMainThread, "prefetch must never fingerprint on the UI thread")
+    ReuseInputObservation.counter.increment("prepared:" + url.absoluteString)
     return steamWorkshopPreviewStillKey(for: url, maxPixelSize: maxPixelSize)
 }
 
@@ -438,6 +439,21 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
         checks["latestViewportSurvivesHideAndLateSourcePreparation"] = requests.count == countBeforeBlocked + 1
             && requests.last!.1 == 512
         coalesced.cancelAll()
+
+        do {
+            let url = remote.appendingPathComponent("remote-only.gif")
+            let row = item("remote-only", url)
+            var started: [URL] = []
+            let prefetch = SteamWorkshopPreviewPrefetchController(load: { source, _, _, finish in
+                started.append(source); finish(nil)
+            })
+            prefetch.replace(with: [.init(id: row.id, item: item(row.id, local), record: nil),
+                                    .init(id: row.id, item: row, record: nil)], maxPixelSize: 256)
+            settle(prefetch)
+            checks["remoteOnlyPrefetchPreparesOneKeyAndDoesNotRetryItAsFallback"] =
+                ReuseInputObservation.counter.count("prepared:" + url.absoluteString) == 1 && started == [url]
+            prefetch.cancelAll()
+        }
 
         do {
             let source = root.appendingPathComponent("steam-warm-task-row.jpg")

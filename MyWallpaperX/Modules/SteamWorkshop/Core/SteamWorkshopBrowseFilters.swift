@@ -347,12 +347,29 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
     /// 个人页每次投影只展开一次选项；分级仍按官方标签优先级判定。
     func personalTagFilter() -> (([String]) -> Bool)? {
         guard !isEmpty else { return nil }
-        return { [themeTags, ageRating, resolutionTags] tags in
-            func matches(_ selections: [String]?) -> Bool {
-                guard let selections else { return true }
-                return tags.contains { tag in selections.contains { steamWorkshopTagMatches($0, tag) } }
+        if themes.isEmpty && resolutions.isEmpty { return ageRating.allows(tags:) }
+        func isShortASCIIWorkshopTag(_ tag: String) -> Bool {
+            tag.utf8.count <= 16 && tag.utf8.allSatisfy { (0x20...0x7E).contains($0) }
+        }
+        func matcher(_ labels: [String]?) -> (([String]) -> Bool)? {
+            guard let labels else { return nil }
+            guard !labels.isEmpty else { return { _ in false } }
+            let keys = labels.allSatisfy(isShortASCIIWorkshopTag) ? labels.map { $0.lowercased() } : nil
+            // Bit n denotes a selected byte length. Only short ASCII can use bits 0...16.
+            let lengths = keys?.reduce(0) { $0 | (1 << $1.utf8.count) } ?? 0
+            return { tags in
+                tags.contains { tag in
+                    if let keys, isShortASCIIWorkshopTag(tag) {
+                        guard lengths & (1 << tag.utf8.count) != 0 else { return false }
+                        return keys.contains(tag.lowercased())
+                    }
+                    return labels.contains { steamWorkshopTagMatches($0, tag) }
+                }
             }
-            return matches(themeTags) && ageRating.allows(tags: tags) && matches(resolutionTags)
+        }
+        let theme = matcher(themeTags), resolution = matcher(resolutionTags)
+        return { [ageRating] tags in
+            (theme?(tags) ?? true) && ageRating.allows(tags: tags) && (resolution?(tags) ?? true)
         }
     }
 }
