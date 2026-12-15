@@ -937,10 +937,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5cccbff2b76cf9326572c5206b2e0155284fd2ef7aab833f496bb91dcc167fc7",
+        "sourceSHA256": "6efb0381b18ac17708fdb8c4717e1d578bc71146949561609668ab85e71164d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留作者存储和原文转换审查，复核 QuickJS 层目录的签名、临时 JSON 与 C 注册边界。",
-        "limitations": "原作者存储证据见主仓 82cd66408；原文转换与目录注册仅测 Linux 准备段，未做原生首帧验收。"
+        "scope": "保留作者存储、原文共享与 QuickJS 目录审查；复核 Swift/Foundation 容器原文转换及标量回退。",
+        "limitations": "原作者存储证据见主仓 82cd66408；作者值与目录路径已对照 Linux 准备阶段，未做 macOS 容器分布或首帧验收。"
       }
     },
     {

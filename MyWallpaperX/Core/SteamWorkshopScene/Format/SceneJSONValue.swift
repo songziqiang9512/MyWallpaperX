@@ -10,6 +10,19 @@ nonisolated indirect enum SceneJSONValue: Codable, Equatable, Sendable {
     case object([String: SceneJSONValue])
 
     nonisolated init?(jsonObject value: Any) {
+        // Known JSON containers can skip scalar bridging. Unknown types
+        // still use the original Foundation casts and validation below.
+        let valueType = type(of: value)
+        if (valueType == [String: Any].self || valueType is NSDictionary.Type),
+           let object = value as? [String: Any] {
+            self.init(jsonDictionary: object)
+            return
+        }
+        if (valueType == [Any].self || valueType is NSArray.Type),
+           let array = value as? [Any] {
+            self.init(jsonArray: array)
+            return
+        }
         if value is NSNull {
             self = .null
             return
@@ -27,21 +40,29 @@ nonisolated indirect enum SceneJSONValue: Codable, Equatable, Sendable {
             return
         }
         if let array = value as? [Any] {
-            let values = array.compactMap(SceneJSONValue.init(jsonObject:))
-            guard values.count == array.count else { return nil }
-            self = .array(values)
+            self.init(jsonArray: array)
             return
         }
         if let object = value as? [String: Any] {
-            var values: [String: SceneJSONValue] = [:]
-            for (key, rawValue) in object {
-                guard let parsed = SceneJSONValue(jsonObject: rawValue) else { return nil }
-                values[key] = parsed
-            }
-            self = .object(values)
+            self.init(jsonDictionary: object)
             return
         }
         return nil
+    }
+
+    private nonisolated init?(jsonArray array: [Any]) {
+        let values = array.compactMap(SceneJSONValue.init(jsonObject:))
+        guard values.count == array.count else { return nil }
+        self = .array(values)
+    }
+
+    private nonisolated init?(jsonDictionary object: [String: Any]) {
+        var values: [String: SceneJSONValue] = [:]
+        for (key, rawValue) in object {
+            guard let parsed = SceneJSONValue(jsonObject: rawValue) else { return nil }
+            values[key] = parsed
+        }
+        self = .object(values)
     }
 
     nonisolated init(from decoder: Decoder) throws {

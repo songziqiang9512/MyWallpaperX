@@ -330,6 +330,51 @@ enum Harness {
         return fields[key] != nil
     }
 
+    static func containerProjectionFacts() -> [String: Bool] {
+        let text = "Café / 雨"
+        let signedZero = NSNumber(value: -0.0)
+        let decimal = NSDecimalNumber(string: "0.375")
+        let native: [String: Any] = [
+            "items": [true, signedZero, decimal, NSNull(), text, [String: Any](), [Any]()] as [Any],
+        ]
+        let foundation = NSDictionary(dictionary: [
+            "items": NSArray(array: [
+                NSNumber(value: true), signedZero, decimal, NSNull(), text as NSString,
+                NSDictionary(), NSArray(),
+            ]),
+        ])
+        let expected = SceneJSONValue.object([
+            "items": .array([.bool(true), .number(signedZero.doubleValue), .number(decimal.doubleValue),
+                              .null, .string(text), .object([:]), .array([])]),
+        ])
+        let fromNative = SceneJSONValue(jsonObject: native)
+        let fromFoundation = SceneJSONValue(jsonObject: foundation)
+        var preservedScalars = true
+        for result in [fromNative, fromFoundation] {
+            guard case let .object(root)? = result, case let .array(values)? = root["items"],
+                  values.count == 7, case let .number(zero) = values[1],
+                  case let .string(rawText) = values[4] else {
+                preservedScalars = false
+                continue
+            }
+            preservedScalars = preservedScalars
+                && zero.bitPattern == signedZero.doubleValue.bitPattern
+                && rawText.utf8.elementsEqual(text.utf8)
+        }
+        let badKey = NSDictionary(object: "bad", forKey: NSNumber(value: 17))
+        let badNested = ["items": [NSNull(), NSObject()] as [Any]]
+        return [
+            "nativeShape": fromNative == expected,
+            "foundationShape": fromFoundation == expected,
+            "scalarAndBytes": preservedScalars,
+            "otherSwiftCollection": SceneJSONValue(jsonObject: ["ints": [2, 7]]) == .object([
+                "ints": .array([.number(2), .number(7)]),
+            ]),
+            "rejectBadKey": SceneJSONValue(jsonObject: badKey) == nil,
+            "rejectBadNestedValue": SceneJSONValue(jsonObject: badNested) == nil,
+        ]
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 2 else { throw HarnessError.missingFixture }
         let sceneURL = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -344,6 +389,7 @@ enum Harness {
         let objects = Dictionary(uniqueKeysWithValues: document.objects.map { ($0.id, $0) })
 
         var payload: [String: Any] = [:]
+        payload["jsonContainerProjection"] = containerProjectionFacts()
         payload["authoredFutureDocumentField"] = containsObjectKey(
             document.authoredRoot,
             "futureDocumentField"
@@ -504,6 +550,12 @@ class SceneTimelineDocumentTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         if cls.temporary_directory is not None:
             cls.temporary_directory.cleanup()
+
+    def test_swift_and_foundation_container_projection_preserves_shape_and_fallback(self):
+        self.assertEqual(self.result["jsonContainerProjection"], {
+            "nativeShape": True, "foundationShape": True, "scalarAndBytes": True,
+            "otherSwiftCollection": True, "rejectBadKey": True, "rejectBadNestedValue": True,
+        })
 
     def test_numeric_arrays_preserve_full_values_and_wrapper_metadata(self):
         values = self.result["70"]["constants"]
