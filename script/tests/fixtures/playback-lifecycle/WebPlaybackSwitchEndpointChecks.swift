@@ -599,6 +599,7 @@ func checkWebPlaybackSwitchEndpoints() throws {
     precondition(optional.retiringPrepared.isEmpty)
     optional.active = nil
     try checkExitedWebCandidateRecovery()
+    try checkWebOffSpaceActivation()
 }
 
 @MainActor
@@ -801,5 +802,107 @@ private func checkExitedWebCandidateRecovery() throws {
         recoveryWork.perform(); recoveryWork.cancel()
         precondition(trace.adapter.candidate?.ticket == a.ticket && trace.adapter.candidate?.recoveryAttempt == 1,
             "ordinary cancellation should still allow committed A to recover")
+    }
+}
+
+@MainActor
+private func checkWebOffSpaceActivation() throws {
+    func prepare(_ trace: WebExitRecoveryTrace, _ session: WebDaemonHostAdapter.Session) -> WebDaemonActivationIdentity {
+        trace.nextWindow += 1
+        let surface = WebDaemonSurfaceIdentity(displayID: 1, surfaceID: UUID(), navigationGeneration: 1, windowID: trace.nextWindow)
+        trace.adapter.receive(.preparationCohort(.init(generation: 1, surfaces: [surface])), from: session)
+        return session.activationIdentity!
+    }
+    func reply(_ trace: WebExitRecoveryTrace, _ session: WebDaemonHostAdapter.Session, active: Bool) {
+        guard let id = session.outputActivityCompletions.first(where: { $0.value.desired == active })?.key else {
+            preconditionFailure("missing old-output activity request")
+        }
+        trace.adapter.receive(.outputActivityChanged(id, active), from: session)
+    }
+    func deferred(_ session: WebDaemonHostAdapter.Session, _ id: WebDaemonActivationIdentity) throws {
+        let data = try DaemonNewlineJSON.encode(WebDaemonEnvelope(
+            requestID: session.request.id, payload: WebDaemonEvent.activationDeferred(id, "inactive-space")))
+        session.transport.onOutput?(data)
+    }
+    func staged() -> (WebExitRecoveryTrace, WebDaemonHostAdapter.Session, WebDaemonHostAdapter.Session, WebDaemonActivationIdentity) {
+        let trace = WebExitRecoveryTrace()
+        let old = trace.start("A"); trace.present(old)
+        let next = trace.start("B")
+        return (trace, old, next, prepare(trace, next))
+    }
+    do {
+        let (trace, old, next, identity) = staged()
+        try deferred(next, identity)
+        precondition(!next.activationSent && trace.failed.isEmpty && trace.adapter.candidate === next,
+            "off-Space before the activation command cannot cancel the candidate")
+        reply(trace, old, active: false)
+        precondition(next.activationSent && !next.visibilityConfirmed && !trace.tx.committedOutputActive)
+        let stale = WebDaemonActivationIdentity(generation: identity.generation, activationID: UUID())
+        let staleGeneration = WebDaemonActivationIdentity(generation: identity.generation - 1, activationID: identity.activationID)
+        try deferred(next, stale)
+        try deferred(next, staleGeneration)
+        precondition(trace.failed.isEmpty && trace.adapter.candidate === next)
+        try deferred(next, identity)
+        precondition(trace.failed == [next.ticket] && next.isCancelling && !next.didObserveExit
+            && trace.adapter.active === old && trace.tx.pending == nil && !trace.tx.cancellations.isEmpty,
+            "the real off-Space reply must fail preparation immediately without manufacturing exit")
+        try deferred(next, identity)
+        trace.adapter.receive(.activationCancelled(stale), from: next)
+        precondition(trace.failed == [next.ticket] && old.outputActivityCompletions.isEmpty && !trace.tx.cancellations.isEmpty,
+            "duplicates and a stale cancellation cannot restore the old output")
+        trace.adapter.receive(.activationCancelled(identity), from: next)
+        precondition(!next.didObserveExit && next.transport.stopRequested && trace.tx.cancellations.isEmpty,
+            "the real cancellation acknowledgement, not off-Space, closes the output barrier")
+        reply(trace, old, active: true)
+        next.transport.end()
+        precondition(trace.tx.committedOutputActive && trace.adapter.active === old && trace.tx.committed?.ticket == old.ticket
+            && old.state.volume == 0.74 && old.state.playbackRate == 1.25 && !old.state.paused,
+            "old wallpaper resumes without changing its authored playback policy")
+        let retried = trace.start("B-reselected")
+        precondition(retried.ticket != next.ticket && trace.adapter.candidate === retried)
+    }
+    do {
+        let (trace, old, next, identity) = staged()
+        reply(trace, old, active: false)
+        let surface = next.preparedCohort!.surfaces[0]
+        trace.adapter.receive(.activationConfirmed(identity,
+            [endpointFixtureEvidence(display: 1, window: surface.windowID, pid: next.transport.process.processIdentifier)]), from: next)
+        precondition(next.visibilityConfirmed && trace.adapter.candidate === next && old.transport.stopRequested)
+        try deferred(next, identity)
+        precondition(trace.failed.isEmpty && trace.adapter.candidate === next,
+            "late off-Space cannot downgrade an already proven visible candidate")
+        old.transport.end()
+        precondition(trace.adapter.active === next)
+    }
+    do {
+        let (trace, old, next, identity) = staged()
+        reply(trace, old, active: false)
+        let replacement = trace.start("C")
+        try deferred(next, identity)
+        precondition(trace.failed.isEmpty && trace.adapter.candidate === replacement
+            && trace.tx.pending?.selection.ticket == replacement.ticket)
+    }
+    do {
+        let (trace, old, next, identity) = staged()
+        reply(trace, old, active: false)
+        try deferred(next, identity)
+        precondition(!next.didObserveExit && !trace.tx.cancellations.isEmpty)
+        next.transport.end()
+        precondition(next.didObserveExit && trace.tx.cancellations.isEmpty)
+        reply(trace, old, active: true)
+        precondition(trace.adapter.active === old && trace.tx.committedOutputActive,
+            "actual exit also restores A when the cancelled helper sends no acknowledgement")
+    }
+    do {
+        let (trace, old, next, identity) = staged()
+        reply(trace, old, active: false)
+        try deferred(next, identity)
+        trace.apply(trace.tx.stop())
+        trace.adapter.handle(.stop)
+        next.transport.end(); old.transport.end()
+        try deferred(next, identity)
+        precondition(trace.tx.committed == nil && trace.adapter.active == nil && trace.adapter.candidate == nil
+            && trace.adapter.pendingRecovery == nil && trace.adapter.recoveryWorkItem == nil,
+            "Stop or an old terminal receipt must not resurrect playback")
     }
 }

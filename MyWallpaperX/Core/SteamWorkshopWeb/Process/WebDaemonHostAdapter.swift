@@ -559,7 +559,12 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             if let switchVisible { switchVisible(session.ticket, session.executionID) }
             else { finalizeSession(session, identity: identity) }
         case let .activationDeferred(identity, _):
-            guard session.activationIdentity == identity else { return }
+            guard candidate === session, session.activationSent, !session.visibilityConfirmed,
+                  !session.isCancelling, !session.isRetiring, !session.didObserveExit,
+                  session.activationIdentity == identity else { return }
+            // The child abandoned this activation. Let normal cancellation
+            // withdraw its output before restoring the previous wallpaper.
+            fail(session, message: String(localized: "Wallpaper Switch Failed"))
         case let .activationFailed(identity, message):
             guard session.activationIdentity == identity else { return }
             fail(session, message: message)

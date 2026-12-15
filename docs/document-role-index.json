@@ -1183,9 +1183,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2e729c7e31b60f1a763de5e8a0f4b278736e78a6ea732fecf8436f569d88fc54",
+        "sourceSHA256": "6aaa4757d4601487551f41e3df7f672c488372c9ce6ca553ee8e21941094a9ff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留 Web 宿主交接与候选启动策略核对；复核双退出后的原票据恢复与新选择优先级。",
+        "scope": "复核独立 Web 候选启动策略、双退出恢复及非活动 Space 的端点失败结算。",
         "limitations": "Linux 父端 IPC、交接 reducer 与控制轨迹已对照；未验 macOS 原生 WebKit 进程或实际出画。"
       }
     },
