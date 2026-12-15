@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "09940ec986e6067a35d7a8cabf973eb2b1abe9b70323ddbbcb89dd6ebd28c429",
+        "sourceSHA256": "34a1bd6bed220674dbb008635f6d9bf8d572717be8651ea0f3fb0df2d0a7ea6b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对卡片详情首次打开、列表名称顺序、重复成员与别名失效回退。",
-        "limitations": "仅核对详情内容和列表归属准备；不替代 macOS 挂载、交互、动画或媒体预览验收。"
+        "scope": "核对添加壁纸、屏保视频和全局播放共用的来源联合查询、顺序、成员搜索和别名校验。",
+        "limitations": "仅核对查询和选择输入，不替代 macOS 面板、键盘、网格动画或播放验收。"
       }
     },
     {

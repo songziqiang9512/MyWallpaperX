@@ -122,14 +122,21 @@ nonisolated enum WallpaperLibraryQuery {
                         catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
         let localPages = pages.filter { $0 != .playlists && !$0.isRemoteBrowse }
         guard !localPages.isEmpty else { return [] }
-        let resolver = try Resolver(catalog: catalog, relationships: relationships)
+        // Source-only batches never need a missing owner's locator. Mixed
+        // queries (including recent, favorites or playlists) still do.
+        let sourcesOnly = localPages.allSatisfy { $0 == .videos || $0 == .images || $0 == .downloads }
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: sourcesOnly ? .sourceRows : .all)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let memberships = try searchMemberships(search: search, relationships: relationships, resolver: resolver)
-        return try localPages.flatMap {
-            try project(page: $0, state: state, catalog: catalog, relationships: relationships,
-                        resolver: resolver, search: search, memberships: memberships,
-                        playlistMembers: playlistMembers(for: $0, in: relationships)).items
+        var result: [WallpaperContentItem] = []
+        for page in localPages {
+            let rows = try project(page: page, state: state, catalog: catalog, relationships: relationships,
+                                   resolver: resolver, search: search, memberships: memberships,
+                                   playlistMembers: playlistMembers(for: page, in: relationships)).items
+            if result.isEmpty { result = rows }
+            else if !rows.isEmpty { result.append(contentsOf: rows) }
         }
+        return result
     }
 
     private static func project(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,
@@ -387,6 +394,7 @@ nonisolated enum WallpaperLibraryQuery {
             let matches = Dictionary(relationships.playlists.map {
                 ($0.id, $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
             }, uniquingKeysWith: { first, _ in first })
+            if relationships.aliases.isEmpty, !matches.values.contains(true) { return memberships }
             for member in relationships.members {
                 guard let matched = matches[member.playlistID] else { continue }
                 // Resolve even unmatched names to preserve alias validation and error order.

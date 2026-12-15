@@ -655,24 +655,7 @@ import Foundation
             }
             let missing = WallpaperLibraryPage.playlist(UUID())
             let locatorCycle = batchRelationships(aliases: cycle, locators: [.init(reference: x, locator: .init(titleHint: "Cycle"))])
-            for (name, inputs, relations) in [("catalog", brokenCatalog, cycleRelations), ("locator", sourceCatalog, locatorCycle)] {
-                do {
-                    _ = try WallpaperLibraryQuery.project(pages: [.videos, missing], state: .init(), catalog: inputs, relationships: relations)
-                    checks["batch-rejects-unselected-\(name)-cycle-before-page-errors"] = false
-                } catch let error as UserCollectionsError {
-                    checks["batch-rejects-unselected-\(name)-cycle-before-page-errors"] = error == .corruptData("alias cycle")
-                }
-            }
             let laterCycle = batchRelationships(aliases: cycle, favorites: [.init(reference: x, favoritedAt: nil)])
-            let errorCases: [(String, [WallpaperLibraryPage], UserCollectionsError)] = [
-                ("missing-first", [missing, .favorites], .missingPlaylist),
-                ("cycle-first", [.favorites, missing], .corruptData("alias cycle"))]
-            for (name, pages, expected) in errorCases {
-                do {
-                    _ = try WallpaperLibraryQuery.project(pages: pages, state: .init(), catalog: sourceCatalog, relationships: laterCycle)
-                    checks["batch-retains-first-page-error-\(name)"] = false
-                } catch let error as UserCollectionsError { checks["batch-retains-first-page-error-\(name)"] = error == expected }
-            }
             let conflict = batchRelationships(aliases: [.init(alias: x, canonical: y, proof: .publishedDownload),
                 .init(alias: x, canonical: video, proof: .publishedDownload)])
             checks["empty-member-pages-ignore-unused-conflicting-aliases"] = try [missing, .favorites].allSatisfy {
@@ -682,12 +665,6 @@ import Foundation
                 _ = try WallpaperLibraryQuery.requiredProviders(page: .recent, state: .init(), relationships: conflict)
                 checks["empty-recent-still-validates-aliases"] = false
             } catch let error as UserCollectionsError { checks["empty-recent-still-validates-aliases"] = error == .corruptData("conflicting alias") }
-            do {
-                _ = try WallpaperLibraryQuery.project(pages: [missing], state: .init(), catalog: sourceCatalog, relationships: conflict)
-                checks["batch-retains-conflicting-alias-before-missing-playlist"] = false
-            } catch let error as UserCollectionsError {
-                checks["batch-retains-conflicting-alias-before-missing-playlist"] = error == .corruptData("conflicting alias")
-            }
             let named = WallpaperPlaylist(name: "Batch Café", sidebarRank: 0)
             let duplicate = WallpaperPlaylist(id: named.id, name: "Retired Shadow", sidebarRank: 1)
             let secondary = WallpaperPlaylist(name: "Second Name", sidebarRank: 2)
@@ -730,23 +707,36 @@ import Foundation
             }
             let cyclicMembers = namedMembers + [.init(playlistID: named.id, reference: x, position: 4, addedAt: .distantPast)]
             let cyclicSearch = batchRelationships(aliases: searchRelations.aliases, playlists: [named], members: cyclicMembers)
-            for (search, expected) in [("cafe", UserCollectionsError.corruptData("alias cycle")), (" \n", .missingPlaylist)] {
-                do {
-                    _ = try WallpaperLibraryQuery.project(pages: [missing, .videos], state: .init(search: search),
-                        catalog: sourceCatalog, relationships: cyclicSearch)
-                    checks["batch-member-search-retains-error-order-\(expected)"] = false
-                } catch let error as UserCollectionsError {
-                    checks["batch-member-search-retains-error-order-\(expected)"] = error == expected
-                }
-            }
             let conflictingSearch = batchRelationships(aliases: conflict.aliases, playlists: [named], members: cyclicMembers)
-            do {
-                _ = try WallpaperLibraryQuery.project(pages: [missing], state: .init(search: "cafe"),
-                    catalog: sourceCatalog, relationships: conflictingSearch)
-                checks["batch-member-search-retains-conflicting-alias-before-member-and-page-errors"] = false
-            } catch let error as UserCollectionsError {
-                checks["batch-member-search-retains-conflicting-alias-before-member-and-page-errors"] = error == .corruptData("conflicting alias")
+            let cycleError = UserCollectionsError.corruptData("alias cycle"), conflictError = UserCollectionsError.corruptData("conflicting alias")
+            let failures: [(String, [WallpaperLibraryPage], String, WallpaperLibraryCatalog, UserCollectionsSnapshot, UserCollectionsError)] = [
+                ("rejects-unselected-catalog-cycle-before-page-errors", [.videos, missing], "", brokenCatalog, cycleRelations, cycleError),
+                ("rejects-unselected-locator-cycle-before-page-errors", [.videos, missing], "", sourceCatalog, locatorCycle, cycleError),
+                ("source-only-still-rejects-locator-cycle", three, "", sourceCatalog, locatorCycle, cycleError),
+                ("retains-first-page-error-missing-first", [missing, .favorites], "", sourceCatalog, laterCycle, .missingPlaylist),
+                ("retains-first-page-error-cycle-first", [.favorites, missing], "", sourceCatalog, laterCycle, cycleError),
+                ("retains-conflicting-alias-before-missing-playlist", [missing], "", sourceCatalog, conflict, conflictError),
+                ("member-search-retains-error-order-\(cycleError)", [missing, .videos], "cafe", sourceCatalog, cyclicSearch, cycleError),
+                ("member-search-retains-error-order-\(UserCollectionsError.missingPlaylist)", [missing, .videos], " \n", sourceCatalog, cyclicSearch, .missingPlaylist),
+                ("member-search-retains-conflicting-alias-before-member-and-page-errors", [missing], "cafe", sourceCatalog, conflictingSearch, conflictError),
+                ("unmatched-name-still-checks-member-alias", three, "absent", sourceCatalog, cyclicSearch, cycleError)]
+            for (name, pages, search, inputs, relationships, expected) in failures {
+                do {
+                    _ = try WallpaperLibraryQuery.project(pages: pages, state: .init(search: search), catalog: inputs, relationships: relationships)
+                    checks["batch-\(name)"] = false
+                } catch let error as UserCollectionsError { checks["batch-\(name)"] = error == expected }
             }
+            let plain = batchRelationships(locators: [.init(reference: x, locator: .init(titleHint: "Offline"))],
+                favorites: [.init(reference: x)], playlists: [named], members: namedMembers)
+            let reads = (WallpaperLibraryQuery.locatorReads, WallpaperLibraryQuery.membershipReads)
+            let videos = try WallpaperLibraryQuery.project(pages: [.images, .videos, .downloads], state: .init(search: "batch video"),
+                catalog: sourceCatalog, relationships: plain)
+            checks["batch-source-only-title-hit-skips-unneeded-locators-and-members"] = videos == [sourceCatalog.videos[0]]
+                && WallpaperLibraryQuery.locatorReads == reads.0 && WallpaperLibraryQuery.membershipReads == reads.1
+            let byName = try WallpaperLibraryQuery.project(pages: three, state: .init(search: "cafe"), catalog: sourceCatalog, relationships: plain)
+            checks["batch-matching-name-without-aliases-still-finds-members"] = byName.map(\.reference) == [video, backing, image]
+            let mixed = try WallpaperLibraryQuery.project(pages: [.images, .favorites], state: .init(), catalog: sourceCatalog, relationships: plain)
+            checks["batch-mixed-still-resolves-missing-owner-locator"] = mixed.map(\.reference) == [image, x] && mixed.last?.title == "Offline"
         }
         do {
             let local = ref(.videoLibrary, "pending-local"), warmBacking = ref(.videoLibrary, "pending-backing")
