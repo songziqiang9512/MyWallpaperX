@@ -35,6 +35,8 @@ App 保产品意图和读取租约；Host 持 request identity、取消 token、
 
 同一次 RenderDescriptor 准备中，静态模型材质编译器按唯一解析的 shader contract 和完整 authored combos 共用 uniform 接口证明，包含确定无法证明的结果。每个材质继续独立读取自身常量、属性、缺省值和 slot 0；每项取消边界照常执行。证明表只在本次描述符构造期间存活，无跨请求状态或额外资源读取。验收比较真实场景的材质绑定、首个 GPU 完成和 Ready 时间，覆盖同接口不同作者值、不同合同、冲突和失败回退。
 
+Scene entry 一次解析保留作者原文和值投影。通过同一原文数组位置共享已转换的对象、效果与 Pass；原始数组形状不匹配或对应值未解析时仍走原分支。重复对象 ID 保留排序后的拒绝信息，在组装整份原文前拒绝。属性替换、资源引用顺序、原字节证据和真实首呈条件不变。
+
 设备资源任务、上传队列和 GPU warmup 是原准备链的一部分；首 Surface 仍有必要的实例装配。准备线程转交前不得继续访问已接管 VM。实际首帧/候选协议归[daemon 合同](scene-runtime-daemon-contract.md#candidate)。
 
 视频声明、AV readyToPlay 或 metadata 就绪不等于首帧。每 Surface 的选中视频须取得完整 publication；当前缺失可 deferred，不能借旧源或占位帧宣布候选 ready。可见视频切换保原有界呈现等待，隐藏消费者仍需要真实资源。细节归[视频合同](../capabilities/material-video-assets.md)。

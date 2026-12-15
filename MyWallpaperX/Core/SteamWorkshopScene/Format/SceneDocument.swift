@@ -123,12 +123,14 @@ nonisolated struct SceneDocumentLoader {
 
         let rawObjects = root["objects"] as? [[String: Any]] ?? []
         let authoredObjects = sourceRoot["objects"] as? [[String: Any]] ?? []
+        // Match the authored index, not an ID or the compacted typed row order.
+        var objectValues = [SceneJSONValue?](repeating: nil, count: authoredObjects.count)
         let declaredVersion = SceneDeclaredInteger.parse(root: sourceRoot, fieldName: "version")
         let usesLegacyParticleColor = (declaredVersion.integerValue ?? 0) < 5
         let hdrEnabled = general.hdrEnabled && usesHDRWorkingDomain
         let hdrParticleBrightness = hdrEnabled && general.bloomEnabled
         let objects = rawObjects.enumerated().compactMap { index, object in
-            Self.parseObject(
+            let parsed = Self.parseObject(
                 object,
                 authoredRoot: authoredObjects.indices.contains(index)
                     ? authoredObjects[index]
@@ -145,6 +147,8 @@ nonisolated struct SceneDocumentLoader {
                     ]))
                 })
             )
+            if authoredObjects.indices.contains(index) { objectValues[index] = parsed?.authoredValue }
+            return parsed
         }
         let duplicateObjectIDs = Dictionary(grouping: objects, by: \.id)
             .compactMap { id, matches in matches.count > 1 ? id : nil }
@@ -158,13 +162,22 @@ nonisolated struct SceneDocumentLoader {
                 + (object.sound?.paths ?? [])
                 + object.effectFiles + object.texturePaths
         })
-        guard let authoredValue = SceneJSONValue(jsonObject: sourceRoot) else {
-            throw LoadError.invalidSceneJSON(sourcePath)
+        var authoredFields: [String: SceneJSONValue] = [:]
+        for (key, rawValue) in sourceRoot {
+            if key == "objects", !authoredObjects.isEmpty {
+                let values = authoredObjects.indices.compactMap { objectValues[$0]
+                    ?? SceneJSONValue(jsonObject: authoredObjects[$0]) }
+                guard values.count == authoredObjects.count else { throw LoadError.invalidSceneJSON(sourcePath) }
+                authoredFields[key] = .array(values)
+            } else {
+                guard let value = SceneJSONValue(jsonObject: rawValue) else { throw LoadError.invalidSceneJSON(sourcePath) }
+                authoredFields[key] = value
+            }
         }
 
         return SceneDocument(
             sourcePath: sourcePath,
-            authoredRoot: authoredValue,
+            authoredRoot: .object(authoredFields),
             declaredVersion: declaredVersion,
             camera: Self.parseCamera(root["camera"] as? [String: Any]),
             general: general,
@@ -189,6 +202,12 @@ nonisolated struct SceneDocumentLoader {
         return SceneDocument.CameraDescriptor(eye: eye, center: center, up: up)
     }
 
+    private static func authoredChildren(in value: SceneJSONValue?, key: String, count: Int) -> [SceneJSONValue] {
+        guard count > 0, case let .object(fields)? = value,
+              case let .array(children)? = fields[key], children.count == count else { return [] }
+        return children
+    }
+
     nonisolated private static func parseObject(
         _ root: [String: Any],
         authoredRoot: [String: Any],
@@ -202,12 +221,16 @@ nonisolated struct SceneDocumentLoader {
         guard let id = root["id"] as? Int else { return nil }
         let effects = root["effects"] as? [[String: Any]] ?? []
         let authoredEffects = authoredRoot["effects"] as? [[String: Any]] ?? []
+        let authoredValue = SceneJSONValue(jsonObject: authoredRoot)
+        let effectValues = authoredChildren(in: authoredValue, key: "effects", count: authoredEffects.count)
         let parsedEffects = effects.enumerated().compactMap { index, effect in
             Self.parseEffect(
                 effect,
                 authoredRoot: authoredEffects.indices.contains(index)
                     ? authoredEffects[index]
                     : effect,
+                // The optional child exists only when the original effects array cast matched.
+                authoredValue: effectValues.indices.contains(index) ? effectValues[index] : nil,
                 declaredTexturePropertyKeys: declaredTexturePropertyKeys
             )
         }
@@ -222,7 +245,7 @@ nonisolated struct SceneDocumentLoader {
         return SceneDocument.SceneObject(
             id: id,
             name: root["name"] as? String,
-            authoredValue: SceneJSONValue(jsonObject: authoredRoot),
+            authoredValue: authoredValue,
             cameraPath: SceneDocument.Scene2DCameraPathDefinition.parse(root),
             imagePath: imagePath,
             staticModelPath: normalizedPath(root["model"] as? String),
@@ -298,15 +321,19 @@ nonisolated struct SceneDocumentLoader {
     nonisolated private static func parseEffect(
         _ root: [String: Any],
         authoredRoot: [String: Any],
+        authoredValue retainedValue: SceneJSONValue?,
         declaredTexturePropertyKeys: Set<String>
     ) -> SceneDocument.SceneEffect? {
         guard let file = normalizedPath(root["file"] as? String) else { return nil }
         let authoredPasses = authoredRoot["passes"] as? [[String: Any]] ?? []
+        let authoredValue = retainedValue ?? SceneJSONValue(jsonObject: authoredRoot)
+        let passValues = authoredChildren(in: authoredValue, key: "passes", count: authoredPasses.count)
         let passes = (root["passes"] as? [[String: Any]] ?? []).enumerated().map { index, pass in
             let authoredPass = authoredPasses.indices.contains(index) ? authoredPasses[index] : pass
             return SceneDocument.SceneEffect.Pass(
                 id: pass["id"] as? Int,
-                authoredValue: SceneJSONValue(jsonObject: authoredPass),
+                authoredValue: passValues.indices.contains(index) ? passValues[index]
+                    : SceneJSONValue(jsonObject: authoredPass),
                 textures: texturePaths(in: pass),
                 textureSlots: (pass["textures"] as? [Any] ?? []).map { normalizedPath($0 as? String) },
                 userTextureInputs: (pass["usertextures"] as? [Any] ?? []).map {
@@ -322,7 +349,7 @@ nonisolated struct SceneDocumentLoader {
         return SceneDocument.SceneEffect(
             id: root["id"] as? Int,
             name: root["name"] as? String,
-            authoredValue: SceneJSONValue(jsonObject: authoredRoot),
+            authoredValue: authoredValue,
             file: file,
             visible: visibleValue(root["visible"]),
             passes: passes

@@ -276,6 +276,26 @@ SCENE_FIXTURE["objects"].append({
 SCENE_FIXTURE["objects"][-1]["effects"][0]["passes"][0]["constantshadervalues"].update(
     SHADER_VALUE_NESTED_CASES)
 
+SCENE_FIXTURE["objects"].extend([
+    {"name": "invalid ID still occupies its authored index"},
+    {
+        "id": 71,
+        "model": r"models\mat\first.mdl",
+        "instance": {"constantshadervalues": {
+            "metallic": {"user": "modelMetal", "value": 0.25},
+            "roughness": {"user": "missingRough", "value": 0.4},
+            "Alpha": {"user": "modelMetal", "value": 0.5},
+        }},
+        "futureLayerField": [None, {"enabled": True, "depth": 2}],
+    },
+    {
+        "id": 72,
+        "image": "models/mat/image.json",
+        "sound": ["sounds/mat/b.ogg", "sounds/mat/a.ogg", "sounds/mat/b.ogg"],
+        "instance": {"constantshadervalues": {"metallic": 0.61}},
+    },
+])
+
 HARNESS_SOURCE = r'''
 import Foundation
 
@@ -313,7 +333,14 @@ enum Harness {
     static func main() throws {
         guard CommandLine.arguments.count == 2 else { throw HarnessError.missingFixture }
         let sceneURL = URL(fileURLWithPath: CommandLine.arguments[1])
-        let document = try SceneDocumentLoader().load(from: sceneURL)
+        let catalog = SceneUserPropertyCatalog(definitions: [
+            .init(key: "modelMetal", title: "Metal", kind: .slider, runtimeType: "slider",
+                order: 0, index: nil, minimumValue: 0, maximumValue: 1, stepValue: nil,
+                allowsFractionalValues: true, fractionalPrecision: nil, displayCondition: nil,
+                defaultValue: .number(0.75), options: [])
+        ])
+        let loader = SceneDocumentLoader()
+        let document = try loader.load(from: sceneURL, propertyCatalog: catalog)
         let objects = Dictionary(uniqueKeysWithValues: document.objects.map { ($0.id, $0) })
 
         var payload: [String: Any] = [:]
@@ -321,6 +348,36 @@ enum Harness {
             document.authoredRoot,
             "futureDocumentField"
         )
+        payload["matchedAuthoredValues"] = document.objects.map { object in
+            guard case let .object(root) = document.authoredRoot,
+                  case let .array(authored)? = root["objects"] else { return false }
+            return authored.contains { entry in
+                guard case let .object(fields) = entry,
+                      fields["id"] == .number(Double(object.id)) else { return false }
+                return entry == object.authoredValue
+            }
+        }.allSatisfy { $0 }
+        payload["materialResources"] = document.referencedResourcePaths.filter {
+            $0.contains("/mat/")
+        }
+        payload["materialScalars"] = [71, 72].map { id in
+            objects[id]?.materialInstance?.scalarShaderValues?.mapValues { value in
+                ["components": value.components ?? [],
+                 "user": value.userBinding ?? "-"] as [String: Any]
+            } ?? [:]
+        }
+        let mixedBytes = Data(#"{"objects":[{"id":-1,"name":"kept as authored"},false]}"#.utf8)
+        let mixed = try loader.load(data: mixedBytes, sourcePath: "mixed.json")
+        payload["mixedObjectsStayAuthored"] = mixed.objects.isEmpty
+            && containsObjectKey(mixed.authoredRoot, "objects")
+        let duplicateBytes = Data(#"{"objects":[{"id":7},{"id":-2},{"id":7},{"id":-2},{"id":7}]}"#.utf8)
+        do {
+            _ = try loader.load(data: duplicateBytes, sourcePath: "duplicates.json")
+            payload["duplicateIDs"] = []
+        } catch SceneDocumentLoader.LoadError.duplicateObjectIDs(let path, let ids) {
+            payload["duplicateIDs"] = ids
+            payload["duplicatePath"] = path
+        }
         for (id, object) in objects {
             var entry: [String: Any] = [
                 "timelineHosts": object.timelines.map { $0.host.rawValue },
@@ -363,7 +420,7 @@ enum Harness {
             for effect in object.effects {
                 for pass in effect.passes {
                     for (name, value) in pass.constantShaderValues {
-                        constants[name] = [
+                        var summary: [String: Any] = [
                             "valueKind": value.valueKind,
                             "rawValue": value.rawValue,
                             "hasComponents": value.components != nil,
@@ -372,12 +429,16 @@ enum Harness {
                             "script": value.scriptSource ?? "-",
                             "userBinding": value.userBinding ?? "-",
                             "userValueKind": value.userValueKind?.rawValue ?? "-",
+                        ]
+                        let timelineFacts: [String: Any] = [
                             "hasTimeline": value.timeline != nil,
                             "mode": value.timeline?.options.mode.rawValue ?? "-",
                             "startsPaused": value.timeline?.options.startsPaused ?? false,
                             "durationSeconds": value.timeline?.options.durationSeconds ?? -1,
                             "diagnostics": value.timelineDiagnostics,
                         ]
+                        summary.merge(timelineFacts) { _, latest in latest }
+                        constants[name] = summary
                         if name == "nullUser" {
                             let encoded = try JSONEncoder().encode(value)
                             let decoded = try JSONDecoder().decode(
@@ -474,6 +535,21 @@ class SceneTimelineDocumentTests(unittest.TestCase):
     def test_authored_document_and_layer_values_survive_resolution(self) -> None:
         self.assertTrue(self.result["authoredFutureDocumentField"])
         self.assertTrue(self.result["10"]["authoredFutureLayerField"])
+
+    def test_loaded_material_fallbacks_and_authored_indices(self) -> None:
+        self.assertTrue(self.result["matchedAuthoredValues"])
+        self.assertTrue(self.result["mixedObjectsStayAuthored"])
+        bound, plain = self.result["materialScalars"]
+        self.assertEqual(bound["metallic"], {"components": [0.75], "user": "-"})
+        self.assertAlmostEqual(bound["roughness"]["components"][0], 0.4)
+        self.assertEqual(bound["roughness"]["user"], "-")
+        self.assertEqual(bound["Alpha"]["user"], "modelMetal")
+        self.assertAlmostEqual(plain["metallic"]["components"][0], 0.61)
+        self.assertEqual(self.result["materialResources"],
+                         ["models/mat/first.mdl", "models/mat/image.json",
+                          "sounds/mat/a.ogg", "sounds/mat/b.ogg"])
+        self.assertEqual(self.result["duplicateIDs"], [-2, 7])
+        self.assertEqual(self.result["duplicatePath"], "duplicates.json")
 
     def test_vector_host_keeps_all_three_lanes_and_relative_flag(self) -> None:
         entry = self.result["20"]
