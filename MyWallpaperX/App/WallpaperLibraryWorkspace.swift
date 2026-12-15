@@ -48,6 +48,9 @@ import Foundation
     }
 
     func prepareSources(for page: WallpaperLibraryPage, query: WallpaperLibraryQueryState) {
+        // With a status for every source, prepareLocal cannot start a load.
+        let images = OnlineImageLibrary.shared
+        guard OnlineImageSource.allCases.contains(where: { images.snapshot.sourceStatuses[$0] == nil }) else { return }
         var providers = (try? WallpaperLibraryQuery.requiredProviders(page: page, state: query, relationships: relationships)) ?? []
         if page == .wallhaven { providers.insert(.wallhaven) }
         if page == .pixiv { providers.insert(.pixiv) }

@@ -170,6 +170,35 @@ struct WorkspacePause { let isUserPaused: Bool }
         workspace.prepareSources([.pixiv])
         checks["cover-source-demand-can-prepare-an-unopened-provider"] = OnlineImageLibrary.shared.preparedSources == [.wallhaven, .pixiv]
 
+        let online = OnlineImageLibrary.shared
+        online.snapshot.sourceStatuses[.wallhaven] = .init(phase: .failed(message: "fixture"), hasSuccessfulScan: false)
+        online.preparedSources = []
+        workspace.prepareSources(for: .pixiv, query: .init())
+        checks["one-scanned-source-does-not-suppress-demand-for-the-missing-source"] = online.preparedSources == [.pixiv]
+        online.snapshot.sourceStatuses = [:]
+
+        let list = WallpaperPlaylist(name: "Source readiness", sidebarRank: 0)
+        let local = WallpaperReference(provider: .videoLibrary, sourceID: "prep-first")
+        let moved = WallpaperReference(provider: .videoLibrary, sourceID: "prep-cyclic")
+        let pixivSource = WallpaperReference(provider: .pixiv, sourceID: "prep-last:p0")
+        func readiness(aliases: [WallpaperReferenceAlias] = []) -> UserCollectionsSnapshot {
+            .init(revision: 1, resetEpoch: initial.resetEpoch, playlists: [list], members: [
+                .init(playlistID: list.id, reference: local, position: 0, addedAt: .distantPast),
+                .init(playlistID: list.id, reference: moved, position: 1, addedAt: .distantPast),
+                .init(playlistID: list.id, reference: pixivSource, position: 2, addedAt: .distantPast)
+            ], favorites: [], recent: [], aliases: aliases, locators: [])
+        }
+        checks["readiness-finds-a-late-selected-source-before-visibility-filters"] = try WallpaperLibraryQuery.requiredProviders(
+            page: .playlist(list.id), state: .init(search: "not visible", providers: [.pixiv], kinds: [.scene]), relationships: readiness()) == [.pixiv]
+        let cycle = readiness(aliases: [.init(alias: local, canonical: moved, proof: .explicitUserRelocation),
+                                        .init(alias: moved, canonical: local, proof: .explicitUserRelocation)])
+        do {
+            _ = try WallpaperLibraryQuery.requiredProviders(page: .playlist(list.id), state: .init(providers: [.pixiv]), relationships: cycle)
+            checks["filtered-out-alias-cycle-still-rejects-readiness"] = false
+        } catch let error as UserCollectionsError {
+            checks["filtered-out-alias-cycle-still-rejects-readiness"] = error == .corruptData("alias cycle")
+        }
+
         let video = WallpaperReference(provider: .videoLibrary, sourceID: "local-v")
         let image = WallpaperReference(provider: .staticImageLibrary, sourceID: "local-i")
         let download = WallpaperReference(provider: .steamWorkshop, sourceID: "web:remote")

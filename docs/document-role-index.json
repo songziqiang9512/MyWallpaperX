@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a2d0432f405e213305f98b01def8112b3fbaf407fb40b23b714bb8572e4f765d",
+        "sourceSHA256": "8c9746b47a301a2896649db3fa8f8a2dcdf68f25aa277d96b533dcbd6c7e422d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对启动与来源扫描回执中的行索引、重复引用覆盖顺序、别名与定位校验。",
-        "limitations": "Linux 验证了纯查询、页面投影以及合成来源扫描回执；未验证 macOS 原生加载和网格绘制。"
+        "scope": "核对切页来源预加载和状态条需求，含冷暖状态、筛选、别名错误顺序及真实启动任务。",
+        "limitations": "Linux 使用真实查询和受控准备回执验证，未执行 macOS 窗口绘制、原生订阅或网络扫描。"
       }
     },
     {

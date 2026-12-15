@@ -29,6 +29,14 @@ nonisolated enum WallpaperLibraryQuery {
                                   relationships: UserCollectionsSnapshot) throws -> Set<WallpaperProvider> {
         var result = Set<WallpaperProvider>()
         func collect(_ references: some Collection<WallpaperReference>) throws {
+            if relationships.aliases.isEmpty {
+                let filter = state.providers
+                let limit = filter.isEmpty ? WallpaperProvider.allCases.count : filter.count
+                for reference in references where filter.isEmpty || filter.contains(reference.provider) {
+                    if result.insert(reference.provider).inserted, result.count == limit { break }
+                }
+                return
+            }
             // Keep the first match so a sparse list does not scan its prefix
             // twice. Empty lists have no alias dependency.
             let first = references.startIndex
