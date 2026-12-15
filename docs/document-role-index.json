@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "76a07101c7845e282d613c7b4fdca0996f79c103a23a93ae354ff3436d4a3393",
+        "sourceSHA256": "a3b6852aad061f842f6b8a76e3f607a1886df231d95ee2c4b571790380890cab",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SIL 首显路径投影、原后台文件检查和实际空页与通知的来源读取时机。",
+        "scope": "核对 SIL 首显路径投影、原后台文件检查、空页通知，以及 Pixabay 网格进入时的同步来源投影。",
         "limitations": "Linux 分别覆盖 JSON 首发布与原反馈投影；不证明 AppKit 像素、真实图库或 macOS 冷盘时延。"
       }
     },

@@ -153,6 +153,19 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
         let explicitPublished = service.libraryContentItemForExplicitPlayback(id: 1)
         checks["explicit-action-reuses-source-metadata-and-never-infers-a-backing-alias"] = explicitPublished?.metadata.fileSizeBytes == Int64(sourceRow.fileSize)
             && explicitPublished?.metadata.createdAt == sourceRow.creationDate && explicitPublished?.aliases.isEmpty == true
+        let differentPathFacts = WallpaperContentLocalFacts(isPublishedLocally: true,
+            isAvailable: true, canPlay: true, canDelete: false, localURL: two)
+        let remoteItem = PixabayVideoItem(id: 1)
+        let publishedTitle = PixabayLibraryContentProjection.project(item: remoteItem, download: sourceRow,
+            facts: differentPathFacts)
+        let itemTitle = PixabayLibraryContentProjection.project(item: remoteItem, facts: differentPathFacts)
+        let fallbackTitle = PixabayLibraryContentProjection.project(sourceID: 1, facts: differentPathFacts)
+        checks["card-title-priority-is-independent-of-the-current-path-fact"] =
+            publishedTitle?.title == one.lastPathComponent && publishedTitle?.locator.path == two.path
+            && itemTitle?.title == remoteItem.displayTitle && itemTitle?.locator.path == two.path
+            && fallbackTitle?.title == two.lastPathComponent && fallbackTitle?.locator.path == two.path
+        checks["conflicting-pixabay-source-ids-fail-before-fallback-title"] =
+            PixabayLibraryContentProjection.project(download: sourceRow, sourceID: 2, facts: differentPathFacts) == nil
         let relationships = UserCollectionsSnapshot(revision: 0, resetEpoch: UUID(), playlists: [], members: [], favorites: [], recent: [], aliases: [], locators: [])
         // The new downloads page consumes the same source values through the
         // production pure query. Progress, sorting and searching never rescan.

@@ -157,7 +157,7 @@ final class PixabayService: ObservableObject {
             revision: contentChanged ? downloadedContent.revision &+ 1 : downloadedContent.revision,
             entries: entries, status: status ?? downloadedContent.status)
         if downloadedContent != next { downloadedContent = next }
-        let availableIDs = Set(entries.filter(\.isAvailable).map(\.id))
+        let availableIDs = Set(entries.compactMap { $0.isAvailable ? $0.id : nil })
         if downloadedIDs != availableIDs { downloadedIDs = availableIDs }
     }
 

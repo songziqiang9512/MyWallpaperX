@@ -34,8 +34,8 @@ enum PixabayLibraryContentProjection {
         metadata.previewURL = item?.previewThumbnailURL
         metadata.previewVideoURL = item?.videoPreviewURL
         metadata.resourceRevision = facts.resourceRevision ?? download?.thumbnailSourceKey
-        let localTitle = facts.isPublishedLocally ? facts.localURL?.lastPathComponent : nil
-        let title = download?.localURL.lastPathComponent ?? item?.displayTitle ?? localTitle ?? "Pixabay #\(sourceID)"
+        let title = download?.localURL.lastPathComponent ?? item?.displayTitle
+            ?? (facts.isPublishedLocally ? facts.localURL?.lastPathComponent : nil) ?? "Pixabay #\(sourceID)"
         let alias = facts.isPublishedLocally ? backing?.alias.flatMap { $0.canonical == reference ? $0 : nil } : nil
         return WallpaperContentItem(
             reference: reference, providerReference: reference,
