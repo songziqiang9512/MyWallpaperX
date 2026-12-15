@@ -72,7 +72,8 @@ import AppKit
 
     func updatePageChrome(_ state: WallpaperLibraryPresentationState) {
         let page = state.page
-        let epoch = workspace.relationships.resetEpoch
+        let relationships = workspace.relationships
+        let epoch = relationships.resetEpoch
         func action(_ title: String, _ perform: @escaping (WallpaperLibraryWindowComposition) -> Void) -> (
             String, () -> Void
         ) {
@@ -94,9 +95,10 @@ import AppKit
         var notices = [workspace.recoveryMessage, state.lastError].compactMap { $0 }.filter { !$0.isEmpty }
         var noticeActions: [(String, () -> Void)] = []
         var noticeActionIdentities: [AnyHashable] = []
-        let dependencies =
+        // Compute against this render snapshot only if feedback consumes the result.
+        lazy var dependencies =
             (try? WallpaperLibraryQuery.requiredProviders(
-                page: state.page, state: state.query, relationships: workspace.relationships)) ?? []
+                page: state.page, state: state.query, relationships: relationships)) ?? []
         if state.page == .playlists {
             let total = workspace.relationships.playlists.count
             let visible = state.directoryEntries.count
@@ -136,26 +138,26 @@ import AppKit
             }
         }
         var failedProviders: Set<WallpaperProvider> = []
-        for provider in [.pixabay] + OnlineImageSource.allCases.map(\.provider) where dependencies.contains(provider) {
+        for provider in [.pixabay] + OnlineImageSource.allCases.map(\.provider) {
             guard let scan = workspace.catalog.catalog.sourceScanStatuses[provider] else { continue }
             let notice: String
             switch scan.phase {
-            case .loading where scan.hasSuccessfulScan:
+            case .loading where scan.hasSuccessfulScan && dependencies.contains(provider):
                 notice =
                     provider == .pixabay
                     ? String(localized: "Refreshing downloaded Pixabay wallpapers…")
                     : String(localized: "Refreshing downloaded online images…")
-            case .ready(let warnings) where !warnings.isEmpty:
+            case .ready(let warnings) where !warnings.isEmpty && dependencies.contains(provider):
                 let title =
                     provider == .pixabay
                     ? String(localized: "Downloaded from Pixabay:") : String(localized: "Online images:")
                 notice = ([title] + warnings).joined(separator: "\n")
-            case .failed(let reason):
+            case .failed(let reason) where dependencies.contains(provider):
                 failedProviders.insert(provider)
                 notice =
                     scan.hasSuccessfulScan
                     ? String(localized: "Refresh failed. The current content was kept.") + "\n" + reason : reason
-            case .loading, .ready: continue
+            case .loading, .ready, .failed: continue
             }
             if !notices.contains(notice) { notices.append(notice) }
         }
@@ -171,6 +173,15 @@ import AppKit
                     OnlineImageLibrary.shared.refreshLocal(failedSources)
                 })
             noticeActionIdentities.append(failedSources)
+        }
+        func awaitsSource() -> Bool {
+            let loaded = workspace.catalog.catalog.loadedProviders
+            // The real dependencies are always inside the explicit filter, when present.
+            let filter = state.query.providers
+            if filter.isEmpty {
+                if WallpaperProvider.allCases.allSatisfy(loaded.contains) { return false }
+            } else if filter.isSubset(of: loaded) { return false }
+            return !dependencies.isSubset(of: loaded)
         }
         if state.page == .playlists {
             if state.directoryEntries.isEmpty,
@@ -189,7 +200,7 @@ import AppKit
         } else if !state.page.isRemoteBrowse, state.queryResult.items.isEmpty {
             if scanFailed {
                 message = String(localized: "No wallpapers to show right now")
-            } else if !dependencies.isSubset(of: workspace.catalog.catalog.loadedProviders) {
+            } else if awaitsSource() {
                 message = String(localized: "Loading wallpaper…")
             } else if filtered {
                 message = String(localized: "No wallpapers match the filters")

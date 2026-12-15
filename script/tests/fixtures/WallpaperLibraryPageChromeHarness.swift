@@ -628,6 +628,50 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             probe.apply(relation)
             checks["relation-count-\(page)-remains-known-before-source-hydration"] = grid.scrollView.pullCountText == "显示 2 / 共 3 张壁纸"
         }
+        do {
+            let originalCatalog = probe.workspace.catalog.catalog
+            let originalRelationships = probe.workspace.relationships
+            let before = probe.workspace.presentation.state
+            defer {
+                probe.workspace.catalog.catalog = originalCatalog
+                probe.workspace.relationships = originalRelationships
+                probe.apply(before); settle()
+            }
+            let id = UUID()
+            let imported = WallpaperReference(provider: .wallhaven, sourceID: "chrome-source")
+            probe.workspace.relationships = .init(revision: 5, resetEpoch: originalRelationships.resetEpoch,
+                playlists: [.init(id: id, name: "Sources", sidebarRank: 0)],
+                members: [.init(playlistID: id, reference: reference(0), position: 0, addedAt: .distantPast)],
+                favorites: [], recent: [],
+                aliases: [.init(alias: reference(0), canonical: imported, proof: .publishedDownload)], locators: [])
+            let warning = "Playlist source warning"
+            let unrelated = "Other source failure"
+            probe.workspace.catalog.catalog.loadedProviders = [.videoLibrary]
+            probe.workspace.catalog.catalog.sourceScanStatuses = [
+                .wallhaven: .init(phase: .loading, hasSuccessfulScan: false),
+                .pixiv: .init(phase: .failed(message: unrelated), hasSuccessfulScan: false),
+            ]
+            var mixed = state(.playlist(id))
+            mixed.query.providers = [.videoLibrary]
+            probe.apply(mixed); settle()
+            checks["filtered-playlist-empty-uses-known-provider-without-waiting-for-unrelated-owners"] =
+                label("没有符合条件的壁纸") != nil && label("正在载入壁纸…") == nil
+                && label(unrelated) == nil && button("清空筛选") != nil
+            mixed.query.providers = [.wallhaven]
+            probe.apply(mixed); settle()
+            checks["canonical-playlist-provider-that-is-not-yet-loaded-still-reports-loading"] =
+                label("正在载入壁纸…") != nil && label(unrelated) == nil
+            probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] =
+                .init(phase: .ready(warnings: [warning]), hasSuccessfulScan: true)
+            let installedRow = WallpaperContentItem(reference: imported, providerReference: imported,
+                locator: .init(mediaKind: .image), title: "Canonical cover", kind: .image,
+                publishedAvailability: .available, capabilities: [.play, .organize],
+                metadata: .init(), acquisition: .idle, update: .idle, aliases: [reference(0)])
+            mixed.queryResult = .init(items: [installedRow], unfilteredCount: 1)
+            probe.apply(mixed); settle()
+            checks["nonempty-playlist-still-shows-current-canonical-source-warning"] =
+                label("在线图片：\n"+warning) != nil && label(unrelated) == nil && label("正在载入壁纸…") == nil
+        }
         let previousRelationCount = grid.scrollView.pullCountText
         var playlistCount = state(.playlist(UUID()))
         playlistCount.queryResult = .init(items: Array(values.prefix(2)), unfilteredCount: 3)

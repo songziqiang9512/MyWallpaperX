@@ -255,10 +255,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b563d4a7215c64ba14eb726a17ea738f14fe79204939a2f1b8c83237a429c5a7",
+        "sourceSHA256": "76a07101c7845e282d613c7b4fdca0996f79c103a23a93ae354ff3436d4a3393",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SIL 首份临时目录的路径投影、既有后台文件事实与启动入口。",
-        "limitations": "Linux 配对覆盖真实 JSON 到首发布以及路径字节；不证明 AppKit 首屏像素、真实图库或 macOS 冷盘时延。"
+        "scope": "核对 SIL 首显路径投影、原后台文件检查和实际空页与通知的来源读取时机。",
+        "limitations": "Linux 分别覆盖 JSON 首发布与原反馈投影；不证明 AppKit 像素、真实图库或 macOS 冷盘时延。"
       }
     },
     {
