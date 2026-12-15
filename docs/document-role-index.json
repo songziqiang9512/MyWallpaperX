@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d2299b1298c2fd3ed9eea29fe2c14213ed8249848fde784d0984a20fb6f50bdc",
+        "sourceSHA256": "71a7277749256591ae530a73770782521b9812198eae8bbf93869aa8a99102b8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊分页字段校验、链接解析范围、同 ID 回包覆盖、快照恢复与详情回退。",
-        "limitations": "仅核对离线回复、查询和网格数据准备；未验真实 Steam 网络、macOS 相对时间显示或 AppKit 绘制。"
+        "scope": "核对作者工坊已载集合、非空搜索字段与 ID 匹配顺序、查询内复用和分页边界。",
+        "limitations": "仅验证离线检索到发布及现有账号分页夹具；未验真实 Steam 网络、AppKit 首帧或物理滚动。"
       }
     },
     {

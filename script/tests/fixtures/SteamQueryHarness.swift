@@ -165,6 +165,36 @@ final class QueryTransport: SteamServiceTransporting {
         searchProjection.updateDisplayedBrowserItems()
         precondition(searchProjection.displayedBrowserItems.map(\.id) == ["123456789"],
                      "the real browser projection must consume the shared URL parser")
+        let longTag = String(repeating: "前", count: 26) + " Long-Tag 🌗"
+        let authorRows = (0..<108).map { index -> Projection.MembershipItem in
+            var row = Projection.MembershipItem(id: String(100_000_000 + index))
+            row.title = index == 5 ? "Φῶς" : "Works"
+            row.author = index % 11 == 0 ? "I\u{307} Creator" : "İ Creator"
+            row.summary = index % 3 == 0 ? "" : "café e\u{301}"
+            row.descriptionText = index == 7 ? "description-only 🌙" : row.summary
+            row.tags = index < 20 ? ["unique-\(index)"] : ["MÉDIA", "ME\u{301}DIA", "Scene", longTag]
+            return row
+        }
+        searchProjection.browserItems = authorRows
+        let fetchedBeforeFilter = wire.requests.count
+        let searches = ["MÉDIA", "i", "I\u{307}", "Creator", "café", "e\u{301}", "Φῶς", "Long-Tag", "description-only",
+                        "not found", " \n ", " 0000100000007 ", "unique-11",
+                        "https://steamcommunity.com/sharedfiles/filedetails/?id=100000007", "MÉDIA"]
+        for query in searches {
+            let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let folded = search.localizedLowercase
+            let workID = Projection.workshopItemIDSearchID(from: search)?.localizedLowercase ?? folded
+            let expected = search.isEmpty ? authorRows : authorRows.filter {
+                $0.title.localizedLowercase.contains(folded) || $0.author.localizedLowercase.contains(folded)
+                    || $0.summary.localizedLowercase.contains(folded) || $0.descriptionText.localizedLowercase.contains(folded)
+                    || $0.tags.contains { $0.localizedLowercase.contains(folded) } || $0.id.localizedLowercase.contains(workID)
+            }
+            searchProjection.browserQuery = query
+            searchProjection.updateDisplayedBrowserItems()
+            precondition(searchProjection.displayedBrowserItems.map(\.id) == expected.map(\.id),
+                         "Author search must preserve order and fresh language/field/ID matching: \(query)")
+        }
+        precondition(wire.requests.count == fetchedBeforeFilter, "Author local search must not fetch later pages")
         let key = browse.makePersonalKey(source: .mySubscriptions, accountSteamID: "a", contentMode: .all,
             filters: .none, search: "", window: .allTime, personalSort: .fileSize)
         browse.resetFor(key: key)

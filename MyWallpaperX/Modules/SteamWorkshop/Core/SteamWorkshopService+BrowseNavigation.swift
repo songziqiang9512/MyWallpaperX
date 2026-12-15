@@ -203,12 +203,38 @@ extension SteamWorkshopService {
 
         let normalizedQuery = query.localizedLowercase
         let idQuery = Self.workshopItemIDSearchID(from: query)?.localizedLowercase ?? normalizedQuery
+        var lastAuthor: (raw: String, matches: Bool)?
+        func matchesAuthor(_ raw: String) -> Bool {
+            if let lastAuthor, lastAuthor.raw.utf8.elementsEqual(raw.utf8) { return lastAuthor.matches }
+            let matches = raw.localizedLowercase.contains(normalizedQuery)
+            lastAuthor = (raw, matches)
+            return matches
+        }
+        // Never retain search data between invocations. Stop sampling when
+        // tags are mostly novel; the next query starts with a new small budget.
+        var tagMatches: [Data: Bool] = [:]
+        var tagBudget = 16
+        func matchesTag(_ raw: String) -> Bool {
+            guard tagBudget > 0, raw.utf8.count <= 64 else { return raw.localizedLowercase.contains(normalizedQuery) }
+            let key = Data(raw.utf8)
+            if let matches = tagMatches[key] {
+                tagBudget = min(tagBudget + 1, 16)
+                return matches
+            }
+            let matches = raw.localizedLowercase.contains(normalizedQuery)
+            tagBudget -= 1
+            if tagBudget > 0, tagMatches.count < 64 { tagMatches[key] = matches }
+            return matches
+        }
+        func matchesProse(_ raw: String) -> Bool {
+            (raw.isEmpty ? raw : raw.localizedLowercase).contains(normalizedQuery)
+        }
         displayedBrowserItems = browserItems.filter {
             $0.title.localizedLowercase.contains(normalizedQuery)
-                || $0.author.localizedLowercase.contains(normalizedQuery)
-                || $0.summary.localizedLowercase.contains(normalizedQuery)
-                || $0.descriptionText.localizedLowercase.contains(normalizedQuery)
-                || $0.tags.contains(where: { $0.localizedLowercase.contains(normalizedQuery) })
+                || matchesAuthor($0.author)
+                || matchesProse($0.summary)
+                || (!$0.descriptionText.utf8.elementsEqual($0.summary.utf8) && matchesProse($0.descriptionText))
+                || $0.tags.contains(where: matchesTag)
                 || $0.id.localizedLowercase.contains(idQuery)
         }
 
