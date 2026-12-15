@@ -16,6 +16,7 @@ typealias Sequence = WallpaperPlaybackSequence
                   runtime: runtime, isPlayable: playable)
         }
         let a = entry("a"), b = entry("b"), c = entry("c"), d = entry("d")
+        checks.merge(try WallpaperPlaybackQueuePanel.verify(a.reference, b.reference, c.reference)) { _, value in value }
         let source = Sequence.Source.page(.playlist(UUID()))
         func snapshot(_ entries: [Sequence.Entry], _ revision: UInt64 = 1, source selectedSource: Sequence.Source? = nil) throws -> Sequence.Snapshot {
             try .init(source: selectedSource ?? source, revision: revision, entries: entries)
@@ -567,5 +568,41 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["loopOrDisabledAutoSwitchDisarmsWithoutInventedEnded"] = adjusted.deadline == nil
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
+    }
+}
+
+// Exercise the queue's actual value projection without a window or table.
+private enum WallpaperPlaybackQueuePanel {
+    // PRODUCTION_QUEUE_ROWS
+
+    static func verify(_ a: WallpaperReference, _ b: WallpaperReference, _ c: WallpaperReference) throws -> [String: Bool] {
+        func ref(_ id: String) -> WallpaperReference { .init(provider: .videoLibrary, sourceID: id) }
+        let same = ref("same"), captured = ref("captured"), bad = ref("bad")
+        let resolver = try WallpaperLibraryQuery.Resolver(aliases: [
+            .init(alias: same, canonical: a, proof: .publishedDownload),
+            .init(alias: captured, canonical: b, proof: .publishedDownload),
+            .init(alias: bad, canonical: bad, proof: .publishedDownload)
+        ])
+        let history = try [b, a, c].map(resolver.resolve)
+        let past: [Row] = [.wallpaper(history[2], .history), .wallpaper(history[0], .history)]
+        let (rows, count) = queueRows(history: history, references: [same, captured, b], current: a,
+                                     pending: captured, mode: .random, resolver: resolver)
+        let (failed, boundary) = queueRows(history: history, references: [b, bad], current: a,
+                                          pending: nil, mode: .random, resolver: resolver)
+        let empty = queueRows(history: [], references: [same], current: a, pending: nil, mode: .random, resolver: resolver)
+        let loop = queueRows(history: [], references: [], current: a, pending: nil, mode: .loop, resolver: nil)
+        return [
+            "queueKeepsHistoryBoundaryAndOriginalPendingIdentity": count == 2 && rows == past + [
+                .message(String(localized: "Shuffle Candidates")), .wallpaper(history[0], .upcoming(captured, preparing: true)),
+                .wallpaper(history[0], .upcoming(b, preparing: false))],
+            "queueDistinguishesSectionsAndCapturedAliases": rows.map(\.id) == [
+                .history(c), .history(b), .message, .upcoming(captured), .upcoming(b)],
+            "queueLateAliasFailureDiscardsWholeUpcomingSectionOnly": boundary == 2
+                && failed == past + [.message(String(localized: "No Upcoming Wallpapers"))],
+            "queueOmitsShuffleHeadingWhenAllCandidatesResolveToCurrent": empty.1 == 0
+                && empty.0 == [.message(String(localized: "No Upcoming Wallpapers"))],
+            "queueLoopWithoutResolverStillReportsRepeat": loop.1 == 0
+                && loop.0 == [.message(String(localized: "Current Wallpaper Repeats"))]
+        ]
     }
 }

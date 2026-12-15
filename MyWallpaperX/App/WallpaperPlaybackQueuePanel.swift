@@ -78,7 +78,8 @@ import AppKit
     private lazy var dataSource = NSTableViewDiffableDataSource<Int, RowID>(tableView: table) { [weak self] table, _, _, id in
         self?.cell(for: id, in: table) ?? NSView()
     }
-    private var rows: [RowID: Row] = [:]
+    private var rows: [Row] = []
+    private var rowOffsets: [RowID: Int] = [:]
     private var revision: Revision?
     private var resolverRevision: ResolverRevision?
     private var resolver: WallpaperLibraryQuery.Resolver?
@@ -274,6 +275,7 @@ import AppKit
         resolverRevision = nil
         scroll.resetViewport()
         rows.removeAll()
+        rowOffsets.removeAll()
         dataSource.apply(NSDiffableDataSourceSnapshot<Int, RowID>(), animatingDifferences: false)
         drainTransitionCompletions()
     }
@@ -311,7 +313,7 @@ import AppKit
             var firstUpcoming: RowID?
             var firstUpcomingReference: WallpaperReference?
             for identifier in identifiers {
-                guard case .wallpaper(_, .upcoming(let reference, _))? = rows[identifier] else { continue }
+                guard case .wallpaper(_, .upcoming(let reference, _))? = queueRow(for: identifier) else { continue }
                 firstUpcoming = identifier
                 firstUpcomingReference = reference
                 break
@@ -320,9 +322,10 @@ import AppKit
                previousRevision.pending == nil, pendingReference == firstUpcomingReference {
                 revision = nextRevision
                 let selected = itemIdentifier(at: table.selectedRow)
-                if case .wallpaper(let item, .upcoming(_, let wasPreparing))? = rows[firstUpcoming],
+                if let offset = rowOffsets[firstUpcoming],
+                   case .wallpaper(let item, .upcoming(_, let wasPreparing)) = rows[offset],
                    wasPreparing != true {
-                    rows[firstUpcoming] = .wallpaper(item, .upcoming(firstUpcomingReference, preparing: true))
+                    rows[offset] = .wallpaper(item, .upcoming(firstUpcomingReference, preparing: true))
                     if let index = dataSource.row(forItemIdentifier: firstUpcoming) {
                         table.reloadData(forRowIndexes: IndexSet(integer: index), columnIndexes: IndexSet(integer: 0))
                     }
@@ -357,22 +360,8 @@ import AppKit
             .map { String(localized: "From: \($0)") } ?? ""
         let references = sequence.upcomingReferences(mode: mode)
         let current = resolver.flatMap { try? $0.canonical(session.reference) } ?? session.reference
-        let historyRows: [Row] = history.reversed().filter { $0.reference != current }.map { .wallpaper($0, .history) }
-        let upcomingRows: [Row] = resolver.flatMap { resolver in
-            try? references.compactMap { reference in
-                let item = try resolver.resolve(reference)
-                guard item.reference != current else { return nil }
-                return .wallpaper(item, .upcoming(reference, preparing: reference == sequence.pending?.proposal.entry.reference))
-            }
-        } ?? []
-        var nextRows = historyRows
-        if upcomingRows.isEmpty {
-            nextRows.append(.message(mode == .loop ? String(localized: "Current Wallpaper Repeats")
-                                                   : String(localized: "No Upcoming Wallpapers")))
-        } else {
-            if mode == .random { nextRows.append(.message(String(localized: "Shuffle Candidates"))) }
-            nextRows += upcomingRows
-        }
+        let (nextRows, historyCount) = Self.queueRows(history: history, references: references, current: current,
+                                                      pending: pendingReference, mode: mode, resolver: resolver)
         revision = nextRevision
         let previousIdentifiers = applyRows(nextRows, animatingAfter: anchor == nil ? nil : visibleRow)
         let selection = previousSelection.flatMap { dataSource.row(forItemIdentifier: $0) }
@@ -385,7 +374,7 @@ import AppKit
             }
         }
         table.layoutSubtreeIfNeeded()
-        let upcomingOrigin = historyRows.isEmpty ? 0 : table.rect(ofRow: historyRows.count).minY
+        let upcomingOrigin = historyCount == 0 ? 0 : table.rect(ofRow: historyCount).minY
         upcomingExtent = table.rect(ofRow: table.numberOfRows - 1).maxY - upcomingOrigin
         let headerHeight: CGFloat = sourceLabel.stringValue.isEmpty ? 34 : 48
         if sectionHeight.constant != headerHeight {
@@ -416,8 +405,42 @@ import AppKit
         updateSectionHeading(showsHistory: scroll.showsHistory)
     }
 
+    private static func queueRows(history: [WallpaperContentItem], references: [WallpaperReference],
+                                  current: WallpaperReference, pending: WallpaperReference?,
+                                  mode: WallpaperPlaybackSequence.Mode,
+                                  resolver: WallpaperLibraryQuery.Resolver?) -> ([Row], Int) {
+        let past: [Row] = history.reversed().compactMap {
+            $0.reference == current ? nil : .wallpaper($0, .history)
+        }
+        var next = past
+        if let resolver, !references.isEmpty {
+            // Without aliases each admitted reference contributes one row.
+            if resolver.preservesSourceRows {
+                next.reserveCapacity(past.count + references.count + (mode == .random ? 1 : 0))
+            }
+            do {
+                for reference in references {
+                    let item = try resolver.resolve(reference)
+                    guard item.reference != current else { continue }
+                    if mode == .random, next.count == past.count {
+                        next.append(.message(String(localized: "Shuffle Candidates")))
+                    }
+                    next.append(.wallpaper(item, .upcoming(reference, preparing: reference == pending)))
+                }
+            } catch {
+                // A bad alias invalidates the entire upcoming segment, not history.
+                next = past
+            }
+        }
+        if next.count == past.count {
+            next.append(.message(mode == .loop ? String(localized: "Current Wallpaper Repeats")
+                                              : String(localized: "No Upcoming Wallpapers")))
+        }
+        return (next, past.count)
+    }
+
     private func applyRows(_ next: [Row], animatingAfter anchor: Int?) -> [RowID] {
-        let nextIDs = next.map(\.id)
+        let nextIDs = next.indices.map { next[$0].id }
         let previousIDs = dataSource.snapshot().itemIdentifiers
         let sameOrder = nextIDs == previousIDs
         // Only animate a small visible update whose prefix cannot move the reading position.
@@ -429,12 +452,15 @@ import AppKit
             } == true
         var changed = IndexSet()
         if sameOrder || animate {
-            for (index, row) in next.enumerated() {
-                guard let old = rows[row.id], old != row else { continue }
+            for index in next.indices {
+                guard let offset = rowOffsets[nextIDs[index]], rows[offset] != next[index] else { continue }
                 changed.insert(index)
             }
         }
-        rows = Dictionary(uniqueKeysWithValues: zip(nextIDs, next))
+        // Retain one contiguous copy of the cards. Offsets belong to this
+        // generation, even while AppKit is still applying the new snapshot.
+        rowOffsets = Dictionary(uniqueKeysWithValues: zip(nextIDs, next.indices))
+        rows = next
         if sameOrder {
             if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
             return previousIDs
@@ -445,6 +471,10 @@ import AppKit
         if animate && !changed.isEmpty { snapshot.reloadItems(changed.map { nextIDs[$0] }) }
         dataSource.apply(snapshot, animatingDifferences: animate)
         return previousIDs
+    }
+
+    private func queueRow(for id: RowID) -> Row? {
+        rowOffsets[id].map { rows[$0] }
     }
 
     private func itemIdentifier(at index: Int) -> RowID? {
@@ -469,18 +499,18 @@ import AppKit
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow index: Int) -> CGFloat {
-        itemIdentifier(at: index).flatMap { rows[$0]?.height } ?? tableView.rowHeight
+        itemIdentifier(at: index).flatMap { queueRow(for: $0)?.height } ?? tableView.rowHeight
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow index: Int) -> Bool {
-        if let id = itemIdentifier(at: index), case .wallpaper(let item, let placement)? = rows[id] {
+        if let id = itemIdentifier(at: index), case .wallpaper(let item, let placement)? = queueRow(for: id) {
             return placement.isSelectable && item.capabilities.contains(.play)
         }
         return false
     }
 
     private func cell(for rowID: RowID, in tableView: NSTableView) -> NSView? {
-        guard let value = rows[rowID] else { return nil }
+        guard let value = queueRow(for: rowID) else { return nil }
         let id = NSUserInterfaceItemIdentifier("queue-row")
         let row = tableView.makeView(withIdentifier: id, owner: nil) as? WallpaperPlaybackQueueCell
             ?? WallpaperPlaybackQueueCell(identifier: id)
@@ -507,7 +537,7 @@ import AppKit
     private func play(at index: Int) {
         guard acceptsInput, WallpaperLibrarySheetPresentation.permitsInput(in: window),
               let id = itemIdentifier(at: index),
-              case .wallpaper(let item, let placement)? = rows[id], placement.isSelectable,
+              case .wallpaper(let item, let placement)? = queueRow(for: id), placement.isSelectable,
               item.capabilities.contains(.play),
               let session = manager.libraryPlaybackSequence.committed, session.ticket == revision?.ticket else { return }
         let reference: WallpaperReference

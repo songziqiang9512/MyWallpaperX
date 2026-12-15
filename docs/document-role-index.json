@@ -224,13 +224,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "用户认可效果图后按唯一执行计划完成全功能与旧 UI 退役验收；稳定职责交回 AppKit/业务合同，不保并列旧 UI 目标。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "291da8bcf8ac023c9ec674c99750cd6ad7fc29009cca4d4213f3709fb6d69b30",
+        "sourceSHA256": "b821a4f2255f38b076bae744339077979fe058091031db4b50352f3aecbe00c2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
-        "limitations": "当前布局和验证来自合入的主仓批次，保留各自签名收据。"
+        "scope": "核对播放队列打开与刷新时的行索引、待播段回退、来源标识和滚动锚点；保留原生视图行为门。",
+        "limitations": "本次只在 Linux 运行受控 Swift 行为对照；不替代 macOS 表格、封面、滚动与开合动画验证。"
       }
     },
     {
