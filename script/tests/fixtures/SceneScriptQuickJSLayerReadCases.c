@@ -1,9 +1,100 @@
 #include "SceneScriptQuickJSFixture.h"
+#include "SceneQuickJSInternal.h"
 
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+
+static MWXSceneQuickJSDomain *make_authored_effect_catalog(
+    MWXSceneScriptQuickJSFixture *fixture, uint32_t layer_count
+) {
+    char diagnostic[256] = "";
+    const double origin[3] = {0, 0, 0};
+    const double size[2] = {20, 30};
+    MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
+        2 * 1024 * 1024, 512 * 1024, 100000, diagnostic, sizeof(diagnostic)
+    );
+    fixture->failures += mwx_fixture_check(domain != NULL, "authored effect domain", diagnostic);
+    if (domain == NULL) return NULL;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_catalog(
+        domain, layer_count, 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+        "authored effect layer catalog", diagnostic);
+    for (uint32_t index = 0; index < layer_count; ++index) {
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_descriptor(
+            domain, index, index + 1, 0, 0, "layer", 5, origin, size, diagnostic, sizeof(diagnostic)) ==
+            MWX_SCENE_QUICKJS_OK, "authored effect layer descriptor", diagnostic);
+    }
+    return domain;
+}
+
+static void check_authored_effect_budget(MWXSceneScriptQuickJSFixture *fixture) {
+    const uint32_t layer_count = 20;
+    const char *names[1024] = {"opacity"};
+    uint8_t visible[1024] = {0};
+    MWXSceneQuickJSDomain *domain = make_authored_effect_catalog(fixture, layer_count);
+    if (domain == NULL) return;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 0, 0, NULL, NULL) == MWX_SCENE_QUICKJS_OK &&
+        mwx_scene_quickjs_domain_configure_layer_effects(domain, 0, 0, NULL, NULL) == MWX_SCENE_QUICKJS_OK,
+        "empty effect configuration is repeatable and does not claim the slot", NULL);
+    for (uint32_t index = 0; index < 15; ++index) {
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+            domain, index, 1024, names, visible) == MWX_SCENE_QUICKJS_OK,
+            "authored effect catalog below shared budget", NULL);
+    }
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 0, 1, names, visible) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
+        "already installed catalog is rejected before reaching its budget", NULL);
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 15, 1023, names, visible) == MWX_SCENE_QUICKJS_OK,
+        "authored effect catalog one below shared budget", NULL);
+
+    const char *source = "export function update(){const layer=thisScene.createLayer({text:'sample'});"
+        "return layer?thisScene.getLayerCount():0;}";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+        domain, source, strlen(source), 51, fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_check(owner != NULL, "dynamic effect-budget peer owner", fixture->diagnostic);
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_configure_owner_layer(owner, 1, "dynamic peer owner identity");
+        fixture->failures += mwx_fixture_update(owner, 51, 0, MWX_SCENE_QUICKJS_OK, 21,
+            "dynamic layer is created without altering authored effect budget");
+        mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+            domain, layer_count, 1, names, visible) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
+            "dynamic layer cannot enter authored effect budget", NULL);
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_remove_dynamic_layers(owner),
+            "dynamic peer is cleared before installing the last authored effect", NULL);
+        mwx_scene_quickjs_owner_destroy(owner);
+    }
+    visible[0] = 2;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 16, 2, names, visible) == MWX_SCENE_QUICKJS_MEMORY_EXCEEDED,
+        "shared limit precedes invalid values", NULL);
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 16, 1, names, visible) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
+        "invalid value at capacity does not consume budget", NULL);
+    visible[0] = 1;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 16, 1, names, visible) == MWX_SCENE_QUICKJS_OK,
+        "corrected retry reaches the exact shared limit", NULL);
+    fixture->failures += mwx_fixture_check(
+        mwx_scene_quickjs_domain_configure_layer_effects(domain, 17, 0, NULL, NULL) == MWX_SCENE_QUICKJS_OK &&
+        mwx_scene_quickjs_domain_configure_layer_effects(domain, 17, 1, NULL, visible) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
+        "empty and malformed requests keep their behavior at the limit", NULL);
+    fixture->failures += mwx_fixture_check(
+        mwx_scene_quickjs_domain_configure_layer_effects(domain, 0, 1, names, visible) == MWX_SCENE_QUICKJS_MEMORY_EXCEEDED &&
+        mwx_scene_quickjs_domain_configure_layer_effects(domain, 17, 1, names, visible) == MWX_SCENE_QUICKJS_MEMORY_EXCEEDED,
+        "shared limit also precedes duplicate slot rejection", NULL);
+    mwx_scene_quickjs_domain_destroy(domain);
+
+    domain = make_authored_effect_catalog(fixture, 1);
+    if (domain == NULL) return;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_effects(
+        domain, 0, 1, names, visible) == MWX_SCENE_QUICKJS_OK,
+        "rebuilt domain starts with a fresh authored budget", NULL);
+    mwx_scene_quickjs_domain_destroy(domain);
+}
 
 static int64_t catalog_fixture_identity(uint32_t index) {
     if (index == 0) return -9007199254740991LL;
@@ -68,6 +159,7 @@ static void check_complete_catalog_order(MWXSceneScriptQuickJSFixture *fixture) 
 
 void mwx_fixture_layer_catalog_admission_cases(MWXSceneScriptQuickJSFixture *fixture) {
     check_complete_catalog_order(fixture);
+    check_authored_effect_budget(fixture);
     MWXSceneQuickJSDomain *invalid_parent_domain = mwx_scene_quickjs_domain_create(
         2 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic)
     );

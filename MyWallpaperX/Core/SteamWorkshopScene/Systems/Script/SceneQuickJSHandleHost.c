@@ -964,8 +964,8 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_configure_layer_effects(
     if (domain == NULL || domain->callback_active || domain->layer_snapshot_generation != 0 ||
         layer_index >= domain->authored_layer_count || count > MWX_SCENE_QUICKJS_MAX_EFFECTS ||
         (count > 0 && (names == NULL || visible == NULL))) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
-    uint64_t total = count;
-    for (uint32_t i = 0; i < domain->authored_layer_count; ++i) total += domain->layers[i].effect_count;
+    // Authored effect tables are installed once; dynamic retirement never releases one.
+    const uint32_t total = domain->configured_authored_effect_count + count;
     if (total > 16384) return MWX_SCENE_QUICKJS_MEMORY_EXCEEDED;
     MWXSceneQuickJSLayerRecord *r = &domain->layers[layer_index];
     if (!r->configured || r->effect_names != NULL) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
@@ -986,5 +986,6 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_configure_layer_effects(
     }
     memcpy(values, visible, count);
     r->effect_names = copies; r->effect_visible = values; r->effect_count = count;
+    domain->configured_authored_effect_count = total;
     return MWX_SCENE_QUICKJS_OK;
 }

@@ -432,6 +432,7 @@ struct MWXSceneQuickJSDomain {
     uint32_t free_dynamic_layer_head;
     int64_t next_dynamic_layer_id;
     uint32_t configured_layer_runtime_count;
+    uint32_t configured_authored_effect_count;
     MWXSceneQuickJSAssetPathNormalizer asset_path_normalizer;
     MWXSceneQuickJSAssetRegistrationObserver asset_registration_observer;
     void *asset_registration_opaque;
