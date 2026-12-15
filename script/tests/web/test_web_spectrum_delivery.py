@@ -43,12 +43,16 @@ enum WKContentWorld { case page }
 @MainActor var formattedValueCount = 0
 @MainActor var formattingCalls = 0
 @MainActor func recordSpectrum(format: String, arguments: [CVarArg]) -> String {
+    // Reject a reintroduced batch before reaching platform-dependent Foundation.
+    precondition(arguments.count == 1, "format exactly one spectrum bin per Foundation call")
     formattingCalls += 1
-    formattedValueCount += arguments.count
+    formattedValueCount += 1
     return String(format: format, arguments: arguments)
 }
 @MainActor func recordSpectrum(format: String, _ value: Float) -> String {
-    recordSpectrum(format: format, arguments: [value])
+    formattingCalls += 1
+    formattedValueCount += 1
+    return String(format: format, value)
 }
 
 // PRODUCTION_TYPES
@@ -95,7 +99,7 @@ enum WKContentWorld { case page }
         expect(formattedValueCount == 0, "constructing a push must not format its values")
         adapter.pushAudioSpectrum(initial, to: first)
         adapter.pushAudioSpectrum(initial, to: second)
-        expect(formattedValueCount == 128 && formattingCalls == 1, "all endpoints/displays share one formatting pass")
+        expect(formattedValueCount == 128 && formattingCalls == 128, "all endpoints/displays share one per-bin formatting pass")
         expect(passive.pushSequence == 0, "a registered frame without audio demand receives no periodic push")
         expect(first.sent.count == 2 && second.sent.count == 1, "every endpoint receives the push")
         for delivery in first.sent + second.sent {
@@ -119,7 +123,7 @@ enum WKContentWorld { case page }
         second.finish(3)
         await settle()
         expect(first.sent.count == 4 && second.sent.count == 2, "both slower endpoints receive latest silence")
-        expect(formattedValueCount == 256 && formattingCalls == 2, "delayed deliveries reuse the already prepared body")
+        expect(formattedValueCount == 256 && formattingCalls == 256, "delayed deliveries reuse the already prepared body")
         expect(endpoint2.pushSequence == 2 && endpoint3.pushSequence == 2, "other documents keep their own sequences")
 
         let afterNavigation = WebWallpaperSpectrumPush(levels)

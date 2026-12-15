@@ -271,7 +271,7 @@ CHECKS = r'''
         snapshots.append(snapshotView.sent.last!.script)
         let renewed = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-renewed-audio", frameInfo: WKFrameInfo(23), in: snapshotView)!
         send(snapshotAdapter, 1, payload(renewed))
-        snapshotAdapter.currentSpectrumLevels = [0.25]
+        snapshotAdapter.currentSpectrumLevels = (0..<128).map { Float($0) / 1000 }
         snapshotAdapter.applyCompatibilitySnapshot(to: renewed, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         renewed.leaseExpiresAt = 0
@@ -607,6 +607,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                 pending = subprocess.run(["node", "-e", fixture], capture_output=True, text=True, timeout=15)
                 self.assertEqual(pending.returncode, 0, pending.stderr)
                 self.assertEqual(json.loads(pending.stdout), [], "new paths and revoked grants must not replay an old directory")
+            live_levels = [value / 1000 for value in range(128)]
             for index, snapshot in enumerate(snapshots):
                 # Execute every native-generated script in a fresh page so the
                 # actual visible levels, rather than its source shape, decide.
@@ -614,7 +615,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                 script += snapshot + "\nconsole.log(JSON.stringify(window.levels));"
                 page = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=15)
                 self.assertEqual(page.returncode, 0, page.stderr)
-                self.assertEqual(json.loads(page.stdout), [0.25] if index == 3 else [0] * 128,
+                self.assertEqual(json.loads(page.stdout), live_levels if index == 3 else [0] * 128,
                                  f"snapshot case {index}")
 
     def test_js_pre_ack_registration_and_document_reack(self):

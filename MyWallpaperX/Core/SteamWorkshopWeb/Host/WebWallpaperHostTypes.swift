@@ -216,16 +216,9 @@ final class WebWallpaperSpectrumPush {
 
     init(_ levels: [Float]) { self.levels = levels }
 
-    // Bound the variadic format to a normal Web spectrum frame. Keep
-    // Foundation's per-value conversion for other payload lengths.
-    private static let frameCount = 128
-    private static let frameFormat = Array(repeating: "%.6f", count: frameCount).joined(separator: ",")
-
     static func literals(for levels: [Float]) -> String {
-        guard levels.count == frameCount else {
-            return levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
-        }
-        return String(format: frameFormat, arguments: levels)
+        // macOS Foundation overflows when one variadic call receives all 128 bins.
+        levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
     }
 
     func scriptBody() -> String {
