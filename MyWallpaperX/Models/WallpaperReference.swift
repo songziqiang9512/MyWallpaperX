@@ -87,11 +87,22 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
 
     init?(storageKey: String) {
         guard let separator = storageKey.firstIndex(of: ":"),
-              let provider = WallpaperProvider(rawValue: String(storageKey[..<separator])),
-              let data = Data(base64Encoded: String(storageKey[storageKey.index(after: separator)...])),
+              let provider = WallpaperProvider(rawValue: String(storageKey[..<separator])) else { return nil }
+        let encoded = storageKey[storageKey.index(after: separator)...]
+        guard let data = Data(base64Encoded: String(encoded)),
               let sourceID = String(data: data, encoding: .utf8), !sourceID.isEmpty else { return nil }
+        let utf8 = sourceID.utf8
+        guard utf8.count == data.count else { return nil }
+        let sameBytes = utf8.withContiguousStorageIfAvailable { text in
+            data.withUnsafeBytes { bytes in
+                guard let lhs = text.baseAddress, let rhs = bytes.baseAddress else { return false }
+                return memcmp(lhs, rhs, data.count) == 0
+            }
+        } ?? utf8.elementsEqual(data)
+        // Check both representations: decoding must preserve source bytes,
+        // and the stored Base64 must be canonical (including padding).
+        guard sameBytes, data.base64EncodedString() == encoded else { return nil }
         self.init(provider: provider, sourceID: sourceID)
-        guard self.storageKey == storageKey else { return nil }
     }
 }
 

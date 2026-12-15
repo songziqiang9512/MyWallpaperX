@@ -667,8 +667,10 @@ actor UserCollectionsStore {
         }
         var locators: [WallpaperReferenceLocator] = []
         try validateAliasGraph(aliases)
+        let locatorDecoder = JSONDecoder()
         try rows("SELECT ref_key,payload FROM locators ORDER BY ref_key") { statement in
-            locators.append(WallpaperReferenceLocator(reference: try reference(statement, 0), locator: try decode(statement, 1)))
+            locators.append(WallpaperReferenceLocator(reference: try reference(statement, 0),
+                locator: try decode(statement, 1, using: locatorDecoder)))
         }
         var exclusions: [WallpaperLibraryExclusion] = []
         try rows("SELECT ref_key,revision FROM library_exclusions ORDER BY ref_key") { statement in
@@ -857,9 +859,9 @@ actor UserCollectionsStore {
     private func optionalInt(_ statement: OpaquePointer, _ index: Int32) -> Int? {
         sqlite3_column_type(statement, index) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(statement, index))
     }
-    private func decode<T: Decodable>(_ statement: OpaquePointer, _ index: Int32) throws -> T {
+    private func decode<T: Decodable>(_ statement: OpaquePointer, _ index: Int32, using decoder: JSONDecoder = JSONDecoder()) throws -> T {
         guard let bytes = sqlite3_column_blob(statement, index) else { throw UserCollectionsError.corruptData("null payload") }
-        do { return try JSONDecoder().decode(T.self, from: Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, index)))) }
+        do { return try decoder.decode(T.self, from: Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, index)))) }
         catch { throw UserCollectionsError.corruptData("locator payload") }
     }
     private func databaseError() -> UserCollectionsError {

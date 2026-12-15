@@ -28,6 +28,18 @@ import SQLite3
             && nfc.storageKey != nfd.storageKey && WallpaperReference(storageKey: nfc.storageKey) == nfc
             && WallpaperReference(storageKey: nfd.storageKey) == nfd
         checks["noncanonicalStorageKeysAreRejected"] = WallpaperReference(storageKey: "videoLibrary:YR==") == nil
+        let embeddedNull = WallpaperReference(provider: .videoLibrary, sourceID: "part\u{0}two")
+        let bomBytes = Data([0xEF, 0xBB, 0xBF, 0x61])
+        let bomKey = "videoLibrary:" + bomBytes.base64EncodedString()
+        let bomReference = String(data: bomBytes, encoding: .utf8).map {
+            WallpaperReference(provider: .videoLibrary, sourceID: $0)
+        }
+        // Foundation's decoded text must reproduce the exact original key.
+        checks["persistent-reference-byte-roundtrip-preserves-utf8-and-canonical-padding"] =
+            WallpaperReference(storageKey: embeddedNull.storageKey) == embeddedNull
+            && WallpaperReference(storageKey: bomKey) == bomReference.flatMap { $0.storageKey == bomKey ? $0 : nil }
+            && ["videoLibrary:/w==", "videoLibrary:YQ=", "videoLibrary:YQ==\n", "videoLibrary:YR=="]
+                .allSatisfy { WallpaperReference(storageKey: $0) == nil }
         let date = Date(timeIntervalSince1970: 100)
         let playlist = WallpaperPlaylist(name: "混合列表", createdAt: date, sidebarRank: 0)
         let duplicateName = WallpaperPlaylist(name: "混合列表", createdAt: date, sidebarRank: 1)
@@ -257,6 +269,32 @@ import SQLite3
             _ = try await groups.snapshot()
             checks["invalidMemberPlaylistAfterValidRowsIsRejected"] = false
         } catch UserCollectionsError.corruptData("member playlist") { checks["invalidMemberPlaylistAfterValidRowsIsRejected"] = true }
+        let locatorURL = root.appendingPathComponent("locator-decode.sqlite3")
+        let locatorStore = UserCollectionsStore(url: locatorURL)
+        let locatorEpoch = try await locatorStore.snapshot().resetEpoch
+        let firstLocator = WallpaperOrganizationItem(reference: a, locator: .init(path: "/offline/a", mediaKind: .video),
+            isPublishedLocally: true, isAvailable: true)
+        let lastLocator = WallpaperOrganizationItem(reference: b, locator: .init(path: "/offline/b", titleHint: "封面", mediaKind: .image),
+            isPublishedLocally: true, isAvailable: true)
+        let originalLocators = try await locatorStore.apply([.setFavorite(firstLocator, true, date),
+            .setFavorite(lastLocator, true, date)], expectedEpoch: locatorEpoch)
+        var locatorDB: OpaquePointer?
+        precondition(sqlite3_open(locatorURL.path, &locatorDB) == SQLITE_OK)
+        defer { sqlite3_close(locatorDB) }
+        let corruptLocator = "UPDATE locators SET payload=x'313233' WHERE ref_key='\(a.storageKey)'"
+        precondition(sqlite3_exec(locatorDB, corruptLocator, nil, nil, nil) == SQLITE_OK && sqlite3_changes(locatorDB) == 1)
+        do {
+            _ = try await locatorStore.snapshot()
+            checks["corrupt-locator-after-valid-row-rejects-the-whole-snapshot"] = false
+        } catch UserCollectionsError.corruptData("locator payload") {
+            checks["corrupt-locator-after-valid-row-rejects-the-whole-snapshot"] = true
+        }
+        let repairedPayload = try JSONEncoder().encode(firstLocator.locator).map { String(format: "%02x", $0) }.joined()
+        let restore = "UPDATE locators SET payload=x'\(repairedPayload)' WHERE ref_key='\(a.storageKey)'"
+        precondition(sqlite3_exec(locatorDB, restore, nil, nil, nil) == SQLITE_OK && sqlite3_changes(locatorDB) == 1)
+        checks["repaired-locator-snapshot-restores-original-fields-on-the-same-store"] =
+            try await locatorStore.snapshot() == originalLocators
+            && originalLocators.locators.map(\.reference) == [b, a]
         let cycleURL = root.appendingPathComponent("cycle.sqlite3")
         let cycleStore = UserCollectionsStore(url: cycleURL)
         _ = try await cycleStore.snapshot()
