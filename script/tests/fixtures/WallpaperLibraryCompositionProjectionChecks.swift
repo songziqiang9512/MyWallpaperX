@@ -11,12 +11,14 @@
     var captures = 0
     var shouldFail = false
     var capturedReferences: [WallpaperReference] = []
+    var lastRuntime: WallpaperRuntimeKind?
     // ACTUAL_PLAYBACK_ENTRIES
     func capturePlaybackSnapshot(for reference: WallpaperReference,
         resolvedProjection: (catalogRevision: UInt64, relationshipsRevision: Int64, resetEpoch: UUID, entries: [WallpaperPlaybackSequence.Entry])?
     ) throws -> WallpaperPlaybackSequence.Snapshot {
         captures += 1
         if shouldFail { throw CocoaError(.fileReadUnknown) }
+        lastRuntime = resolvedProjection?.entries.last?.runtime
         capturedReferences = resolvedProjection?.entries.map(\.reference) ?? []
         return try .init(source: .page(.videos), revision: resolvedProjection?.catalogRevision ?? 0, entries: [])
     }
@@ -46,10 +48,10 @@
     let selection = WallpaperLibrarySelectionState(), epoch = UUID()
     func oldSignature(_ projection: UInt64, canEdit: Bool = true, notice: String? = nil,
                       error: String? = nil, errorEvent: UInt64 = 0) -> RenderSignature {
-        .init(page: .videos, query: .init(), items: [], selection: selection, catalogRevision: 2, projectionRevision: projection,
+        .init(page: .videos, query: .init(), selection: selection, catalogRevision: 2, projectionRevision: projection,
             relationshipsRevision: 7, resetEpoch: epoch, sequenceReference: nil, sequenceTicket: nil, ticket: nil,
             pendingReference: nil, pendingSequenceTicket: nil, pendingRuntimeTicket: nil, canEdit: canEdit,
-            recoveryNotice: notice, operationError: error, operationErrorEvent: errorEvent, visible: true)
+            recoveryNotice: notice, operationError: error, operationErrorEvent: errorEvent, visible: true, items: [])
     }
     checks["late-accepted-projection-is-distinct-from-early-render-of-same-source-revision"] = oldSignature(1) != oldSignature(2)
     checks["render-signature-still-recognizes-identical-echo-and-editing-errors"] = oldSignature(2) == oldSignature(2)
@@ -77,12 +79,12 @@
                    pendingReference: WallpaperReference? = nil, pendingSequenceTicket: PlaybackSwitchTicket? = nil,
                    pendingRuntimeTicket: PlaybackSwitchTicket? = nil,
                    canEdit: Bool = true, notice: String? = nil, error: String? = nil, visible: Bool = true) -> RenderSignature {
-        .init(page: state.page, query: state.query, items: state.queryResult.items, selection: state.selectionState,
+        .init(page: state.page, query: state.query, selection: state.selectionState,
             catalogRevision: catalogRevision, projectionRevision: projectionRevision, relationshipsRevision: relationshipsRevision,
             resetEpoch: resetEpoch ?? epoch, sequenceReference: sequenceReference, sequenceTicket: sequenceTicket,
             ticket: runtimeTicket, pendingReference: pendingReference, pendingSequenceTicket: pendingSequenceTicket,
             pendingRuntimeTicket: pendingRuntimeTicket, canEdit: canEdit, recoveryNotice: notice,
-            operationError: error ?? state.lastError, operationErrorEvent: state.lastErrorEvent, visible: visible)
+            operationError: error ?? state.lastError, operationErrorEvent: state.lastErrorEvent, visible: visible, items: state.queryResult.items)
     }
     do {
         let online = ProjectionComposition()
@@ -213,6 +215,22 @@
     let alias = WallpaperReference(provider: .videoLibrary, sourceID: "projection-alias-A")
     let outside = WallpaperReference(provider: .videoLibrary, sourceID: "projection-outside-page")
     let hiddenAlias = WallpaperReference(provider: .videoLibrary, sourceID: "projection-unseen-alias")
+    do {
+        let owner = ProjectionComposition(), later = content(b, title: "Later owner")
+        let rows = WallpaperLibraryCatalog(videos: state.queryResult.items, downloads: [later], revision: 2)
+        let input = UserCollectionsSnapshot(revision: 7, resetEpoch: epoch, playlists: [], members: [], favorites: [],
+            recent: [], aliases: [], locators: [.init(reference: outside, locator: .init(mediaKind: .image))])
+        let old = signature(state)
+        owner.prepare(state, catalog: rows, relationships: input, signature: old, previous: nil)
+        checks["full-source-still-uses-the-last-native-owner"] =
+            owner.downloadedContent[b] == later && owner.workspace.capturedReferences == [a, b] && owner.workspace.lastRuntime == .video
+        var page = state
+        page.queryResult = .init(items: [content(a), content(outside)], unfilteredCount: 2)
+        let next = signature(page)
+        owner.prepare(page, catalog: rows, relationships: input, signature: next, previous: old)
+        checks["same-size-page-with-a-different-tail-still-uses-the-missing-row-locator"] =
+            next != old && owner.workspace.capturedReferences == [a, outside] && owner.workspace.lastRuntime == .systemStill
+    }
     let listID = UUID()
     func ticketRelationships(revision: Int64 = 7, reset: UUID? = nil, name: String = "Projection playlist") -> UserCollectionsSnapshot {
         .init(revision: revision, resetEpoch: reset ?? epoch, playlists: [.init(id: listID, name: name, sidebarRank: 0)],

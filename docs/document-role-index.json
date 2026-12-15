@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cd90b88037d85454692e6377c8b7c97a90a6c5ebfd98e29a976cc535e1e52274",
+        "sourceSHA256": "7c48c1711839b849ec6ce520df48d63d24c62d128662c6c1a90e23ab4a28e5ef",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对本地选中项同步到网格和详情的路径，含共享行、来源和可见单元格类型替换、重复引用、动画排队及回调重入。",
-        "limitations": "仅核对原始选择和更新逻辑及受控回调；不替代 macOS 原生网格布局、动画、焦点和详情挂载验收。"
+        "scope": "核对窗口重绘输入、页面和下载记录的来源解析、同数量换项的定位回退及播放快照准备。",
+        "limitations": "限于页面和投影的受控验证，不能替代 macOS 原生窗口布局、动画和实际播放验收。"
       }
     },
     {

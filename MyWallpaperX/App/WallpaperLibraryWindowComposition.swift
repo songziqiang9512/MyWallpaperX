@@ -504,14 +504,15 @@ import Combine
         query.scrollAtTop = nil
         let committed = manager.libraryPlaybackSequence.committed
         let pending = manager.libraryPlaybackSequence.pending
-        let signature = WallpaperLibraryRenderSignature(page: state.page, query: query, items: state.queryResult.items, selection: state.selectionState,
+        let signature = WallpaperLibraryRenderSignature(page: state.page, query: query, selection: state.selectionState,
             catalogRevision: catalog.revision, projectionRevision: workspace.projectionRevision,
             relationshipsRevision: relationships.revision, resetEpoch: relationships.resetEpoch,
             sequenceReference: committed?.reference, sequenceTicket: committed?.ticket,
             ticket: manager.playbackSwitch.committed?.ticket,
             pendingReference: pending?.proposal.entry.reference, pendingSequenceTicket: pending?.ticket,
             pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket, canEdit: commands.canOrganize,
-            recoveryNotice: workspace.recoveryMessage, operationError: state.lastError, operationErrorEvent: state.lastErrorEvent, visible: isVisible)
+            recoveryNotice: workspace.recoveryMessage, operationError: state.lastError, operationErrorEvent: state.lastErrorEvent, visible: isVisible,
+            items: state.queryResult.items)
         // A scroll anchor is a receipt from the already-scrolled native view.
         // Its echo persists the anchor without rebuilding every visible card.
         guard signature != lastRenderSignature else { return }
@@ -686,8 +687,13 @@ import Combine
                 }
                 references.append(reference)
             }
+            // Downloads are included above. If the page is the entire remaining source,
+            // every target is present. Keep targeted allocation for repeated download owners.
+            let coversCatalog = relationships.aliases.isEmpty && downloadOwners.count == catalog.downloads.count && (
+                (catalog.images.isEmpty && pageItems.span.isIdentical(to: catalog.videos.span))
+                || (catalog.videos.isEmpty && pageItems.span.isIdentical(to: catalog.images.span)))
             let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships,
-                                                             scope: .references(references))
+                scope: coversCatalog ? .sourceRows : .references(references))
             let sourceEntries = try workspace.playbackEntries(for: references.prefix(pageItems.count), resolver: resolver)
             downloadedContent = try downloadOwners.mapValues { try resolver.resolve($0) }
             let projection = try WallpaperLibraryCardStateProjection(items: pageItems, relationships: relationships,

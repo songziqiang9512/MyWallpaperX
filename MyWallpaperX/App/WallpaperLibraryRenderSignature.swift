@@ -3,7 +3,6 @@ import Foundation
 struct WallpaperLibraryRenderSignature: Equatable {
     let page: WallpaperLibraryPage
     var query: WallpaperLibraryQueryState
-    let items: [WallpaperContentItem]
     let selection: WallpaperLibrarySelectionState
     let catalogRevision: UInt64
     let projectionRevision: UInt64
@@ -20,6 +19,8 @@ struct WallpaperLibraryRenderSignature: Equatable {
     let operationError: String?
     let operationErrorEvent: UInt64
     let visible: Bool
+    // Synthesized equality can reject a changed revision or selection before scanning a rebuilt page.
+    let items: [WallpaperContentItem]
 
     func hasSamePlaybackInputs(as other: Self) -> Bool {
         sequenceReference == other.sequenceReference && sequenceTicket == other.sequenceTicket && ticket == other.ticket
