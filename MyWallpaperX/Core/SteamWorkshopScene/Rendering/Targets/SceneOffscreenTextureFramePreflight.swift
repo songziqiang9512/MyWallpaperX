@@ -33,6 +33,39 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         let existedBeforeFrame: Bool
         var requiredByFrame: Bool
 
+        fileprivate func canReuse(for plan: SceneLayerGraphTargetPlan) -> Bool {
+            (submissionPinCount == 0 || permitsOrderedReuse)
+                && !plan.slots.contains { $0.historyEffect != nil }
+                && graphPlan == plan
+        }
+
+        fileprivate mutating func reserve(at access: UInt64) {
+            submissionPinCount += 1
+            permitsOrderedReuse = false
+            requiredByFrame = true
+            lastAccess = access
+        }
+
+        fileprivate static func reservation(
+            for plan: SceneLayerGraphTargetPlan, id: Int, access: UInt64
+        ) -> Resident {
+            .init(
+                id: id,
+                location: .currentGraph(plan.key),
+                graphPlan: plan,
+                history: nil,
+                demotedHistory: nil,
+                byteCost: plan.residentByteCost,
+                submissionPinCount: 1,
+                historyPinCount: plan.historyEffects.count,
+                permitsOrderedReuse: false,
+                isResetInvalidated: false,
+                lastAccess: access,
+                existedBeforeFrame: false,
+                requiredByFrame: true
+            )
+        }
+
         var isFullGraph: Bool { graphPlan != nil }
         var isTransientBlocker: Bool {
             existedBeforeFrame
@@ -59,12 +92,33 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         var values = residents
         var nextID = (values.map(\.id).max() ?? -1)
         var access = values.map(\.lastAccess).max() ?? 0
+        // Small batches do not amortize a key index. For larger ones, simulate
+        // the simple prefix in place; the first replacement or budget miss hands
+        // that exact state to the general simulation for the rest of the frame.
+        var remaining = byteBudget
+        var current = plans.count >= 8
+            ? singleGenerationIndices(values, remaining: &remaining) : nil
         for plan in plans {
             guard nextID < Int.max, access < UInt64.max else {
                 return .rejected(reasonCode: "frame-target-identity-overflow")
             }
             nextID += 1
             access += 1
+            if let indices = current {
+                if let index = indices[plan.key] {
+                    let pins = values[index].submissionPinCount
+                    if SceneResolvedMaterialInFlightCapacity.admitsNewSubmission(CollectionOfOne(pins)),
+                       values[index].canReuse(for: plan) {
+                        values[index].reserve(at: access)
+                        continue
+                    }
+                } else if plan.residentByteCost <= remaining {
+                    remaining -= plan.residentByteCost
+                    values.append(.reservation(for: plan, id: nextID, access: access))
+                    continue
+                }
+                current = nil
+            }
             if let result = apply(
                 plan,
                 values: &values,
@@ -76,6 +130,28 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
             }
         }
         return .ready
+    }
+
+    // Until an eviction or replacement, only existing pins change and new
+    // keys append. Unique requests never need to look up their own additions.
+    private static func singleGenerationIndices(
+        _ residents: [Resident], remaining: inout Int
+    ) -> [SceneLayerGraphTargetPlan.Key: Int]? {
+        guard !residents.contains(where: {
+            $0.location == .retired || $0.location == .history || $0.isResetInvalidated
+        }) else { return nil }
+        var current: [SceneLayerGraphTargetPlan.Key: Int] = [:]
+        current.reserveCapacity(residents.count)
+        for index in residents.indices {
+            guard residents[index].id == index,
+                  residents[index].byteCost <= remaining else { return nil }
+            remaining -= residents[index].byteCost
+            if case let .currentGraph(key) = residents[index].location {
+                guard residents[index].graphPlan?.key == key,
+                      current.updateValue(index, forKey: key) == nil else { return nil }
+            } else if residents[index].graphPlan != nil { return nil }
+        }
+        return current
     }
 
     private static func apply(
@@ -98,13 +174,8 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         else { return blocked(values, byteBudget: byteBudget) }
         let currentID = currentIDs.first
         if let currentID, let index = index(of: currentID, in: values),
-           values[index].graphPlan == plan, plan.historyEffects.isEmpty,
-           (values[index].submissionPinCount == 0
-            || values[index].permitsOrderedReuse) {
-            values[index].submissionPinCount += 1
-            values[index].permitsOrderedReuse = false
-            values[index].requiredByFrame = true
-            values[index].lastAccess = access
+           values[index].canReuse(for: plan) {
+            values[index].reserve(at: access)
             return fit(&values, byteBudget: byteBudget)
         }
 
@@ -161,21 +232,7 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         guard pinnedCurrentSeed != nil || compatibleHistoryCount <= 1 else {
             return .rejected(reasonCode: "frame-target-history-ambiguous")
         }
-        values.append(.init(
-            id: nextID,
-            location: .currentGraph(plan.key),
-            graphPlan: plan,
-            history: nil,
-            demotedHistory: nil,
-            byteCost: plan.residentByteCost,
-            submissionPinCount: 1,
-            historyPinCount: plan.historyEffects.count,
-            permitsOrderedReuse: false,
-            isResetInvalidated: false,
-            lastAccess: access,
-            existedBeforeFrame: false,
-            requiredByFrame: true
-        ))
+        values.append(.reservation(for: plan, id: nextID, access: access))
         return fit(&values, byteBudget: byteBudget)
     }
 
@@ -187,19 +244,18 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
             return .rejected(reasonCode: "frame-target-byte-cost-overflow")
         }
         while total > byteBudget {
-            let victims = values.filter {
-                $0.submissionPinCount == 0 && !$0.isResetInvalidated
-                    && !$0.requiredByFrame
-                    && ($0.location == .currentOther
-                        || $0.location == .retired
-                        || isCurrentGraph($0.location))
-            }.sorted {
-                ($0.lastAccess, $0.id) < ($1.lastAccess, $1.id)
+            var victimIndex: Int?
+            for i in values.indices where values[i].submissionPinCount == 0
+                && !values[i].isResetInvalidated && !values[i].requiredByFrame
+                && (values[i].location == .currentOther || values[i].location == .retired
+                    || isCurrentGraph(values[i].location)) {
+                if let old = victimIndex, (values[old].lastAccess, values[old].id)
+                    <= (values[i].lastAccess, values[i].id) { continue }
+                victimIndex = i
             }
-            guard let victim = victims.first,
-                  let index = index(of: victim.id, in: values) else {
-                return blocked(values, byteBudget: byteBudget)
-            }
+            guard let victimIndex, let index = index(of: values[victimIndex].id, in: values)
+            else { return blocked(values, byteBudget: byteBudget) }
+            let victim = values[victimIndex]
             values.remove(at: index)
             if let history = victim.demotedHistory {
                 values.append(historyResident(from: victim, history: history))

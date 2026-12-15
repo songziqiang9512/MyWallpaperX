@@ -949,13 +949,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-15",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1731b4151b8218ae8822beefd17ae24452ff281899fe2adb3bd2732f2cdb1eee",
+        "sourceSHA256": "06c9c48f6f6d4bb58cf847ee6a1a21a6d9e777a5187755a2dcbaf9ab3edd4758",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 CPU BC 原位预乘以及所选 PNG 源级的滤波、缓冲、Adam7 和 APNG 边界。",
-        "limitations": "Linux 合成 TEX、真实 zlib 和 RGB/alpha 字节对照；不证 ImageIO 实际帧、Metal/M4 终图或整 App 首帧时延。"
+        "scope": "核对离屏整帧预检的单代索引、前缀交接、历史和退役边界、预算与淘汰顺序。",
+        "limitations": "Linux 对照同一批计划的纯 Swift 准入结果与原因码；未验证 macOS Metal 分配、终图或实际首帧。"
       }
     },
     {

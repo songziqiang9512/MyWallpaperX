@@ -304,6 +304,10 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
         self.assertEqual(self.result["typedExactChainExtent"], [4_000, 3_000])
         self.assertTrue(self.result["oversizedExactSamplingTextureRejected"])
 
+    def test_batch_preflight_preserves_pins_and_budget_across_fallback(self) -> None:
+        for name, passed in self.result["batchPreflight"].items():
+            self.assertIs(passed, True, name)
+
     def test_two_inflight_generations_are_bounded_and_reusable(self) -> None:
         self.assertTrue(self.result["inFlightAllocationsAreDistinct"])
         self.assertTrue(self.result["inFlightCapacityFailsBeforeAllocation"])

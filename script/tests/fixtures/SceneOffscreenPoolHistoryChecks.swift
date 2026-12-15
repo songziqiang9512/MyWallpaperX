@@ -46,6 +46,59 @@ extension Harness {
         ]
     }
 
+    static func batchPreflightChecks() -> [String: Bool] {
+        typealias Preflight = SceneOffscreenTextureFramePreflight
+        let plans: [SceneLayerGraphTargetPlan] = (0..<16).map { id in
+            let chain = [directFixture(effectIndex: 0, layerID: id)]
+            guard case let .success(plan) = SceneLayerGraphTargetPlan.make(
+                plans: targetPlans(chain, width: 8, height: 8),
+                pairPlan: pairPlan(chain), byteBudget: 512
+            ) else { fatalError("batch plan failed") }
+            return plan
+        }
+        let budget = plans.reduce(0) { $0 + $1.residentByteCost }
+        var current = plans.enumerated().map { i, plan in
+            Preflight.Resident(
+                id: i, location: .currentGraph(plan.key), graphPlan: plan,
+                history: nil, demotedHistory: nil, byteCost: plan.residentByteCost,
+                submissionPinCount: 1, historyPinCount: 0, permitsOrderedReuse: true,
+                isResetInvalidated: false, lastAccess: 1, existedBeforeFrame: true,
+                requiredByFrame: false
+            )
+        }
+        func evaluate(_ residents: [Preflight.Resident], _ limit: Int) -> Preflight.Result {
+            Preflight.evaluate(plans: plans, residents: residents, byteBudget: limit)
+        }
+        var checks = [
+            "cold": evaluate([], budget) == .ready,
+            "warm": evaluate(current, budget) == .ready,
+            "orderedPrefix": evaluate(Array(current.prefix(8)), budget) == .ready,
+            "pressureAfterPrefix": evaluate(Array(current.prefix(8)), budget - 1)
+                == .rejected(reasonCode: "frame-target-byte-budget-exceeded"),
+            "duplicateRequest": Preflight.evaluate(
+                plans: plans + [plans[0]], residents: current, byteBudget: budget
+            ) == .rejected(reasonCode: "frame-target-plan-invalid"),
+        ]
+        var replacement = current
+        replacement[15].location = .retired
+        replacement[15].submissionPinCount = 0
+        checks["retired"] = evaluate(replacement, budget) == .ready
+        replacement[15].location = .currentGraph(plans[0].key)
+        checks["ambiguous"] = evaluate(replacement, budget)
+            == .rejected(reasonCode: "frame-target-current-ambiguous")
+        current[15].permitsOrderedReuse = false
+        checks["lateBusy"] = evaluate(current, budget) == .temporarilyBlocked
+        current[15].submissionPinCount = 0
+        checks["released"] = evaluate(current, budget) == .ready
+        current[15].submissionPinCount = 2
+        current[15].permitsOrderedReuse = true
+        checks["pinLimit"] = evaluate(current, budget) == .temporarilyBlocked
+        current[15].lastAccess = UInt64.max - 15
+        checks["overflow"] = evaluate(current, budget) == .rejected(
+            reasonCode: "frame-target-identity-overflow")
+        return checks
+    }
+
     static func inFlightHistoryChecks(
         _ device: MTLDevice
     ) -> (
@@ -123,6 +176,7 @@ extension Harness {
             && inflightHistoryCache.residentAllocationCount == 3
 
         let checks: [String: Any] = [
+            "batchPreflight": batchPreflightChecks(),
             "inFlightHistoryPreservesPinnedSeed":
                 inFlightHistoryPreservesPinnedSeed,
         ]
