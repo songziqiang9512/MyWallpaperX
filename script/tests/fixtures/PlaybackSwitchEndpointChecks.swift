@@ -626,10 +626,11 @@ import Foundation
         var webQueueCancelled = false
         adapter.cancelSwitch(ticket: queuedWebTicket) { webQueueCancelled = true }
         precondition(webQueueCancelled && adapter.deferredPreparation == nil && adapter.candidate === wd)
-        let delayedTicket = ticket(.web)
-        adapter.prepareSwitch(ticket: delayedTicket, request: wc.request, runtimeState: wd.state)
         let editEngine = WallpaperEngine()
         editEngine.dedicatedWebHostAdapter = adapter
+        editEngine.applyPlaybackPaused(true)
+        let delayedTicket = ticket(.web)
+        adapter.prepareSwitch(ticket: delayedTicket, request: wc.request, runtimeState: wd.state)
         let delayedTarget = editEngine.webPropertyRequests(recordID: "WC", entryURL: nil)
         precondition(delayedTarget.map(\.id) == [wc.request.id])
         editEngine.updateWebWallpaperProperties("{\"quality\":{\"value\":2}}",
@@ -637,6 +638,11 @@ import Foundation
         precondition(adapter.deferredPreparation?.request.propertyRevision == 1
             && wa.request.propertyRevision == 0 && wd.request.propertyRevision == 0,
             "an edit of deferred WC modified a different Web request")
+        editEngine.setPlaybackRate(1.6)
+        editEngine.setVolume(83)
+        editEngine.applyPlaybackPaused(false)
+        editEngine.setPlaybackRate(1.25)
+        editEngine.setVolume(31)
         adapter.handle(.setFrameRateSuggestion(60))
         try checkFrameRateCommand(60, to: wa)
         try checkFrameRateCommand(60, to: wd)
@@ -673,8 +679,12 @@ import Foundation
         precondition(adapter.candidate === delayed && delayed.transport.sent.isEmpty && !delayed.transport.stopRequested,
             "scope before hello restarted a process that had not launched content")
         adapter.receive(.hello, from: delayed)
-        precondition(!webLaunch(for: delayed).multiDisplayEnabled && webLaunch(for: delayed).state.frameRateSuggestion == 60,
+        let delayedLaunch = webLaunch(for: delayed)
+        precondition(!delayedLaunch.multiDisplayEnabled && delayedLaunch.state.frameRateSuggestion == 60,
             "delayed launch read its obsolete initial display scope or suggestion")
+        precondition(!delayedLaunch.state.paused && delayedLaunch.state.playbackRate == 1.25
+            && delayedLaunch.state.volume == 0.31,
+            "delayed launch lost resume, the latest rate, or the latest volume during retirement")
         precondition(webLaunch(for: delayed).propertyRevision == 1
             && webLaunch(for: delayed).propertiesJSON?.contains("quality") == true)
         let liveTarget = editEngine.webPropertyRequests(recordID: "WC", entryURL: nil).first!

@@ -469,30 +469,17 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             }
             return
         }
-        if case let .setFrameRateSuggestion(suggestion) = command {
-            deferredPreparation?.state.frameRateSuggestion = suggestion
-        }
+        deferredPreparation?.state.applyPlaybackPolicy(command)
         var policySessions = [active, candidate].compactMap { $0 } + Array(standby.values)
         if let displayRebuildSource { policySessions.append(displayRebuildSource) }
         if let pending = pendingRecovery?.session,
            !policySessions.contains(where: { $0 === pending }) { policySessions.append(pending) }
         for session in policySessions {
-            switch command {
-            case .pause:
-                session.state.paused = true
-            case let .resume(rate):
-                session.state.paused = false
-                session.state.playbackRate = rate
-            case let .setVolume(volume):
-                session.state.volume = volume
-            case let .setPlaybackRate(rate):
-                session.state.playbackRate = rate
-            case let .setFrameRateSuggestion(suggestion):
-                session.state.frameRateSuggestion = suggestion
-            case let .pushAudioSpectrum(levels):
+            if case let .pushAudioSpectrum(levels) = command {
                 guard session.request.listensToAudio else { continue }
                 session.state.spectrumLevels = levels
-            case .applyProperties, .stop: break
+            } else {
+                session.state.applyPlaybackPolicy(command)
             }
             if session.hello, !session.didObserveExit { send(.runtime(command), to: session) }
         }
@@ -751,5 +738,27 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         }
         pendingRecovery = (session, attempt + 1)
         schedulePendingRecoveryIfPossible()
+    }
+}
+
+private extension WallpaperEngine.WebWallpaperRuntimeState {
+    /// The launch seed for a queued replacement follows the same controls as
+    /// a live process. Frequency samples are still handled by live sessions.
+    mutating func applyPlaybackPolicy(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
+        switch command {
+        case .pause:
+            paused = true
+        case let .resume(rate):
+            paused = false
+            playbackRate = rate
+        case let .setVolume(value):
+            volume = value
+        case let .setPlaybackRate(rate):
+            playbackRate = rate
+        case let .setFrameRateSuggestion(suggestion):
+            frameRateSuggestion = suggestion
+        case .pushAudioSpectrum, .applyProperties, .stop:
+            break
+        }
     }
 }

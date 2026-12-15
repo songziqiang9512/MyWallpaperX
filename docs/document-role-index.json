@@ -1183,10 +1183,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1f107782d156ae560dba26db79e2b994bc186417e931e19388ba2bd779588f9e",
+        "sourceSHA256": "271710f6b810e1c2969fbe7d1a457810a9db46c02f168e1f55af3eea57eb3427",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对独立 Web 宿主频谱的逐项格式化、实时推送、快照及撤需语义。",
-        "limitations": "云端核对变更与隔离回归；macOS 旧版溢出来自用户本地复现，未在云端运行原生 WebKit 或系统音频采集。"
+        "scope": "核对频谱逐项格式化与待交接 Web 作品消费最新暂停、速率、音量和帧率的启动输入。",
+        "limitations": "云端验证父端点及受控真实 IPC 编解码；128 项旧溢出由用户本地复现，未核验实机 WebKit 出画或系统音频采集。"
       }
     },
     {
