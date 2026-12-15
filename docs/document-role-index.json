@@ -949,13 +949,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d3edc8d73eb9377b0b7d6973c2025bea1b040231813f06d2c33bdd8b0f838d4c",
+        "sourceSHA256": "4890b615be176f50e65e7c20bf11d7476d5d24bec50d046cf3f77b150bb2e3c3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记复用已完成的包媒体文件与原 TEX 数据快照的资源边界。",
-        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
+        "scope": "记录单图 CPU BC 的原位预乘、原通道路径与分配后处理边界。",
+        "limitations": "Linux 合成 TEX 到受控上传的逐字节对照和独立进程峰值；无 Metal/M4 画面、端到端首帧或系统内存验收。"
       }
     },
     {

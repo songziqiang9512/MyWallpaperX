@@ -5,7 +5,7 @@ import Foundation
 /// The compositor's blend state is premultiplied source-over, but BC blocks
 /// store straight alpha: uploading them directly makes fully transparent
 /// texels contribute their (usually white) RGB and bloom into opaque-looking
-/// mattes. Decoding to RGBA8 lets the loader premultiply on CPU — the same
+/// mattes. Decoding to RGBA8 allows in-place CPU premultiplication — the same
 /// contract the raw format-0 path already follows — and crop the padded
 /// storage size down to the authored image size.
 ///
@@ -17,8 +17,17 @@ nonisolated enum SceneBCTextureDecoder {
     nonisolated struct DecodedImage {
         let width: Int
         let height: Int
-        /// Tightly packed RGBA8, straight alpha.
-        let rgba: Data
+        /// Tightly packed RGBA8, initially straight alpha.
+        private(set) var rgba: Data
+
+        mutating func premultiplyAlpha(format: Format) {
+            // BC1 already produces opaque or transparent-black pixels.
+            guard format != .bc1 else { return }
+            rgba.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+                guard let pixels = buffer.bindMemory(to: UInt8.self).baseAddress else { return }
+                SceneBCTextureDecoder.premultiply(pixels, byteCount: buffer.count)
+            }
+        }
     }
 
     nonisolated enum Format: Equatable {
@@ -90,6 +99,34 @@ nonisolated enum SceneBCTextureDecoder {
     nonisolated private struct GridPointers: @unchecked Sendable {
         let input: UnsafePointer<UInt8>
         let output: UnsafeMutablePointer<UInt8>
+    }
+
+    /// Temporary bytes remain alive until the synchronous parallel pass returns.
+    nonisolated private struct PremultipliedPixels: @unchecked Sendable {
+        let output: UnsafeMutablePointer<UInt8>
+    }
+
+    private static func premultiply(_ bytes: UnsafeMutablePointer<UInt8>, byteCount: Int) {
+        // Distinct aligned byte ranges reuse this not-yet-published image.
+        // Match the raw RGBA uploader's rounding without a second image copy.
+        let pointers = PremultipliedPixels(output: bytes)
+        let chunkBytes = 256 * 1024
+        let apply: @Sendable (Int) -> Void = { chunk in
+            var offset = chunk * chunkBytes
+            let end = offset + min(chunkBytes, byteCount - offset)
+            while offset < end {
+                let pixel = pointers.output + offset
+                let alpha = UInt16(pixel[3])
+                if alpha != 255 {
+                    pixel[0] = UInt8((UInt16(pixel[0]) * alpha + 127) / 255)
+                    pixel[1] = UInt8((UInt16(pixel[1]) * alpha + 127) / 255)
+                    pixel[2] = UInt8((UInt16(pixel[2]) * alpha + 127) / 255)
+                }
+                offset += 4
+            }
+        }
+        if byteCount <= chunkBytes { apply(0) }
+        else { DispatchQueue.concurrentPerform(iterations: (byteCount - 1) / chunkBytes + 1, execute: apply) }
     }
 
     private static func decodeGrid(

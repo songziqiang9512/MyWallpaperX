@@ -231,6 +231,19 @@
       "modules": []
     },
     {
+      "id": "scene-bc-cpu-normalization",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneBCTextureDecoder.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift",
+        "script/tests/scene/test_scene_bc_texture_decoder.py"
+      ],
+      "modules": [
+        "test_scene_bc_texture_decoder",
+        "test_scene_bc_texture_uploader",
+        "test_scene_bc_preserved_upload"
+      ]
+    },
+    {
       "id": "pkg-resource-reading",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift",

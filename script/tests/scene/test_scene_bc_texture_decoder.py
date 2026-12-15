@@ -44,7 +44,7 @@ enum Harness {
             case "bc2": format = .bc2
             default: format = .bc3
             }
-            let decoded = SceneBCTextureDecoder.decode(
+            var decoded = SceneBCTextureDecoder.decode(
                 blockData: blockData,
                 storedWidth: item["storedWidth"] as! Int,
                 storedHeight: item["storedHeight"] as! Int,
@@ -52,6 +52,9 @@ enum Harness {
                 imageHeight: item["imageHeight"] as! Int,
                 format: format
             )
+            if item["premultiplyAlpha"] as? Bool == true {
+                decoded?.premultiplyAlpha(format: format)
+            }
             if let decoded {
                 results.append([
                     "name": name,
@@ -157,6 +160,18 @@ class SceneBCTextureDecoderTests(unittest.TestCase):
             {"name": "size-mismatch", "format": "bc1", "blocks": _b64(four_color),
              "storedWidth": 8, "storedHeight": 8, "imageWidth": 8, "imageHeight": 8},
         ]
+        blended = bc1_block(rgb565(216, 151, 88), rgb565(17, 40, 68), [0xE4, 0x1B, 0xA5, 0x00])
+        for name, fmt, payload in (
+            ("bc2-mixed-alpha", "bc2", bc2_block([0x3210, 0x7654, 0xBA98, 0xFEDC], blended)),
+            ("bc3-full-ramp", "bc3", bc3_block(249, 3, list(range(8)) * 2, blended)),
+            ("bc3-short-ramp", "bc3", bc3_block(39, 227, list(range(8)) * 2, blended)),
+        ):
+            # Cropping must retain source row stride while changing alpha representation.
+            requests.append({"name": name, "format": fmt, "blocks": _b64(payload),
+                             "storedWidth": 4, "storedHeight": 4, "imageWidth": 3, "imageHeight": 4})
+        cls.original_names = [case["name"] for case in requests if case["name"] != "size-mismatch"]
+        requests += [dict(case, name="premultiplied-" + case["name"], premultiplyAlpha=True)
+                     for case in requests]
         completed = subprocess.run(
             [str(binary)],
             input=json.dumps(requests),
@@ -218,8 +233,20 @@ class SceneBCTextureDecoderTests(unittest.TestCase):
         # Row 5 comes from the bottom block row.
         self.assertEqual(pixels[30][:3], expand565(rgb565(127, 127, 127)))
 
+    def test_premultiplication_is_byte_exact_for_all_formats(self):
+        for name in self.original_names:
+            with self.subTest(name=name):
+                straight = self.pixels(name)
+                premultiplied = "premultiplied-" + name
+                self.assertEqual(self.results[premultiplied]["width"], self.results[name]["width"])
+                self.assertEqual(self.results[premultiplied]["height"], self.results[name]["height"])
+                self.assertEqual(self.pixels(premultiplied),
+                                 [((r * a + 127) // 255, (g * a + 127) // 255, (b * a + 127) // 255, a)
+                                  for r, g, b, a in straight])
+
     def test_block_size_mismatch_returns_nil(self):
         self.assertFalse(self.results["size-mismatch"]["ok"])
+        self.assertFalse(self.results["premultiplied-size-mismatch"]["ok"])
 
 
 def _b64(data: bytes) -> str:

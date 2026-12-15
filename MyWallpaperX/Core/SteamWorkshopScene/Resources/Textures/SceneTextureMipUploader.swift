@@ -430,8 +430,7 @@ nonisolated enum SceneTextureMipUploader {
         }
     }
 
-    /// Single straight-alpha → premultiplied RGBA helper; the compressed
-    /// uploader reuses it instead of keeping a second copy.
+    /// Straight-alpha → premultiplied RGBA for raw mip data.
     static func premultipliedRGBA(_ data: Data) -> Data {
         var output = data
         output.withUnsafeMutableBytes { raw in

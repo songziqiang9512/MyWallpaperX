@@ -102,7 +102,7 @@ nonisolated struct SceneCompressedTextureUploader {
         ) else {
             return .decodeFailed("TEX container has an invalid mip chain")
         }
-        let selectedImages = selectedMips.enumerated().compactMap { level, mip in
+        var selectedImages = selectedMips.enumerated().compactMap { level, mip in
             let imageWidth = purpose.preservesSourceChannels
                 ? mip.width
                 : max(1, container.imageWidth >> level)
@@ -119,32 +119,34 @@ nonisolated struct SceneCompressedTextureUploader {
             )
         }
         guard selectedImages.count == selectedMips.count,
-              let first = selectedImages.first,
+              let width = selectedImages.first?.width, let height = selectedImages.first?.height,
               SceneTexContainer.valid2DMipDimensions(selectedImages.map { ($0.width, $0.height) }) else {
             return .decodeFailed("BC mip data does not match its stored block layout")
         }
-        guard SceneImageTextureUploader.supports2DExtent(width: first.width, height: first.height) else {
+        guard SceneImageTextureUploader.supports2DExtent(width: width, height: height) else {
             return .decodeFailed("decoded BC mip extent exceeds Metal 2D limits")
         }
 
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm,
-            width: first.width,
-            height: first.height,
+            width: width,
+            height: height,
             mipmapped: false
         )
         descriptor.mipmapLevelCount = selectedImages.count
         descriptor.usage = .shaderRead
         descriptor.storageMode = .shared
         guard let texture = device.makeSceneTexture(descriptor: descriptor) else {
-            return .textureAllocationFailed(width: first.width, height: first.height)
+            return .textureAllocationFailed(width: width, height: height)
         }
 
-        for (level, image) in selectedImages.enumerated() {
-            let rgba = purpose.preservesSourceChannels
-                ? image.rgba
-                : SceneTextureMipUploader.premultipliedRGBA(image.rgba)
-            rgba.withUnsafeBytes { rawBuffer in
+        for level in selectedImages.indices {
+            if !purpose.preservesSourceChannels {
+                // Mutate the only CPU copy after the same allocation and mip checks.
+                selectedImages[level].premultiplyAlpha(format: format)
+            }
+            let image = selectedImages[level]
+            image.rgba.withUnsafeBytes { rawBuffer in
                 texture.replace(
                     region: MTLRegionMake2D(0, 0, image.width, image.height),
                     mipmapLevel: level,
