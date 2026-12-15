@@ -723,7 +723,13 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         cancelling.removeValue(forKey: ObjectIdentifier(session))
         retiring.removeValue(forKey: ObjectIdentifier(session))
         if session.isRetiring && !session.shouldRecoverOnExit { return }
-        if candidate === session { fail(session, message: String(localized: "The Web wallpaper preparation process exited unexpectedly")); return }
+        if candidate === session {
+            fail(session, message: String(localized: "The Web wallpaper preparation process exited unexpectedly"))
+            // This was the physical-exit callback. Once failure clears the
+            // candidate, there won't be a later cancellation exit to recheck recovery.
+            schedulePendingRecoveryIfPossible()
+            return
+        }
         guard active === session else { return }
         active = nil
         updateSpectrumTargets()

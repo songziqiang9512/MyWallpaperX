@@ -598,4 +598,208 @@ func checkWebPlaybackSwitchEndpoints() throws {
     unused.transport.end()
     precondition(optional.retiringPrepared.isEmpty)
     optional.active = nil
+    try checkExitedWebCandidateRecovery()
+}
+
+@MainActor
+private final class WebExitRecoveryTrace {
+    let adapter = WebDaemonHostAdapter(spectrumDelivery: .init())
+    var tx = PlaybackSwitchTransaction()
+    var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
+    var failed: [PlaybackSwitchTicket] = []
+    var lost: [PlaybackSwitchTicket] = []
+    var commits: [(PlaybackSwitchTicket, Bool)] = []
+    var nextWindow: UInt32 = 40
+
+    init() {
+        adapter.switchPrepared = { [weak self] ticket, endpoint in
+            guard let self else { return }
+            self.endpoints[endpoint.id] = endpoint
+            self.apply(self.tx.prepared(ticket, executionID: endpoint.id))
+        }
+        adapter.switchVisible = { [weak self] ticket, id in
+            guard let self else { return }
+            self.apply(self.tx.visible(ticket, executionID: id))
+        }
+        adapter.switchFailed = { [weak self] ticket, reason in
+            guard let self else { return }
+            self.apply(self.tx.failed(ticket, reason: reason))
+        }
+        adapter.switchLost = { [weak self] ticket, reason in
+            guard let self else { return }
+            self.apply(self.tx.lost(ticket, reason: reason))
+        }
+    }
+
+    func apply(_ effects: [PlaybackSwitchTransaction.Effect]) {
+        for effect in effects {
+            switch effect {
+            case let .cancel(barrier, selection):
+                let done = {
+                    if let id = selection.executionID { self.endpoints.removeValue(forKey: id) }
+                    self.apply(self.tx.cancelled(barrier))
+                }
+                if let id = selection.executionID, let ep = endpoints[id] { ep.cancel(done) }
+                else { adapter.cancelSwitch(ticket: selection.ticket, completion: done) }
+            case let .output(operation):
+                if let ep = endpoints[operation.executionID] {
+                    ep.setOutputActive(operation.active) { self.apply(self.tx.activityCompleted(operation, succeeded: $0)) }
+                } else {
+                    apply(tx.activityCompleted(operation, succeeded: false))
+                }
+            case let .activate(selection):
+                endpoints[selection.executionID!]!.activate()
+            case let .finalize(selection):
+                endpoints[selection.executionID!]!.finalize()
+            case let .retire(barrier, selection):
+                retire(barrier, selection: selection, next: nil)
+            case let .handoff(barrier, old, replacement):
+                retire(barrier, selection: old, next: replacement.ticket)
+            case let .commit(selection, recovery):
+                commits.append((selection.ticket, recovery))
+            case let .failed(ticket, _):
+                failed.append(ticket)
+            case let .lost(ticket, _):
+                lost.append(ticket)
+            }
+        }
+    }
+
+    func retire(_ barrier: UUID, selection: PlaybackSwitchTransaction.Selection, next: PlaybackSwitchTicket?) {
+        let done = {
+            if let id = selection.executionID { self.endpoints.removeValue(forKey: id) }
+            self.apply(self.tx.retired(barrier))
+        }
+        if let id = selection.executionID, let ep = endpoints[id] { ep.retire(next, done) }
+        else { done() }
+    }
+
+    func start(_ name: String) -> WebDaemonHostAdapter.Session {
+        let (ticket, effects) = tx.begin(.web)
+        apply(effects)
+        let root = URL(fileURLWithPath: "/fixture/"+name, isDirectory: true)
+        adapter.prepareSwitch(ticket: ticket, request: .init(entryURL: root.appendingPathComponent("index.html"),
+            rootURL: root, propertiesJSON: "{}", source: .steamWorkshop,
+            recordID: name, language: "en", runtimeProfile: .standard, multiDisplayEnabled: false),
+            runtimeState: .init(paused: false, volume: 0.74, playbackRate: 1.25, spectrumLevels: nil,
+                                frameRateSuggestion: 60))
+        let candidate = adapter.candidate!
+        precondition(candidate.ticket == ticket)
+        adapter.receive(.hello, from: candidate)
+        return candidate
+    }
+
+    func present(_ session: WebDaemonHostAdapter.Session) {
+        nextWindow += 1
+        let window = nextWindow
+        let surface = WebDaemonSurfaceIdentity(displayID: 1, surfaceID: UUID(), navigationGeneration: 1, windowID: window)
+        adapter.receive(.preparationCohort(.init(generation: 1, surfaces: [surface])), from: session)
+        let identity = session.activationIdentity!
+        let frame = PlaybackSurfaceVisibility.Rect(CGRect(x: 0, y: 0, width: 200, height: 100))
+        let pid = session.transport.process.processIdentifier
+        adapter.receive(.activationConfirmed(identity, [
+            .init(displayID: 1, windowID: window, expectedPID: pid, expectedLevel: 3,
+                displayExists: true, localFrame: frame, screenFrame: frame, displayFrame: frame,
+                localLevel: 3, localAlpha: 1, visible: true, miniaturized: false, onActiveSpace: true,
+                serverPID: pid, serverFrame: frame, serverLevel: 3, serverAlpha: 1, onscreen: true)
+        ]), from: session)
+        precondition(adapter.active === session && tx.committed?.ticket == session.ticket)
+    }
+
+    func stoppedAWhilePreparingB() -> (WebDaemonHostAdapter.Session, WebDaemonHostAdapter.Session) {
+        let a = start("A")
+        present(a)
+        let b = start("B")
+        a.transport.end()
+        precondition(adapter.active == nil && adapter.pendingRecovery?.session === a
+            && adapter.candidate === b && adapter.recoveryWorkItem == nil
+            && tx.committed?.ticket == a.ticket && tx.pending?.selection.ticket == b.ticket)
+        return (a,b)
+    }
+}
+
+@MainActor
+private func checkExitedWebCandidateRecovery() throws {
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (a, b) = trace.stoppedAWhilePreparingB()
+        b.transport.end()
+        guard let recoveryWork = trace.adapter.recoveryWorkItem else {
+            preconditionFailure("the failed candidate's confirmed exit left committed A without a recovery")
+        }
+        b.transport.end()
+        precondition(trace.failed == [b.ticket] && trace.adapter.recoveryWorkItem === recoveryWork
+            && trace.tx.committed?.ticket == a.ticket && trace.tx.pending == nil,
+            "the same confirmed exit must not schedule A twice")
+        recoveryWork.perform(); recoveryWork.cancel()
+        let recovered = trace.adapter.candidate!
+        precondition(recovered.ticket == a.ticket && recovered.executionID != a.executionID
+            && recovered.recoveryAttempt == 1 && recovered.request.id == a.request.id,
+            "recovery is the same selection on a new physical endpoint")
+        trace.adapter.receive(.hello, from: recovered)
+        let envelope = try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: recovered.transport.sent[0])
+        guard case let .launch(input) = envelope.payload else { preconditionFailure("missing Web recovery launch") }
+        precondition(!input.state.paused && input.state.volume == 0.74 && input.state.playbackRate == 1.25
+            && input.state.frameRateSuggestion == 60, "recovery must use A's original runtime policy")
+        trace.present(recovered)
+        a.transport.end(); b.transport.end()
+        precondition(trace.commits.count == 2 && trace.commits.last?.0 == a.ticket && trace.commits.last?.1 == true
+            && trace.adapter.active === recovered && trace.adapter.candidate == nil && trace.adapter.pendingRecovery == nil,
+            "stale exits cannot replace or restart a committed recovery")
+    }
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (_, b) = trace.stoppedAWhilePreparingB()
+        trace.present(b)
+        precondition(trace.adapter.active === b && trace.adapter.recoveryWorkItem == nil
+            && trace.adapter.pendingRecovery == nil, "successful B must not restart retired A")
+    }
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (_, b) = trace.stoppedAWhilePreparingB()
+        b.transport.end()
+        let recoveryWork = trace.adapter.recoveryWorkItem!
+        let c = trace.start("C")
+        recoveryWork.perform(); recoveryWork.cancel()
+        precondition(trace.adapter.candidate === c && trace.tx.pending?.selection.ticket == c.ticket,
+            "a newer C must win over a scheduled recovery")
+        trace.present(c)
+        precondition(trace.adapter.pendingRecovery == nil)
+    }
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (_, b) = trace.stoppedAWhilePreparingB()
+        b.transport.end()
+        let recoveryWork = trace.adapter.recoveryWorkItem!
+        trace.apply(trace.tx.stop())
+        trace.adapter.handle(.stop)
+        precondition(recoveryWork.isCancelled && trace.adapter.recoveryWorkItem == nil
+            && trace.adapter.candidate == nil && trace.adapter.pendingRecovery == nil && trace.tx.committed == nil,
+            "Stop revokes the exited ticket and its scheduled recovery")
+    }
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (a, b) = trace.stoppedAWhilePreparingB()
+        b.transport.end()
+        let recoveryWork = trace.adapter.recoveryWorkItem!
+        recoveryWork.perform(); recoveryWork.cancel()
+        let recovered = trace.adapter.candidate!
+        precondition(recovered.ticket == a.ticket)
+        recovered.transport.end()
+        precondition(trace.lost == [a.ticket] && trace.tx.committed == nil && trace.adapter.candidate == nil
+            && trace.adapter.pendingRecovery == nil && trace.adapter.recoveryWorkItem == nil,
+            "a recovery that fails before visibility is terminal; do not loop")
+    }
+    do {
+        let trace = WebExitRecoveryTrace()
+        let (a, b) = trace.stoppedAWhilePreparingB()
+        trace.apply(trace.tx.withdraw(b.ticket))
+        precondition(b.isCancelling && trace.adapter.recoveryWorkItem == nil,
+            "ordinary cancel must wait for physical exit")
+        b.transport.end()
+        let recoveryWork = trace.adapter.recoveryWorkItem!
+        recoveryWork.perform(); recoveryWork.cancel()
+        precondition(trace.adapter.candidate?.ticket == a.ticket && trace.adapter.candidate?.recoveryAttempt == 1,
+            "ordinary cancellation should still allow committed A to recover")
+    }
 }

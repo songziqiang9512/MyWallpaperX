@@ -1183,10 +1183,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "271710f6b810e1c2969fbe7d1a457810a9db46c02f168e1f55af3eea57eb3427",
+        "sourceSHA256": "2e729c7e31b60f1a763de5e8a0f4b278736e78a6ea732fecf8436f569d88fc54",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对频谱逐项格式化与待交接 Web 作品消费最新暂停、速率、音量和帧率的启动输入。",
-        "limitations": "云端验证父端点及受控真实 IPC 编解码；128 项旧溢出由用户本地复现，未核验实机 WebKit 出画或系统音频采集。"
+        "scope": "保留 Web 宿主交接与候选启动策略核对；复核双退出后的原票据恢复与新选择优先级。",
+        "limitations": "Linux 父端 IPC、交接 reducer 与控制轨迹已对照；未验 macOS 原生 WebKit 进程或实际出画。"
       }
     },
     {
