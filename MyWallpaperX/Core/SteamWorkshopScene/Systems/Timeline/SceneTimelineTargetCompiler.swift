@@ -342,8 +342,14 @@ nonisolated enum SceneTimelineTargetCompiler {
         into candidates: inout [(binding: SceneTimelineBinding, label: String)],
         diagnostics: inout [String]
     ) {
-        let timelines = layer.timelines.filter {
-            layer.cameraPath == nil || ($0.host != .origin && $0.host != .zoom)
+        let timelines = layer.cameraPath == nil ? layer.timelines : layer.timelines.filter {
+            $0.host != .origin && $0.host != .zoom
+        }
+        if timelines.allSatisfy({ $0.animation.options.parent == nil && $0.animation.options.children.isEmpty }) {
+            for timeline in timelines {
+                appendLayerTimeline(timeline, in: layer, into: &candidates, diagnostics: &diagnostics)
+            }
+            return
         }
         let tracks = timelines.map { (key: $0.host.rawValue, options: Optional($0.animation.options)) }
         var prepared: [Int: (binding: SceneTimelineBinding, label: String)] = [:]
@@ -486,11 +492,14 @@ nonisolated enum SceneTimelineTargetCompiler {
             var tracks: [(key: String, animation: SceneTimelineAnimation?,
                           definition: SceneDynamicTargetDefinition?, label: String)] = []
             for pass in effect.passes {
-                for name in pass.constantShaderValues.keys.sorted() {
+                var timelineNames = pass.constantShaderValues.compactMap { name, value in
+                    value.timeline != nil || !value.timelineDiagnostics.isEmpty ? name : nil
+                }
+                timelineNames.sort()
+                for name in timelineNames {
                     guard let value = pass.constantShaderValues[name] else { continue }
                     let label = "layer \(layer.id) effect \(effectIndex) pass \(pass.passIndex) \(name)"
                     diagnostics.append(contentsOf: value.timelineDiagnostics.map { "\(label): \($0)" })
-                    guard value.timeline != nil || !value.timelineDiagnostics.isEmpty else { continue }
                     let numeric = value.timeline == nil ? nil : effectConstantValue(value)
                     if value.timeline != nil, numeric == nil {
                         diagnostics.append("\(label): \(Diagnostic.invalidAuthoredValue.rawValue)")
@@ -503,11 +512,21 @@ nonisolated enum SceneTimelineTargetCompiler {
                     }, label))
                 }
             }
-            let relationships = tracks.map { (key: $0.key, options: $0.animation?.options) }
+            guard !tracks.isEmpty else { continue }
             let linked = tracks.indices.filter { index in
                 guard let options = tracks[index].animation?.options else { return false }
                 return options.parent != nil || !options.children.isEmpty
             }
+            if linked.isEmpty {
+                for track in tracks {
+                    guard let animation = track.animation, let definition = track.definition else { continue }
+                    append(animation: animation, target: definition.target, valueType: definition.valueType,
+                           authoredValue: definition.authoredValue, authoredConstantAvailable: true,
+                           label: track.label, into: &candidates, diagnostics: &diagnostics)
+                }
+                continue
+            }
+            let relationships = tracks.map { (key: $0.key, options: $0.animation?.options) }
             var prepared: [Int: (binding: SceneTimelineBinding, label: String)] = [:]
             for group in linkedGroups(relationships, referenceTargets: linked) {
                 guard let rootIndex = group.root else {

@@ -1,6 +1,7 @@
 """Authored linked effect targets reach one real clock and typed snapshots."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 import shutil
@@ -34,6 +35,8 @@ class SceneEffectTimelineGroupsTests(unittest.TestCase):
             "-o", str(binary)], capture_output=True, text=True, timeout=180)
         if compiled.returncode:
             raise RuntimeError(compiled.stderr)
+        cls.binary = binary
+        cls.fixture_directory = root
         cls.results = {}
         for name, (scene, expected) in effect_linked_cases().items():
             path = root / f"{name}.json"
@@ -51,6 +54,43 @@ class SceneEffectTimelineGroupsTests(unittest.TestCase):
             if observed.returncode:
                 raise RuntimeError(f"{name}: {observed.stderr}")
             cls.host_results[name] = expected, json.loads(observed.stdout)
+
+    def test_only_authored_timeline_inputs_are_ordered_and_linked(self):
+        animation = {
+            "options": {"fps": 24, "length": 48, "mode": "loop"},
+            "c0": [timeline_gate.keyframe(0, 0.25), timeline_gate.keyframe(48, 0.75)],
+        }
+        left = {"staticSibling": 0.19,
+                "zCurve": {"value": 0.3, "animation": copy.deepcopy(animation)},
+                "badCurve": {"value": 0.4, "animation": {
+                    "options": copy.deepcopy(animation["options"]), "c0": [{}]}},
+                "aCurve": {"value": 0.7, "animation": copy.deepcopy(animation)}}
+        fixture = {"version": 3, "general": {"orthogonalprojection": {"width": 1280, "height": 720}},
+                   "objects": [{"id": 19, "image": "models/layer.json", "size": "120 90",
+                                "effects": [{"file": "effects/Color/effect.json", "passes": [
+                                    {"constantshadervalues": left}, {"constantshadervalues": {
+                                        "aCurve": {"value": 0.5, "animation": copy.deepcopy(animation)},
+                                        "passOneStatic": 0.45}}]}]}]}
+
+        def compile_case(label):
+            path = self.fixture_directory / (label + ".json")
+            path.write_text(json.dumps(fixture))
+            result = subprocess.run([str(self.binary), str(path)], check=True,
+                                    capture_output=True, text=True, timeout=20)
+            return json.loads(result.stdout)
+
+        accepted = compile_case("static-with-standalone")
+        expected = ["effect:19:0:0:aCurve", "effect:19:0:0:zCurve", "effect:19:0:1:aCurve"]
+        self.assertEqual([row["target"] for row in accepted["bindings"]], expected)
+        self.assertEqual([row["owner"] for row in accepted["bindings"]], expected)
+        self.assertTrue(all(not row["grouped"] for row in accepted["bindings"]))
+        self.assertTrue(any("pass 0 badCurve:" in diagnostic for diagnostic in accepted["diagnostics"]))
+        left["aCurve"]["animation"]["options"]["children"] = [{"key": "staticSibling"}]
+        denied = compile_case("static-is-not-a-linked-member")
+        self.assertEqual([row["target"] for row in denied["bindings"]], expected[1:])
+        self.assertTrue(any("pass 0 aCurve: combinedAnimationUnsupported" in diagnostic
+                            for diagnostic in denied["diagnostics"]))
+        self.assertTrue(any("pass 0 badCurve:" in diagnostic for diagnostic in denied["diagnostics"]))
 
     def assert_values(self, actual, expected):
         for target, value in expected.items():
