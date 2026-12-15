@@ -46,11 +46,34 @@ TRAVERSAL = r'''
         try write("localStorage.setItem('tail',1); navigator.serviceWorker.register('sw.js'); const movie='tail.webm'; WebAssembly.instantiateStreaming(fetch('addon.wasm'));", "tail.js", wide)
         trace.reset(); let wideCapture = capture(wide)
         let wideSummary = service.parseWebProjectDescriptorCore(record: wide, captured: wideCapture)!.staticContentSummary
-        check(trace.rows.map { $0.0 } == ["index.html"] + branches + ["shared.js"] + leaves + ["tail.js"],
+        let expectedReads = [["index.html"], branches, ["shared.js"], leaves, ["tail.js"]].flatMap { $0 }
+        check(trace.rows.map { $0.0 } == expectedReads,
             "wide shared and cyclic graph reads each actual file once in breadth-first order")
         check(wideSummary.usesPersistentBrowserStorage && wideSummary.usesServiceWorkerRegistration
             && wideSummary.usesWebMResource && wideSummary.usesWASMStreaming,
             "wide graph reaches all final-level author signals")
+
+
+        let folded = try fixture("mixed-case-signals")
+        try write("<script src='early.js'></script><link rel='stylesheet' href='hover.css'><script src='late.js'></script>"
+            + "<link rel='stylesheet' href='pointer.css'>", "index.html", folded)
+        try write("/* 🎨 Café */ let color=properties['SCHEMECOLOR'];", "early.js", folded)
+        try write(".title:HOVER { color: #123456 }", "hover.css", folded)
+        try write("function ApplyUserProperties(properties) { for(let k in properties) { paint(k); } }", "late.js", folded)
+        try write("/* PointerMove */ .title:hover { color: #987654 }", "pointer.css", folded)
+        let ordinary = try fixture("adjacent-signals")
+        try write("<link rel='stylesheet' href='style.css'><script src='plain.js'></script>", "index.html", ordinary)
+        try write("/* pointermove */ .tile:HOVER { color: #123456 }", "style.css", ordinary)
+        try write("/* 🌌 */ function applyUserProperties(properties) { paint(properties['color']); }", "plain.js", ordinary)
+        async let firstPreparation = service.prepareWebPlaybackContext(for: folded)
+        async let secondPreparation = service.prepareWebPlaybackContext(for: ordinary)
+        let (firstProfile, secondProfile) = await (firstPreparation, secondPreparation)
+        let found = firstProfile!.descriptor.staticContentSummary
+        let absent = secondProfile!.descriptor.staticContentSummary
+        check(found.referencesSchemeColorUserProperty && found.usesHoverOnlyInteraction && found.hasUncertainUserPropertyUsage,
+            "mixed case, Unicode offsets and distinct late-file author signals survive concurrent preparation")
+        check(!absent.referencesSchemeColorUserProperty && !absent.usesHoverOnlyInteraction && !absent.hasUncertainUserPropertyUsage,
+            "a quoted property and a pointer-aware stylesheet do not inherit another descriptor's signals")
 
         let large = try fixture("fragments")
         let prefix = "<script>" + String(repeating: "x", count: 150_000)

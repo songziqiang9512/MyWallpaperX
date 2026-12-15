@@ -45,14 +45,12 @@ extension SteamWorkshopService {
         WebStaticFileSignalScanner.containsServiceWorkerRegistration(in: fileURL)
     }
 
-    nonisolated static func webContentUsesWebMResource(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesWebMResource(lowered: String) -> Bool {
         return lowered.contains(".webm")
             || lowered.contains("video/webm")
     }
 
-    nonisolated static func webContentUsesHoverOnlyInteraction(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesHoverOnlyInteraction(lowered: String) -> Bool {
         guard lowered.contains(":hover") else { return false }
         let pointerMarkers = [
             "mousemove", "mousedown", "mouseup",
@@ -62,8 +60,7 @@ extension SteamWorkshopService {
         return !pointerMarkers.contains { lowered.contains($0) }
     }
 
-    nonisolated static func webContentReferencesSchemeColorUserProperty(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentReferencesSchemeColorUserProperty(lowered: String) -> Bool {
         let patterns = [
             #"\.\s*schemecolor\b"#,
             #"\[\s*['"]schemecolor['"]\s*\]"#
@@ -77,8 +74,7 @@ extension SteamWorkshopService {
         }
     }
 
-    nonisolated static func webContentHasUncertainUserPropertyUsage(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentHasUncertainUserPropertyUsage(lowered: String) -> Bool {
         guard lowered.contains("applyuserproperties") else {
             return false
         }
@@ -113,53 +109,45 @@ extension SteamWorkshopService {
             || Self.canTokenizeWebDisplayCondition(trimmed) == false
     }
 
-    nonisolated static func webContentUsesPluginBridge(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesPluginBridge(lowered: String) -> Bool {
         return lowered.contains("wallpaperpluginlistener")
             || lowered.contains("onpluginloaded")
             || lowered.contains("wpplugins")
     }
 
-    nonisolated static func webContentUsesPersistentBrowserStorage(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesPersistentBrowserStorage(lowered: String) -> Bool {
         return lowered.contains("localstorage")
             || lowered.contains("indexeddb")
             || lowered.contains("sessionstorage")
     }
 
-    nonisolated static func webContentUsesServiceWorkerRegistration(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesServiceWorkerRegistration(lowered: String) -> Bool {
         return lowered.contains("serviceworker.register")
             || lowered.contains("navigator.serviceworker")
     }
 
-    nonisolated static func webContentUsesESModuleDependency(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesESModuleDependency(lowered: String) -> Bool {
         return lowered.contains("type=\"module\"")
             || lowered.contains("type='module'")
             || lowered.contains(".mjs")
     }
 
-    nonisolated static func webContentUsesDynamicImport(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesDynamicImport(lowered: String) -> Bool {
         return lowered.contains("import(")
     }
 
-    nonisolated static func webContentUsesWASMResource(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesWASMResource(lowered: String) -> Bool {
         return lowered.contains(".wasm")
             || lowered.contains("application/wasm")
             || lowered.contains("webassembly.")
     }
 
-    nonisolated static func webContentUsesWASMStreaming(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesWASMStreaming(lowered: String) -> Bool {
         return lowered.contains("webassembly.instantiatestreaming")
             || lowered.contains("webassembly.compilestreaming")
     }
 
-    nonisolated static func webContentUsesCustomSchemeSensitiveWebGL(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesCustomSchemeSensitiveWebGL(lowered: String) -> Bool {
         let usesWebGLContext = lowered.contains("getcontext(\"webgl")
             || lowered.contains("getcontext('webgl")
             || lowered.contains("webgl2renderingcontext")
@@ -176,8 +164,7 @@ extension SteamWorkshopService {
             || lowered.contains("readpixels(")
     }
 
-    nonisolated static func webContentUsesIframeCrossFrameAccess(_ content: String) -> Bool {
-        let lowered = content.lowercased()
+    nonisolated static func webContentUsesIframeCrossFrameAccess(lowered: String) -> Bool {
         let hasIframe = lowered.contains("<iframe")
             || lowered.contains("createelement('iframe")
             || lowered.contains("createelement(\"iframe")

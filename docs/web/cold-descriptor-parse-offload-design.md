@@ -14,7 +14,7 @@
 ## 职责与数据流
 
 1. 使用库已经选择的入口。点击播放不为再次发现 fallback HTML 递归遍历作者目录；实际入口在原 host/open 边界检查可读性。库刷新继续拥有入口重新发现。
-2. analysis 缓存只保存纯作者解析/风险结果。命中用项目、locale/schema、入口/namespace和此前实际依赖的文件 revision 判断；不先全文重读、SHA256 全部依赖或重新运行摘要来证明缓存可用。依赖变化使缓存 miss，首次解析仍走原共享解释核。
+2. analysis 缓存只保存纯作者解析/风险结果。命中用项目、locale/schema、入口/namespace和此前实际依赖的文件 revision 判断；不先全文重读、SHA256 全部依赖或重新运行摘要来证明缓存可用。依赖变化使缓存 miss，首次解析仍走原共享解释核。同一已采样文本只为摘要信号检测小写化一次；检测按本次摘要已累计的标记跳过重复谓词，未命中的信号仍继续检查。文件读取、原文依赖遍历、Service Worker 采样边界、版本租约和运行档位规则不变。
 3. 普通 CSS/JS、目录或其他可选依赖变化只影响派生缓存。缓存不存在、损坏或失效时重算；不授文件权限，也不作为播放许可。实际入口或必要项目读取失败才进入原失败反馈。
 4. 每次播放按当前属性和真实 bookmark 重新组装必要 payload 与 typed grants，不能从旧 execution cache 恢复授权或当前值。删除没有产品消费者的可见性、选项、preset binding 与 precondition baseline 投影；面板需要时仍由原面板 owner 按需计算。
 5. 一份原版本 lease 覆盖实际作者来源与依赖，保持到后台 worker 实际 join、转交 renderer 或取消后退出。已有选择任务负责 newer-wins，不新增 flight/等待者表、授权 owner 或保存队列。
