@@ -352,9 +352,21 @@ import Foundation
                 available = rows[first].publishedAvailability.isAvailable
                 if reuse { confirmed[index] = available }
             }
+            // The provisional locator takes only URL.path, never the directory bit.
+            // Leave file availability and access to the original background receipt.
+            let path = values[index].path
+            let bytes = path.utf8
+            let slash = UInt8(ascii: "/"), dot = UInt8(ascii: ".")
+            let afterRoot = bytes.dropFirst().first
+            // Let Foundation infer special root/relative paths and paths ending in a separator or dot.
+            let displayURL = if bytes.first == slash && afterRoot != slash && afterRoot != dot
+                    && bytes.last != slash && bytes.last != dot && !bytes.contains(0) {
+                URL(fileURLWithPath: path, isDirectory: false)
+            } else {
+                URL(fileURLWithPath: path)
+            }
             return StaticImageLibraryContentProjection.project(values[index], facts: .init(isPublishedLocally: true,
-                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
-                localURL: URL(fileURLWithPath: values[index].path)))
+                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true, localURL: displayURL))
         }
         publish(initial, provider: .staticImageLibrary, revision: revision,
                 loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional,

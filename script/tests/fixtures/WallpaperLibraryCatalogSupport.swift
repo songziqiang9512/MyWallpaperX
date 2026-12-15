@@ -157,3 +157,41 @@ final class SteamWorkshopService {
 nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> [OnlineImageSource: WallpaperSourceScanStatus] {
     Dictionary(uniqueKeysWithValues: OnlineImageSource.allCases.map { ($0, status) })
 }
+
+// The provisional catalog is a display receipt, not a finished file check.
+@MainActor
+func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogController, root: URL) async throws -> [String: Bool] {
+    let directory = root.appendingPathComponent("folder é #100%", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let picture = directory.appendingPathComponent("e\u{301} %20.png")
+    try Data([1, 2]).write(to: picture)
+    let link = root.appendingPathComponent("SIL directory link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory)
+    let missing = directory.appendingPathComponent("missing.png")
+    let paths = [picture.path, directory.path, directory.path + "/", link.path, missing.path]
+    let decoder = JSONDecoder()
+    let values = try paths.enumerated().map { offset, path in
+        try decoder.decode(SILWallpaper.self, from: JSONSerialization.data(withJSONObject: [
+            "id": "path-kind-\(offset)", "path": path, "title": "same title", "tags": [], "lastUsed": 0, "addedAt": 123,
+            "pixelWidth": 40, "pixelHeight": 30]))
+    }
+    let previousRevision = controller.catalog.revision
+    controller.replaceImages(values)
+    let provisional = controller.catalog.images
+    let sourceRevision = controller.revisions[.staticImageLibrary]
+    let keepsProvisionalPaths = controller.catalog.revision == previousRevision &+ 1 && provisional.count == paths.count
+        && sourceRevision != controller.publishedRevisions[.staticImageLibrary]
+        && provisional.map(\.providerReference.sourceID) == values.map(\.id)
+        && provisional.allSatisfy { $0.publishedAvailability == .available }
+        && zip(provisional, paths).allSatisfy { item, path in
+            item.locator.path?.utf8.elementsEqual(URL(fileURLWithPath: path).path.utf8) == true
+        }
+    await controller.imageTask?.value
+    let checked = controller.catalog.images
+    return ["image-provisional-path-preserves-legacy-url-path-bytes": keepsProvisionalPaths,
+            "image-background-still-checks-file-type-and-existence":
+                controller.publishedRevisions[.staticImageLibrary] == sourceRevision
+                && checked.map(\.providerReference.sourceID) == values.map(\.id)
+                && checked.map(\.publishedAvailability) == [.available, .unavailable, .unavailable, .unavailable, .unavailable]
+                && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]
+}

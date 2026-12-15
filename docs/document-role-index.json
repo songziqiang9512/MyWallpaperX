@@ -252,13 +252,13 @@
       "role": "active-plan",
       "entrypoint": "docs/development/main-window-playlists-redesign.md",
       "retirementCondition": "两项本地首显/回访目标由真实启动与滚动验收完成或用户结束后，稳定边界归原source/缓存合同，结算归精简专项并退役本卡。",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "913915daab19540c98146a0171ad79e066a0a34e73c4c2ff81ded4a88bc92c2f",
+        "sourceSHA256": "b563d4a7215c64ba14eb726a17ea738f14fe79204939a2f1b8c83237a429c5a7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊扫描排序、展示快照筛选与启动恢复的职责和相邻验证入口。",
-        "limitations": "只复核本次本地快照流程与链接，隔离样本不代表真实工坊目录的整体加载时延。"
+        "scope": "核对 SIL 首份临时目录的路径投影、既有后台文件事实与启动入口。",
+        "limitations": "Linux 配对覆盖真实 JSON 到首发布以及路径字节；不证明 AppKit 首屏像素、真实图库或 macOS 冷盘时延。"
       }
     },
     {

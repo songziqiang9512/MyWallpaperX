@@ -967,9 +967,9 @@
                 controller.localPositions[.staticImageLibrary]?[key] == [0]
                 && controller.catalog.images.map(\.publishedAvailability) == [.available, .unavailable]
         }
+        checks.merge(try await checkCatalogProvisionalImagePaths(controller, root: root)) { _, result in result }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
-
     static func image(id: String, path: String) throws -> SILWallpaper {
         try JSONDecoder().decode(SILWallpaper.self, from: JSONSerialization.data(withJSONObject: [
             "id": id, "path": path, "title": "same title", "tags": [], "lastUsed": 0, "addedAt": 123,
