@@ -220,7 +220,23 @@ nonisolated enum WallpaperLibraryQuery {
         }
         func admitSource(_ rows: [WallpaperContentItem]) {
             unfilteredCount = rows.count
-            visible = filtersItems ? rows.filter(matchesQuery) : rows
+            // Only video and image pages can reuse a full source for playback mapping.
+            // Keep the standard filter for downloads with their metadata-heavy search.
+            if page == .downloads, filtersItems {
+                visible = rows.filter(matchesQuery)
+                return
+            }
+            // Keep the source buffer if every row passes. Resume after
+            // the first miss so each predicate is evaluated exactly once.
+            guard filtersItems, let miss = rows.firstIndex(where: { !matchesQuery($0) }) else {
+                visible = rows
+                return
+            }
+            var matches = Array(rows[..<miss])
+            for index in (miss + 1)..<rows.count where matchesQuery(rows[index]) {
+                matches.append(rows[index])
+            }
+            visible = matches
         }
         func unique(_ indices: Range<Int>, resolving: (Int) throws -> WallpaperContentItem?,
                     including: (WallpaperReference) -> Bool = { _ in true }) rethrows {

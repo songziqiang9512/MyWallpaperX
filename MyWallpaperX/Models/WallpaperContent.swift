@@ -139,10 +139,10 @@ nonisolated enum WallpaperContentResolution: String, CaseIterable, Codable, Send
             if digits.last == " " { digits.removeLast() }
             return Int(digits) ?? Int(field.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        let parts = metadataText?.split(omittingEmptySubsequences: false) { $0 == "x" || $0 == "X" || $0 == "×" }
-        if let parts, parts.count == 2,
-           let width = pixels(parts[0]),
-           let height = pixels(parts[1]),
+        // A second separator stays in the height and fails the same integer check.
+        if let text = metadataText, let split = text.firstIndex(where: { $0 == "x" || $0 == "X" || $0 == "×" }),
+           let width = pixels(text[..<split]),
+           let height = pixels(text[text.index(after: split)...]),
            width > 0, height > 0 {
             self = Self(rawValue: "\(width) x \(height)") ?? .other
         } else {

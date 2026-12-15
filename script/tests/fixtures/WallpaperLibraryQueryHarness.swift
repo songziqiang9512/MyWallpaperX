@@ -86,6 +86,14 @@ import Foundation
             let rows = labels.enumerated().map { index, text in
                 item(ref(.wallhaven, "size-\(index)"), "Size \(index)", kind: .image, resolution: text)
             }
+            let direct = WallpaperLibraryCatalog(images: rows), plain = snapshot(aliases: [])
+            for (name, facets, expected) in [("all", Set(WallpaperContentResolution.allCases), Array(rows.indices)),
+                ("mixed", [.fhd, .other], [0, 1, 2, 4, 6, 8, 9, 11]), ("empty", [.qhd], [])] {
+                let page = try WallpaperLibraryQuery.project(page: .images, state: .init(search: "Size",
+                    resolutions: facets, sort: .sourceOrder), catalog: direct, relationships: plain)
+                checks["source-search-and-dimension-filter-\(name)"] =
+                    page.items == expected.map { rows[$0] } && page.unfilteredCount == rows.count
+            }
             let sizes = WallpaperLibraryCatalog(downloads: rows + [rows[0]])
             for (choice, positions) in [(WallpaperContentResolution.fhd, [0, 2, 6, 8, 9]), (.unknown, [3, 5, 7, 10, 12, 13]),
                                         (.other, [1, 4, 11]), (.qhd, [])] {

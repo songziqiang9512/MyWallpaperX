@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7c48c1711839b849ec6ce520df48d63d24c62d128662c6c1a90e23ab4a28e5ef",
+        "sourceSHA256": "8bb7f3957927d1234827c51e5dfc870929db5d3570c8d57af3d1dc75cedfb1c1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对窗口重绘输入、页面和下载记录的来源解析、同数量换项的定位回退及播放快照准备。",
-        "limitations": "限于页面和投影的受控验证，不能替代 macOS 原生窗口布局、动画和实际播放验收。"
+        "scope": "核对视频和图片页的搜索、分辨率筛选、原行复用及部分命中后的顺序、数量和播放快照。",
+        "limitations": "仅验证值查询和受控窗口更新；未在 macOS 验证原生布局、实际播放与本地化资源。"
       }
     },
     {
