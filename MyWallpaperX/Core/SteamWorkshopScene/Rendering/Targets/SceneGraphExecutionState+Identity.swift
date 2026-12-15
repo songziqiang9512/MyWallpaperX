@@ -162,20 +162,22 @@ nonisolated extension SceneGraphExecutionState {
         _ mapping: [Identity: VersionedResource],
         of authored: [Identity: Resource]
     ) -> Bool {
-        guard Set(mapping.keys) == Set(authored.keys),
-              Set(mapping.values.map(\.token)) == Set(authored.values.map(\.token)) else {
-            return false
-        }
-        var descriptorByToken: [PhysicalToken: ResourceDescriptor] = [:]
+        guard mapping.count == authored.count else { return false }
+        if mapping.isEmpty { return true }
+        // Consume each physical token exactly once. Together with equal counts
+        // and authored keys this proves a permutation, including after swaps.
+        var descriptors: [PhysicalToken: ResourceDescriptor] = [:]
+        descriptors.reserveCapacity(authored.count)
         for resource in authored.values {
-            guard descriptorByToken.updateValue(
-                resource.descriptor,
-                forKey: resource.token
-            ) == nil else { return false }
+            guard descriptors.updateValue(resource.descriptor, forKey: resource.token) == nil
+            else { return false }
         }
-        return mapping.values.allSatisfy {
-            descriptorByToken[$0.token] == $0.descriptor
+        for (identity, resource) in mapping {
+            guard authored[identity] != nil,
+                  descriptors.removeValue(forKey: resource.token) == resource.descriptor
+            else { return false }
         }
+        return true
     }
 
     static func rebase(
@@ -211,20 +213,22 @@ nonisolated extension SceneGraphExecutionState {
         historyClosure: Set<Identity>
     ) -> PersistentProjection {
         var projected = mapping
-        for (identity, resource) in mapping where !historyClosure.contains(identity) {
-            projected[identity] = .init(
-                token: resource.token,
-                descriptor: resource.descriptor,
-                contentGeneration: 0
-            )
-        }
-        let retained = Set<PhysicalToken>(projected.compactMap { identity, resource in
-            guard initialized.contains(resource.token) else { return nil }
+        var retained = Set<PhysicalToken>()
+        for (identity, resource) in mapping {
             if historyClosure.contains(identity) {
-                return resource.contentGeneration > 0 ? resource.token : nil
+                guard resource.contentGeneration > 0 else { continue }
+            } else {
+                if resource.contentGeneration != 0 {
+                    projected[identity] = .init(
+                        token: resource.token,
+                        descriptor: resource.descriptor,
+                        contentGeneration: 0
+                    )
+                }
+                guard resource.descriptor.initialClear != nil else { continue }
             }
-            return resource.descriptor.initialClear == nil ? nil : resource.token
-        })
+            if initialized.contains(resource.token) { retained.insert(resource.token) }
+        }
         return .init(mapping: projected, initialized: retained)
     }
 }

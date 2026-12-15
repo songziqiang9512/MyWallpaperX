@@ -311,8 +311,11 @@ nonisolated extension SceneGraphExecutionState {
 
     static func validateAllocation(_ allocation: Allocation,
                                    expected: [Identity: ResourceDescriptor]) -> Result<Void, Failure> {
-        guard allocation.resources.count == expected.count,
-              allocation.resources.keys.allSatisfy({ expected[$0] != nil }) else { return .failure(.missingIdentity) }
+        guard allocation.resources.count == expected.count else { return .failure(.missingIdentity) }
+        if expected.isEmpty { return .success(()) }
+        guard allocation.resources.keys.allSatisfy({ expected[$0] != nil }) else {
+            return .failure(.missingIdentity)
+        }
         guard allocation.resources.allSatisfy({ expected[$0.key] == $0.value.descriptor }) else {
             return .failure(.descriptorMismatch)
         }
@@ -442,9 +445,10 @@ nonisolated extension SceneGraphExecutionState {
         previous: Self,
         allocation: Allocation
     ) -> Bool {
-        !Set(previous.authoredResources.values.map(\.token)).isDisjoint(
-            with: Set(allocation.resources.values.map(\.token))
-        )
+        guard !previous.authoredResources.isEmpty, !allocation.resources.isEmpty
+        else { return false }
+        let previousTokens = Set(previous.authoredResources.values.lazy.map(\.token))
+        return allocation.resources.values.contains { previousTokens.contains($0.token) }
     }
 
     static func targetOrder(_ lhs: Plan.LogicalTarget, _ rhs: Plan.LogicalTarget) -> Bool {

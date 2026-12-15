@@ -490,13 +490,16 @@ nonisolated struct SceneGraphExecutionState: Equatable {
             return .failure(.stateMismatch)
         }
 
+        // Only writes in this candidate or its initial committed seeds mark a
+        // physical token initialized. A read also requires a live generation;
+        // historyReads never promote an external binding into this set.
         var initialized = reset ? Set<PhysicalToken>()
             : freshAllocation ? Set(historyRehydration.values)
             : previous.initializedPhysicalTokens
         var currentMapping = mapping
         var contentGeneration = previous.lastContentGeneration
         var intents: [Intent] = []
-        var readableTokens = initialized
+        intents.reserveCapacity(operations.count)
 
         for target in preparedExecution?.initializationTargets ?? targetPlan.logicalTargets.sorted(by: targetOrder) {
             guard let current = currentMapping[target.identity] else {
@@ -513,7 +516,6 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                 ) else { return .failure(.contentGenerationOverflow) }
                 currentMapping[target.identity] = initializedResource
                 initialized.insert(initializedResource.token)
-                readableTokens.insert(initializedResource.token)
                 intents.append(.initialize(
                     identity: target.identity,
                     resource: initializedResource,
@@ -541,7 +543,6 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                 }
                 currentMapping[identity] = cleared
                 initialized.insert(cleared.token)
-                readableTokens.insert(cleared.token)
                 intents.append(.initialize(
                     identity: identity,
                     resource: cleared,
@@ -561,15 +562,14 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                 let framebufferBindings = preparedExecution?.framebufferBindingsByNode[node.nodeIndex]
                     ?? node.bindings.filter { $0.texture.kind == .framebuffer }
                         .sorted { ($0.slot ?? Int.max) < ($1.slot ?? Int.max) }
+                if !framebufferBindings.isEmpty { bindings.reserveCapacity(framebufferBindings.count) }
                 for binding in framebufferBindings {
                     guard let slot = binding.slot,
-                          currentMapping[binding.texture] != nil else {
+                          let current = currentMapping[binding.texture] else {
                         return .failure(.missingIdentity)
                     }
                     let resource: VersionedResource
-                    if let current = currentMapping[binding.texture],
-                       current.contentGeneration > 0,
-                       readableTokens.contains(current.token) {
+                    if current.contentGeneration > 0, initialized.contains(current.token) {
                         resource = current
                     } else if let prior = historyReads[binding.texture],
                               prior.contentGeneration > 0 {
@@ -597,7 +597,6 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                     ) else { return .failure(.contentGenerationOverflow) }
                     currentMapping[identity] = written
                     initialized.insert(written.token)
-                    readableTokens.insert(written.token)
                     target = .init(identity: identity, resource: written)
                 } else {
                     target = nil
@@ -619,7 +618,7 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                     return .failure(.missingIdentity)
                 }
                 guard sourceResource.contentGeneration > 0,
-                      readableTokens.contains(sourceResource.token) else {
+                      initialized.contains(sourceResource.token) else {
                     return .failure(.readBeforeWrite)
                 }
                 guard let targetResource = advanced(
@@ -628,7 +627,6 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                 ) else { return .failure(.contentGenerationOverflow) }
                 currentMapping[target] = targetResource
                 initialized.insert(targetResource.token)
-                readableTokens.insert(targetResource.token)
                 intents.append(.copy(
                     nodeIndex: node.nodeIndex,
                     commandOrdinal: ordinal,
@@ -646,8 +644,8 @@ nonisolated struct SceneGraphExecutionState: Equatable {
                 }
                 guard sourceResource.contentGeneration > 0,
                       targetResource.contentGeneration > 0,
-                      readableTokens.contains(sourceResource.token),
-                      readableTokens.contains(targetResource.token) else {
+                      initialized.contains(sourceResource.token),
+                      initialized.contains(targetResource.token) else {
                     return .failure(.readBeforeWrite)
                 }
                 intents.append(.swap(

@@ -619,7 +619,23 @@ extension Harness {
             token: .init(rawValue: "swap-extra"), descriptor: endpointDescriptor)
         let extraAllocation = State.Allocation(generation: swapAllocation.generation,
             resources: extraResources)
+        let swapped = preparedSwap1.transaction.mappingAfter
+        var duplicateMapping = swapped
+        duplicateMapping[q2] = swapped[q1]
+        var wrongIdentity = swapped
+        wrongIdentity[identity(.framebuffer, effect: key, name: "other")] =
+            wrongIdentity.removeValue(forKey: q2)
+        var wrongDescriptor = swapped
+        wrongDescriptor[q1] = .init(
+            token: swapped[q1]!.token, descriptor: historyAllocation.resources[q1]!.descriptor,
+            contentGeneration: swapped[q1]!.contentGeneration
+        )
         let preparedChecks: [String: Bool] = [
+            "valid-permutation": State.mappingIsPermutation(swapped, of: swapAllocation.resources),
+            "duplicate-token": !State.mappingIsPermutation(duplicateMapping, of: swapAllocation.resources),
+            "alias-in-source": !State.mappingIsPermutation(swapped, of: aliasAllocation.resources),
+            "wrong-identity": !State.mappingIsPermutation(wrongIdentity, of: swapAllocation.resources),
+            "wrong-descriptor": !State.mappingIsPermutation(wrongDescriptor, of: swapAllocation.resources),
             "ordinary": require(State.reduce(preparedExecution: staticOrdinary,
                 allocation: ordinaryAllocation, effectGeneration: 1, resetGeneration: 1)) == ordinary,
             "swap-first": preparedSwap1 == swap1,
