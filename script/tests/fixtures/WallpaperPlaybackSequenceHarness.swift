@@ -308,6 +308,40 @@ typealias Sequence = WallpaperPlaybackSequence
         var recent = start(b, from: try snapshot([a, b, c], source: .page(.recent)))
         recent.updateSource(try snapshot([b, a, c], 2, source: .page(.recent)), reason: .recentSuccessReorder)
         checks["recentSuccessfulMoveToFrontDoesNotReorderActiveSnapshot"] = recent.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })?.entry == c
+        do {
+            let input = try snapshot([a, b, c, d])
+            var shifted = start(c, from: input)
+            let moved = try snapshot([c, a, b, d], 2)
+            shifted.updateSource(moved, reason: .explicitMembers)
+            var earlier = shifted
+            checks["manual-cursor-rechecks-the-position-after-an-explicit-reorder"] = shifted.committed?.cursor == 0
+                && shifted.proposeAdvance(.next, mode: .sequential, chooseIndex: { _ in -1 })?.entry == a
+                && earlier.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in -1 })?.entry == d
+
+            var inFlight = start(a, from: input)
+            let proposal = inFlight.proposeAdvance(.next, mode: .sequential, chooseIndex: { _ in -1 })!
+            let movedTicket = ticket(.video)
+            precondition(inFlight.stage(proposal, ticket: movedTicket))
+            inFlight.updateSource(try snapshot([d, a, c, b], 2), reason: .explicitMembers)
+            checks["admitted-commit-finds-the-same-id-in-the-new-snapshot"] =
+                inFlight.commit(movedTicket)?.reference == b.reference && inFlight.committed?.cursor == 3
+                && inFlight.proposeAdvance(.next, mode: .sequential, chooseIndex: { _ in -1 })?.entry == d
+
+            var pending = start(d, from: input)
+            let next = pending.proposeAdvance(.next, mode: .sequential, chooseIndex: { _ in -1 })!
+            let rejected = ticket(.video)
+            precondition(pending.stage(next, ticket: rejected))
+            let retry = pending.retryAfterFailure(rejected, chooseIndex: { _ in -1 })!
+            let cancelled = ticket(.video)
+            precondition(pending.stage(retry, ticket: cancelled))
+            let didCancel = pending.cancel(cancelled)
+            let retryStillLate = pending.retryAfterFailure(cancelled, chooseIndex: { _ in -1 }) == nil
+            let updated = try snapshot([entry("a", playable: false), b, c, d], 2)
+            pending.updateSource(updated, reason: .availability)
+            checks["cancel-after-wrap-failure-does-not-move-the-committed-cursor"] =
+                next.entry == a && retry.entry == b && didCancel && retryStillLate && pending.committed?.cursor == 3
+                && pending.proposeAdvance(.next, mode: .sequential, chooseIndex: { _ in -1 })?.entry == b
+        }
         var availability = start()
         let beforeResourceGeneration = availability.rotationGeneration
         availability.updateSource(try snapshot([a, entry("b", playable: false), c, d, entry("foreign")], 4), reason: .availability)

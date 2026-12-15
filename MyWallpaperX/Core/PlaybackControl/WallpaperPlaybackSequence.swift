@@ -84,17 +84,19 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let rotationGeneration: UInt64
         let cause: WallpaperPlaybackCause
         fileprivate let history: HistoryChange
+        fileprivate let position: Int?
     }
     struct Pending: Equatable, Sendable {
         let proposal: Proposal
         let ticket: PlaybackSwitchTicket
     }
     struct Session: Equatable, Sendable {
-        var snapshot: Snapshot
+        fileprivate(set) var snapshot: Snapshot
         let reference: WallpaperReference
         let ticket: PlaybackSwitchTicket
         var isDetached = false
-        var cursor: Int? { snapshot.entries.firstIndex(where: { $0.reference == reference }) }
+        // A position in this immutable source snapshot, not a resource admission.
+        fileprivate(set) var cursor: Int?
         fileprivate var removedNext: [WallpaperReference] = []
         fileprivate var removedPrevious: [WallpaperReference] = []
     }
@@ -115,7 +117,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let policy: NavigationPolicy
         let cause: WallpaperPlaybackCause
         var visited: Set<WallpaperReference> = []
-        var after: WallpaperReference?
+        var after: Int?
     }
     static let historyLimit = 10
     private(set) var committed: Session?
@@ -136,7 +138,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                                    expectedGeneration: UInt64? = nil) -> Proposal? {
         guard expectedGeneration == nil || expectedGeneration == rotationGeneration else { return nil }
         var selectedSnapshot = snapshot
-        let target: Entry
+        let target: Entry, position: Int?
         switch cause {
         case .timer, .ended, .failureRecovery, .recovery: return nil
         case .settingsReload:
@@ -145,12 +147,15 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             selectedSnapshot = committed.snapshot
             // A playing item can leave its captured list. The source dispatcher
             // still resolves the committed identity and admits the actual file.
-            target = selectedSnapshot.entries.first {
+            position = selectedSnapshot.entries.firstIndex {
                 $0.reference == reference && $0.runtime == committed.ticket.runtime && $0.isPlayable
-            } ?? Entry(reference: reference, runtime: committed.ticket.runtime, isPlayable: true)
+            }
+            target = position.map { selectedSnapshot.entries[$0] }
+                ?? Entry(reference: reference, runtime: committed.ticket.runtime, isPlayable: true)
         case .userSelection, .manualNavigation, .restore:
-            guard let entry = selectedSnapshot.entries.first(where: { $0.reference == reference && $0.isPlayable }) else { return nil }
-            target = entry
+            guard let index = selectedSnapshot.entries.firstIndex(where: { $0.reference == reference && $0.isPlayable }) else { return nil }
+            position = index
+            target = selectedSnapshot.entries[index]
         }
         rotationGeneration &+= 1
         pending = nil
@@ -160,7 +165,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         isExhausted = false
         let preserve = cause == .settingsReload
         let proposal = Proposal(entry: target, snapshot: selectedSnapshot, rotationGeneration: rotationGeneration,
-                                cause: cause, history: preserve ? .preserve : .reset)
+                                cause: cause, history: preserve ? .preserve : .reset, position: position)
         reserved = proposal
         return proposal
     }
@@ -180,7 +185,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         rotationGeneration &+= 1
         if !automatic { isExhausted = false }
         traversal = Traversal(snapshot: committed.snapshot, direction: direction, mode: mode, policy: policy,
-                              cause: cause, after: committed.reference)
+                              cause: cause, after: committed.cursor)
         let proposal = nextProposal(chooseIndex: chooseIndex)
         reserved = proposal
         if proposal == nil { traversal = nil; if automatic { isExhausted = true } }
@@ -213,7 +218,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let latest = pendingSnapshot ?? proposal.snapshot
         updateHistory(proposal.history, target: proposal.entry.reference, snapshot: latest)
         var session = Session(snapshot: proposal.snapshot, reference: proposal.entry.reference, ticket: ticket,
-                              isDetached: pendingDetached)
+                              isDetached: pendingDetached, cursor: proposal.position)
         if proposal.cause == .settingsReload, let committed {
             session.removedNext = committed.removedNext
             session.removedPrevious = committed.removedPrevious
@@ -248,7 +253,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             return nil
         }
         traversal.visited.insert(pending.proposal.entry.reference)
-        traversal.after = pending.proposal.entry.reference
+        traversal.after = pending.proposal.position
         self.traversal = traversal
         self.pending = nil
         pendingSnapshot = nil
@@ -383,7 +388,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let random = traversal.mode == .random && (traversal.cause == .timer || traversal.cause == .ended || traversal.cause == .failureRecovery
             || historical && traversal.direction == .next)
         let entries = traversal.snapshot.entries
-        var target: Entry?, history: HistoryChange = .append
+        var target: Int?, history: HistoryChange = .append
         if historical {
             let values = traversal.direction == .previous ? backHistory : forwardHistory
             if !values.isEmpty {
@@ -391,10 +396,11 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                 // bounded history, not the entire playback source.
                 let ranks = Dictionary(values.indices.map { (values[$0], $0) }, uniquingKeysWith: max)
                 var best = -1
-                for entry in entries {
+                for position in entries.indices {
+                    let entry = entries[position]
                     guard let index = ranks[entry.reference], index > best, eligible(entry) else { continue }
                     best = index
-                    target = entry
+                    target = position
                     history = traversal.direction == .previous ? .back(index) : .forward(index)
                     if index == values.count - 1 { break }
                 }
@@ -405,24 +411,24 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             guard !options.isEmpty else { return nil }
             let index = chooseIndex(options.count)
             guard options.indices.contains(index) else { return nil }
-            target = entries[options[index]]
+            target = options[index]
         } else if target == nil {
-            if let anchor = traversal.after, let start = entries.firstIndex(where: { $0.reference == anchor }) {
+            if let start = traversal.after {
                 let indices = orderedIndices(after: start, count: entries.count, direction: traversal.direction)
-                if let index = indices.first(where: { eligible(entries[$0]) }) { target = entries[index] }
+                target = indices.first(where: { eligible(entries[$0]) })
             } else {
                 let order = traversal.direction == .next ? committed.removedNext : committed.removedPrevious
                 let owners = Dictionary(uniqueKeysWithValues: entries.indices.lazy.map { (entries[$0].reference, $0) })
                 for reference in order {
                     guard let index = owners[reference], eligible(entries[index]) else { continue }
-                    target = entries[index]
+                    target = index
                     break
                 }
             }
         }
         guard let target else { return nil }
-        return Proposal(entry: target, snapshot: traversal.snapshot, rotationGeneration: rotationGeneration,
-                        cause: traversal.cause, history: history)
+        return Proposal(entry: entries[target], snapshot: traversal.snapshot, rotationGeneration: rotationGeneration,
+                        cause: traversal.cause, history: history, position: target)
     }
 
     private mutating func updateHistory(_ change: HistoryChange, target: WallpaperReference, snapshot: Snapshot) {
@@ -469,7 +475,14 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     }
 
     private func replaceSnapshot(_ session: inout Session, with snapshot: Snapshot) {
-        if !snapshot.entries.isEmpty, !snapshot.entries.contains(where: { $0.reference == session.reference }) {
+        let position: Int?
+        if let cursor = session.cursor, snapshot.entries.indices.contains(cursor),
+           snapshot.entries[cursor].reference == session.reference {
+            position = cursor
+        } else {
+            position = snapshot.entries.firstIndex { $0.reference == session.reference }
+        }
+        if !snapshot.entries.isEmpty, position == nil {
             let references = snapshot.entries.map(\.reference), members = Set(references)
             let old = session.snapshot.entries
             let cursor = session.cursor
@@ -485,6 +498,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             session.removedPrevious += references.reversed().filter { previousSeen.insert($0).inserted }
         } else { session.removedNext = []; session.removedPrevious = [] }
         session.snapshot = snapshot
+        session.cursor = position
     }
 
     private func availability(_ update: Snapshot, retaining old: Snapshot,
