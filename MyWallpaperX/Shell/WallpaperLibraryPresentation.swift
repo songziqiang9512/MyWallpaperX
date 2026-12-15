@@ -2,6 +2,20 @@ import Combine
 import Foundation
 
 nonisolated struct WallpaperLibraryPresentationState: Sendable {
+    struct DirectoryRevision: Equatable, Sendable {
+        let catalog: UInt64
+        let relationships: Int64
+        let resetEpoch: UUID
+
+        init(_ catalog: WallpaperLibraryCatalog, _ relationships: UserCollectionsSnapshot) {
+            self.catalog = catalog.revision
+            self.relationships = relationships.revision
+            resetEpoch = relationships.resetEpoch
+        }
+    }
+
+    // Only a successful unfiltered directory result can supply artwork facts.
+    var unfilteredDirectoryRevision: DirectoryRevision?
     var page: WallpaperLibraryPage = .videos
     var query = WallpaperLibraryQueryState()
     var queryResult = WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
@@ -13,6 +27,10 @@ nonisolated struct WallpaperLibraryPresentationState: Sendable {
     var lastError: String?
     var lastErrorEvent: UInt64 = 0
     var allowsEditing = true
+
+    func unfilteredDirectoryEntries(matching revision: DirectoryRevision) -> [WallpaperPlaylistDirectoryEntry]? {
+        unfilteredDirectoryRevision == revision ? directoryEntries : nil
+    }
 }
 
 /// Organization may finish after source projection or user navigation. This
@@ -71,6 +89,17 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     var canEditCollections: Bool { state.allowsEditing && collections != nil && collections?.isResetting == false }
     var permitsDirectoryReordering: Bool {
         page == .playlists && queryState.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private struct DirectoryProjection {
+        let entries: [WallpaperPlaylistDirectoryEntry]
+        let unfilteredRevision: WallpaperLibraryPresentationState.DirectoryRevision?
+
+        init(query: WallpaperLibraryQueryState, catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot) throws {
+            entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
+            unfilteredRevision = query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? .init(catalog, relationships) : nil
+        }
     }
 
     private struct Session {
@@ -204,7 +233,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             }
             let query = nextSessions[nextPage]?.query ?? .init()
             let result = try projectCached(page: nextPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
-            let entries = nextPage == .playlists ? try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships) : nil
+            let directory = nextPage == .playlists
+                ? try DirectoryProjection(query: query, catalog: catalog, relationships: relationships) : nil
             var session = nextSessions[nextPage] ?? Session()
             let previousSessionID = session.selection.sessionID
             try reconcile(&session, page: nextPage, items: result.items, relationships: relationships)
@@ -226,8 +256,9 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             let anchor = didReset ? nil : relationshipsKnown ? directoryScrollAnchor.flatMap { liveIDs.contains($0) ? $0 : nil } : directoryScrollAnchor
             let removedAnchor = directoryScrollAnchor != nil && anchor == nil
             sessions[nextPage] = session
-            state = WallpaperLibraryPresentationState(page: nextPage, query: session.query, queryResult: result,
-                directoryEntries: entries ?? directoryEntries, selectionState: session.selection,
+            state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
+                page: nextPage, query: session.query, queryResult: result,
+                directoryEntries: directory?.entries ?? directoryEntries, selectionState: session.selection,
                 directoryScrollAnchor: anchor,
                 directoryScrollOffset: didReset || removedAnchor ? nil : directoryScrollOffset,
                 directoryScrollAtTop: didReset ? nil : removedAnchor ? (directoryScrollAtTop == true ? true : nil) : directoryScrollAtTop,
@@ -551,7 +582,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             guard query.scrollAnchor?.sourceID.isEmpty != true else { throw UserCollectionsError.invalidReference }
             guard (3...6).contains(query.preferredColumns), query.scrollOffset?.isFinite != false else { throw SettingsFailure.invalid }
             let result: WallpaperLibraryPageResult
-            var entries: [WallpaperPlaylistDirectoryEntry]?
+            var directory: DirectoryProjection?
             var session = sessions[requestedPage] ?? Session()
             let clearsSelection = entering || reference != nil || session.selection.isSelecting && (
                 query.search != session.query.search || !query.hasSameFacets(as: session.query))
@@ -560,7 +591,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 result = try projectCached(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
                 if let reference, !result.items.contains(where: { $0.reference == reference }) { return false }
                 if requestedPage == .playlists {
-                    entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
+                    directory = try DirectoryProjection(query: query, catalog: catalog, relationships: relationships)
                 }
                 let previousSessionID = session.selection.sessionID
                 try reconcile(&session, page: requestedPage, items: result.items, relationships: relationships)
@@ -582,8 +613,9 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 pendingRemovals.removeAll()
             }
             sessions[requestedPage] = session
-            state = WallpaperLibraryPresentationState(page: requestedPage, query: session.query, queryResult: result,
-                directoryEntries: entries ?? directoryEntries, selectionState: session.selection,
+            state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
+                page: requestedPage, query: session.query, queryResult: result,
+                directoryEntries: directory?.entries ?? directoryEntries, selectionState: session.selection,
                 directoryScrollAnchor: directoryScrollAnchor, directoryScrollOffset: directoryScrollOffset,
                 directoryScrollAtTop: directoryScrollAtTop, lastError: settingsError, allowsEditing: state.allowsEditing)
             persistSettings()

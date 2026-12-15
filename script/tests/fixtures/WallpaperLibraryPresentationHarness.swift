@@ -281,6 +281,37 @@ import Foundation
             checks["single-hit-directory-search-uses-published-native-cover-on-next-receipt"] =
                 view.update(catalog: backingCatalog, relationships: sparse) && view.directoryEntries.count == 1
                 && view.directoryEntries.first?.coverReference == steam && view.directoryEntries.first?.count == 1
+            let current = WallpaperLibraryPresentationState.DirectoryRevision(backingCatalog, sparse)
+            checks["filtered-directory-cannot-supply-full-artwork-facts"] =
+                view.state.unfilteredDirectoryEntries(matching: current) == nil
+            let full = try WallpaperLibraryQuery.directory(state: .init(), catalog: backingCatalog, relationships: sparse)
+            let blank = view.setQueryState(.init(search: "  \n", sort: .fileSize, ascending: false, preferredColumns: 6))
+            view.setDirectoryScrollAnchor(second, offset: -9, atTop: false)
+            checks["complete-directory-artwork-facts-share-current-count-order-and-cover"] =
+                blank && view.state.unfilteredDirectoryEntries(matching: current) == full && view.directoryEntries == full
+                && view.directoryScrollAnchor == second && view.directoryScrollOffset == -9
+            var newerCatalog = backingCatalog; newerCatalog.revision += 1
+            let differentEpoch = UserCollectionsSnapshot(revision: sparse.revision, resetEpoch: UUID(), playlists: [],
+                members: [], favorites: [], recent: [], aliases: [], locators: [])
+            let bad = UserCollectionsSnapshot(revision: sparse.revision + 1, resetEpoch: sparse.resetEpoch, playlists: lists,
+                members: rows, favorites: [], recent: [], aliases: [
+                    .init(alias: steam, canonical: missing, proof: .explicitUserRelocation),
+                    .init(alias: steam, canonical: backing, proof: .explicitUserRelocation)
+                ], locators: [])
+            checks["directory-artwork-rejects-different-catalog-or-reset-even-before-render"] =
+                view.state.unfilteredDirectoryEntries(matching: .init(newerCatalog, sparse)) == nil
+                && view.state.unfilteredDirectoryEntries(matching: .init(backingCatalog, differentEpoch)) == nil
+            checks["failed-directory-receipt-keeps-only-previously-accepted-artwork-facts"] =
+                !view.update(catalog: newerCatalog, relationships: bad) && view.lastError != nil
+                && view.state.unfilteredDirectoryEntries(matching: .init(backingCatalog, bad)) == nil
+                && view.state.unfilteredDirectoryEntries(matching: current) == full
+            checks["directory-facts-are-not-admitted-from-the-inactive-page"] =
+                view.switchPage(.videos) && view.directoryEntries == full
+                && view.state.unfilteredDirectoryEntries(matching: current) == nil
+            checks["empty-accepted-reset-directory-is-a-complete-artwork-result"] =
+                view.update(catalog: newerCatalog, relationships: differentEpoch) && view.switchPage(.playlists)
+                && view.state.unfilteredDirectoryEntries(matching: .init(newerCatalog, differentEpoch)) == []
+                && view.state.unfilteredDirectoryEntries(matching: current) == nil && view.directoryScrollAnchor == nil
         }
         model.switchPage(.playlist(first))
         checks["directoryQueryDoesNotLeakIntoMemberPage"] = model.queryState == memberQuery && model.queryResult.items.count == 8

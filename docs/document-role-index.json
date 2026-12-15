@@ -303,7 +303,7 @@
       "lastReviewed": "2026-12-15",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5ca5c9070a68ff6b5bf23a62f9fd67b4456fdbff93a3f177f822e15a17649aa7",
+        "sourceSHA256": "1635b89316336632df2fb678284263cb34425f4136e287818b690fa3d4166de7",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对下载移除回执使用当前未筛选投影、别名校验、原邻项和界面锚点。",
         "limitations": "云端覆盖回执与真实来源更新对选择模型的影响，未运行 macOS 网格或实际媒体删除。"

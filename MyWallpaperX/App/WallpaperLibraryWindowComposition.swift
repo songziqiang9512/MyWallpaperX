@@ -19,7 +19,7 @@ import Combine
     private var windowObservers: [NSObjectProtocol] = []
     private var lastPage: WallpaperLibraryPage?
     var isSuspended = false
-    var lastDirectoryRevision: (UInt64, Int64, UUID)?
+    var lastDirectoryRevision: WallpaperLibraryPresentationState.DirectoryRevision?
     var allEntries: [WallpaperPlaylistDirectoryEntry] = []
     var covers: [UUID: WallpaperPlaylistArtwork] = [:]
     let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()

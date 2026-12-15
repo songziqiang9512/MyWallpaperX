@@ -2,17 +2,14 @@ import AppKit
 
 @MainActor extension WallpaperLibraryWindowComposition {
     func updateDirectoryFacts() {
-        let revision = (
-            workspace.catalog.catalog.revision, workspace.relationships.revision, workspace.relationships.resetEpoch
-        )
-        guard
-            lastDirectoryRevision?.0 != revision.0 || lastDirectoryRevision?.1 != revision.1
-                || lastDirectoryRevision?.2 != revision.2
-        else { return }
+        let catalog = workspace.catalog.catalog, relationships = workspace.relationships
+        let revision = WallpaperLibraryPresentationState.DirectoryRevision(catalog, relationships)
+        guard lastDirectoryRevision != revision else { return }
         lastDirectoryRevision = revision
         do {
-            allEntries = try WallpaperLibraryQuery.directory(
-                state: .init(), catalog: workspace.catalog.catalog, relationships: workspace.relationships)
+            let state = workspace.presentation.state
+            allEntries = try state.unfilteredDirectoryEntries(matching: revision)
+                ?? WallpaperLibraryQuery.directory(state: .init(), catalog: catalog, relationships: relationships)
             artwork.update(
                 entries: allEntries, resetEpoch: workspace.relationships.resetEpoch,
                 customCovers: Dictionary(
