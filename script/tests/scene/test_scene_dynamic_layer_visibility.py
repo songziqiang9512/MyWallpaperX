@@ -163,10 +163,55 @@ private func candidateVisibility(
     )
 }
 
+private func hierarchyVisibility() -> [String: [Int]] {
+    typealias Layer = SceneRenderDescriptor.Layer
+    let authoredRoot = Layer(id: 1, visible: false, parentID: nil,
+        displayScriptOwnership: .init(visible: true, alpha: false))
+    let child = Layer(id: 2, visible: true, parentID: 1, displayScriptOwnership: nil)
+    let deep = Layer(id: 3, visible: nil, parentID: 2, displayScriptOwnership: nil)
+    let missing = Layer(id: 4, visible: true, parentID: 999, displayScriptOwnership: nil)
+    let cycle = [
+        Layer(id: 10, visible: true, parentID: 11, displayScriptOwnership: nil),
+        Layer(id: 11, visible: true, parentID: 10, displayScriptOwnership: nil),
+        Layer(id: 12, visible: true, parentID: 10, displayScriptOwnership: nil),
+        Layer(id: 13, visible: true, parentID: 13, displayScriptOwnership: nil)
+    ]
+    let firstScreen = SceneRenderDescriptor(layers: [deep] + cycle + [missing, child, authoredRoot])
+    // A second prepared Surface index shares the frame snapshot and numeric
+    // IDs, but its descriptor has a different display-authority boundary.
+    let alphaRoot = Layer(id: 1, visible: true, parentID: nil,
+        displayScriptOwnership: .init(visible: true, alpha: true))
+    let peer = Layer(id: 9, visible: true, parentID: nil, displayScriptOwnership: nil)
+    let secondScreen = SceneRenderDescriptor(layers: [child, alphaRoot, peer])
+    let firstIndex = Dictionary(uniqueKeysWithValues: firstScreen.layers.map { ($0.id, $0) })
+    let secondIndex = Dictionary(uniqueKeysWithValues: secondScreen.layers.map { ($0.id, $0) })
+    func snapshot(_ i: UInt64, _ shown: Bool) -> SceneDynamicSnapshot {
+        SceneDynamicSnapshotResolver().resolve(
+            frameIndex: i, generation: i, definitions: definitions,
+            sceneScriptValues: [root: .bool(shown)]
+        ).snapshot
+    }
+    let shown = snapshot(7, true), hidden = snapshot(8, false)
+    return [
+        "launch": SceneLayerVisibility.visibleLayerIDs(in: firstScreen).sorted(),
+        "firstShown": SceneLayerVisibility.visibleLayerIDs(
+            in: firstScreen, layersByID: firstIndex, snapshot: shown).sorted(),
+        "secondShown": SceneLayerVisibility.visibleLayerIDs(
+            in: secondScreen, layersByID: secondIndex, snapshot: shown).sorted(),
+        "firstHidden": SceneLayerVisibility.visibleLayerIDs(
+            in: firstScreen, layersByID: firstIndex, snapshot: hidden).sorted(),
+        "secondHidden": SceneLayerVisibility.visibleLayerIDs(
+            in: secondScreen, layersByID: secondIndex, snapshot: hidden).sorted(),
+        "firstShownAgain": SceneLayerVisibility.visibleLayerIDs(
+            in: firstScreen, layersByID: firstIndex, snapshot: shown).sorted()
+    ]
+}
+
 @main
 enum Harness {
     static func main() throws {
         let payload: [String: Any] = [
+            "hierarchy": hierarchyVisibility(),
             "rootRestored": visible([root: .bool(true), child: .bool(true)]),
             "rootRestoredPrepared": visibleWithPreparedIndex(
                 [root: .bool(true), child: .bool(true)]
@@ -255,6 +300,14 @@ class SceneDynamicLayerVisibilityTests(unittest.TestCase):
             )
             value = json.loads(run.stdout)
 
+        self.assertEqual(value["hierarchy"], {
+            "launch": [1, 2, 3, 4],
+            "firstShown": [1, 2, 3, 4],
+            "secondShown": [9],
+            "firstHidden": [4],
+            "secondHidden": [9],
+            "firstShownAgain": [1, 2, 3, 4],
+        })
         self.assertEqual(value["rootRestored"], [1, 2, 3, 4])
         self.assertEqual(value["rootRestoredPrepared"], value["rootRestored"])
         self.assertEqual(value["rootHidden"], [3, 4])

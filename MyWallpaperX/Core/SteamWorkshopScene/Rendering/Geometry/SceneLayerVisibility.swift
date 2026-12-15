@@ -2,11 +2,9 @@ import Foundation
 
 nonisolated enum SceneLayerVisibility {
     nonisolated static func visibleLayerIDs(in descriptor: SceneRenderDescriptor) -> Set<Int> {
+        guard !descriptor.layers.isEmpty else { return [] }
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
-        return Set(descriptor.layers.compactMap { layer in
-            isEffectivelyVisible(layer, layersByID: layersByID, snapshot: nil)
-                ? layer.id : nil
-        })
+        return visibleLayerIDs(in: descriptor, layersByID: layersByID, snapshot: nil)
     }
 
     nonisolated static func visibleLayerIDs(
@@ -14,11 +12,7 @@ nonisolated enum SceneLayerVisibility {
         snapshot: SceneDynamicSnapshot
     ) -> Set<Int> {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
-        return visibleLayerIDs(
-            in: descriptor,
-            layersByID: layersByID,
-            snapshot: snapshot
-        )
+        return visibleLayerIDs(in: descriptor, layersByID: layersByID, snapshot: snapshot)
     }
 
     nonisolated static func visibleLayerIDs(
@@ -26,42 +20,60 @@ nonisolated enum SceneLayerVisibility {
         layersByID: [Int: SceneRenderDescriptor.Layer],
         snapshot: SceneDynamicSnapshot
     ) -> Set<Int> {
-        // One pass with a shared per-call memo: every layer's authority is
-        // resolved at most once, and a resolved ancestor terminates the walk
-        // for all its descendants instead of re-walking the parent chain.
-        var visibilityByLayerID: [Int: Bool] = [:]
-        visibilityByLayerID.reserveCapacity(descriptor.layers.count)
-        var chain: [Int] = []
+        visibleLayerIDs(in: descriptor, layersByID: layersByID, snapshot: Optional(snapshot))
+    }
+
+    private nonisolated static func visibleLayerIDs(
+        in descriptor: SceneRenderDescriptor,
+        layersByID: [Int: SceneRenderDescriptor.Layer],
+        snapshot: SceneDynamicSnapshot?
+    ) -> Set<Int> {
+        guard !descriptor.layers.isEmpty else { return [] }
         var result = Set<Int>()
         result.reserveCapacity(descriptor.layers.count)
+        if descriptor.layers.allSatisfy({ $0.parentID == nil }) {
+            for layer in descriptor.layers where hasCurrentSourceDisplayAuthority(
+                for: layer, snapshot: snapshot
+            ) {
+                result.insert(layer.id)
+            }
+            return result
+        }
+        // Mark the in-progress chain false to break cycles. Promote exactly
+        // those entries to true once a visible ancestor or root is reached.
+        // No decision survives a call or bypasses current display authority.
+        var memo: [Int: Bool] = [:]
+        memo.reserveCapacity(descriptor.layers.count)
+        var chain: [Int] = []
         for layer in descriptor.layers {
+            if let known = memo[layer.id] {
+                if known { result.insert(layer.id) }
+                continue
+            }
             chain.removeAll(keepingCapacity: true)
             var chainVisible = true
-            var current: SceneRenderDescriptor.Layer? = layer
-            while let candidate = current {
-                if let cached = visibilityByLayerID[candidate.id] {
-                    chainVisible = cached
-                    break
-                }
-                guard hasCurrentSourceDisplayAuthority(
-                    for: candidate,
-                    snapshot: snapshot
-                ) else {
-                    visibilityByLayerID[candidate.id] = false
+            var candidate = layer
+            while true {
+                guard hasCurrentSourceDisplayAuthority(for: candidate, snapshot: snapshot) else {
+                    memo[candidate.id] = false
                     chainVisible = false
                     break
                 }
-                if chain.contains(candidate.id) {
-                    chainVisible = false
+                guard let parent = candidate.parentID.flatMap({ layersByID[$0] }) else {
+                    memo[candidate.id] = true
                     break
                 }
+                if let known = memo[parent.id] {
+                    memo[candidate.id] = known
+                    chainVisible = known
+                    break
+                }
+                memo[candidate.id] = false
                 chain.append(candidate.id)
-                current = candidate.parentID.flatMap { layersByID[$0] }
-            }
-            for layerID in chain {
-                visibilityByLayerID[layerID] = chainVisible
+                candidate = parent
             }
             if chainVisible {
+                for layerID in chain { memo[layerID] = true }
                 result.insert(layer.id)
             }
         }

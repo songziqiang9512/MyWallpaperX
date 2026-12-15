@@ -904,13 +904,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c98b866e061b8d72696de78039533a3891c811842910379cdfc4adc8a16d00a8",
+        "sourceSHA256": "6913df1b5b08675791646b550b0d38bc62efc1abb99cccaad9f02f8fc4eb391a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Puppet 动画采样、脚本失败处理和调试统计的分界。",
-        "limitations": "按源码核对帧内职责，不据此推断 GPU 性能或视觉一致性。"
+        "scope": "核对 Puppet 动画采样、脚本失败、调试统计及可见性父链的本次调用边界。",
+        "limitations": "可见性已做 Linux 等价与 CPU 对照，未运行原生多屏或 GPU，不据此推断首个可见帧用时或视觉一致性。"
       }
     },
     {
