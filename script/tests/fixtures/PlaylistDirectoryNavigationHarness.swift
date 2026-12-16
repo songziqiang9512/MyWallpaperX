@@ -24,7 +24,31 @@ import Foundation
     func scrollToTop() { scrollToTopCalls += 1 }
 }
 
+@MainActor private final class NavigationInspectorLeaf {
+    var onOnlineImageAuthor: ((OnlineImageAuthor) -> Void)?
+    func closeInspector() {}
+    func closePreview() {}
+}
+
+@MainActor private final class NavigationImageSession {
+    let source: OnlineImageSource
+    var hasReturnContext = false
+    init(_ source: OnlineImageSource) { self.source = source }
+    func openAuthor(_ author: OnlineImageAuthor) { hasReturnContext = true }
+    func goBack() { hasReturnContext = false }
+}
+
 @MainActor private final class NavigationOnlineGridLeaves {
+    let workspace: NavigationWorkspace
+    let inspector: NavigationInspectorLeaf
+    var onChange: (() -> Void)?
+    let sessions = [WallpaperLibraryPage.wallhaven: NavigationImageSession(.wallhaven), .pixiv: NavigationImageSession(.pixiv)]
+    init(_ workspace: NavigationWorkspace, _ inspector: NavigationInspectorLeaf) {
+        self.workspace = workspace; self.inspector = inspector
+    }
+    func session(for page: WallpaperLibraryPage) -> NavigationImageSession? { sessions[page] }
+    // ACTUAL_IMAGE_NAVIGATION
+
     let wallhaven = NavigationGridLeaf(), pixiv = NavigationGridLeaf()
     func browser(for page: WallpaperLibraryPage) -> NavigationGridLeaf? {
         switch page {
@@ -55,11 +79,16 @@ import Foundation
     let steam = NavigationSteamLeaf()
     let grid = NavigationGridLeaf(), directory = NavigationGridLeaf()
     let steamBrowserContent = NavigationGridLeaf(), pixabayBrowserContent = NavigationGridLeaf()
-    let onlineImages = NavigationOnlineGridLeaves()
+    let inspector = NavigationInspectorLeaf()
+    let onlineImages: NavigationOnlineGridLeaves
     var permitsInput = true
     var onNavigationContextChanged: (() -> Void)?
 
-    init(_ workspace: NavigationWorkspace) { self.workspace = workspace }
+    init(_ workspace: NavigationWorkspace) {
+        self.workspace = workspace
+        onlineImages = NavigationOnlineGridLeaves(workspace, inspector)
+        // ACTUAL_IMAGE_ACTIONS
+    }
 
     // ACTUAL_DIRECTORY_NAVIGATION
 
@@ -141,6 +170,42 @@ import Foundation
             && presentation.queryState == memberQuery && presentation.queryState.scrollAnchor == reference
             && owner.makeDirectoryReturnAction() != nil
 
+        for source in OnlineImageSource.allCases {
+            let page: WallpaperLibraryPage = source == .wallhaven ? .wallhaven : .pixiv
+            let author = OnlineImageAuthor(source: source, id: "123")
+            owner.navigate(to: .playlists); owner.openDirectoryCard(a)
+            let held = owner.makeDirectoryReturnAction()
+            owner.permitsInput = false
+            owner.inspector.onOnlineImageAuthor?(author)
+            checks["\(source)-modal-prevents-author-detour"] = presentation.page == .playlist(a)
+                && !owner.onlineImages.hasReturnContext(for: page) && held != nil
+            owner.permitsInput = true
+            owner.inspector.onOnlineImageAuthor?(author)
+            checks["\(source)-image-author-opens-from-directory-member"] = presentation.page == page
+                && owner.onlineImages.hasReturnContext(for: page) && !owner.storesDirectoryReturnContext
+            owner.onlineImages.openAuthor(.init(source: source, id: "456"), from: page)
+            owner.onlineImages.goBack()
+            held?()
+            checks["\(source)-author-back-restores-member-with-fresh-directory-admission"] = presentation.page == .playlist(a)
+                && presentation.queryState == memberQuery && owner.makeDirectoryReturnAction() != nil
+                && !owner.onlineImages.hasReturnContext(for: page)
+            owner.makeDirectoryReturnAction()?()
+            checks["\(source)-second-back-restores-directory-and-scroll"] = presentation.page == .playlists
+                && presentation.queryState == directoryQuery && presentation.directoryScrollAnchor == b
+                && presentation.directoryScrollOffset == -17.25 && presentation.directoryScrollAtTop == false
+
+            owner.navigate(to: .playlist(a))
+            owner.inspector.onOnlineImageAuthor?(author); owner.onlineImages.goBack()
+            checks["\(source)-sidebar-member-does-not-gain-directory-return"] = presentation.page == .playlist(a)
+                && owner.makeDirectoryReturnAction() == nil
+            owner.navigate(to: .downloads)
+            owner.inspector.onOnlineImageAuthor?(author); owner.onlineImages.goBack()
+            checks["\(source)-download-origin-stays-local"] = presentation.page == .downloads && !owner.storesDirectoryReturnContext
+            owner.navigate(to: page)
+            owner.onlineImages.openAuthor(author, from: page); owner.onlineImages.goBack()
+            checks["\(source)-online-origin-stays-online"] = presentation.page == page && !owner.storesDirectoryReturnContext
+        }
+
         owner.navigate(to: .playlist(b))
         checks["actual-sidebar-direct-playlist-navigation-has-no-return-context"] = presentation.page == .playlist(b)
             && owner.makeDirectoryReturnAction() == nil
@@ -184,6 +249,8 @@ import Foundation
             && presentation.directoryScrollOffset == -17.25 && presentation.directoryEntries.contains { $0.id == a && $0.name == renamed.name }
 
         owner.openDirectoryCard(a)
+        owner.inspector.onOnlineImageAuthor?(.init(source: .wallhaven, id: "123"))
+        owner.navigate(to: .playlists); owner.openDirectoryCard(a)
         let deletedHeldReturn = owner.makeDirectoryReturnAction()!
         guard case .library(_, let deletedAuthorReturn)? = owner.makeSteamAuthorReturnDestination() else { preconditionFailure("Missing deletion origin") }
         try await collections.perform(.deletePlaylist(a))
@@ -201,7 +268,13 @@ import Foundation
         deletedAuthorReturn()
         checks["workshop-return-to-a-deleted-playlist-goes-to-directory"] = presentation.page == .playlists
 
+        owner.navigate(to: .wallhaven); owner.onlineImages.goBack()
+        checks["image-author-return-to-a-deleted-playlist-goes-to-directory"] = presentation.page == .playlists
+            && !owner.storesDirectoryReturnContext
+
         owner.openDirectoryCard(b)
+        owner.inspector.onOnlineImageAuthor?(.init(source: .pixiv, id: "123"))
+        owner.navigate(to: .playlists); owner.openDirectoryCard(b)
         let resetHeldReturn = owner.makeDirectoryReturnAction()!
         let originalB = collections.snapshot.playlists.first { $0.id == b }!, oldEpoch = collections.snapshot.resetEpoch
         guard case .library(_, let resetAuthorReturn)? = owner.makeSteamAuthorReturnDestination() else { preconditionFailure("Missing reset origin") }
@@ -219,6 +292,9 @@ import Foundation
         owner.navigate(to: .workshop)
         resetAuthorReturn()
         checks["workshop-return-rejects-a-recreated-list-from-an-earlier-library-epoch"] = presentation.page == .playlists
+        owner.navigate(to: .pixiv); owner.onlineImages.goBack()
+        checks["image-author-return-cannot-revive-a-recreated-list-after-reset"] = presentation.page == .pixiv
+            && !owner.storesDirectoryReturnContext && !owner.onlineImages.hasReturnContext(for: .pixiv)
         owner.openWithoutDirectoryContext(b)
         checks["non-directory-open-entry-explicitly-keeps-return-context-absent"] = presentation.page == .playlist(b)
             && owner.makeDirectoryReturnAction() == nil

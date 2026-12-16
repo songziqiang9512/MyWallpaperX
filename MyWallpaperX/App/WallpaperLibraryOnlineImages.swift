@@ -23,9 +23,9 @@ import Combine
     weak var window: NSWindow?
     var onChange: (() -> Void)?
     var onClipWidthChange: (() -> Void)?
-    var onNavigate: ((WallpaperLibraryPage) -> Void)?
+    var onNavigate: ((WallpaperLibraryPage, _ fromDirectory: Bool) -> Void)?
     private var isDisplayed = false
-    private var authorOrigins: [OnlineImageSource: (page: WallpaperLibraryPage, resetEpoch: UUID)] = [:]
+    private var authorOrigins: [OnlineImageSource: (page: WallpaperLibraryPage, resetEpoch: UUID, fromDirectory: Bool)] = [:]
 
     init(workspace: WallpaperLibraryWorkspace, commands: WallpaperLibraryCommands, inspector: WallpaperLibraryInspectorCoordinator) {
         self.workspace = workspace; self.commands = commands; self.inspector = inspector
@@ -235,13 +235,13 @@ import Combine
 
     private func page(for source: OnlineImageSource) -> WallpaperLibraryPage { source == .wallhaven ? .wallhaven : .pixiv }
 
-    func openAuthor(_ author: OnlineImageAuthor, from origin: WallpaperLibraryPage) {
+    func openAuthor(_ author: OnlineImageAuthor, from origin: WallpaperLibraryPage, fromDirectory: Bool = false) {
         let target = page(for: author.source)
-        if origin != target { authorOrigins[author.source] = (origin, workspace.relationships.resetEpoch) }
+        if origin != target { authorOrigins[author.source] = (origin, workspace.relationships.resetEpoch, fromDirectory) }
         inspector.closeInspector(); inspector.closePreview()
         _ = browser(for: target) // Capture this source's current scroll before entering its author query.
         session(for: target)?.openAuthor(author)
-        if workspace.presentation.page != target { onNavigate?(target) }
+        if workspace.presentation.page != target { onNavigate?(target, false) }
         onChange?()
     }
 
@@ -249,7 +249,7 @@ import Combine
         guard let session = session(for: workspace.presentation.page) else { return }
         let origin = authorOrigins.removeValue(forKey: session.source)
         session.goBack()
-        if let origin, origin.resetEpoch == workspace.relationships.resetEpoch { onNavigate?(origin.page) }
+        if let origin, origin.resetEpoch == workspace.relationships.resetEpoch { onNavigate?(origin.page, origin.fromDirectory) }
         onChange?()
     }
 

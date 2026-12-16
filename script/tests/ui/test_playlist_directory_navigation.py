@@ -1,6 +1,6 @@
 """Actual Composition navigation methods over real page sessions and SQLite.
 
-Steam, grid scrolling and the input predicate are recording leaves. The return
+Source sessions, inspector, grid scrolling and the input predicate are leaves. The return
 context, its invalidation and every navigation decision are extracted unchanged.
 This gate does not instantiate the full AppKit window or its toolbar.
 """
@@ -24,6 +24,7 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
         relative = [
             "MyWallpaperX/Models/WallpaperReference.swift",
             "MyWallpaperX/Models/WallpaperContent.swift",
+            "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
             "MyWallpaperX/Models/WallpaperLibraryPage.swift",
             "MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift",
             "MyWallpaperX/Core/LibraryCollections/UserCollectionsController.swift",
@@ -31,10 +32,11 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
             "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         ]
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
+        online_images = ROOT / "MyWallpaperX/App/WallpaperLibraryOnlineImages.swift"
         steam_models = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"
         fixture = ROOT / "script/tests/fixtures/PlaylistDirectoryNavigationHarness.swift"
         paths = [ROOT / path for path in relative]
-        observed = paths + [composition, steam_models, fixture, Path(__file__),
+        observed = paths + [composition, online_images, steam_models, fixture, Path(__file__),
                             ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                             ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         identities = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -54,6 +56,16 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
         # The extracted invalidator is the one wired into the real render path.
         self.assertIn("invalidateDirectoryReturnContext()", declaration(source, "    func render("))
         template = fixture.read_text()
+        images = online_images.read_text()
+        for marker, body in (
+            ("// ACTUAL_IMAGE_ACTIONS", "\n".join(declaration(source, key) for key in (
+                "        onlineImages.onNavigate =", "        inspector.onOnlineImageAuthor ="))),
+            ("// ACTUAL_IMAGE_NAVIGATION", images[images.index("    var onNavigate:"):images.index("    init(workspace:")]
+                + "\n".join(declaration(images, key) for key in (
+                    "    func hasReturnContext(", "    private func page(", "    func openAuthor(", "    func goBack("))),
+        ):
+            self.assertEqual(template.count(marker), 1)
+            template = template.replace(marker, body)
         marker = "// ACTUAL_DIRECTORY_NAVIGATION"
         self.assertEqual(template.count(marker), 1)
         template = declaration(steam_models.read_text(), "enum SteamWorkshopAuthorReturnDestination") + "\n" + template.replace(marker, "\n".join(fragments))

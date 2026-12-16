@@ -411,15 +411,20 @@ import Combine
             if let browser = self.onlineImages.browser(for: self.workspace.presentation.page) { browser.moveSelection(with: event) }
             else { self.grid.collection.keyDown(with: event) }
         }
-        onlineImages.onNavigate = { [weak self] page in
+        onlineImages.onNavigate = { [weak self] page, fromDirectory in
             guard let self, self.permitsInput else { return }
-            if case .playlist(let id) = page, !self.workspace.relationships.playlists.contains(where: { $0.id == id }) {
-                self.navigate(to: .playlists)
-            } else { self.navigate(to: page) }
+            guard case .playlist(let id) = page else { self.navigate(to: page); return }
+            guard self.workspace.relationships.playlists.contains(where: { $0.id == id }) else {
+                self.navigate(to: .playlists); return
+            }
+            self.directoryReturnContext = fromDirectory
+                ? DirectoryReturnContext(playlistID: id, resetEpoch: self.workspace.relationships.resetEpoch) : nil
+            self.navigatePage(to: page)
         }
         inspector.onOnlineImageAuthor = { [weak self] id in
             guard let self, self.permitsInput else { return }
-            self.onlineImages.openAuthor(id, from: self.workspace.presentation.page)
+            self.onlineImages.openAuthor(id, from: self.workspace.presentation.page,
+                                         fromDirectory: self.makeDirectoryReturnAction() != nil)
         }
         inspector.makeSteamAuthorReturnDestination = { [weak self] in self?.makeSteamAuthorReturnDestination() }
         split.onRestoreContentFocus = { [weak self] in self?.restoreContentFocus() }
