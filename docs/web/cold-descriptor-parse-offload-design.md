@@ -16,7 +16,7 @@
 1. 使用库已经选择的入口。点击播放不为再次发现 fallback HTML 递归遍历作者目录；实际入口在原 host/open 边界检查可读性。库刷新继续拥有入口重新发现。
 2. analysis 缓存只保存纯作者解析/风险结果。命中用项目、locale/schema、入口/namespace和此前实际依赖的文件 revision 判断；不先全文重读、SHA256 全部依赖或重新运行摘要来证明缓存可用。依赖变化使缓存 miss，首次解析仍走原共享解释核。同一已采样文本只为摘要信号检测小写化一次；检测按本次摘要已累计的标记跳过重复谓词，未命中的信号仍继续检查。文件读取、原文依赖遍历、Service Worker 采样边界、版本租约和运行档位规则不变。
 3. 普通 CSS/JS、目录或其他可选依赖变化只影响派生缓存。缓存不存在、损坏或失效时重算；不授文件权限，也不作为播放许可。实际入口或必要项目读取失败才进入原失败反馈。
-4. 每次播放按当前属性和真实 bookmark 重新组装必要 payload 与 typed grants，不能从旧 execution cache 恢复授权或当前值。 payload 和 grants 各自只在首次需要识别路径型预设时，才由本次捕获的作者数据构建一次归一化键集合；已知为空则不构建。文件、目录与书签仍按原顺序逐项解析。不跨投影保存集合、资源事实或授权；没有捕获上下文时沿用现有查询。删除没有产品消费者的可见性、选项、preset binding 与 precondition baseline 投影；面板需要时仍由原面板 owner 按需计算。
+4. 每次播放按当前属性和真实 bookmark 重新组装必要 payload 与 typed grants，不能从旧 execution cache 恢复授权或当前值。[属性编码](../../MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyRuntimePayload.swift)的整包、单项和兜底共用 JSON 校验；普通属性的选中文本取首个值匹配的原始标签，与可见选项分开。路径预设按资源语义投影，不套用 Combo 元数据。整包和单项均省略空选项；整包为空或无法编码时才退到含显式空选项的最小值包，非有限值仍不能编码。payload 和 grants 各自只在首次需要识别路径型预设时，才由本次捕获的作者数据构建一次归一化键集合；已知为空则不构建。文件、目录与书签仍按原顺序逐项解析。不跨投影保存集合、资源事实或授权；没有捕获上下文时沿用现有查询。删除没有产品消费者的可见性、选项、preset binding 与 precondition baseline 投影；面板需要时仍由原面板 owner 按需计算。
 5. 一份原版本 lease 覆盖实际作者来源与依赖，保持到后台 worker 实际 join、转交 renderer 或取消后退出。已有选择任务负责 newer-wins，不新增 flight/等待者表、授权 owner 或保存队列。
 6. 可选 analysis 持久化不阻塞 click-to-ready，失败仅损失后续缓存命中；即使迟到写入旧派生结果，也必须由下次 revision 对照 miss，不为它增加一套产品 CAS/重试协议。
 7. 卡片只投影原 ready/入口/依赖字段，不做 filesystem eligibility 或维护第二准入 cache；方向导航只检查实际访问候选，失效继续且最多一圈。ready-to-play、媒体策略 ACK、可见提交与失败保留仍沿唯一切换事务，实际准备/读取保请求、取消、删除及路径/书签边界。

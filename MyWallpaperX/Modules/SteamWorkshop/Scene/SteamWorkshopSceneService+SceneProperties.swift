@@ -17,7 +17,6 @@ struct SteamWorkshopScenePropertyContext {
     let hasSound: Bool
     let supportsMouseParallax: Bool
     private let displayLanguageVersion: [String]
-    private let conditionDefinitions: [SteamWorkshopWebPropertyDefinition]
 
     init(
         catalog: SceneUserPropertyCatalog,
@@ -55,9 +54,6 @@ struct SteamWorkshopScenePropertyContext {
         schemeColorIndex = self.actionableKeys.contains("schemecolor")
             ? prepared.definitions.firstIndex { $0.key == "schemecolor" && $0.kind == .color } : nil
         conditionPrograms = prepared.programs
-        // Conditions may read hidden or non-actionable properties and Combo
-        // labels. Preserve the complete catalog independently of editor rows.
-        conditionDefinitions = catalog.definitions.map { Self.webPropertyDefinition(from: $0) }
     }
 
     func withCallbackKeys(_ keys: Set<String>) -> Self {
@@ -86,10 +82,16 @@ struct SteamWorkshopScenePropertyContext {
     func conditionInputs(
         values: [String: SceneUserPropertyValue]
     ) -> SteamWorkshopService.WebDisplayConditionInputs {
-        SteamWorkshopService.WebDisplayConditionInputs(
-            values: values.mapValues { Self.webPropertyValue(from: $0) },
-            definitions: conditionDefinitions
-        )
+        // Conditions see every authored combo, including hidden rows. A missing
+        // value can supply a label from the default but must stay undefined.
+        var labels: [String: String] = [:]
+        for definition in catalog.definitions where definition.kind == .combo {
+            let value = values[definition.key] ?? definition.defaultValue ?? .string("")
+            if let option = definition.options.first(where: { $0.value == value }) {
+                labels[definition.key] = option.label
+            }
+        }
+        return .init(values: values.mapValues { Self.webPropertyValue(from: $0) }, comboTextValues: labels)
     }
 
     private static func editorDefinitions(
@@ -129,6 +131,20 @@ struct SteamWorkshopScenePropertyContext {
             }
         }
         var programs: [String: SteamWorkshopService.WebDisplayConditionProgram] = [:]
+        func includeDependencies(of condition: String?) {
+            // Each authored expression sees the same catalog and can only add
+            // rows to the selection, even when many controls share it.
+            guard let condition, programs[condition] == nil else { return }
+            let program = SteamWorkshopService.WebDisplayConditionProgram(condition)
+            programs[condition] = program
+            for key in program.referencedPropertyKeys {
+                for dependency in indicesByKey[key] ?? [] {
+                    let kind = definitions[dependency].kind
+                    // Panel dependencies do not prove a resource consumer.
+                    if supportsEditorControl(kind), kind != .sceneTexture { include(dependency) }
+                }
+            }
+        }
         var cursor = 0
         while cursor < pending.count {
             let index = pending[cursor]
@@ -142,21 +158,8 @@ struct SteamWorkshopScenePropertyContext {
                     include(neighbor)
                 }
             }
-            let conditions = [definition.displayCondition]
-                + definition.options.map(\.displayCondition)
-            for condition in conditions.compactMap({ $0 }) {
-                let program = programs[condition] ?? .init(condition)
-                programs[condition] = program
-                for key in program.referencedPropertyKeys {
-                    for dependency in indicesByKey[key] ?? [] {
-                        let kind = definitions[dependency].kind
-                        // Panel dependencies do not prove a resource consumer.
-                        if supportsEditorControl(kind), kind != .sceneTexture {
-                            include(dependency)
-                        }
-                    }
-                }
-            }
+            includeDependencies(of: definition.displayCondition)
+            for option in definition.options { includeDependencies(of: option.displayCondition) }
         }
         return (definitions.enumerated().compactMap {
             selected.contains($0.offset) ? $0.element : nil
@@ -190,50 +193,6 @@ struct SteamWorkshopScenePropertyContext {
         case let .string(value): .string(value)
         case let .number(value): .number(value)
         case let .bool(value): .bool(value)
-        }
-    }
-
-    private static func webPropertyDefinition(
-        from definition: SceneUserPropertyDefinition
-    ) -> SteamWorkshopWebPropertyDefinition {
-        SteamWorkshopWebPropertyDefinition(
-            key: definition.key,
-            title: definition.title,
-            kind: webPropertyKind(from: definition.kind),
-            runtimeType: definition.runtimeType,
-            order: definition.order,
-            minimumValue: definition.minimumValue,
-            maximumValue: definition.maximumValue,
-            allowsFractionalValues: definition.allowsFractionalValues,
-            fractionalPrecision: definition.fractionalPrecision,
-            displayCondition: definition.displayCondition,
-            directoryMode: nil,
-            fileType: nil,
-            defaultValue: definition.defaultValue.map { webPropertyValue(from: $0) } ?? .string(""),
-            options: definition.options.map {
-                SteamWorkshopWebPropertyOption(
-                    label: $0.label,
-                    value: webPropertyValue(from: $0.value),
-                    displayCondition: $0.displayCondition
-                )
-            }
-        )
-    }
-
-    private static func webPropertyKind(
-        from kind: SceneUserPropertyKind
-    ) -> SteamWorkshopWebPropertyKind {
-        switch kind {
-        case .bool: .toggle
-        case .slider: .slider
-        case .color: .color
-        case .combo: .combo
-        case .textInput: .text
-        case .text: .label
-        case .group: .group
-        case .sceneTexture: .file
-        case .userShortcut: .unknown
-        case .unsupported: .unknown
         }
     }
 }

@@ -270,6 +270,27 @@ import Foundation
             ) && service.shouldDisplaySceneProperty(byKey["malformed"]!, inputs: initial, programs: context.conditionPrograms)
                 && !service.shouldDisplaySceneProperty(byKey["unknown"]!, inputs: initial, programs: context.conditionPrograms)
         }
+        // Hidden options still supply the author's first matching label. A later
+        // unmatched duplicate key must not erase an earlier match.
+        func hidden(_ options: [[String: Any]]) -> SceneUserPropertyDefinition {
+            SceneUserPropertyDefinitionParser().parse(properties: [
+                "hidden": ["type": "combo", "options": options]
+            ]).definitions[0]
+        }
+        let hiddenCatalog = SceneUserPropertyCatalog(definitions: [
+            hidden([["value": 1, "label": "Earlier"], ["value": true, "label": "Toggle"]]),
+            hidden([["value": 1, "label": "First", "condition": "false"], ["value": 1, "label": "Second"]]),
+            hidden([["value": "1", "label": "Text"]])
+        ])
+        let hiddenContext = SteamWorkshopScenePropertyContext(catalog: hiddenCatalog, actionableKeys: [], effectiveValues: [:])
+        let numeric = hiddenContext.conditionInputs(values: ["hidden": .number(1)])
+        let boolean = hiddenContext.conditionInputs(values: ["hidden": .bool(true)])
+        let string = hiddenContext.conditionInputs(values: ["hidden": .string("1")])
+        facts["unselected-combos-preserve-match-order-and-types"] = hiddenContext.definitions.isEmpty
+            && numeric.comboTextValues["hidden"] == "First" && boolean.comboTextValues["hidden"] == "Toggle"
+            && string.comboTextValues["hidden"] == "Text"
+        facts["unmatched-current-value-does-not-reuse-a-label"] =
+            hiddenContext.conditionInputs(values: ["hidden": .number(2)]).comboTextValues["hidden"] == nil
         for controller in ["details", "renamed_details"] {
             let catalog = SceneUserPropertyDefinitionParser().parse(properties: [
                 "unused_group": ["type": "group", "text": "Unrelated", "order": 0],
@@ -420,7 +441,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
     def test_scene_context_preserves_full_catalog_current_reset_and_option_semantics(self) -> None:
         result = subprocess.run([str(self.binary)], check=True, capture_output=True, text=True)
         facts = json.loads(result.stdout)
-        self.assertEqual(len(facts), 28)
+        self.assertEqual(len(facts), 30)
         self.assertTrue(all(facts.values()), {key: value for key, value in facts.items() if not value})
 
 

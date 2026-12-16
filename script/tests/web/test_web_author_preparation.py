@@ -332,6 +332,22 @@ CHECKS = r'''
         let fallbackObject = try object(fallbackJSON)
         let expectedFallback = try object(#"{"amount":{"type":"text","value":0.75,"options":[]},"choice":{"type":"text","value":"b","options":[]},"enabled":{"type":"text","value":true,"options":[]}}"#)
         check(fallbackObject == expectedFallback, "minimal fallback preserves the full typed value bag")
+        let choice = typed.first { $0.key == "choice" }!
+        let duplicate = SteamWorkshopService.webPropertyDefinitions(projectRoot: ["general": ["properties": [
+            "choice": ["type": "slider", "value": 42]
+        ]]]).first!
+        let fallbackTyped = try object(SteamWorkshopService.webRuntimePropertyPayloadJSON(
+            definitions: [choice, duplicate, amount], values: ["extra": .bool(false)],
+            visibleOptionsByKey: ["choice": [choice.options[1], choice.options[0], choice.options[1]],
+                                  "unused": choice.options]))
+        let expectedTyped = try object(#"{"choice":{"type":"combo","value":"b","text":"Beta","options":[{"label":"Beta","value":"b"},{"label":"Alpha","value":"a"},{"label":"Beta","value":"b"}]},"amount":{"type":"slider","value":0.75,"min":0,"max":2,"fraction":true,"precision":3,"options":[]},"extra":{"type":"text","value":false,"options":[]}}"#)
+        check(fallbackTyped == expectedTyped, "fallback keeps first definition, default, supplied option order and value-only keys")
+        let pathBinding = ResolvedWebResourceBinding(key: choice.key, rawValue: "images/preview.png", kind: .pathlikePreset,
+            fileType: nil, resolvedURL: nil, source: .unresolved, origin: .propertyDefinition)
+        let pathChoice = try object(service.resolvedWebRuntimePropertyPayloadJSON(for: choice,
+            runtimeValue: .string("images/preview.png"), binding: pathBinding, visibleOptions: [choice.options[0]]))
+        let expectedPathChoice = try object(#"{"choice":{"type":"file","filetype":"image","value":"images/preview.png","options":[{"label":"Alpha","value":"a"}]}}"#)
+        check(pathChoice == expectedPathChoice, "pathlike presets keep visible options without ordinary combo metadata")
         for invalid in [Double.nan, Double.infinity, -Double.infinity] {
             check(service.resolvedWebRuntimePropertyPayloadJSON(for: amount, runtimeValue: .number(invalid),
                 binding: nil, visibleOptions: []) == nil, "single-property nonfinite value still fails serialization")

@@ -1,30 +1,19 @@
 import Foundation
 
 extension SteamWorkshopService {
-    func resolvedWebRuntimePropertyPayload(
+    private func resolvedWebRuntimePropertyPayload(
         for definition: SteamWorkshopWebPropertyDefinition,
         runtimeValue: SteamWorkshopWebPropertyValue,
         binding: ResolvedWebResourceBinding?,
         visibleOptions: [SteamWorkshopWebPropertyOption]
     ) -> [String: Any] {
-        if binding?.kind == .pathlikePreset {
-            var payload = Self.webRuntimeFallbackPropertyPayload(forKey: definition.key, value: runtimeValue)
-            if !visibleOptions.isEmpty {
-                payload["options"] = visibleOptions.map { option in
-                    [
-                        "label": option.label,
-                        "value": Self.webRuntimeJSONValue(from: option.value, forKind: definition.kind)
-                    ]
-                }
-            }
-            return payload
+        var payload = binding?.kind == .pathlikePreset
+            ? Self.webRuntimeFallbackPropertyPayload(forKey: definition.key, value: runtimeValue)
+            : Self.webRuntimePropertyPayload(for: definition, value: runtimeValue)
+        if !visibleOptions.isEmpty {
+            payload["options"] = Self.webRuntimeOptions(visibleOptions)
         }
-
-        return Self.webRuntimePropertyPayload(
-            for: definition,
-            value: runtimeValue,
-            visibleOptions: visibleOptions
-        )
+        return payload
     }
 
     func resolvedWebRuntimePropertyPayloadJSON(
@@ -33,21 +22,14 @@ extension SteamWorkshopService {
         binding: ResolvedWebResourceBinding?,
         visibleOptions: [SteamWorkshopWebPropertyOption]
     ) -> String? {
-        let payload = [
+        Self.encodeWebRuntimeProperties([
             definition.key: resolvedWebRuntimePropertyPayload(
                 for: definition,
                 runtimeValue: runtimeValue,
                 binding: binding,
                 visibleOptions: visibleOptions
             )
-        ]
-
-        guard JSONSerialization.isValidJSONObject(payload),
-              let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else {
-            return nil
-        }
-        return json
+        ])
     }
 
     func effectiveWebPropertiesJSONString(
@@ -87,10 +69,6 @@ extension SteamWorkshopService {
             runtimeProperties[key] = (value, binding)
         }
 
-        guard !resolvedDefinitions.isEmpty || !runtimeProperties.isEmpty else {
-            return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
-        }
-
         lazy var conditionInputs = WebDisplayConditionInputs(values: effectiveValues, definitions: resolvedDefinitions)
         var normalizedProperties: [String: [String: Any]] = [:]
         for definition in resolvedDefinitions where definition.kind != .label && definition.kind != .group {
@@ -111,42 +89,23 @@ extension SteamWorkshopService {
             normalizedProperties[key] = Self.webRuntimeFallbackPropertyPayload(forKey: key, value: runtimeValue)
         }
 
-        if normalizedProperties.isEmpty {
-            return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
+        if !normalizedProperties.isEmpty, let json = Self.encodeWebRuntimeProperties(normalizedProperties) {
+            return json
         }
-        guard JSONSerialization.isValidJSONObject(normalizedProperties),
-              let normalizedData = try? JSONSerialization.data(withJSONObject: normalizedProperties),
-              let json = String(data: normalizedData, encoding: .utf8) else {
-            return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
-        }
-        return json
+        return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
     }
 
-    static func webRuntimePropertyPayload(
-        for definition: SteamWorkshopWebPropertyDefinition,
-        value: SteamWorkshopWebPropertyValue,
-        visibleOptions: [SteamWorkshopWebPropertyOption]
-    ) -> [String: Any] {
-        var payload: [String: Any] = [
-            "type": definition.runtimeType,
-            "value": webRuntimeJSONValue(from: value, forKind: definition.kind)
-        ]
-        mergeWebRuntimePropertyMetadata(into: &payload, definition: definition)
-        if let text = webRuntimeSelectedOptionText(for: definition, value: value) {
-            payload["text"] = text
-        }
-        if !visibleOptions.isEmpty {
-            payload["options"] = visibleOptions.map { option in
-                [
-                    "label": option.label,
-                    "value": webRuntimeJSONValue(from: option.value, forKind: definition.kind)
-                ]
-            }
-        }
-        return payload
+    private static func encodeWebRuntimeProperties(_ payload: [String: [String: Any]]) -> String? {
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
-    static func webRuntimeFallbackPropertyPayload(
+    private static func webRuntimeOptions(_ options: [SteamWorkshopWebPropertyOption]) -> [[String: Any]] {
+        options.map { ["label": $0.label, "value": webRuntimeJSONValue(from: $0.value)] }
+    }
+
+    private static func webRuntimeFallbackPropertyPayload(
         forKey key: String,
         value: SteamWorkshopWebPropertyValue
     ) -> [String: Any] {
@@ -178,49 +137,35 @@ extension SteamWorkshopService {
         values: [String: SteamWorkshopWebPropertyValue],
         visibleOptionsByKey: [String: [SteamWorkshopWebPropertyOption]] = [:]
     ) -> String? {
-        let keys = Set(definitions.map(\.key)).union(values.keys)
+        // Unlike resolved payloads, the fallback includes an explicit empty options array.
         var payload: [String: [String: Any]] = [:]
-        for key in keys {
-            let definition = definitions.first(where: { $0.key == key })
-            let value = values[key] ?? definition?.defaultValue ?? .string("")
-            var propertyPayload: [String: Any] = [
-                "type": definition?.runtimeType ?? "text",
-                "value": webRuntimeJSONValue(from: value, forKind: definition?.kind),
-                "options": (visibleOptionsByKey[key] ?? []).map { option in
-                    [
-                        "label": option.label,
-                        "value": webRuntimeJSONValue(from: option.value, forKind: definition?.kind)
-                    ]
-                }
+        for definition in definitions where payload[definition.key] == nil {
+            let key = definition.key
+            var entry = webRuntimePropertyPayload(for: definition, value: values[key] ?? definition.defaultValue)
+            entry["options"] = webRuntimeOptions(visibleOptionsByKey[key] ?? [])
+            payload[key] = entry
+        }
+        for (key, value) in values where payload[key] == nil {
+            payload[key] = [
+                "type": "text",
+                "value": webRuntimeJSONValue(from: value),
+                "options": webRuntimeOptions(visibleOptionsByKey[key] ?? [])
             ]
-            if let definition {
-                mergeWebRuntimePropertyMetadata(into: &propertyPayload, definition: definition)
-                if let text = webRuntimeSelectedOptionText(for: definition, value: value) {
-                    propertyPayload["text"] = text
-                }
-            }
-            payload[key] = propertyPayload
         }
-        guard JSONSerialization.isValidJSONObject(payload),
-              let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else {
-            return nil
-        }
-        return json
+        return encodeWebRuntimeProperties(payload)
     }
 
-    private static func webRuntimeSelectedOptionText(
+    private static func webRuntimePropertyPayload(
         for definition: SteamWorkshopWebPropertyDefinition,
         value: SteamWorkshopWebPropertyValue
-    ) -> String? {
-        guard definition.kind == .combo else { return nil }
-        return definition.options.first(where: { $0.value == value })?.label
-    }
-
-    private static func mergeWebRuntimePropertyMetadata(
-        into payload: inout [String: Any],
-        definition: SteamWorkshopWebPropertyDefinition
-    ) {
+    ) -> [String: Any] {
+        var payload: [String: Any] = [
+            "type": definition.runtimeType,
+            "value": webRuntimeJSONValue(from: value)
+        ]
+        if definition.kind == .combo, let option = definition.options.first(where: { $0.value == value }) {
+            payload["text"] = option.label
+        }
         if let minimumValue = definition.minimumValue {
             payload["min"] = minimumValue
         }
@@ -239,16 +184,10 @@ extension SteamWorkshopService {
         if let fileType = definition.fileType {
             payload["filetype"] = fileType
         }
+        return payload
     }
 
     private static func webRuntimeJSONValue(from value: SteamWorkshopWebPropertyValue) -> Any {
-        webRuntimeJSONValue(from: value, forKind: nil)
-    }
-
-    private static func webRuntimeJSONValue(
-        from value: SteamWorkshopWebPropertyValue,
-        forKind _: SteamWorkshopWebPropertyKind?
-    ) -> Any {
         switch value {
         case let .string(string):
             return string

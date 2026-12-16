@@ -41,6 +41,11 @@ extension SteamWorkshopService {
         let values: [String: SteamWorkshopWebPropertyValue]
         let comboTextValues: [String: String]
 
+        nonisolated init(values: [String: SteamWorkshopWebPropertyValue], comboTextValues: [String: String]) {
+            self.values = values
+            self.comboTextValues = comboTextValues
+        }
+
         nonisolated init(
             values: [String: SteamWorkshopWebPropertyValue],
             definitions: [SteamWorkshopWebPropertyDefinition]
