@@ -82,7 +82,6 @@ extension WallpaperEngine {
               videoCandidate == nil, deferredVideoPreparation == nil,
               active.multiDisplayEnabled != enabled else { return }
         active.multiDisplayEnabled = enabled
-        currentMultiDisplayEnabled = enabled
         let targets = videoTargetDisplayIDs(multiDisplayEnabled: enabled)
         guard !targets.isEmpty, Set(active.sessions.keys) != Set(targets) else { return }
         prepareVideoSwitch(active.wallpaper, ticket: active.ticket,
@@ -282,7 +281,6 @@ extension WallpaperEngine {
         currentContentPath = execution.path
         currentPlaybackContentKind = .video
         currentVideoFillMode = execution.fillMode
-        currentMultiDisplayEnabled = execution.multiDisplayEnabled
         currentShouldLoopCurrentItem = execution.shouldLoop
         if switchPrepared == nil, let previous { retireVideoExecution(previous, completion: {}) }
         NotificationCenter.default.post(name: Self.playbackReadyNotification,

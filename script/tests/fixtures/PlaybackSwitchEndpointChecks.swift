@@ -10,6 +10,136 @@ func endpointFixtureEvidence(display: UInt32, window: UInt32 = 10, pid: Int32) -
         serverPID: pid, serverFrame: rect, serverLevel: 2, serverAlpha: 1, onscreen: true)
 }
 
+@MainActor
+func checkMixedVideoDisplayScope() throws {
+    for mode in ["cold", "rollback", "handoff", "stale-scope"] {
+        let engine = WallpaperEngine()
+        let host = WebDaemonHostAdapter(spectrumDelivery: .init())
+        engine.dedicatedWebHostAdapter = host
+        host.eventHandler = { [weak engine] event in engine?.handleWebHostEvent(event) }
+        let path = "/controlled-scope.mp4"
+        var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
+        var transaction = PlaybackSwitchTransaction()
+        var failures: [PlaybackSwitchTicket] = []
+        engine.displayIDs = [1]
+        func apply(_ effects: [PlaybackSwitchTransaction.Effect]) {
+            for effect in effects {
+                switch effect {
+                case let .activate(selection): endpoints[selection.executionID!]!.activate()
+                case let .cancel(barrier, selection):
+                    if let id = selection.executionID {
+                        endpoints[id]!.cancel { apply(transaction.cancelled(barrier)) }
+                    } else { engine.cancelSwitch(ticket: selection.ticket) { apply(transaction.cancelled(barrier)) } }
+                case let .output(activity):
+                    endpoints[activity.executionID]!.setOutputActive(activity.active) { apply(transaction.activityCompleted(activity, succeeded: $0)) }
+                case let .handoff(barrier, old, replacement):
+                    endpoints[old.executionID!]!.retire(replacement.ticket) { apply(transaction.retired(barrier)) }
+                case let .finalize(selection): endpoints[selection.executionID!]!.finalize()
+                case let .failed(ticket, _): failures.append(ticket)
+                default: break
+                }
+            }
+        }
+        engine.switchPrepared = { ticket, endpoint in
+            endpoints[endpoint.id] = endpoint
+            apply(transaction.prepared(ticket, executionID: endpoint.id))
+        }
+        engine.switchVisible = { ticket, id in apply(transaction.visible(ticket, executionID: id)) }
+        engine.switchFailed = { ticket, reason in apply(transaction.failed(ticket, reason: reason)) }
+        host.switchPrepared = engine.switchPrepared
+        host.switchVisible = engine.switchVisible
+        func screen(_ ids: [UInt32]) {
+            engine.nextDisplays = (ids, ids.map { _ in CGRect(x: 0, y: 0, width: 200, height: 100) })
+            engine.handleScreenParametersChanged()
+        }
+        func videoEvent(_ type: String, _ execution: WallpaperEngine.VideoSwitchExecution,
+                        _ peer: WallpaperEngine.DisplayDaemonSession) -> DaemonEvent {
+            var value = DaemonEvent(type: type, displayID: peer.displayID, requestID: execution.requests[peer.displayID],
+                                     message: nil, videoPath: path, contentKind: "video")
+            value.cohortID = execution.id
+            value.activationID = execution.activationID
+            value.preparationGeneration = 1
+            value.visibility = [endpointFixtureEvidence(display: peer.displayID, pid: peer.process.processIdentifier)]
+            return value
+        }
+        let (ticket, _) = transaction.begin(.video)
+        engine.prepareVideoSwitch(.init(path: path), ticket: ticket, multiDisplayEnabled: false,
+                                  videoFillMode: "fit", shouldLoopCurrentItem: false)
+        let old = engine.videoCandidate!, peer = old.sessions[1]!
+        if mode == "cold" {
+            screen([2])
+            precondition(failures == [ticket] && engine.activeVideoExecution == nil && engine.videoCandidate == nil
+                && engine.currentWallpaper == nil && !transaction.retirements.values.contains { $0.ticket == ticket })
+            do {
+                // The old path must not admit a synthetic recovery ticket.
+                var cancelled = videoEvent("cancelled", old, peer); cancelled.preparationGeneration = nil
+                try engine.consumeDaemonEvents(from: DaemonNewlineJSON.encode(cancelled), for: peer)
+                screen([1,2])
+                precondition(engine.videoCandidate == nil && engine.videoExecutions.isEmpty)
+            }
+            continue
+        }
+        engine.videoDidPrepare(videoEvent("prepared", old, peer), session: peer)
+        engine.videoDidBecomeVisible(videoEvent("ready", old, peer), session: peer)
+        precondition(old.finalized && engine.currentWallpaper?.path == path && engine.activeVideoExecution === old)
+        let (webTicket, _) = transaction.begin(.web)
+        let req = WallpaperEngine.WebWallpaperLaunchRequest(id: UUID(), entryURL: URL(fileURLWithPath: "/controlled-web"),
+            rootURL: URL(fileURLWithPath: "/"), propertiesJSON: "{}", source: .steamWorkshop,
+            recordID: "controlled-web", language: "zh", runtimeProfile: .standard, multiDisplayEnabled: true)
+        host.prepareSwitch(ticket: webTicket, request: req,
+            runtimeState: .init(paused: false, volume: 0.8, playbackRate: 1, spectrumLevels: nil))
+        let next = host.candidate!
+        if mode == "rollback" {
+            engine.updatePreparedVideoDisplayScope(true)
+            engine.updateWebDisplayConfiguration(multiDisplayEnabled: false)
+            // Changing settings while Web has a candidate must not mutate
+            // active A until that attempted selection settles.
+            precondition(!old.multiDisplayEnabled && !next.request.multiDisplayEnabled)
+            screen([1,2])
+            precondition(engine.videoCandidate == nil)
+            apply(transaction.failed(webTicket, reason: "controlled launch failure"))
+            next.transport.end()
+            precondition(failures == [webTicket] && transaction.pending == nil)
+            engine.applyActiveVideoDisplayScope(true, executionID: old.id)
+            let recovery = engine.videoCandidate!
+            precondition(recovery.ticket == ticket && recovery.id != old.id
+                && Set(recovery.sessions.keys) == [1,2] && recovery.sessions[1] === peer && old.multiDisplayEnabled)
+            continue
+        }
+        host.receive(.hello, from: next)
+        host.receive(.preparationCohort(.init(generation: 1, surfaces: [
+            .init(displayID: 1, surfaceID: UUID(), navigationGeneration: 1, windowID: 10)
+        ])), from: next)
+        let control = try JSONDecoder().decode(DaemonCommand.self, from: peer.transport.sent.last!)
+        var ack = videoEvent("outputActivityChanged", old, peer)
+        ack.activityID = control.activityID; ack.outputActive = false
+        engine.videoDidChangeOutputActivity(ack, session: peer)
+        precondition(next.activationSent)
+        host.receive(.activationConfirmed(next.activationIdentity!,
+            [endpointFixtureEvidence(display: 1, pid: next.transport.process.processIdentifier)]), from: next)
+        precondition(old.retired && engine.activeVideoExecution === old && engine.currentWallpaper?.path == path && host.active == nil)
+        if mode == "stale-scope" {
+            // The existing behavior can still make an old-ticket attempt
+            // before retirement completes; it cannot become Web or a new intent.
+            screen([2])
+            let recovery = engine.videoCandidate!
+            precondition(recovery.ticket == ticket && recovery.id != old.id && Set(recovery.sessions.keys) == [2])
+            engine.cancelVideoExecution(recovery, completion: {})
+            let other = recovery.sessions[2]!
+            var cancelled = videoEvent("cancelled", recovery, other); cancelled.preparationGeneration = nil
+            engine.videoDidCancel(cancelled, session: other)
+            precondition(engine.videoCandidate == nil)
+        }
+        peer.transport.end()
+        precondition(engine.activeVideoExecution == nil && engine.currentWallpaper == nil
+            && engine.currentPlaybackContentKind == .web && host.active === next)
+        engine.updateWebDisplayConfiguration(multiDisplayEnabled: false)
+        screen([3])
+        precondition(engine.videoCandidate == nil && engine.videoExecutions.isEmpty
+            && host.active === next && next.request.multiDisplayEnabled == false && failures.isEmpty)
+    }
+}
+
 @main enum Harness {
     @MainActor static func main() throws {
         func videoEvent(_ type: String, _ execution: WallpaperEngine.VideoSwitchExecution,
@@ -475,6 +605,7 @@ func endpointFixtureEvidence(display: UInt32, window: UInt32 = 10, pid: Int32) -
             }
         }
 
+        try checkMixedVideoDisplayScope()
         try checkWebPlaybackSwitchEndpoints()
 
         print("playback-switch-endpoints-pass")

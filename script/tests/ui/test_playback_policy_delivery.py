@@ -212,6 +212,7 @@ final class WallpaperEngine: NSObject {
         let multiDisplayEnabled: Bool
         let sessions: [CGDirectDisplayID: Session]
         let ticket = UUID()
+        let wallpaper = "unchanged-video"
         var visibleDisplays: Set<UInt32> = []
         var lostDisplayDuringHandoff = false
         // VISIBILITY
@@ -226,7 +227,7 @@ final class WallpaperEngine: NSObject {
     var deferredVideoPreparation: String?
     func runDeferredVideoPreparationIfPossible() {}
     var currentWallpaper: String? = "unchanged-video"
-    var currentMultiDisplayEnabled = false, currentShouldLoopCurrentItem = true
+    var currentShouldLoopCurrentItem = true
     var currentVideoFillMode = "aspectFit"
     var cancellations = 0, reloads = 0, failures = 0
     lazy var switchFailed: ((UUID, String) -> Void)? = { [weak self] _, _ in self?.failures += 1 }
@@ -236,8 +237,10 @@ final class WallpaperEngine: NSObject {
         cancellations += 1
         completion()
     }
-    func applyWallpaper(_ wallpaper: String, multiDisplayEnabled: Bool, videoFillMode: String, shouldLoopCurrentItem: Bool) {
-        precondition(wallpaper == "unchanged-video" && videoFillMode == "aspectFit" && shouldLoopCurrentItem)
+    func prepareVideoSwitch(_ wallpaper: String, ticket: UUID, multiDisplayEnabled: Bool,
+                            videoFillMode: String, shouldLoopCurrentItem: Bool) {
+        precondition(activeVideoExecution?.ticket == ticket && activeVideoExecution?.multiDisplayEnabled == multiDisplayEnabled
+            && wallpaper == "unchanged-video" && videoFillMode == "aspectFit" && shouldLoopCurrentItem)
         reloads += 1
     }
     // SCAN
@@ -276,7 +279,6 @@ final class WallpaperEngine: NSObject {
         precondition(engine.reloads == 0 && engine.cancellations == 1,
                      "A same-screen resize does not send a new video request")
         engine.displaySessions[2] = second
-        engine.currentMultiDisplayEnabled = true
         engine.activeVideoExecution = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
         engine.videoCandidate = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
         ScreenLeaf.screens.swapAt(0, 1)
@@ -284,13 +286,11 @@ final class WallpaperEngine: NSObject {
         precondition(engine.reloads == 0 && engine.cancellations == 1,
                      "A multi-display candidate survives unchanged target geometry and reordering")
         engine.videoCandidate = nil
-        engine.currentMultiDisplayEnabled = false
         engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [2: second])
         ScreenLeaf.screens.swapAt(0, 1)
         engine.handleScreenParametersChanged()
         precondition(engine.reloads == 1 && engine.displayIDs == [1, 2],
                      "A change of first target replaces the single-display execution")
-        engine.currentMultiDisplayEnabled = true
         engine.activeVideoExecution = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
         second.process.isRunning = false
         ScreenLeaf.screens[1].frame.size.height = 1000
@@ -308,7 +308,6 @@ final class WallpaperEngine: NSObject {
         precondition(engine.reloads == 4 && engine.cancellations == 2 && engine.displayIDs == [1],
                      "Removing an active target also reconciles when the pending single-display target survives")
         engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [1: first])
-        engine.currentMultiDisplayEnabled = false
         let loneDisplay = ScreenLeaf.screens[0]
         ScreenLeaf.screens = []
         engine.handleScreenParametersChanged()

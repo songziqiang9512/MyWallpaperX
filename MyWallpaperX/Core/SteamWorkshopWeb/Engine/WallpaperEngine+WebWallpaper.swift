@@ -39,7 +39,6 @@ extension WallpaperEngine {
     }
 
     func updateWebDisplayConfiguration(multiDisplayEnabled: Bool) {
-        if currentPlaybackContentKind == .web { currentMultiDisplayEnabled = multiDisplayEnabled }
         dedicatedWebHostAdapter.updateDisplayConfiguration(multiDisplayEnabled: multiDisplayEnabled)
     }
 
@@ -116,7 +115,6 @@ extension WallpaperEngine {
             currentContentPath = request.entryURL.resolvingSymlinksInPath().standardizedFileURL.path
             currentPlaybackContentKind = .web
             currentWebRequestID = requestID; currentWebRecordID = request.recordID
-            currentMultiDisplayEnabled = request.multiDisplayEnabled
             // Demand may arrive during preparation, before this committed ID
             // exists. Refresh after adoption even if the demand bit is unchanged.
             refreshSystemAudioSpectrumCapture()

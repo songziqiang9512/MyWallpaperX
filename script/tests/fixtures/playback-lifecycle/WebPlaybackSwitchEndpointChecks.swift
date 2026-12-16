@@ -345,7 +345,7 @@ func checkWebPlaybackSwitchEndpoints() throws {
     let deadCommands = dead.transport.sent.count
     for enabled in [true, false, true] {
         propertyEngine.updateWebDisplayConfiguration(multiDisplayEnabled: enabled)
-        precondition(dead.request.multiDisplayEnabled == enabled && propertyEngine.currentMultiDisplayEnabled == enabled
+        precondition(dead.request.multiDisplayEnabled == enabled
             && dead.transport.sent.count == deadCommands, "recovery lost display scope or wrote to the exited transport")
     }
     propertyEngine.applyPlaybackPaused(true)

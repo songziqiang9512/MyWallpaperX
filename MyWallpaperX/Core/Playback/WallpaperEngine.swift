@@ -92,7 +92,6 @@ public final class WallpaperEngine: NSObject {
         PlaybackMuteState.shared.isMuted ? 0 : currentVolumeNormalized
     }
     var currentVideoFillMode = VideoFillMode.aspectFill.rawValue
-    var currentMultiDisplayEnabled = true
     var currentShouldLoopCurrentItem = false
     var currentSystemAudioSpectrumEnabled = false
     var currentSystemAudioSpectrumColorHex = "#F4FBFF"
@@ -134,18 +133,6 @@ public final class WallpaperEngine: NSObject {
         NotificationCenter.default.addObserver(self, selector: #selector(handleScreenParametersChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         scanDisplays()
-    }
-
-    /// Rebuilds an execution of the committed ticket without inventing a new
-    /// product selection. The Manager still chooses whether it may activate.
-    func applyWallpaper(_ wallpaper: VideoWallpaper, multiDisplayEnabled: Bool,
-                        videoFillMode: String, shouldLoopCurrentItem: Bool) {
-        guard videoCandidate == nil else { return }
-        let ticket = activeVideoExecution?.ticket
-            ?? .init(epoch: playbackIntentEpoch, id: UUID(), runtime: .video)
-        prepareVideoSwitch(wallpaper, ticket: ticket,
-            multiDisplayEnabled: multiDisplayEnabled, videoFillMode: videoFillMode,
-            shouldLoopCurrentItem: shouldLoopCurrentItem)
     }
 
     func normalizedPath(_ path: String) -> String {

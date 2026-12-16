@@ -94,7 +94,7 @@ final class WebRuntimeDiagnosticsStore {
     var displaySessions: [UInt32: DisplayDaemonSession] = [:], displayIDs: [UInt32] = [1, 2]
     var displayCrashCounts: [UInt32: Int] = [:]
     var currentWallpaper: VideoWallpaper?, currentContentPath: String?, currentPlaybackContentKind: PlaybackContentKind?
-    var currentVideoFillMode = "fill", currentMultiDisplayEnabled = true, currentShouldLoopCurrentItem = false
+    var currentVideoFillMode = "fill", currentShouldLoopCurrentItem = false
     var effectiveVolumeNormalized: Float = 0.7, currentVolumeNormalized: Float = 0.7, targetPlaybackRate: Float = 1
     var currentSystemAudioSpectrumEnabled = false
     var currentSystemAudioSpectrumBarCount = 28, currentSystemAudioSpectrumColorHex = "#ffffff"
@@ -102,7 +102,7 @@ final class WebRuntimeDiagnosticsStore {
     var currentSystemAudioSpectrumPeakCapsEnabled = false, playbackPaused = false
     let spectrumDelivery = PlaybackSpectrumDelivery()
     lazy var dedicatedWebHostAdapter: WebWallpaperHostAdapter = WebDaemonHostAdapter(spectrumDelivery: spectrumDelivery)
-    var currentWebRequestID: UUID?
+    var currentWebRequestID: UUID?, currentWebRecordID: String?
     func dispatchWebRuntimeCommand(_ command: WebWallpaperRuntimeCommand) { dedicatedWebHostAdapter.handle(command) }
     // REAL_WEB_PROPERTIES
     var normalizedPathCalls = 0
@@ -385,7 +385,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             '@MainActor final class WallpaperEngine {\n    static var shared=WallpaperEngine()\n'
             '    static let playbackEndedNotification=Notification.Name("ended")\n'
             '    var playbackIntentEpoch:UInt64=0\n    var videoEndDeliveryAdmission:(()->Bool)?\n'
-            '    var currentWebRecordID:String?\n    func setWebAudioSpectrumRequested(_ value:Bool){}')
+            '    func setWebAudioSpectrumRequested(_ value:Bool){}')
         shell = shell.replace('func adoptIntentEpoch(_ epoch: UInt64) {}', declaration(engine_text, '    public func adoptIntentEpoch('))
         shell = shell.replace('    var videoCandidate: VideoSwitchExecution?, activeVideoExecution: VideoSwitchExecution?',
             '    var videoCandidate: VideoSwitchExecution?\n' + declaration(engine_text, '    var activeVideoExecution:'))
@@ -478,12 +478,14 @@ protocol PlaybackResourceLifetime: AnyObject {}
             web = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift").read_text()
             properties = "\n".join(source_block(web, marker) for marker in (
                 "func updateWebDisplayConfiguration(", "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
-                "private func jsonObjectDictionary("))
+                "private func jsonObjectDictionary(", "func handleWebHostEvent("))
             shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()
             controls = [source_block(pause, "func applyPlaybackPaused("),
-                source_block(pause, "func handleScreenParametersChanged("),
-                source_block(engine, "func applyWallpaper(")]
+                source_block(pause, "func handleScreenParametersChanged(")]
+            shell += '\nextension WallpaperEngine {\n' \
+                '    static let webPlaybackReadyNotification = Notification.Name("web-ready")\n' \
+                '    func setWebAudioSpectrumRequested(_ requested: Bool) {}\n}\n'
             controls.extend(source_block(engine, marker) for marker in ("public func setVolume(", "public func setPlaybackRate("))
             shell += "\n" + source_block(ASSEMBLY_SUPPORT, "final class PlaybackMuteState")
             shell = shell.replace("// REAL_VIDEO_TOPOLOGY", "var playbackIntentEpoch: UInt64 = 0")

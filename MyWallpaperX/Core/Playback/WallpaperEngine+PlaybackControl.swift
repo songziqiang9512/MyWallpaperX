@@ -59,14 +59,14 @@ extension WallpaperEngine {
             switchFailed?(candidate.ticket, "Video display topology changed during preparation")
             cancelVideoExecution(candidate, completion: {})
         }
-        guard let currentWallpaper else { return }
-        if let active = activeVideoExecution, !activeTargetsChanged,
+        guard currentWallpaper != nil, let active = activeVideoExecution, videoCandidate == nil else { return }
+        if !activeTargetsChanged,
            active.sessions.allSatisfy({ display, session in
                displaySessions[display] === session && session.process.isRunning
            }) {
             return
         }
-        applyWallpaper(currentWallpaper, multiDisplayEnabled: currentMultiDisplayEnabled,
+        prepareVideoSwitch(active.wallpaper, ticket: active.ticket, multiDisplayEnabled: active.multiDisplayEnabled,
             videoFillMode: currentVideoFillMode, shouldLoopCurrentItem: currentShouldLoopCurrentItem)
     }
 }
