@@ -70,7 +70,7 @@ actor OnlineImageThumbnailCache {
     let localThumbnails = SILThumbnailProvider()
     var prefetched: [String: Prefetch] = [:]
     var artworks: [String: PagingArtwork] = [:]
-    var autoLoadedCursor: OnlineImagePageRequest?
+    var autoLoadedCursor: (request: OnlineImagePageRequest, beganDuringScroll: Bool)?
     var autoLoadRequestInFlight = false
     func artwork(_ content: WallpaperContentItem) -> PagingArtwork? { artworks[content.reference] }
     func bind() {
@@ -94,6 +94,26 @@ actor OnlineImageThumbnailCache {
         let a = WallpaperContentItem(reference: "1"), b = WallpaperContentItem(reference: "2")
         probe.session.state.items = [.init(id: "1"), .init(id: "2")]
         var checks: [String: Bool] = [:]
+        for early in [false, true] {
+            let page = PagingProbe(); page.bind()
+            let scroll = page.grid.scrollView
+            scroll.onScrollSettled = page.grid.onScrollSettled
+            page.session.state.items = [.init(id: "2")]
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+            checks["request-starts-during-scroll-\(early)"] = scroll.isGridScrolling
+            page.viewport([b], [], request: request)
+            if early { page.session.state.isLoading = false; page.session.state.error = "failed" }
+            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+            checks["live-scroll-settles-\(early)"] = wait { !scroll.isGridScrolling }
+            if !early { page.session.state.isLoading = false; page.session.state.error = "failed" }
+            page.viewport([b], [], request: request)
+            checks["requesting-gesture-does-not-retry-failure-\(early)"] = page.session.calls == 1
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+            checks["next-live-scroll-settles-\(early)"] = wait { !scroll.isGridScrolling }
+            page.viewport([b], [], request: request)
+            checks["next-gesture-can-retry-failure-\(early)"] = page.session.calls == 2
+        }
         probe.viewport([a], [b], request: request)
         checks["nearby-last-item-does-not-prefetch-another-data-page"] = probe.session.calls == 0
         probe.viewport([b], [], request: request)

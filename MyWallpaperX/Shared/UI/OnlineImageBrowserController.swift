@@ -26,7 +26,7 @@ import Combine
     }
     private let localThumbnails = SILThumbnailProvider()
     private var prefetched: [WallpaperReference: Prefetch] = [:]
-    private var autoLoadedCursor: OnlineImagePageRequest?
+    private var autoLoadedCursor: (request: OnlineImagePageRequest, beganDuringScroll: Bool)?
     private var autoLoadRequestInFlight = false
     private var projectedItems: [WallpaperContentItem] = []
     private var projectedArtworks: [OnlineImageArtwork] = []
@@ -128,7 +128,13 @@ import Combine
         grid.onScrollAnchor = { [weak self] _, reference, offset, top in self?.anchor = (reference, offset, top) }
         grid.onClipWidthChange = { [weak self] in self?.onClipWidthChange?($0) }
         grid.onScrollSettled = { [weak self] in
-            guard let self, acceptsInput else { return }
+            guard let self else { return }
+            // The gesture that requested a page is not a retry, even if it failed before settling.
+            if autoLoadedCursor?.beganDuringScroll == true {
+                autoLoadedCursor?.beganDuringScroll = false
+                return
+            }
+            guard acceptsInput, !session.state.isLoading else { return }
             autoLoadedCursor = nil
             if session.state.next == nil, session.state.error != nil { session.refresh() }
         }
@@ -406,9 +412,9 @@ import Combine
                 prefetched.removeValue(forKey: content.reference)?.cancel()
             }
         }
-        if !session.state.isLoading, let next = session.state.next, autoLoadedCursor != next,
+        if !session.state.isLoading, let next = session.state.next, autoLoadedCursor?.request != next,
            (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
-            autoLoadedCursor = next
+            autoLoadedCursor = (next, grid.scrollView.isGridScrolling)
             autoLoadRequestInFlight = true
             session.loadMore()
         }
