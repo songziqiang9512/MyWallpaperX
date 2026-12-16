@@ -193,7 +193,6 @@ class WallpaperManager: ObservableObject {
         }
         .store(in: &cancellables)
 
-        observePlaybackEvents(storeIn: &cancellables)
         PlaybackCommandMultiplexer.shared.pauseSnapshots
             .sink { [weak self] snapshot in self?.handleLibraryPlaybackPause(snapshot.isPaused) }
             .store(in: &cancellables)

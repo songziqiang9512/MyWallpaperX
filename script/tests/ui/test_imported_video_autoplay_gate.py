@@ -46,13 +46,13 @@ struct VideoWallpaper {let path:String;var id:String{path}}
 @MainActor final class WallpaperEngine {
     static let shared=WallpaperEngine()
     static let playbackFailedNotification=Notification.Name("failed")
-    static let playbackEndedNotification=Notification.Name("ended")
     static let playbackReadyNotification=Notification.Name("legacy-ready")
     enum Kind {case video,web}
     struct Execution {let id:UUID;let ticket:PlaybackSwitchTicket;let path:String}
     var activeVideoExecution:Execution?
     var videoEndState:(playbackID:UUID,delivered:Bool)?
     var videoEndDeliveryAdmission:(()->Bool)?
+    var videoPlaybackEnded:((String)->Void)?
     var playbackPaused = false
     var currentPlaybackContentKind:Kind = .video
     var currentContentPath:String?
@@ -83,7 +83,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     static let shared=WallpaperManager()
     let objectWillChange=ObservableObjectPublisher()
     var playbackIntentDidAdvance:((WallpaperRuntimeKind?)->Void)?
-    init() { WallpaperEngine.shared.videoEndDeliveryAdmission = { [weak self] in self?.hasSettledVideoSelection() ?? false } }
+    init() { wireVideoEnd(WallpaperEngine.shared) }
     // SELECTION
     struct Settings {
         enum Unit {case seconds;var secondsValue:Int{1}}
@@ -195,7 +195,6 @@ def product_harness():
     manager = (MANAGER / "WallpaperManager.swift").read_text()
     routing = (MANAGER / "WallpaperManager+RuntimeSwitching.swift").read_text()
     settings = (MANAGER / "WallpaperManager+PlaybackSettings.swift").read_text()
-    events = (MANAGER / "WallpaperManager+PlaybackEvents.swift").read_text()
     methods = [method(manager, signature) for signature in (
         "func beginPlaybackIntent(runtime: WallpaperRuntimeKind? = nil) -> UInt64",
     )]
@@ -219,9 +218,10 @@ def product_harness():
         "private func withdrawSceneQualityReload(", "private func startSceneQualityReload(",
         "private var sceneQualityReloadSession:", "private func reloadLibrarySession(",
     )]
-    methods += [method(events, signature) for signature in (
-        "func observePlaybackEvents(",
-    )]
+    methods.append("func wireVideoEnd(_ engine: WallpaperEngine) {\n" + "\n".join(
+        method(routing, edge) for edge in (
+            "engine.videoEndDeliveryAdmission =", "engine.videoPlaybackEnded ="
+        )) + "\n}")
     engine = (REPO_ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift").read_text()
     return SUPPORT.replace("// SELECTION", method(routing, "enum RuntimeSwitchSelection")) \
         .replace("// MANAGER_METHODS", "\n".join(methods)) \
@@ -579,7 +579,6 @@ final class PreferenceWrites: UserDefaults {
 @main enum Check {
     @MainActor static func main() async {
         let manager=WallpaperManager(),engine=WallpaperEngine.shared
-        var cancellables=Set<AnyCancellable>();manager.observePlaybackEvents(storeIn:&cancellables)
         var commits:[PlaybackSwitchTicket]=[]
         manager.libraryPlaybackCommitted={commits.append($0.ticket)}
         let web=candidate(manager,.web);web.show(manager)
@@ -606,6 +605,10 @@ final class PreferenceWrites: UserDefaults {
         precondition(manager.autoSwitchTimer === timer && video.finalizations == 1,
             "duplicate proof cannot restart committed Video timer")
         let retainedID=engine.activeVideoExecution!.id
+        NotificationCenter.default.post(name:.init("WallpaperEnginePlaybackEndedNotification"),
+            object:nil,userInfo:["videoPath":"/new-video"])
+        precondition(manager.endedPaths.isEmpty && engine.videoEndState == nil,
+            "unrelated legacy notification must not drive Video EOF")
         let pendingWeb=candidate(manager,.web)
         let adapter=engine.dedicatedWebHostAdapter as! WebDaemonHostAdapter
         adapter.hasPendingRequest=true

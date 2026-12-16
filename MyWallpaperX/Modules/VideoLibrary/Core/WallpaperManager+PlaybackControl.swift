@@ -66,7 +66,7 @@ extension WallpaperManager {
     }
 
     func handlePlaybackEnded(forPath path: String) {
-        guard let session = libraryPlaybackSequence.committed,
+        guard requestedRuntime == .video, let session = libraryPlaybackSequence.committed,
               libraryPlaybackSequence.pending == nil, session.ticket.runtime == .video,
               playbackSwitch.committed?.ticket == session.ticket,
               normalizedPath(currentWallpaper?.path ?? "") == normalizedPath(path),

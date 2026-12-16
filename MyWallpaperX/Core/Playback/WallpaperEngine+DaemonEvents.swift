@@ -106,10 +106,7 @@ extension WallpaperEngine {
                   self.videoCandidate == nil,
                   (self.dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.hasPendingRequest != true else { return }
             self.videoEndState = (active.id, true)
-            NotificationCenter.default.post(name: Self.playbackEndedNotification,
-                object: self, userInfo: ["videoPath": active.path, "contentKind": "video",
-                    "executionID": self.activeVideoExecution?.id as Any,
-                    "ticket": self.activeVideoExecution?.ticket as Any])
+            self.videoPlaybackEnded?(active.path)
         }
     }
 

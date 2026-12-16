@@ -166,6 +166,20 @@ import Foundation
             print("selected-video-playback loops=\(loops) duration=\(duration) layerReady=\(daemon.activeLayer.isReadyForDisplay)")
             return
         }
+        // A candidate stamped against different geometry must roll back before
+        // any window evidence can authorize its otherwise-ready output.
+        let mismatched = UUID()
+        daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill",
+            shouldLoopCurrentItem: false, requestID: 91, cohortID: mismatched)
+        until { daemon.videoPreparation?.isPrepared == true }
+        let screenFrame = WallpaperDaemon.screen(for: daemon.displayID)!.frame
+        daemon.videoPreparation?.targetScreenFrame = screenFrame.offsetBy(dx: 2, dy: 0)
+        let beforeTopologyFailure = daemon.activePlayer.currentItem
+        daemon.handle(command("commitVideo", request: 91, cohort: mismatched,
+            generation: UInt64(daemon.switchToken), activation: UUID()))
+        precondition(daemon.videoPreparation == nil && daemon.currentVideo?.cohortID == cohortA
+            && daemon.activePlayer.currentItem === beforeTopologyFailure && !daemon.outputActivityAllowed)
+        daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
         // An uncommitted candidate has not acquired sound or a media clock.
         // Its cancellation must neither withdraw nor restore the retained grant.
         for revoked in [false, true] {
@@ -199,7 +213,7 @@ import Foundation
             daemon.handle(try! JSONDecoder().decode(DaemonCommand.self, from: Data(json.utf8)))
         }
         spectrum(0.4, action: "setSpectrumEnabled")
-        let overlay = daemon.spectrumBarLayers.first!
+        let overlay = daemon.spectrumColumns.first!.bar
         precondition(overlay.opacity > 0)
         spectrum(0)
         let cohortB = UUID(), activationB = UUID()
@@ -228,10 +242,10 @@ import Foundation
         daemon.handle(command("cancelVideoPreparation", request: 2, cohort: cohortB, generation: generationB, activation: UUID()))
         precondition(daemon.currentVideo?.requestID == 2 && daemon.currentVideo?.cohortID == cohortB,
             "stale cancel affected candidate")
-        precondition(daemon.spectrumBarLayers.first === overlay && overlay.opacity > 0,
+        precondition(daemon.spectrumColumns.first?.bar === overlay && overlay.opacity > 0,
             "switching or a stale media cancellation discarded current overlay levels")
         spectrum(0)
-        precondition(overlay.opacity == 0 && daemon.spectrumPeakLayers.allSatisfy { $0.opacity == 0 })
+        precondition(overlay.opacity == 0 && daemon.spectrumColumns.allSatisfy { $0.cap.opacity == 0 })
         let clearedAt = daemon.lastSpectrumPresentationAt
         spectrum(-0.0)
         precondition(daemon.lastSpectrumPresentationAt == clearedAt,
@@ -244,7 +258,7 @@ import Foundation
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
         precondition(daemon.outputActivityAllowed && daemon.activePlayer.rate == 0, "restore overwrote paused policy")
         spectrum(0.6)
-        precondition(daemon.spectrumBarLayers.first === overlay && overlay.opacity > 0,
+        precondition(daemon.spectrumColumns.first?.bar === overlay && overlay.opacity > 0,
             "retained video must receive new levels after rollback")
         let cohortC = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 3, cohortID: cohortC)

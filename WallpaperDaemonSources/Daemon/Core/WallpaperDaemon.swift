@@ -87,22 +87,15 @@ final class WallpaperDaemon: NSObject {
     var currentFillMode: String = "填充屏幕"
     let crossfadeDuration: TimeInterval = 0.25
     var spectrumBarCount = 28
-    var spectrumColorHex = "#F4FBFF"
     var spectrumOffsetX: CGFloat = 0
     var spectrumOffsetY: CGFloat = 0
     var spectrumPeakCapsEnabled = true
     var spectrumBaseColor = NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
     var spectrumShadowColor = NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 0.65)
-    var spectrumBarLayers: [CALayer] = []
-    var spectrumPeakLayers: [CALayer] = []
+    var spectrumColumns: [SpectrumColumn] = []
     var spectrumEnabled = false
     var spectrumLevels: [Float] = Array(repeating: 0, count: 28)
-    var spectrumPeakLevels: [CGFloat] = Array(repeating: 0, count: 28)
     var lastSpectrumPresentationAt: CFTimeInterval = 0
-    var lastRenderedBarHeights: [CGFloat] = Array(repeating: -1, count: 28)
-    var lastRenderedBarOpacities: [Float] = Array(repeating: -1, count: 28)
-    var lastRenderedPeakY: [CGFloat] = Array(repeating: -1, count: 28)
-    var lastRenderedPeakOpacities: [Float] = Array(repeating: -1, count: 28)
 
     init?(displayID: CGDirectDisplayID) {
         guard let screen = WallpaperDaemon.screen(for: displayID) else {

@@ -20,6 +20,15 @@ import WebKit
         precondition(PlaybackSurfaceVisibility.evaluate(evidence(onscreen: false)) == .retry("window-not-onscreen"))
         precondition(PlaybackSurfaceVisibility.evaluate(evidence(onscreen: false, activeSpace: false)) == .deferredOffSpace)
         precondition(PlaybackSurfaceVisibility.evaluate(evidence(serverRect: .init(CGRect(x: 0, y: 0, width: 1920, height: 1080)))) == .retry("window-target-geometry-mismatch"))
+        precondition(rect.matches(.init(CGRect(x: -1919, y: -901, width: 1921, height: 1081))))
+        precondition(!rect.matches(.init(CGRect(x: -1918.99, y: -900, width: 1920, height: 1080))))
+        precondition(!rect.matches(.init(CGRect(x: -1920, y: -900, width: 0, height: 1080))))
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
+        let nonFinite = try! decoder.decode(PlaybackSurfaceVisibility.Rect.self,
+            from: Data(#"{"x":1,"y":2,"width":3,"height":"Infinity"}"#.utf8))
+        precondition(!nonFinite.matches(rect))
         precondition(try! JSONDecoder().decode(PlaybackSurfaceVisibility.Evidence.self,
             from: JSONEncoder().encode(evidence())) == evidence())
         var calls: [Bool] = []

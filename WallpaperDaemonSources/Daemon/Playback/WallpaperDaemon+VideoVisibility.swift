@@ -49,14 +49,14 @@ extension WallpaperDaemon {
         guard let preparation = videoPreparation, preparation.token == token,
               switchToken == token, preparation.isCommitted, !preparation.visibilityConfirmed else { return }
         activationVisibilityWorkItem?.cancel(); activationVisibilityWorkItem = nil
-        if let targetFrame = preparation.targetScreenFrame,
-           Self.screen(for: displayID)?.frame != targetFrame {
+        let screenFrame = Self.screen(for: displayID)?.frame
+        if let targetFrame = preparation.targetScreenFrame, screenFrame != targetFrame {
             failVideoActivation(reason: "video_activation_topology_changed"); return
         }
         let expected = PlaybackSurfaceVisibility.activationLevel(normal: Self.desktopWindowLevel)
         let evidence = MainActor.assumeIsolated {
             PlaybackSurfaceVisibility.observe(window: window, displayID: displayID,
-                                              expectedLevel: expected.rawValue)
+                                              expectedLevel: expected.rawValue, screenFrame: screenFrame)
         }
         let decision = PlaybackSurfaceVisibility.evaluate(evidence)
         if decision == .deferredOffSpace {

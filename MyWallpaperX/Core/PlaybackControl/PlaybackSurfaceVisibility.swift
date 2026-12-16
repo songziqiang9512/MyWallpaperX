@@ -15,7 +15,7 @@ nonisolated enum PlaybackSurfaceVisibility {
         }
 
         var isValid: Bool {
-            [x, y, width, height].allSatisfy(\.isFinite) && width > 0 && height > 0
+            x.isFinite && y.isFinite && width.isFinite && height.isFinite && width > 0 && height > 0
         }
 
         func matches(_ other: Rect) -> Bool {
@@ -79,6 +79,12 @@ nonisolated enum PlaybackSurfaceVisibility {
         let screen = NSScreen.screens.first {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID
         }
+        return observe(window: window, displayID: displayID, expectedLevel: expectedLevel,
+                       screenFrame: screen?.frame)
+    }
+
+    @MainActor
+    static func observe(window: NSWindow, displayID: UInt32, expectedLevel: Int, screenFrame: CGRect?) -> Evidence {
         let number = UInt32(exactly: window.windowNumber) ?? 0
         let info = number == 0 ? nil : (CGWindowListCopyWindowInfo(.optionIncludingWindow, number)
             as? [[String: Any]])?.first {
@@ -88,8 +94,8 @@ nonisolated enum PlaybackSurfaceVisibility {
             CGRect(dictionaryRepresentation: $0 as CFDictionary)
         }
         return Evidence(displayID: displayID, windowID: number, expectedPID: getpid(),
-            expectedLevel: expectedLevel, displayExists: screen != nil,
-            localFrame: Rect(window.frame), screenFrame: Rect(screen?.frame ?? .zero),
+            expectedLevel: expectedLevel, displayExists: screenFrame != nil,
+            localFrame: Rect(window.frame), screenFrame: Rect(screenFrame ?? .zero),
             displayFrame: Rect(CGDisplayBounds(displayID)), localLevel: window.level.rawValue,
             localAlpha: Double(window.alphaValue), visible: window.isVisible,
             miniaturized: window.isMiniaturized, onActiveSpace: window.isOnActiveSpace,

@@ -5870,7 +5870,6 @@
         "script/tests/fixtures/WallpaperLibraryImportHarness.swift",
         "MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackEvents.swift",
         "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
         "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "script/tests/fixtures/SystemDesktopWallpaperChecks.swift",

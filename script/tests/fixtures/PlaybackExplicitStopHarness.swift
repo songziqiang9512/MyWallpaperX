@@ -77,7 +77,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let engine = WallpaperEngine(); WallpaperEngine.shared = engine
             let manager = WallpaperManager()
             manager.wallpapers = paths.map { VideoWallpaper(path: $0) }
-            manager.wireVideoWithdrawal(engine)
+            manager.wireVideoEndpoints(engine)
             engine.switchPrepared = { [weak manager] ticket, endpoint in manager?.switchPrepared(ticket, endpoint: endpoint) }
             engine.switchVisible = { [weak manager] ticket, id in manager?.switchVisible(ticket, executionID: id) }
             engine.switchFailed = { [weak manager] ticket, reason in manager?.switchFailed(ticket, reason: reason) }
@@ -342,11 +342,44 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             }
             for screen in screens { screen.transport.end() }
         }
+        for mode in ["foreign-index-path", "removed-index-row", "alias-index-row"] {
+            let (manager, engine, _, _) = setup()
+            manager.settings.autoSwitchEnabled = false
+            let dir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
+                .appendingPathComponent("selected-video-" + UUID().uuidString, isDirectory: true)
+            let files = FileManager.default
+            try files.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? files.removeItem(at: dir) }
+            let original = dir.appendingPathComponent("original.mp4")
+            let foreign = dir.appendingPathComponent("other.mp4")
+            let alias = dir.appendingPathComponent("alias.mp4")
+            try Data([1]).write(to: original); try Data([2]).write(to: foreign)
+            try files.createSymbolicLink(at: alias, withDestinationURL: original)
+            manager.libraryPlaybackDispatcher = { [weak manager] pending in
+                guard let manager else { return false }
+                manager.prepareVideoSwitch(.init(path: original.path), libraryPending: pending)
+                return true
+            }
+            let (ticket, active) = prepare(manager, engine, index: 0); show(engine, active)
+            precondition(manager.playbackSwitch.committed?.ticket == ticket && active.finalized)
+            // The file path represented by the library can be reconciled
+            // without making a new AV execution or product ticket.
+            switch mode {
+            case "foreign-index-path": manager.currentWallpaper = .init(path: foreign.path)
+            case "removed-index-row": manager.currentWallpaper = nil
+            default: manager.currentWallpaper = .init(path: alias.path)
+            }
+            let session = engine.displaySessions[1]!
+            engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: active, session: session)), for: session)
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            let accepted = manager.libraryPlaybackSequence.pending?.proposal.cause == .ended
+            checks["settled-eof-rechecks-current-\(mode)"] = engine.videoEndState?.delivered == true
+                && accepted == (mode == "alias-index-row")
+        }
         for mode in ["ended", "timer", "loop", "stop", "successor", "rollback"] {
             let (manager, engine, _, _) = setup()
             manager.settings.autoSwitchEnabled = mode == "timer"
             manager.fixturePlaybackMode = mode == "loop" ? .loop : .sequential
-            engine.videoEndDeliveryAdmission = { [weak manager] in manager?.hasSettledVideoSelection() == true }
             let mux = PlaybackCommandMultiplexer.shared
             func projectPause(_ paused: Bool) {
                 mux.isPlaybackPaused = paused
@@ -359,15 +392,9 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let (ticket, original) = prepare(manager, engine, index: 0); show(engine, original)
             let screens = original.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             var deliveries = 0
-            let observer = NotificationCenter.default.addObserver(forName: WallpaperEngine.playbackEndedNotification,
-                object: nil, queue: nil) { notification in
-                guard let path = notification.userInfo?["videoPath"] as? String else { return }
-                MainActor.assumeIsolated {
-                    deliveries += 1
-                    manager.handlePlaybackEnded(forPath: path)
-                }
-            }
-            defer { NotificationCenter.default.removeObserver(observer); mux.isPlaybackPaused = false }
+            let deliver = engine.videoPlaybackEnded
+            engine.videoPlaybackEnded = { path in deliveries += 1; deliver?(path) }
+            defer { engine.videoPlaybackEnded = nil; mux.isPlaybackPaused = false }
             // Decode a real EOF, then enter system pause before its queued delivery.
             for screen in screens {
                 engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: original, session: screen)), for: screen)
@@ -546,12 +573,10 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 await withCheckedContinuation { resume in DispatchQueue.main.async { resume.resume() } }
             }
             var notices: [UUID] = []
-            let observer = NotificationCenter.default.addObserver(forName: WallpaperEngine.playbackEndedNotification, object: nil, queue: nil) { note in
-                MainActor.assumeIsolated {
-                    if let execution = note.userInfo?["executionID"] as? UUID { notices.append(execution) }
-                }
+            engine.videoPlaybackEnded = { [weak engine] _ in
+                if let execution = engine?.activeVideoExecution?.id { notices.append(execution) }
             }
-            defer { NotificationCenter.default.removeObserver(observer) }
+            defer { engine.videoPlaybackEnded = nil }
             let aEnd = engine.videoEndState?.playbackID
             if reason != "retiring-a" {
                 try observeEnd(a, on: retained)

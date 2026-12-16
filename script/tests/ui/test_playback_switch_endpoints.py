@@ -388,8 +388,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
             'struct VideoWallpaper { let path:String; var id:String{path}; var staticFramePath:String?=nil }')
         shell = shell.replace('@MainActor final class WallpaperEngine {',
             '@MainActor final class WallpaperEngine {\n    static var shared=WallpaperEngine()\n'
-            '    static let playbackEndedNotification=Notification.Name("ended")\n'
             '    var playbackIntentEpoch:UInt64=0\n    var videoEndDeliveryAdmission:(()->Bool)?\n'
+            '    var videoPlaybackEnded:((String)->Void)?\n'
             '    func setWebAudioSpectrumRequested(_ value:Bool){}')
         shell = shell.replace('func adoptIntentEpoch(_ epoch: UInt64) {}', declaration(engine_text, '    public func adoptIntentEpoch('))
         shell = shell.replace('    var videoCandidate: VideoSwitchExecution?, activeVideoExecution: VideoSwitchExecution?',
@@ -405,10 +405,13 @@ protocol PlaybackResourceLifetime: AnyObject {}
         shell += '\n' + '\n'.join(source_block(types, signature) for signature in (
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
+        model = (MANAGER / 'WallpaperManager.swift').read_text()
+        owner = owner.replace(source_block(owner, 'func normalizedPath('), source_block(model, 'func normalizedPath('))
         control = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
         routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
-        owner += '\nextension WallpaperManager {\n    func wireVideoWithdrawal(_ engine: WallpaperEngine) {\n' + source_block(
-            routing, 'engine.videoPreparationWithdrawn =') + '\n    }\n}\n'
+        owner += '\nextension WallpaperManager {\n    func wireVideoEndpoints(_ engine: WallpaperEngine) {\n' + '\n'.join(
+            source_block(routing, edge) for edge in ('engine.videoEndDeliveryAdmission =',
+            'engine.videoPlaybackEnded =', 'engine.videoPreparationWithdrawn =')) + '\n    }\n}\n'
         owner = owner.replace(source_block(owner, 'func handlePlaybackEnded('), '\n'.join((
             source_block(control, 'func handlePlaybackEnded('),
             source_block(control, 'func advanceLibraryPlayback('),

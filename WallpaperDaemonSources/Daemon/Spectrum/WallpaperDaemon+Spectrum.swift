@@ -14,37 +14,88 @@ extension WallpaperDaemon {
         window.contentView?.layer?.addSublayer(spectrumContainerLayer)
     }
 
+    struct SpectrumColumn {
+        let bar: CALayer
+        let cap: CALayer
+        var peakLevel: CGFloat = 0
+        private(set) var barHeight: CGFloat = -1
+        private var barOpacity: Float = -1
+        private var capY: CGFloat = -1
+        private var capOpacity: Float = -1
+
+        init(bar: CALayer, cap: CALayer) { self.bar = bar; self.cap = cap }
+
+        mutating func layout(at x: CGFloat, width: CGFloat) {
+            bar.frame = CGRect(x: x, y: 0, width: width, height: 4)
+            cap.frame = CGRect(x: x, y: 6, width: width, height: 3)
+            barHeight = -1
+            capY = -1
+        }
+
+        mutating func render(level: Float, barsVisible: Bool, capsEnabled: Bool,
+                             maximumHeight: CGFloat, elapsed: CFTimeInterval) {
+            let minimumHeight: CGFloat = 2
+            let height = barsVisible ? minimumHeight + (maximumHeight - minimumHeight) * CGFloat(level) : 0
+            if abs(barHeight - height) > 0.35 {
+                let frame = bar.frame
+                bar.frame = CGRect(x: frame.minX, y: 0, width: frame.width, height: height)
+                let cornerRadius = min(3, bar.frame.width * 0.5)
+                bar.cornerRadius = cornerRadius
+                bar.shadowPath = height > 0 ? CGPath(roundedRect: bar.bounds,
+                    cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil) : nil
+                barHeight = height
+            }
+            let opacity = barsVisible ? Float(0.30 + 0.70 * level) : 0
+            if abs(barOpacity - opacity) > 0.015 {
+                bar.opacity = opacity
+                barOpacity = opacity
+            }
+
+            peakLevel = max(CGFloat(level), max(0, peakLevel - CGFloat(elapsed) * 0.9))
+            let peakHeight = peakLevel <= 0 ? 0 : (minimumHeight + (maximumHeight - minimumHeight) * peakLevel)
+            let y = peakHeight > 0 ? min(maximumHeight, peakHeight + 2) : 0
+            if abs(capY - y) > 0.35 {
+                let frame = cap.frame
+                cap.frame = CGRect(x: frame.minX, y: y, width: frame.width, height: 2.5)
+                cap.cornerRadius = 1.25
+                capY = y
+            }
+            let peakOpacity = capsEnabled && peakLevel > 0 ? Float(0.5 + 0.4 * peakLevel) : 0
+            if abs(capOpacity - peakOpacity) > 0.015 {
+                cap.opacity = peakOpacity
+                capOpacity = peakOpacity
+            }
+        }
+    }
+
     func rebuildSpectrumLayers() {
-        spectrumBarLayers.forEach { $0.removeFromSuperlayer() }
-        spectrumPeakLayers.forEach { $0.removeFromSuperlayer() }
-        spectrumBarLayers.removeAll()
-        spectrumPeakLayers.removeAll()
+        for column in spectrumColumns {
+            column.bar.removeFromSuperlayer()
+            column.cap.removeFromSuperlayer()
+        }
+        spectrumColumns.removeAll(keepingCapacity: true)
+        spectrumColumns.reserveCapacity(spectrumBarCount)
         spectrumLevels = Array(repeating: 0, count: spectrumBarCount)
-        spectrumPeakLevels = Array(repeating: 0, count: spectrumBarCount)
-        lastRenderedBarHeights = Array(repeating: -1, count: spectrumBarCount)
-        lastRenderedBarOpacities = Array(repeating: -1, count: spectrumBarCount)
-        lastRenderedPeakY = Array(repeating: -1, count: spectrumBarCount)
-        lastRenderedPeakOpacities = Array(repeating: -1, count: spectrumBarCount)
+        let color = spectrumBaseColor.cgColor, shadow = spectrumShadowColor.cgColor
 
         for _ in 0..<spectrumBarCount {
-            let barLayer = CALayer()
-            barLayer.anchorPoint = CGPoint(x: 0.5, y: 0.0)
-            barLayer.backgroundColor = spectrumBaseColor.cgColor
-            barLayer.cornerRadius = 2
-            barLayer.shadowOpacity = 0.12
-            barLayer.shadowRadius = 1.5
-            barLayer.shadowOffset = CGSize(width: 0, height: 1)
-            barLayer.shadowColor = spectrumShadowColor.cgColor
-            spectrumContainerLayer.addSublayer(barLayer)
-            spectrumBarLayers.append(barLayer)
+            let bar = CALayer()
+            bar.anchorPoint = CGPoint(x: 0.5, y: 0.0)
+            bar.backgroundColor = color
+            bar.cornerRadius = 2
+            bar.shadowOpacity = 0.12
+            bar.shadowRadius = 1.5
+            bar.shadowOffset = CGSize(width: 0, height: 1)
+            bar.shadowColor = shadow
+            spectrumContainerLayer.addSublayer(bar)
 
-            let peakLayer = CALayer()
-            peakLayer.anchorPoint = CGPoint(x: 0.5, y: 0.0)
-            peakLayer.backgroundColor = spectrumBaseColor.cgColor
-            peakLayer.cornerRadius = 1.5
-            peakLayer.opacity = 0
-            spectrumContainerLayer.addSublayer(peakLayer)
-            spectrumPeakLayers.append(peakLayer)
+            let cap = CALayer()
+            cap.anchorPoint = CGPoint(x: 0.5, y: 0.0)
+            cap.backgroundColor = color
+            cap.cornerRadius = 1.5
+            cap.opacity = 0
+            spectrumContainerLayer.addSublayer(cap)
+            spectrumColumns.append(.init(bar: bar, cap: cap))
         }
     }
 
@@ -55,7 +106,7 @@ extension WallpaperDaemon {
             let normalizedBarCount = max(12, min(48, barCount))
             if normalizedBarCount != spectrumBarCount {
                 spectrumBarCount = normalizedBarCount
-                if !spectrumBarLayers.isEmpty {
+                if !spectrumColumns.isEmpty {
                     rebuildSpectrumLayers()
                 }
                 requiresLayout = true
@@ -63,7 +114,6 @@ extension WallpaperDaemon {
         }
 
         if let colorHex = command.spectrumColorHex {
-            spectrumColorHex = colorHex
             let baseColor = nsColor(fromHex: colorHex) ?? NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
             let convertedColor = baseColor.usingColorSpace(.deviceRGB) ?? baseColor
             spectrumBaseColor = NSColor(
@@ -73,12 +123,11 @@ extension WallpaperDaemon {
                 alpha: 1
             )
             spectrumShadowColor = spectrumBaseColor.withAlphaComponent(0.65)
-            for barLayer in spectrumBarLayers {
-                barLayer.backgroundColor = spectrumBaseColor.cgColor
-                barLayer.shadowColor = spectrumShadowColor.cgColor
-            }
-            for peakLayer in spectrumPeakLayers {
-                peakLayer.backgroundColor = spectrumBaseColor.cgColor
+            let color = spectrumBaseColor.cgColor, shadow = spectrumShadowColor.cgColor
+            for column in spectrumColumns {
+                column.bar.backgroundColor = color
+                column.bar.shadowColor = shadow
+                column.cap.backgroundColor = color
             }
         }
         if let offsetX = command.spectrumOffsetX {
@@ -102,14 +151,14 @@ extension WallpaperDaemon {
 
     func setSpectrumEnabled(_ enabled: Bool) {
         spectrumEnabled = enabled
-        if enabled && spectrumBarLayers.isEmpty {
+        if enabled && spectrumColumns.isEmpty {
             let pendingLevels = spectrumLevels
             rebuildSpectrumLayers()
             updateSpectrumLayout()
             updateSpectrumLevels(pendingLevels)
         }
         if !enabled {
-            spectrumPeakLevels = Array(repeating: 0, count: spectrumBarCount)
+            for index in spectrumColumns.indices { spectrumColumns[index].peakLevel = 0 }
         }
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.18)
@@ -122,29 +171,29 @@ extension WallpaperDaemon {
         // Only skip already-presented silence. Even identical nonzero frames
         // must advance the peak decay. A rebuilt layer still needs its first draw.
         if (levels.first ?? 0) == 0, levels.allSatisfy({ $0 == 0 }),
-           spectrumLevels.allSatisfy({ $0 == 0 }), spectrumPeakLevels.allSatisfy({ $0 == 0 }),
-           spectrumBarLayers.isEmpty || lastRenderedBarHeights.first == 0 { return }
+           spectrumLevels.allSatisfy({ $0 == 0 }), spectrumColumns.allSatisfy({ $0.peakLevel == 0 }),
+           (spectrumColumns.first?.barHeight ?? 0) == 0 { return }
 
         if levels.isEmpty {
             spectrumLevels = Array(repeating: 0, count: spectrumBarCount)
         } else if levels.count == spectrumBarCount {
             spectrumLevels = levels.map { min(max($0, 0), 1) }
         } else {
+            let scale = Double(levels.count) / Double(spectrumBarCount)
             spectrumLevels = (0..<spectrumBarCount).map { index in
-                let scale = Double(levels.count) / Double(spectrumBarCount)
                 let sourceIndex = min(levels.count - 1, Int((Double(index) * scale).rounded(.down)))
                 return min(max(levels[sourceIndex], 0), 1)
             }
         }
         if spectrumLevels.allSatisfy({ $0 == 0 }) {
             // Capture revocation can be a single zero frame followed by no ticks.
-            spectrumPeakLevels = Array(repeating: 0, count: spectrumBarCount)
+            for index in spectrumColumns.indices { spectrumColumns[index].peakLevel = 0 }
         }
         applySpectrumLevels()
     }
 
     func updateSpectrumLayout() {
-        guard !spectrumBarLayers.isEmpty else { return }
+        guard !spectrumColumns.isEmpty else { return }
         guard let contentBounds = window.contentView?.bounds else { return }
         guard let screen = WallpaperDaemon.screen(for: displayID) else { return }
 
@@ -164,12 +213,9 @@ extension WallpaperDaemon {
         let totalBarsWidth = CGFloat(spectrumBarCount) * barWidth + CGFloat(spectrumBarCount - 1) * spacing
         let leadingX = (width - totalBarsWidth) / 2
 
-        lastRenderedBarHeights = Array(repeating: -1, count: spectrumBarCount)
-        lastRenderedPeakY = Array(repeating: -1, count: spectrumBarCount)
         var currentX = leadingX
-        for (index, barLayer) in spectrumBarLayers.enumerated() {
-            barLayer.frame = CGRect(x: currentX, y: 0, width: barWidth, height: 4)
-            spectrumPeakLayers[index].frame = CGRect(x: currentX, y: 6, width: barWidth, height: 3)
+        for index in spectrumColumns.indices {
+            spectrumColumns[index].layout(at: currentX, width: barWidth)
             currentX += barWidth + spacing
         }
         // Video readiness and display changes also call layout without a later
@@ -178,8 +224,7 @@ extension WallpaperDaemon {
     }
 
     func applySpectrumLevels() {
-        guard !spectrumBarLayers.isEmpty else { return }
-        let minimumHeight: CGFloat = 2
+        guard !spectrumColumns.isEmpty else { return }
         let maximumHeight = max(20, spectrumContainerLayer.bounds.height - 6)
         let hasActiveSpectrum = spectrumEnabled && spectrumLevels.contains { $0 > 0 }
 
@@ -191,48 +236,11 @@ extension WallpaperDaemon {
         // animations would add another tail and hide independent transients.
         CATransaction.setDisableActions(true)
 
-        for (index, barLayer) in spectrumBarLayers.enumerated() {
+        let showCaps = spectrumEnabled && spectrumPeakCapsEnabled
+        for index in spectrumColumns.indices {
             let level = index < spectrumLevels.count ? spectrumLevels[index] : 0
-            let shouldHideBar = !hasActiveSpectrum
-            let height = shouldHideBar ? 0 : (minimumHeight + (maximumHeight - minimumHeight) * CGFloat(level))
-            if abs(lastRenderedBarHeights[index] - height) > 0.35 {
-                barLayer.frame = CGRect(x: barLayer.frame.minX, y: 0, width: barLayer.frame.width, height: height)
-                let cornerRadius = min(3, barLayer.frame.width * 0.5)
-                barLayer.cornerRadius = cornerRadius
-                barLayer.shadowPath = height > 0 ? CGPath(
-                    roundedRect: barLayer.bounds,
-                    cornerWidth: cornerRadius,
-                    cornerHeight: cornerRadius,
-                    transform: nil
-                ) : nil
-                lastRenderedBarHeights[index] = height
-            }
-            let barOpacity = shouldHideBar ? 0 : Float(0.30 + 0.70 * level)
-            if abs(lastRenderedBarOpacities[index] - barOpacity) > 0.015 {
-                barLayer.opacity = barOpacity
-                lastRenderedBarOpacities[index] = barOpacity
-            }
-
-            let nextPeakLevel = max(CGFloat(level), max(0, spectrumPeakLevels[index] - CGFloat(elapsed) * 0.9))
-            spectrumPeakLevels[index] = nextPeakLevel
-            let peakHeight = nextPeakLevel <= 0 ? 0 : (minimumHeight + (maximumHeight - minimumHeight) * nextPeakLevel)
-            let peakLayer = spectrumPeakLayers[index]
-            let peakY = peakHeight > 0 ? min(maximumHeight, peakHeight + 2) : 0
-            if abs(lastRenderedPeakY[index] - peakY) > 0.35 {
-                peakLayer.frame = CGRect(
-                    x: peakLayer.frame.minX,
-                    y: peakY,
-                    width: peakLayer.frame.width,
-                    height: 2.5
-                )
-                peakLayer.cornerRadius = 1.25
-                lastRenderedPeakY[index] = peakY
-            }
-            let peakOpacity = (spectrumEnabled && spectrumPeakCapsEnabled && nextPeakLevel > 0) ? Float(0.5 + 0.4 * nextPeakLevel) : 0
-            if abs(lastRenderedPeakOpacities[index] - peakOpacity) > 0.015 {
-                peakLayer.opacity = peakOpacity
-                lastRenderedPeakOpacities[index] = peakOpacity
-            }
+            spectrumColumns[index].render(level: level, barsVisible: hasActiveSpectrum, capsEnabled: showCaps,
+                                          maximumHeight: maximumHeight, elapsed: elapsed)
         }
         CATransaction.commit()
     }

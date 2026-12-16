@@ -86,6 +86,7 @@ extension WallpaperManager {
         engine.videoEndDeliveryAdmission = { [weak self] in
             self?.hasSettledVideoSelection() ?? false
         }
+        engine.videoPlaybackEnded = { [weak self] path in self?.handlePlaybackEnded(forPath: path) }
         engine.videoPreparationWithdrawn = { [weak self] ticket, id in
             guard let self else { return }
             let effects = self.playbackSwitch.withdrawPreparedRecovery(ticket, executionID: id)

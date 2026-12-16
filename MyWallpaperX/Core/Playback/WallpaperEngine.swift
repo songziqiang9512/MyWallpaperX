@@ -21,7 +21,6 @@ public final class WallpaperEngine: NSObject {
     public static let shared = WallpaperEngine()
     public static let playbackFailedNotification = Notification.Name("WallpaperEnginePlaybackFailedNotification")
     static let webPlaybackReadyNotification = Notification.Name("WallpaperEngineWebPlaybackReadyNotification")
-    public static let playbackEndedNotification = Notification.Name("WallpaperEnginePlaybackEndedNotification")
     /// E2a-3: a play request reached ready on the daemon for the current
     /// content path — the selection authority commits its deferred truth on
     /// this signal.
@@ -60,6 +59,7 @@ public final class WallpaperEngine: NSObject {
     var displaySessions: [CGDirectDisplayID: DisplayDaemonSession] = [:]
     var videoEndState: (playbackID: UUID, delivered: Bool)?
     var videoEndDeliveryAdmission: (() -> Bool)?
+    var videoPlaybackEnded: ((String) -> Void)?
     var videoOutputAcknowledgements: [UUID: VideoOutputAcknowledgement] = [:]
     var pendingVideoRecovery: VideoSwitchExecution?
     var deferredVideoPreparation: DeferredVideoSwitchPreparation?
