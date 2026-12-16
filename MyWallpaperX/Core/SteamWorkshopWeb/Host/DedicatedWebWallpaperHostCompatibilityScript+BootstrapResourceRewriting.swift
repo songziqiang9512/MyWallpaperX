@@ -325,73 +325,49 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
   try { window.addEventListener('load', installLegacyBackgroundFunctionWrappers, { once: true }); } catch (_) {}
   try { setTimeout(installLegacyBackgroundFunctionWrappers, 0); } catch (_) {}
   try { setTimeout(installLegacyBackgroundFunctionWrappers, 250); } catch (_) {}
-  const randomFileCallbacks = new Map();
-  const randomFileTimeouts = new Map();
+  const pendingRandomFiles = new Map();
+  let randomFileRequestCounter = 0;
+  const finishRandomFile = (requestID, value) => {
+    const pending = pendingRandomFiles.get(requestID);
+    if (!pending) return;
+    // Retire first: author code can throw, re-enter this bridge or start a new request.
+    pendingRandomFiles.delete(requestID);
+    const { callback, timeoutID } = pending;
+    if (timeoutID !== undefined) {
+      try { window.clearTimeout(timeoutID); } catch (_) {}
+    }
+    try { callback(String(value || '')); } catch (_) {}
+  };
   window.__myWallpaperResolveRandomFile = function(requestID, value) {
-    try {
-      const normalizedRequestID = String(requestID);
-      const callback = randomFileCallbacks.get(normalizedRequestID);
-      const timeoutID = randomFileTimeouts.get(normalizedRequestID);
-      if (timeoutID) {
-        try { window.clearTimeout(timeoutID); } catch (_) {}
-        randomFileTimeouts.delete(normalizedRequestID);
-      }
-      if (typeof callback === 'function') {
-        callback(String(value || ''));
-      }
-      randomFileCallbacks.delete(normalizedRequestID);
-    } catch (_) {}
+    try { finishRandomFile(String(requestID), value); } catch (_) {}
   };
   window.wallpaperRequestRandomFileForProperty = function(propertyName, callback) {
-    let requestID = '';
+    let requestID;
     try {
-      requestID = `req_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      requestID = `req_${Date.now()}_${Math.random().toString(36).slice(2)}_${++randomFileRequestCounter}`;
       if (typeof callback === 'function') {
-        randomFileCallbacks.set(requestID, callback);
-        const timeoutID = window.setTimeout(() => {
-          const pendingCallback = randomFileCallbacks.get(requestID);
-          randomFileCallbacks.delete(requestID);
-          randomFileTimeouts.delete(requestID);
-          if (typeof pendingCallback === 'function') {
-            try { pendingCallback(''); } catch (_) {}
-          }
-        }, randomFileRequestTimeoutMS);
-        randomFileTimeouts.set(requestID, timeoutID);
+        const pending = { callback, timeoutID: undefined };
+        pendingRandomFiles.set(requestID, pending);
+        pending.timeoutID = window.setTimeout(() => finishRandomFile(requestID, ''), randomFileRequestTimeoutMS);
       }
-      // D5：宿主回包按发送 frame 定向送达；可达性是活判据——主 frame 恒可达，
-      // 子 frame hello ack 后可达。不可达 frame 保持即时回调分支，避免 8s 空等。
-      if (wallpaperHostReplyReachable() !== true) {
+      // D5 replies target the originating frame. Children wait for endpoint acknowledgement.
+      const reachable = wallpaperHostReplyReachable() === true;
+      if (!reachable) {
         hostLogger?.post('host-reply.unsupported', `randomFile ${String(propertyName || 'unknown')}`);
       }
-      const handler = wallpaperHostReplyReachable() === true
+      const handler = reachable
         ? window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.wallpaperHostRandomFile
         : null;
       if (handler && typeof handler.postMessage === 'function') {
-        handler.postMessage({
-          requestID,
-          propertyName: String(propertyName || '')
-        });
-      } else if (typeof callback === 'function') {
-        randomFileCallbacks.delete(requestID);
-        const timeoutID = randomFileTimeouts.get(requestID);
-        if (timeoutID) {
-          try { window.clearTimeout(timeoutID); } catch (_) {}
-          randomFileTimeouts.delete(requestID);
-        }
-        callback('');
+        handler.postMessage({ requestID, propertyName: String(propertyName || '') });
+      } else {
+        finishRandomFile(requestID, '');
       }
       hostLogger?.post('runtime.randomFile', String(propertyName || 'unknown'));
     } catch (_) {
-      if (requestID) {
-        randomFileCallbacks.delete(requestID);
-        const timeoutID = randomFileTimeouts.get(requestID);
-        if (timeoutID) {
-          try { window.clearTimeout(timeoutID); } catch (_) {}
-          randomFileTimeouts.delete(requestID);
-        }
-      }
-      if (typeof callback === 'function') {
-        callback('');
+      if (requestID !== undefined) finishRandomFile(requestID, '');
+      else if (typeof callback === 'function') {
+        try { callback(''); } catch (_) {}
       }
     }
   };

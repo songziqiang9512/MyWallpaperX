@@ -1,4 +1,5 @@
 """Directory snapshots and shared real filesystem watcher lifetimes; no App."""
+import json
 import subprocess
 import tempfile
 import unittest
@@ -244,6 +245,93 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
 
 
 class WebDirectorySyncTests(unittest.TestCase):
+    def test_random_file_settles_once_even_if_author_reenters_or_throws(self):
+        bootstrap = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
+        rewrite = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text()
+        timeout = next(line for line in bootstrap.splitlines() if "const randomFileRequestTimeoutMS =" in line)
+        reachability = bootstrap[bootstrap.index("  const wallpaperHostReplyReachable ="):
+                                 bootstrap.index("  window.wallpaperMediaIntegration = Object.assign(")]
+        production = timeout + "\n" + reachability + rewrite.split('#"""', 1)[1].split('"""#', 1)[0]
+        script = r"""
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const sent = [], timers = new Map(), seen = [];
+let token = 0, failTimer = false, failPost = false, failClear = false;
+const page = {
+  window: null, top: {}, hostLogger: {post() {}},
+  webkit: {messageHandlers: {wallpaperHostRandomFile: {postMessage(value) {
+    if (failPost) throw Error('post');
+    sent.push(value);
+  }}}},
+  setTimeout(fn, delay) {
+    if (delay !== 8000) return; // unrelated legacy setup timers
+    if (failTimer) throw Error('timer');
+    timers.set(token, fn);
+    return token++;
+  },
+  clearTimeout(id) { if (failClear) throw Error('clear'); timers.delete(id); }
+};
+page.window = page;
+const context = vm.createContext(page);
+vm.runInContext(PRODUCTION, context);
+const ask = page.wallpaperRequestRandomFileForProperty;
+const reply = page.__myWallpaperResolveRandomFile;
+const collect = value => seen.push(value);
+ask('slides', collect);
+assert.deepEqual(seen.splice(0), ['']);
+assert.equal(sent.length, 0);
+page.__myWallpaperHostFrameEndpointAck = true;
+ask('slides', value => { collect(value); throw Error('author'); });
+const first = sent.pop();
+assert.equal(first.propertyName, 'slides');
+reply(first.requestID, 'a');
+reply(first.requestID, 'late');
+assert.deepEqual(seen.splice(0), ['a']);
+assert.equal(timers.size, 0);
+ask('next', value => {
+  collect(value);
+  if (value === 'outer') reply(nested.requestID, 'inner');
+});
+const nested = sent.pop();
+reply(nested.requestID, 'outer');
+assert.deepEqual(seen.splice(0), ['outer']);
+assert.equal(timers.size, 0);
+page.top = page;
+page.__myWallpaperHostFrameEndpointAck = false;
+ask('expires', collect);
+const overdue = sent.pop();
+const timer = timers.get(token - 1); timers.delete(token - 1);
+timer(); reply(overdue.requestID, 'late');
+assert.deepEqual(seen.splice(0), ['']);
+failPost = true;
+ask('reject', collect);
+failPost = false;
+failTimer = true;
+ask('timer', collect);
+failTimer = false;
+assert.deepEqual(seen.splice(0), ['', '']);
+assert.equal(sent.length, 0);
+assert.equal(timers.size, 0);
+vm.runInContext('Date.now = () => 1; Math.random = () => 0.25', context);
+ask('one', value => collect('one:' + value));
+ask('two', value => collect('two:' + value));
+const [one, two] = sent.splice(0);
+assert.notEqual(one.requestID, two.requestID);
+reply(two.requestID, 'b'); reply(one.requestID, 'a');
+assert.deepEqual(seen.splice(0), ['two:b', 'one:a']);
+assert.equal(timers.size, 0);
+failClear = true;
+ask('clear failure', collect);
+reply(sent.pop().requestID, 'fresh');
+timers.get(token - 1)();
+assert.deepEqual(seen.splice(0), ['fresh']);
+page.webkit = null;
+ask('missing', value => { collect(value); throw Error('author'); });
+assert.deepEqual(seen.splice(0), ['']);
+"""
+        result = subprocess.run(["node", "-e", script.replace("PRODUCTION", json.dumps(production))],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_unset_and_selected_directory_semantics(self):
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
         source = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
