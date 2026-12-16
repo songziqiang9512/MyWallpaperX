@@ -462,6 +462,7 @@ final class SteamWorkshopService: ObservableObject {
     /// （web 网络桥解析、跨引擎轮换）照常工作；miss（未发布/不可用/未安装）
     /// 返回 nil，由调用方走既有降级路径。这里没有完整索引：声明依赖按 ID
     /// 定向读取当前发布指针，缺少托管依赖时沿原遗留目录链解析。
+    /// 完整库初次就绪前不为播放递归统计容量，后台扫描回填排序值。
     func installedRecordForLaunchReplay(itemID: String) -> SteamWorkshopDownloadRecord? {
         let snapshots = (try? loadManagedDownloadSnapshots(
             requireComplete: false,
@@ -472,7 +473,8 @@ final class SteamWorkshopService: ObservableObject {
               SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: steamDownloadLibraryRootURL),
               let record = Self.scanBuildInstalledRecord(from: snapshot, legacyDirectory: snapshot.legacyFolderURL,
                   fallbackProject: nil, fallbackIdentifier: snapshot.item.id,
-                  managedSnapshots: nil, context: installedLibraryScanContext()) else {
+                  managedSnapshots: nil, context: installedLibraryScanContext(),
+                  includeDirectoryBytes: hasCompletedInstalledLibraryLoad) else {
             return nil
         }
         upsertInstalledDownloadRecord(record)

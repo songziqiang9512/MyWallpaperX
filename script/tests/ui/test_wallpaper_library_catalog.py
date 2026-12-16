@@ -87,17 +87,32 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             read = read.replace(marker, marker + '\n            LegacyDiscoveryObservation.shared.entered("metadata-decode", directory: libraryRoot, preferred: itemID)', 1)
             members = [declaration(sync, "    func loadManagedDownloadSnapshots("),
                 declaration(sync, "    func managedDownloadSnapshots() ->"),
+                declaration(sync, "    private func finishInstalledLibraryScan(").replace("private func","func",1),
+                declaration(sync, "    private func applyInstalledLibraryRecords("),
+                declaration(app_service, "    func performStartupLibraryReloadIfNeeded("),
+                declaration(content, "    func initialLibraryContentItems("),
+                declaration(content, "    nonisolated private static func libraryContentReference("),
                 declaration(app_service, "    func installedRecordForLaunchReplay("),
                 declaration(app_service, "    func upsertInstalledDownloadRecord("),
                 declaration(records, "    func installedLibraryScanContext("),
                 declaration(records, "    func downloadMetadataIndexDirectoryURL("),
                 declaration(content, "    func libraryContentItemForExplicitPlayback("),
                 declaration(content, "    nonisolated private static func libraryContentFacts("),
-                declaration(access, "    func latestDownloadRecord("), declaration(access, "    func canLaunchDownloadRecord("),
+                declaration(access, "    func latestDownloadRecord("), declaration(access, "    func downloadRecord(for"),
+                declaration(access, "    func canLaunchDownloadRecord("), declaration(access, "    func cachedCanLaunchDownloadRecord("),
                 declaration(validation.read_text(), "    nonisolated func webLaunchEntryIsValid(")]
             fields = r"""@MainActor final class SteamWorkshopService {
     var downloads: [SteamWorkshopDownloadRecord] = []
     var hasCompletedInstalledLibraryLoad = false
+    var installedLibraryScanGeneration = 0
+    var statusMessage = ""
+    var startupReloads = 0
+    private var isStartupLibraryReloadPending = true
+    func reloadInstalledItems() { startupReloads += 1 }
+    func saveInstalledLibrarySnapshot(_ records:[SteamWorkshopDownloadRecord], libraryRoot:URL,generation:Int) async {}
+    func scheduleLibraryVersionReclamation() {}
+    func libraryContentTransfers(from jobs:[SteamDownloadJob], account:String?) -> [WallpaperReference: WallpaperContentTransferState] { precondition(jobs.isEmpty); return [:] }
+    func libraryContentRecords(_ rows:[SteamWorkshopDownloadRecord],account:String?) -> [SteamWorkshopDownloadRecord] { rows }
     let libraryRootURL: URL
     init(root: URL) { libraryRootURL = root }
     var steamDownloadLibraryRootURL: URL { libraryRootURL }
@@ -109,10 +124,19 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
 """ + "\n".join(members) + "\n}"
             generated = next(path for path in sources if path.name == "InstalledRecordBuilder.swift")
             builder = generated.read_text()
+            stats = "    nonisolated static func directoryTotalBytes(at directory: URL) -> Int64? {"
+            self.assertEqual(builder.count(stats), 1)
+            builder = builder.replace(stats, stats + '\n        LegacyDiscoveryObservation.shared.entered("DirectoryBytes", directory: directory, preferred: nil)', 1)
             scanner = declaration(sync, "    nonisolated static func scanManagedDownloadSnapshots(")
             self.assertEqual(builder.count(scanner), 1)
             builder = builder.replace(scanner, read, 1)
             self.assertEqual(builder.count("@MainActor final class SteamWorkshopService {}"), 1)
+            detail = owner.parent / "UI/SteamWorkshopItemDetailSheet+Observation.swift"
+            fields += r"""
+@MainActor struct SizeDetail {
+    let service: SteamWorkshopService
+    let currentItem: SteamWorkshopBrowserItem
+""" + declaration(detail.read_text(), "    var resolvedFileSizeText:") + "\n}\n"
             generated.write_text(builder.replace("@MainActor final class SteamWorkshopService {}", fields, 1))
             rating = owner / "SteamWorkshopAgeRatingSupport.swift"
             generated.write_text(generated.read_text() + "\n" + declaration(rating.read_text(), "nonisolated enum SteamWorkshopContentRatingSupport"))
@@ -130,7 +154,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             browser = declaration(catalog_fixture.read_text(), "    static func browser(")
             harness.write_text(prefix + r"""
 @main struct CatalogReplayChecks {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let base = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let library = try SteamWorkshopLibraryTransaction.configuredRoot(base.appendingPathComponent("library"))
         let id = "99101", date = Date(timeIntervalSince1970: 1_700_000_000)
@@ -173,15 +197,70 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         checks["targeted-metadata-read-and-decode-occur-only-on-first-resolution"] =
             reads.filter { $0["kind"] == "metadata-read" }.count == 1
             && reads.filter { $0["kind"] == "metadata-decode" }.count == 1
+
+        checks["before-full-scan-omits-only-display-size"] = first?.metadata.fileSizeBytes == nil
+            && first?.metadata.resourceRevision == real.publishedRevision && service.downloads[1].sizeText.isEmpty
+            && reads.filter { $0["kind"] == "Statistics" }.count == 1
+            && reads.filter { $0["kind"] == "DirectoryBytes" }.isEmpty
+        let smallOther = service.initialLibraryContentItems(from: [real], jobs: [], account: nil)[0]
+        let relations=UserCollectionsSnapshot(revision:0,resetEpoch:UUID(),playlists:[],members:[],favorites:[],recent:[],aliases:[],locators:[])
+        let smallestFirst = WallpaperLibraryQueryState(sort: .fileSize)
+        let largestFirst = WallpaperLibraryQueryState(sort: .fileSize, ascending: false)
+        let accountA=service.initialLibraryContentItems(from: [service.downloads[1]], jobs: [], account: "a")
+        let accountB=service.initialLibraryContentItems(from: [service.downloads[1]], jobs: [], account: "b")
+        let small = localComparator(smallOther, id: "99001", bytes: 1)
+        let large = localComparator(smallOther, id: "99002", bytes: real.sizeBytes! + 1)
+        let pending = accountA + [small,large]
+        let before = try WallpaperLibraryQuery.project(pages:[.downloads],state:smallestFirst,catalog:.init(downloads:pending),relationships:relations)
+        let descending = try WallpaperLibraryQuery.project(pages: [.downloads], state: largestFirst,
+            catalog: .init(downloads: pending), relationships: relations)
+        checks["size-unknown-rows-remain-playable-last-and-account-independent"] =
+            accountA == accountB && before.map(\.reference.sourceID) == ["99001", "99002", id]
+            && descending.map(\.reference.sourceID) == ["99002", "99001", id]
+            && before.last?.capabilities.contains(.play) == true && accountA.first?.metadata.fileSizeBytes == nil
+        var steamItem = try JSONSerialization.jsonObject(with: JSONEncoder().encode(real.browserItem!)) as! [String: Any]
+        steamItem["fileSizeText"] = "Steam estimate"
+        let advertised = try JSONDecoder().decode(SteamWorkshopBrowserItem.self, from: JSONSerialization.data(withJSONObject: steamItem))
+        let inspector = SizeDetail(service: service, currentItem: advertised)
+        let notDownloaded = SizeDetail(service: .init(root: library), currentItem: advertised)
+        checks["pending-local-size-is-not-a-remote-estimate"] = inspector.resolvedFileSizeText == nil
+            && notDownloaded.resolvedFileSizeText == "Steam estimate"
+        // Failure and a stale successful generation cannot wipe the playable provisional row.
+        service.installedLibraryScanGeneration += 1
+        await service.finishInstalledLibraryScan(generation:0,result:.success([]),libraryRoot:library)
+        await service.finishInstalledLibraryScan(generation:1,result:.failure(CocoaError(.fileReadNoPermission)),libraryRoot:library)
+        checks["failed-and-stale-scan-keep-playable-provisional-record"] = service.downloads[1].sizeBytes == nil
+            && service.libraryContentItemForExplicitPlayback(id:id) == first && !service.hasCompletedInstalledLibraryLoad
+        service.performStartupLibraryReloadIfNeeded()
+        service.performStartupLibraryReloadIfNeeded()
+        let managed = try service.loadManagedDownloadSnapshots(requireComplete:false)
+        let context=service.installedLibraryScanContext()
+        let computed = try await Task.detached { try SteamWorkshopService.scanInstalledLibraryRecords(managed:managed,context:context) }.value
+        service.installedLibraryScanGeneration += 1
+        await service.finishInstalledLibraryScan(generation:2,result:.success(computed),libraryRoot:library)
+        let loaded = service.libraryContentItemForExplicitPlayback(id:id)!
+        let after=try WallpaperLibraryQuery.project(pages:[.downloads],state:smallestFirst,
+            catalog:.init(downloads:[small,large,loaded]),relationships:relations)
+        checks["exact-size-and-real-order-arrive-through-original-background-owner"] = service.hasCompletedInstalledLibraryLoad
+            && service.startupReloads == 1 && loaded.metadata.fileSizeBytes == real.sizeBytes
+            && inspector.resolvedFileSizeText == real.sizeText
+            && service.downloads.first?.sizeText == real.sizeText
+            && after.map{ $0.reference.sourceID } == ["99001",id,"99002"]
+        service.downloads.removeAll()
+        let late = service.libraryContentItemForExplicitPlayback(id:id)
+        checks["loaded-targeted-miss-still-computes-exact-size"] = late == loaded && service.downloads.first?.sizeBytes == real.sizeBytes
+        // Simulate a separate launch for the stale cache decision.
+        let unloaded = SteamWorkshopService(root: library)
+        unloaded.downloads = [try cached("before"), try cached(id), try cached("after")]
         metadata.commit?.removed = true
         try SteamWorkshopLibraryTransaction.publish(metadata: JSONEncoder().encode(metadata), itemID: id, libraryRoot: library)
-        service.downloads[1] = try cached(id)
-        checks["removed-pointer-cannot-borrow-warm-row-or-leftover-file"] = service.libraryContentItemForExplicitPlayback(id: id) == nil
-            && FileManager.default.fileExists(atPath: clip.path) && service.downloads[1].isStartupSnapshot == true
+        unloaded.downloads[1] = try cached(id)
+        checks["removed-pointer-cannot-borrow-warm-row-or-leftover-file"] = unloaded.libraryContentItemForExplicitPlayback(id: id) == nil
+            && FileManager.default.fileExists(atPath: clip.path) && unloaded.downloads[1].isStartupSnapshot == true
         let index = library.appendingPathComponent(SteamWorkshopLibraryTransaction.metadataName).appendingPathComponent(id + ".json")
         try Data("broken metadata".utf8).write(to: index)
-        checks["corrupt-targeted-metadata-cannot-fall-back-to-warm-row"] = service.libraryContentItemForExplicitPlayback(id: id) == nil
-            && !service.hasCompletedInstalledLibraryLoad
+        checks["corrupt-targeted-metadata-cannot-fall-back-to-warm-row"] = unloaded.libraryContentItemForExplicitPlayback(id: id) == nil
+            && !unloaded.hasCompletedInstalledLibraryLoad
         func publish(_ id: String, type: String = "web", dependency: String? = nil,
                      withEntry: Bool = false, removed: Bool = false) throws -> SteamWorkshopDownloadMetadataSnapshot {
             var commit = SteamWorkshopLibraryCommit(version: 3, workshopId: id, jobId: "owned-" + id, attempt: 1,
@@ -257,13 +336,21 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             reads: (99050...99074).reversed().map(String.init) + ["99031"], resolution: "Other/99031/index.html")
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
+    static func localComparator(_ item: WallpaperContentItem,id:String,bytes:Int64) -> WallpaperContentItem {
+        let reference=WallpaperReference(provider:.steamWorkshop,sourceID:id)
+        var metadata=item.metadata;metadata.fileSizeBytes=bytes
+        return .init(reference:reference,providerReference:reference,locator:item.locator,title:item.title,kind:item.kind,
+            publishedAvailability:item.publishedAvailability,capabilities:item.capabilities,metadata:metadata,
+            acquisition:.idle,update:.idle,aliases:[])
+    }
 """ + browser + "\n}\n")
             extra = [ROOT / "MyWallpaperX" / path for path in (
-                "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",
+                "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
+                "Core/LibraryCollections/WallpaperLibraryQuery.swift",
                 "Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift")]
             watched = [owner / name for name in ("SteamWorkshopService.swift", "SteamWorkshopService+DownloadLibrarySync.swift",
                 "SteamWorkshopService+LibraryRecords.swift", "SteamWorkshopService+LibraryContent.swift", "SteamWorkshopService+DownloadAccessors.swift")]
-            watched += [validation, rating, catalog_fixture, Path(__file__), *extra]
+            watched += [validation, rating, detail, catalog_fixture, Path(__file__), *extra]
             inputs = dict(proof["inputs"])
             inputs.update({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in watched})
             binary = work / "replay-checks"
@@ -275,7 +362,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
                 env=dict(os.environ, HOME=str(work / "home"), CFFIXED_USER_HOME=str(work / "home")))
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             checks = json.loads(run.stdout)
-            self.assertEqual(len(checks), 16)
+            self.assertEqual(len(checks), 22)
             for name, passed in checks.items():
                 with self.subTest(name=name): self.assertIs(passed, True)
             self.assertEqual(inputs, {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in inputs})

@@ -512,12 +512,14 @@ extension SteamWorkshopService {
         legacyDirectory: URL?, fallbackProject: SteamWorkshopProject?, fallbackIdentifier: String,
         resolvingIDs: Set<String> = [],
         managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]?,
-        context: SteamWorkshopInstalledLibraryScanContext, knownDirectoryBytes: Int64? = nil
+        context: SteamWorkshopInstalledLibraryScanContext, knownDirectoryBytes: Int64? = nil,
+        includeDirectoryBytes: Bool = true
     ) -> SteamWorkshopDownloadRecord? {
         scanPrepareInstalledRecord(from: metadata, legacyDirectory: legacyDirectory,
             fallbackProject: fallbackProject, fallbackIdentifier: fallbackIdentifier,
             resolvingIDs: resolvingIDs, managedSnapshots: managedSnapshots, context: context)
-            .map { scanProjectInstalledRecord($0, knownDirectoryBytes: knownDirectoryBytes) }
+            .map { scanProjectInstalledRecord($0, knownDirectoryBytes: knownDirectoryBytes,
+                includeDirectoryBytes: includeDirectoryBytes) }
     }
 
     private nonisolated static func scanPrepareInstalledRecord(
@@ -674,7 +676,8 @@ extension SteamWorkshopService {
     }
 
     private nonisolated static func scanProjectInstalledRecord(
-        _ source: SteamWorkshopInstalledRecordPreparation, knownDirectoryBytes: Int64? = nil
+        _ source: SteamWorkshopInstalledRecordPreparation, knownDirectoryBytes: Int64? = nil,
+        includeDirectoryBytes: Bool = true
     ) -> SteamWorkshopDownloadRecord {
         let identifier = source.identifier
         let metadata = source.metadata
@@ -719,7 +722,7 @@ extension SteamWorkshopService {
         let tags = resolvedProject?.tags ?? []
         let statistics = Self.localDownloadStatistics(metadata: metadata,
             sampleDirectory: resolvedLegacyDirectory, standaloneFile: effectiveVideoURL ?? source.entryHTMLURL,
-            knownDirectoryBytes: knownDirectoryBytes)
+            knownDirectoryBytes: knownDirectoryBytes, includeDirectoryBytes: includeDirectoryBytes)
 
         let browserTitle = browserItem?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return SteamWorkshopDownloadRecord(
@@ -829,11 +832,11 @@ extension SteamWorkshopService {
     /// consume this same local sample total and first-download date.
     nonisolated static func localDownloadStatistics(
         metadata: SteamWorkshopDownloadMetadataSnapshot?, sampleDirectory: URL?, standaloneFile: URL?,
-        knownDirectoryBytes: Int64? = nil
+        knownDirectoryBytes: Int64? = nil, includeDirectoryBytes: Bool = true
     ) -> (createdAt: Date?, bytes: Int64?, sizeText: String) {
         let bytes: Int64?
         if let sampleDirectory {
-            bytes = knownDirectoryBytes ?? Self.directoryTotalBytes(at: sampleDirectory)
+            bytes = knownDirectoryBytes ?? (includeDirectoryBytes ? Self.directoryTotalBytes(at: sampleDirectory) : nil)
         } else {
             bytes = standaloneFile.flatMap(Self.localFileSizeBytes(at:))
         }

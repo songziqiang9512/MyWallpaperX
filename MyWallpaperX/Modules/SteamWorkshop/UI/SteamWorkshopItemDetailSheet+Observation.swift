@@ -9,11 +9,11 @@ import Combine
 extension AppKitSteamWorkshopItemDetailView {
     /// 已下载条目的「文件大小」优先取本地样本目录合计（record.sizeText，
     /// 入库扫描时递归统计整个样本目录）；抓取的页面标称值仅作未下载时
-    /// 的展示。
+    /// 或整库扫描后仍无本地值时展示；首次扫描期间不把标称值代作本地测量。
     var resolvedFileSizeText: String? {
-        if let record = service.downloadRecord(for: currentItem.id),
-           !record.sizeText.isEmpty {
-            return record.sizeText
+        if let record = service.downloadRecord(for: currentItem.id) {
+            if !record.sizeText.isEmpty { return record.sizeText }
+            if !service.hasCompletedInstalledLibraryLoad { return nil }
         }
         return currentItem.fileSizeText
     }
