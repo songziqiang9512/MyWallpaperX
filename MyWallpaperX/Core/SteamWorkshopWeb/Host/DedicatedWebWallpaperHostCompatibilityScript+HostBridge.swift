@@ -657,12 +657,8 @@ let webCompatibilityScriptHostBridge = #"""
       window.dispatchEvent(new CustomEvent('wallpaper-playback-rate-changed', { detail: playbackRate }));
     } catch (_) {}
   };
-  // 恢复候选：优先用宿主暂停前写下的快照；暂停窗口内新建、无快照的媒体按
-  // 显式默认处理——未被作者暂停过就恢复播放（与既有恢复行为一致），该默认
-  // 值与作者暂停记录互斥。
+  // 读取最近一次作者调用，包括本轮恢复通知里的 pause()，而非旧快照。
   const wallpaperShouldResumeMediaAfterHostPause = (node) => {
-    if (node.__myWallpaperResumeAfterHostPause === true) return true;
-    if (node.__myWallpaperResumeAfterHostPause === false) return false;
     return node.__myWallpaperAuthorPaused !== true;
   };
   window.__myWallpaperSetPaused = function(isPaused, options) {
@@ -730,13 +726,11 @@ let webCompatibilityScriptHostBridge = #"""
       }
     }
     const mediaNodes = Array.from(document.querySelectorAll('audio,video'));
-    for (const node of mediaNodes.concat(audioStreams)) {
+    for (const node of new Set(mediaNodes.concat(audioStreams))) {
       if (!node) continue;
       try {
         if (paused) {
-          // 暂停前快照：只有未记录作者暂停的媒体，恢复时才由兼容层重新 play()。
           // 兼容层自己的 pause() 走原始方法，避免把宿主暂停记成作者暂停。
-          try { node.__myWallpaperResumeAfterHostPause = node.__myWallpaperAuthorPaused !== true; } catch (_) {}
           const originalPause = window.__mwxOriginalMediaPause;
           if (typeof originalPause === 'function') {
             originalPause.call(node);

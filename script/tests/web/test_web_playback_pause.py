@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from script.tests.steam.test_steam_library_interactions import method
 
+from script.tests.web.test_web_compat_parity import source_block
+
 ROOT = Path(__file__).resolve().parents[3]
 HARNESS = r'''
 import AppKit
@@ -302,6 +304,14 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 let resumeCallsBeforeRepeat = try await js("__mwxAudio.resumeCalls") as? Int ?? -1
                 adapter.updatePaused(true, to: view) // 同一暂停回合的重复应用
                 try await wait(0.2)
+                // No second pause event is required: the explicit call itself is the author's choice.
+                _ = try await js("""
+                window.heldMedia = document.getElementById('media');
+                window.resumeAttempts = 0;
+                const playHeld = heldMedia.play.bind(heldMedia);
+                heldMedia.play = () => { resumeAttempts++; return playHeld(); };
+                heldMedia.pause();
+                """)
                 adapter.updatePaused(false, to: view)
                 var resumedAudioState = try await js("__mwxAudio.state") as? String
                 for _ in 0..<20 where resumedAudioState != "running" {
@@ -312,6 +322,9 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     resumedAudioState == "running",
                     "重复应用暂停后 AudioContext 未恢复：\(resumedAudioState ?? "nil")"
                 )
+                let keptPaused = try await js("heldMedia.paused && resumeAttempts === 0") as? Bool
+                precondition(keptPaused == true, "Host resumed explicitly paused media")
+                _ = try await js("delete heldMedia.play; true")
                 let resumeCallsAfterRepeat = try await js("__mwxAudio.resumeCalls") as? Int ?? -1
                 precondition(
                     resumeCallsAfterRepeat > resumeCallsBeforeRepeat,
@@ -367,6 +380,93 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
 
 
 class WebPlaybackPauseTests(unittest.TestCase):
+    def test_host_resume_respects_latest_explicit_media_intent(self):
+        host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
+
+        def blocks(name, *markers):
+            source = (host / f"DedicatedWebWallpaperHostCompatibilityScript+{name}.swift").read_text()
+            return "\n".join(source_block(source, marker) + ";" for marker in markers)
+
+        production = "\n".join([
+            blocks("BootstrapFoundation", "window.__myWallpaperIsMediaPlayAbortError =",
+                   "window.__myWallpaperIsOptionalAudioPlayError =", "window.__myWallpaperWrapMediaPlayPromise =",
+                   "window.wallpaperRegisterAudioStream ="),
+            blocks("InteractionAndRuntimeMedia", "if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)"),
+            blocks("MediaObservers", "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play",
+                   "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause"),
+            blocks("HostBridge", "const wallpaperShouldResumeMediaAfterHostPause =", "window.__myWallpaperSetPaused =",
+                   "window.__myWallpaperApplyInitialPausedState ="),
+        ])
+        script = r'''
+const vm = require('node:vm'), assert = require('node:assert/strict');
+class Media {
+  src = 'music.mp3'; paused = false; plays = 0; pauses = 0; pauseEvents = 0;
+  play() {
+    this.plays++;
+    if (this.reject) return Promise.reject(this.reject);
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() { this.pauses++; if (!this.paused) this.pauseEvents++; this.paused = true; }
+}
+const nodes = [], errors = [];
+const page = { HTMLMediaElement: Media, playbackStateListeners: [], audioContextInstances: [], audioStreams: [],
+  wallpaperMediaVolumeRecord: () => null, prepareWallpaperMediaPlayback() {},
+  hostLogger: {post(type) { if (type.endsWith('.error')) errors.push(type); }},
+  document: {querySelectorAll: () => nodes} };
+page.window = page;
+vm.runInNewContext(PRODUCTION, page);
+const set = page.__myWallpaperSetPaused;
+const keep = new Media(), byHook = new Media(), later = new Media(), again = new Media();
+nodes.push(keep, byHook, again);
+page.wallpaperRegisterAudioStream(again); page.wallpaperRegisterAudioStream(again);
+page.__myWallpaperApplyInitialPausedState(false);
+assert.equal(again.plays, 0);
+later.pause();
+page.wallpaperRegisterAudioStream(later);
+set(true);
+assert.equal(keep.paused, true);
+keep.pause();
+assert.equal(keep.pauseEvents, 1, 'an explicit pause on an already paused node has no new DOM event');
+page.wallpaperPropertyListener = {setPaused(value) { if (!value) byHook.pause(); }};
+later.play(); // Native output is separately gated until the host grants it.
+nodes.splice(0, 1); nodes.push(keep);
+set(false);
+assert.equal(keep.plays, 0, 'author pause while held must survive removal and reinsertion');
+assert.equal(byHook.plays, 0, 'author pause in the resume callback takes priority');
+assert.equal(later.plays, 2, 'updated play intent still gets a host resume on a detached registered node');
+assert.deepEqual([again.pauses, again.plays], [1, 1], 'one host operation per node, not per registration');
+page.wallpaperPropertyListener = null;
+const peer = new Media(), replacement = new Media(), absent = new Media();
+nodes.push(absent, peer);
+set(true); set(true);
+nodes.splice(nodes.indexOf(absent), 1, replacement);
+const wrapped = peer.pause;
+peer.pause = function() { return wrapped.call(this); };
+peer.pause();
+set(false);
+assert.deepEqual([keep.plays, byHook.plays, peer.plays, again.plays, absent.plays, replacement.plays], [0, 0, 0, 2, 0, 1]);
+const denied = new Media(), aborted = new Media(), next = new Media();
+denied.reject = new Error('denied');
+aborted.reject = {name: 'AbortError'};
+nodes.push(denied, aborted, next);
+set(true); set(false);
+denied.pause();
+setImmediate(() => {
+  assert.deepEqual(errors, ['media.play.error']);
+  assert.equal(next.plays, 1, 'a rejected play must not block another node');
+  denied.reject = null;
+  set(true); set(false);
+  assert.equal(denied.plays, 1, 'rejection must not clear a later explicit pause');
+  assert.equal(next.plays, 2);
+  console.log('media-intent-pass');
+});
+'''.replace('PRODUCTION', json.dumps(production))
+        result = subprocess.run(["node", "--unhandled-rejections=strict", "-e", script],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "media-intent-pass")
+
     def test_real_scheduler_clock_remaining_time_and_cancellation(self):
         source = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperPlaybackScript.swift").read_text()
         production = source.split('let webWallpaperPlaybackScript = #"""', 1)[1].rsplit('"""#', 1)[0]

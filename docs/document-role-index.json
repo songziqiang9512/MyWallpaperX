@@ -1166,12 +1166,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b863ab97014b3133108b33ba59c09d4a49dfc4bd6d91e9e86f47e051c8dc6259",
+        "sourceSHA256": "36c578ca5d41d99eb8448c1a01986374ce72faa61c8db2482f8f3f65514e024e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。",
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。",
         "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
       }
     },

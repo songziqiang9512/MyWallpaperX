@@ -460,6 +460,18 @@ for (const childOnly of [false, true]) {
   assert.equal(late.__mwxMissingSource, undefined); assert.equal(late.pauseCalls, 0, 'late A failure cannot pause B');
   late.play(); assert.equal(late.playCalls, 1);
 }
+for (const authorPaused of [false, true]) {
+  const replacing = new Media(); replacing.src = 'failed.mp4'; replacing.selectedSource = replacing.src;
+  nodes.length = 0; nodes.push(replacing);
+  context.__myWallpaperSetPaused(true);
+  if (authorPaused) replacing.pause();
+  vm.runInContext(FAILURE, context);
+  assert.equal(replacing.__mwxMissingSource, 'mwx-local://wallpaper/failed.mp4');
+  assert.equal(replacing.loads, 1);
+  replacing.src = 'recovered.mp4'; replacing.selectedSource = replacing.src;
+  context.__myWallpaperSetPaused(false);
+  assert.equal(replacing.playCalls, authorPaused ? 0 : 1, 'failure cleanup must not masquerade as authored pause');
+}
 const stillFailed = new Media(); stillFailed.src = 'failed.mp4'; stillFailed.selectedSource = stillFailed.src;
 nodes.length = 0; nodes.push(stillFailed); vm.runInContext(FAILURE, context);
 stillFailed.play(); assert.equal(stillFailed.playCalls, 0, 'actual current failure without a new declaration stays suppressed');

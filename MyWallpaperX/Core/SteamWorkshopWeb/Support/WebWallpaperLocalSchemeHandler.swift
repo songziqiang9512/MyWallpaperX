@@ -220,7 +220,12 @@ recordDeny(error)
               : sourceNodes.some((source) => String(source.src || source.getAttribute('src') || '').trim() === failedURL);
             if (!matchesFailure) return;
             try { node.__mwxMissingSource = failedURL; } catch (_) {}
-            try { node.pause(); } catch (_) {}
+            // Host cleanup is not an authored pause of the next valid source.
+            try {
+              const pause = window.__mwxOriginalMediaPause;
+              if (typeof pause === 'function') pause.call(node);
+              else node.pause();
+            } catch (_) {}
             try { node.removeAttribute('src'); } catch (_) {}
             try {
               sourceNodes.forEach((sourceNode) => {
