@@ -5,33 +5,34 @@ import CoreGraphics
 import QuartzCore
 
 extension WallpaperDaemon {
-    func updateLayerFrames() {
+    func updateLayerFrames(on screen: NSScreen) {
         guard let contentBounds = window.contentView?.bounds else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layoutFallbackLayer(fillMode: currentFillMode, in: contentBounds)
+        layoutFallbackLayer(fillMode: currentFillMode, in: contentBounds, visibleFrame: screen.visibleFrame)
         inactiveLayer.frame = contentBounds
         inactiveLayer.opacity = 0
         CATransaction.commit()
-        updateSpectrumLayout()
+        updateSpectrumLayout(on: screen)
     }
 
-    func layerFrameForFillMode(_ fillMode: String, in bounds: CGRect, sourceLayer: AVPlayerLayer? = nil) -> CGRect {
+    func layerFrameForFillMode(_ fillMode: String, in bounds: CGRect, sourceLayer: AVPlayerLayer? = nil,
+                               visibleFrame: () -> CGRect?) -> CGRect {
         guard fillMode == "aspectFit",
               let size = naturalVideoSize(from: sourceLayer ?? activeLayer) else { return bounds }
-        return aspectFitFrame(for: size, in: bounds)
+        return aspectFitFrame(for: size, in: bounds, visibleFrame: visibleFrame)
     }
 
-    private func aspectFitFrame(for size: CGSize, in bounds: CGRect) -> CGRect {
+    private func aspectFitFrame(for size: CGSize, in bounds: CGRect, visibleFrame: () -> CGRect?) -> CGRect {
         let fit = AVMakeRect(aspectRatio: size, insideRect: bounds)
         let windowFrame = window.frame
-        guard let visible = Self.screen(for: displayID)?.visibleFrame.intersection(windowFrame),
+        guard let visible = visibleFrame()?.intersection(windowFrame),
               fit.height <= visible.height else { return fit }
         let centerY = bounds.minY + visible.midY - windowFrame.minY
         return fit.offsetBy(dx: 0, dy: centerY - fit.midY)
     }
 
-    func showFallback(framePath: String?, fillMode: String) {
+    func showFallback(framePath: String?, fillMode: String, screen: NSScreen) {
         let image = framePath.flatMap {
             NSImage(contentsOfFile: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
         }
@@ -40,70 +41,22 @@ extension WallpaperDaemon {
         fallbackLayer.contents = image
         fallbackLayer.opacity = image == nil ? 0 : 1
         if let bounds = window.contentView?.bounds {
-            layoutFallbackLayer(fillMode: fillMode, in: bounds)
+            layoutFallbackLayer(fillMode: fillMode, in: bounds, visibleFrame: screen.visibleFrame)
         }
         CATransaction.commit()
     }
 
-    func layoutFallbackLayer(fillMode: String, in bounds: CGRect) {
+    func layoutFallbackLayer(fillMode: String, in bounds: CGRect, visibleFrame: @autoclosure () -> CGRect?) {
         guard let contents = fallbackLayer.contents else { return }
         if fillMode == "aspectFit" {
             // showFallback stores a decoded CGImage, which survives fill changes.
             let image = contents as! CGImage
             fallbackLayer.contentsGravity = .resizeAspect
-            fallbackLayer.frame = aspectFitFrame(for: CGSize(width: image.width, height: image.height), in: bounds)
+            fallbackLayer.frame = aspectFitFrame(for: CGSize(width: image.width, height: image.height),
+                                                 in: bounds, visibleFrame: visibleFrame)
         } else {
             fallbackLayer.contentsGravity = .resizeAspectFill
             fallbackLayer.frame = bounds
-        }
-    }
-
-    func waitUntilPlayerReady(_ player: AVQueuePlayer, token: Int, requestID: Int?, attempt: Int = 0) {
-        guard switchToken == token else { return }
-
-        if attempt == 0 {
-            pendingDisplayFallbackWorkItem?.cancel()
-            let timeout = DispatchWorkItem { [weak self] in
-                self?.failVideoPreparation(token: token, requestID: requestID, message: "video_item_timeout")
-            }
-            pendingDisplayFallbackWorkItem = timeout
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: timeout)
-        }
-
-        guard let currentItem = player.currentItem else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-                self?.waitUntilPlayerReady(player, token: token, requestID: requestID, attempt: attempt + 1)
-            }
-            return
-        }
-
-        switch currentItem.status {
-        case .readyToPlay:
-            prepareIncomingVideoDisplay(requestID: requestID)
-        case .failed:
-            daemonLog("current item failed token=\(token) error=\(currentItem.error?.localizedDescription ?? "unknown")")
-            failVideoPreparation(token: token, requestID: requestID, message: "item_failed")
-        case .unknown:
-            pendingStatusObservation = currentItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
-                DispatchQueue.main.async {
-                    guard let self, self.switchToken == token,
-                          self.pendingStatusObservation != nil else { return }
-                    switch item.status {
-                    case .readyToPlay:
-                        self.pendingStatusObservation = nil
-                        self.prepareIncomingVideoDisplay(requestID: requestID)
-                    case .failed:
-                        self.pendingStatusObservation = nil
-                        daemonLog("observed item failed token=\(token) error=\(item.error?.localizedDescription ?? "unknown")")
-                        self.failVideoPreparation(token: token, requestID: requestID, message: "item_failed")
-                    default:
-                        break
-                    }
-                }
-            }
-        @unknown default:
-            daemonLog("unknown player item status token=\(token)")
-            failVideoPreparation(token: token, requestID: requestID, message: "video_item_status_unsupported")
         }
     }
 
@@ -126,7 +79,8 @@ extension WallpaperDaemon {
 
         let preparation = videoPreparation
         let activeFillMode = preparation.flatMap { $0.isCommitted ? nil : $0.previousFillMode } ?? currentFillMode
-        let frame = layerFrameForFillMode(activeFillMode, in: bounds)
+        let visibleFrame = screen.visibleFrame
+        let frame = layerFrameForFillMode(activeFillMode, in: bounds) { visibleFrame }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -135,15 +89,15 @@ extension WallpaperDaemon {
         activeLayer.frame = frame
         if let preparation, preparation.isCommitted, !preparation.transitionComplete {
             let retained = inactiveLayer
-            let retainedFrame = layerFrameForFillMode(preparation.previousFillMode, in: bounds, sourceLayer: retained)
+            let retainedFrame = layerFrameForFillMode(preparation.previousFillMode, in: bounds, sourceLayer: retained) { visibleFrame }
             retained.removeAnimation(forKey: "position")
             retained.removeAnimation(forKey: "bounds")
             retained.frame = frame.isEmpty || retainedFrame.isEmpty
                 ? retainedFrame : AVMakeRect(aspectRatio: retainedFrame.size, insideRect: frame)
         }
-        layoutFallbackLayer(fillMode: currentFillMode, in: bounds)
+        layoutFallbackLayer(fillMode: currentFillMode, in: bounds, visibleFrame: visibleFrame)
         CATransaction.commit()
-        updateSpectrumLayout()
+        updateSpectrumLayout(on: screen)
     }
 
     static func makeQueuePlayer() -> AVQueuePlayer {
@@ -168,9 +122,10 @@ extension WallpaperDaemon {
         NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
     }
     func applyVideoOutputVolume(to slot: Slot) {
-        let player = slot == .primary ? primaryPlayer : secondaryPlayer
+        let video = videoSlot(slot)
+        let player = video.player
         let item = player.currentItem
-        let suppressesAudio = outputActivityAllowed && currentVolume == 0 && itemEndObservations[slot]?.reportsEnd == true
+        let suppressesAudio = outputActivityAllowed && currentVolume == 0 && video.endObservation?.reportsEnd == true
         if let muted = audioTrackMutedByVolume, !suppressesAudio || muted.item !== item {
             muted.track.isEnabled = true
             audioTrackMutedByVolume = nil
@@ -187,8 +142,9 @@ extension WallpaperDaemon {
     /// Policy changes apply to both the candidate and the retained slot. A
     /// rollback must keep the latest user policy, rather than its load snapshot.
     func updateVideoLoopPolicy(_ shouldLoop: Bool) {
-        for slot in [Slot.primary, .secondary] {
-            let player = slot == .primary ? primaryPlayer : secondaryPlayer
+        for slot in Slot.allCases {
+            let video = videoSlot(slot)
+            let player = video.player
             guard let item = player.currentItem else { continue }
             let media = if let preparation = videoPreparation {
                 slot == preparation.incomingSlot ? preparation.media : retainedVideo
@@ -196,11 +152,10 @@ extension WallpaperDaemon {
                 slot == activeSlot ? retainedVideo : nil
             }
             guard let media else { continue }
-            let looper = slot == .primary ? primaryLooper : secondaryLooper
-            if shouldLoop, looper != nil { continue }
-            clearPlaybackObservers(for: slot)
+            if shouldLoop, video.looper != nil { continue }
+            video.clearEndObservation()
             if !shouldLoop {
-                clearLooper(for: slot)
+                video.clearLooper()
                 // disableLooping stops replenishment; queued replicas must also
                 // leave so a newly disabled loop ends at the current item.
                 for queued in player.items() where queued !== item { player.remove(queued) }
@@ -216,7 +171,7 @@ extension WallpaperDaemon {
                         player.rate = self.playbackRate
                     }
                 }
-                itemEndObservations[slot] = .init(token: observation, reportsEnd: false)
+                video.endObservation = .init(token: observation, reportsEnd: false)
             }
         }
         applyVideoOutputVolume(to: activeSlot)

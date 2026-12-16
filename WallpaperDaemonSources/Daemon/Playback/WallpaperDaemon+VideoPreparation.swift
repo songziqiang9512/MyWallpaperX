@@ -24,7 +24,9 @@ extension WallpaperDaemon {
         if paused { inactivePlayer.pause() }
         else { inactivePlayer.rate = playbackRate }
         let targetFrame = window.contentView.map {
-            layerFrameForFillMode(currentFillMode, in: $0.bounds, sourceLayer: inactiveLayer)
+            layerFrameForFillMode(currentFillMode, in: $0.bounds, sourceLayer: inactiveLayer) {
+                Self.screen(for: displayID)?.visibleFrame
+            }
         } ?? preparation.targetFrame
         finishVisualSwitch(targetFrame: targetFrame, requestID: requestID)
     }
@@ -54,25 +56,24 @@ extension WallpaperDaemon {
               requestID == nil || preparation.media.requestID == requestID else { return }
         stopActivationVisibilityCheck()
         switchToken += 1
-        pendingStatusObservation = nil
-        pendingDisplayObservation = nil
-        pendingDisplayFallbackWorkItem?.cancel()
-        pendingDisplayFallbackWorkItem = nil
+        videoReadiness = nil
         lastVideoCancellation = .init(requestID: preparation.media.requestID, cohortID: preparation.media.cohortID,
             preparationGeneration: UInt64(preparation.token), activationID: preparation.activationID)
         videoPreparation = nil
         if preparation.isCommitted { activeSlot = preparation.incomingSlot.other }
         currentFillMode = preparation.previousFillMode
         window.alphaValue = 1
-        if let screen = Self.screen(for: displayID) { window.setFrame(screen.frame, display: true) }
+        let screen = Self.screen(for: displayID)
+        if let screen { window.setFrame(screen.frame, display: true) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for layer in [primaryLayer, secondaryLayer] {
+        for slot in Slot.allCases {
+            let layer = videoSlot(slot).layer
             layer.removeAllAnimations()
             layer.opacity = layer === activeLayer && currentVideo != nil ? 1 : 0
         }
         if let bounds = window.contentView?.bounds {
-            activeLayer.frame = layerFrameForFillMode(currentFillMode, in: bounds)
+            activeLayer.frame = layerFrameForFillMode(currentFillMode, in: bounds) { screen?.visibleFrame }
         }
         fallbackLayer.contents = nil
         fallbackLayer.opacity = 0
@@ -87,23 +88,17 @@ extension WallpaperDaemon {
     }
 
     func clearVideoSlot(_ slot: Slot) {
-        let player = slot == .primary ? primaryPlayer : secondaryPlayer
-        let layer = slot == .primary ? primaryLayer : secondaryLayer
-        clearLooper(for: slot)
+        let video = videoSlot(slot)
+        let player = video.player
+        video.clearLooper()
         player.pause()
         if let muted = audioTrackMutedByVolume, muted.item === player.currentItem {
             audioTrackMutedByVolume = nil
         }
         player.removeAllItems()
         player.volume = 0
-        layer.removeAllAnimations()
-        layer.opacity = 0
-        clearPlaybackObservers(for: slot)
-    }
-
-    func clearPlaybackObservers(for slot: Slot) {
-        if let observation = itemEndObservations.removeValue(forKey: slot) {
-            NotificationCenter.default.removeObserver(observation.token)
-        }
+        video.layer.removeAllAnimations()
+        video.layer.opacity = 0
+        video.clearEndObservation()
     }
 }

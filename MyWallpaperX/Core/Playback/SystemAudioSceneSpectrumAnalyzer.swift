@@ -43,27 +43,6 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
         }
     }
 
-    /// Fractional area mean for projecting finished display heights to Video bars.
-    static func resample(_ levels: [Float], count: Int) -> [Float] {
-        guard count > 0 else { return [] }
-        guard !levels.isEmpty else { return Array(repeating: 0, count: count) }
-        if count == levels.count { return levels }
-        if count > levels.count {
-            return (0..<count).map { levels[min(levels.count - 1, $0 * levels.count / count)] }
-        }
-        let width = Double(levels.count) / Double(count)
-        return (0..<count).map { index in
-            let lower = Double(index) * width
-            let upper = Double(index + 1) * width
-            var total: Double = 0
-            for source in Int(lower)..<min(levels.count, Int(upper.rounded(.up))) {
-                let overlap = max(0, min(upper, Double(source + 1)) - max(lower, Double(source)))
-                total += Double(levels[source]) * overlap
-            }
-            return Float(total / width)
-        }
-    }
-
     /// Fixed acoustic dynamic range. Standard dB compression gives weak musical
     /// detail visible travel without a moving strongest-band denominator.
     static func displayLevels(_ amplitudes: [Float]) -> [Float] {

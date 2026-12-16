@@ -580,13 +580,14 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             // Project final heights with fractional area means, preserving
             // the scale even at non-divisor Video bar counts.
             let ramp = (0..<64).map { Float($0) / 63 }
+            let stereoRamp = SystemAudioSceneSpectrumAnalyzer.Levels(left64: ramp, right64: ramp)
             for count in [16, 28, 32, 48] {
-                let projected = SystemAudioSceneSpectrumAnalyzer.resample(ramp, count: count)
+                let projected = SystemAudioOverlaySpectrumAnalyzer(barCount: count).analyze(stereoRamp)
                 expect(projected.count == count, "projection count")
                 expectNear(projected.reduce(0,+) / Float(count), ramp.reduce(0,+) / 64, tolerance: 0.0001,
                            "projection preserves mean height at \(count) bars")
             }
-            let ramp96 = SystemAudioSceneSpectrumAnalyzer.resample(ramp, count: 96)
+            let ramp96 = SystemAudioOverlaySpectrumAnalyzer(barCount: 96).analyze(stereoRamp)
             expectNear(ramp96[0], 0, tolerance: 0.000001, "upsampling retains source identity")
             expectNear(ramp96[95], 1, tolerance: 0.000001, "upsampling retains last source identity")
             let canonicalRelease = canonicalAnalyzer.analyze(SystemAudioSpectrumTestCapture.frame([[Float](repeating: 0, count: sampleCount)], sampleRate: sampleRate),
@@ -627,8 +628,9 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             )
 
             func completedLevels(left: [Float], right: [Float]) -> SystemAudioSceneSpectrumAnalyzer.Levels {
-                .init(left64: SystemAudioSceneSpectrumAnalyzer.resample(left, count: 64),
-                      right64: SystemAudioSceneSpectrumAnalyzer.resample(right, count: 64))
+                precondition(left.count == right.count && 64.isMultiple(of: left.count))
+                return .init(left64: left.flatMap { Array(repeating: $0, count: 64 / left.count) },
+                             right64: right.flatMap { Array(repeating: $0, count: 64 / right.count) })
             }
             let overlay = SystemAudioOverlaySpectrumAnalyzer(barCount: 16)
             canonicalAnalyzer.reset()
@@ -637,8 +639,12 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             )
             let balanced = overlay.analyze(overlayLevels)
             expect(balanced.count == 16, "Overlay must preserve configured bar count")
-            expectArrayNear(balanced, SystemAudioSceneSpectrumAnalyzer.resample(overlayLevels.left64, count: 16),
-                tolerance: 0.000001, "Default mono Video retains the area-mean display projection")
+            let sourceBars = overlayLevels.left64
+            for bar in balanced.indices {
+                let source = sourceBars[(bar * 4)..<((bar + 1) * 4)]
+                expectNear(balanced[bar], source.reduce(0, +) / 4, tolerance: 0.000001,
+                           "Default mono Video retains the mean of four exactly covered bands")
+            }
             expect(balanced.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 }, "balanced overlay range")
             let shapedInput = [Float](repeating: 0.1, count: 16)
                 + [Float](repeating: 0.3, count: 16)
@@ -699,6 +705,20 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             let silentOverlay = overlay.analyze(completedLevels(left: [Float](repeating: 0, count: 64), right: [Float](repeating: 0, count: 64)))
             expect(silentOverlay.allSatisfy { $0 == 0 }, "Overlay silence must clear immediately")
             expect(overlay.reset().allSatisfy { $0 == 0 }, "Overlay reset must return silence")
+
+            // Frozen oracle from the old stereo mean + area projection + gain path.
+            let asymmetric28 = SystemAudioSceneSpectrumAnalyzer.Levels(
+                left64: (0..<64).map { Float(($0 * 17 + 11) % 61) / 67 },
+                right64: (0..<64).map { Float(($0 * 23 + 7) % 59) / 63 })
+            let prepared28 = SystemAudioOverlaySpectrumAnalyzer(barCount: 28)
+            prepared28.updateConfiguration(style: .banded, sensitivity: .lively)
+            let expected28: [UInt32] = [1053627837, 1055558035, 1057153378, 1057845058]
+            for input in [asymmetric28, .init(left64: [], right64: []), asymmetric28] {
+                let output = prepared28.analyze(input)
+                let bits = [0, 3, 12, 27].map { output[$0].bitPattern }
+                expect(bits == (input.left64.isEmpty ? [0, 0, 0, 0] : expected28),
+                       "nondivisor stereo, post-shape rounding, and missing-input silence")
+            }
 
             let matrixOverlay = SystemAudioOverlaySpectrumAnalyzer(barCount: 16)
             let asymmetricLevels = completedLevels(left: [0, 0.2, 0.6, 1], right: [0, 0.8, 0.1, 1])

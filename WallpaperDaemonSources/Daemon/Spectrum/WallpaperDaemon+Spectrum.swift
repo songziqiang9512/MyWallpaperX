@@ -192,11 +192,9 @@ extension WallpaperDaemon {
         applySpectrumLevels()
     }
 
-    func updateSpectrumLayout() {
-        guard !spectrumColumns.isEmpty else { return }
-        guard let contentBounds = window.contentView?.bounds else { return }
-        guard let screen = WallpaperDaemon.screen(for: displayID) else { return }
-
+    func updateSpectrumLayout(on knownScreen: NSScreen? = nil) {
+        guard !spectrumColumns.isEmpty, let contentBounds = window.contentView?.bounds,
+              let screen = knownScreen ?? Self.screen(for: displayID) else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }

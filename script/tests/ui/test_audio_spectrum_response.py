@@ -21,6 +21,7 @@ class AudioSpectrumResponseTests(unittest.TestCase):
             subprocess.run([
                 compiler, "-O", "-module-cache-path", str(Path(directory) / "modules"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioSceneSpectrumAnalyzer.swift"),
+                str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioOverlaySpectrumAnalyzer.swift"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureBuffer.swift"),
                 str(ROOT / "script/tests/fixtures/SystemAudioSpectrumTestCapture.swift"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureDeviceFactory.swift"),

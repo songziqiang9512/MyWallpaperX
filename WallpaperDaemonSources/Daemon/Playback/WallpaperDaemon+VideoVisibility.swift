@@ -123,7 +123,11 @@ extension WallpaperDaemon {
         guard ownsActive || ownsRetained else { return }
         if ownsActive {
             outputActivityAllowed = active
-            for player in players { player.volume = 0; player.pause() }
+            for slot in Slot.allCases {
+                let player = videoSlot(slot).player
+                player.volume = 0
+                player.pause()
+            }
             if active {
                 applyVideoOutputVolume(to: activeSlot)
                 if !paused { activePlayer.rate = playbackRate }

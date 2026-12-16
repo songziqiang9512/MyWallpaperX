@@ -31,7 +31,7 @@ import Foundation
         guard let screen = NSScreen.screens.first,
               let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let daemon = WallpaperDaemon(displayID: display.uint32Value) else { fatalError("display unavailable") }
-        defer { daemon.window.orderOut(nil); daemon.players.forEach { $0.pause(); $0.removeAllItems() } }
+        defer { daemon.window.orderOut(nil); [daemon.activePlayer, daemon.inactivePlayer].forEach { $0.pause(); $0.removeAllItems() } }
         let checksAudio = CommandLine.arguments.dropFirst(2).first == "--audio"
         let selectedDownload = checksAudio ? nil : CommandLine.arguments.dropFirst(2).first
         let fixture = URL(fileURLWithPath: selectedDownload ?? CommandLine.arguments[1])
@@ -62,7 +62,7 @@ import Foundation
             until { daemon.videoPreparation?.isPrepared == true }
             daemon.handle(command("cancelVideoPreparation", request: 100, cohort: empty, generation: UInt64(daemon.switchToken)))
             precondition(daemon.currentVideo?.path == nil && daemon.videoPreparation == nil
-                && daemon.players.allSatisfy { $0.currentItem == nil && $0.rate == 0 }
+                && [daemon.activePlayer, daemon.inactivePlayer].allSatisfy { $0.currentItem == nil && $0.rate == 0 }
                 && daemon.activeLayer.opacity == 0 && daemon.inactiveLayer.opacity == 0)
         }
         let cohortA = UUID(), activationA = UUID()
@@ -141,7 +141,7 @@ import Foundation
             let ending = daemon.activePlayer.currentItem!
             precondition(audioTracks(daemon.activePlayer).first?.isEnabled == false)
             daemon.handle(command("resume", request: 5, cohort: nil))
-            until { daemon.itemEndObservations.isEmpty }
+            until { WallpaperDaemon.Slot.allCases.allSatisfy { daemon.videoSlot($0).endObservation == nil } }
             precondition(daemon.activePlayer.currentItem === ending
                 && abs(daemon.activePlayer.currentTime().seconds - authoredDuration) < 0.05)
             print("video-selected-audio-pass")
@@ -221,13 +221,17 @@ import Foundation
         until { daemon.videoPreparation?.isPrepared == true }
         let generationB = UInt64(daemon.switchToken)
         precondition(daemon.currentVideo?.cohortID == cohortA && daemon.activePlayer.currentItem === original)
+        let retained = daemon.videoSlot(daemon.activeSlot)
+        let candidate = daemon.videoSlot(daemon.inactiveSlot)
+        precondition(retained.player === daemon.activePlayer && retained.layer === originalLayer
+            && candidate.player === daemon.inactivePlayer && candidate.layer === daemon.inactiveLayer)
         daemon.updateVideoLoopPolicy(false)
-        precondition(daemon.primaryLooper == nil && daemon.secondaryLooper == nil)
-        precondition(daemon.primaryPlayer.items().count == 1 && daemon.secondaryPlayer.items().count == 1)
-        precondition(daemon.itemEndObservations[.primary]?.reportsEnd == true && daemon.itemEndObservations[.secondary]?.reportsEnd == true,
+        precondition(retained.looper == nil && candidate.looper == nil
+            && retained.player.items().count == 1 && candidate.player.items().count == 1)
+        precondition(retained.endObservation?.reportsEnd == true && candidate.endObservation?.reportsEnd == true,
             "loop policy did not reach candidate and rollback slot")
         daemon.updateVideoLoopPolicy(true)
-        precondition(daemon.itemEndObservations[.primary]?.reportsEnd == false && daemon.itemEndObservations[.secondary]?.reportsEnd == false)
+        precondition(retained.endObservation?.reportsEnd == false && candidate.endObservation?.reportsEnd == false)
         let activity = UUID()
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: false, activity: activity))
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
@@ -254,6 +258,9 @@ import Foundation
         precondition(daemon.currentVideo?.requestID == 1 && daemon.currentVideo?.cohortID == cohortA
             && daemon.activePlayer.currentItem === original)
         precondition(originalLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
+        precondition(retained.player === daemon.activePlayer && retained.endObservation?.reportsEnd == false
+            && candidate.player.currentItem == nil && candidate.looper == nil && candidate.endObservation == nil,
+            "rollback must only retire the candidate's playback resources")
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
         precondition(daemon.outputActivityAllowed && daemon.activePlayer.rate == 0, "restore overwrote paused policy")

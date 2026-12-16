@@ -16,7 +16,6 @@ extension WallpaperDaemon {
         videoPreparation = VideoPreparation(token: token,
             media: .init(path: videoPath, requestID: requestID, cohortID: cohortID),
             incomingSlot: inactiveSlot, previousFillMode: currentFillMode)
-        pendingStatusObservation = nil
         guard FileManager.default.fileExists(atPath: videoPath) else {
             daemonLog("video not found \(videoPath)")
             failVideoPreparation(token: token, requestID: requestID, message: "video_not_found")
@@ -35,31 +34,32 @@ extension WallpaperDaemon {
 
         window.setFrame(screen.frame, display: true)
         currentFillMode = fillMode
-        updateLayerFrames()
+        updateLayerFrames(on: screen)
         if currentVideo == nil {
-            showFallback(framePath: framePath, fillMode: fillMode)
+            showFallback(framePath: framePath, fillMode: fillMode, screen: screen)
         } else {
             window.level = WallpaperDaemon.desktopWindowLevel
             window.orderFrontRegardless()
         }
 
-        let incomingPlayer = inactivePlayer
-        clearLooper(for: inactiveSlot)
+        let slot = inactiveSlot
+        let incoming = videoSlot(slot)
+        let incomingPlayer = incoming.player
+        incoming.clearLooper()
         incomingPlayer.pause()
         incomingPlayer.removeAllItems()
         incomingPlayer.actionAtItemEnd = shouldLoopCurrentItem ? .advance : .none
-        clearPlaybackObservers(for: inactiveSlot)
+        incoming.clearEndObservation()
 
         let item = AVPlayerItem(url: URL(fileURLWithPath: videoPath))
         item.preferredForwardBufferDuration = 1.5
 
         incomingPlayer.volume = 0
         if shouldLoopCurrentItem {
-            let looper = AVPlayerLooper(player: incomingPlayer, templateItem: item)
-            setInactiveLooper(looper)
+            incoming.looper = AVPlayerLooper(player: incomingPlayer, templateItem: item)
         } else {
             incomingPlayer.insert(item, after: nil)
-            observePlaybackEnd(for: item, requestID: requestID, videoPath: videoPath, slot: inactiveSlot)
+            observePlaybackEnd(for: item, requestID: requestID, videoPath: videoPath, slot: slot)
         }
         waitUntilPlayerReady(incomingPlayer, token: token, requestID: requestID)
     }
@@ -68,8 +68,17 @@ extension WallpaperDaemon {
         guard let contentBounds = window.contentView?.bounds else { return }
         let incoming = activeLayer
         let retained = inactiveLayer
-        let incomingFrame = layerFrameForFillMode(fillMode, in: contentBounds, sourceLayer: incoming)
-        var retainedFrame = layerFrameForFillMode(fillMode, in: contentBounds, sourceLayer: retained)
+        // Sample only when a layer actually needs fit. Retain a missing
+        // screen result too, without carrying it into the next layout.
+        var visibleFrame: CGRect??
+        func currentVisibleFrame() -> CGRect? {
+            if visibleFrame == nil { visibleFrame = .some(Self.screen(for: displayID)?.visibleFrame) }
+            return visibleFrame ?? nil
+        }
+        let incomingFrame = layerFrameForFillMode(fillMode, in: contentBounds, sourceLayer: incoming,
+                                                 visibleFrame: currentVisibleFrame)
+        var retainedFrame = layerFrameForFillMode(fillMode, in: contentBounds, sourceLayer: retained,
+                                                  visibleFrame: currentVisibleFrame)
         var duration: CFTimeInterval = 0.42
         if let preparation = videoPreparation, preparation.isCommitted, !preparation.transitionComplete,
            retained.opacity > 0, !incomingFrame.isEmpty, !retainedFrame.isEmpty {
@@ -82,7 +91,7 @@ extension WallpaperDaemon {
                        (retained, retained.presentation()?.frame ?? retained.frame, retainedFrame)]
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layoutFallbackLayer(fillMode: fillMode, in: contentBounds)
+        layoutFallbackLayer(fillMode: fillMode, in: contentBounds, visibleFrame: currentVisibleFrame())
         for (layer, from, target) in layouts {
             layer.removeAnimation(forKey: "position")
             layer.removeAnimation(forKey: "bounds")
@@ -111,7 +120,9 @@ extension WallpaperDaemon {
 
         let targetFrame: CGRect
         if let contentBounds = window.contentView?.bounds {
-            targetFrame = layerFrameForFillMode(currentFillMode, in: contentBounds, sourceLayer: incomingLayer)
+            targetFrame = layerFrameForFillMode(currentFillMode, in: contentBounds, sourceLayer: incomingLayer) {
+                Self.screen(for: displayID)?.visibleFrame
+            }
         } else {
             targetFrame = .zero
         }

@@ -11,11 +11,19 @@ final class WallpaperDaemon: NSObject {
         }
     }
 
-    enum Slot {
+    enum Slot: CaseIterable {
         case primary
         case secondary
 
         var other: Slot { self == .primary ? .secondary : .primary }
+    }
+
+    struct VideoReadiness {
+        enum Stage { case item, frame }
+
+        let stage: Stage
+        let timeout: DispatchWorkItem
+        var observation: NSKeyValueObservation?
     }
 
     struct VideoMedia {
@@ -24,9 +32,33 @@ final class WallpaperDaemon: NSObject {
         let cohortID: UUID?
     }
 
-    struct ItemEndObservation {
-        let token: NSObjectProtocol
-        let reportsEnd: Bool
+    final class VideoSlot {
+        struct EndObservation {
+            let token: NSObjectProtocol
+            let reportsEnd: Bool
+        }
+
+        let player: AVQueuePlayer
+        let layer: AVPlayerLayer
+        var looper: AVPlayerLooper?
+        var endObservation: EndObservation?
+
+        init(player: AVQueuePlayer) {
+            self.player = player
+            layer = AVPlayerLayer(player: player)
+        }
+
+        func clearLooper() {
+            looper?.disableLooping()
+            looper = nil
+        }
+
+        func clearEndObservation() {
+            if let observation = endObservation {
+                endObservation = nil
+                NotificationCenter.default.removeObserver(observation.token)
+            }
+        }
     }
 
     struct VideoCancellationIdentity {
@@ -54,25 +86,29 @@ final class WallpaperDaemon: NSObject {
     var videoScreenLayout: (frame: CGRect, visibleFrame: CGRect)
     let window: NSWindow
     let fallbackLayer: CALayer
-    let primaryPlayer: AVQueuePlayer
-    let secondaryPlayer: AVQueuePlayer
-    let primaryLayer: AVPlayerLayer
-    let secondaryLayer: AVPlayerLayer
+    private let primary, secondary: VideoSlot
     let spectrumContainerLayer: CALayer
 
-    var primaryLooper: AVPlayerLooper?
-    var secondaryLooper: AVPlayerLooper?
-    var pendingStatusObservation: NSKeyValueObservation?
-    var itemEndObservations: [Slot: ItemEndObservation] = [:]
     var videoPreparation: VideoPreparation?
-    var pendingDisplayObservation: NSKeyValueObservation?
-    var pendingDisplayFallbackWorkItem: DispatchWorkItem?
+    var videoReadiness: VideoReadiness? {
+        didSet {
+            if let previous = oldValue?.timeout, previous !== videoReadiness?.timeout { previous.cancel() }
+        }
+    }
     var retainedVideo: VideoMedia?
     var currentVideo: VideoMedia? {
         if let preparation = videoPreparation, preparation.incomingSlot == activeSlot { return preparation.media }
         return retainedVideo
     }
     var activeSlot: Slot = .primary
+    var inactiveSlot: Slot { activeSlot.other }
+    var activePlayer: AVQueuePlayer { videoSlot(activeSlot).player }
+    var inactivePlayer: AVQueuePlayer { videoSlot(inactiveSlot).player }
+    var activeLayer: AVPlayerLayer { videoSlot(activeSlot).layer }
+    var inactiveLayer: AVPlayerLayer { videoSlot(inactiveSlot).layer }
+
+    func videoSlot(_ slot: Slot) -> VideoSlot { slot == .primary ? primary : secondary }
+
     var switchToken: Int = 0
     var activationVisibilityWorkItem: DispatchWorkItem?
     var activationVisibilityDeadline: DispatchWorkItem?
@@ -105,8 +141,8 @@ final class WallpaperDaemon: NSObject {
 
         self.displayID = displayID
         self.videoScreenLayout = (screen.frame, screen.visibleFrame)
-        self.primaryPlayer = WallpaperDaemon.makeQueuePlayer()
-        self.secondaryPlayer = WallpaperDaemon.makeQueuePlayer()
+        let primaryPlayer = WallpaperDaemon.makeQueuePlayer()
+        let secondaryPlayer = WallpaperDaemon.makeQueuePlayer()
 
         self.window = NSWindow(
             contentRect: screen.frame,
@@ -129,8 +165,8 @@ final class WallpaperDaemon: NSObject {
         window.contentView = contentView
 
         self.fallbackLayer = CALayer()
-        self.primaryLayer = AVPlayerLayer(player: primaryPlayer)
-        self.secondaryLayer = AVPlayerLayer(player: secondaryPlayer)
+        self.primary = VideoSlot(player: primaryPlayer)
+        self.secondary = VideoSlot(player: secondaryPlayer)
         self.spectrumContainerLayer = CALayer()
 
         super.init()
@@ -140,7 +176,8 @@ final class WallpaperDaemon: NSObject {
         fallbackLayer.opacity = 0
         fallbackLayer.contentsGravity = .resizeAspectFill
         window.contentView?.layer?.addSublayer(fallbackLayer)
-        for layer in [primaryLayer, secondaryLayer] {
+        for slot in Slot.allCases {
+            let layer = videoSlot(slot).layer
             layer.frame = window.contentView?.bounds ?? CGRect(origin: .zero, size: screen.frame.size)
             layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             layer.videoGravity = .resizeAspectFill

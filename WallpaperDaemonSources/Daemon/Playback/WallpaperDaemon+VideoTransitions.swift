@@ -79,17 +79,6 @@ extension WallpaperDaemon {
         }
     }
 
-    func clearLooper(for slot: Slot) {
-        switch slot {
-        case .primary:
-            primaryLooper?.disableLooping()
-            primaryLooper = nil
-        case .secondary:
-            secondaryLooper?.disableLooping()
-            secondaryLooper = nil
-        }
-    }
-
     func observePlaybackEnd(for item: AVPlayerItem, requestID: Int?, videoPath: String, slot: Slot) {
         let observation = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -100,9 +89,9 @@ extension WallpaperDaemon {
                   self.currentVideo?.requestID == requestID,
                   self.currentVideo?.path == videoPath else { return }
             daemonLog("playbackEnded fired for \(videoPath)")
-            self.clearPlaybackObservers(for: slot)
+            self.videoSlot(slot).clearEndObservation()
             self.emit(type: "ended", requestID: requestID, message: nil, videoPath: videoPath, contentKind: "video")
         }
-        itemEndObservations[slot] = .init(token: observation, reportsEnd: true)
+        videoSlot(slot).endObservation = .init(token: observation, reportsEnd: true)
     }
 }

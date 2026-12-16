@@ -45,9 +45,7 @@ extension WallpaperDaemon {
             )
         case "pause":
             paused = true
-            for player in players {
-                player.pause()
-            }
+            for slot in Slot.allCases { videoSlot(slot).player.pause() }
         case "resume":
             paused = false
             if let playbackRate = command.playbackRate {
@@ -107,57 +105,19 @@ extension WallpaperDaemon {
 
     func shutdown() {
         stopActivationVisibilityCheck()
-        pendingStatusObservation = nil
-        clearPlaybackObservers(for: .primary)
-        clearPlaybackObservers(for: .secondary)
-        pendingDisplayObservation = nil
-        pendingDisplayFallbackWorkItem?.cancel()
-        pendingDisplayFallbackWorkItem = nil
-        clearLooper(for: .primary)
-        clearLooper(for: .secondary)
+        videoReadiness = nil
+        for slot in Slot.allCases { videoSlot(slot).clearEndObservation() }
+        for slot in Slot.allCases { videoSlot(slot).clearLooper() }
         audioTrackMutedByVolume = nil
-        for player in players {
+        for slot in Slot.allCases {
+            let player = videoSlot(slot).player
             player.pause()
             player.removeAllItems()
         }
-        primaryLooper = nil
-        secondaryLooper = nil
         window.orderOut(nil)
         fallbackLayer.contents = nil
         emit(type: "stopped", requestID: nil, message: nil, videoPath: nil)
         daemonLog("shutdown")
         NSApp.terminate(nil)
     }
-
-    var players: [AVQueuePlayer] {
-        [primaryPlayer, secondaryPlayer]
-    }
-
-    var activePlayer: AVQueuePlayer {
-        activeSlot == .primary ? primaryPlayer : secondaryPlayer
-    }
-
-    var inactivePlayer: AVQueuePlayer {
-        activeSlot == .primary ? secondaryPlayer : primaryPlayer
-    }
-
-    var inactiveSlot: Slot { activeSlot.other }
-
-    var activeLayer: AVPlayerLayer {
-        activeSlot == .primary ? primaryLayer : secondaryLayer
-    }
-
-    var inactiveLayer: AVPlayerLayer {
-        activeSlot == .primary ? secondaryLayer : primaryLayer
-    }
-
-    func setInactiveLooper(_ looper: AVPlayerLooper?) {
-        switch activeSlot {
-        case .primary:
-            secondaryLooper = looper
-        case .secondary:
-            primaryLooper = looper
-        }
-    }
-
 }

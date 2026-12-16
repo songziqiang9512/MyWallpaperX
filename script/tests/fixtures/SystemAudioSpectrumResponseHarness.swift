@@ -141,9 +141,11 @@ struct SpectrumResponseHarness {
         let constant = Array(repeating: Float(0.37), count: tone.count)
         let dc = settled([])
         let dcResult = SystemAudioSceneSpectrumAnalyzer()!.analyze(SystemAudioSpectrumTestCapture.frame([constant], sampleRate: rate),sampleRate:rate)
-        let projection = SystemAudioSceneSpectrumAnalyzer.resample(Array(repeating:0.6,count:64),count:28)
+        let overlay = SystemAudioOverlaySpectrumAnalyzer(barCount: 28)
+        let constantBars = Array(repeating: Float(0.6), count: 64)
+        let projection = overlay.analyze(.init(left64: constantBars, right64: constantBars))
         let asymmetric = (0..<64).map { Float($0) / 64 }
-        let projected = SystemAudioSceneSpectrumAnalyzer.resample(asymmetric,count:28)
+        let projected = overlay.analyze(.init(left64: asymmetric, right64: asymmetric))
         let frames = [44100.0,48000,96000,192000].map {
             SystemAudioCaptureDeviceFactory.captureBufferFrameCount(sampleRate:$0,range:AudioValueRange(mMinimum:32,mMaximum:4096))!
         } + [
@@ -188,3 +190,7 @@ struct SpectrumResponseHarness {
         print(String(decoding:try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys]),as:UTF8.self))
     }
 }
+
+
+enum SystemAudioSpectrumStyle { case balanced, banded }
+enum SystemAudioSpectrumSensitivity { case soft, normal, lively }

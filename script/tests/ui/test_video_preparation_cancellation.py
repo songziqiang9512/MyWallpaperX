@@ -37,8 +37,8 @@ import QuartzCore
             renderingFact(name, daemon.window.isOpaque && daemon.window.backgroundColor == NSColor.black
                 && daemon.window.contentView?.wantsLayer == true
                 && daemon.window.contentView?.layer?.backgroundColor?.components == NSColor.black.cgColor.components
-                && daemon.primaryLayer.videoGravity == .resizeAspectFill
-                && daemon.secondaryLayer.videoGravity == .resizeAspectFill)
+                && daemon.videoSlot(.primary).layer.videoGravity == .resizeAspectFill
+                && daemon.videoSlot(.secondary).layer.videoGravity == .resizeAspectFill)
         }
         func setFillMode(_ mode: String) {
             daemon.handle(DaemonCommand(action: "setFillMode", videoPath: nil, framePath: nil,
@@ -50,7 +50,7 @@ import QuartzCore
         fixedRendering("initializedFixedProperties")
         defer {
             daemon.window.orderOut(nil)
-            for player in daemon.players { player.pause(); player.removeAllItems() }
+            for player in [daemon.activePlayer, daemon.inactivePlayer] { player.pause(); player.removeAllItems() }
         }
         let spectrumFacts = VideoSpectrumLayerLifecycleChecks.run(daemon)
         print("spectrum-lifecycle-facts=" + String(data:
@@ -77,14 +77,14 @@ import QuartzCore
             daemon.finalizeVideoPreparation(requestID: id)
         }
         let original = item()
-        daemon.primaryPlayer.insert(original, after: nil)
+        daemon.videoSlot(.primary).player.insert(original, after: nil)
         daemon.retainedVideo = .init(path: "A", requestID: 1, cohortID: nil)
-        daemon.primaryLayer.opacity = 1
+        daemon.videoSlot(.primary).layer.opacity = 1
         prepare(2, path: "B")
         daemon.window.contentView!.layoutSubtreeIfNeeded()
         let bounds = daemon.window.contentView!.bounds
-        let outgoingLayer = daemon.primaryLayer
-        let candidateLayer = daemon.secondaryLayer
+        let outgoingLayer = daemon.videoSlot(.primary).layer
+        let candidateLayer = daemon.videoSlot(.secondary).layer
         let insetFrame = bounds.insetBy(dx: bounds.width / 8, dy: bounds.height / 6)
         func framesMatch(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
             abs(lhs.minX - rhs.minX) < 0.01 && abs(lhs.minY - rhs.minY) < 0.01
@@ -166,7 +166,7 @@ import QuartzCore
         daemon.window.setFrame(daemon.window.frame.insetBy(dx: 80, dy: 60), display: true)
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowRetainsBothSlotsDuringFade", daemon.switchToken == tokenB
-            && daemon.currentVideo?.requestID == 2 && daemon.primaryPlayer.currentItem === original
+            && daemon.currentVideo?.requestID == 2 && daemon.videoSlot(.primary).player.currentItem === original
             && outgoingLayer.opacity == 1 && candidateLayer.opacity == 1
             && candidateLayer.animation(forKey: "opacity") != nil
             && daemon.videoPreparation?.transitionComplete == false)
@@ -176,12 +176,12 @@ import QuartzCore
             "a finished fade without a decoded frame must retry within the original deadline")
         precondition(outgoingLayer.opacity == 0 && candidateLayer.opacity == 1,
             "transition completion must hide only the retained picture")
-        precondition(daemon.primaryPlayer.currentItem === original, "old A released before finalize")
+        precondition(daemon.videoSlot(.primary).player.currentItem === original, "old A released before finalize")
         daemon.cancelVideoPreparation(requestID: 2)
         precondition(daemon.activationVisibilityDeadline == nil && daemon.activationVisibilityWorkItem == nil)
         precondition(daemon.currentVideo?.path == "A" && daemon.activeSlot == .primary)
-        precondition(daemon.primaryPlayer.currentItem === original && daemon.secondaryPlayer.currentItem == nil)
-        precondition(daemon.primaryLayer.opacity == 1 && daemon.secondaryLayer.opacity == 0)
+        precondition(daemon.videoSlot(.primary).player.currentItem === original && daemon.videoSlot(.secondary).player.currentItem == nil)
+        precondition(daemon.videoSlot(.primary).layer.opacity == 1 && daemon.videoSlot(.secondary).layer.opacity == 0)
         renderingFact("animatedCancelRestoresGeometry", daemon.currentVideo?.requestID == 1
             && daemon.activeLayer.frame == daemon.window.contentView!.bounds
             && daemon.window.level == WallpaperDaemon.desktopWindowLevel)
@@ -192,15 +192,15 @@ import QuartzCore
         daemon.commitVideoPreparation(requestID: 3)
         finalizeSlot(3)
         prepare(4, path: "D")
-        let itemD = daemon.primaryPlayer.currentItem
+        let itemD = daemon.videoSlot(.primary).player.currentItem
         precondition(itemD != nil)
         daemon.completeVideoTransition(token: tokenC)
         RunLoop.current.run(until: Date().addingTimeInterval(0.35))
-        precondition(daemon.primaryPlayer.currentItem === itemD, "stale crossfade cleanup destroyed new D")
+        precondition(daemon.videoSlot(.primary).player.currentItem === itemD, "stale crossfade cleanup destroyed new D")
         daemon.cancelVideoPreparation(requestID: 2)
         precondition(daemon.videoPreparation?.media.requestID == 4, "stale cancellation touched D")
         daemon.cancelVideoPreparation(requestID: 4)
-        precondition(daemon.currentVideo?.path == "C" && daemon.secondaryPlayer.currentItem != nil)
+        precondition(daemon.currentVideo?.path == "C" && daemon.videoSlot(.secondary).player.currentItem != nil)
 
         daemon.clearVideoSlot(.primary); daemon.clearVideoSlot(.secondary)
         daemon.retainedVideo = nil
@@ -217,7 +217,7 @@ import QuartzCore
         daemon.cancelVideoPreparation(requestID: 5)
         precondition(daemon.currentVideo?.path == nil)
         precondition(daemon.window.level.rawValue < WallpaperDaemon.desktopWindowLevel.rawValue)
-        precondition(daemon.players.allSatisfy { $0.currentItem == nil })
+        precondition([daemon.activePlayer, daemon.inactivePlayer].allSatisfy { $0.currentItem == nil })
 
         prepare(6, path: "confirmed")
         daemon.commitVideoPreparation(requestID: 6)
@@ -316,6 +316,7 @@ import QuartzCore
                     && (daemon.fallbackLayer.contents as AnyObject?) === contents
                 let stagedPoster = daemon.fallbackLayer.opacity == 1 && daemon.fallbackLayer.contents != nil
                 daemon.cancelVideoPreparation(requestID: 80)
+                precondition(daemon.videoReadiness == nil, "canceled cold play retained native readiness work")
                 renderingFacts["coldCancellationReleasesPoster"] = stagedPoster
                     && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             }
@@ -344,6 +345,7 @@ import QuartzCore
                 RunLoop.current.run(until: Date().addingTimeInterval(0.01))
             }
             precondition(daemon.videoPreparation?.isPrepared == true, "real layer readiness failed, paused=\(paused)")
+            precondition(daemon.videoReadiness == nil, "a real prepared frame retained native readiness work")
             precondition(daemon.currentVideo?.path == nil && daemon.inactivePlayer.volume == 0)
             let preparedTime = daemon.inactivePlayer.currentTime().seconds
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
@@ -387,7 +389,7 @@ import QuartzCore
             precondition(daemon.activePlayer.currentTime().seconds < 0.25, "commit started near the end")
             if !paused {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-                precondition(daemon.itemEndObservations.isEmpty,
+                precondition(WallpaperDaemon.Slot.allCases.allSatisfy { daemon.videoSlot($0).endObservation == nil },
                     "short committed clip did not emit ended")
             }
             daemon.cancelVideoPreparation(requestID: 8)
@@ -423,11 +425,19 @@ import QuartzCore
         }
         let committedTime = daemon.activePlayer.currentTime()
         precondition(sought && committedTime.seconds > 0.1)
+        daemon.setSpectrumEnabled(true)
+        daemon.updateSpectrumLevels([0.9])
+        let overlay = daemon.spectrumColumns.first!.bar
         daemon.window.setFrame(testFrame, display: true)
         setFillMode("aspectFill")
         setFillMode("aspectFit")
         precondition(!framesMatch(daemon.activeLayer.frame, committedFrame))
         daemon.handleScreenParametersChanged()
+        VideoSpectrumLayerLifecycleChecks.checkLayout(daemon)
+        renderingFact("screenReflowKeepsLiveOverlayOnReflowedVideo",
+            daemon.spectrumColumns.first?.bar === overlay && overlay.opacity > 0 && overlay.frame.height > 2)
+        daemon.setSpectrumEnabled(false)
+        daemon.updateSpectrumLevels([])
         renderingFact("screenReflowKeepsCommittedItemAndFit",
             daemon.window.frame == screen.frame && framesMatch(daemon.activeLayer.frame, committedFrame)
                 && daemon.activePlayer.currentItem === committedItem && daemon.currentVideo?.requestID == 9
@@ -600,7 +610,7 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "playingResizePreservesFillGeometry", "pausedColdPosterLoads", "playingColdPosterLoads",
                     "pausedCandidateNeverAdvances", "playingCandidateNeverAdvances",
                     "screenReflowKeepsCommittedItemAndFit", "screenReflowKeepsRetainedFitDuringCandidatePreparation",
-                    "screenReflowRetainsBothSlotsDuringFade",
+                    "screenReflowRetainsBothSlotsDuringFade", "screenReflowKeepsLiveOverlayOnReflowedVideo",
                     "warmCandidateKeepsOriginalBorder", "preparedKeepsColdPosterAndLatestFit",
                     "firstVisibleCommitReleasesColdPoster", "coldCancellationReleasesPoster",
                     "pendingWidePosterFollowsFit", "pendingPosterFitsAfterScreenResize", "pendingPosterFillsAgain",

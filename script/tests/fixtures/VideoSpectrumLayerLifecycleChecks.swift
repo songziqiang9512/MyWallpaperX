@@ -99,7 +99,7 @@ enum VideoSpectrumLayerLifecycleChecks {
         precondition(daemon.spectrumLevels == Array(repeating: Float(0.6), count: 24))
         daemon.applySpectrumConfiguration(from: command(["spectrumBarCount": 32]))
         daemon.window.setContentSize(NSSize(width: 960, height: 540))
-        daemon.updateLayerFrames()
+        daemon.updateLayerFrames(on: WallpaperDaemon.screen(for: daemon.displayID)!)
         daemon.applySpectrumLevels()
         expectUnmaterialized(daemon)
 
@@ -167,7 +167,7 @@ enum VideoSpectrumLayerLifecycleChecks {
             "warm count keeps existing level clamping and resampling")
         let warmLayers = daemon.spectrumColumns.map { ($0.bar, $0.cap) }
         daemon.window.setContentSize(NSSize(width: 800, height: 450))
-        daemon.updateLayerFrames()
+        daemon.updateLayerFrames(on: WallpaperDaemon.screen(for: daemon.displayID)!)
         checkLayout(daemon)
         precondition(zip(warmLayers, daemon.spectrumColumns).allSatisfy { $0.0 === $1.bar && $0.1 === $1.cap }
             && daemon.spectrumColumns[4].bar.frame.height > 2,
