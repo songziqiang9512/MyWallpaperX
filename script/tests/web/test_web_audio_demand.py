@@ -33,7 +33,8 @@ ADAPTER_STATE = r'''
     struct Surface { let webView: WKWebView; let audioDemandMessageHandler: WebAudioDemandMessageHandler }
     enum Event { case audioSpectrumDemandChanged(Bool, requestID: UUID) }
     var surfaces: [CGDirectDisplayID: Surface] = [:]
-    var currentRequest: Request? = Request()
+    var cachedResourceProperties: ResourceProperties?
+    var currentRequest: Request? = Request() { didSet { cachedResourceProperties = nil } }
     var lastPublishedAudioSpectrumDemand = false
     var events: [Bool] = []
     var eventHandler: ((Event) -> Void)?
@@ -59,8 +60,8 @@ ADAPTER_STATE = r'''
     var directoryScans = 0
     var generalPropertyPushes = 0
     func applyGeneralProperties(to webView: WKWebView) { generalPropertyPushes += 1 }
-    func refreshReadableResourceRoots(using propertiesJSON: String?) { resourceRefreshes += 1 }
-    func syncFetchAllDirectoryProperties(using propertiesJSON: String) { directoryScans += 1 }
+    func refreshReadableResourceRoots() { resourceRefreshes += 1 }
+    func syncFetchAllDirectoryProperties() { directoryScans += 1 }
     static func screenID(for screen: NSScreen) -> CGDirectDisplayID { 1 }
     func currentGeneralPropertiesJSON(for screen: NSScreen?, screenID: CGDirectDisplayID?) -> String { "{}" }
     var currentSystemMediaSnapshot: SystemMediaSnapshot?
@@ -549,7 +550,8 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         methods += "\n" + method(runtime, "func applyCompatibilityState(")
         methods += "\n" + method(runtime, "func applyProperties(")
-        methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text(), "func parseFetchAllDirectoryProperties(")
+        directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
+        methods += "\n" + method(directory, "func currentResourceProperties(")
         goodbye = lifecycle.split('            case "goodbye":', 1)[1].split('            case "hello", nil:', 1)[0]
         methods += '\nfunc goodbye(_ body: [String: Any], nonce: String, webView: WKWebView) {\n' + goodbye + '\n}\n'
         methods += method(navigation, "func webView(_ webView: WKWebView, didStartProvisionalNavigation")
@@ -558,6 +560,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         base = base.replace("    func refreshAudioSpectrumDemand() {}\n", "")
         base = base.replace("    let id: Int\n", "    let id: Int\n    var isMainFrame = false\n")
         directory_types = "\n".join(source_block(types, marker) for marker in ["struct DirectorySnapshot", "struct FetchAllDirectoryProperty"])
+        directory_types += "\n" + source_block(directory, "struct ResourceProperties")
         state = ADAPTER_STATE.replace("// DIRECTORY TYPES", directory_types)
         base = base.replace("    let frameEndpointRegistry", state + "\n    let frameEndpointRegistry")
         base = base.replace("// PRODUCTION_TYPES", NATIVE_STUBS + "\n" + source_block(types, "struct WebWallpaperResourceGrant") + "\n@MainActor\n" + registry + "\n@MainActor\n" + payload)

@@ -309,7 +309,7 @@ enum WebWallpaperHostSupport {
         host.surfaces = [1: .init(schemeHandler: handler), 2: .init(schemeHandler: second)]
         host.views = [view]
         host.currentRequest = launch
-        host.syncFetchAllDirectoryProperties(using: json)
+        host.syncFetchAllDirectoryProperties()
         spin { host.directoryWatchersByDirectory.count == 1 }
         check(!host.directorySnapshotsByProperty.values.contains { $0.filesByPath[sibling.path] != nil }, "fetchall symlink containment")
         let watchedDirectoryPath = directory.resolvingSymlinksInPath().standardizedFileURL.path
@@ -340,11 +340,11 @@ enum WebWallpaperHostSupport {
         let ordinaryGate = DispatchSemaphore(value: 0)
         host.directorySyncQueue.async { ordinaryGate.wait() }
         host.resetRandomFileSnapshots()
-        host.refreshRandomFileSnapshots(using: json)
+        host.refreshRandomFileSnapshots()
         check(host.randomFileEnumeratingDirectoryPaths.isEmpty, "fetchall does not enqueue a second random-pool enumeration")
         let afterOrdinaryFile = directory.appendingPathComponent("after-ordinary-edits.png")
         try Data("updated after queue wait".utf8).write(to: afterOrdinaryFile)
-        host.syncFetchAllDirectoryProperties(using: host.currentRequest!.propertiesJSON!)
+        host.syncFetchAllDirectoryProperties()
         let beforeOrdinaryPreparations = host.randomFilePreparations
         for revision in 2...50 {
             host.handle(.applyProperties(.init(requestID: requestID, revision: UInt64(revision), resourceRevision: 0,
@@ -359,7 +359,7 @@ enum WebWallpaperHostSupport {
         check(host.directoryWatchersByDirectory[watchedDirectoryPath] === preservedWatcher, "ordinary updates do not starve directory work")
         let queueGate = DispatchSemaphore(value: 0)
         host.directorySyncQueue.async { queueGate.wait() }
-        host.syncFetchAllDirectoryProperties(using: json)
+        host.syncFetchAllDirectoryProperties()
         host.pollFetchAllDirectoryProperties()
         let revokedDirectoryEvent = host.deferredDirectorySyncWorkItem!
         // Model an event already handed to its executor: detach the cancellation
@@ -395,7 +395,9 @@ enum WebWallpaperHostSupport {
             propertiesJSON: json, resourceGrants: [directoryGrant])) && recovery.resourceGrants == [directoryGrant],
             "current control update survives recovery projection")
         check(task(absolute(file), handler: second).error != nil, "property replacement reaches both surface handlers")
-        let unauthorized = host.computeFetchAllDirectorySyncResult(using: json, previousSnapshots: [:], rootURL: root, grants: [])
+        let unauthorized = host.computeFetchAllDirectorySyncResult(
+            using: DedicatedWebWallpaperHostPlaceholderAdapter.ResourceProperties(json).fetchAll,
+            previousSnapshots: [:], rootURL: root, grants: [])
         check(unauthorized.watchedDirectoriesByProperty.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
         check(host.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == nil, "cleared random producer")
         host.pollFetchAllDirectoryProperties()
@@ -416,9 +418,19 @@ enum WebWallpaperHostSupport {
         let nextFile = nextDirectory.appendingPathComponent("current.png")
         try Data("next".utf8).write(to: nextFile)
         let nextGrant = WebWallpaperResourceGrant(kind: .directory, url: nextDirectory)
+        let edited = DedicatedWebWallpaperHostPlaceholderAdapter()
+        let fileJSON = String(decoding: try JSONSerialization.data(withJSONObject: [
+            "selection": ["type": "FILE", "value": nextFile.path]
+        ]), as: UTF8.self)
+        edited.currentRequest = request(0, fileJSON, [nextGrant])
+        check(edited.resolveRandomFilePath(forPropertyNamed: "selection") == edited.absoluteLocalSchemeURL(for: nextFile),
+              "mixed-case file selection is supported")
+        edited.currentRequest = request(0, "{}", [nextGrant])
+        check(edited.resolveRandomFilePath(forPropertyNamed: "selection") == nil,
+              "replacing the bag even at the same grant revision retires the selection")
         let shared = DedicatedWebWallpaperHostPlaceholderAdapter()
         shared.currentRequest = request(0, json, [directoryGrant, nextGrant])
-        shared.syncFetchAllDirectoryProperties(using: json)
+        shared.syncFetchAllDirectoryProperties()
         spin { shared.directorySnapshotsByProperty["renamedSlides"]?.sourceDirectoryPath == directory.path }
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") != nil, "initial fetchall snapshot can serve random selection")
         check(shared.randomFileSnapshotsByDirectoryPath.isEmpty && shared.randomFileEnumeratingDirectoryPaths.isEmpty,
@@ -426,7 +438,7 @@ enum WebWallpaperHostSupport {
         let nextJSON = try payload(nextDirectory.path)
         shared.currentRequest = request(1, nextJSON, [directoryGrant, nextGrant])
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == nil, "switching directory cannot read its old snapshot")
-        shared.syncFetchAllDirectoryProperties(using: nextJSON)
+        shared.syncFetchAllDirectoryProperties()
         spin { shared.directorySnapshotsByProperty["renamedSlides"]?.sourceDirectoryPath == nextDirectory.path }
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == shared.absoluteLocalSchemeURL(for: nextFile), "new directory snapshot is selected")
         try fm.removeItem(at: nextFile)
@@ -438,12 +450,12 @@ enum WebWallpaperHostSupport {
         try fm.createSymbolicLink(at: selectedAlias, withDestinationURL: directory)
         let aliasJSON = try payload(selectedAlias.path)
         shared.currentRequest = request(3, aliasJSON, [directoryGrant, nextGrant])
-        shared.syncFetchAllDirectoryProperties(using: aliasJSON)
+        shared.syncFetchAllDirectoryProperties()
         spin { shared.directorySnapshotsByProperty["renamedSlides"]?.sourceDirectoryPath == directory.path }
         try fm.removeItem(at: selectedAlias)
         try fm.createSymbolicLink(at: selectedAlias, withDestinationURL: nextDirectory)
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == nil, "retargeted symlink cannot reuse its former directory snapshot")
-        shared.syncFetchAllDirectoryProperties(using: aliasJSON)
+        shared.syncFetchAllDirectoryProperties()
         spin { shared.directorySnapshotsByProperty["renamedSlides"]?.sourceDirectoryPath == nextDirectory.path }
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == shared.absoluteLocalSchemeURL(for: nextFile), "retargeted selection uses the new current snapshot")
         try fm.removeItem(at: nextDirectory)
@@ -454,7 +466,7 @@ enum WebWallpaperHostSupport {
         let randomJSON = String(data: try JSONSerialization.data(withJSONObject: ["renamedSlides":
             ["type":"directory", "mode":"random", "value":directory.path]]), encoding: .utf8)!
         randomOnly.currentRequest = request(0, randomJSON, [directoryGrant])
-        randomOnly.refreshReadableResourceRoots(using: randomJSON)
+        randomOnly.refreshReadableResourceRoots()
         let randomPrimePreparationCount = randomOnly.randomFilePreparations
         spin { randomOnly.randomFileSnapshotsByDirectoryPath[directory.path]?.sourceDirectoryPath == directory.path }
         check(randomOnly.resolveRandomFilePath(forPropertyNamed: "renamedSlides") != nil,
@@ -615,7 +627,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
         lifecycle = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text()
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
-        preparation_entry = "func refreshRandomFileSnapshots(using propertiesJSON: String?) {\n"
+        preparation_entry = "func refreshRandomFileSnapshots() {\n"
         self.assertEqual(runtime.count(preparation_entry), 1)
         runtime = runtime.replace(preparation_entry, preparation_entry + "        randomFilePreparations += 1\n", 1)
         directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
@@ -631,9 +643,10 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
             "struct DirectorySnapshot", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
             "struct FetchAllDirectoryNotification", "struct FetchAllDirectoryAccessNotification",
             "struct DirectoryAccessErrorKey", "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
+        members += [source_block(directory, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
         members += [source_block(types, "var currentRequest:")]
         members += [method(directory, name) for name in (
-            "func parseFetchAllDirectoryProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(",
             "func stopDirectoryWatchTimer(", "func reconfigureDirectoryWatchers(")]

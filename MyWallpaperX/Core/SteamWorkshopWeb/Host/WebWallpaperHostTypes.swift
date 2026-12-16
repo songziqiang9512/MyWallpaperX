@@ -540,8 +540,11 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var pendingNetworkBridgeAuthorizationIDs: Set<String> = []
 
     var phase: Phase = .idle
+    var cachedResourceProperties: ResourceProperties?
     var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest? {
         didSet {
+            // Even an ordinary edit can replace the bag without advancing the grant revision.
+            cachedResourceProperties = nil
             guard oldValue?.id != currentRequest?.id
                     || oldValue?.resourceRevision != currentRequest?.resourceRevision else { return }
             directoryResourceCancellation.cancel()

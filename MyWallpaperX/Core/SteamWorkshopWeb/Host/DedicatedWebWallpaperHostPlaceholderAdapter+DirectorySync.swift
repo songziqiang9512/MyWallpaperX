@@ -7,30 +7,48 @@ import Foundation
 import Darwin
 
 extension DedicatedWebWallpaperHostPlaceholderAdapter {
-    func parseFetchAllDirectoryProperties(from propertiesJSON: String) -> [FetchAllDirectoryProperty]? {
-        guard let data = propertiesJSON.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return nil
+    /// Authored values only. Resolve links and check grants and file state at each use.
+    struct ResourceProperties {
+        struct Selection {
+            let path: String
+            let kind: WebWallpaperResourceGrant.Kind
+            let usesFetchAll: Bool
         }
 
-        var properties: [FetchAllDirectoryProperty] = []
-        for (propertyName, rawPayload) in root {
-            guard let payload = rawPayload as? [String: Any],
-                  let rawType = payload["type"] as? String,
-                  rawType == "directory",
-                  let mode = payload["mode"] as? String,
-                  mode == "fetchall",
-                  let directoryPath = payload["value"] as? String else {
-                continue
+        private(set) var selections: [String: Selection] = [:]
+        private(set) var fetchAll: [FetchAllDirectoryProperty] = []
+
+        init(_ json: String?) {
+            guard let data = json?.data(using: .utf8),
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            for (name, value) in root {
+                guard let payload = value as? [String: Any],
+                      let type = payload["type"] as? String,
+                      let kind = WebWallpaperResourceGrant.Kind(rawValue: type.lowercased()),
+                      let path = payload["value"] as? String else { continue }
+                // Only the exact protocol spelling shares the watcher snapshot.
+                let usesFetchAll = type == "directory" && payload["mode"] as? String == "fetchall"
+                if usesFetchAll {
+                    fetchAll.append(FetchAllDirectoryProperty(name: name, path: path))
+                }
+                if !path.isEmpty {
+                    selections[name] = Selection(path: path, kind: kind, usesFetchAll: usesFetchAll)
+                }
             }
-
-            properties.append(FetchAllDirectoryProperty(name: propertyName, path: directoryPath))
         }
+    }
+
+    func currentResourceProperties() -> ResourceProperties {
+        if let cachedResourceProperties { return cachedResourceProperties }
+        let properties = ResourceProperties(currentRequest?.propertiesJSON)
+        cachedResourceProperties = properties
         return properties
     }
 
-    func syncFetchAllDirectoryProperties(using propertiesJSON: String) {
-        guard let request = currentRequest, (request.propertiesJSON ?? "{}") == propertiesJSON else { return }
+    func syncFetchAllDirectoryProperties() {
+        guard let request = currentRequest else { return }
+        // A watch event after a slider edit must not force a cold decode on the main thread.
+        let fetchAll = cachedResourceProperties?.fetchAll
         directorySyncRequestID &+= 1
         let requestID = directorySyncRequestID
         let previousSnapshots = directorySnapshotsByProperty
@@ -38,7 +56,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         directorySyncQueue.async { [weak self] in
             guard let self else { return }
             let result = self.computeFetchAllDirectorySyncResult(
-                using: propertiesJSON,
+                using: fetchAll ?? ResourceProperties(request.propertiesJSON).fetchAll,
                 previousSnapshots: previousSnapshots,
                 rootURL: request.rootURL, grants: request.resourceGrants, cancellation: cancellation
             )
@@ -50,35 +68,17 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                       self.currentRequest?.resourceRevision == request.resourceRevision else {
                     return
                 }
-                self.applyFetchAllDirectorySyncResult(result, previousSnapshots: previousSnapshots)
+                self.applyFetchAllDirectorySyncResult(result)
             }
         }
     }
 
     func computeFetchAllDirectorySyncResult(
-        using propertiesJSON: String,
+        using properties: [FetchAllDirectoryProperty],
         previousSnapshots: [String: DirectorySnapshot],
         rootURL: URL, grants: [WebWallpaperResourceGrant],
         cancellation: WebWallpaperLocalSchemeHandler.RequestCancellation? = nil
     ) -> FetchAllDirectorySyncResult {
-        guard let properties = parseFetchAllDirectoryProperties(from: propertiesJSON) else {
-            let changeNotifications = previousSnapshots.map { propertyName, snapshot in
-                FetchAllDirectoryNotification(
-                    propertyName: propertyName,
-                    addedOrChangedFiles: [],
-                    removedFiles: snapshot.filesByPath.keys.sorted()
-                )
-            }
-            return FetchAllDirectorySyncResult(
-                seenPropertyNames: [],
-                watchedDirectoriesByProperty: [:],
-                snapshotsByProperty: [:],
-                accessNotifications: [],
-                changeNotifications: changeNotifications.sorted { $0.propertyName < $1.propertyName },
-                hasFetchAllDirectory: false
-            )
-        }
-
         var seenPropertyNames = Set<String>()
         var watchedDirectoriesByProperty: [String: String] = [:]
         var snapshotsByProperty: [String: DirectorySnapshot] = [:]
@@ -173,10 +173,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         )
     }
 
-    func applyFetchAllDirectorySyncResult(
-        _ result: FetchAllDirectorySyncResult,
-        previousSnapshots _: [String: DirectorySnapshot]
-    ) {
+    func applyFetchAllDirectorySyncResult(_ result: FetchAllDirectorySyncResult) {
         directorySnapshotsByProperty = result.snapshotsByProperty
         let obsoleteErrorKeys = directoryAccessErrorsByProperty.keys.filter {
             result.seenPropertyNames.contains($0.propertyName) == false

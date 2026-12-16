@@ -74,7 +74,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         // A new document may register after the request's directory scan has
         // completed. Replay the committed snapshot to this frame without
         // enumerating the same directories again for every screen/hello.
-        let directoryProperties = parseFetchAllDirectoryProperties(from: currentRequest?.propertiesJSON ?? "{}") ?? []
+        let directoryProperties = currentResourceProperties().fetchAll
         for directory in directoryProperties.sorted(by: { $0.name < $1.name }) {
             guard let request = currentRequest, !directory.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let current = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: directory.path),

@@ -39,7 +39,6 @@ final class Host {
     var randomFileEnumeratingDirectoryPaths = Set<String>()
     var changes: [FetchAllDirectoryNotification] = []
     var access: [FetchAllDirectoryAccessNotification] = []
-    func refreshRandomFileSnapshots(using _: String?) {}
     func resetRandomFileSnapshots() {}
     func forEachWebView(_ body: (Int) -> Void) { body(0) }
     func notifyFetchAllDirectoryChanges(propertyName: String, addedOrChangedFiles: [String],
@@ -96,7 +95,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
             host.currentRequest = .init(id: requestID, rootURL: project,
                 propertiesJSON: json, resourceGrants: grants, resourceRevision: resourceRevision)
-            host.syncFetchAllDirectoryProperties(using: json)
+            host.syncFetchAllDirectoryProperties()
         }
 
         try install(["first": directory, "second": alias], grants: [grant])
@@ -147,7 +146,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
 
         let gate = DispatchSemaphore(value: 0)
         host.directorySyncQueue.async { gate.wait() }
-        host.syncFetchAllDirectoryProperties(using: host.currentRequest!.propertiesJSON!)
+        host.syncFetchAllDirectoryProperties()
         resourceRevision += 1
         try install(["first": directory, "second": alias], grants: [])
         gate.signal()
@@ -186,11 +185,15 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             String(data: try JSONSerialization.data(withJSONObject: [key:
                 ["type":"directory", "mode":"fetchall", "value":path]]), encoding: .utf8)!
         }
+        func scan(_ json: String, previous: [String: Host.DirectorySnapshot] = [:]) -> Host.FetchAllDirectorySyncResult {
+            host.computeFetchAllDirectorySyncResult(using: Host.ResourceProperties(json).fetchAll,
+                previousSnapshots: previous, rootURL: cwd, grants: [])
+        }
         for (index, path) in ["", "  ", "\n\t"].enumerated() {
             let status = host.directorySyncStatus(forPath: path, rootURL: cwd, grants: [])
             check(!status.isAccessible && status.errorMessage == "directory_path_empty", "empty path error")
             check(status.snapshot.filesByPath.isEmpty, "empty path must not expose cwd")
-            let result = host.computeFetchAllDirectorySyncResult(using: try payload(path, key: "renamed\(index)"), previousSnapshots: [:], rootURL: cwd, grants: [])
+            let result = try scan(payload(path, key: "renamed\(index)"))
             check(result.snapshotsByProperty.values.allSatisfy { $0.filesByPath.isEmpty }, "empty snapshot")
             check(result.watchedDirectoriesByProperty.isEmpty && !result.hasFetchAllDirectory, "no empty-directory polling")
             check(result.changeNotifications.isEmpty, "no spurious files")
@@ -200,10 +203,15 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         let file = directory.appendingPathComponent("renamed.png")
         try Data([1]).write(to: file)
         let json = try payload(directory.path)
-        let initial = host.computeFetchAllDirectorySyncResult(using: json, previousSnapshots: [:], rootURL: cwd, grants: [])
+        let initial = scan(json)
         check(initial.hasFetchAllDirectory && initial.watchedDirectoriesByProperty.count == 1, "selected directory watched")
         check(initial.changeNotifications.first?.addedOrChangedFiles == [file.path], "initial contents")
         check(initial.snapshotsByProperty["slides"]?.sourceDirectoryPath == directory.path, "snapshot records its canonical source")
+        for invalid in ["{", "[]", "{}", #"{"slides":{"type":"directory","mode":"fetchall","value":42}}"#] {
+            let lost = scan(invalid, previous: initial.snapshotsByProperty)
+            check(lost.changeNotifications.first?.removedFiles == [file.path], "invalid selection retires prior files")
+            check(!lost.hasFetchAllDirectory && lost.watchedDirectoriesByProperty.isEmpty, "invalid bag cannot keep watchers")
+        }
         let aliasForSharedScan = cwd.appendingPathComponent("shared-alias")
         try FileManager.default.createSymbolicLink(at: aliasForSharedScan, withDestinationURL: directory)
         let sharedPayload = String(data: try JSONSerialization.data(withJSONObject: [
@@ -211,23 +219,22 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             "second": ["type":"directory", "mode":"fetchall", "value":aliasForSharedScan.path]
         ]), encoding: .utf8)!
         let beforeSharedScan = host.enumerationCount
-        let shared = host.computeFetchAllDirectorySyncResult(using: sharedPayload, previousSnapshots: [:], rootURL: cwd, grants: [])
+        let shared = scan(sharedPayload)
         check(host.enumerationCount == beforeSharedScan + 1, "same canonical directory enumerates once per synchronization")
         check(shared.snapshotsByProperty.count == 2 && shared.changeNotifications.count == 2, "both authored properties retain their own notifications")
         check(shared.snapshotsByProperty.values.allSatisfy { $0.sourceDirectoryPath == directory.path && $0.filesByPath.count == 1 && $0.filesByPath[file.path] != nil }, "shared value keeps source and files")
-        let unchanged = host.computeFetchAllDirectorySyncResult(using: json, previousSnapshots: initial.snapshotsByProperty, rootURL: cwd, grants: [])
+        let unchanged = scan(json, previous: initial.snapshotsByProperty)
         check(unchanged.changeNotifications.isEmpty, "unchanged directory sends no duplicate list")
         let alias = cwd.appendingPathComponent("selected-alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
-        let aliasResult = host.computeFetchAllDirectorySyncResult(using: try payload(alias.path),
-            previousSnapshots: initial.snapshotsByProperty, rootURL: cwd, grants: [])
+        let aliasResult = try scan(payload(alias.path), previous: initial.snapshotsByProperty)
         check(aliasResult.changeNotifications.isEmpty, "legal alias uses same canonical file identity without duplicate notifications")
         check(aliasResult.watchedDirectoriesByProperty == initial.watchedDirectoriesByProperty, "alias preserves watcher identity")
-        let cleared = host.computeFetchAllDirectorySyncResult(using: try payload(""), previousSnapshots: initial.snapshotsByProperty, rootURL: cwd, grants: [])
+        let cleared = try scan(payload(""), previous: initial.snapshotsByProperty)
         check(cleared.changeNotifications.first?.removedFiles == [file.path], "clearing removes prior contents")
         check(cleared.changeNotifications.first?.addedOrChangedFiles.isEmpty == true, "clearing never adds cwd")
         check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoriesByProperty.isEmpty, "clearing stops polling")
-        let missing = host.computeFetchAllDirectorySyncResult(using: try payload(directory.appendingPathComponent("missing").path), previousSnapshots: [:], rootURL: cwd, grants: [])
+        let missing = try scan(payload(directory.appendingPathComponent("missing").path))
         check(missing.hasFetchAllDirectory && missing.watchedDirectoriesByProperty.isEmpty, "missing explicit directory retains retry")
         try watcherLifecycle(host, root: cwd, directory: directory, alias: aliasForSharedScan)
         print("web-directory-sync-pass")
@@ -248,10 +255,11 @@ class WebDirectorySyncTests(unittest.TestCase):
             "DirectorySnapshot", "DirectorySyncStatus", "FetchAllDirectoryProperty",
             "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification", "DirectoryAccessErrorKey",
             "FetchAllDirectorySyncResult")]
+        declarations += [source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
         declarations += [source_block(types, "class DirectoryWatcher"), source_block(types, "var currentRequest:")]
         declarations += [line.strip() for line in types.splitlines() if "static let directorySyncDebounceInterval:" in line]
         declarations += [method(source, signature) for signature in (
-            "func parseFetchAllDirectoryProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(", "func stopDirectoryWatchTimer(",
             "func reconfigureDirectoryWatchers(")]

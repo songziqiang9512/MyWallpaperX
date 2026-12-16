@@ -54,9 +54,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let workItem = DispatchWorkItem { [weak self] in
             guard let self, let current = self.currentRequest,
                   current.id == requestID, current.resourceRevision == resourceRevision,
-                  let propertiesJSON = current.propertiesJSON else { return }
+                  current.propertiesJSON != nil else { return }
             self.deferredDirectorySyncWorkItem = nil
-            self.syncFetchAllDirectoryProperties(using: propertiesJSON)
+            self.syncFetchAllDirectoryProperties()
         }
         deferredDirectorySyncWorkItem = workItem
         DispatchQueue.main.asyncAfter(

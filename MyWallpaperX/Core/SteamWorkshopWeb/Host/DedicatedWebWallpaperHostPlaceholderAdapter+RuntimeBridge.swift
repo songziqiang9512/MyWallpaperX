@@ -295,45 +295,25 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         return json
     }
 
-    func refreshReadableResourceRoots(using propertiesJSON: String?) {
+    func refreshReadableResourceRoots() {
         for surface in surfaces.values {
             surface.schemeHandler.updateResourceGrants(currentRequest?.resourceGrants ?? [])
         }
-        refreshRandomFileSnapshots(using: propertiesJSON)
+        refreshRandomFileSnapshots()
     }
 
     func resolveRandomFilePath(forPropertyNamed propertyName: String) -> String? {
-        guard let propertiesJSON = currentRequest?.propertiesJSON,
-              let data = propertiesJSON.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let propertyPayload = root[propertyName] as? [String: Any],
-              let payloadType = propertyPayload["type"] as? String,
-              ["file", "directory"].contains(payloadType.lowercased()),
-              let rawValue = propertyPayload["value"] as? String,
-              rawValue.isEmpty == false else {
-            return nil
-        }
-
         guard let request = currentRequest,
-              let candidateURL = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: rawValue),
-                kind: payloadType.lowercased() == "directory" ? .directory : .file,
-                rootURL: request.rootURL, grants: request.resourceGrants) else { return nil }
+              let selection = currentResourceProperties().selections[propertyName],
+              let candidateURL = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: selection.path),
+                kind: selection.kind, rootURL: request.rootURL, grants: request.resourceGrants) else { return nil }
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: candidateURL.path, isDirectory: &isDirectory) else {
-            return nil
-        }
-
-        let normalizedPayloadType = payloadType.lowercased()
-        if normalizedPayloadType == "directory", isDirectory.boolValue == false {
-            return nil
-        }
-        if normalizedPayloadType == "file", isDirectory.boolValue {
-            return nil
-        }
+        guard FileManager.default.fileExists(atPath: candidateURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue == (selection.kind == .directory) else { return nil }
 
         let resolvedURL: URL?
         if isDirectory.boolValue {
-            if payloadType == "directory", propertyPayload["mode"] as? String == "fetchall" {
+            if selection.usesFetchAll {
                 guard let snapshot = directorySnapshotsByProperty[propertyName],
                       snapshot.sourceDirectoryPath == candidateURL.path else { return nil }
                 resolvedURL = snapshot.filesByPath.keys.randomElement().map { URL(fileURLWithPath: $0) }
@@ -372,24 +352,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         randomFileEnumeratingDirectoryPaths.removeAll()
     }
 
-    func refreshRandomFileSnapshots(using propertiesJSON: String?) {
-        guard let propertiesJSON,
-              let data = propertiesJSON.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return
-        }
-        for rawPayload in root.values {
-            guard let payload = rawPayload as? [String: Any],
-                  let payloadType = payload["type"] as? String,
-                  payloadType.lowercased() == "directory",
-                  let rawValue = payload["value"] as? String,
-                  rawValue.isEmpty == false else {
-                continue
-            }
-            // Fetch-all already owns this directory's committed snapshot.
-            // Other directory modes retain the existing independent random pool.
-            if payloadType == "directory", payload["mode"] as? String == "fetchall" { continue }
-            scheduleRandomFileSnapshotRefresh(for: URL(fileURLWithPath: rawValue))
+    func refreshRandomFileSnapshots() {
+        for selection in currentResourceProperties().selections.values
+            where selection.kind == .directory && !selection.usesFetchAll {
+            scheduleRandomFileSnapshotRefresh(for: URL(fileURLWithPath: selection.path))
         }
     }
 

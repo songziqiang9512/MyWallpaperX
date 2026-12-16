@@ -90,9 +90,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 #endif
         // Resource state belongs to this request/revision, not to each surface's
         // DOM-ready and navigation callbacks. New frame hello replays snapshots.
-        let propertiesJSON = request.propertiesJSON ?? "{}"
-        refreshReadableResourceRoots(using: propertiesJSON)
-        syncFetchAllDirectoryProperties(using: propertiesJSON)
+        refreshReadableResourceRoots()
+        syncFetchAllDirectoryProperties()
         if !shouldRebuildSurfaces, !surfaces.isEmpty {
             installDefaultInteractiveRegionsIfNeeded()
             // 装载失败在异步完成回调里以同一 message failCurrentLaunch。
@@ -296,8 +295,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 guard request.apply(update) else { return }
                 currentRequest = request
                 if resourcesChanged {
-                    refreshReadableResourceRoots(using: update.propertiesJSON)
-                    syncFetchAllDirectoryProperties(using: update.propertiesJSON)
+                    refreshReadableResourceRoots()
+                    syncFetchAllDirectoryProperties()
                 }
                 forEachWebView { self.applyProperties(update.propertiesJSON, to: $0) }
             case .stop:
