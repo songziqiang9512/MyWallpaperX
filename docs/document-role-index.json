@@ -967,10 +967,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6a6c8df39e15013cfd63d1b93a3154507ec70f4513ef571fdfaae9d73e114870",
+        "sourceSHA256": "3e9604d969a2cd88fc06525ea5e6c0179c921d833ade6a9776787f687482584d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接。",
-        "limitations": "文档导航和签名 Debug 单内屏取证，未验证物理多屏及整机功耗。"
+        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热不抢占待交付退出与原票据恢复。",
+        "limitations": "本次 Linux 受控进程回执与真实控制路径，未验证 macOS 原生进程、实际出画或多屏。"
       }
     },
     {

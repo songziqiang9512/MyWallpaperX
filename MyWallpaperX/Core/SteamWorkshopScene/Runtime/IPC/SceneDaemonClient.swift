@@ -624,8 +624,8 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     /// visible failure state) and is not retried — the restart scheduler
     /// keeps its intent gate.
     func warmSession() {
-        guard transport?.isRunning != true else { return }
-        guard pendingIntent == nil else { return }
+        // A stopped process still owns recovery until its final pipe events drain.
+        guard transport == nil, pendingIntent == nil else { return }
         warmSessionPending = true
         _ = spawnSession(silentHandshakeFailure: true)
     }

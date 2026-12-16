@@ -133,7 +133,7 @@ enum SceneDaemonProtocol {
     func fallbackReplayIntent(requestID:UUID)->ScenePlaybackLoadRequest? { nil }
     func ensureSession()->Bool {false}
     func spawnSession(silentHandshakeFailure:Bool)->Bool {
-        spawns += 1;transport=DaemonProcessTransport();endpointReady=true;return true
+        spawns += 1;sessionGeneration &+= 1;transport=DaemonProcessTransport();endpointReady=true;return true
     }
     func replayPendingIntent() {}
     func sendSimpleCommand(_ command:String){send(["cmd":command])}
@@ -340,6 +340,31 @@ IDLE_TAIL = r'''
             client.handleAudioSpectrumDemand(["requiresSpectrum":requires,
                 "includesDaemonProcessOutput":false,"scopeEpoch":epoch],generation:7)
         }
+        // Process.isRunning can turn false before the main loop drains both pipes.
+        let (recovering, _, _, departing) = active()
+        let ticket = recovering.activeSwitchTicket
+        let lease = recovering.activeResourceLifetime?.lifetime
+        departing.isRunning = false
+        recovering.warmSession()
+        checks["prewarmLeavesUndeliveredExitWithItsOwner"] = recovering.transport === departing
+            && recovering.sessionGeneration == 7 && recovering.spawns == 0
+        exit(recovering, departing)
+        recovering.warmSession()
+        checks["pendingRecoveryKeepsItsSelectionAndLease"] = recovering.transport == nil
+            && recovering.pendingIntent?.recordID == "A" && recovering.pendingSwitchTicket == ticket
+            && recovering.pendingResourceLifetime?.lifetime === lease && recovering.restartReasons.count == 1
+        let empty = SceneDaemonClient()
+        empty.warmSession()
+        let unused = empty.transport!
+        empty.warmSession()
+        checks["repeatedPrewarmReusesOneProcess"] = empty.spawns == 1 && empty.transport === unused
+        unused.isRunning = false
+        empty.handleTermination(status: 0, generation: empty.sessionGeneration)
+        empty.warmSession()
+        let replacement = empty.transport!
+        empty.prepareSwitch(.init(recordID: "B"), ticket: next, resourceLifetime: PlaybackResourceLifetime())
+        checks["prewarmAfterExitCanStillBeAdopted"] = empty.spawns == 2 && replacement !== unused
+            && empty.transport === replacement && empty.pendingRequestID != nil && empty.restartReasons.isEmpty
         let (rollback,_,_,rollbackChild)=active()
         rollback.invalidateRetainedTransport(for:.web)
         checks["newNonSceneIntentPreservesCommittedRollbackOutput"]=rollback.activeIntent?.recordID == "A"
@@ -765,7 +790,7 @@ extension Notification.Name {
             "func cancelPreparationForRuntimeSwitch()",
             "func requestLaunch(_ request: ScenePlaybackLoadRequest)",
             "func startLaunch(_ request: ScenePlaybackLoadRequest, ticket: PlaybackSwitchTicket?)",
-            "func ensureSession() -> Bool", "func replayPendingIntent()",
+            "func warmSession()", "func ensureSession() -> Bool", "func replayPendingIntent()",
             "func stop(postsLaunchState: Bool)",
         )]
         actual += [method(events, signature) for signature in (
