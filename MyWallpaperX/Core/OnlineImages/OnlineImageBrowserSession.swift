@@ -34,7 +34,7 @@ import Foundation
     }
     let source: OnlineImageSource
     @Published private(set) var state: State
-    @Published private(set) var hasReturnContext = false
+    var hasReturnContext: Bool { returnContext != nil }
     private let library: OnlineImageLibrary
     private var task: Task<Void, Never>?
     private var generation = UUID()
@@ -60,7 +60,7 @@ import Foundation
 
     func resetScope() {
         leave(); scope = library.requestScope(source)
-        returnContext = nil; hasReturnContext = false
+        returnContext = nil
         state = .init(query: state.query, author: state.author)
         onBrowseContextChange?()
         onResetScroll?()
@@ -72,7 +72,7 @@ import Foundation
             && state.query.authorIdentifier == query.authorIdentifier
         let author = keepsAuthorOrigin ? state.author : nil
         leave()
-        if !keepsAuthorOrigin { returnContext = nil; hasReturnContext = false }
+        if !keepsAuthorOrigin { returnContext = nil }
         state = .init(query: query, author: author)
         onBrowseContextChange?()
         onResetScroll?(); enter()
@@ -100,18 +100,18 @@ import Foundation
         case .wallhaven(var value): value.authorUsername = author.id; value.search = ""; query = .wallhaven(value)
         case .pixiv(var value): value.authorID = author.id; value.search = ""; query = .pixiv(value)
         }
-        state = .init(query: query, author: author); hasReturnContext = true
+        state = .init(query: query, author: author)
         onBrowseContextChange?()
         onResetScroll?(); enter()
     }
 
-    func goBack() {
-        guard scope == library.requestScope(source) else { resetScope(); return }
-        guard let previous = returnContext else { return }
-        leave(); returnContext = nil; state = previous; hasReturnContext = false
+    func restoreReturnContext() -> Bool {
+        guard scope == library.requestScope(source) else { resetScope(); return false }
+        guard let previous = returnContext else { return false }
+        leave(); returnContext = nil; state = previous
         onBrowseContextChange?()
         onRestoreReturnScroll?()
-        enter()
+        return true
     }
 
     func refresh() {
@@ -161,7 +161,7 @@ import Foundation
                 let replacesScope = scope != currentScope
                 if replacesScope {
                     requestFirstPage = .initial
-                    returnContext = nil; hasReturnContext = false
+                    returnContext = nil
                     state = .init(query: query, author: state.author); state.isLoading = true
                     scope = currentScope
                     onBrowseContextChange?()

@@ -35,7 +35,12 @@ import Foundation
     var hasReturnContext = false
     init(_ source: OnlineImageSource) { self.source = source }
     func openAuthor(_ author: OnlineImageAuthor) { hasReturnContext = true }
-    func goBack() { hasReturnContext = false }
+    var entries = 0
+    func enter() { entries += 1 }
+    func restoreReturnContext() -> Bool {
+        defer { hasReturnContext = false }
+        return hasReturnContext
+    }
 }
 
 @MainActor private final class NavigationOnlineGridLeaves {
@@ -173,6 +178,8 @@ import Foundation
         for source in OnlineImageSource.allCases {
             let page: WallpaperLibraryPage = source == .wallhaven ? .wallhaven : .pixiv
             let author = OnlineImageAuthor(source: source, id: "123")
+            let session = owner.onlineImages.session(for: page)!
+            let entryCount = session.entries
             owner.navigate(to: .playlists); owner.openDirectoryCard(a)
             let held = owner.makeDirectoryReturnAction()
             owner.permitsInput = false
@@ -188,7 +195,7 @@ import Foundation
             held?()
             checks["\(source)-author-back-restores-member-with-fresh-directory-admission"] = presentation.page == .playlist(a)
                 && presentation.queryState == memberQuery && owner.makeDirectoryReturnAction() != nil
-                && !owner.onlineImages.hasReturnContext(for: page)
+                && !owner.onlineImages.hasReturnContext(for: page) && session.entries == entryCount
             owner.makeDirectoryReturnAction()?()
             checks["\(source)-second-back-restores-directory-and-scroll"] = presentation.page == .playlists
                 && presentation.queryState == directoryQuery && presentation.directoryScrollAnchor == b
@@ -204,6 +211,7 @@ import Foundation
             owner.navigate(to: page)
             owner.onlineImages.openAuthor(author, from: page); owner.onlineImages.goBack()
             checks["\(source)-online-origin-stays-online"] = presentation.page == page && !owner.storesDirectoryReturnContext
+                && session.entries == entryCount + 1
         }
 
         owner.navigate(to: .playlist(b))

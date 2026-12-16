@@ -246,10 +246,13 @@ import Combine
     }
 
     func goBack() {
-        guard let session = session(for: workspace.presentation.page) else { return }
+        let page = workspace.presentation.page
+        guard let session = session(for: page) else { return }
         let origin = authorOrigins.removeValue(forKey: session.source)
-        session.goBack()
+        let restored = session.restoreReturnContext()
         if let origin, origin.resetEpoch == workspace.relationships.resetEpoch { onNavigate?(origin.page, origin.fromDirectory) }
+        // Resume only if Back stayed on this source, including a declined route.
+        if restored, workspace.presentation.page == page { session.enter() }
         onChange?()
     }
 

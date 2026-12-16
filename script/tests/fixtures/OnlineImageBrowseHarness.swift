@@ -409,7 +409,7 @@ private struct BrowseFixtureFailure: LocalizedError {
         && session.state.author == authorIdentity && session.state.query == filteredQuery && captures == 1
     session.openAuthor(.init(source: source, id: "88", name: "另一位作者"))
     let laterAuthor = try await request(library, count: 5)
-    session.goBack()
+    if session.restoreReturnContext() { session.enter() }
     checks[prefix + "author-back-restores-original-query-pages-and-continuation"] = session.state.query == origin.query
         && session.state.items == origin.items && session.state.next == origin.next && session.state.firstPageIDs == origin.firstPageIDs
         && session.state.total == origin.total && session.state.checkedAt == origin.checkedAt && session.state.refreshToken == origin.refreshToken
@@ -440,7 +440,10 @@ private struct BrowseFixtureFailure: LocalizedError {
     let query = session.state.query
     session.openAuthor(.init(source: source, id: "77", name: "作者"))
     let author = try await request(library, count: 2)
-    session.goBack()
+    let recovered = session.restoreReturnContext()
+    checks[source.rawValue + ":restoring-unloaded-search-without-entry-stays-idle"] = recovered
+        && session.state.query == query && !session.state.isLoading && library.client.requests.count == 2
+    session.enter()
     let restored = try await request(library, count: 3)
     checks[source.rawValue + ":author-back-restarts-an-unloaded-origin"] = session.state.query == query
         && library.client.requests[restored].query == query && session.state.isLoading && !session.state.hasLoaded
@@ -456,6 +459,21 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("restored unloaded origin") { !session.state.isLoading }
     checks[source.rawValue + ":unloaded-origin-eventually-publishes-current-request"] = session.state.hasLoaded
         && session.state.items.map(\.artworkID) == ["current-origin"]
+    session.fixtureExpireCache()
+    let stale = session.state
+    session.openAuthor(.init(source: source, id: "88"))
+    let pending = try await request(library, count: 4)
+    let returned = session.restoreReturnContext()
+    try await respond(library, index: pending, result: .success(.init(items: [], next: nil)))
+    checks[source.rawValue + ":restoring-expired-origin-defers-refresh-until-entry"] = returned && !session.state.isLoading
+        && session.state.query == query && session.state.items == stale.items && session.state.checkedAt == stale.checkedAt
+        && library.client.requests.count == 4
+    session.enter(); session.enter()
+    let validate = try await request(library, count: 5)
+    checks[source.rawValue + ":reentering-expired-origin-revalidates-once"] = library.client.requests.count == 5
+        && library.client.requests[validate].query == query && library.client.requests[validate].page == .init()
+    try await respond(library, index: validate, result: .success(.init(items: stale.items, next: nil)))
+    try await waitFor("revalidated restored origin") { !session.state.isLoading }
     session.leave()
 }
 
@@ -581,8 +599,8 @@ private struct BrowseFixtureFailure: LocalizedError {
     let author = try await request(library, count: 8)
     try await respond(library, index: author, result: .success(.init(items: [artwork(source, "96")], next: nil)))
     try await waitFor("scope d author") { !session.state.isLoading }
-    changeScope("scope-e"); session.goBack()
-    checks[prefix + "author-back-cannot-restore-previous-account-cache-without-ui-reset"] = !session.hasReturnContext
+    changeScope("scope-e"); let restored = session.restoreReturnContext()
+    checks[prefix + "author-back-cannot-restore-previous-account-cache-without-ui-reset"] = !restored && !session.hasReturnContext
         && session.state.items.isEmpty && !session.state.isLoading && library.client.requests.count == 8
     session.leave()
 }
