@@ -242,7 +242,8 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("refresh failure") { !session.state.isLoading }
     checks["failed-explicit-refresh-retains-old-pages-and-continuation"] = session.state.items == old.items
         && session.state.next == old.next && session.state.hasLoaded && session.state.error == "controlled refresh failure"
-    session.refresh()
+    checks["failed-explicit-refresh-classifies-retry-with-old-continuation"] = session.state.hasFirstPageFailure
+    session.retryFirstPage()
     let retry = try await request(library, count: 4)
     checks["failed-explicit-refresh-can-be-retried-at-home-page"] = library.client.requests[retry].page == .init()
         && session.state.error == nil && session.state.items == old.items
@@ -281,6 +282,54 @@ private struct BrowseFixtureFailure: LocalizedError {
     checks["failed-manual-refresh-keeps-old-cursor-dedupe"] =
         session.state.next == nil && session.state.items.map(\.artworkID) == ["71", "72", "73"]
     session.leave()
+}
+
+@MainActor private func revalidationFailure(_ checks: inout [String: Bool], source: OnlineImageSource) async throws {
+    let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: source, library: library)
+    let next = OnlineImagePageRequest(page: 2, offset: 24)
+    let third = OnlineImagePageRequest(page: 3, offset: 48)
+    var resets = 0
+    session.onResetScroll = { resets += 1 }
+    session.openAuthor(.init(source: source, id: "75"))
+    let first = try await request(library, count: 1)
+    try await respond(library, index: first, result: .success(.init(items: [artwork(source, "71")], next: next)))
+    try await waitFor("author initial") { !session.state.isLoading }
+    session.loadMore()
+    let second = try await request(library, count: 2)
+    try await respond(library, index: second, result: .success(.init(items: [artwork(source, "72")], next: third)))
+    try await waitFor("author loaded continuation") { !session.state.isLoading }
+    let token = session.state.refreshToken, beforeReset = resets
+    session.fixtureExpireCache(); session.enter()
+    let stale = try await request(library, count: 3)
+    try await respond(library, index: stale, result: .failure(OnlineImageError.rateLimited))
+    try await waitFor("author background failure") { !session.state.isLoading }
+    checks[source.rawValue + ":stale-author-failure-keeps-rows-and-old-continuation"] =
+        session.state.hasFirstPageFailure && session.state.next == third
+        && session.state.items.map(\.artworkID) == ["71", "72"]
+    session.retryFirstPage()
+    let retry = try await request(library, count: 4)
+    checks[source.rawValue + ":retry-revalidates-home-without-replacing-author-snapshot"] =
+        library.client.requests[retry].page == .init() && !library.client.requests[retry].refreshAuthorSnapshot
+        && session.state.refreshToken == token && resets == beforeReset
+    try await respond(library, index: retry, result: .success(.init(items: [artwork(source, "71", "updated")], next: nil)))
+    try await waitFor("author background retry") { !session.state.isLoading }
+    checks[source.rawValue + ":home-retry-keeps-old-pagination-and-anchor"] =
+        !session.state.hasFirstPageFailure && session.state.items.map(\.title) == ["updated", "72"]
+        && session.state.next == third && resets == beforeReset
+    session.refresh()
+    let refresh = try await request(library, count: 5)
+    try await respond(library, index: refresh, result: .failure(OnlineImageError.rateLimited))
+    try await waitFor("author explicit failure") { !session.state.isLoading }
+    session.retryFirstPage()
+    let secondRetry = try await request(library, count: 6)
+    checks[source.rawValue + ":retry-explicit-author-refresh-keeps-explicit-intent"] =
+        library.client.requests[secondRetry].page == .init()
+        && library.client.requests[secondRetry].refreshAuthorSnapshot == (source == .pixiv)
+        && session.state.refreshToken != token
+    try await respond(library, index: secondRetry, result: .success(.init(items: [artwork(source, "73")], next: nil)))
+    try await waitFor("author explicit retry") { !session.state.isLoading }
+    checks[source.rawValue + ":explicit-author-retry-replaces-old-pagination"] =
+        session.state.items.map(\.artworkID) == ["73"] && session.state.next == nil && resets == beforeReset + 1
 }
 
 @MainActor private func emptyFilteredPages(_ checks: inout [String: Bool]) async throws {
@@ -659,6 +708,8 @@ private struct BrowseFixtureFailure: LocalizedError {
         try await queryAndCancellation(&checks)
         try await refreshFailure(&checks)
         try await refreshFailureRetainsCursors(&checks)
+        try await revalidationFailure(&checks, source: .wallhaven)
+        try await revalidationFailure(&checks, source: .pixiv)
         try await emptyFilteredPages(&checks)
         try await cursorDeduplication(&checks)
         try await authorReturn(&checks, source: .wallhaven)

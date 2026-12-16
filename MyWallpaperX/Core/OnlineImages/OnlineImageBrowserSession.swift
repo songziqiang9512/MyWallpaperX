@@ -12,6 +12,9 @@ import Foundation
             switch self { case .wallhaven(let q): q.authorUsername; case .pixiv(let q): q.authorID }
         }
     }
+    fileprivate enum FirstPage { case initial, refresh, revalidate }
+    fileprivate struct Failure { var message: String; var firstPage: FirstPage? }
+
     struct State {
         var query: Query
         var items: [OnlineImageArtwork] = []
@@ -20,7 +23,9 @@ import Foundation
         var seenCursors: Set<OnlineImagePageRequest> = []
         var total: Int?
         var notice: String?
-        var error: String?
+        fileprivate var failure: Failure?
+        var error: String? { failure?.message }
+        var hasFirstPageFailure: Bool { failure?.firstPage != nil }
         var isLoading = false
         var hasLoaded = false
         var checkedAt: Date?
@@ -47,8 +52,8 @@ import Foundation
 
     func enter() {
         if scope != library.requestScope(source) { resetScope() }
-        if !state.hasLoaded, !state.isLoading { fetch(request: .init(), background: false, reset: true) }
-        else if let checked = state.checkedAt, Date().timeIntervalSince(checked) >= 300 { fetch(request: .init(), background: true) }
+        if !state.hasLoaded, !state.isLoading { fetch(request: .init(), firstPage: .initial) }
+        else if let checked = state.checkedAt, Date().timeIntervalSince(checked) >= 300 { fetch(request: .init(), firstPage: .revalidate) }
     }
 
     func leave() { task?.cancel(); task = nil; generation = UUID(); state.isLoading = false }
@@ -111,25 +116,32 @@ import Foundation
 
     func refresh() {
         state.refreshToken = UUID()
-        fetch(request: .init(), background: false, reset: true, refreshAuthorSnapshot: true)
+        fetch(request: .init(), firstPage: .refresh)
+    }
+    func retryFirstPage() {
+        guard !state.isLoading, let firstPage = state.failure?.firstPage else { return }
+        if firstPage == .refresh { refresh() }
+        else { fetch(request: .init(), firstPage: firstPage) }
     }
     func loadMore() {
         guard let next = state.next, !state.isLoading else { return }
         guard !state.seenCursors.contains(next) else { state.next = nil; return }
-        fetch(request: next, background: false)
+        fetch(request: next)
     }
 
-    private func fetch(request: OnlineImagePageRequest, background: Bool, reset: Bool = false,
-                       refreshAuthorSnapshot: Bool = false) {
+    private func fetch(request: OnlineImagePageRequest, firstPage: FirstPage? = nil) {
+        let background = firstPage == .revalidate
+        let reset = firstPage != nil && !background
         guard !state.isLoading || reset else { return }
         if reset, state.isLoading { leave() }
         let id = UUID(); generation = id
         let query = state.query, source = self.source
         var loading = state
-        loading.isLoading = true; loading.error = nil
+        loading.isLoading = true; loading.failure = nil
         state = loading
         task = Task { [weak self, library] in
             var preparedScope: String?
+            var requestFirstPage = firstPage
             do {
                 let fetchPage: (OnlineImagePageRequest, Bool) async throws -> OnlineImagePage
                 switch query {
@@ -148,6 +160,7 @@ import Foundation
                 preparedScope = currentScope
                 let replacesScope = scope != currentScope
                 if replacesScope {
+                    requestFirstPage = .initial
                     returnContext = nil; hasReturnContext = false
                     state = .init(query: query, author: state.author); state.isLoading = true
                     scope = currentScope
@@ -155,7 +168,7 @@ import Foundation
                     onResetScroll?()
                 }
                 let sentRequest = replacesScope ? OnlineImagePageRequest() : request
-                let page = try await fetchPage(sentRequest, refreshAuthorSnapshot && !replacesScope)
+                let page = try await fetchPage(sentRequest, requestFirstPage == .refresh)
                 guard !Task.isCancelled, generation == id, state.query == query else { return }
                 guard library.requestScope(source) == currentScope else { resetScope(); return }
                 var completed = state
@@ -196,7 +209,10 @@ import Foundation
             } catch {
                 guard let self, !Task.isCancelled, generation == id else { return }
                 if let preparedScope, preparedScope != library.requestScope(source) { resetScope(); return }
-                state.error = error.localizedDescription; state.isLoading = false; task = nil
+                var failed = state
+                failed.failure = .init(message: error.localizedDescription, firstPage: requestFirstPage)
+                failed.isLoading = false
+                state = failed; task = nil
             }
         }
     }

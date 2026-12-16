@@ -28,12 +28,13 @@ struct PagingArtwork {
         var items: [PagingArtwork] = []
         var next: OnlineImagePageRequest? = .init(page: 2)
         var notice: String?, error: String?
-        var isLoading = false, hasLoaded = true
+        var isLoading = false, hasLoaded = true, hasFirstPageFailure = false
     }
     var state = State()
     var calls = 0, refreshes = 0
     func loadMore() { calls += 1; state.isLoading = true }
     func refresh() { refreshes += 1; state.isLoading = true }
+    func retryFirstPage() { if state.hasFirstPageFailure { refresh() } }
 }
 nonisolated struct PagingRequest: Sendable { let cacheURL: URL }
 struct PagingLibrary {
@@ -142,11 +143,19 @@ actor OnlineImageThumbnailCache {
         probe.session.state.isLoading = false
         probe.grid.onScrollSettled?(); probe.viewport([], [], request: request)
         checks["empty-page-next-gesture-continues"] = probe.session.calls == beforeEmptyAuto + 2
-        probe.session.state.isLoading = false; probe.session.state.next = nil; probe.session.state.error = "initial failure"
-        probe.grid.onScrollSettled?()
-        checks["first-page-failure-can-retry-by-scrolling-with-no-button"] = probe.session.refreshes == 1
+        probe.session.state.isLoading = false; probe.session.state.error = "home failed"
+        probe.session.state.hasFirstPageFailure = true; probe.session.state.next = .init(page: 5)
+        let beforeRetry = probe.session.calls
+        probe.viewport([], [], request: request)
+        checks["failed-first-page-keeps-error-even-with-old-next-visible"] = probe.session.calls == beforeRetry
+        probe.grid.onScrollSettled?(); probe.viewport([], [], request: request)
+        checks["first-page-failure-retries-home-with-old-next"] = probe.session.refreshes == 1 && probe.session.calls == beforeRetry
+        probe.session.state.next = nil; probe.session.state.isLoading = false
         probe.acceptsInput = false; probe.grid.onScrollSettled?()
         checks["modal-scroll-cannot-retry-underlying-page"] = probe.session.refreshes == 1
+        probe.acceptsInput = true; probe.grid.onScrollSettled?()
+        checks["first-page-failure-can-retry-by-scrolling-with-no-button"] = probe.session.refreshes == 2
+        probe.session.state.hasFirstPageFailure = false
         let callsBeforeHidden = probe.session.calls
         probe.shown = false; probe.session.state.isLoading = false; probe.session.state.next = .init(page: 5)
         probe.viewport([], [], request: request)

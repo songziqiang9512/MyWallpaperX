@@ -136,7 +136,7 @@ import Combine
             }
             guard acceptsInput, !session.state.isLoading else { return }
             autoLoadedCursor = nil
-            if session.state.next == nil, session.state.error != nil { session.refresh() }
+            session.retryFirstPage()
         }
         grid.onViewport = { [weak self] visible, prefetch, request in
             if self?.shown == true { self?.revealAuthorGridIfReady() }
@@ -412,7 +412,8 @@ import Combine
                 prefetched.removeValue(forKey: content.reference)?.cancel()
             }
         }
-        if !session.state.isLoading, let next = session.state.next, autoLoadedCursor?.request != next,
+        if !session.state.isLoading, !session.state.hasFirstPageFailure,
+           let next = session.state.next, autoLoadedCursor?.request != next,
            (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
             autoLoadedCursor = (next, grid.scrollView.isGridScrolling)
             autoLoadRequestInFlight = true
