@@ -40,6 +40,7 @@ public final class WallpaperEngine: NSObject {
         var launched = false
 #endif
         var latestFinalizedPlayRequestID: Int?
+        var isClosingVideoInput = false
 
 
         init(displayID: CGDirectDisplayID, transport: DaemonProcessTransport) {

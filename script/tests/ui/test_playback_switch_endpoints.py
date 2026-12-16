@@ -29,6 +29,7 @@ final class DaemonProcessTransport {
     var onOutput: ((Data)->Void)?, onError: ((String)->Void)?, onTermination: ((Int32)->Void)?
     var sent: [Data] = []; var stopRequested = false
     var requiredWriteLimit = Int.max
+    var rejectedRequired = 0
     var isRunning: Bool { process.isRunning }
     init(executableURL: URL, arguments: [String], playbackRenderer: Bool = false) {
         self.arguments = arguments
@@ -42,6 +43,7 @@ final class DaemonProcessTransport {
         throw NSError(domain: "endpoint.start", code: 1)
     }
     @discardableResult func sendRequired(_ data: Data) -> Bool {
+        guard !stopRequested else { rejectedRequired += 1; return false }
         guard sent.count < requiredWriteLimit else { return false }
         sent.append(data)
         return isRunning
@@ -393,6 +395,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
         shell = shell.replace('// REAL_VIDEO_PAUSE', '\n'.join(declaration(pause_path.read_text(), signature) for signature in (
             '    func sendPlaybackPaused(', '    func applyPlaybackPaused(')))
         shell = shell.replace('// REAL_WEB_PROPERTIES', '')
+        shell = shell.replace(source_block(shell, 'func send(_ command:'),
+            source_block(event_path.read_text(), 'func send(_ command:'))
         types = types_path.read_text()
         shell += '\n' + '\n'.join(source_block(types, signature) for signature in (
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))

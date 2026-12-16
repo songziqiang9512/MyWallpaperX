@@ -197,6 +197,43 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             for session in sessions { session.transport.end() }
             manager.stopAutoSwitchTimer()
         }
+        // The transport's forced stop closes input before physical exit.
+        // A fresh selection must not submit a play to that old helper.
+        do {
+            let (manager, engine, _, _) = setup()
+            let (_, old) = prepare(manager, engine, index: 0); show(engine, old)
+            let (_, replacement) = prepare(manager, engine, index: 1)
+            let screens = replacement.sessions.values.sorted { $0.displayID < $1.displayID }
+            for screen in screens {
+                let sent = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
+                var ack = event("outputActivityChanged", execution: old, session: screen)
+                ack.activityID = sent.activityID; ack.outputActive = false
+                engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(ack), for: screen)
+            }
+            manager.switchFailed(replacement.ticket, reason: "controlled activation failure")
+            let first = screens[0], closing = screens[1]
+            let report = event("cancelled", execution: replacement, session: first)
+            engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(report), for: first)
+            guard let watchdog = replacement.timeout else { fatalError("Missing cancellation deadline") }
+            watchdog.perform()
+            precondition(closing.transport.stopRequested && closing.process.isRunning)
+            let rejectedBefore = closing.transport.rejectedRequired
+            let ticket = manager.requestLibraryPlayback(reference: references[0], from: snapshot)!
+            checks["closing-video-does-not-admit-new-request-until-exit"] = engine.videoCandidate == nil
+                && engine.deferredVideoPreparation?.ticket == ticket && closing.transport.rejectedRequired == rejectedBefore
+            let late = event("cancelled", execution: replacement, session: closing)
+            engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(late), for: closing)
+            checks["closing-video-does-not-trust-a-late-cancel-ack"] = !replacement.retired && engine.videoCandidate == nil
+                && engine.deferredVideoPreparation?.ticket == ticket && closing.process.isRunning
+            closing.transport.end()
+            checks["closing-video-exit-launches-current-ticket-on-a-fresh-helper"] = replacement.retired
+                && engine.deferredVideoPreparation == nil && engine.videoCandidate?.ticket == ticket
+                && engine.videoCandidate?.sessions[closing.displayID].map { $0 !== closing } == true
+            manager.stopCurrentPlayback()
+            for screen in engine.videoExecutions.values.flatMap({ $0.sessions.values }) where screen.process.isRunning {
+                screen.transport.end()
+            }
+        }
         // A is visible on both screens. Its single-display recovery prepares
         // after B obtains an async import ticket but before B starts decoding.
         do {

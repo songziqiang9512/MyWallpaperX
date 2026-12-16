@@ -72,6 +72,7 @@ extension WallpaperEngine {
     func updatePreparedVideoDisplayScope(_ enabled: Bool) {
         videoCandidate?.multiDisplayEnabled = enabled
         deferredVideoPreparation?.multiDisplayEnabled = enabled
+        runDeferredVideoPreparationIfPossible()
     }
 
     func applyActiveVideoDisplayScope(_ enabled: Bool, executionID: UUID) {
@@ -97,7 +98,9 @@ extension WallpaperEngine {
             switchFailed?(ticket, "Video process admission is closed"); return
         }
         if let pending = videoCandidate, pending.ticket.epoch > ticket.epoch { return }
+        if let deferred = deferredVideoPreparation, deferred.ticket.epoch > ticket.epoch { return }
         if let active = activeVideoExecution, active.ticket.epoch > ticket.epoch { return }
+        deferredVideoPreparation = nil
         if let visible = videoCandidate, visible.activated, !visible.cancelling,
            visible.hasCompleteVisibility {
             deferredVideoPreparation = .init(wallpaper: wallpaper, ticket: ticket,
@@ -109,6 +112,11 @@ extension WallpaperEngine {
         adoptIntentEpoch(ticket.epoch)
         scanDisplays()
         let displays = videoTargetDisplayIDs(multiDisplayEnabled: multiDisplayEnabled)
+        if displays.contains(where: isVideoPreparationBlocked(on:)) {
+            deferredVideoPreparation = .init(wallpaper: wallpaper, ticket: ticket,
+                multiDisplayEnabled: multiDisplayEnabled, fillMode: videoFillMode, shouldLoop: shouldLoopCurrentItem)
+            return
+        }
         let execution = VideoSwitchExecution(ticket: ticket, wallpaper: wallpaper,
             path: normalizedPath(wallpaper.path), multiDisplayEnabled: multiDisplayEnabled,
             fillMode: videoFillMode, shouldLoop: shouldLoopCurrentItem)
@@ -290,9 +298,14 @@ extension WallpaperEngine {
             shouldLoopCurrentItem: execution.shouldLoop)
     }
 
-    private func runDeferredVideoPreparationIfPossible() {
-        guard videoCandidate == nil, let deferred = deferredVideoPreparation else { return }
-        deferredVideoPreparation = nil
+    private func isVideoPreparationBlocked(on display: UInt32) -> Bool {
+        displaySessions[display]?.isClosingVideoInput == true
+    }
+
+    func runDeferredVideoPreparationIfPossible() {
+        guard videoCandidate == nil, let deferred = deferredVideoPreparation,
+              !videoTargetDisplayIDs(multiDisplayEnabled: deferred.multiDisplayEnabled)
+                  .contains(where: isVideoPreparationBlocked(on:)) else { return }
         prepareVideoSwitch(deferred.wallpaper, ticket: deferred.ticket,
             multiDisplayEnabled: deferred.multiDisplayEnabled, videoFillMode: deferred.fillMode,
             shouldLoopCurrentItem: deferred.shouldLoop)
@@ -339,6 +352,7 @@ extension WallpaperEngine {
                 guard let session = execution.sessions[display] else { continue }
                 // No ACK means silence/visibility is unproved. Reclaim the exact
                 // helper; actual exit supplies the cancellation acknowledgement.
+                session.isClosingVideoInput = true
                 session.transport.requestGracefulStop(gracePeriod: 0)
                 self.refreshVideoSpectrumTargets()
             }
@@ -351,6 +365,7 @@ extension WallpaperEngine {
         guard let execution = videoExecution(for: event, session: session), execution.cancelling,
               event.activationID == execution.activationID,
               event.preparationGeneration == execution.generations[session.displayID] else { return }
+        guard !session.isClosingVideoInput else { return }
         execution.cancellationDisplays.remove(session.displayID)
         finishVideoCancellationIfPossible(execution)
     }
@@ -405,7 +420,9 @@ extension WallpaperEngine {
             acknowledgement.awaitingExit = acknowledgement.pendingDisplays
             self.videoOutputAcknowledgements[id] = acknowledgement
             for display in acknowledgement.pendingDisplays {
-                acknowledgement.sessions[display]?.transport.requestGracefulStop(gracePeriod: 0)
+                guard let session = acknowledgement.sessions[display] else { continue }
+                session.isClosingVideoInput = true
+                session.transport.requestGracefulStop(gracePeriod: 0)
             }
         }
     }
@@ -490,6 +507,7 @@ extension WallpaperEngine {
     }
 
     func videoSessionDidExit(_ session: DisplayDaemonSession, wasCurrent: Bool) {
+        defer { runDeferredVideoPreparationIfPossible() }
         for execution in Array(videoExecutions.values) where execution.sessions[session.displayID] === session {
             if execution.retired {
                 execution.retirementDisplays.remove(session.displayID)

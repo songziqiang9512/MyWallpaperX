@@ -223,6 +223,8 @@ final class WallpaperEngine: NSObject {
     var displayIDs: [CGDirectDisplayID] = [], displayFrames: [CGRect] = []
     var displaySessions: [CGDirectDisplayID: Session] = [:]
     var activeVideoExecution: Execution?, videoCandidate: Execution?
+    var deferredVideoPreparation: String?
+    func runDeferredVideoPreparationIfPossible() {}
     var currentWallpaper: String? = "unchanged-video"
     var currentMultiDisplayEnabled = false, currentShouldLoopCurrentItem = true
     var currentVideoFillMode = "aspectFit"

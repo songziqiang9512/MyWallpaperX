@@ -15,8 +15,9 @@ extension WallpaperEngine {
 
     func ensureSession(for displayID: CGDirectDisplayID) -> DisplayDaemonSession? {
         guard DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return nil }
-        if let session = displaySessions[displayID], session.process.isRunning {
-            return session
+        if let session = displaySessions[displayID] {
+            guard !session.isClosingVideoInput else { return nil }
+            if session.process.isRunning { return session }
         }
 
         terminateSession(for: displayID)

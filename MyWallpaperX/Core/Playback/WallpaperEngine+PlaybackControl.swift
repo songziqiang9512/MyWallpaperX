@@ -31,6 +31,10 @@ extension WallpaperEngine {
         let previousIDs = displayIDs
         let previousFrames = displayFrames
         guard scanDisplays() else { return }
+        if videoCandidate == nil, deferredVideoPreparation != nil {
+            runDeferredVideoPreparationIfPossible()
+            return
+        }
         if let candidate = videoCandidate, candidate.hasCompleteVisibility {
             if !candidate.lostDisplayDuringHandoff {
                 candidate.lostDisplayDuringHandoff = candidate.sessions.keys.contains { !displayIDs.contains($0) }

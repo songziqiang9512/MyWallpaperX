@@ -14,7 +14,7 @@ extension WallpaperEngine {
     }
 
     func send(_ command: DaemonCommand, to session: DisplayDaemonSession) {
-        guard let data = try? DaemonNewlineJSON.encode(command) else { return }
+        guard !session.isClosingVideoInput, let data = try? DaemonNewlineJSON.encode(command) else { return }
         if command.action == "setSpectrumLevels" {
             session.transport.sendLatest(data)
         } else {
