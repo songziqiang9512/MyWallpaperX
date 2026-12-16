@@ -74,51 +74,7 @@ extension SteamWorkshopService {
     }
 
     func refreshSelectedDownloadInspectorDetailIfNeeded(forceRefresh: Bool, metadataIsStale: Bool = false) {
-        guard let item = selectedDownloadInspectorItem else { return }
-        let needsDetails = SteamWorkshopDetailRefreshSupport.needsRefresh(item)
-        guard forceRefresh || needsDetails || metadataIsStale else { return }
-        let showsProgress = forceRefresh || needsDetails
-        if let selectedItemDetailTask, !selectedItemDetailTask.isCancelled,
-           inFlightDetailItemID == item.id, !forceRefresh {
-            return
-        }
-
-        selectedItemDetailTask?.cancel()
-        inFlightDetailItemID = item.id
-        isRefreshingSelectedDownloadDetailItem = showsProgress
-        selectedDownloadDetailError = nil
-
-        selectedItemDetailTask = Task(priority: showsProgress ? .userInitiated : .utility) { [weak self] in
-            do {
-                guard let self else { return }
-                let refreshed = try await self.fetchWorkshopItemViaSteamKit(
-                    fallback: item
-                )
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard !Task.isCancelled else { return }
-                    self.selectedItemDetailTask = nil
-                    if self.inFlightDetailItemID == item.id { self.inFlightDetailItemID = nil }
-                    guard self.selectedDownloadInspectorItem?.id == item.id else { return }
-                    self.selectedDownloadDetailItem = refreshed
-                    self.mergeBrowserItem(refreshed)
-                    self.persistRefreshedDownloadMetadata(refreshed)
-                    self.isRefreshingSelectedDownloadDetailItem = false
-                    self.selectedDownloadDetailError = nil
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard let self else { return }
-                    guard !Task.isCancelled else { return }
-                    self.selectedItemDetailTask = nil
-                    if self.inFlightDetailItemID == item.id { self.inFlightDetailItemID = nil }
-                    guard self.selectedDownloadInspectorItem?.id == item.id else { return }
-                    self.isRefreshingSelectedDownloadDetailItem = false
-                    self.selectedDownloadDetailError = showsProgress ? error.localizedDescription : nil
-                }
-            }
-        }
+        refreshInspectorDetail(.download, forceRefresh: forceRefresh, metadataIsStale: metadataIsStale)
     }
 
     func persistRefreshedDownloadMetadata(_ item: SteamWorkshopBrowserItem, fetchedAt: Date = Date()) {
@@ -227,51 +183,63 @@ extension SteamWorkshopService {
         previewReloadToken += 1
     }
 
+    private enum DetailConsumer {
+        case browser, download
+    }
+
     private func refreshSelectedBrowserItemDetailIfNeeded(forceRefresh: Bool) {
-        guard let item = selectedBrowserItem else { return }
-        if !forceRefresh && !SteamWorkshopDetailRefreshSupport.needsRefresh(item) {
-            return
-        }
+        refreshInspectorDetail(.browser, forceRefresh: forceRefresh)
+    }
+
+    private func refreshInspectorDetail(_ consumer: DetailConsumer, forceRefresh: Bool, metadataIsStale: Bool = false) {
+        let isDownload = consumer == .download
+        guard let item = isDownload ? selectedDownloadInspectorItem : selectedBrowserItem else { return }
+        let showsProgress = forceRefresh || SteamWorkshopDetailRefreshSupport.needsRefresh(item)
+        guard showsProgress || metadataIsStale else { return }
         if let selectedItemDetailTask, !selectedItemDetailTask.isCancelled,
-           inFlightDetailItemID == item.id, !forceRefresh {
-            return
-        }
+           inFlightDetailItemID == item.id, !forceRefresh { return }
 
         selectedItemDetailTask?.cancel()
         inFlightDetailItemID = item.id
-        isRefreshingSelectedBrowserItem = true
-        selectedBrowserItemError = nil
-
-        selectedItemDetailTask = Task(priority: .userInitiated) { [weak self] in
+        setDetailRefreshFeedback(consumer, refreshing: showsProgress, error: nil)
+        selectedItemDetailTask = Task(priority: showsProgress ? .userInitiated : .utility) { [weak self] in
+            let result: Result<SteamWorkshopBrowserItem, Error>
             do {
                 guard let self else { return }
-                let refreshed = try await self.fetchWorkshopItemViaSteamKit(
-                    fallback: item
-                )
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard !Task.isCancelled else { return }
-                    self.selectedItemDetailTask = nil
-                    if self.inFlightDetailItemID == item.id { self.inFlightDetailItemID = nil }
-                    guard self.selectedBrowserItem?.id == item.id else { return }
-                    self.selectedBrowserItem = refreshed
+                result = .success(try await self.fetchWorkshopItemViaSteamKit(fallback: item))
+            } catch {
+                result = .failure(error)
+            }
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self, !Task.isCancelled else { return }
+                self.selectedItemDetailTask = nil
+                if self.inFlightDetailItemID == item.id { self.inFlightDetailItemID = nil }
+                let current = isDownload ? self.selectedDownloadInspectorItem : self.selectedBrowserItem
+                guard current?.id == item.id else { return }
+                switch result {
+                case .success(let refreshed):
+                    if isDownload { self.selectedDownloadDetailItem = refreshed }
+                    else { self.selectedBrowserItem = refreshed }
                     self.mergeBrowserItem(refreshed)
                     self.persistRefreshedDownloadMetadata(refreshed)
-                    self.isRefreshingSelectedBrowserItem = false
-                    self.selectedBrowserItemError = nil
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard let self else { return }
-                    guard !Task.isCancelled else { return }
-                    self.selectedItemDetailTask = nil
-                    if self.inFlightDetailItemID == item.id { self.inFlightDetailItemID = nil }
-                    guard self.selectedBrowserItem?.id == item.id else { return }
-                    self.isRefreshingSelectedBrowserItem = false
-                    self.selectedBrowserItemError = error.localizedDescription
+                    self.setDetailRefreshFeedback(consumer, refreshing: false, error: nil)
+                case .failure(let error):
+                    self.setDetailRefreshFeedback(consumer, refreshing: false,
+                        error: showsProgress ? error.localizedDescription : nil)
                 }
             }
+        }
+    }
+
+    private func setDetailRefreshFeedback(_ consumer: DetailConsumer, refreshing: Bool, error: String?) {
+        switch consumer {
+        case .browser:
+            isRefreshingSelectedBrowserItem = refreshing
+            selectedBrowserItemError = error
+        case .download:
+            isRefreshingSelectedDownloadDetailItem = refreshing
+            selectedDownloadDetailError = error
         }
     }
 }

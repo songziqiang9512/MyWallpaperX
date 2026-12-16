@@ -366,16 +366,8 @@ final class SteamDownloadJobStore: ObservableObject {
         }
         var candidate = jobs
         candidate[index] = next
-        let current = history
-        var updates: [SteamDownloadHistoryEntry] = []
-        if next.state != jobs[index].state, let entry = historyEntry(for: next) {
-            updates.append(entry)
-        }
-        save(candidate, history: current, replacing: updates)
-        guard lastSaveSucceeded else { return nil }
-        jobs = candidate
-        history = retainedHistory(current, now: next.updatedAt, replacing: updates)
-        return next
+        let terminal = next.state != jobs[index].state ? historyEntry(for: next) : nil
+        return commit(candidate, at: next.updatedAt, replacing: terminal.map { [$0] } ?? []) ? next : nil
     }
 
     @discardableResult
@@ -397,12 +389,16 @@ final class SteamDownloadJobStore: ObservableObject {
             return next
         }
         guard !cancelled.isEmpty else { return [] }
-        let current = history
-        save(candidate, history: current, replacing: cancelled)
-        guard lastSaveSucceeded else { return [] }
-        jobs = candidate
-        history = retainedHistory(current, now: stamp, replacing: cancelled)
+        guard commit(candidate, at: stamp, replacing: cancelled) else { return [] }
         return cancelled.map(\.workshopItemId)
+    }
+
+    private func commit(_ candidate: [SteamDownloadJob], at stamp: Date,
+                        replacing updates: [SteamDownloadHistoryEntry]) -> Bool {
+        guard let ordered = save(candidate, replacing: updates, publishingAt: stamp) else { return false }
+        jobs = candidate
+        history = retainedHistory(ordered, now: stamp)
+        return true
     }
 
     /// Removes only terminal history records. Jobs, queue intent and the download
@@ -457,19 +453,26 @@ final class SteamDownloadJobStore: ObservableObject {
 
     // MARK: - 持久化（版本化 + 原子替换 + 无凭据）
 
+    @discardableResult
     private func save(
         _ candidate: [SteamDownloadJob],
         history candidateHistory: [SteamDownloadHistoryEntry]? = nil,
-        replacing updates: [SteamDownloadHistoryEntry] = []
-    ) {
+        replacing updates: [SteamDownloadHistoryEntry] = [],
+        publishingAt: Date? = nil
+    ) -> [SteamDownloadHistoryEntry]? {
         guard persistenceMutationAllowed else {
             lastSaveSucceeded = false
-            return
+            return nil
         }
         // Failed jobs are durable user-visible intent. They are retried only by an
         // explicit user action and retain their staging identity for bounded cleanup.
         let persisted = candidate.filter { $0.isActive || $0.state == .failed || $0.stagingPath != nil || $0.preparedCommit != nil }
-        let retained = retainedHistory(candidateHistory ?? history, now: now(), replacing: updates)
+        let current = candidateHistory ?? history
+        let stamp = now()
+        // At the earlier cutoff, an omitted tail can never enter either later top 100.
+        let ordered = updates.isEmpty ? current
+            : orderedHistory(current, at: min(stamp, publishingAt ?? stamp), replacing: updates)
+        let retained = retainedHistory(ordered, now: stamp)
         let state = PersistedState(
             version: Self.persistenceVersion,
             jobs: persisted,
@@ -477,13 +480,15 @@ final class SteamDownloadJobStore: ObservableObject {
         )
         guard let data = try? JSONEncoder().encode(state) else {
             lastSaveSucceeded = false
-            return
+            return nil
         }
         do {
             try data.write(to: persistenceURL, options: .atomic)
             lastSaveSucceeded = true
+            return ordered
         } catch {
             lastSaveSucceeded = false
+            return nil
         }
     }
 
@@ -522,7 +527,7 @@ final class SteamDownloadJobStore: ObservableObject {
         }
         jobs = state.jobs
         let stamp = now()
-        let restoredHistory = normalizedHistory(state.history, now: stamp)
+        let restoredHistory = orderedHistory(state.history, at: stamp)
         var recoveredFailureIDs: Set<String> = []
         ordinal = jobs.lazy.map(\.queueOrdinal).max() ?? 0
         // A partial is resumable only when path, manifest and descriptor identity
@@ -578,7 +583,7 @@ final class SteamDownloadJobStore: ObservableObject {
         let recovered: [SteamDownloadHistoryEntry] = recoveredFailureIDs.isEmpty ? [] : jobs.compactMap { job in
             job.state == .failed && recoveredFailureIDs.contains(job.id) ? historyEntry(for: job) : nil
         }
-        history = retainedHistory(restoredHistory, now: stamp, replacing: recovered)
+        history = recovered.isEmpty ? restoredHistory : orderedHistory(restoredHistory, at: stamp, replacing: recovered)
 
         if history != state.history || jobs != state.jobs {
             save(jobs, history: history)
@@ -612,35 +617,25 @@ final class SteamDownloadJobStore: ObservableObject {
         )
     }
 
-    /// 内存历史已去重、限量且按时间降序。无新终态时只需裁掉过期尾部。
-    private func retainedHistory(
-        _ ordered: [SteamDownloadHistoryEntry],
-        now: Date,
-        replacing updates: [SteamDownloadHistoryEntry] = []
-    ) -> [SteamDownloadHistoryEntry] {
-        if !updates.isEmpty { return normalizedHistory(ordered, now: now, replacing: updates) }
+    /// Save and publication may use different clocks. Limit only at the consumer.
+    private func retainedHistory(_ ordered: [SteamDownloadHistoryEntry], now: Date) -> [SteamDownloadHistoryEntry] {
         let cutoff = now.addingTimeInterval(-Self.historyRetentionInterval)
         guard let oldest = ordered.last else { return ordered }
         if oldest.terminalAt >= cutoff { return ordered }
         return Array(ordered.prefix { $0.terminalAt >= cutoff })
     }
 
-    private func normalizedHistory(
-        _ candidate: [SteamDownloadHistoryEntry],
-        now: Date,
-        replacing updates: [SteamDownloadHistoryEntry] = []
-    ) -> [SteamDownloadHistoryEntry] {
-        let cutoff = now.addingTimeInterval(-Self.historyRetentionInterval)
+    private func orderedHistory(_ candidate: [SteamDownloadHistoryEntry], at earliestStamp: Date,
+                                replacing updates: [SteamDownloadHistoryEntry] = []) -> [SteamDownloadHistoryEntry] {
+        let cutoff = earliestStamp.addingTimeInterval(-Self.historyRetentionInterval)
         var entryByID: [String: SteamDownloadHistoryEntry] = [:]
         for entry in candidate where entry.terminalAt >= cutoff {
             let id = entry.id
             if let existing = entryByID[id], existing.terminalAt >= entry.terminalAt { continue }
             entryByID[id] = entry
         }
-        // 新提交按输入顺序覆盖同一 attempt，即使时钟回拨或新条目已过期。
-        for entry in updates {
-            entryByID[entry.id] = entry.terminalAt >= cutoff ? entry : nil
-        }
+        // Replacing an attempt suppresses its old outcome even if the new one has expired.
+        for entry in updates { entryByID[entry.id] = entry.terminalAt >= cutoff ? entry : nil }
         return entryByID.sorted { lhs, rhs in
             if lhs.value.terminalAt != rhs.value.terminalAt { return lhs.value.terminalAt > rhs.value.terminalAt }
             return lhs.key < rhs.key

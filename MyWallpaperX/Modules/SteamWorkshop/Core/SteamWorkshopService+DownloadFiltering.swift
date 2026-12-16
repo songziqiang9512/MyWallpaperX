@@ -80,22 +80,23 @@ extension SteamWorkshopService {
         for job in jobs {
             guard job.accountSteamId == account,
                   pending.contains(job.workshopItemId) else { continue }
-            let record: SteamWorkshopDownloadRecord?
+            let status: SteamWorkshopDownloadRecord.Status
+            var sizeText = ""
             switch job.state {
             case .failed:
-                record = synthesizedFailedIntentRecord(from: job)
+                status = .failed(job.failureMessage ?? String(localized: "Download Failed"))
             case .queued, .running, .staged, .committing:
-                // 失败后的重试：同 workshop intent 的卡续显；从未失败的任务不合成。
-                record = hasFailedDownloadHistory(
-                    itemID: job.workshopItemId, accountSteamId: account, failedItemIDs: &failedHistoryItemIDs
-                )
-                    ? synthesizedActiveRetryRecord(from: job)
-                    : nil
+                // A retry continues the earlier failed card. A brand-new task does not create one here.
+                guard hasFailedDownloadHistory(itemID: job.workshopItemId, accountSteamId: account,
+                                               failedItemIDs: &failedHistoryItemIDs) else { continue }
+                status = job.state == .queued ? .queued : .downloading
+                if job.state == .queued { sizeText = String(localized: "Waiting to Download") }
             case .cancelled, .completed:
-                record = nil
+                continue
             }
-            guard let record else { continue }
-            synthesized.append(record)
+            synthesized.append(.transientIntent(id: job.workshopItemId, title: job.title, status: status,
+                account: job.accountSteamId, folderURL: libraryRootURL, updatedAt: job.updatedAt,
+                sizeText: sizeText, browserItem: nil))
             pending.remove(job.workshopItemId)
         }
         guard synthesized.isEmpty == false else { return sourceRecords }
@@ -133,60 +134,6 @@ extension SteamWorkshopService {
     func failedDownloadIntentMessage(for itemID: String) -> String? {
         guard let account = currentSteamDownloadAccount else { return nil }
         return downloadJobStore.failedJob(forWorkshopItemId: itemID, accountSteamId: account)?.failureMessage
-    }
-
-    private func synthesizedFailedIntentRecord(from job: SteamDownloadJob) -> SteamWorkshopDownloadRecord {
-        SteamWorkshopDownloadRecord(
-            id: job.workshopItemId,
-            title: job.title,
-            description: "",
-            tags: [],
-            folderURL: libraryRootURL,
-            projectFileURL: nil,
-            ownEntryHTMLURL: nil,
-            dependencyHostEntryHTMLURL: nil,
-            dependencyHostFolderURL: nil,
-            entryHTMLURL: nil,
-            resolvedWebRootURL: nil,
-            previewURL: nil,
-            sourceVideoURL: nil,
-            exportedVideoURL: nil,
-            updatedAt: job.updatedAt,
-            sizeText: "",
-            status: .failed(job.failureMessage ?? String(localized: "Download Failed")),
-            browserItem: nil,
-            contentType: .unknown,
-            dependencyItemID: nil,
-            dependencyStatus: .none,
-            intentAccountSteamID: job.accountSteamId
-        )
-    }
-
-    private func synthesizedActiveRetryRecord(from job: SteamDownloadJob) -> SteamWorkshopDownloadRecord {
-        SteamWorkshopDownloadRecord(
-            id: job.workshopItemId,
-            title: job.title,
-            description: "",
-            tags: [],
-            folderURL: libraryRootURL,
-            projectFileURL: nil,
-            ownEntryHTMLURL: nil,
-            dependencyHostEntryHTMLURL: nil,
-            dependencyHostFolderURL: nil,
-            entryHTMLURL: nil,
-            resolvedWebRootURL: nil,
-            previewURL: nil,
-            sourceVideoURL: nil,
-            exportedVideoURL: nil,
-            updatedAt: job.updatedAt,
-            sizeText: job.state == .queued ? String(localized: "Waiting to Download") : "",
-            status: job.state == .queued ? .queued : .downloading,
-            browserItem: nil,
-            contentType: .unknown,
-            dependencyItemID: nil,
-            dependencyStatus: .none,
-            intentAccountSteamID: job.accountSteamId
-        )
     }
 
     func clearFilters() {

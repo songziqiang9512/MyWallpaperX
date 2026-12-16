@@ -10,7 +10,7 @@ struct SteamWorkshopDownloadRecord: Equatable {
     enum Status: Equatable { case ready, failed(String), queued, downloading }
     enum ContentType { case video, web, scene, unknown }
     enum DependencyStatus { case none }
-    let id: String
+    var id: String
     var title = "Wallpaper"
     var description = ""
     var tags: [String] = []
@@ -34,6 +34,9 @@ struct SteamWorkshopDownloadRecord: Equatable {
     var createdAt: Date? = nil
     var sizeBytes: Int64? = nil
     var intentAccountSteamID: String? = nil
+    var isStartupSnapshot: Bool? = nil
+    var publishedRevision: String? = nil
+    // TRANSIENT_MODEL
 }
 enum SteamDownloadJobState { case failed, queued, running, staged, committing, cancelled, completed }
 struct SteamDownloadJob {
@@ -42,6 +45,9 @@ struct SteamDownloadJob {
     let accountSteamId: String
     let workshopItemId: String
     var state: SteamDownloadJobState
+    var title = "Wallpaper"
+    var updatedAt = Date(timeIntervalSince1970: 1)
+    var failureMessage: String? = "fixture"
 }
 struct IntentHistory: Equatable {
     enum Outcome { case failed, completed, cancelled }
@@ -58,6 +64,9 @@ final class IntentStore {
 final class IntentAuth { @Published var steamId: String? = "A" }
 @MainActor final class SteamWorkshopService {
     static let shared = SteamWorkshopService()
+    // The extracted real property resets the grid's lazy index before publishing.
+    private var gridDownloadPositions: [String: Int] = [:]
+    private var indexedDownloadCount = 0
     // DOWNLOADS_PROPERTY
     var mergeCalls = 0
     let downloadJobStore = IntentStore()
@@ -71,14 +80,6 @@ final class IntentAuth { @Published var steamId: String? = "A" }
     func visibleRecords(_ records: [SteamWorkshopDownloadRecord], account: String? = "A") -> [SteamWorkshopDownloadRecord] {
         let excluded = excludedDownloadReferences(in: records, accountSteamID: account)
         return records.filter { !excluded.contains(.init(provider: .steamWorkshop, sourceID: $0.id)) }
-    }
-    // Record-construction leaves adapt the real intent projection to the small
-    // value model above; account/history/dedup and publication bodies are real.
-    func synthesizedFailedIntentRecord(from job: SteamDownloadJob) -> SteamWorkshopDownloadRecord {
-        .init(id: job.workshopItemId, status: .failed("fixture"), contentType: .unknown, intentAccountSteamID: job.accountSteamId)
-    }
-    func synthesizedActiveRetryRecord(from job: SteamDownloadJob) -> SteamWorkshopDownloadRecord {
-        .init(id: job.workshopItemId, status: job.state == .queued ? .queued : .downloading, contentType: .unknown, intentAccountSteamID: job.accountSteamId)
     }
     // STEAM_METHODS
 }
@@ -187,8 +188,8 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
         checks["synthesizedCardsSortNewestFirstAndFollowTiedOriginals"] =
             repaired.map(\.id) == [tail.id, ready.id, foreign.id]
         checks["foreignRowAndHistoryMissDoNotSuppressLaterFailure"] = repaired.count == 3
-            && repaired.first { $0.id == foreign.id } == precedenceProbe.synthesizedFailedIntentRecord(
-                from: precedenceProbe.downloadJobStore.jobs[1])
+            && repaired.first { $0.id == foreign.id } == .init(id: foreign.id, sizeText: "",
+                status: .failed("fixture"), contentType: .unknown, intentAccountSteamID: "A")
 
         // Count reads at the real history input; projection and synthesis bodies
         // remain production code. Each measured call gets its own input snapshot.
@@ -259,6 +260,13 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
             && synthesizedRetries.first { $0.id == "retry-two" }?.status == .downloading
             && synthesizedRetries.first { $0.id == "failed-then-success" }?.status == .downloading
         checks["intentSynthesisReadsHistoryAtMostOnce"] = historyReadMetrics["synthesisManyRetries"] == 1
+
+        checks["restoredIntentDoesNotInventMediaMetadata"] = synthesizedRetries.filter { $0.intentAccountSteamID != nil }.allSatisfy {
+            $0.folderURL == historyProbe.libraryRootURL && $0.browserItem == nil && $0.createdAt == nil && $0.sizeBytes == nil
+                && $0.contentType == .unknown && $0.sourceVideoURL == nil && $0.entryHTMLURL == nil && $0.publishedRevision == nil
+        }
+        checks["restoredRetrySizeTextStillDistinguishesQueuedAndRunning"] = synthesizedRetries.first { $0.id == "retry-one" }?.sizeText
+            == String(localized: "Waiting to Download") && synthesizedRetries.first { $0.id == "retry-two" }?.sizeText == ""
 
         let saving = SteamWorkshopService()
         let savingRecord = SteamWorkshopDownloadRecord(id: "retry", status: .downloading, intentAccountSteamID: "A")
@@ -507,6 +515,8 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
         richRow.sourceVideoURL = URL(fileURLWithPath: "/private/tmp/source-facts/source.mp4")
         richRow.projectFileURL = URL(fileURLWithPath: "/private/tmp/source-facts/project.json")
         richRow.createdAt = Date(timeIntervalSince1970: 25); richRow.sizeBytes = 987654
+        richRow.isStartupSnapshot = true
+        richRow.publishedRevision = "retired"
         transient.downloads = [richRow]
         transient.downloadJobStore.jobs = [.init(accountSteamId: "A", workshopItemId: "live", state: .failed)]
         transient.upsertTransientRecord(id: "live", title: "replacement", status: .failed("network failure"),
@@ -516,7 +526,16 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
             && failedRow?.browserItem == richRow.browserItem && failedRow?.previewURL == richRow.previewURL
             && failedRow?.sourceVideoURL == richRow.sourceVideoURL && failedRow?.projectFileURL == richRow.projectFileURL
             && failedRow?.createdAt == richRow.createdAt && failedRow?.sizeBytes == richRow.sizeBytes
+            && failedRow?.title == richRow.title && failedRow?.isStartupSnapshot == nil && failedRow?.publishedRevision == nil
             && failedRow?.sizeText == "Failed at 37%" && failedRow?.status == .failed("network failure")
+        transient.upsertTransientRecord(id: "live", title: "ignored", status: .failed("again"), accountSteamID: "A")
+        checks["unspecifiedSizeRetainsTheOriginalFailureSize"] = transient.downloads.first?.sizeText == "Failed at 37%"
+        let unicode = SteamWorkshopService()
+        unicode.downloadJobStore.jobs = [.init(accountSteamId: "A", workshopItemId: "é", state: .running)]
+        unicode.upsertTransientRecord(id: "é", title: "old spelling", status: .queued, accountSteamID: "A")
+        unicode.upsertTransientRecord(id: "e\u{301}", title: "new spelling", status: .downloading, accountSteamID: "A")
+        checks["transientUpsertRetainsOldMetadataButUsesTheIncomingRawID"] = unicode.downloads.count == 1 &&
+            unicode.downloads[0].title == "old spelling" && unicode.downloads[0].id.utf8.elementsEqual("e\u{301}".utf8)
         transient.steamAuth.steamId = "B"
         transient.refreshDownloadIntentProjection()
         checks["switchAccountRetractsActualTransientFailureBeforeAnyLibraryReload"] = transient.downloads.isEmpty

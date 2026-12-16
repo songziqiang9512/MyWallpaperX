@@ -3,6 +3,13 @@ import AppKit
 import Foundation
 import Combine
 
+// Thumbnail networking is outside the request being exercised here.
+@MainActor final class SteamWorkshopPreviewRequestCoordinator {
+    static let shared = SteamWorkshopPreviewRequestCoordinator()
+    func resetFailureState(for url: URL) {}
+}
+@MainActor func steamWorkshopInvalidatePreview(_ url: URL) {}
+
 // Only external leaves (disk publication, Shell and preview networking) are
 // inert. Tests compile the production query, conversion, refresh and routing.
 @MainActor final class SteamWorkshopService {
@@ -54,6 +61,7 @@ import Combine
     var consecutiveEmptyLoadMorePages = 0
     var fetches = 0, focusRequests = 0, publications = 0, continuationRequests = 0
     var savedItem: Data?
+    var previewReloadToken = 0
     final class Auth {
         var isOnline = true
         @Published var steamId: String? = "account"
@@ -288,6 +296,28 @@ import Combine
         await quiet.selectedItemDetailTask?.value
         precondition(quiet.selectedDownloadDetailError != nil, "manual retry still reports a real failure")
         reply = page(0, [value(brief.id)])
+        // A manual retry supersedes an in-flight quiet request for the same
+        // download. Deliver the newer success before the older failure.
+        reply = page(0, [])
+        wire.holdsResponses = true
+        quiet.refreshSelectedDownloadInspectorDetailIfNeeded(forceRefresh: false, metadataIsStale: true)
+        let retiredQuiet = quiet.selectedItemDetailTask!
+        while wire.deferredResponses.isEmpty { await Task.yield() }
+        let publicationsBeforeRetry = quiet.publications
+        let previewBeforeRetry = quiet.previewReloadToken
+        reply = page(0, [value(brief.id)])
+        quiet.retryInspectorDetailRefresh(for: brief.id)
+        precondition(retiredQuiet.isCancelled && quiet.isRefreshingSelectedDownloadDetailItem
+            && quiet.previewReloadToken == previewBeforeRetry + 1)
+        while wire.deferredResponses.count < 2 { await Task.yield() }
+        wire.emit(wire.deferredResponses.removeLast())
+        await quiet.selectedItemDetailTask?.value
+        precondition(quiet.publications == publicationsBeforeRetry + 1 && !quiet.isRefreshingSelectedDownloadDetailItem)
+        wire.flushResponses()
+        await retiredQuiet.value
+        precondition(quiet.publications == publicationsBeforeRetry + 1 && quiet.selectedDownloadDetailError == nil
+            && quiet.selectedDownloadDetailItem?.detailLoaded == true && quiet.inFlightDetailItemID == nil)
+        wire.holdsResponses = false
         // A fresh shared detail cache repairs older local metadata without another query.
         let cached = SteamWorkshopService(query)
         cached.records[brief.id] = .init(browserItem: brief)
@@ -424,6 +454,24 @@ import Combine
         wire.flushResponses()
         await navigationTask.value
         wire.holdsResponses = false
+
+        // Browser retry must keep the selected card on a genuine failure and
+        // publish to that browser consumer only when the next retry succeeds.
+        let browserRetry = SteamWorkshopService(query)
+        browserRetry.browserItems = [brief]
+        reply = page(0, [])
+        browserRetry.presentItemDetail(brief)
+        await browserRetry.selectedItemDetailTask?.value
+        precondition(browserRetry.selectedBrowserItemError != nil && browserRetry.selectedBrowserItem == brief
+            && browserRetry.selectedDownloadDetailItem == nil && browserRetry.publications == 0)
+        let beforeBrowserRetry = wire.sends
+        reply = page(0, [value(brief.id)])
+        browserRetry.retryInspectorDetailRefresh(for: brief.id)
+        precondition(browserRetry.previewReloadToken == 1 && browserRetry.isRefreshingSelectedBrowserItem)
+        await browserRetry.selectedItemDetailTask?.value
+        precondition(wire.sends == beforeBrowserRetry + 1 && browserRetry.selectedBrowserItem?.detailLoaded == true
+            && browserRetry.selectedBrowserItemError == nil && !browserRetry.isRefreshingSelectedBrowserItem
+            && browserRetry.selectedDownloadDetailItem == nil && browserRetry.publications == 0)
 
         // Preserve discovery filters and loaded page identity across author navigation.
         let discoveryKey = service.steamKitBrowseStore.makeKey(source: .featured, contentMode: .video,

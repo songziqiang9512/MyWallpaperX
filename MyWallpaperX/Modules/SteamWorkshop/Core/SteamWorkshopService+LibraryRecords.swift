@@ -447,64 +447,14 @@ extension SteamWorkshopService {
         sizeText: String? = nil
     ) {
         if let index = downloads.firstIndex(where: { $0.id == id }) {
-            let previous = downloads[index]
-            guard previous.status != .ready else { return }
-            downloads[index] = SteamWorkshopDownloadRecord(
-                id: id,
-                title: previous.title,
-                description: previous.description,
-                tags: previous.tags,
-                folderURL: previous.folderURL,
-                projectFileURL: previous.projectFileURL,
-                ownEntryHTMLURL: previous.ownEntryHTMLURL,
-                dependencyHostEntryHTMLURL: previous.dependencyHostEntryHTMLURL,
-                dependencyHostFolderURL: previous.dependencyHostFolderURL,
-                entryHTMLURL: previous.entryHTMLURL,
-                resolvedWebRootURL: previous.resolvedWebRootURL,
-                previewURL: previous.previewURL,
-                sourceVideoURL: previous.sourceVideoURL,
-                exportedVideoURL: previous.exportedVideoURL,
-                updatedAt: Date(),
-                sizeText: sizeText ?? previous.sizeText,
-                status: status,
-                browserItem: previous.browserItem,
-                contentType: previous.contentType,
-                dependencyItemID: previous.dependencyItemID,
-                dependencyStatus: previous.dependencyStatus,
-                createdAt: previous.createdAt,
-                sizeBytes: previous.sizeBytes,
-                intentAccountSteamID: accountSteamID
-            )
+            guard downloads[index].status != .ready else { return }
+            downloads[index].updateTransientIntent(id: id, status: status, account: accountSteamID,
+                updatedAt: Date(), sizeText: sizeText)
             return
         }
-
-        downloads.insert(
-            SteamWorkshopDownloadRecord(
-                id: id,
-                title: title,
-                description: "",
-                tags: [],
-                folderURL: libraryRootURL,
-                projectFileURL: nil,
-                ownEntryHTMLURL: nil,
-                dependencyHostEntryHTMLURL: nil,
-                dependencyHostFolderURL: nil,
-                entryHTMLURL: nil,
-                resolvedWebRootURL: nil,
-                previewURL: nil,
-                sourceVideoURL: nil,
-                exportedVideoURL: nil,
-                updatedAt: Date(),
-                sizeText: sizeText ?? String(localized: "Waiting to Download"),
-                status: status,
-                browserItem: browserItemForDownload(id: id),
-                contentType: .unknown,
-                dependencyItemID: nil,
-                dependencyStatus: .none,
-                intentAccountSteamID: accountSteamID
-            ),
-            at: 0
-        )
+        downloads.insert(.transientIntent(id: id, title: title, status: status, account: accountSteamID,
+            folderURL: libraryRootURL, updatedAt: Date(), sizeText: sizeText ?? String(localized: "Waiting to Download"),
+            browserItem: browserItemForDownload(id: id)), at: 0)
     }
 
     nonisolated static func scanBuildInstalledRecord(

@@ -448,6 +448,47 @@ import Foundation
         let reloadedExpiringStore = SteamDownloadJobStore(persistenceURL: expiringURL, now: { clock })
         precondition(reloadedExpiringStore.history.isEmpty)
 
+        // A backdated cancellation replaces a failed queued retry with the
+        // same attempt ID. It must not resurrect the old outcome when expired.
+        let replacementURL = base.appendingPathComponent("expired-replacement.json")
+        var replacementStamps: [Date] = []
+        let replacement = SteamDownloadJobStore(persistenceURL: replacementURL, now: {
+            replacementStamps.isEmpty ? clock : replacementStamps.removeFirst()
+        })
+        let archived = replacement.enqueue(workshopItemId: "pending-failure", title: "Failure", accountSteamId: "A").job
+        precondition(replacement.apply(.failed("first outcome"), toID: archived.id) != nil)
+        precondition(replacement.enqueue(workshopItemId: archived.workshopItemId, title: "Retry", accountSteamId: "A").isNew)
+        let prior = clock.addingTimeInterval(-SteamDownloadJobStore.historyRetentionInterval - 1)
+        replacementStamps = [prior, clock]
+        precondition(replacement.cancelAll(forAccount: "A") == [archived.workshopItemId] && replacementStamps.isEmpty)
+        let archivedState = try JSONDecoder().decode(SteamDownloadJobStore.PersistedState.self,
+            from: Data(contentsOf: replacementURL))
+        precondition(archivedState.history.isEmpty && replacement.history.count == 1)
+        precondition(replacement.history.first?.outcome == .cancelled && replacement.history.first?.terminalAt == prior)
+
+        // One attempt settles against the event clock; the atomic write still
+        // takes the later time sample. Exercise both directions across expiry.
+        for (index, writeOffset) in [-1.0, 1.0].enumerated() {
+            let url = base.appendingPathComponent("separate-clocks-\(index).json")
+            let expireAt = clock.addingTimeInterval(SteamDownloadJobStore.historyRetentionInterval)
+            var stamps: [Date] = []
+            let store = SteamDownloadJobStore(persistenceURL: url, now: {
+                stamps.isEmpty ? clock : stamps.removeFirst()
+            })
+            for number in 0..<SteamDownloadJobStore.historyLimit {
+                let old = store.enqueue(workshopItemId: "old-\(number)", title: "Old", accountSteamId: "A").job
+                precondition(store.cancel(id: old.id) != nil)
+            }
+            let current = store.enqueue(workshopItemId: "new", title: "New", accountSteamId: "B").job
+            stamps = [expireAt.addingTimeInterval(-writeOffset), expireAt.addingTimeInterval(writeOffset)]
+            precondition(store.cancel(id: current.id) != nil && stamps.isEmpty)
+            let disk = try JSONDecoder().decode(SteamDownloadJobStore.PersistedState.self, from: Data(contentsOf: url))
+            precondition(disk.history.first?.jobID == current.id && store.history.first?.jobID == current.id)
+            let limit = SteamDownloadJobStore.historyLimit
+            precondition(disk.history.count == (writeOffset < 0 ? limit : 1))
+            precondition(store.history.count == (writeOffset < 0 ? 1 : limit))
+        }
+
         print("Download history: current v5 recovery, old-format rejection, retention, account clear and atomic failure PASS")
     }
 }

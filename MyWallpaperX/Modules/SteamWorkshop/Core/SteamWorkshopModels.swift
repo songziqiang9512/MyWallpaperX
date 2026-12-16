@@ -99,7 +99,7 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
         case failed(String)
     }
 
-    let id: String
+    private(set) var id: String
     let title: String
     let description: String
     let tags: [String]
@@ -113,9 +113,9 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
     let previewURL: URL?
     let sourceVideoURL: URL?
     let exportedVideoURL: URL?
-    let updatedAt: Date
-    let sizeText: String
-    let status: Status
+    private(set) var updatedAt: Date
+    private(set) var sizeText: String
+    private(set) var status: Status
     var browserItem: SteamWorkshopBrowserItem?
     let contentType: SteamWorkshopDownloadContentType
     let dependencyItemID: String?
@@ -130,6 +130,28 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
     /// Display-cache provenance; fresh builders and targeted replay leave this nil.
     var isStartupSnapshot: Bool? = nil
     var publishedRevision: String? = nil
+
+    /// Unpublished download rows do not acquire backing media or a storage version.
+    static func transientIntent(id: String, title: String, status: Status, account: String,
+                               folderURL: URL, updatedAt: Date, sizeText: String,
+                               browserItem: SteamWorkshopBrowserItem?) -> Self {
+        Self(id: id, title: title, description: "", tags: [], folderURL: folderURL,
+             projectFileURL: nil, ownEntryHTMLURL: nil, dependencyHostEntryHTMLURL: nil,
+             dependencyHostFolderURL: nil, entryHTMLURL: nil, resolvedWebRootURL: nil,
+             previewURL: nil, sourceVideoURL: nil, exportedVideoURL: nil, updatedAt: updatedAt,
+             sizeText: sizeText, status: status, browserItem: browserItem, contentType: .unknown,
+             dependencyItemID: nil, dependencyStatus: .none, intentAccountSteamID: account)
+    }
+
+    mutating func updateTransientIntent(id: String, status: Status, account: String, updatedAt: Date, sizeText: String?) {
+        self.id = id
+        self.status = status
+        intentAccountSteamID = account
+        self.updatedAt = updatedAt
+        if let sizeText { self.sizeText = sizeText }
+        isStartupSnapshot = nil
+        publishedRevision = nil
+    }
 
     var videoURL: URL? {
         if let exportedVideoURL,

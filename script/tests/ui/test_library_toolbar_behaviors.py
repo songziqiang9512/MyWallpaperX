@@ -28,7 +28,7 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
                    ROOT / 'MyWallpaperX/Models/WallpaperReference.swift', ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
                    ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
                    ROOT / 'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift',
-                   ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift',
+                   core / 'SteamWorkshopModels.swift', ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift',
                    ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                    ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
                    core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift',
@@ -56,6 +56,10 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
         start = recovery.index('        suppressAutomaticBrowseNavigation = true')
         end = recovery.index('        suppressAutomaticBrowseNavigation = false', start) + len('        suppressAutomaticBrowseNavigation = false')
         template = template.replace('// ACTUAL_BROWSER_FILTER_RESET', recovery[start:end])
+        models = (core / 'SteamWorkshopModels.swift').read_text()
+        factories = '\n'.join(method(models, signature) for signature in
+            ['    static func transientIntent(', '    mutating func updateTransientIntent('])
+        template = template.replace('// TRANSIENT_MODEL', factories.replace('SteamWorkshopBrowserItem?', 'BrowserMetadata?'))
         template = template.replace('// DOWNLOADS_PROPERTY', method(service, '    @Published var downloads:'))
         for marker, fragment in {
             '// STEAM_METHODS': steam_methods,

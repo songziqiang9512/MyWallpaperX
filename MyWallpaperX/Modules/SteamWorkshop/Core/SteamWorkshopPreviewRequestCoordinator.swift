@@ -299,9 +299,10 @@ actor SteamWorkshopPreviewRequestScheduler {
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard !Task.isCancelled else { continuation.resume(returning: nil); return }
-                // No await between current priority and insertion: a promotion
-                // either appears here or updates this registered waiter later.
+                // Promotion must appear in the provider here or find the
+                // waiter by key after this atomic actor turn.
                 let effective = priorityProvider?() ?? priority
+                if waiting.isEmpty, reserve(effective) { continuation.resume(returning: effective); return }
                 waiting.append(Waiter(id: id, key: key, priority: effective, continuation: continuation))
                 resumeNextIfPossible()
             }
@@ -316,17 +317,16 @@ actor SteamWorkshopPreviewRequestScheduler {
         resumeNextIfPossible()
     }
 
-    private func canAcquire(priority: SteamWorkshopPreviewRequestPriority) -> Bool {
+    private func reserve(_ priority: SteamWorkshopPreviewRequestPriority) -> Bool {
+        guard activeUserRequests == 0, activeVisibleRequests < 4 else { return false }
         switch priority {
-        case .userInitiated:
-            return activeUserRequests < 1 && (activeUserRequests + activeVisibleRequests) < 4
-        case .visible:
-            return activeVisibleRequests < 4 && activeUserRequests == 0
-                && !waiting.contains { $0.priority == .userInitiated }
+        case .userInitiated: activeUserRequests += 1
+        case .visible: activeVisibleRequests += 1
         case .prefetch:
-            return activeUserRequests == 0 && activeVisibleRequests < 2 && activePrefetchRequests < 2
-                && !waiting.contains { $0.priority == .userInitiated || $0.priority == .visible }
+            guard activeVisibleRequests < 2, activePrefetchRequests < 2 else { return false }
+            activePrefetchRequests += 1
         }
+        return true
     }
 
     private func release(priority: SteamWorkshopPreviewRequestPriority) {
@@ -339,18 +339,21 @@ actor SteamWorkshopPreviewRequestScheduler {
     }
 
     private func resumeNextIfPossible() {
-        for priority in [SteamWorkshopPreviewRequestPriority.userInitiated, .visible, .prefetch] {
-            while canAcquire(priority: priority), let index = waiting.firstIndex(where: { $0.priority == priority }) {
-                let waiter = waiting.remove(at: index)
-                // Reserve the slot before resuming; awakened tasks cannot all
-                // observe the same free slot during one actor turn.
-                switch priority {
-                case .userInitiated: activeUserRequests += 1
-                case .visible: activeVisibleRequests += 1
-                case .prefetch: activePrefetchRequests += 1
+        // Scan for each next grant once; do not separately scan for blockers.
+        while !waiting.isEmpty, activeUserRequests == 0, activeVisibleRequests < 4 {
+            var index = waiting.startIndex
+            var priority = waiting[index].priority
+            for candidate in waiting.indices.dropFirst() {
+                if priority == .userInitiated { break }
+                let next = waiting[candidate].priority
+                if next == .userInitiated || (next == .visible && priority == .prefetch) {
+                    index = candidate
+                    priority = next
                 }
-                waiter.continuation.resume(returning: priority)
             }
+            // If the highest-priority waiter is blocked, none below it can enter.
+            guard reserve(priority) else { return }
+            waiting.remove(at: index).continuation.resume(returning: priority)
         }
     }
 }
