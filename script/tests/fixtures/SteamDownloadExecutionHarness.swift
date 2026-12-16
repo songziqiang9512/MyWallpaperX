@@ -449,6 +449,7 @@ final class Transport: SteamServiceTransporting {
         if try await service.runOpaqueDeletionFixtureIfNeeded(mode: mode) { return }
         if try await service.runReadyUpdateDeletionFixtureIfNeeded(mode: mode, transport: transport) { return }
         if try await service.runLateCleanupFixtureIfNeeded(mode: mode, transport: transport) { return }
+        if try await service.runUnsavedCancellationFixtureIfNeeded(mode: mode, transport: transport) { return }
         if mode == "current-only-metadata" {
             for version in [1, 2] {
                 let id = "12345\(version)", generation = "11111111-1111-4111-8111-111111111111"

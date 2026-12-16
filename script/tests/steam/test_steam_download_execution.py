@@ -272,6 +272,11 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.run_case(mode)
 
+    def test_failed_cancel_write_reports_unsaved_task_and_allows_explicit_retry(self):
+        for mode in ('unsaved-cancel-feedback', 'unsaved-cancel-silent'):
+            with self.subTest(mode=mode):
+                self.run_case(mode)
+
     def test_cancel_sends_exact_job_and_does_not_publish(self):
         self.run_case('cancel')
 

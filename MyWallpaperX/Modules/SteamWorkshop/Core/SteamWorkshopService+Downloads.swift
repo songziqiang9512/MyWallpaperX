@@ -457,14 +457,21 @@ extension SteamWorkshopService {
                 // newer attempt or project into another account's current row.
                 guard self.downloadJobStore.job(id: job.id)?.attempt == job.attempt else { return }
                 let failureMessage = self.downloadFailureMessage(terminalError)
-                _ = self.downloadJobStore.apply(
+                let settled = self.downloadJobStore.apply(
                     cancelled ? .cancelled : .failed(failureMessage),
                     toID: job.id
-                )
+                ) != nil
                 guard self.activeDownloadJobKeysByItemID[request.id] == key,
                       self.steamServiceClient.accountEpoch == epoch,
                       self.steamAuth.steamId == job.accountSteamId else { return }
                 if cancelled {
+                    guard settled || self.downloadJobStore.job(id: job.id)?.state == .cancelled else {
+                        let diagnostic = String(localized: "The cancellation queue couldn’t be saved. Task execution has stopped; check the disk and try again.")
+                        self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
+                        self.downloadError = diagnostic
+                        if cancellationShowsFeedback { self.statusMessage = diagnostic }
+                        return
+                    }
                     self.removeTransientRecord(id: request.id)
                     self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
                     if cancellationCleanupFailed {

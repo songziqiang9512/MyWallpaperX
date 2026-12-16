@@ -21,6 +21,50 @@ import Foundation
 }
 
 extension SteamWorkshopService {
+    func runUnsavedCancellationFixtureIfNeeded(mode: String, transport: Transport) async throws -> Bool {
+        guard mode.hasPrefix("unsaved-cancel-") else { return false }
+        let id = "123456", store = downloadJobStore
+        transport.hold = true
+        downloadWorkshopItem(id: id)
+        while !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
+        let running = store.activeJob(forWorkshopItemId: id)!
+        let key = "\(running.id)-\(running.attempt)"
+        let url = transport.jobStoreURL!, backup = url.appendingPathExtension("before-cancellation")
+        let pointer = downloadMetadataIndexDirectoryURL().appendingPathComponent(id + ".json")
+        let originalPointer = try Data(contentsOf: pointer)
+        try FileManager.default.moveItem(at: url, to: backup)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        let showFeedback = mode == "unsaved-cancel-feedback"
+        statusMessage = "original status"
+        cancelDownloadImmediately(itemID: id, showFeedback: showFeedback)
+        while !transport.commands.contains(where: { $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == key }) {
+            await Task.yield()
+        }
+        transport.finishHeldCancellation(jobId: key)
+        while !activeDownloadTasks.isEmpty || terminalDownloadCleanupTask != nil { await Task.yield() }
+        precondition(!store.lastSaveSucceeded && store.job(id: running.id) == running && store.history.isEmpty)
+        precondition(downloadProgressStore.snapshot(for: id) == nil)
+        precondition(downloadError?.contains("couldn’t be saved") == true,
+                     "physical stop without durable cancellation must report the write failure")
+        precondition(statusMessage == (showFeedback ? downloadError : "original status"))
+        precondition(downloads.contains { $0.id == id }, "unsettled job must not be retired as cancelled")
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: backup, to: url)
+        processNextQueuedDownloadIfPossible()
+        precondition(activeDownloadTasks.isEmpty && transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
+        cancelDownloadImmediately(itemID: id, showFeedback: false)
+        await terminalDownloadCleanupTask?.value
+        precondition(store.job(id: running.id)?.state == .cancelled)
+        let reloaded = SteamDownloadJobStore(persistenceURL: url)
+        precondition(reloaded.history.filter { $0.jobID == running.id }.map(\.outcome) == [.cancelled])
+        precondition(!FileManager.default.fileExists(atPath: running.stagingPath!))
+        let finalPointer = try Data(contentsOf: pointer)
+        precondition(originalPointer == finalPointer, "cancelling must not modify the old publication")
+        await steamServiceClient.stop(shutdownTimeout: 0)
+        print("EXECUTION PASS: \(mode)")
+        return true
+    }
+
     func runLateCleanupFixtureIfNeeded(mode: String, transport: Transport) async throws -> Bool {
         guard mode.hasPrefix("late-cleanup-") else { return false }
         let sameAttemptOwner = mode == "late-cleanup-new-attempt"
