@@ -42,10 +42,6 @@ class SteamDownloadAdmissionTests(unittest.TestCase):
 import Combine
 import Foundation
 struct SteamWorkshopBrowserItem {}
-struct SteamWorkshopPendingDownloadRequest {
-    let id: String; let pageTitle: String?; let item: SteamWorkshopBrowserItem?
-    var libraryRestoration: (() -> Void)? = nil
-}
 @MainActor final class Auth {
     @Published var steamId: String?
     var isOnline: Bool { steamId != nil }
@@ -58,7 +54,7 @@ struct SteamWorkshopPendingDownloadRequest {
     let downloadJobStore: SteamDownloadJobStore
     let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     var currentSteamDownloadAccount: String? { steamAuth.steamId }
-    var cancellationFeedbackByDownloadJobKey: [String: Bool] = [:]
+    var downloadStopByJobKey: [String: SteamWorkshopDownloadStop] = [:]
     var removedTransientIDs: [String] = []
     var cancellables = Set<AnyCancellable>()
     enum Source { case discovery; var isPersonal: Bool { false } }
@@ -218,7 +214,7 @@ METHODS
                 ROOT / "MyWallpaperX/Models/WallpaperReference.swift",
                 ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
                 ROOT / "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
-                *[CORE / name for name in ("SteamServiceProtocol.swift", "SteamServiceClient.swift",
+                *[CORE / name for name in ("SteamServiceProtocol.swift", "SteamServiceClient.swift", "SteamWorkshopServiceSupport.swift",
                     "SteamWorkshopQueryClient.swift", "SteamWorkshopLibraryTransaction.swift",
                     "SteamWorkshopLibraryTransaction+FailedVisibility.swift", "SteamWorkshopLibraryPublication.swift",
                     "SteamWorkshopDownloadProgress.swift")],

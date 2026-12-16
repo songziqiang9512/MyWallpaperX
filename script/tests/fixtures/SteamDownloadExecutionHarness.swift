@@ -279,7 +279,7 @@ final class Transport: SteamServiceTransporting {
     var activeDownloadItemIDs: Set<String> = []
     var activeDownloadJobKeysByItemID: [String: String] = [:]
     var activeDownloadTasks: [String: Task<Void, Never>] = [:]
-    var cancellationFeedbackByDownloadJobKey: [String: Bool] = [:]
+    var downloadStopByJobKey: [String: SteamWorkshopDownloadStop] = [:]
     var libraryCopyJobKey: String?
     var libraryCopyWaiters: [String: AsyncStream<Void>.Continuation] = [:]
     var statusMessage = ""; var downloadError: String?

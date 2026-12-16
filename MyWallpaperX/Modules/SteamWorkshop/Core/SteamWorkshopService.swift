@@ -365,8 +365,8 @@ final class SteamWorkshopService: ObservableObject {
     let maximumConcurrentDownloads = 2
     var activeDownloadJobKeysByItemID: [String: String] = [:]
     var activeDownloadTasks: [String: Task<Void, Never>] = [:]
-    var cancellationFeedbackByDownloadJobKey: [String: Bool] = [:]
-    /// steam-ux-0：用户暂停中的下载 itemID（会话内，不持久化、不新增状态枚举）。
+    var downloadStopByJobKey: [String: SteamWorkshopDownloadStop] = [:]
+    /// steam-ux-0：已持久写回 queued 的用户暂停项（仅限本次会话）。
     /// 暂停任务以 queued 状态保留完整 staging 恢复身份；出队跳过本集合，
     /// 恢复即移出并复用既有出队路径。重启后按普通 queued 任务自然续跑。
     var pausedDownloadItemIDs: Set<String> = []

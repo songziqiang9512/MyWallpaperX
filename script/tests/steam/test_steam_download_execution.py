@@ -360,6 +360,12 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def test_old_published_metadata_is_not_imported_or_rewritten(self):
         self.run_case('current-only-metadata')
 
+    def test_pause_and_cancel_are_scoped_to_the_original_transfer(self):
+        for mode in ('late-cleanup-pause-drain', 'late-cleanup-pause-cancel',
+                     'late-cleanup-pause-integrity', 'late-cleanup-cancel-pause'):
+            with self.subTest(mode=mode):
+                self.run_case(mode)
+
     def test_late_cleanup_cannot_project_into_new_request_or_new_attempt(self):
         for mode in ('late-cleanup-new-job', 'late-cleanup-new-attempt', 'late-cleanup-new-account'):
             with self.subTest(mode=mode):

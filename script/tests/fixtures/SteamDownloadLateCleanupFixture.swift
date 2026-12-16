@@ -67,7 +67,7 @@ extension SteamWorkshopService {
 
     func runLateCleanupFixtureIfNeeded(mode: String, transport: Transport) async throws -> Bool {
         guard mode.hasPrefix("late-cleanup-") else { return false }
-        let sameAttemptOwner = mode == "late-cleanup-new-attempt"
+        let sameAttemptOwner = mode == "late-cleanup-new-attempt" || mode == "late-cleanup-pause-integrity"
         let changeAccount = mode == "late-cleanup-new-account"
         func wait(_ predicate: () -> Bool) async throws {
             for _ in 0..<100_000 {
@@ -85,16 +85,44 @@ extension SteamWorkshopService {
         let originalKey = "\(original.id)-\(original.attempt)"
         let originalPath = original.stagingPath!
         stagingCleanupBarrier.heldJobID = original.id
-        cancelDownloadImmediately(itemID: "123456", showFeedback: false)
-        try await wait {
-            transport.commands.contains { $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == originalKey }
+        let integrity = mode == "late-cleanup-pause-integrity"
+        let draining = mode == "late-cleanup-pause-drain"
+        let cleanupPause = mode == "late-cleanup-pause-cancel" || integrity
+        let supersededPause = mode == "late-cleanup-cancel-pause"
+        if integrity {
+            transport.finishHeldFailure(jobId: originalKey, code: "integrity", message: "invalid content")
+        } else {
+            if supersededPause { pauseDownload(itemID: "123456") }
+            cancelDownloadImmediately(itemID: "123456", showFeedback: draining)
+            try await wait {
+                transport.commands.contains { $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == originalKey }
+            }
+            if draining {
+                pauseDownload(itemID: "123456")
+                precondition(!isDownloadPaused(itemID: "123456"), "pause must not override an explicit cancellation")
+            }
+            transport.finishHeldCancellation(jobId: originalKey)
         }
-        transport.finishHeldCancellation(jobId: originalKey)
         try await wait { self.stagingCleanupBarrier.enteredJob != nil }
         precondition(stagingCleanupBarrier.enteredJob?.stagingLeaseIdentity == original.stagingLeaseIdentity)
         precondition(FileManager.default.fileExists(atPath: originalPath), "captured lease must still exist while cleanup is held")
 
-        if sameAttemptOwner {
+        let retryAfterCleanup = cleanupPause || draining || supersededPause
+        if retryAfterCleanup {
+            let priorStatus = statusMessage
+            if cleanupPause { pauseDownload(itemID: "123456") }
+            stagingCleanupBarrier.release()
+            try await wait { self.activeDownloadTasks.isEmpty && self.terminalDownloadCleanupTask == nil }
+            let expected: SteamDownloadJobState = integrity ? .failed : .cancelled
+            precondition(downloadJobStore.job(id: original.id)?.state == expected)
+            precondition(!isDownloadPaused(itemID: "123456") && steamJobItemPayloads.isEmpty,
+                "late pause cannot strand the next explicit retry in the queue")
+            if !integrity { precondition(statusMessage == (draining ? String(localized: "Download canceled.") : priorStatus)) }
+            let reloaded = SteamDownloadJobStore(persistenceURL: transport.jobStoreURL!)
+            precondition(reloaded.history.count == 1 && reloaded.activeJobs.isEmpty)
+            precondition(transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
+            libraryCopyJobKey = "busy"
+        } else if sameAttemptOwner {
             // A legitimate JobStore transition can invalidate an old recovery
             // lease and admit a new attempt while the captured physical cleanup
             // is suspended. The old attempt's terminal history remains durable.
@@ -114,6 +142,12 @@ extension SteamWorkshopService {
         transport.receipt["stagingBirthNanoseconds"] = transport.receipt["secondStagingBirthNanoseconds"]
         transport.receipt["accountSteamId"] = steamAuth.steamId!
         downloadWorkshopItem(id: "123456", pageTitle: "B replacement")
+        if retryAfterCleanup {
+            precondition(downloadJobStore.activeJob(forWorkshopItemId: "123456")?.state == .queued)
+            libraryCopyJobKey = nil
+            processNextQueuedDownloadIfPossible()
+            precondition(activeDownloadTasks.count == 1 && !isDownloadPaused(itemID: "123456"))
+        }
         try await wait {
             guard let current = self.downloadJobStore.activeJob(forWorkshopItemId: "123456") else { return false }
             return current.stagingPath == transport.receipt["stagingPath"] as? String
@@ -128,8 +162,10 @@ extension SteamWorkshopService {
         let reloadsBefore = reloads
         statusMessage = "B current status"
         downloadError = "B current diagnostic"
-        stagingCleanupBarrier.release()
-        try await wait { self.activeDownloadTasks[originalKey] == nil }
+        if !retryAfterCleanup {
+            stagingCleanupBarrier.release()
+            try await wait { self.activeDownloadTasks[originalKey] == nil }
+        }
         let after = downloads.first { $0.id == "123456" }
         precondition(after?.title == before.title && after?.status == before.status && after?.sizeText == before.sizeText,
             "old cleanup may not remove or overwrite the replacement row")
@@ -147,12 +183,17 @@ extension SteamWorkshopService {
             "stale UI receipts do not roll back the old attempt's durable settlement")
         if !sameAttemptOwner { precondition(downloadJobStore.job(id: original.id)?.state == .cancelled) }
 
-        cancelDownloadImmediately(itemID: "123456", showFeedback: false)
+        if retryAfterCleanup { pauseDownload(itemID: "123456") }
+        else { cancelDownloadImmediately(itemID: "123456", showFeedback: false) }
         try await wait {
             transport.commands.contains { $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == replacementKey }
         }
         transport.finishHeldCancellation(jobId: replacementKey)
         try await wait { self.activeDownloadTasks.isEmpty && self.terminalDownloadCleanupTask == nil }
+        if retryAfterCleanup {
+            precondition(isDownloadPaused(itemID: "123456") && downloadJobStore.job(id: replacement.id)?.state == .queued)
+            precondition(FileManager.default.fileExists(atPath: replacement.stagingPath!))
+        }
         await steamServiceClient.stop(shutdownTimeout: 0)
         print("EXECUTION PASS: \(mode)")
         return true

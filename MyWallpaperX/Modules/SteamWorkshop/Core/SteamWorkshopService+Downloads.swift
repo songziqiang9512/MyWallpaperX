@@ -219,7 +219,7 @@ extension SteamWorkshopService {
                         guard let self,
                               self.activeDownloadJobKeysByItemID[request.id] == key,
                               self.steamServiceClient.accountEpoch == epoch,
-                              self.cancellationFeedbackByDownloadJobKey[key] == nil,
+                              self.downloadStopByJobKey[key]?.cancellationFeedback == nil,
                               let current = self.downloadJobStore.job(id: job.id),
                               current.isActive, current.attempt == job.attempt else { return }
                         do {
@@ -254,7 +254,7 @@ extension SteamWorkshopService {
             defer {
                 self.steamServiceClient.removeEventObserver(observer)
                 self.activeDownloadTasks[key] = nil
-                self.cancellationFeedbackByDownloadJobKey.removeValue(forKey: key)
+                self.downloadStopByJobKey.removeValue(forKey: key)
                 if self.libraryCopyJobKey == key {
                     self.libraryCopyJobKey = nil
                     for waiter in self.libraryCopyWaiters.values { waiter.finish() }
@@ -384,7 +384,6 @@ extension SteamWorkshopService {
                     guard self.activeDownloadJobKeysByItemID[request.id] == key else { return }
                     self.removeTransientRecord(id: request.id)
                     guard stillPublished, self.steamServiceClient.accountEpoch == epoch else { return }
-                    self.pausedDownloadItemIDs.remove(request.id)
                     self.statusMessage = recorded ? String(localized: "Finished downloading \(job.title)")
                         : String(localized: "The content was added to the library, but the task record couldn’t be saved; it will be reconciled at the next launch.")
                     if recorded, commit.contentType == "scene" {
@@ -396,36 +395,32 @@ extension SteamWorkshopService {
                 if recorded { await self.cleanupTerminalDownload(job.id) }
             } catch {
                 guard self.activeDownloadJobKeysByItemID[request.id] == key else { return }
-                // 暂停：helper 侧 CancelDownload 只收口在途传输、不删 staging。
-                // 这里跳过暂存清理与 .cancelled/.failed 写回，任务带完整恢复
-                // 身份回 queued。暂停标记保留到 resumeDownload 才移除——defer
-                // 的自动出队按 excluding 持续跳过该任务，暂停才得以保持（若在
-                // 此处消费标记，出队会立即断点续传重启，暂停退化为短暂中断）。
-                if self.pausedDownloadItemIDs.contains(request.id) {
-                    if self.downloadJobStore.apply(.paused, toID: job.id) != nil {
-                        // 暂停交还原请求和隐藏版本回执；恢复不是新的显式下载。
-                        self.steamJobItemPayloads[request.id] = request
-                        self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
-                        self.upsertTransientRecord(
-                            id: request.id,
-                            title: job.title,
-                            status: .queued,
-                            accountSteamID: job.accountSteamId,
-                            sizeText: self.downloadStatusSizeText(for: request.id)
-                        )
-                        self.statusMessage = String(localized: "Paused \(job.title); you can resume later.")
-                        return
-                    }
-                    // .paused 被拒（任务已被并发置终态，如登出 cancelAll）：
-                    // 标记作废，落入下方常规终态处理兜底。
-                    self.pausedDownloadItemIDs.remove(request.id)
+                let stop = self.downloadStopByJobKey[key]
+                // Only a durably paused transfer can hold this item out of the queue.
+                if case .pause = stop, let owner = self.downloadJobStore.job(id: job.id),
+                   owner.attempt == job.attempt, owner.accountSteamId == job.accountSteamId,
+                   self.downloadJobStore.apply(.paused, toID: job.id) != nil {
+                    self.pausedDownloadItemIDs.insert(request.id)
+                    self.steamJobItemPayloads[request.id] = request
+                    self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
+                    guard self.steamServiceClient.accountEpoch == epoch,
+                          self.steamAuth.steamId == job.accountSteamId else { return }
+                    self.upsertTransientRecord(
+                        id: request.id,
+                        title: job.title,
+                        status: .queued,
+                        accountSteamID: job.accountSteamId,
+                        sizeText: self.downloadStatusSizeText(for: request.id)
+                    )
+                    self.statusMessage = String(localized: "Paused \(job.title); you can resume later.")
+                    return
                 }
                 var terminalError: Error = error
-                let cancellationShowsFeedback = self.cancellationFeedbackByDownloadJobKey[key] ?? true
+                let cancellationShowsFeedback = stop?.cancellationFeedback ?? true
                 let wasDurablyCancelled = self.downloadJobStore.job(id: job.id)?.state == .cancelled
                 var cancellationCleanupFailed = false
                 var cancelled = error is CancellationError
-                    || self.cancellationFeedbackByDownloadJobKey[key] != nil
+                    || stop?.cancellationFeedback != nil
                     || (error as? SteamServiceClient.RequestError) == .cancelled
                 let invalidRecovery: Bool = {
                     guard case let .helperError(code, _) = error as? SteamServiceClient.RequestError else {
@@ -436,6 +431,8 @@ extension SteamWorkshopService {
                 if cancelled || invalidRecovery,
                    let cleanupJob = self.downloadJobStore.job(id: job.id),
                    cleanupJob.stagingPath != nil {
+                    // The helper has stopped, but JobStore can still say running until cleanup returns.
+                    if stop == nil { self.downloadStopByJobKey[key] = .settling }
                     do {
                         try await self.removeOwnedDownloadStaging(cleanupJob)
                         if invalidRecovery, self.downloadJobStore.job(id: job.id)?.attempt == job.attempt {
@@ -612,19 +609,16 @@ extension SteamWorkshopService {
     /// 字节保留，任务回 queued。恢复走 resumeDownload → 既有出队路径。
     func pauseDownload(itemID: String) {
         guard let key = activeDownloadJobKeysByItemID[itemID],
-              activeDownloadTasks[key] != nil,
-              let job = downloadJobStore.activeJob(forWorkshopItemId: itemID),
-              job.state == .running,
-              job.accountSteamId == steamAuth.steamId else { return }
-        pausedDownloadItemIDs.insert(itemID)
-        activeDownloadTasks[key]?.cancel()
+              let task = activeDownloadTasks[key], !task.isCancelled, downloadStopByJobKey[key] == nil,
+              let job = currentAccountDownloadJob(for: itemID),
+              job.state == .running, key == "\(job.id)-\(job.attempt)" else { return }
+        downloadStopByJobKey[key] = .pause
+        task.cancel()
         statusMessage = String(localized: "Pausing \(job.title)…")
     }
 
     /// 用户恢复：移出暂停集合并推活既有出队路径；下载槽位忙时任务保持
-    /// queued，队首（原序）在下一个空槽自动续跑。旧 Task 仍在收口时拒绝
-    /// 提前恢复，防止标记被消费后落入常规取消兜底（删 staging + .cancelled
-    /// 写回）丢失暂停语义。
+    /// queued，队首（原序）在下一个空槽自动续跑。旧 Task 未退出时拒绝提前恢复。
     func resumeDownload(itemID: String) {
         guard activeDownloadJobKeysByItemID[itemID] == nil,
               pausedDownloadItemIDs.remove(itemID) != nil else { return }
@@ -669,7 +663,7 @@ extension SteamWorkshopService {
         }
         guard !keys.isEmpty else { return }
         for key in keys {
-            cancellationFeedbackByDownloadJobKey[key] = showFeedback
+            downloadStopByJobKey[key] = .cancel(showFeedback: showFeedback)
             activeDownloadTasks[key]?.cancel()
         }
         if showFeedback {
