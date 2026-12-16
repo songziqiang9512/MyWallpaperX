@@ -337,6 +337,19 @@ import Foundation
         checks["actualDetailResumesAnimationAfterStaticPreference"] = fallbackPreview.previewState.image === FixturePreview.remoteAnimation
         WallpaperInterfaceSettings.shared.reset()
         service.record = makeRecord(browserItem: item)
+        var rich = item
+        rich.authorAvatarURL = URL(string: "https://example.invalid/avatar")
+        rich.detailLoaded = true
+        let local = makeRecord(size: "Local size", browserItem: rich)
+        let overlay = local.displayItemForToolbar
+        checks["localDownloadOverridesOnlyPreviewAndSize"] = overlay.previewImageURL == local.previewURL
+            && overlay.fileSizeText == "Local size" && overlay.authorAvatarURL == rich.authorAvatarURL
+            && overlay.detailLoaded == true && local.browserItem == rich
+        let incomplete = makeRecord(size: "")
+        let placeholder = incomplete.displayItemForToolbar
+        checks["absentWorkshopResponseKeepsLocalFallbackDistinct"] = incomplete.displayItem == nil
+            && placeholder.categoryText == "Wallpaper" && placeholder.previewAssetKind == .stillImage
+            && placeholder.fileSizeText == "" && placeholder.author.isEmpty && placeholder.detailLoaded == nil
         let projected = service.record!.displayItemForToolbar
         service.selectedDownloadDetailItem = projected
         service.selectedDownloadInspectorItem = projected

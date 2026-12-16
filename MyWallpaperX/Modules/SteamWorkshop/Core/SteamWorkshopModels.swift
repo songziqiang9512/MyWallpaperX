@@ -74,6 +74,21 @@ nonisolated struct SteamWorkshopBrowserItem: Identifiable, Equatable, Codable {
     /// detail response has been accepted, even when every optional field is
     /// absent. This is distinct from `detailFields.isEmpty`.
     var detailLoaded: Bool? = nil
+
+    /// A download may have local facts but no Workshop response yet.
+    /// Keep unknown fields absent, including detailLoaded and author metadata.
+    static func placeholder(id: String, title: String, detailURL: URL, categoryText: String?,
+                            description: String = "", tags: [String] = [], workshopTypeText: String? = nil,
+                            previewImageURL: URL? = nil, previewAssetKind: SteamWorkshopPreviewAssetKind = .unknown,
+                            fileSizeText: String? = nil) -> Self {
+        Self(id: id, title: title, author: "", authorProfileURL: nil, authorWorkshopURL: nil,
+             hasAdultContent: false, summary: description, descriptionText: description, tags: tags,
+             workshopTypeText: workshopTypeText, ageRatingText: nil, genreText: nil, categoryText: categoryText,
+             dependencyIDs: [], previewImageURL: previewImageURL, previewVideoURL: nil, previewAssetKind: previewAssetKind,
+             fileSizeText: fileSizeText, resolutionText: nil, postedText: nil, updatedText: nil, favoritesText: nil,
+             subscriptionsText: nil, scoreText: nil, lifetimeFavoritesText: nil, lifetimeSubscriptionsText: nil,
+             visibilityText: nil, moderationText: nil, detailFields: [], detailURL: detailURL)
+    }
 }
 
 nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable {
@@ -185,38 +200,10 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
     }
 
     var displayItemForToolbar: SteamWorkshopBrowserItem {
-        let fallbackWorkshopTypeText = contentType.displayName
-        return displayItem ?? SteamWorkshopBrowserItem(
-            id: id,
-            title: title,
-            author: "",
-            authorProfileURL: nil,
-            authorWorkshopURL: nil,
-            hasAdultContent: false,
-            summary: description,
-            descriptionText: description,
-            tags: tags,
-            workshopTypeText: fallbackWorkshopTypeText,
-            ageRatingText: nil,
-            genreText: nil,
-            categoryText: "Wallpaper",
-            dependencyIDs: [],
-            previewImageURL: previewURL,
-            previewVideoURL: nil,
-            previewAssetKind: .stillImage,
-            fileSizeText: sizeText,
-            resolutionText: nil,
-            postedText: nil,
-            updatedText: nil,
-            favoritesText: nil,
-            subscriptionsText: nil,
-            scoreText: nil,
-            lifetimeFavoritesText: nil,
-            lifetimeSubscriptionsText: nil,
-            visibilityText: nil,
-            moderationText: nil,
-            detailFields: [],
-            detailURL: URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")!
+        displayItem ?? .placeholder(
+            id: id, title: title, detailURL: URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")!,
+            categoryText: "Wallpaper", description: description, tags: tags, workshopTypeText: contentType.displayName,
+            previewImageURL: previewURL, previewAssetKind: .stillImage, fileSizeText: sizeText
         )
     }
 }

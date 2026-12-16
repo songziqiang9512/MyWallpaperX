@@ -9,38 +9,7 @@ extension SteamWorkshopService {
         guard let detailURL = URL(
             string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(itemID)"
         ) else { return }
-        presentItemDetail(SteamWorkshopBrowserItem(
-            id: itemID,
-            title: title,
-            author: "",
-            authorProfileURL: nil,
-            authorWorkshopURL: nil,
-            hasAdultContent: false,
-            summary: "",
-            descriptionText: "",
-            tags: [],
-            workshopTypeText: nil,
-            ageRatingText: nil,
-            genreText: nil,
-            categoryText: "Wallpaper",
-            dependencyIDs: [],
-            previewImageURL: nil,
-            previewVideoURL: nil,
-            previewAssetKind: .unknown,
-            fileSizeText: nil,
-            resolutionText: nil,
-            postedText: nil,
-            updatedText: nil,
-            favoritesText: nil,
-            subscriptionsText: nil,
-            scoreText: nil,
-            lifetimeFavoritesText: nil,
-            lifetimeSubscriptionsText: nil,
-            visibilityText: nil,
-            moderationText: nil,
-            detailFields: [],
-            detailURL: detailURL
-        ))
+        presentItemDetail(.placeholder(id: itemID, title: title, detailURL: detailURL, categoryText: "Wallpaper"))
     }
 
     func presentItemDetail(_ item: SteamWorkshopBrowserItem) {
@@ -237,14 +206,7 @@ extension SteamWorkshopService {
         }
 
         do {
-            let base = fallback ?? Self.itemByMergingAuthorMetadata(
-                into: fallback,
-                id: itemID,
-                title: title,
-                author: "",
-                authorProfileURL: nil,
-                authorWorkshopURL: nil
-            )
+            let base = fallback ?? Self.unresolvedDownloadItem(id: itemID, title: title)
             return try await fetchWorkshopItemViaSteamKit(
                 fallback: base
             )
@@ -253,81 +215,8 @@ extension SteamWorkshopService {
         }
     }
 
-    nonisolated static func itemByMergingAuthorMetadata(
-        into fallback: SteamWorkshopBrowserItem?,
-        id: String,
-        title: String?,
-        author: String,
-        authorProfileURL: URL?,
-        authorWorkshopURL: URL?
-    ) -> SteamWorkshopBrowserItem {
-        let base = fallback ?? SteamWorkshopBrowserItem(
-            id: id,
-            title: title ?? "Workshop #\(id)",
-            author: "",
-            authorProfileURL: nil,
-            authorWorkshopURL: nil,
-            hasAdultContent: false,
-            summary: "",
-            descriptionText: "",
-            tags: [],
-            workshopTypeText: nil,
-            ageRatingText: nil,
-            genreText: nil,
-            categoryText: nil,
-            dependencyIDs: [],
-            previewImageURL: nil,
-            previewVideoURL: nil,
-            previewAssetKind: .unknown,
-            fileSizeText: nil,
-            resolutionText: nil,
-            postedText: nil,
-            updatedText: nil,
-            favoritesText: nil,
-            subscriptionsText: nil,
-            scoreText: nil,
-            lifetimeFavoritesText: nil,
-            lifetimeSubscriptionsText: nil,
-            visibilityText: nil,
-            moderationText: nil,
-            detailFields: [],
-            detailURL: makeDetailURL(id: id)
-        )
-
-        return SteamWorkshopBrowserItem(
-            id: base.id,
-            title: base.title,
-            author: author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? base.author : author,
-            authorProfileURL: authorProfileURL ?? base.authorProfileURL,
-            authorWorkshopURL: authorWorkshopURL ?? base.authorWorkshopURL,
-            hasAdultContent: base.hasAdultContent,
-            summary: base.summary,
-            descriptionText: base.descriptionText,
-            tags: base.tags,
-            workshopTypeText: base.workshopTypeText,
-            ageRatingText: base.ageRatingText,
-            genreText: base.genreText,
-            categoryText: base.categoryText,
-            dependencyIDs: base.dependencyIDs,
-            previewImageURL: base.previewImageURL,
-            previewVideoURL: base.previewVideoURL,
-            previewAssetKind: base.previewAssetKind,
-            fileSizeText: base.fileSizeText,
-            resolutionText: base.resolutionText,
-            postedText: base.postedText,
-            updatedText: base.updatedText,
-            favoritesText: base.favoritesText,
-            subscriptionsText: base.subscriptionsText,
-            scoreText: base.scoreText,
-            lifetimeFavoritesText: base.lifetimeFavoritesText,
-            lifetimeSubscriptionsText: base.lifetimeSubscriptionsText,
-            visibilityText: base.visibilityText,
-            moderationText: base.moderationText,
-            detailFields: base.detailFields,
-            detailURL: base.detailURL,
-            authorAvatarURL: base.authorAvatarURL,
-            detailLoaded: base.detailLoaded
-        )
+    nonisolated static func unresolvedDownloadItem(id: String, title: String?) -> SteamWorkshopBrowserItem {
+        .placeholder(id: id, title: title ?? "Workshop #\(id)", detailURL: makeDetailURL(id: id), categoryText: nil)
     }
 
     private func retryInspectorPreviewLoad(for item: SteamWorkshopBrowserItem) {

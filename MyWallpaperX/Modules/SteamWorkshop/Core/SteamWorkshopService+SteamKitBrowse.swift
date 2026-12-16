@@ -19,51 +19,57 @@ import Foundation
 // - 详情批条目自带网格所需字段（标题/预览/标签/大小/更新时间），
 //   打开详情面板仍走既有按 ID 补全路径。
 extension SteamWorkshopService {
-    /// 公开 discovery route。作者页与严格 ID 分别走同一个 store 的
-    /// `.author`/`.details` 查询，绝不掉回 HTML。
-    var shouldUseSteamKitBrowse: Bool {
-        !source.isPersonal
-            && !browseContext.isAuthorWorkshop
-            && Self.workshopItemIDSearchID(from: browserQuery) == nil
+    /// The personal toolbar context is distinct from a strict public ID lookup within it.
+    var shouldUseSteamKitPersonal: Bool { source.isPersonal && !browseContext.isAuthorWorkshop }
+
+    var usesSteamKitPersonalFeed: Bool {
+        shouldUseSteamKitPersonal && Self.workshopItemIDSearchID(from: browserQuery) == nil
     }
 
-    var shouldUseSteamKitAuthor: Bool {
-        browseContext.isAuthorWorkshop
-    }
-
-    var shouldUseSteamKitItemLookup: Bool {
-        !browseContext.isAuthorWorkshop
-            && Self.workshopItemIDSearchID(from: browserQuery) != nil
-    }
-
-    var shouldUseSteamKitStructuredBrowse: Bool {
-        shouldUseSteamKitBrowse || shouldUseSteamKitAuthor || shouldUseSteamKitItemLookup
-    }
-
-    func fetchDiscoveryViaSteamKit(forceRefresh: Bool) {
-        if case .authorWorkshop(_, let workshopURL) = browseContext,
-           Self.creatorID(from: workshopURL) == nil {
-            browserFetchTask?.cancel()
-            browserFetchTask = nil
-            browserItems = []
-            browserState = .failed(String(localized: "Author ID unavailable"))
-            hasMoreBrowserItems = false
-            isLoadingMoreBrowserItems = false
-            browserLoadMoreFailureMessage = nil
-            isRefreshingBrowserFeed = false
-            statusMessage = String(localized: "Couldn’t resolve this creator’s SteamID. Open the creator Workshop again from the item details.")
-            return
-        }
+    func fetchBrowserItems(forceRefresh: Bool = false) {
         let key: SteamKitBrowseStore.Key
-        if case .authorWorkshop(_, let workshopURL) = browseContext,
-           let creatorSteamID = Self.creatorID(from: workshopURL) {
-            key = steamKitBrowseStore.makeAuthorKey(
-                creatorSteamID: creatorSteamID
-            )
-        } else if let itemID = Self.workshopItemIDSearchID(from: browserQuery),
-                  shouldUseSteamKitItemLookup {
+        if case .authorWorkshop(_, let workshopURL) = browseContext {
+            guard let creatorSteamID = Self.creatorID(from: workshopURL) else {
+                browserFetchTask?.cancel()
+                browserFetchTask = nil
+                browserItems = []
+                browserState = .failed(String(localized: "Author ID unavailable"))
+                hasMoreBrowserItems = false
+                isLoadingMoreBrowserItems = false
+                browserLoadMoreFailureMessage = nil
+                isRefreshingBrowserFeed = false
+                statusMessage = String(localized: "Couldn’t resolve this creator’s SteamID. Open the creator Workshop again from the item details.")
+                return
+            }
+            key = steamKitBrowseStore.makeAuthorKey(creatorSteamID: creatorSteamID)
+        } else if let itemID = Self.workshopItemIDSearchID(from: browserQuery) {
             key = steamKitBrowseStore.makeDetailsKey(itemID: itemID)
             currentWorkshopItemID = itemID
+        } else if source.isPersonal {
+            guard steamAuth.isOnline else {
+                browserFetchTask?.cancel()
+                browserFetchTask = nil
+                steamKitBrowseStore.clear()
+                browserItems = []
+                browserState = .loaded
+                browsingNeedsSignIn = false
+                hasMoreBrowserItems = false
+                isLoadingMoreBrowserItems = false
+                browserLoadMoreFailureMessage = nil
+                isRefreshingBrowserFeed = false
+                browsingNeedsSignIn = true
+                statusMessage = String(localized: "Sign in to Steam to browse the Workshop.")
+                return
+            }
+            key = steamKitBrowseStore.makePersonalKey(
+                source: source,
+                accountSteamID: steamAuth.steamId,
+                contentMode: browserContentMode,
+                filters: facetFilters,
+                search: browserQuery.trimmingCharacters(in: .whitespacesAndNewlines),
+                window: trendingWindow,
+                personalSort: personalSort
+            )
         } else {
             key = steamKitBrowseStore.makeKey(
                 source: source,
@@ -74,6 +80,7 @@ extension SteamWorkshopService {
                 searchOrder: discoverySearchOrder
             )
         }
+        let personal = key.route == .personal
         let keyChanged = steamKitBrowseStore.currentKey != key
         if keyChanged {
             steamKitBrowseStore.resetFor(key: key)
@@ -94,7 +101,11 @@ extension SteamWorkshopService {
             switch key.route {
             case .author: statusMessage = String(localized: "Loading author's Workshop list…")
             case .details(let itemID): statusMessage = String(localized: "Loading Workshop item \(itemID) by ID…")
-            case .discovery, .personal: statusMessage = String(localized: "Loading Steam Workshop…")
+            case .discovery: statusMessage = String(localized: "Loading Steam Workshop…")
+            case .personal:
+                statusMessage = source == .mySubscriptions
+                    ? String(localized: "Loading “My Subscriptions”…")
+                    : String(localized: "Loading “My Favorites”…")
             }
         } else {
             // §4.1：同 key 刷新不闪回空白，旧页上方轻量状态。保留既有
@@ -105,25 +116,22 @@ extension SteamWorkshopService {
         browserFetchTask = Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             do {
-                let result = try await self.steamKitBrowseStore.fetch(page: 1, generation: generation)
+                let result = try await self.requestSteamKitPage(1, generation: generation, personal: personal, replacing: true)
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
                     guard self.navigationVersion == expectedNavigationVersion,
                           generation == self.steamKitBrowseStore.generation,
-                          self.shouldUseSteamKitStructuredBrowse else { return }
+                          personal ? self.shouldUseSteamKitPersonal : !self.usesSteamKitPersonalFeed else { return }
                     self.browserFetchTask = nil
-                    let filtered = self.steamKitStructuredPostProcess(result.items)
-                        .map(SteamWorkshopBrowserItem.make(from:))
+                    let filtered = self.projectSteamKitPage(result)
                     self.browserItems = filtered
                     self.browserState = .loaded
                     self.browsingNeedsSignIn = false
                     self.hasMoreBrowserItems = result.hasMore
                     self.isRefreshingBrowserFeed = false
-                    if result.total > 0 {
-                        self.statusMessage = String(localized: "Loaded \(filtered.count) of \(result.total) items.")
-                    } else {
-                        self.statusMessage = String(localized: "Loaded \(filtered.count) items.")
-                    }
+                    self.statusMessage = result.total > 0
+                        ? String(localized: "Loaded \(filtered.count) of \(result.total) items.")
+                        : String(localized: "Loaded \(filtered.count) items.")
                     self.appendSteamKitPartialNotice()
                 }
             } catch {
@@ -157,7 +165,7 @@ extension SteamWorkshopService {
               Date() >= browserLoadMoreRetryAfter else {
             return
         }
-        let personal = !shouldUseSteamKitStructuredBrowse
+        let personal = usesSteamKitPersonalFeed
         let page = steamKitBrowseStore.nextPage
         let generation = steamKitBrowseStore.bumpGeneration()
         let expectedNavigationVersion = navigationVersion
@@ -167,31 +175,15 @@ extension SteamWorkshopService {
         Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             do {
-                let items: [SteamWorkshopQueryItem]
-                let total: Int
-                let hasMore: Bool
-                let membership: (SteamWorkshopSubscriptionStore.MembershipObservation, [String])?
-                if personal {
-                    let observation = self.steamSubscriptions.beginMembershipObservation()
-                    let result = try await self.steamKitBrowseStore.fetchPersonal(page: page, generation: generation)
-                    (items, total, hasMore) = (result.items, result.total, result.hasMore)
-                    membership = (observation, result.observedSubscribedIDs)
-                } else {
-                    (items, total, hasMore) = try await self.steamKitBrowseStore.fetch(page: page, generation: generation)
-                    membership = nil
-                }
+                let result = try await self.requestSteamKitPage(page, generation: generation, personal: personal, replacing: false)
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
                     guard self.navigationVersion == expectedNavigationVersion,
                           generation == self.steamKitBrowseStore.generation,
-                          personal ? self.shouldUseSteamKitPersonal : self.shouldUseSteamKitStructuredBrowse else { return }
-                    if let (observation, ids) = membership, self.source == .mySubscriptions {
-                        self.steamSubscriptions.observeSubscribedIDs(ids, observation: observation)
-                    }
-                    let filtered = (personal ? self.steamKitPersonalPostProcess(items) : self.steamKitStructuredPostProcess(items))
-                        .map(SteamWorkshopBrowserItem.make(from:))
+                          personal ? self.shouldUseSteamKitPersonal : !self.usesSteamKitPersonalFeed else { return }
+                    let filtered = self.projectSteamKitPage(result)
                     self.browserItems = filtered
-                    self.hasMoreBrowserItems = hasMore
+                    self.hasMoreBrowserItems = result.hasMore
                     if filtered.count <= previousVisibleCount {
                         self.consecutiveEmptyLoadMorePages += 1
                         if self.consecutiveEmptyLoadMorePages >= Self.maxConsecutiveEmptyLoadMorePages {
@@ -206,8 +198,8 @@ extension SteamWorkshopService {
                         ? String(localized: "No more content yet — keep scrolling to load more") : nil
                     self.browserLoadMoreRetryAfter = .distantPast
                     if self.hasMoreBrowserItems {
-                        self.statusMessage = total > 0
-                            ? String(localized: "Loaded \(self.browserItems.count) of \(total) items.")
+                        self.statusMessage = result.total > 0
+                            ? String(localized: "Loaded \(self.browserItems.count) of \(result.total) items.")
                             : String(localized: "Loaded \(self.browserItems.count) items.")
                         self.appendSteamKitPartialNotice()
                     }
@@ -228,105 +220,29 @@ extension SteamWorkshopService {
         }
     }
 
-    /// 个人来源始终由新 route 接管。离线时在原区域显示登录指引，不创建
-    /// helper 请求，也不回落到 Cookie/HTML。
-    var shouldUseSteamKitPersonal: Bool {
-        source.isPersonal
-            && !browseContext.isAuthorWorkshop
+    private typealias BrowsePage = (items: [SteamWorkshopQueryItem], total: Int, hasMore: Bool,
+                                    membership: (SteamWorkshopSubscriptionStore.MembershipObservation, [String])?)
+
+    private func requestSteamKitPage(
+        _ page: Int, generation: Int, personal: Bool, replacing: Bool
+    ) async throws -> BrowsePage {
+        if personal {
+            let observation = steamSubscriptions.beginMembershipObservation()
+            // A continuation may replay page one after a removal. Only a
+            // personal initial load or refresh can ask to replace cached rows.
+            let result = try await steamKitBrowseStore.fetchPersonal(
+                page: page, generation: generation, replacingLoadedItems: replacing)
+            return (result.items, result.total, result.hasMore, (observation, result.observedSubscribedIDs))
+        }
+        let result = try await steamKitBrowseStore.fetch(page: page, generation: generation)
+        return (result.items, result.total, result.hasMore, nil)
     }
 
-    func fetchPersonalViaSteamKit(forceRefresh: Bool) {
-        guard steamAuth.isOnline else {
-            browserFetchTask?.cancel()
-            browserFetchTask = nil
-            steamKitBrowseStore.clear()
-            browserItems = []
-            browserState = .loaded
-            browsingNeedsSignIn = false
-            hasMoreBrowserItems = false
-            isLoadingMoreBrowserItems = false
-            browserLoadMoreFailureMessage = nil
-            isRefreshingBrowserFeed = false
-            browsingNeedsSignIn = true
-            statusMessage = String(localized: "Sign in to Steam to browse the Workshop.")
-            return
+    private func projectSteamKitPage(_ result: BrowsePage) -> [SteamWorkshopBrowserItem] {
+        if let (observation, ids) = result.membership, source == .mySubscriptions {
+            steamSubscriptions.observeSubscribedIDs(ids, observation: observation)
         }
-        let key = steamKitBrowseStore.makePersonalKey(
-            source: source,
-            accountSteamID: steamAuth.steamId,
-            contentMode: browserContentMode,
-            filters: facetFilters,
-            search: browserQuery.trimmingCharacters(in: .whitespacesAndNewlines),
-            window: trendingWindow,
-            personalSort: personalSort
-        )
-        let keyChanged = steamKitBrowseStore.currentKey != key
-        if keyChanged {
-            steamKitBrowseStore.resetFor(key: key)
-        }
-        let generation = steamKitBrowseStore.bumpGeneration()
-        let expectedNavigationVersion = navigationVersion
-
-        browserFetchTask?.cancel()
-        isLoadingMoreBrowserItems = false
-        browserLoadMoreFailureMessage = nil
-        isRefreshingBrowserFeed = forceRefresh
-        browserLoadMoreRetryAfter = .distantPast
-        consecutiveEmptyLoadMorePages = 0
-        if keyChanged || browserItems.isEmpty {
-            browserState = .loading
-            browserItems = []
-            hasMoreBrowserItems = true
-            statusMessage = source == .mySubscriptions
-                ? String(localized: "Loading “My Subscriptions”…")
-                : String(localized: "Loading “My Favorites”…")
-        } else {
-            // §4.1：同 key 刷新不闪回空白，旧页上方轻量状态。保留既有
-            // hasMore，避免已到底的 feed 在刷新期间再次触发 loadMore
-            // （与 discovery route 的 SK3.2 修复对齐）。
-            statusMessage = String(localized: "Refreshing…")
-        }
-
-        browserFetchTask = Task(priority: .userInitiated) { [weak self] in
-            guard let self else { return }
-            do {
-                let membershipObservation = self.steamSubscriptions.beginMembershipObservation()
-                let result = try await self.steamKitBrowseStore.fetchPersonal(page: 1, generation: generation, replacingLoadedItems: true)
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard self.navigationVersion == expectedNavigationVersion,
-                          generation == self.steamKitBrowseStore.generation,
-                          self.shouldUseSteamKitPersonal else { return }
-                    self.browserFetchTask = nil
-                    if self.source == .mySubscriptions {
-                        self.steamSubscriptions.observeSubscribedIDs(result.observedSubscribedIDs, observation: membershipObservation)
-                    }
-                    let processed = self.steamKitPersonalPostProcess(result.items)
-                        .map(SteamWorkshopBrowserItem.make(from:))
-                    self.browserItems = processed
-                    self.browserState = .loaded
-                    self.browsingNeedsSignIn = false
-                    self.hasMoreBrowserItems = result.hasMore
-                    self.isRefreshingBrowserFeed = false
-                    self.statusMessage = result.total > 0
-                        ? String(localized: "Loaded \(processed.count) of \(result.total) items.")
-                        : String(localized: "Loaded \(processed.count) items.")
-                    self.appendSteamKitPartialNotice()
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard self.navigationVersion == expectedNavigationVersion,
-                          generation == self.steamKitBrowseStore.generation else { return }
-                    self.browserFetchTask = nil
-                    if self.browserItems.isEmpty {
-                        self.browserState = .failed(String(localized: "Loading failed: \(error.localizedDescription)"))
-                    }
-                    self.statusMessage = String(localized: "Loading failed. Try again later.")
-                    self.isRefreshingBrowserFeed = false
-                }
-            }
-        }
+        return steamKitPostProcess(result.items).map(SteamWorkshopBrowserItem.make(from:))
     }
 
     /// Product detail owner after SK6.1. The helper is the only semantic data
@@ -348,7 +264,7 @@ extension SteamWorkshopService {
     }
 
     private func appendSteamKitPartialNotice() {
-        if shouldUseSteamKitAuthor {
+        if browseContext.isAuthorWorkshop {
             statusMessage += String(localized: " Search applies only to loaded items.")
         }
         if steamKitBrowseStore.currentKey?.route == .personal {
@@ -360,24 +276,12 @@ extension SteamWorkshopService {
         statusMessage += String(localized: " \(errors.count) more items are temporarily unavailable (\(ids)); refresh to retry.")
     }
 
-    private func steamKitStructuredPostProcess(
+    private func steamKitPostProcess(
         _ items: [SteamWorkshopQueryItem]
     ) -> [SteamWorkshopQueryItem] {
-        guard let key = steamKitBrowseStore.currentKey else { return items }
-        switch key.route {
-        case .details:
-            return items
-        case .author:
-            // Author pages have no filter controls. Discovery filters belong
-            // to the saved discovery context, never this author's collection.
-            return items
-        case .discovery:
-            // 分面筛选已随请求以 tagGroups 服务端执行（见 fetch 的 queryBrowse
-            // 组装）；tags 为 helper 必返字段，客户端后筛不是兜底，双筛已删除。
-            return items
-        case .personal:
-            return steamKitPersonalPostProcess(items)
-        }
+        // Discovery already applies facets on the server; author and strict ID
+        // reads must not inherit discovery filters. Only personal plans filter here.
+        steamKitBrowseStore.currentKey?.route == .personal ? steamKitPersonalPostProcess(items) : items
     }
 
     /// 个人来源按原行号筛选并稳定排序，只在最终顺序确定后取出完整条目。

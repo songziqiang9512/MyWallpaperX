@@ -170,6 +170,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 'nonisolated struct SteamWorkshopDetailField', 'nonisolated struct SteamWorkshopBrowserItem']]
             fragments += [method(api, start) for start in ['enum SteamWorkshopBrowseContext',
                 'struct SteamWorkshopDiscoveryBrowseSnapshot', 'enum SteamWorkshopAuthorReturnDestination',
+                'struct SteamWorkshopAuthorReturnContext',
                 'enum SteamWorkshopBrowseSection', 'struct SteamWorkshopSearchOrder',
                 'nonisolated struct SteamWorkshopDetailCacheSnapshot']]
             cache = (CORE/'SteamWorkshopService+LibraryRecords.swift').read_text()
@@ -190,7 +191,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                     '    func refreshSelectedDownloadInspectorDetailIfNeeded(',
                     '    func persistRefreshedDownloadMetadata(',
                     '    func openAuthorWorkshopFromLocalDownloadMetadata(', '    func resolveCachedDownloadAuthorMetadata(',
-                    '    nonisolated static func itemByMergingAuthorMetadata(',
+                    '    nonisolated static func unresolvedDownloadItem(',
                     '    private func refreshSelectedBrowserItemDetailIfNeeded(']],
                 *[method(nav, start) for start in ['    var canReturnFromBrowse:',
                     '    func showMySubscriptions(', '    func returnFromBrowseSubpage(',

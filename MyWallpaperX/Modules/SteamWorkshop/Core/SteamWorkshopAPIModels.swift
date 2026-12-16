@@ -187,6 +187,16 @@ struct SteamWorkshopDiscoveryBrowseSnapshot {
     var browserLoadMoreRetryAfter: Date = .distantPast
 }
 
+struct SteamWorkshopAuthorReturnContext {
+    enum Browse {
+        case snapshot(SteamWorkshopDiscoveryBrowseSnapshot)
+        case query(String)
+    }
+
+    var destination: SteamWorkshopAuthorReturnDestination
+    var browse: Browse
+}
+
 nonisolated struct SteamWorkshopDetailCacheSnapshot: Codable {
     let fetchedAt: Date
     let item: SteamWorkshopBrowserItem

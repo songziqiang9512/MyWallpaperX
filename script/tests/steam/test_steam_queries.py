@@ -20,13 +20,20 @@ class SteamQueryTests(unittest.TestCase):
     def test_real_query_and_subscription_owners(self):
         browse = (CORE / 'SteamWorkshopService+SteamKitBrowse.swift').read_text()
         store = browse[browse.index('@MainActor\nfinal class SteamKitBrowseStore'):]
-        projection = browse[browse.index('    private func steamKitStructuredPostProcess'):browse.index('\n}\n\n/// 查询条目')]
+        projection = browse[browse.index('    private func steamKitPostProcess'):browse.index('\n}\n\n/// 查询条目')]
         navigation = (CORE / 'SteamWorkshopService+BrowseNavigation.swift').read_text()
         from script.tests.steam.test_steam_library_interactions import method
         reconcile = method(navigation, '    func reconcileSubscriptionWrite(')
         display = method(navigation, '    func updateDisplayedBrowserItems(')
         continuation = '\n'.join(method(browse, signature) for signature in [
-            '    func loadMoreBrowserItemsIfNeeded()', '    private func appendSteamKitPartialNotice()'])
+            '    var shouldUseSteamKitPersonal:', '    var usesSteamKitPersonalFeed:',
+            '    func fetchBrowserItems(', '    func loadMoreBrowserItemsIfNeeded()',
+            '    private func requestSteamKitPage(', '    private func projectSteamKitPage(',
+            '    private func appendSteamKitPartialNotice()'])
+        continuation += '\n' + browse[browse.index('    private typealias BrowsePage'):browse.index('    private func requestSteamKitPage(')].replace('private ', '')
+        # Most snapshot tests count demand; request tests enable the real driver.
+        continuation = continuation.replace('        let key: SteamKitBrowseStore.Key',
+            '        refreshes += 1\n        guard drivesRequests else { return }\n        let key: SteamKitBrowseStore.Key', 1)
         page = (CORE / 'SteamWorkshopService+BrowsePageLoading.swift').read_text()
         continuation += '\n' + method(page, '    func retryLoadingMoreBrowserItems()')
         fixtures = (CORE / 'SteamWorkshopService+Constants.swift').read_text()
@@ -40,7 +47,9 @@ class SteamQueryTests(unittest.TestCase):
         fetching = (CORE / 'SteamWorkshopService+BrowseFetching.swift').read_text()
         restoration += '\n' + method(fetching, '    func prepareForBrowserEntry(') + '\n' + method(fetching, '    func refresh(')
         models = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
-        snapshot = method(models, 'enum SteamWorkshopAuthorReturnDestination') + '\n' + models[models.index('enum SteamWorkshopBrowseSection'):models.index('nonisolated struct SteamWorkshopDetailCacheSnapshot')]
+        creator_parser = method((CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text(),
+                                '    nonisolated static func creatorID(')
+        snapshot = method(models, 'enum SteamWorkshopBrowseContext') + '\n' + method(models, 'enum SteamWorkshopAuthorReturnDestination') + '\n' + models[models.index('enum SteamWorkshopBrowseSection'):models.index('nonisolated struct SteamWorkshopDetailCacheSnapshot')]
 
         service = (CORE / 'SteamWorkshopService.swift').read_text()
         start = service.index('        store.didReconcileWrite =')
@@ -58,7 +67,6 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
   // MEMBERSHIP_HOOK
   return store
  }()
- var shouldUseSteamKitAuthor: Bool { browseContext.isAuthorWorkshop }
  enum Constants { // OBSERVED_COOLDOWN
  }
  static let maxConsecutiveEmptyLoadMorePages = 3
@@ -70,8 +78,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
   var title = "", author = "", summary = "", descriptionText = ""
   var tags: [String] = []
  }
- struct BrowseContext { var isAuthorWorkshop = false; static var discovery: Self { Self() } }
- var browseContext = BrowseContext()
+ var browseContext = SteamWorkshopBrowseContext.discovery
  struct Auth { var isOnline = true; var steamId: String? = "a" }
  var steamAuth = Auth()
  var browserContentMode = SteamWorkshopBrowserContentMode.all
@@ -88,9 +95,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
  var navigationVersion = 0
  var suppressAutomaticBrowseNavigation = false
  var retainedBrowseSections: [SteamWorkshopBrowseSection: SteamWorkshopDiscoveryBrowseSnapshot] = [:]
- var authorWorkshopReturnDestination: SteamWorkshopAuthorReturnDestination?
- var discoveryBrowseSnapshot: SteamWorkshopDiscoveryBrowseSnapshot?
- var savedDiscoveryQueryBeforeAuthorBrowse: String?
+ var authorReturnContext: SteamWorkshopAuthorReturnContext?
  func dismissItemDetail() { selectedBrowserItem = nil }
  func cancelSelectedItemDetailRefresh() {}
  func dismissDownloadInspector() {}
@@ -100,8 +105,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
  var hasMoreBrowserItems = false
  var displayedBrowserItems: [MembershipItem] = []
  var browserItems: [MembershipItem] = [] { didSet { updateDisplayedBrowserItems() } }
- var shouldUseSteamKitPersonal = true
- var shouldUseSteamKitStructuredBrowse = false
+ var browsingNeedsSignIn = false
  var browserFetchTask: Task<Void, Never>?
  var isLoadingMoreBrowserItems = false
  var isRefreshingBrowserFeed = false
@@ -112,13 +116,13 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
  var refreshes = 0
  // SOURCE_ID_SEARCH_PARSER
  // ACTUAL_CONTINUATION
- func fetchBrowserItems(forceRefresh: Bool) { refreshes += 1 }
+ var drivesRequests = false
  var source = SteamWorkshopSource.mySubscriptions
  var trendingWindow = SteamWorkshopTrendingWindow.allTime
  init(_ store: SteamKitBrowseStore) { steamKitBrowseStore = store }
-''' + projection.replace('private func steamKitStructuredPostProcess', 'func steamKitStructuredPostProcess')\
+''' + projection.replace('private func steamKitPostProcess', 'func steamKitPostProcess')\
     .replace('private func steamKitPersonalPostProcess', 'func steamKitPersonalPostProcess') + '\n' + reconcile + '\n' + display + '\n' + restoration + '\n}\n' + snapshot + '\ntypealias SteamWorkshopBrowserItem = Projection.MembershipItem\n' + store
-        fixture = fixture.replace('// MEMBERSHIP_HOOK', hook).replace('// SOURCE_ID_SEARCH_PARSER', search_parser)
+        fixture = fixture.replace('// MEMBERSHIP_HOOK', hook).replace('// SOURCE_ID_SEARCH_PARSER', search_parser + '\n' + creator_parser)
         fixture = fixture.replace('// ACTUAL_CONTINUATION', continuation).replace('// OBSERVED_COOLDOWN', cooldown)
         with tempfile.TemporaryDirectory(prefix='mwx-steam-queries-') as folder:
             folder = pathlib.Path(folder)

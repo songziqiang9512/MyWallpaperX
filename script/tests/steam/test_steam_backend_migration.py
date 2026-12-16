@@ -17,9 +17,6 @@ class SteamBackendMigrationTests(unittest.TestCase):
 
         self.assertNotIn("isSteamKitBrowseEnabled", route + fetching + pagination)
         self.assertNotIn("mwx-legacy-steam-browse", route + fetching + pagination)
-        self.assertIn("if shouldUseSteamKitStructuredBrowse", fetching)
-        self.assertIn("fetchDiscoveryViaSteamKit", fetching)
-        self.assertIn("fetchPersonalViaSteamKit", fetching)
         self.assertNotIn("URLSession.shared.data(from:", fetching + pagination)
 
         self.assertIn("case .author", route)

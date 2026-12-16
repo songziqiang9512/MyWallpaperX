@@ -41,6 +41,8 @@ final class QueryTransport: SteamServiceTransporting {
 
 @main struct SteamQueryHarness {
     @MainActor static func main() async throws {
+        let authorContext = SteamWorkshopBrowseContext.authorWorkshop(authorName: "Creator",
+            workshopURL: URL(string: "https://steamcommunity.com/profiles/76561198000000000/myworkshopfiles/")!)
         let parserCases: [(String, String?)] = [
             (" 00123456\n", "00123456"), ("https://steamcommunity.com/sharedfiles/filedetails/?id=123456789", "123456789"),
             ("https://example.test/?x=1&ID=123456789&other=2", "123456789"), ("prefix\nID=123456", "123456"),
@@ -157,9 +159,7 @@ final class QueryTransport: SteamServiceTransporting {
 
         let browse = SteamKitBrowseStore(queryClient: query)
         let searchProjection = Projection(browse)
-        searchProjection.browseContext.isAuthorWorkshop = true
-        searchProjection.shouldUseSteamKitPersonal = false
-        searchProjection.shouldUseSteamKitStructuredBrowse = false
+        searchProjection.browseContext = authorContext
         searchProjection.browserItems = [.init(id: "123456789"), .init(id: "987654321")]
         searchProjection.browserQuery = "https://steamcommunity.com/sharedfiles/filedetails/?ID=123456789"
         searchProjection.updateDisplayedBrowserItems()
@@ -284,7 +284,7 @@ final class QueryTransport: SteamServiceTransporting {
         let trendProjection = Projection(browse)
         trendProjection.source = .featured
         trendProjection.trendingWindow = .week
-        precondition(trendProjection.steamKitStructuredPostProcess(trend.items)
+        precondition(trendProjection.steamKitPostProcess(trend.items)
             .map(\.publishedFileId) == ["22"],
             "trend days rank the remote result and cannot delete older publications")
         precondition(seenTrendDays == 7 && trendKey.trendDays == 7,
@@ -419,7 +419,7 @@ final class QueryTransport: SteamServiceTransporting {
         let authorProjection = Projection(browse)
         authorProjection.browserContentMode = .video
         authorProjection.facetFilters = multi
-        precondition(authorProjection.steamKitStructuredPostProcess(mixed.items).map(\.publishedFileId)
+        precondition(authorProjection.steamKitPostProcess(mixed.items).map(\.publishedFileId)
             == ["31", "32", "33"], "all author content types survive discovery filters")
 
         let detailsKey = browse.makeDetailsKey(itemID: "11")
@@ -475,10 +475,10 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(membershipProjection.steamKitPersonalPostProcess(membership.rawItems).map(\.publishedFileId) == ["105", "106"], "confirmed negatives stay out of future and restored personal projections")
         membershipProjection.browserItems = membership.rawItems.map { .init(id: $0.publishedFileId) }
         precondition(membershipProjection.displayedBrowserItems.map(\.id) == ["105", "106"], "restored browser snapshots honor current membership")
-        membershipProjection.browseContext.isAuthorWorkshop = true
+        membershipProjection.browseContext = authorContext
         membershipProjection.updateDisplayedBrowserItems()
         precondition(membershipProjection.displayedBrowserItems.map(\.id) == ["104", "105", "106"], "an author's page is independent of subscription membership")
-        membershipProjection.browseContext.isAuthorWorkshop = false
+        membershipProjection.browseContext = .discovery
         membershipProjection.steamSubscriptions.observeSubscribedIDs(["104"], observation: oldPageObservation)
         precondition(membershipProjection.steamSubscriptions.state(for: "104") == .known(false), "a page started before readback cannot resurrect a removed subscription")
         let newPageObservation = membershipProjection.steamSubscriptions.beginMembershipObservation()
@@ -492,7 +492,7 @@ final class QueryTransport: SteamServiceTransporting {
         membershipProjection.reconcileSubscriptionWrite(itemID: "104", isSubscribed: false)
         precondition(membership.rawItems.map(\.publishedFileId) == ["104", "105", "106"], "subscription actions cannot remove favorite cards")
         membershipProjection.source = .mySubscriptions
-        membershipProjection.shouldUseSteamKitPersonal = false
+        membershipProjection.browseContext = authorContext
         membershipProjection.reconcileSubscriptionWrite(itemID: "104", isSubscribed: false)
         precondition(membership.rawItems.count == 3, "an author view keeps the author's work")
 
@@ -524,17 +524,15 @@ final class QueryTransport: SteamServiceTransporting {
         restored.browserItems = restoredStore.rawItems.map { .init(id: $0.publishedFileId) }
         let saved = restored.makeDiscoveryBrowseSnapshot()
         restoredStore.resetFor(key: authorKey)
-        restored.browseContext.isAuthorWorkshop = true
-        restored.shouldUseSteamKitPersonal = false
+        restored.browseContext = authorContext
         restored.steamSubscriptions.observeSubscribedIDs(["501"])
         restored.steamSubscriptions.toggle("501")
         for _ in 0..<1000 {
             if restored.steamSubscriptions.state(for: "501") == .known(false) { break }
             await Task.yield()
         }
-        restored.browseContext.isAuthorWorkshop = false
-        restored.shouldUseSteamKitPersonal = true
-        restored.restoreDiscoveryBrowseSnapshot(saved, restoredQuery: "")
+        restored.browseContext = .discovery
+        restored.restoreDiscoveryBrowseSnapshot(saved)
         precondition(restored.navigations == 0 && restoredStore.nextPage == 1,
             "author-page unsubscribe rewinds the saved personal page boundary")
         precondition(restored.browserItems.map(\.id) == ["502"])
@@ -558,7 +556,7 @@ final class QueryTransport: SteamServiceTransporting {
         union.updateDisplayedBrowserItems()
         precondition(union.displayedBrowserItems.map(\.id) == ["702", "701"], "only known negatives hide cards")
         let generationBeforeRestore = unionStore.generation
-        union.restoreDiscoveryBrowseSnapshot(unionSnapshot, restoredQuery: "")
+        union.restoreDiscoveryBrowseSnapshot(unionSnapshot)
         let reconciled = unionStore.snapshot()
         precondition(unionStore.generation == generationBeforeRestore + 1 + removed.count && reconciled.nextPage == 3,
             "restore rewinds once per unique removed ID across all three sources")
@@ -583,10 +581,10 @@ final class QueryTransport: SteamServiceTransporting {
             && restored.steamSubscriptions.state(for: "501") == .known(false),
             "merged cache cannot supply fresh positive membership evidence")
         restored.steamAuth.steamId = "b"
-        restored.restoreDiscoveryBrowseSnapshot(saved, restoredQuery: "")
+        restored.restoreDiscoveryBrowseSnapshot(saved)
         precondition(restored.navigations == 1, "account B cannot restore account A's personal feed")
         restored.steamAuth.steamId = "a"; restored.steamAuth.isOnline = false
-        restored.restoreDiscoveryBrowseSnapshot(saved, restoredQuery: "")
+        restored.restoreDiscoveryBrowseSnapshot(saved)
         precondition(restored.navigations == 2, "logged-out personal restoration navigates to login guidance")
 
         // The detail inspector can remove membership while a new initial page
@@ -669,7 +667,6 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(!cache.isFresh(maxAge: 120), "a future stamp cannot be fresh")
         clock = 1300
         tabs.enterBrowseSection(.discovery)
-        tabs.shouldUseSteamKitPersonal = false; tabs.shouldUseSteamKitStructuredBrowse = true
         tabs.prepareForBrowserEntry()
         precondition(tabs.refreshes == 1, "public feed has its own 300-second TTL")
         clock = 1330
@@ -693,7 +690,6 @@ final class QueryTransport: SteamServiceTransporting {
 
         // Subscription writes preserve inactive personal criteria; account events discard private data.
         tabs.enterBrowseSection(.personal)
-        tabs.shouldUseSteamKitPersonal = true; tabs.shouldUseSteamKitStructuredBrowse = false
         tabs.browserContentMode = .scene; tabs.browserQuery = "my scene"
         tabs.personalSort = .name; tabs.browserState = .loaded
         cache.resetFor(key: cache.makePersonalKey(source: .mySubscriptions, accountSteamID: "a",
@@ -707,20 +703,25 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(tabs.browserQuery == "my scene" && tabs.browserContentMode == .scene && tabs.personalSort == .name)
         precondition(!cache.isFresh(maxAge: 120), "inactive subscription write expires personal data")
         let beforeAuthorReturn = tabs.refreshes
-        tabs.discoveryBrowseSnapshot = tabs.makeDiscoveryBrowseSnapshot()
-        tabs.savedDiscoveryQueryBeforeAuthorBrowse = tabs.browserQuery
-        tabs.browseContext.isAuthorWorkshop = true
-        tabs.shouldUseSteamKitPersonal = false; tabs.shouldUseSteamKitStructuredBrowse = true
+        tabs.authorReturnContext = .init(destination: .personal, browse: .snapshot(tabs.makeDiscoveryBrowseSnapshot()))
+        tabs.browseContext = authorContext
         cache.resetFor(key: authorKey)
         tabs.reconcileSubscriptionWrite(itemID: "712", isSubscribed: true)
         // Actual computed routing changes synchronously with browseContext in the App.
-        tabs.shouldUseSteamKitPersonal = true; tabs.shouldUseSteamKitStructuredBrowse = false
         tabs.returnToDiscoveryBrowse()
         precondition(tabs.refreshes == beforeAuthorReturn + 1 && tabs.browserQuery == "my scene",
             "author return refreshes expired personal content without losing controls")
         tabs.refresh()
         precondition(tabs.refreshes == beforeAuthorReturn + 2, "manual refresh bypasses TTL")
+        tabs.authorReturnContext = .init(destination: .personal, browse: .snapshot(tabs.makeDiscoveryBrowseSnapshot()))
+        tabs.browseContext = authorContext
         tabs.invalidatePersonalBrowseSnapshot(discard: true)
+        guard case .query("my scene")? = tabs.authorReturnContext?.browse else {
+            preconditionFailure("invalidating the personal rows keeps only the original query")
+        }
+        tabs.returnToDiscoveryBrowse(selectOrigin: false)
+        precondition(tabs.authorReturnContext == nil && tabs.browserQuery == "my scene" && tabs.browserItems.isEmpty
+            && tabs.refreshes == beforeAuthorReturn + 2, "silent Back restores the query without private rows or a request")
         precondition(tabs.retainedBrowseSections[.personal] == nil && cache.currentKey == nil && cache.rawItems.isEmpty,
             "account event clears current private tail even when the SteamID will be unchanged")
         payload = page(1, [item("711", 10)])
@@ -788,9 +789,7 @@ final class QueryTransport: SteamServiceTransporting {
             let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: live))
             let ui = Projection(store)
             ui.source = route == "subscriptions" ? .mySubscriptions : route == "favorites" ? .myFavorites : .featured
-            ui.browseContext.isAuthorWorkshop = route == "author"
-            ui.shouldUseSteamKitPersonal = ui.source.isPersonal
-            ui.shouldUseSteamKitStructuredBrowse = !ui.source.isPersonal
+            ui.browseContext = route == "author" ? authorContext : .discovery
             let key: SteamKitBrowseStore.Key
             if route == "author" { key = store.makeAuthorKey(creatorSteamID: "76561198000000000") }
             else if ui.source.isPersonal { key = store.makePersonalKey(source: ui.source, accountSteamID: ui.steamAuth.steamId,
@@ -860,6 +859,121 @@ final class QueryTransport: SteamServiceTransporting {
             precondition(store.rawItems.isEmpty && ui.browserItems.map(\.id) == ["999"])
             precondition(ui.steamSubscriptions.state(for: "103") == .unknown)
             print("PAGINATION PASS: " + route)
+        }
+
+        // The first page and refresh enter through the same driver as real UI demand.
+        for route in ["discovery", "author", "subscriptions", "favorites", "strict-id"] {
+            let transport = QueryTransport()
+            let live = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in transport })
+            let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: live))
+            let ui = Projection(store)
+            ui.source = route == "favorites" ? .myFavorites :
+                ["subscriptions", "author", "strict-id"].contains(route) ? .mySubscriptions : .featured
+            ui.browseContext = route == "author" ? authorContext : .discovery
+            let strictQuery = "https://steamcommunity.com/sharedfiles/filedetails/?id=000101000"
+            ui.browserQuery = ["author", "strict-id"].contains(route) ? strictQuery : ""
+            ui.steamAuth.isOnline = !["author", "strict-id"].contains(route)
+            ui.drivesRequests = true
+            let expected: [String: [String]] = [
+                "discovery": ["queryBrowse"], "author": ["queryAuthor"], "subscriptions": ["listSubscriptions"],
+                "favorites": ["listFavorites", "queryDetails"], "strict-id": ["queryDetails"]
+            ]
+            var incoming = "101000", ready = true, more = route != "strict-id"
+            transport.respond = { request in
+                let cmd = request["command"] as? String
+                let data = request["payload"] as? [String: Any]
+                if cmd == "shutdown" { return [:] }
+                if !ready { return ["broken": true] }
+                if cmd == "listFavorites" { return ["ids": [incoming], "total": 90, "hasMore": more, "page": data?["page"] as! Int] }
+                if cmd == "queryDetails" { return ["page": 0, "items": [item(incoming, 10)], "total": 1, "hasMore": false, "wrongAppDropped": 0] }
+                return ["page": data?["page"] as! Int, "items": [item(incoming, 10)], "total": 90, "hasMore": more, "wrongAppDropped": 0]
+            }
+            ui.browserState = .idle
+            ui.prepareForBrowserEntry()
+            precondition(ui.browserState == .loading && ui.browserItems.isEmpty && ui.isRefreshingBrowserFeed)
+            await ui.browserFetchTask?.value
+            precondition(ui.browserState == .loaded && ui.browserItems.map(\.id) == ["101000"] && !ui.isRefreshingBrowserFeed)
+            precondition(!ui.browsingNeedsSignIn && ui.hasMoreBrowserItems == more)
+            precondition(ui.steamSubscriptions.state(for: "101000") == (route == "subscriptions" ? .known(true) : .unknown))
+            precondition(transport.requests.compactMap { $0["command"] as? String } == expected[route])
+            if route == "strict-id" { precondition(ui.currentWorkshopItemID == "101000") }
+            if route == "author" { precondition(ui.currentWorkshopItemID == nil && ui.statusMessage.contains("only to loaded items")) }
+            if more {
+                incoming = "102000"
+                ui.loadMoreBrowserItemsIfNeeded()
+                for _ in 0..<30_000 where ui.isLoadingMoreBrowserItems { await Task.yield() }
+                precondition(store.nextPage == 3 && ui.browserItems.map(\.id) == ["101000", "102000"])
+            }
+            incoming = "101000"; ready = false
+            ui.refresh()
+            precondition(ui.browserState == .loaded && ui.isRefreshingBrowserFeed && ui.browserItems.count == (more ? 2 : 1))
+            await ui.browserFetchTask?.value
+            precondition(ui.browserState == .loaded && ui.browserItems.count == (more ? 2 : 1)
+                && ui.statusMessage == "Loading failed. Try again later." && !ui.isRefreshingBrowserFeed)
+            ready = true
+            ui.refresh()
+            await ui.browserFetchTask?.value
+            precondition(ui.browserItems.count == (more ? 2 : 1), "unchanged first page preserves existing tail")
+            if route == "subscriptions" {
+                _ = store.removeSubscribedItem("101000")
+                _ = store.removeSubscribedItem("101000")
+                precondition(store.nextPage == 1)
+                incoming = "103000"
+                ui.loadMoreBrowserItemsIfNeeded()
+                for _ in 0..<30_000 where ui.isLoadingMoreBrowserItems { await Task.yield() }
+                precondition(ui.browserItems.map(\.id) == ["102000", "103000"], "replaying page 1 must not discard surviving rows")
+            }
+            if route == "subscriptions" || route == "discovery" {
+                incoming = "103099"
+                ui.refresh()
+                await ui.browserFetchTask?.value
+                precondition(store.nextPage == 2 && ui.browserItems.map(\.id) == ["103099"],
+                    "a changed first page retires obsolete cached pages")
+                // Current navigation and store generation can retire an old
+                // response even if its transport does not cancel.
+                incoming = "104000"; transport.holdsResponses = true
+                ui.refresh()
+                let stale = ui.browserFetchTask
+                for _ in 0..<30_000 where transport.deferredResponses.isEmpty { await Task.yield() }
+                precondition(!transport.deferredResponses.isEmpty)
+                ui.navigationVersion += 1
+                store.clear()
+                ui.browserItems = [.init(id: "new")]
+                transport.holdsResponses = false
+                transport.flushResponses()
+                await stale?.value
+                precondition(store.rawItems.isEmpty && ui.browserItems.map(\.id) == ["new"])
+                precondition(ui.steamSubscriptions.state(for: "104000") == .unknown)
+            }
+            await live.stop(shutdownTimeout: 0)
+            print("INITIAL PASS: " + route)
+        }
+
+        do {
+            let transport = QueryTransport()
+            let live = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in transport })
+            let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: live))
+            let ui = Projection(store)
+            ui.drivesRequests = true
+            ui.steamAuth.isOnline = false; ui.source = .mySubscriptions
+            ui.browserItems = [.init(id: "retired")]
+            ui.prepareForBrowserEntry()
+            precondition(transport.sends == 0 && store.currentKey == nil && ui.browserItems.isEmpty
+                && ui.browserState == .loaded && ui.browsingNeedsSignIn && !ui.hasMoreBrowserItems)
+            ui.browseContext = .authorWorkshop(authorName: "Vanity",
+                workshopURL: URL(string: "https://steamcommunity.com/id/vanity/myworkshopfiles/")!)
+            ui.refresh()
+            precondition(transport.sends == 0 && ui.browserState == .failed("Author ID unavailable")
+                && !ui.isRefreshingBrowserFeed && !ui.hasMoreBrowserItems)
+            // A remote failure before any page is loaded is actionable, not an
+            // empty successful list or an authentication prompt.
+            ui.steamAuth.isOnline = true; ui.browseContext = .discovery; ui.source = .featured
+            ui.fetchBrowserItems()
+            await ui.browserFetchTask?.value
+            if case .failed = ui.browserState {} else { fatalError("initial failed response not surfaced") }
+            precondition(ui.browserItems.isEmpty && !ui.isRefreshingBrowserFeed && store.nextPage == 1)
+            await live.stop(shutdownTimeout: 0)
+            print("INITIAL PASS: no-login, bad author and failed initial response")
         }
 
         print("Strict queries, loaded-page projection, subscription timeout/account isolation PASS")

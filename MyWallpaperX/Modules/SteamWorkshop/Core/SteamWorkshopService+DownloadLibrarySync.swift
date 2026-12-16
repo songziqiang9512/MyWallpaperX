@@ -321,8 +321,7 @@ extension SteamWorkshopService {
             legacyAsideURL = aside
         }
         let item = request.item ?? browserItemForDownload(id: request.id)
-            ?? Self.itemByMergingAuthorMetadata(into: nil, id: request.id, title: request.pageTitle,
-                author: "", authorProfileURL: nil, authorWorkshopURL: nil)
+            ?? Self.unresolvedDownloadItem(id: request.id, title: request.pageTitle)
         var snapshot = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: commit.committedAt, item: item,
             sourceVideoRelativePath: commit.contentType == "video" ? commit.entryPath : nil,
             previewRelativePath: nil,

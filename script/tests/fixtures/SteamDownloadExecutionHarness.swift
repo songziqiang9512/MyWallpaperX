@@ -339,9 +339,8 @@ final class Transport: SteamServiceTransporting {
         return .init(id: fallbackIdentifier, title: snapshot.item.title, sizeText: "", status: .ready,
             createdAt: snapshot.firstDownloadedAt, updatedAt: commit.committedAt, sizeBytes: knownDirectoryBytes)
     }
-    static func itemByMergingAuthorMetadata(into: SteamWorkshopBrowserItem?, id: String, title: String?,
-        author: String, authorProfileURL: URL?, authorWorkshopURL: URL?) -> SteamWorkshopBrowserItem {
-        SteamWorkshopBrowserItem(id: id, title: title ?? "test")
+    static func unresolvedDownloadItem(id: String, title: String?) -> SteamWorkshopBrowserItem {
+        SteamWorkshopBrowserItem(id: id, title: title ?? "Workshop #\(id)")
     }
 
     func exercisePause(_ mode: String, transport: Transport) async throws {

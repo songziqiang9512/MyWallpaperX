@@ -919,13 +919,6 @@
     },
     {
       "path": "script/tests/steam/test_steam_backend_migration.py",
-      "scope": "SteamBackendMigrationTests.test_every_product_browse_context_has_one_structured_route",
-      "method": "assertIn",
-      "literal": "if shouldUseSteamKitStructuredBrowse",
-      "count": 1
-    },
-    {
-      "path": "script/tests/steam/test_steam_backend_migration.py",
       "scope": "SteamBackendMigrationTests.test_structured_details_publish_dependency_and_creator_identity",
       "method": "assertIn",
       "literal": "if let creatorSteamId, !validID(creatorSteamId)",

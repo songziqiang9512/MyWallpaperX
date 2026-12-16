@@ -47,7 +47,7 @@ extension SteamWorkshopService {
             facetFilters = saved.facetFilters
             personalSort = saved.personalSort
             trendingWindow = saved.trendingWindow
-            restoreDiscoveryBrowseSnapshot(saved, restoredQuery: saved.browserQuery, resumeInterruptedLoad: loadIfNeeded)
+            restoreDiscoveryBrowseSnapshot(saved, resumeInterruptedLoad: loadIfNeeded)
             return
         }
         source = section == .personal ? .mySubscriptions : .featured
@@ -65,13 +65,16 @@ extension SteamWorkshopService {
     func invalidatePersonalBrowseSnapshot(discard: Bool = false) {
         if discard {
             retainedBrowseSections.removeValue(forKey: .personal)
-            if discoveryBrowseSnapshot?.source.isPersonal == true { discoveryBrowseSnapshot = nil }
+            if case let .snapshot(snapshot)? = authorReturnContext?.browse, snapshot.source.isPersonal {
+                authorReturnContext?.browse = .query(snapshot.browserQuery)
+            }
             if steamKitBrowseStore.currentKey?.route == .personal { steamKitBrowseStore.clear() }
         } else {
             // Membership changes expire content, not the user's search and filters.
             retainedBrowseSections[.personal]?.steamKitBrowseSnapshot.refreshedAt = nil
-            if discoveryBrowseSnapshot?.source.isPersonal == true {
-                discoveryBrowseSnapshot?.steamKitBrowseSnapshot.refreshedAt = nil
+            if case var .snapshot(snapshot)? = authorReturnContext?.browse, snapshot.source.isPersonal {
+                snapshot.steamKitBrowseSnapshot.refreshedAt = nil
+                authorReturnContext?.browse = .snapshot(snapshot)
             }
             if steamKitBrowseStore.currentKey?.route == .personal { steamKitBrowseStore.invalidateFreshness() }
         }
@@ -81,11 +84,9 @@ extension SteamWorkshopService {
         guard let workshopURL = Self.resolvedAuthorWorkshopURL(for: item) else { return }
         // Capture the visible consumer before dismissing it. Browser source is
         // retained while Downloads is visible, so source alone is not an origin.
-        if let origin { authorWorkshopReturnDestination = origin }
-        else if !browseContext.isAuthorWorkshop {
-            authorWorkshopReturnDestination = selectedDownloadInspectorItem != nil
-                ? .downloads : (source.isPersonal ? .personal : .discovery)
-        }
+        let destination = origin ?? (selectedDownloadInspectorItem != nil
+            ? .downloads : (source.isPersonal ? .personal : .discovery))
+        if browseContext.isAuthorWorkshop, let origin { authorReturnContext?.destination = origin }
         dismissItemDetail()
         dismissDownloadInspector()
         if case let .authorWorkshop(_, currentURL) = browseContext,
@@ -98,13 +99,12 @@ extension SteamWorkshopService {
             return
         }
         if !browseContext.isAuthorWorkshop {
-            discoveryBrowseSnapshot = makeDiscoveryBrowseSnapshot()
+            authorReturnContext = .init(destination: destination, browse: .snapshot(makeDiscoveryBrowseSnapshot()))
         }
         // A different author starts a new page. Keep the saved origin's offset
         // for Back, but never apply it to the new author's first grid.
         currentBrowserScrollOffsetY = 0
         pendingBrowserScrollRestoreOffset = 0
-        savedDiscoveryQueryBeforeAuthorBrowse = browseContext.isAuthorWorkshop ? savedDiscoveryQueryBeforeAuthorBrowse : browserQuery
         // 阻止后续 filter 属性 didSet 触发 navigateToBrowse()，避免在作者工坊语境下误抓取
         suppressAutomaticBrowseNavigation = true
         NotificationCenter.default.post(name: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: self)
@@ -124,7 +124,7 @@ extension SteamWorkshopService {
 
     func returnToDiscoveryBrowse(selectOrigin: Bool = true) {
         guard browseContext.isAuthorWorkshop else { return }
-        let destination = authorWorkshopReturnDestination ?? (source.isPersonal ? .personal : .discovery)
+        let destination = authorReturnContext?.destination ?? (source.isPersonal ? .personal : .discovery)
         let returnsToBrowse: Bool
         switch destination {
         case .discovery, .personal: returnsToBrowse = selectOrigin
@@ -142,19 +142,17 @@ extension SteamWorkshopService {
         browserLoadMoreFailureMessage = nil
         browserLoadMoreRetryAfter = .distantPast
         consecutiveEmptyLoadMorePages = 0
-        authorWorkshopReturnDestination = nil
-        let restoredQuery = savedDiscoveryQueryBeforeAuthorBrowse ?? ""
-        savedDiscoveryQueryBeforeAuthorBrowse = nil
         browseContext = .discovery
-        if let snapshot = discoveryBrowseSnapshot {
-            restoreDiscoveryBrowseSnapshot(snapshot, restoredQuery: restoredQuery, resumeInterruptedLoad: false)
+        if case let .snapshot(snapshot)? = authorReturnContext?.browse {
+            restoreDiscoveryBrowseSnapshot(snapshot, resumeInterruptedLoad: false)
         } else {
-            setBrowserQuery(restoredQuery)
+            if case let .query(query)? = authorReturnContext?.browse { setBrowserQuery(query) }
+            else { setBrowserQuery("") }
             browserItems = []
             steamKitBrowseStore.clear()
             browserState = .idle
         }
-        discoveryBrowseSnapshot = nil
+        authorReturnContext = nil
         suppressAutomaticBrowseNavigation = false
         guard selectOrigin else { return }
         switch destination {
@@ -307,7 +305,6 @@ extension SteamWorkshopService {
 
     func restoreDiscoveryBrowseSnapshot(
         _ snapshot: SteamWorkshopDiscoveryBrowseSnapshot,
-        restoredQuery: String,
         resumeInterruptedLoad: Bool = true
     ) {
         discoverySearchOrder = snapshot.searchOrder
@@ -315,20 +312,20 @@ extension SteamWorkshopService {
         let personalSnapshotIsCurrent = !source.isPersonal || (
             steamAuth.isOnline && savedKey == steamKitBrowseStore.makePersonalKey(
                 source: source, accountSteamID: steamAuth.steamId, contentMode: browserContentMode,
-                filters: facetFilters, search: restoredQuery.trimmingCharacters(in: .whitespacesAndNewlines),
+                filters: facetFilters, search: snapshot.browserQuery.trimmingCharacters(in: .whitespacesAndNewlines),
                 window: trendingWindow, personalSort: personalSort))
         // A detail lookup has no personal key; reload it through the normal
         // route rather than restoring account-unscoped cached personal content.
         guard snapshot.browserContentMode == browserContentMode, personalSnapshotIsCurrent,
               snapshot.browserState == .loaded else {
-            setBrowserQuery(restoredQuery)
+            setBrowserQuery(snapshot.browserQuery)
             steamKitBrowseStore.clear()
             browserItems = []
             browserState = .idle
             if resumeInterruptedLoad { navigateToBrowse() }
             return
         }
-        setBrowserQuery(restoredQuery)
+        setBrowserQuery(snapshot.browserQuery)
         selectedBrowserItemError = nil
         isRefreshingSelectedBrowserItem = false
         steamKitBrowseStore.restore(snapshot.steamKitBrowseSnapshot)

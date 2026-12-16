@@ -385,11 +385,10 @@ final class SteamWorkshopService: ObservableObject {
     /// the same item is reused instead of cancelled and re-issued (rapid
     /// detail-panel re-opens re-fetched the same SteamKit details each time).
     var inFlightDetailItemID: String?
-    var discoveryBrowseSnapshot: SteamWorkshopDiscoveryBrowseSnapshot?
-    var authorWorkshopReturnDestination: SteamWorkshopAuthorReturnDestination?
+    var authorReturnContext: SteamWorkshopAuthorReturnContext?
+    var authorWorkshopReturnDestination: SteamWorkshopAuthorReturnDestination? { authorReturnContext?.destination }
     var retainedBrowseSections: [SteamWorkshopBrowseSection: SteamWorkshopDiscoveryBrowseSnapshot] = [:]
     var currentBrowserScrollOffsetY: CGFloat = 0
-    var savedDiscoveryQueryBeforeAuthorBrowse: String?
     var isUpdatingBrowserQueryProgrammatically = false
     var suppressAutomaticBrowseNavigation = false
     var browseContext: SteamWorkshopBrowseContext = .discovery {
