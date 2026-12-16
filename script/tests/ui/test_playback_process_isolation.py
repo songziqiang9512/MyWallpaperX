@@ -172,6 +172,40 @@ import Foundation
         expect(video.action == "setSpectrumLevels" && video.spectrumLevels ==
             bars.flatMap { Array(repeating: $0, count: 7) }, "Video keeps clamped and resampled Float levels")
 
+        // The normal Video producer already supplies finished band heights.
+        // Preserve signed zero in the snapshot; the wire still uses Foundation.
+        let exactBars: [Float] = [0, -0.0, .leastNonzeroMagnitude, 1] + Array(repeating: 0.37, count: 24)
+        delivery.publishOverlay(exactBars)
+        transport.sendRequired(Data("{}\n".utf8))
+        var invalidBars = exactBars
+        invalidBars[6] = .infinity
+        delivery.publishOverlay(invalidBars)
+        expect(delivery.currentOverlayLevels.map(\.bitPattern) == exactBars.map(\.bitPattern),
+            "invalid Video frame keeps the last accepted snapshot")
+        delivery.configure(overlay: true, web: true, barCount: 12, routing: route,
+            scene: .init(generation: 10, demand: demand, transport: transport))
+        delivery.publishOverlay(exactBars)
+        expect(delivery.currentOverlayLevels.map(\.bitPattern)
+            == (0..<12).map { exactBars[$0 * 28 / 12].bitPattern },
+            "in-flight old band count still projects to latest Video settings")
+        let overlayBarrier = "{\"overlayBarrier\":true}\n"
+        transport.sendRequired(Data(overlayBarrier.utf8))
+        let overlayDeadline = Date().addingTimeInterval(2)
+        var overlayOutput = try String(contentsOfFile: path, encoding: .utf8)
+        while !overlayOutput.hasSuffix(overlayBarrier) && Date() < overlayDeadline {
+            Thread.sleep(forTimeInterval: 0.01)
+            overlayOutput = try String(contentsOfFile: path, encoding: .utf8)
+        }
+        expect(overlayOutput.hasSuffix(overlayBarrier), "ordered Video overlay barrier must reach the pipe")
+        let deliveredVideo = overlayOutput.split(separator: "\n").compactMap { line in
+                try? JSONDecoder().decode(DaemonCommand.self, from: Data(line.utf8))
+            }.compactMap(\.spectrumLevels)
+        expect(deliveredVideo.suffix(2).first == exactBars
+            && deliveredVideo.last == delivery.currentOverlayLevels,
+            "Video IPC preserves the exact-match and mismatched packets in order")
+        delivery.configure(overlay: true, web: true, barCount: 28, routing: route,
+            scene: .init(generation: 10, demand: demand, transport: transport))
+
         let sceneLine = lines.first { $0.contains("publishAudioSpectrum") }!
         let sceneCommand = try SceneDaemonProtocol.decodeCommand(Data(sceneLine.utf8)).get()
         guard case let .publishAudioSpectrum(audio) = sceneCommand else { fatalError("Scene audio command") }

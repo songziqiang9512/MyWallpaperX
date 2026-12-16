@@ -104,15 +104,12 @@ extension WallpaperEngine {
     }
 
     @discardableResult func scanDisplays() -> Bool {
-        var ids: [CGDirectDisplayID] = [], frames: [CGRect] = []
-        for screen in NSScreen.screens {
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] as? NSNumber else { continue }
-            ids.append(number.uint32Value)
-            frames.append(screen.frame)
+        let displays = NSScreen.screens.compactMap { screen -> VideoDisplay? in
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] as? NSNumber else { return nil }
+            return VideoDisplay(id: number.uint32Value, frame: screen.frame)
         }
-        let changed = ids != displayIDs || frames != displayFrames
-        displayIDs = ids
-        displayFrames = frames
-        return changed
+        guard videoDisplays != displays else { return false }
+        videoDisplays = displays
+        return true
     }
 }

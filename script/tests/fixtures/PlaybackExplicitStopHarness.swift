@@ -470,7 +470,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 }.filter { $0.action == "setLoop" }.compactMap(\.shouldLoopCurrentItem)
                 let expected: [Bool] = phase == "cold" ? [] : phase == "rapid" ? [false, true, false] : [false]
                 checks["candidate-loop-\(runtime.rawValue)-\(phase)"] = updates == expected
-                    && !execution.shouldLoop && !engine.currentShouldLoopCurrentItem
+                    && !execution.shouldLoop && engine.activeVideoExecution === execution
                 manager.stopCurrentPlayback()
                 for session in execution.sessions.values { session.transport.end() }
             }
@@ -489,8 +489,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             var settings = manager.settings; settings.autoSwitchEnabled = true
             manager.projectLoopPolicyToEngine(settings: settings)
             manager.settings = settings
-            checks["loop-no-admitted-video-" + action] = !engine.currentShouldLoopCurrentItem
-                && process.transport.sent.count == writes
+            checks["loop-no-admitted-video-" + action] = process.transport.sent.count == writes
             let (_, next) = prepare(manager, engine, index: 1)
             let controls = try next.sessions[1]!.transport.sent.map { try JSONDecoder().decode(DaemonCommand.self, from: $0) }
             checks["next-play-uses-actual-settings-" + action] = controls.last { $0.action == "play" }?.shouldLoopCurrentItem == true
@@ -527,7 +526,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             defer {
                 engine.stopPlayback()
             }
-            engine.displayIDs = [1, 2]
+            engine.videoDisplays = displaySamples([1, 2])
             engine.videoEndDeliveryAdmission = { false }
             var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
             engine.switchPrepared = { _, value in endpoints[value.id] = value; value.activate() }

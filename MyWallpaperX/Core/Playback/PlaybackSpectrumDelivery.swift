@@ -75,9 +75,14 @@ nonisolated final class PlaybackSpectrumDelivery: @unchecked Sendable {
 
     func publishOverlay(_ levels: [Float]) {
         lock.lock(); defer { lock.unlock() }
-        guard overlayEnabled, !levels.isEmpty, levels.allSatisfy(\.isFinite) else { return }
-        overlayLevels = (0..<barCount).map {
-            min(1, max(0, levels[min(levels.count - 1, $0 * levels.count / barCount)]))
+        guard overlayEnabled, !levels.isEmpty else { return }
+        if levels.count == barCount, levels.allSatisfy({ $0 >= 0 && $0 <= 1 }) {
+            overlayLevels = levels
+        } else {
+            guard levels.allSatisfy(\.isFinite) else { return }
+            overlayLevels = (0..<barCount).map {
+                min(1, max(0, levels[min(levels.count - 1, $0 * levels.count / barCount)]))
+            }
         }
         sendOverlay(overlayLevels, required: false)
     }

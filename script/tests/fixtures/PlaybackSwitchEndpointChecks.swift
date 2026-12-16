@@ -21,7 +21,7 @@ func checkMixedVideoDisplayScope() throws {
         var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
         var transaction = PlaybackSwitchTransaction()
         var failures: [PlaybackSwitchTicket] = []
-        engine.displayIDs = [1]
+        engine.videoDisplays = displaySamples([1])
         func apply(_ effects: [PlaybackSwitchTransaction.Effect]) {
             for effect in effects {
                 switch effect {
@@ -49,7 +49,7 @@ func checkMixedVideoDisplayScope() throws {
         host.switchPrepared = engine.switchPrepared
         host.switchVisible = engine.switchVisible
         func screen(_ ids: [UInt32]) {
-            engine.nextDisplays = (ids, ids.map { _ in CGRect(x: 0, y: 0, width: 200, height: 100) })
+            engine.nextDisplays = displaySamples(ids)
             engine.handleScreenParametersChanged()
         }
         func videoEvent(_ type: String, _ execution: WallpaperEngine.VideoSwitchExecution,
@@ -90,6 +90,8 @@ func checkMixedVideoDisplayScope() throws {
             runtimeState: .init(paused: false, volume: 0.8, playbackRate: 1, spectrumLevels: nil))
         let next = host.candidate!
         if mode == "rollback" {
+            engine.setFillMode("aspectFill")
+            engine.setLoopCurrentItem(true)
             engine.updatePreparedVideoDisplayScope(true)
             engine.updateWebDisplayConfiguration(multiDisplayEnabled: false)
             // Changing settings while Web has a candidate must not mutate
@@ -103,7 +105,8 @@ func checkMixedVideoDisplayScope() throws {
             engine.applyActiveVideoDisplayScope(true, executionID: old.id)
             let recovery = engine.videoCandidate!
             precondition(recovery.ticket == ticket && recovery.id != old.id
-                && Set(recovery.sessions.keys) == [1,2] && recovery.sessions[1] === peer && old.multiDisplayEnabled)
+                && Set(recovery.sessions.keys) == [1,2] && recovery.sessions[1] === peer && old.multiDisplayEnabled
+                && recovery.fillMode == "aspectFill" && recovery.shouldLoop)
             continue
         }
         host.receive(.hello, from: next)
@@ -137,14 +140,14 @@ func checkMixedVideoDisplayScope() throws {
             engine.prepareVideoSwitch(.init(path: "/later"), ticket: later, multiDisplayEnabled: false,
                 videoFillMode: "fit", shouldLoopCurrentItem: false)
             let laterVideo = engine.videoCandidate!
-            let targetFrame = engine.displayFrames[0]
+            let targetFrame = engine.videoDisplays[0].frame
             let unaffectedDisplay = CGRect(x: 0, y: 0, width: 300, height: 100)
-            engine.nextDisplays = ([3, 4], [targetFrame, unaffectedDisplay])
+            engine.nextDisplays = [.init(id: 3, frame: targetFrame), .init(id: 4, frame: unaffectedDisplay)]
             engine.handleScreenParametersChanged()
             precondition(!laterVideo.cancelling && engine.videoCandidate === laterVideo
                 && !failures.contains(later) && engine.activeVideoExecution == nil,
                 "a retired Video cannot make an unrelated display invalidate a new intent")
-            engine.nextDisplays = ([3, 4], [targetFrame.insetBy(dx: 1, dy: 0), unaffectedDisplay])
+            engine.nextDisplays = [.init(id: 3, frame: targetFrame.insetBy(dx: 1, dy: 0)), .init(id: 4, frame: unaffectedDisplay)]
             engine.handleScreenParametersChanged()
             precondition(laterVideo.cancelling && failures == [later] && host.active === next,
                 "the candidate must still cancel if its target really changes")
@@ -238,7 +241,7 @@ func checkMixedVideoDisplayScope() throws {
                 owner.videoDidBecomeVisible(videoEvent("ready", joining, session), session: session)
             }
             func configure(_ ids: [UInt32], width: CGFloat = 200) {
-                owner.nextDisplays = (ids, ids.map { _ in CGRect(x: 0, y: 0, width: width, height: 100) })
+                owner.nextDisplays = displaySamples(ids, width: width)
                 owner.handleScreenParametersChanged()
             }
             if mode == "early" {
@@ -278,7 +281,7 @@ func checkMixedVideoDisplayScope() throws {
             }
             let replacement = owner.videoCandidate!
             precondition(replacement.requests[1] != joining.requests[1])
-            let expectedDisplays = mode == "scope-toggle" ? [UInt32(1)] : owner.displayIDs
+            let expectedDisplays = mode == "scope-toggle" ? [UInt32(1)] : owner.videoDisplays.map(\.id)
             precondition(Set(replacement.sessions.keys) == Set(expectedDisplays))
             if mode == "newer" {
                 precondition(replacement.path == "/next" && replacement.ticket == transaction.pending?.selection.ticket)
@@ -374,7 +377,7 @@ func checkMixedVideoDisplayScope() throws {
         }
         do {
             let owner = WallpaperEngine()
-            owner.displayIDs = [1]
+            owner.videoDisplays = displaySamples([1])
             let videoTicket = endpointFixtureTicket(.video)
             owner.prepareVideoSwitch(.init(path: "/single-screen"), ticket: videoTicket, multiDisplayEnabled: true,
                 videoFillMode: "fit", shouldLoopCurrentItem: true)
@@ -389,7 +392,7 @@ func checkMixedVideoDisplayScope() throws {
             owner.applyActiveVideoDisplayScope(false, executionID: active.id)
             precondition(!active.multiDisplayEnabled && owner.videoCandidate == nil,
                 "a single-screen display-scope change must keep the original Video")
-            owner.displayIDs = [1, 2]
+            owner.videoDisplays = displaySamples([1, 2])
             owner.applyActiveVideoDisplayScope(true, executionID: UUID())
             precondition(owner.videoCandidate == nil)
             owner.applyActiveVideoDisplayScope(true, executionID: active.id)
@@ -508,7 +511,7 @@ func checkMixedVideoDisplayScope() throws {
             return owner.videoCandidate!
         }
         let failedEngine = WallpaperEngine()
-        failedEngine.displayIDs = [1]
+        failedEngine.videoDisplays = displaySamples([1])
         let failed = prepareEarlyVideo(failedEngine, "/failed")
         let failedSession = failed.sessions[1]!
         var failures = 0
@@ -530,7 +533,7 @@ func checkMixedVideoDisplayScope() throws {
         failedSession.transport.end()
 
         let orphanEngine = WallpaperEngine()
-        orphanEngine.displayIDs = [1]
+        orphanEngine.videoDisplays = displaySamples([1])
         let orphan = prepareEarlyVideo(orphanEngine, "/orphan")
         let orphanSession = orphan.sessions[1]!
         var orphanCancelled = false
@@ -544,7 +547,7 @@ func checkMixedVideoDisplayScope() throws {
         precondition(orphanEngine.displaySessions.isEmpty && orphanEngine.videoCandidate == nil)
 
         let retainedEngine = WallpaperEngine()
-        retainedEngine.displayIDs = [1]
+        retainedEngine.videoDisplays = displaySamples([1])
         var retainedEndpoint: PlaybackSwitchEndpoint?
         retainedEngine.switchPrepared = { _, endpoint in retainedEndpoint = endpoint }
         let retainedA = prepareEarlyVideo(retainedEngine, "/retained-A")
@@ -554,14 +557,24 @@ func checkMixedVideoDisplayScope() throws {
         retainedEngine.videoDidBecomeVisible(videoEvent("ready", retainedA, retainedSession), session: retainedSession)
         retainedEndpoint!.finalize()
         let cancelledB = prepareEarlyVideo(retainedEngine, "/cancelled-B")
+        retainedEngine.setFillMode("aspectFit")
+        retainedEngine.setLoopCurrentItem(true)
         retainedEngine.cancelSwitch(ticket: cancelledB.ticket) {}
         retainedEngine.videoDidCancel(videoEvent("cancelled", cancelledB, retainedSession, prepared: false), session: retainedSession)
         precondition(retainedEngine.activeVideoExecution === retainedA
             && retainedEngine.displaySessions[1] === retainedSession && !retainedSession.transport.stopRequested,
             "cancelling B stopped the helper still owned by committed A")
+        retainedEngine.nextDisplays = displaySamples([2])
+        retainedEngine.handleScreenParametersChanged()
+        let topologyRecovery = retainedEngine.videoCandidate!
+        let topologyPlay = try JSONDecoder().decode(DaemonCommand.self,
+            from: topologyRecovery.sessions[2]!.transport.sent.first!)
+        precondition(topologyRecovery.ticket == retainedA.ticket && topologyRecovery.path == retainedA.path
+            && topologyPlay.fillMode == "aspectFit" && topologyPlay.shouldLoopCurrentItem == true,
+            "a screen change after B rolls back must use A's latest settings")
 
         let successorEngine = WallpaperEngine()
-        successorEngine.displayIDs = [1]
+        successorEngine.videoDisplays = displaySamples([1])
         let obsoleteB = prepareEarlyVideo(successorEngine, "/obsolete-B")
         successorEngine.cancelSwitch(ticket: obsoleteB.ticket) {}
         let successorC = prepareEarlyVideo(successorEngine, "/successor-C")
@@ -573,7 +586,7 @@ func checkMixedVideoDisplayScope() throws {
 
         for mode in ["exit", "failed", "launch", "survivor", "no-display"] {
             let owner = WallpaperEngine()
-            owner.nextDisplays = ([1, 2], Array(repeating: CGRect(x: 0, y: 0, width: 200, height: 100), count: 2))
+            owner.nextDisplays = displaySamples([1, 2])
             var endpoint: PlaybackSwitchEndpoint?
             var losses: [PlaybackSwitchTicket] = []
             owner.switchPrepared = { _, value in endpoint = value }
@@ -597,6 +610,8 @@ func checkMixedVideoDisplayScope() throws {
             if mode == "launch" { DaemonProcessTransport.failNextStart = true }
             active.sessions[2]!.transport.end()
             if mode != "survivor" { active.sessions[1]!.transport.end() }
+            owner.setFillMode("aspectFill")
+            owner.setLoopCurrentItem(false)
             let deadline = Date().addingTimeInterval(1)
             while owner.videoCandidate == nil && losses.isEmpty && Date() < deadline {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.01))
@@ -610,7 +625,10 @@ func checkMixedVideoDisplayScope() throws {
             precondition(recovery.ticket == ticket && recovery.id != active.id)
             let replacement = recovery.sessions[2]!
             precondition(replacement !== active.sessions[2])
-            if mode == "no-display" { owner.nextDisplays = ([], []) }
+            let retryPlay = try JSONDecoder().decode(DaemonCommand.self, from: replacement.transport.sent.first!)
+            precondition(retryPlay.action == "play" && retryPlay.fillMode == "aspectFill"
+                && retryPlay.shouldLoopCurrentItem == false, "scheduled recovery must read policy changed after helper exit")
+            if mode == "no-display" { owner.nextDisplays = [] }
             if mode == "exit" { replacement.transport.end() }
             else {
                 let event = videoEvent("failed", recovery, replacement)

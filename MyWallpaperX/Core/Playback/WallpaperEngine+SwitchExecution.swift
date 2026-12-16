@@ -44,8 +44,8 @@ extension WallpaperEngine {
         let wallpaper: VideoWallpaper
         let ticket: PlaybackSwitchTicket
         var multiDisplayEnabled: Bool
-        let fillMode: String
-        let shouldLoop: Bool
+        var fillMode: String
+        var shouldLoop: Bool
     }
 
     struct VideoOutputAcknowledgement {
@@ -60,14 +60,13 @@ extension WallpaperEngine {
     }
 
     func updateVideoExecutionPolicies(fillMode: String? = nil, shouldLoop: Bool? = nil) {
-        for execution in videoExecutions.values where !execution.retired {
+        // A fully visible successor can keep A projected after A retires.
+        // Preserve policy updates until that exact active reference is replaced.
+        if let fillMode { activeVideoExecution?.fillMode = fillMode; deferredVideoPreparation?.fillMode = fillMode }
+        if let shouldLoop { activeVideoExecution?.shouldLoop = shouldLoop; deferredVideoPreparation?.shouldLoop = shouldLoop }
+        for execution in videoExecutions.values where execution !== activeVideoExecution && !execution.retired {
             if let fillMode { execution.fillMode = fillMode }
             if let shouldLoop { execution.shouldLoop = shouldLoop }
-        }
-        if let deferred = deferredVideoPreparation {
-            deferredVideoPreparation = .init(wallpaper: deferred.wallpaper, ticket: deferred.ticket,
-                multiDisplayEnabled: deferred.multiDisplayEnabled,
-                fillMode: fillMode ?? deferred.fillMode, shouldLoop: shouldLoop ?? deferred.shouldLoop)
         }
     }
 
@@ -89,7 +88,7 @@ extension WallpaperEngine {
     }
 
     func videoTargetDisplayIDs(multiDisplayEnabled: Bool) -> [CGDirectDisplayID] {
-        multiDisplayEnabled ? displayIDs : Array(displayIDs.prefix(1))
+        (multiDisplayEnabled ? videoDisplays[...] : videoDisplays.prefix(1)).map(\.id)
     }
 
     func prepareVideoSwitch(_ wallpaper: VideoWallpaper, ticket: PlaybackSwitchTicket,
@@ -279,8 +278,6 @@ extension WallpaperEngine {
         if execution.ended { videoEndState = (execution.id, false) }
         currentContentPath = execution.path
         currentPlaybackContentKind = .video
-        currentVideoFillMode = execution.fillMode
-        currentShouldLoopCurrentItem = execution.shouldLoop
         if switchPrepared == nil, let previous { retireVideoExecution(previous, completion: {}) }
         NotificationCenter.default.post(name: Self.playbackReadyNotification,
             object: self, userInfo: ["videoPath": execution.path])
@@ -593,8 +590,8 @@ extension WallpaperEngine {
                   self.deferredVideoPreparation == nil, !active.retired else { return }
             self.pendingVideoRecovery = nil
             self.prepareVideoSwitch(active.wallpaper, ticket: active.ticket,
-                multiDisplayEnabled: active.multiDisplayEnabled, videoFillMode: self.currentVideoFillMode,
-                shouldLoopCurrentItem: self.currentShouldLoopCurrentItem)
+                multiDisplayEnabled: active.multiDisplayEnabled, videoFillMode: active.fillMode,
+                shouldLoopCurrentItem: active.shouldLoop)
         }
     }
 }

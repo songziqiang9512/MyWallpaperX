@@ -28,30 +28,27 @@ extension WallpaperEngine {
     }
 
     @objc func handleScreenParametersChanged() {
-        let previousIDs = displayIDs
-        let previousFrames = displayFrames
+        let previousDisplays = videoDisplays
         guard scanDisplays() else { return }
         if videoCandidate == nil, deferredVideoPreparation != nil {
             runDeferredVideoPreparationIfPossible()
             return
         }
         if let candidate = videoCandidate, candidate.hasCompleteVisibility {
-            if !candidate.lostDisplayDuringHandoff {
-                candidate.lostDisplayDuringHandoff = candidate.sessions.keys.contains { !displayIDs.contains($0) }
-            }
+            candidate.lostDisplayDuringHandoff = candidate.lostDisplayDuringHandoff
+                || candidate.sessions.keys.contains { id in !videoDisplays.contains { $0.id == id } }
             return
         }
         let activeTargetsChanged = activeVideoExecution.map { active in
             let owned = Set(active.sessions.keys)
             return owned != Set(videoTargetDisplayIDs(multiDisplayEnabled: active.multiDisplayEnabled))
-                || !owned.isSubset(of: previousIDs)
+                || !owned.allSatisfy { id in previousDisplays.contains { $0.id == id } }
         } ?? false
         if let candidate = videoCandidate {
             let targets = videoTargetDisplayIDs(multiDisplayEnabled: candidate.multiDisplayEnabled)
-            let sameGeometry = targets.allSatisfy { display in
-                guard let old = previousIDs.firstIndex(of: display),
-                      let current = displayIDs.firstIndex(of: display) else { return false }
-                return previousFrames[old] == displayFrames[current]
+            let sameGeometry = targets.allSatisfy { id in
+                guard let previous = previousDisplays.first(where: { $0.id == id }) else { return false }
+                return previous.frame == videoDisplays.first(where: { $0.id == id })?.frame
             }
             // An in-flight visibility confirmation belongs to its original screen geometry.
             let targetsChanged = Set(candidate.sessions.keys) != Set(targets)
@@ -67,6 +64,6 @@ extension WallpaperEngine {
             return
         }
         prepareVideoSwitch(active.wallpaper, ticket: active.ticket, multiDisplayEnabled: active.multiDisplayEnabled,
-            videoFillMode: currentVideoFillMode, shouldLoopCurrentItem: currentShouldLoopCurrentItem)
+            videoFillMode: active.fillMode, shouldLoopCurrentItem: active.shouldLoop)
     }
 }

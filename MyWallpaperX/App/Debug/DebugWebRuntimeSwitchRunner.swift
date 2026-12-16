@@ -98,7 +98,7 @@ enum DebugWebRuntimeSwitchRunner {
             video2PIDs = sessionPIDs(engine)
             logCheckpoint("video2-requested")
             logAction("inject-stale-failure")
-            injectStaleVideo1Failure(displayID: engine.displayIDs.first, video2URL: video2URL)
+            injectStaleVideo1Failure(displayID: engine.videoDisplays.first?.id, video2URL: video2URL)
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 logCheckpoint("stale-event-filtered")

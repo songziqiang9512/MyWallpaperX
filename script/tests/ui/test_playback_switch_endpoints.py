@@ -75,6 +75,10 @@ final class WebRuntimeDiagnosticsStore {
     static let shared = WebRuntimeDiagnosticsStore()
     func record(type: String, severity: Severity, message: String, recordID: String?, screenID: UInt32?, url: String?) {}
 }
+func displaySamples(_ ids: [UInt32], width: CGFloat = 200) -> [WallpaperEngine.VideoDisplay] {
+    ids.map { .init(id: $0, frame: CGRect(x: 0, y: 0, width: width, height: 100)) }
+}
+
 @MainActor final class WallpaperEngine {
     enum PlaybackContentKind { case video, web }
     // REAL_VIDEO_SESSION
@@ -91,10 +95,11 @@ final class WebRuntimeDiagnosticsStore {
     var videoExecutions: [UUID: VideoSwitchExecution] = [:]
     var videoOutputAcknowledgements: [UUID: VideoOutputAcknowledgement] = [:]
     var videoEndState: (playbackID: UUID, delivered: Bool)?
-    var displaySessions: [UInt32: DisplayDaemonSession] = [:], displayIDs: [UInt32] = [1, 2]
+    var displaySessions: [UInt32: DisplayDaemonSession] = [:]
+    // REAL_VIDEO_DISPLAY
+    var videoDisplays = displaySamples([1, 2])
     var displayCrashCounts: [UInt32: Int] = [:]
     var currentContentPath: String?, currentPlaybackContentKind: PlaybackContentKind?
-    var currentVideoFillMode = "fill", currentShouldLoopCurrentItem = false
     var effectiveVolumeNormalized: Float = 0.7, currentVolumeNormalized: Float = 0.7, targetPlaybackRate: Float = 1
     var currentSystemAudioSpectrumEnabled = false
     var currentSystemAudioSpectrumBarCount = 28, currentSystemAudioSpectrumColorHex = "#ffffff"
@@ -109,13 +114,12 @@ final class WebRuntimeDiagnosticsStore {
     // REAL_NORMALIZED_PATH
     func adoptIntentEpoch(_ epoch: UInt64) {}
     // REAL_VIDEO_TOPOLOGY
-    var displayFrames = Array(repeating: CGRect(x: 0, y: 0, width: 200, height: 100), count: 2)
-    var nextDisplays: (ids: [UInt32], frames: [CGRect])?
+    var nextDisplays: [VideoDisplay]?
     @discardableResult func scanDisplays() -> Bool {
         guard let nextDisplays else { return false }
         self.nextDisplays = nil
-        let changed = displayIDs != nextDisplays.ids || displayFrames != nextDisplays.frames
-        (displayIDs, displayFrames) = (nextDisplays.ids, nextDisplays.frames)
+        let changed = videoDisplays != nextDisplays
+        videoDisplays = nextDisplays
         return changed
     }
     // REAL_VIDEO_PAUSE
@@ -145,8 +149,9 @@ final class WebRuntimeDiagnosticsStore {
 '''
 
 # Keep diagnostic storage and event dispatch from the actual parent owner in both configurations.
-SUPPORT = SUPPORT.replace("// REAL_VIDEO_SESSION", source_block(
-    (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text(), "final class DisplayDaemonSession"))
+ENGINE_SOURCE = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()
+SUPPORT = SUPPORT.replace("// REAL_VIDEO_SESSION", source_block(ENGINE_SOURCE, "final class DisplayDaemonSession"))
+SUPPORT = SUPPORT.replace("// REAL_VIDEO_DISPLAY", source_block(ENGINE_SOURCE, "struct VideoDisplay:"))
 NORMALIZER = source_block((ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text(), "func normalizedPath(")
 NORMALIZE_LEAF = "        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path"
 assert NORMALIZER.count(NORMALIZE_LEAF) == 1
@@ -486,7 +491,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
             shell += '\nextension WallpaperEngine {\n' \
                 '    static let webPlaybackReadyNotification = Notification.Name("web-ready")\n' \
                 '    func setWebAudioSpectrumRequested(_ requested: Bool) {}\n}\n'
-            controls.extend(source_block(engine, marker) for marker in ("public func setVolume(", "public func setPlaybackRate("))
+            controls.extend(source_block(engine, marker) for marker in ("public func setVolume(", "public func setPlaybackRate(",
+                "public func setFillMode(", "public func setLoopCurrentItem("))
             shell += "\n" + source_block(ASSEMBLY_SUPPORT, "final class PlaybackMuteState")
             shell = shell.replace("// REAL_VIDEO_TOPOLOGY", "var playbackIntentEpoch: UInt64 = 0")
             shell += "\nextension WallpaperEngine {\n" + "\n".join(controls) + "\n}\n"
@@ -516,7 +522,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             execution = ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+SwitchExecution.swift"
             code = execution.read_text()
             native = source_block(code, "private func hasVideoTargetScreen()")
-            controlled = "private func hasVideoTargetScreen() -> Bool { !(nextDisplays?.ids ?? displayIDs).isEmpty }"
+            controlled = "private func hasVideoTargetScreen() -> Bool { !(nextDisplays ?? videoDisplays).isEmpty }"
             test_execution = directory / execution.name
             test_execution.write_text(code.replace(native, controlled))
             files = [str(test_execution if item.endswith(execution.name) else ROOT / "MyWallpaperX" / item)

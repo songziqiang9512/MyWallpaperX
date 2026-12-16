@@ -213,6 +213,7 @@ final class WallpaperEngine: NSObject {
         let sessions: [CGDirectDisplayID: Session]
         let ticket = UUID()
         let wallpaper = "unchanged-video"
+        let fillMode = "aspectFit", shouldLoop = true
         var visibleDisplays: Set<UInt32> = []
         var lostDisplayDuringHandoff = false
         // VISIBILITY
@@ -221,15 +222,14 @@ final class WallpaperEngine: NSObject {
             self.sessions = sessions
         }
     }
-    var displayIDs: [CGDirectDisplayID] = [], displayFrames: [CGRect] = []
+    // VIDEO_DISPLAY
+    var videoDisplays: [VideoDisplay] = []
     var displaySessions: [CGDirectDisplayID: Session] = [:]
     var activeVideoExecution: Execution?, videoCandidate: Execution?
     var deferredVideoPreparation: String?
     func runDeferredVideoPreparationIfPossible() {}
     enum PlaybackContentKind { case video, web }
     var currentPlaybackContentKind: PlaybackContentKind? = .video
-    var currentShouldLoopCurrentItem = true
-    var currentVideoFillMode = "aspectFit"
     var cancellations = 0, reloads = 0, failures = 0
     lazy var switchFailed: ((UUID, String) -> Void)? = { [weak self] _, _ in self?.failures += 1 }
     func cancelVideoExecution(_ candidate: Execution, completion: () -> Void) {
@@ -269,7 +269,7 @@ final class WallpaperEngine: NSObject {
         engine.handleScreenParametersChanged()
         ScreenLeaf.screens[1].frame.origin.y = 200
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 0 && engine.cancellations == 0 && engine.displayIDs == [1, 2],
+        precondition(engine.reloads == 0 && engine.cancellations == 0 && engine.videoDisplays.map(\.id) == [1, 2],
                      "An untargeted display did not replace the preparation cohort")
         ScreenLeaf.screens[0].frame.size.width = 1920
         engine.handleScreenParametersChanged()
@@ -290,7 +290,7 @@ final class WallpaperEngine: NSObject {
         engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [2: second])
         ScreenLeaf.screens.swapAt(0, 1)
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 1 && engine.displayIDs == [1, 2],
+        precondition(engine.reloads == 1 && engine.videoDisplays.map(\.id) == [1, 2],
                      "A change of first target replaces the single-display execution")
         engine.activeVideoExecution = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
         second.process.isRunning = false
@@ -306,7 +306,7 @@ final class WallpaperEngine: NSObject {
         engine.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
         ScreenLeaf.screens.removeLast()
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 4 && engine.cancellations == 2 && engine.displayIDs == [1],
+        precondition(engine.reloads == 4 && engine.cancellations == 2 && engine.videoDisplays.map(\.id) == [1],
                      "Removing an active target also reconciles when the pending single-display target survives")
         engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [1: first])
         let loneDisplay = ScreenLeaf.screens[0]
@@ -322,6 +322,26 @@ final class WallpaperEngine: NSObject {
         engine.handleScreenParametersChanged()
         precondition(engine.reloads == 6 && engine.cancellations == 3,
                      "A cold invalidated candidate does not reopen a nonexistent active playback")
+        let sample = WallpaperEngine()
+        let original = ScreenLeaf.screens[0]
+        let missingID = ScreenData(deviceDescription: [:], frame: original.frame, visibleFrame: .zero)
+        ScreenLeaf.screens = [missingID, original]
+        precondition(sample.scanDisplays() && sample.videoTargetDisplayIDs(multiDisplayEnabled: false) == [1])
+        // Preserve the first geometry for a snapshot that temporarily repeats
+        // an identification value, instead of indexing the last duplicate.
+        var duplicate = original
+        duplicate.frame.origin.x += 12
+        ScreenLeaf.screens.append(duplicate)
+        sample.handleScreenParametersChanged()
+        sample.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
+        ScreenLeaf.screens[2].frame.origin.x += 15
+        sample.handleScreenParametersChanged()
+        precondition(sample.cancellations == 0)
+        ScreenLeaf.screens[1].frame.origin.x += 16
+        sample.handleScreenParametersChanged()
+        precondition(sample.cancellations == 1)
+        ScreenLeaf.screens = [original]
+
         let visible = WallpaperEngine.Execution(multiDisplayEnabled: false, sessions: [1: first])
         visible.visibleDisplays = [1]
         engine.videoCandidate = visible
@@ -338,10 +358,12 @@ class PlaybackPolicyDeliveryTests(unittest.TestCase):
     def test_screen_parameter_notifications_keep_healthy_video_until_targets_change(self):
         events = (CORE / "Playback/WallpaperEngine+DaemonEvents.swift").read_text()
         controls = (CORE / "Playback/WallpaperEngine+PlaybackControl.swift").read_text()
+        engine = (CORE / "Playback/WallpaperEngine.swift").read_text()
         execution = (CORE / "Playback/WallpaperEngine+SwitchExecution.swift").read_text()
         harness = SCREEN_NOTIFICATION_HARNESS.replace("    // SCAN", method(events, "func scanDisplays(").replace(
             "NSScreen.screens", "ScreenLeaf.screens")).replace(
             "    // TARGETS", method(execution, "func videoTargetDisplayIDs(")).replace(
+            "    // VIDEO_DISPLAY", method(engine, "struct VideoDisplay:")).replace(
             "// VISIBILITY", method(execution, "var hasCompleteVisibility:")).replace(
             "    // NOTIFICATION", method(controls, "@objc func handleScreenParametersChanged("))
         with tempfile.TemporaryDirectory(prefix="mwx-video-displays-") as directory:

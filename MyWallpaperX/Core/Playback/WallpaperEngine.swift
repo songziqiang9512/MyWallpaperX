@@ -86,8 +86,12 @@ public final class WallpaperEngine: NSObject {
     var switchLost: ((PlaybackSwitchTicket, String) -> Void)?
     var playbackIntentEpoch: UInt64 = 0
     lazy var dedicatedWebHostAdapter: WebWallpaperHostAdapter = WebDaemonHostAdapter(spectrumDelivery: spectrumDelivery)
-    var displayIDs: [CGDirectDisplayID] = []
-    var displayFrames: [CGRect] = []
+    struct VideoDisplay: Equatable {
+        let id: CGDirectDisplayID
+        let frame: CGRect
+    }
+
+    var videoDisplays: [VideoDisplay] = []
     var playbackPaused = false
     var isPlaybackPaused: Bool { playbackPaused }
     var targetPlaybackRate: Float = 1.0
@@ -95,8 +99,6 @@ public final class WallpaperEngine: NSObject {
     var effectiveVolumeNormalized: Float {
         PlaybackMuteState.shared.isMuted ? 0 : currentVolumeNormalized
     }
-    var currentVideoFillMode = VideoFillMode.aspectFill.rawValue
-    var currentShouldLoopCurrentItem = false
     var currentSystemAudioSpectrumEnabled = false
     var currentSystemAudioSpectrumColorHex = "#F4FBFF"
     var currentSystemAudioSpectrumOffsetX: Float = 0
@@ -204,7 +206,7 @@ public final class WallpaperEngine: NSObject {
         DistributedNotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
 
-        displayIDs.removeAll()
+        videoDisplays.removeAll()
         currentContentPath = nil
         currentPlaybackContentKind = nil
         currentWebRecordID = nil
@@ -227,9 +229,6 @@ public final class WallpaperEngine: NSObject {
     }
 
     public func setFillMode(_ fillMode: String) {
-        // 同步镜像：屏幕参数变化/daemon 崩溃恢复重发 play 时读取的是
-        // 引擎镜像，不更新会把填充模式回跳到上一次装载时的值。
-        currentVideoFillMode = fillMode
         updateVideoExecutionPolicies(fillMode: fillMode)
         for session in displaySessions.values where session.process.isRunning {
             send(DaemonCommand(action: "setFillMode", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: fillMode, shouldLoopCurrentItem: nil, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
@@ -241,7 +240,6 @@ public final class WallpaperEngine: NSObject {
         // The previous non-Video wallpaper may still own the desktop, but
         // an admitted or queued Video preparation already owns its policy.
         guard activeVideoExecution?.retired == false || videoCandidate != nil || deferredVideoPreparation != nil else { return }
-        currentShouldLoopCurrentItem = shouldLoop
         updateVideoExecutionPolicies(shouldLoop: shouldLoop)
         for session in displaySessions.values where session.process.isRunning {
             send(DaemonCommand(action: "setLoop", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: shouldLoop, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
