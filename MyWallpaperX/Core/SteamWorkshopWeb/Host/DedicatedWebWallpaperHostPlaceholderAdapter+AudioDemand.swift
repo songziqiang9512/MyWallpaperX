@@ -37,9 +37,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         guard currentRequest != nil, screenID(for: webView) != nil,
               let token = body["token"] as? String,
               let active = body["active"] as? Bool,
-              let endpoint = frameEndpointRegistry.endpoints(in: webView).first(where: {
-                  $0.token == token && $0.documentNonce == nonce
-              }), endpoint.isLeaseValid(now: ProcessInfo.processInfo.systemUptime) else { return }
+              let endpoint = frameEndpointRegistry.endpoint(token: token, nonce: nonce, in: webView),
+              endpoint.isLeaseValid(now: ProcessInfo.processInfo.systemUptime) else { return }
         let wasActive = endpoint.audioDemandActive
         endpoint.audioDemandActive = active
         if !active { endpoint.pendingSpectrumPush = nil }

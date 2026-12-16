@@ -97,9 +97,7 @@ HANDLER = r'''
         case "mediaDemand": adapter.handleSystemMediaDemand(body, nonce: nonce, webView: webView)
         case "goodbye":
             if let token = body["token"] as? String,
-               let endpoint = adapter.frameEndpointRegistry.endpoints(in: webView).first(where: {
-                   $0.token == token && $0.documentNonce == nonce
-               }) {
+               let endpoint = adapter.frameEndpointRegistry.endpoint(token: token, nonce: nonce, in: webView) {
                 adapter.frameEndpointRegistry.revoke(token: endpoint.token, in: webView)
                 adapter.refreshSystemMediaSubscription()
             }
@@ -210,6 +208,7 @@ SCENARIOS = r'''
         try await host.open()
         try await host.waitUntil("window.statusValue === true", label: "status setting replay")
         expect(service.contentConsumerCount == 0 && service.subscriptions.count == 1, "status-only does not capture songs")
+        try await host.waitUntil("__myWallpaperMediaState.timeline.available === 'false' && __myWallpaperMediaState.timeline.position === 0 && __myWallpaperMediaState.timeline.duration === 0", label: "status-only projects unavailable numeric timeline, not track progress")
         _ = try await host.script(listeners)
         try await host.waitUntil("__myWallpaperMediaState.properties.title === 'A' && __myWallpaperMediaState.thumbnail.thumbnail.startsWith('data:image/png;base64,')", label: "late listeners receive current track")
         expect(service.contentConsumerCount == 1, "all listeners share one producer lease")
@@ -223,7 +222,7 @@ SCENARIOS = r'''
         expect(Adapter.systemMediaPayload(update, needsContent: true, includeArtwork: false)["thumbnail"] == nil,
                "timeline-only updates must not encode artwork")
         service.publish(update)
-        try await host.waitUntil("__myWallpaperMediaState.timeline.position === 18", label: "timeline delta")
+        try await host.waitUntil("__myWallpaperMediaState.timeline.position === 18 && __myWallpaperMediaState.timeline.duration === 180 && __myWallpaperMediaState.timeline.available === 'true'", label: "timeline delta")
         let coverEventsAfter = try await host.script("events.thumbnail.length") as? Int
         expect(coverEventsAfter == coverEvents, "unchanged cover must not dispatch again")
         // A page's own mediaSession and media nodes must never replace the system song.
@@ -249,7 +248,7 @@ SCENARIOS = r'''
         try await host.waitUntil("__myWallpaperMediaState.playback.state === wallpaperMediaIntegration.PLAYBACK_PAUSED && __myWallpaperMediaState.thumbnail.thumbnail === ''", label: "missing cover clears previous track")
         _ = try await host.script("__myWallpaperSetPaused(true); true")
         service.publish(snapshot("ignored", revision: 7, enabled: false))
-        try await host.waitUntil("__myWallpaperMediaState.status.enabled === false && __myWallpaperMediaState.properties.title === '' && __myWallpaperMediaState.thumbnail.thumbnail === '' && __myWallpaperMediaState.timeline.duration === 0", label: "switch-off clears even while paused")
+        try await host.waitUntil("__myWallpaperMediaState.status.enabled === false && __myWallpaperMediaState.properties.title === '' && __myWallpaperMediaState.thumbnail.thumbnail === '' && __myWallpaperMediaState.timeline.duration === 0 && __myWallpaperMediaState.timeline.position === 0 && __myWallpaperMediaState.timeline.available === 'false'", label: "switch-off clears even while paused")
         _ = try await host.script("__myWallpaperSetPaused(false); true")
         service.publish(snapshot("E", revision: 8, session: 5))
         try await host.waitUntil("__myWallpaperMediaState.properties.title === 'E'", label: "re-enable track")

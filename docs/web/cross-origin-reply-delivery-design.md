@@ -22,6 +22,8 @@
 
 现役 adapter 的每 webView/navigation 生命周期拥有 frame delivery endpoints；Lifecycle 捕获 `WKScriptMessage.frameInfo`，RuntimeBridge 执行唯一投递，DirectoryWatchers 只产生 typed payload。兼容脚本只消费本 frame 的状态，不充当跨源路由器。
 
+音频、系统媒体需求和 goodbye 共用注册表的「原 webView 下按 token 查找，再核对文档 nonce」。需求仍核对租约与当前 surface，goodbye 可撤销过期条目；同 nonce 重新 hello 沿用当前 token、更新 frame 路由。系统媒体订阅从有效 endpoint 推导三态（无、仅状态、含内容），不保存第二套计数。广播期间的撤销不改变已取出的迭代视图。
+
 ## 方案设计与选型
 
 选择 **(b) 宿主 frame 定向投递**。候选 (a) 请求侧判据让跨源请求回原生，能缩小挂起问题，但无法覆盖无请求的属性/暂停/目录推送，只作为迁移期间的未注册 frame 策略。

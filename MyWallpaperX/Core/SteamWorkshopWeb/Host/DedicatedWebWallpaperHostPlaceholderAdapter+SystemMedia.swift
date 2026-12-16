@@ -12,9 +12,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
               let token = body["token"] as? String,
               let active = body["active"] as? Bool,
               let needsMedia = body["needsMedia"] as? Bool,
-              let endpoint = frameEndpointRegistry.endpoints(in: webView).first(where: {
-                  $0.token == token && $0.documentNonce == nonce
-              }), isSystemMediaEndpointCurrent(endpoint, in: webView) else { return }
+              let endpoint = frameEndpointRegistry.endpoint(token: token, nonce: nonce, in: webView),
+              isSystemMediaEndpointCurrent(endpoint, in: webView) else { return }
         let needsContent = active && needsMedia
         let changed = endpoint.mediaDemandActive != active || endpoint.mediaDemandNeedsContent != needsContent
         endpoint.mediaDemandActive = active
@@ -35,11 +34,22 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
-    func refreshSystemMediaSubscription() {
-        let endpoints = surfaces.values.flatMap { frameEndpointRegistry.endpoints(in: $0.webView) }
+    /// nil: no subscription, false: status only, true: content and artwork.
+    private func liveSystemMediaDemand() -> Bool? {
         let now = ProcessInfo.processInfo.systemUptime
-        let demanded = endpoints.filter { $0.mediaDemandActive && $0.isLeaseValid(now: now) }
-        guard let requestID = currentRequest?.id, !demanded.isEmpty else {
+        var demand: Bool?
+        for surface in surfaces.values {
+            for endpoint in frameEndpointRegistry.endpoints(in: surface.webView)
+            where endpoint.mediaDemandActive && endpoint.isLeaseValid(now: now) {
+                if endpoint.mediaDemandNeedsContent { return true }
+                demand = false
+            }
+        }
+        return demand
+    }
+
+    func refreshSystemMediaSubscription() {
+        guard let requestID = currentRequest?.id, let needsContent = liveSystemMediaDemand() else {
             if systemMediaSubscriptionNeedsContent != nil {
                 if let systemMediaDemandHandler, let requestID = currentRequest?.id {
                     systemMediaDemandHandler(nil, requestID)
@@ -51,7 +61,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             currentSystemMediaSnapshot = nil
             return
         }
-        let needsContent = demanded.contains { $0.mediaDemandNeedsContent }
         guard systemMediaSubscriptionNeedsContent != needsContent else { return }
         systemMediaSubscriptionNeedsContent = needsContent
         if let systemMediaDemandHandler {
@@ -142,6 +151,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let media = snapshot.enabled && needsContent ? snapshot.media : .empty
         let properties = media.properties
         let timeline = media.timeline
+        // Coalesce before the mixed JSON dictionary can infer Any and box a nil Optional.
+        let position: Double = timeline?.position ?? 0
+        let duration: Double = timeline?.duration ?? 0
         let available = snapshot.enabled && needsContent && snapshot.sourceID != nil && snapshot.sessionID != nil
         // Explicit enum mapping: STOPPED is zero and cannot be tested for truth.
         let playback: Int
@@ -159,7 +171,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 "albumArtist": properties?.albumArtist ?? "", "genres": properties?.genres ?? "",
                 "contentType": properties?.contentType ?? ""
             ],
-            "timeline": ["position": timeline?.position ?? 0, "duration": timeline?.duration ?? 0,
+            "timeline": ["position": position, "duration": duration,
                          "available": timeline == nil ? "false" : "true"],
             "playback": ["state": playback]
         ]

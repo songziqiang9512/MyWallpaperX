@@ -52,7 +52,7 @@ D5 frame 定向推送      SceneMediaThumbnailInbox
 | `wallpaperRegisterMediaPropertiesListener` | title、artist、subTitle、albumTitle、albumArtist、genres、contentType；不支持的可选字段为空 |
 | `wallpaperRegisterMediaThumbnailListener` | 可直接作为 img.src 的 PNG data URL（`data:image/png;base64,…`），加五个 CSS 颜色字符串；不暴露本地路径 |
 | `wallpaperRegisterMediaPlaybackListener` | 显式映射 STOPPED/PLAYING/PAUSED，维持现有作者常量兼容，不靠真假值判断数字枚举 |
-| `wallpaperRegisterMediaTimelineListener` | 已确认的 position/duration 秒数；来源不支持时保持缺失，不假造进度 |
+| `wallpaperRegisterMediaTimelineListener` | 已确认的 position/duration 秒数；未获时间轴（含仅订阅状态、关闭设置）时，宿主发 available 字符串 "false"，两项数字归零用于清空，不推算进度 |
 
 官方正文称封面为 base64 PNG，示例直接赋给 img.src，因此采用完整 PNG data URL；不能误传裸 base64、file URL 或 JPEG。共享服务在后台另按 artwork identity 缓存 Web PNG（最长边至多 512px、编码至多 1MiB），不重复转码或降低 Scene 原图质量；颜色复用共享 `SystemMediaArtworkPalette`，Web 只转换 CSS 表示。角色值随同一封面身份发布。
 

@@ -316,12 +316,20 @@ final class WebWallpaperFrameEndpointRegistry {
         endpointsByWebView[ObjectIdentifier(webView)]?.values ?? [:].values
     }
 
+    /// Page messages must match both the host-issued token in this view and
+    /// the same document. Each operation still owns its lease policy.
+    func endpoint(token: String, nonce: String, in webView: WKWebView) -> Endpoint? {
+        guard let endpoint = endpointsByWebView[ObjectIdentifier(webView)]?[token],
+              endpoint.documentNonce == nonce else { return nil }
+        return endpoint
+    }
+
     func contains(_ endpoint: Endpoint, in webView: WKWebView) -> Bool {
         endpointsByWebView[ObjectIdentifier(webView)]?[endpoint.token] === endpoint
     }
 
     var hasAnyEndpoints: Bool {
-        endpointsByWebView.contains { $0.value.isEmpty == false }
+        !endpointsByWebView.isEmpty
     }
 
     /// hello 注册：同一文档（同 nonce）重复 hello 只续租不新增；容量满时拒绝
@@ -332,20 +340,18 @@ final class WebWallpaperFrameEndpointRegistry {
         in webView: WKWebView
     ) -> Endpoint? {
         let key = ObjectIdentifier(webView)
-        var endpoints = endpointsByWebView[key] ?? [:]
-        if let existing = endpoints.first(where: { $0.value.documentNonce == documentNonce }) {
-            existing.value.renewRegistration(frameInfo: frameInfo, now: ProcessInfo.processInfo.systemUptime)
-            return existing.value
+        if let existing = endpointsByWebView[key]?.values.first(where: { $0.documentNonce == documentNonce }) {
+            existing.renewRegistration(frameInfo: frameInfo, now: ProcessInfo.processInfo.systemUptime)
+            return existing
         }
-        guard endpoints.count < Self.endpointCapacityPerWebView else { return nil }
+        guard (endpointsByWebView[key]?.count ?? 0) < Self.endpointCapacityPerWebView else { return nil }
         let endpoint = Endpoint(
             token: UUID().uuidString,
             documentNonce: documentNonce,
             frameInfo: frameInfo,
             now: ProcessInfo.processInfo.systemUptime
         )
-        endpoints[endpoint.token] = endpoint
-        endpointsByWebView[key] = endpoints
+        endpointsByWebView[key, default: [:]][endpoint.token] = endpoint
         return endpoint
     }
 
@@ -356,14 +362,8 @@ final class WebWallpaperFrameEndpointRegistry {
 
     func revoke(token: String, in webView: WKWebView) {
         let key = ObjectIdentifier(webView)
-        guard var endpoints = endpointsByWebView[key], endpoints.removeValue(forKey: token) != nil else {
-            return
-        }
-        if endpoints.isEmpty {
-            endpointsByWebView.removeValue(forKey: key)
-        } else {
-            endpointsByWebView[key] = endpoints
-        }
+        guard endpointsByWebView[key]?.removeValue(forKey: token) != nil else { return }
+        if endpointsByWebView[key]?.isEmpty == true { endpointsByWebView.removeValue(forKey: key) }
     }
 
     func revokeAll(in webView: WKWebView) {

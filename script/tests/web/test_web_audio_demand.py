@@ -129,7 +129,11 @@ CHECKS = r'''
         send(adapter, 1, ["active": true])
         var wrong = payload(only); wrong["nonce"] = "old-document"
         send(adapter, 1, wrong)
-        expect(adapter.events.isEmpty, "unidentified and old-document messages cannot acquire capture")
+        send(adapter, 2, payload(only))
+        adapter.goodbye(payload(only), nonce: passive.documentNonce, webView: first)
+        adapter.goodbye(payload(only), nonce: only.documentNonce, webView: second)
+        expect(adapter.events.isEmpty && adapter.frameEndpointRegistry.contains(only, in: first),
+               "a token is valid only for its own document and web view, for both demand and goodbye")
         send(adapter, 1, payload(only)); send(adapter, 1, payload(only))
         expect(adapter.events == [true], "duplicate hello/demand reports acquire only one aggregate lease")
         adapter.pushAudioSpectrum(WebWallpaperSpectrumPush([0.5]), to: first)

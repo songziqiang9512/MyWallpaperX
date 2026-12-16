@@ -444,9 +444,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 handleSystemMediaDemand(body, nonce: nonce, webView: webView)
             case "goodbye":
                 guard let token = body["token"] as? String,
-                      let endpoint = frameEndpointRegistry.endpoints(in: webView).first(where: {
-                          $0.token == token && $0.documentNonce == nonce
-                      }) else { return }
+                      let endpoint = frameEndpointRegistry.endpoint(token: token, nonce: nonce, in: webView) else { return }
                 frameEndpointRegistry.revoke(token: endpoint.token, in: webView)
                 refreshSystemMediaSubscription()
                 refreshAudioSpectrumDemand()

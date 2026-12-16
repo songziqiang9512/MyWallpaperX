@@ -84,7 +84,34 @@ enum WKContentWorld { case page }
         let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: ["", title, path, path])
         expect(files.utf8.elementsEqual(expected.utf8), "keep directory order, spelling, escapes and duplicates")
     }
+    @MainActor static func checkRegistryLifetime() {
+        let registry = WebWallpaperFrameEndpointRegistry()
+        let first = WKWebView(), second = WKWebView()
+        let entries = (0..<WebWallpaperFrameEndpointRegistry.endpointCapacityPerWebView).map { id in
+            registry.register(documentNonce: String(id), frameInfo: WKFrameInfo(id), in: first)!
+        }
+        let before = registry.endpoints(in: first)
+        let retained = entries.last!
+        expect(registry.register(documentNonce: "overflow", frameInfo: WKFrameInfo(500), in: first) == nil,
+               "full view refuses new registration")
+        expect(registry.register(documentNonce: retained.documentNonce, frameInfo: WKFrameInfo(501), in: first) === retained
+                   && retained.routingGeneration == 1 && retained.frameInfo.id == 501,
+               "a repeated document keeps its token but renews its route at capacity")
+        let sibling = registry.register(documentNonce: retained.documentNonce, frameInfo: WKFrameInfo(502), in: second)!
+        for endpoint in before { registry.revoke(token: endpoint.token, in: first) }
+        expect(before.count == entries.count && registry.endpoints(in: first).isEmpty
+                   && registry.hasAnyEndpoints && registry.contains(sibling, in: second),
+               "revocation while iterating is isolated to the original view")
+        let next = registry.register(documentNonce: retained.documentNonce, frameInfo: WKFrameInfo(503), in: first)!
+        registry.revoke(token: retained.token, in: first)
+        expect(!registry.contains(retained, in: first) && registry.contains(next, in: first),
+               "the previous token cannot retire a new registration")
+        registry.revokeAll(in: first)
+        registry.revoke(token: sibling.token, in: second)
+        expect(!registry.hasAnyEndpoints, "the last revocation empties the registry")
+    }
     @MainActor static func main() async {
+        checkRegistryLifetime()
         checkBridgeLiterals()
         let adapter = Adapter(), first = WKWebView(), second = WKWebView()
         let endpoint1 = adapter.frameEndpointRegistry.register(documentNonce: "one", frameInfo: WKFrameInfo(1), in: first)!
