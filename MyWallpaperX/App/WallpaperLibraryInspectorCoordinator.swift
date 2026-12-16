@@ -341,14 +341,13 @@ import QuickLookUI
 
     private func matchesSourceView(_ view: NSView, content: WallpaperContentItem) -> Bool {
         let source = content.providerReference
-        func matches(_ value: String) -> Bool { value.utf8.elementsEqual(source.sourceID.utf8) }
         switch source.provider {
         case .videoLibrary:
-            return manager.wallpapers.contains(where: { matches($0.id) }) ? view is VideoLibraryInspectorView : view is NSStackView
+            return source.firstMatchingSource(in: manager.wallpapers, id: { $0.id }) != nil ? view is VideoLibraryInspectorView : view is NSStackView
         case .staticImageLibrary:
-            return images.wallpapers.contains(where: { matches($0.id) }) ? view is SILInspectorView : view is NSStackView
+            return source.firstMatchingSource(in: images.wallpapers, id: { $0.id }) != nil ? view is SILInspectorView : view is NSStackView
         case .steamWorkshop:
-            return steam.downloads.contains(where: { matches($0.id) }) ? view is AppKitSteamWorkshopItemDetailView : view is NSStackView
+            return source.firstMatchingSource(in: steam.downloads, id: { $0.id }) != nil ? view is AppKitSteamWorkshopItemDetailView : view is NSStackView
         case .pixabay:
             let id = Int(source.sourceID)
             let found = id.map { id in String(id).utf8.elementsEqual(source.sourceID.utf8) && pixabay.downloadedContent.entries.contains { $0.id == id } } ?? false
@@ -359,18 +358,17 @@ import QuickLookUI
 
     private func makeView(for content: WallpaperContentItem, actions: WallpaperInspectorActions, pixabayItem: PixabayVideoItem? = nil) -> NSView {
         let source = content.providerReference
-        func matches(_ value: String) -> Bool { value.utf8.elementsEqual(source.sourceID.utf8) }
         switch source.provider {
         case .videoLibrary:
-            if let value = manager.wallpapers.first(where: { matches($0.id) }) {
+            if let value = source.firstMatchingSource(in: manager.wallpapers, id: { $0.id }) {
                 return VideoLibraryInspectorView(wallpaper: value, wallpaperManager: manager, libraryActions: actions)
             }
         case .staticImageLibrary:
-            if let value = images.wallpapers.first(where: { matches($0.id) }) {
+            if let value = source.firstMatchingSource(in: images.wallpapers, id: { $0.id }) {
                 return SILInspectorView(wallpaper: value, service: images, libraryActions: actions)
             }
         case .steamWorkshop:
-            if let record = steam.downloads.first(where: { matches($0.id) }) {
+            if let record = source.firstMatchingSource(in: steam.downloads, id: { $0.id }) {
                 let item = record.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: record)
                 steam.presentDownloadInspector(item)
                 let view = AppKitSteamWorkshopItemDetailView(item: item, service: steam, libraryActions: actions)

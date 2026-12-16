@@ -49,7 +49,7 @@ R130静帧职责：保原预览入口、缩略图通知/回调和静帧1.5秒排
 
 R131实施决定（详情回填）：Video详情第一次同步placeholder仍构造完整正文；挂载后保留原预览、标题、摘要、文件位置及滚动容器，仅更新实际字段。已有Style的facts工厂提供同步可选value绑定；固定标签结构只赋值，真实标签结构变化只替换facts子树，播放列表变化只替换其内容。原缺失文件提示在每个原刷新点重新检查并控制现有section，不缓存可用性。取消、预览请求、footer动作、元数据任务和Host侧滑owner保持；同轮currentWallpaper取一次局部，不新建模型快照、display key、持久缓存或调度层，旧整套rebuildContent同批退役。代价是持有少量实际UI引用及对局部结构变化的直接更新；不得以稳定身份或计数声称完整网格FPS。验收复用原预览门，并以真实Video View/Host的原生窗口，先稳定测试窗口首绘，在5000模型尾项的侧滑中回填metadata并发布非当前项变化，观察身份、动作、布局与presentation中间值；图片解码独立完成，不以IO赶在动画结束前作为合同；5000模型加单图不是持续大量解码压力。Steam下载的呈现前同步JSON及无关发布强制重建另行验证，不把Video结论外推所有来源。
 
-单张卡片取图前，[混合页和选择器](../../MyWallpaperX/App/WallpaperLibraryCellAdapter.swift)每次都读取当前来源，按原顺序查找首个 ID 字节相同的记录。只在这次查询内借用目标字节，不保留位置或文件权限。Pixabay 仍先验证十进制 ID 往返一致。[工坊浏览页](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift)由视口预取按需记录本批已扫描区间内各 ID 的首个行号。卡片只借用已有行号，未覆盖时仍直接查询。字符串命中须逐字节相等，否则从头查首条精确记录。每次下载列表写入先清空行号再合并任务，不保存文件或账号状态。预览仍优先采用就绪记录的本地封面，远程候选依次取卡片和下载记录中的首个非文件 URL。可见卡片由显示回调直接发起需求，不等待合并的视口预取；下屏撤销、重入、结果校验、缓存和并发额度不变。
+[混合页和选择器](../../MyWallpaperX/App/WallpaperLibraryCellAdapter.swift)的单卡取图、[列表封面和取色](../../MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift)、[详情视图的复用与创建](../../MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift)共用视频、静态图片和工坊下载的单条查找：每次读取当前来源，按原顺序选取首个 ID 字节相同的记录。只在这次查询内借用目标字节，不保留位置或文件权限。Pixabay 仍先验证十进制 ID 往返一致。[工坊浏览页](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift)由视口预取按需记录本批已扫描区间内各 ID 的首个行号。卡片只借用已有行号，未覆盖时仍直接查询。字符串命中须逐字节相等，否则从头查首条精确记录。每次下载列表写入先清空行号再合并任务，不保存文件或账号状态。预览仍优先采用就绪记录的本地封面，远程候选依次取卡片和下载记录中的首个非文件 URL。可见卡片由显示回调直接发起需求，不等待合并的视口预取；下屏撤销、重入、结果校验、缓存和并发额度不变。
 
 周期可见性由 `WallpaperLibraryCatalogController` 按视口登记本地视频和图片的引用。一个视口增删的引用仍被其他视口覆盖时，沿用在途检查。合并需求变化才更新代次，最后一个视口退出时取消任务，等待旧检查退出后才能再启动。
 

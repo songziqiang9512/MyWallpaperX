@@ -384,6 +384,16 @@ final class ArtworkRequests {
         }
         checks["live-composition-delegates-to-original-four-thumbnail-owners"] = completions == 4 && AppKitThumbnailProvider.ids == ["v"]
             && SILThumbnailProvider.paths == ["/image"] && SteamWorkshopPreviewState.pixels == [256] && PixabayDownloadedThumbnailStore.ids == [7]
+        let exact = item("é\0p", provider: .staticImageLibrary, canonical: .init(provider: .steamWorkshop, sourceID: "s"))
+        images.wallpapers = [.init(id: "e\u{301}\0p", path: "/other"), .init(id: "é\0p", path: "/first"), .init(id: "é\0p", path: "/second")]
+        leases.append(live.load(content: exact) { if $0 != nil { completions += 1 } })
+        images.wallpapers.reverse()
+        leases.append(live.load(content: exact) { if $0 != nil { completions += 1 } })
+        images.wallpapers = [.init(id: "é", path: "/prefix")]
+        var missing = false
+        leases.append(live.load(content: exact) { missing = $0 == nil })
+        checks["artwork-rechecks-first-byte-exact-provider-row-each-time"] = missing && completions == 6
+            && SILThumbnailProvider.paths == ["/image", "/first", "/second"]
         let invalid = live.load(content: item("007", provider: .pixabay)) { _ in }
         invalid(); leases.forEach { $0() }
         checks["live-original-cancellation-and-canonical-numeric-source-boundaries"] = SteamWorkshopPreviewState.last?.image == nil && PixabayDownloadedThumbnailStore.ids == [7]

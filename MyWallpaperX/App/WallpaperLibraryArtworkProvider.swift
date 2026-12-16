@@ -59,18 +59,18 @@ import AppKit
             guard content.publishedAvailability == .available else { completion(nil); return {} }
             switch reference.provider {
             case .videoLibrary:
-                guard let row = manager.wallpapers.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
+                guard let row = reference.firstMatchingSource(in: manager.wallpapers, id: { $0.id }) else { completion(nil); return {} }
                 let cancellation = videos.loadThumbnail(for: row, priority: .prefetch, completion: completion)
                 return { cancellation.cancel() }
             case .staticImageLibrary:
-                guard let row = images.wallpapers.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
+                guard let row = reference.firstMatchingSource(in: images.wallpapers, id: { $0.id }) else { completion(nil); return {} }
                 let cancellation = ThumbnailCacheRequestCancellation()
                 stills.load(path: row.path, priority: .prefetch, cancellation: cancellation) { result in
                     if case .image(let image) = result { completion(image) } else { completion(nil) }
                 }
                 return { cancellation.cancel() }
             case .steamWorkshop:
-                guard let row = steam.downloads.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
+                guard let row = reference.firstMatchingSource(in: steam.downloads, id: { $0.id }) else { completion(nil); return {} }
                 let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
                 let urls = steamWorkshopPreviewSources(item: item, record: row)
                 let state = SteamWorkshopPreviewState(loaders: .live(priority: .prefetch))

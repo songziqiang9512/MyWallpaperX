@@ -221,7 +221,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         let image = WallpaperReference(provider: .staticImageLibrary, sourceID: "i")
         let web = WallpaperReference(provider: .steamWorkshop, sourceID: "w")
         let remote = WallpaperReference(provider: .pixabay, sourceID: "7")
-        let missing = WallpaperReference(provider: .videoLibrary, sourceID: "missing")
+        let missing = WallpaperReference(provider: .videoLibrary, sourceID: "é-missing")
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])
         let file = directory.appendingPathComponent("preview.png")
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -343,9 +343,10 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         checks["removed-steam-footer-cannot-start-late-playback"] = primary == [video]
         coordinator.inspect(content: remoteValue); await pump()
         checks["pixabay-keeps-its-original-inspector-type"] = probe.mounts.last!.1 is PixabayDownloadsInspectorView
+        manager.wallpapers.append(.init(id: "e\u{301}-missing")) // Canonically equivalent, not the requested ID.
         coordinator.inspect(content: content(missing, .video)); await pump()
         checks["missing-source-keeps-an-inspectable-unavailable-reference"] = probe.mounts.last!.1 is NSStackView && coordinator.inspectedReference == missing
-        manager.wallpapers.append(.init(id: "missing")); workspace.catalog.catalog.videos.append(content(missing, .video))
+        manager.wallpapers.append(.init(id: missing.sourceID)); workspace.catalog.catalog.videos.append(content(missing, .video))
         workspace.publishPresentation(); await pump()
         checks["same-ref-source-recovery-replaces-placeholder-with-original-detail"] = probe.mounts.last!.1 is VideoLibraryInspectorView
         let restoredView = probe.mounts.last!.1 as! VideoLibraryInspectorView
