@@ -104,6 +104,24 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
         cls.shader_reachability = SHADER_REACHABILITY.read_text(encoding="utf-8")
         cls.variant_cache = VARIANT_CACHE.read_text(encoding="utf-8")
 
+    def test_no_conditional_instructions_skip_base_image_preparation_analysis(self) -> None:
+        source = self.deferred_base_images
+        with tempfile.TemporaryDirectory(prefix="mwx-deferred-base-image-") as directory:
+            path = Path(directory)
+            owner = path / "Deferral.swift"
+            owner.write_text(source, encoding="utf-8")
+            harness = ROOT / "script/tests/fixtures/SceneDeferredBaseImageChecks.swift"
+            binary = path / "harness"
+            compiled = subprocess.run(
+                ["swiftc", "-parse-as-library", str(owner), str(harness), "-o", str(binary)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            for arguments in ([], ["--unconditional"], ["--conditional-non-layer"]):
+                with self.subTest(arguments=arguments):
+                    checked = subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_product_request_uses_single_transaction_and_native_presentation(self) -> None:
         configure = function_body(self.coordinator, "static func configure(")
         self.assertIn("manager.setSceneWallpaper(", configure)

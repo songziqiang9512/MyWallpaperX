@@ -13,6 +13,9 @@ extension SceneDesktopWallpaperHost {
         guard !descriptor.layers.contains(where: {
             $0.contentKind == "particle"
         }) else { return [] }
+        // With no conditional instruction in the typed program, the
+        // conditional visibility candidate set below must be empty.
+        guard bindingProgram.instructions.contains(where: { $0.condition != nil }) else { return [] }
         let eligibleLayerIDs: Set<Int> = Set(descriptor.layers.compactMap { layer in
             // A parent visibility edit can reveal this source without changing
             // its own condition key. Keep hierarchy sources in eager preparation;
