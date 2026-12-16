@@ -475,7 +475,10 @@ extension WallpaperEngine {
     private func finishVideoRetirementIfPossible(_ execution: VideoSwitchExecution) {
         guard execution.retired, execution.retirementDisplays.isEmpty else { return }
         videoExecutions.removeValue(forKey: execution.id)
-        if activeVideoExecution === execution, videoCandidate == nil {
+        // Only a fully visible Video successor can carry the old projection
+        // until its own finalize (including a shared helper). A preparing
+        // successor does not keep a retired execution logically active.
+        if activeVideoExecution === execution, videoCandidate?.hasCompleteVisibility != true {
             activeVideoExecution = nil
             if currentPlaybackContentKind == .video {
                 currentWallpaper = nil; currentContentPath = nil; currentPlaybackContentKind = nil

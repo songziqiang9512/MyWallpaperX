@@ -12,7 +12,7 @@ func endpointFixtureEvidence(display: UInt32, window: UInt32 = 10, pid: Int32) -
 
 @MainActor
 func checkMixedVideoDisplayScope() throws {
-    for mode in ["cold", "rollback", "handoff", "stale-scope"] {
+    for mode in ["cold", "rollback", "handoff", "stale-scope", "exit-before-cancel", "cancel-before-exit"] {
         let engine = WallpaperEngine()
         let host = WebDaemonHostAdapter(spectrumDelivery: .init())
         engine.dedicatedWebHostAdapter = host
@@ -118,6 +118,38 @@ func checkMixedVideoDisplayScope() throws {
         host.receive(.activationConfirmed(next.activationIdentity!,
             [endpointFixtureEvidence(display: 1, pid: next.transport.process.processIdentifier)]), from: next)
         precondition(old.retired && engine.activeVideoExecution === old && engine.currentWallpaper?.path == path && host.active == nil)
+        if mode == "exit-before-cancel" || mode == "cancel-before-exit" {
+            screen([2])
+            let recovery = engine.videoCandidate!, newPeer = recovery.sessions[2]!
+            precondition(recovery.ticket == ticket && recovery.id != old.id)
+            if mode == "exit-before-cancel" { peer.transport.end() }
+            engine.videoDidPrepare(videoEvent("prepared", recovery, newPeer), session: newPeer)
+            precondition(recovery.cancelling && engine.videoCandidate == nil && !recovery.activated)
+            engine.videoDidCancel(videoEvent("cancelled", recovery, newPeer), session: newPeer)
+            if mode == "cancel-before-exit" { peer.transport.end() }
+            newPeer.transport.end()
+            precondition(host.active === next && engine.currentPlaybackContentKind == .web
+                && engine.videoExecutions.isEmpty && engine.displaySessions.isEmpty
+                && !peer.process.isRunning && !newPeer.process.isRunning)
+
+            screen([3, 4])
+            let (later, _) = transaction.begin(.video)
+            engine.prepareVideoSwitch(.init(path: "/later"), ticket: later, multiDisplayEnabled: false,
+                videoFillMode: "fit", shouldLoopCurrentItem: false)
+            let laterVideo = engine.videoCandidate!
+            let targetFrame = engine.displayFrames[0]
+            let unaffectedDisplay = CGRect(x: 0, y: 0, width: 300, height: 100)
+            engine.nextDisplays = ([3, 4], [targetFrame, unaffectedDisplay])
+            engine.handleScreenParametersChanged()
+            precondition(!laterVideo.cancelling && engine.videoCandidate === laterVideo
+                && !failures.contains(later) && engine.activeVideoExecution == nil,
+                "a retired Video cannot make an unrelated display invalidate a new intent")
+            engine.nextDisplays = ([3, 4], [targetFrame.insetBy(dx: 1, dy: 0), unaffectedDisplay])
+            engine.handleScreenParametersChanged()
+            precondition(laterVideo.cancelling && failures == [later] && host.active === next,
+                "the candidate must still cancel if its target really changes")
+            continue
+        }
         if mode == "stale-scope" {
             // The existing behavior can still make an old-ticket attempt
             // before retirement completes; it cannot become Web or a new intent.
