@@ -290,6 +290,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         pump(); host.layoutSubtreeIfNeeded()
         var checks: [String: Bool] = [:]
         checks["real-shell-window-has-a-settled-native-viewport-before-source-loads"] = nativeWindowReady
+        checkInspectorMountReceipts(hostStore, host: host, window: window, mounted: imageView, stale: pixabayView, checks: &checks)
         checks["real-image-completion-retains-preview-object-and-native-frame"] = imagePreview === views(imageView).first { $0 is SILInspectorPreviewSurfaceView }
             && imageFrame == imagePreview.convert(imagePreview.bounds, to: host)
         let bitmap = imagePreview.bitmapImageRepForCachingDisplay(in: imagePreview.bounds)!

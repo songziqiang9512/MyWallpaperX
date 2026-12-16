@@ -84,6 +84,7 @@ struct InspectorHostMountRequest {
 final class InspectorHostStore {
     private(set) var currentRequest: InspectorHostRequest?
     private(set) var hostedContentView: NSView?
+    private var hasMountedCurrentRequest = false
     var onChange: (() -> Void)?
 
     var isPresented: Bool {
@@ -93,24 +94,32 @@ final class InspectorHostStore {
     func present(_ request: InspectorHostRequest) {
         // Keep the previous view mounted until the coordinator posts the next
         // mount. Clearing here exposes an empty frame between two cards.
+        hasMountedCurrentRequest = false
         currentRequest = request
         onChange?()
     }
 
     func mountContent(_ request: InspectorHostMountRequest) {
         guard currentRequest?.token == request.token else { return }
+        // Content metadata can change without remounting an attached child.
+        // Keep the first mount after every presentation, even for a reused view.
+        if hasMountedCurrentRequest, hostedContentView === request.hostedView,
+           request.hostedView.superview != nil { return }
+        hasMountedCurrentRequest = true
         hostedContentView = request.hostedView
         onChange?()
     }
 
 
     func dismiss() {
+        hasMountedCurrentRequest = false
         hostedContentView = nil
         currentRequest = nil
         onChange?()
     }
 
     func finalizeDismiss() {
+        hasMountedCurrentRequest = false
         hostedContentView = nil
         currentRequest = nil
         onChange?()

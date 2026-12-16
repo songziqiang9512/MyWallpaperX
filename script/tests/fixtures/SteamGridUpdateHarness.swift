@@ -29,6 +29,7 @@ enum GridSection { case main, status }
     init(_ source: NSCollectionViewDiffableDataSource<GridSection, String>) { self.source = source }
     func snapshot() -> NSDiffableDataSourceSnapshot<GridSection, String> { source.snapshot() }
     func itemIdentifier(for path: IndexPath) -> String? { source.itemIdentifier(for: path) }
+    func indexPath(for id: String) -> IndexPath? { source.indexPath(for: id) }
     func apply(_ snapshot: NSDiffableDataSourceSnapshot<GridSection, String>, animatingDifferences: Bool,
                completion: @escaping () -> Void) {
         submissions.append(snapshot.itemIdentifiers.filter { $0 != SteamWorkshopBrowserFooterSupport.itemID })

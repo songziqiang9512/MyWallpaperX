@@ -35,6 +35,7 @@ class WallpaperLibraryGridTests(unittest.TestCase):
                  "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
                  "MyWallpaperX/Shared/UI/WallpaperGridNoticeView.swift",
                  "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
+                 "MyWallpaperX/Shell/WallpaperLibraryGridController+PageTransition.swift",
                  "MyWallpaperX/Shell/WallpaperLibraryPageChrome.swift",
                  "script/tests/fixtures/NativeAppHarness.swift", "script/tests/fixtures/WallpaperLibraryGridHarness.swift",
                  "script/tests/fixtures/WallpaperLibraryGridDragChecks.swift",

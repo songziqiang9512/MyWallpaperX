@@ -279,6 +279,46 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
             receipts == ["accepted"] && scrollIntent == nil && identitiesMatch(values)
             && anchorTop.map { abs($0 - grid.scrollView.gridViewportRect.minY - 37) < 2 } == true
 
+        func verifyRouteHandoff(supersede: Bool) {
+            publish(values, page: .pixiv); settle(0.04)
+            WallpaperLibraryGridAnimationProbe.holding = true
+            publish(Array(values.reversed()), page: .pixiv); settle()
+            var settledPages: [WallpaperLibraryPage] = []
+            grid.onPageTransitionFinished = { [weak grid] in
+                if let page = grid?.page { settledPages.append(page) }
+            }
+            defer { grid.onPageTransitionFinished = nil }
+            let imageRows = Array(values.prefix(7)), downloadRows = Array(values.suffix(8))
+            func route(_ page: WallpaperLibraryPage, _ items: [WallpaperContentItem]) {
+                grid.transitionPage {
+                    grid.update(page: page, items: items, selection: .init(), preferredColumns: 5,
+                                permitsDragging: false, scrollAnchor: nil, scrollAtTop: true,
+                                resetScroll: true, animatesStructure: false)
+                }
+            }
+            route(.images, imageRows)
+            if supersede { route(.downloads, downloadRows) }
+            // Waiting while the native receipt remains held also lets the old
+            // first poll run; the route cannot install any rows at this point.
+            settle(0.03)
+            let wasWaitingForNativeReceipt = WallpaperLibraryGridAnimationProbe.pending.count == 1
+                && grid.isPageTransitioning && settledPages.isEmpty && grid.page == .pixiv
+            let expected: WallpaperLibraryPage = supersede ? .downloads : .images
+            var observedNextMainTurn: Bool?
+            WallpaperLibraryGridAnimationProbe.release()
+            DispatchQueue.main.async {
+                observedNextMainTurn = !grid.isPageTransitioning && settledPages == [expected]
+                    && identitiesMatch(supersede ? downloadRows : imageRows)
+            }
+            settle(0.12)
+            let name = supersede ? "superseded" : "single"
+            checks["route-handoff-" + name + "-waits-for-native-receipt"] = wasWaitingForNativeReceipt
+            checks["route-handoff-" + name + "-settles-on-next-main-turn"] =
+                observedNextMainTurn == true && settledPages == [expected]
+        }
+        verifyRouteHandoff(supersede: false)
+        verifyRouteHandoff(supersede: true)
+
         let opaque = [
             WallpaperReference(provider: .videoLibrary, sourceID: "é"),
             WallpaperReference(provider: .videoLibrary, sourceID: "e\u{301}"),

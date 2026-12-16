@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e562d7d77efbab2840ef0d0de0fff8995454075795ee1aedd991bf89ac471703",
+        "sourceSHA256": "ba0b2a178001eae5a87bbc1c7e6d1612f6dafc80aaad9ebe40527553af0d6e33",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 AppKit 入口及 Steam 工坊网格的行定位、近邻预取顺序与下载记录身份边界。",
-        "limitations": "仅复核文档导航及网格取数语义，未验证 macOS 原生交互和滚动表现。"
+        "scope": "核对资料库切页的投影与 AppKit 批完成回执、工坊网格接纳、原 diffable 页脚查询与详情挂载回执，保原动画/滚动/关闭及票据边界。",
+        "limitations": "Linux 使用真实事务与受控原生叶子对照；macOS Debug 和 AppKit 布局、滑动与快速返回待复核。"
       }
     },
     {

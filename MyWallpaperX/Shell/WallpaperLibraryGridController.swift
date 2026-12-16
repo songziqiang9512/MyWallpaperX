@@ -78,7 +78,7 @@ import AppKit
     private var hasViewportDemand = false
     private(set) var page: WallpaperLibraryPage?
     private(set) var appliedUpdateGeneration: UInt64 = 0
-    var pageTransitionGeneration: UInt64 = 0
+    var pageTransitionUpdate: (ticket: GridCardTransitionController.Ticket, schedule: () -> Void, deadline: DispatchWorkItem)?
     var isPageTransitioning = false
     let cardTransitionController = GridCardTransitionController()
     var onCardWillDisplay: ((NSCollectionViewItem) -> Void)?
@@ -272,7 +272,6 @@ import AppKit
                 return
             }
         }
-
         if orderChanged { lastViewportOffsetY = nil }
         if entering {
             if !resetScroll { reportScrollAnchor() }
@@ -375,11 +374,11 @@ import AppKit
                     } else if !self.scrollView.isGridScrolling, let oldAnchor {
                         _ = self.restoreScroll(reference: oldAnchor.reference, offset: Double(oldAnchor.offset), atTop: wasAtTop)
                     }
-
                     self.applying = false
                     self.centerPendingSelection()
                     self.lastViewportOffsetY = nil
                     self.scheduleViewport()
+                    self.pageTransitionUpdate?.schedule()
                 })
             }
         } else if reloadTopology {
@@ -402,6 +401,7 @@ import AppKit
         centerPendingSelection()
         scheduleViewport()
         appliedUpdateGeneration &+= 1; onApplied?()
+        pageTransitionUpdate?.schedule()
     }
     func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
                         at indexPath: IndexPath) -> NSView {

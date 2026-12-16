@@ -6,8 +6,7 @@ import AppKit
     /// `update` made large sidebar switches feel delayed.
     func transitionPage(_ update: @escaping () -> Void) {
         loadViewIfNeeded()
-        pageTransitionGeneration &+= 1
-        let generation = pageTransitionGeneration
+        pageTransitionUpdate?.deadline.cancel()
         isPageTransitioning = true
         let oldHeaderSnapshot = makeHeaderSnapshot()
         let ticket = cardTransitionController.begin(.routeChange, collection: collection,
@@ -15,11 +14,26 @@ import AppKit
         cardTransitionController.prepareVisible(in: collection, for: ticket)
         animateHeaderSnapshotOut(oldHeaderSnapshot)
         let startingUpdate = appliedUpdateGeneration
+        let deadline = DispatchWorkItem { [weak self] in
+            self?.finishPageTransition(ticket, startingUpdate: startingUpdate, timedOut: true)
+        }
+        var revealQueued = false
+        // The projection and any AppKit batch both have to apply. Reveal on
+        // the next main queue turn, never within layout or batch completion.
+        pageTransitionUpdate = (ticket, { [weak self] in
+            guard let self, !revealQueued, self.isPageReady(after: startingUpdate) else { return }
+            revealQueued = true
+            DispatchQueue.main.async { [weak self] in
+                revealQueued = false
+                self?.finishPageTransition(ticket, startingUpdate: startingUpdate)
+            }
+        }, deadline)
         update()
         view.layoutSubtreeIfNeeded()
-        DispatchQueue.main.async { [weak self] in
-            self?.finishPageTransition(ticket, generation: generation, startingUpdate: startingUpdate, attempt: 0)
-        }
+        guard pageTransitionUpdate?.ticket == ticket else { return }
+        pageTransitionUpdate?.schedule()
+        // A route without a projection/batch receipt must still unblock the grid.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: deadline)
     }
 
     private func makeHeaderSnapshot() -> NSView? {
@@ -108,24 +122,23 @@ import AppKit
         animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer.add(animation, forKey: "header-transition-\(key)")
     }
+    private func isPageReady(after startingUpdate: UInt64) -> Bool {
+        appliedUpdateGeneration != startingUpdate && !isAnimatingChanges
+    }
 
     private func finishPageTransition(_ ticket: GridCardTransitionController.Ticket,
-                                      generation: UInt64, startingUpdate: UInt64, attempt: Int) {
-        guard generation == pageTransitionGeneration else { return }
-        if appliedUpdateGeneration != startingUpdate, !isAnimatingChanges {
+                                      startingUpdate: UInt64, timedOut: Bool = false) {
+        guard let update = pageTransitionUpdate, update.ticket == ticket else { return }
+        let ready = isPageReady(after: startingUpdate)
+        guard ready || timedOut else { return }
+        update.deadline.cancel()
+        pageTransitionUpdate = nil
+        if ready {
             cardTransitionController.commit(ticket, collection: collection)
             animateHeaderIn()
-            isPageTransitioning = false
-            onPageTransitionFinished?()
-        } else if attempt < 30 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                self?.finishPageTransition(ticket, generation: generation, startingUpdate: startingUpdate, attempt: attempt + 1)
-            }
-        } else {
-            cardTransitionController.cancel(ticket)
-            isPageTransitioning = false
-            onPageTransitionFinished?()
-        }
+        } else { cardTransitionController.cancel(ticket) }
+        isPageTransitioning = false
+        onPageTransitionFinished?()
     }
 }
 

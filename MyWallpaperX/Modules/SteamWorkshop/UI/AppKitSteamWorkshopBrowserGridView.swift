@@ -383,7 +383,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
 
     private func applyItems(_ items: [SteamWorkshopBrowserItem]) {
         let current = service.displayedBrowserItems
-        guard items.count == current.count, items.indices.allSatisfy({ items[$0].id == current[$0].id }) else { return }
+        guard SteamWorkshopGridItems.hasSameOrderedIDs(items, as: current) else { return }
         // Already on the main queue after publication. A restored browse route
         // can hand the live rows straight to the normal layout/snapshot gates.
         let ready = (cardTransitionTicket != nil || service.pendingBrowserScrollRestoreOffset != nil)
@@ -422,7 +422,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             hasMore: service.hasMoreBrowserItems,
             itemIDs: orderedIDs
         )
-        let footerWasVisible = dataSource.snapshot().itemIdentifiers.contains(SteamWorkshopBrowserFooterSupport.itemID)
+        let footerWasVisible = dataSource.indexPath(for: SteamWorkshopBrowserFooterSupport.itemID) != nil
         let structureUnchanged = previousOrderedIDs == orderedIDs && footerWasVisible == (footerState != .hidden)
         if structureUnchanged {
             if previousItemsByID.rows != itemsByID.rows {

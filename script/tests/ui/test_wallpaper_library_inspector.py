@@ -149,7 +149,7 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
     sources += [tree / path.relative_to(ROOT) for path in DOWNLOADED_CARD_DEPENDENCIES]
     sources.append(downloaded_store)
     fixture_dir = (Path(fixture_tree) if fixture_tree is not None else tree) / "script/tests/fixtures"
-    sources += [fixture_dir / name for name in ("WallpaperInspectorOrganizationHarness.swift", "PixabayInspectorDownloadChecks.swift")]
+    sources += [fixture_dir / name for name in ("WallpaperInspectorOrganizationHarness.swift", "PixabayInspectorDownloadChecks.swift", "InspectorMountReceiptChecks.swift")]
     primary_sources, primary_inputs = prepare_image_primary_sources(tree, work)
     sources += [p for p in primary_sources if p not in sources]
     inputs = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in [
@@ -178,7 +178,8 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
             "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
         paths += [*DOWNLOADED_CARD_DEPENDENCIES, DOWNLOADED_STORE,
                   ROOT / "script/tests/fixtures/WallpaperInspectorOrganizationHarness.swift",
-                  ROOT / "script/tests/fixtures/PixabayInspectorDownloadChecks.swift"]
+                  ROOT / "script/tests/fixtures/PixabayInspectorDownloadChecks.swift",
+                  ROOT / "script/tests/fixtures/InspectorMountReceiptChecks.swift"]
         observed = [*paths, DOWNLOADED_STORE, DOWNLOADED_IDENTITY, Path(__file__)]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-image-inspector-required-actions-", dir="/private/tmp") as directory:
