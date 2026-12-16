@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "03a7e97594046d638def368aae9c1ae3715969bee094a8d62290be1d4f4ff579",
+        "sourceSHA256": "325088bb95df33b72f72062540618c2d1c15e00eb09424a67a0ea4d6afd4802b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对缺失文件重新定位和工坊、Pixabay 下载恢复共用的保留关系判断、别名冲突和参与环的拒绝边界。",
-        "limitations": "Linux 使用合成关系、真实查询与命令、受控菜单和服务回执；未验收原生文件面板、菜单交互或真实下载。"
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试。",
+        "limitations": "Linux 下使用受控来源和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },
     {

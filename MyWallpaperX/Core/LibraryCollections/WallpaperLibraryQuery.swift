@@ -89,7 +89,7 @@ nonisolated enum WallpaperLibraryQuery {
         for rows in [catalog.downloads, catalog.images, catalog.videos] {
             for index in rows.indices.reversed() {
                 let candidate = rows[index].reference
-                guard candidate.provider == reference.provider, candidate.matchesSourceID(reference.sourceID) else { continue }
+                guard candidate == reference else { continue }
                 if rows[index].providerReference == reference { return rows[index] }
                 backing = rows[index...index]
             }
@@ -101,6 +101,9 @@ nonisolated enum WallpaperLibraryQuery {
 
     static func resolve(_ references: [WallpaperReference], catalog: WallpaperLibraryCatalog,
                         relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
+        if references.count == 1 {
+            return [try resolve(references[0], catalog: catalog, relationships: relationships)]
+        }
         let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: .references(references))
         return try references.map { try resolver.resolve($0) }
     }

@@ -28,6 +28,7 @@ import Combine
     private var prefetched: [WallpaperReference: Prefetch] = [:]
     private var autoLoadedCursor: (request: OnlineImagePageRequest, beganDuringScroll: Bool)?
     private var autoLoadRequestInFlight = false
+    private var browseRenderPending = false
     private var projectedItems: [WallpaperContentItem] = []
     private var projectedArtworks: [OnlineImageArtwork] = []
     private var artworkByReference: [WallpaperReference: OnlineImageArtwork] = [:]
@@ -172,11 +173,7 @@ import Combine
             returnAnchor = nil; scrollReceipt = UUID(); autoLoadedCursor = nil
             if let columns { onRestoreColumns?(columns) }
         }
-        session.$state.receive(on: DispatchQueue.main).sink { [weak self] _ in
-            guard let self else { return }
-            if !self.session.state.isLoading { self.autoLoadRequestInFlight = false }
-            self.render(); self.onStateChange?()
-        }.store(in: &subscriptions)
+        observeBrowseState()
         library.$snapshot.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }.store(in: &subscriptions)
         library.$progress.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refreshVisibleTransfers() }.store(in: &subscriptions)
         render()
@@ -228,6 +225,26 @@ import Combine
             contentByReference = contents
         }
         return projectedItems
+    }
+
+    private func observeBrowseState() {
+        session.$state.sink { [weak self] _ in
+            self?.scheduleBrowseRender()
+        }.store(in: &subscriptions)
+    }
+
+    private func scheduleBrowseRender() {
+        // The session publishes accepted rows before resetting scroll, then
+        // publishes completion. Both must be observable synchronously, but a
+        // deferred grid update only reads the final, current state.
+        guard !browseRenderPending else { return }
+        browseRenderPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.browseRenderPending = false
+            if !self.session.state.isLoading { self.autoLoadRequestInFlight = false }
+            self.render(); self.onStateChange?()
+        }
     }
 
     private func render() {

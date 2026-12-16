@@ -368,6 +368,32 @@ import Foundation
             checks["complete-directory-artwork-facts-share-current-count-order-and-cover"] =
                 blank && view.state.unfilteredDirectoryEntries(matching: current) == full && view.directoryEntries == full
                 && view.directoryScrollAnchor == second && view.directoryScrollOffset == -9
+            let accepted = view.directoryEntries
+            checks["warm-directory-layout-retains-existing-rows-and-offset"] =
+                view.setQueryState(.init(search: " ", sort: .name, preferredColumns: 4))
+                && view.directoryEntries.span.isIdentical(to: accepted.span)
+                && view.directoryScrollAnchor == second && view.directoryScrollOffset == -9
+            checks["warm-cross-site-directory-return-retains-existing-rows-and-offset"] =
+                view.switchPage(.pixiv) && view.switchPage(.playlists)
+                && view.directoryEntries.span.isIdentical(to: accepted.span)
+                && view.directoryScrollAnchor == second && view.directoryScrollOffset == -9
+            checks["warm-directory-reuse-does-not-admit-facets"] =
+                !view.setQueryState(.init(search: " ", kinds: [.scene]))
+                && view.directoryEntries == full && view.lastError != nil
+            var replacement = backingCatalog
+            replacement.downloads.removeAll { $0.reference == steam }
+            checks["same-revision-input-off-directory-revokes-existing-rows"] =
+                view.switchPage(.wallhaven) && view.update(catalog: replacement, relationships: sparse)
+                && view.switchPage(.playlists) && view.directoryEntries.first { $0.id == first && $0.coverReference == backing } != nil
+            checks["same-revision-input-on-directory-replaces-existing-rows"] =
+                view.update(catalog: backingCatalog, relationships: sparse) && view.directoryEntries == full
+            precondition(view.setQueryState(.init(search: "HORIZON")) && view.directoryEntries.count == 1)
+            let filtered = view.directoryEntries
+            precondition(view.switchPage(.wallhaven) && view.switchPage(.playlists))
+            checks["filtered-warm-return-reuses-rows-but-not-unfiltered-artwork-facts"] =
+                view.directoryEntries.span.isIdentical(to: filtered.span)
+                && view.state.unfilteredDirectoryEntries(matching: current) == nil
+            precondition(view.setQueryState(.init()) && view.directoryEntries == full)
             var newerCatalog = backingCatalog; newerCatalog.revision += 1
             let differentEpoch = UserCollectionsSnapshot(revision: sparse.revision, resetEpoch: UUID(), playlists: [],
                 members: [], favorites: [], recent: [], aliases: [], locators: [])

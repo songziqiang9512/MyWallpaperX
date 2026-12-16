@@ -175,6 +175,13 @@ struct WorkspacePause { let isUserPaused: Bool }
         online.preparedSources = []
         workspace.prepareSources(for: .pixiv, query: .init())
         checks["one-scanned-source-does-not-suppress-demand-for-the-missing-source"] = online.preparedSources == [.pixiv]
+        online.snapshot.sourceStatuses[.pixiv] = .initial
+        online.preparedSources = []
+        workspace.prepareSources(for: .wallhaven, query: .init(providers: [.pixiv]))
+        checks["two-known-source-statuses-do-not-reopen-an-explicit-gallery"] = online.preparedSources.isEmpty
+        online.snapshot.sourceStatuses = [.wallhaven: .initial]
+        workspace.prepareSources(for: .pixiv, query: .init(providers: [.wallhaven]))
+        checks["unopened-explicit-gallery-does-not-adopt-library-provider-facet"] = online.preparedSources == [.pixiv]
         online.snapshot.sourceStatuses = [:]
 
         let list = WallpaperPlaylist(name: "Source readiness", sidebarRank: 0)
@@ -253,6 +260,24 @@ struct WorkspacePause { let isUserPaused: Bool }
             resolvedProjection: (catalog.revision, workspace.relationships.revision, UUID(), staleEntries))
         checks["stale-render-revision-or-reset-epoch-requeries-current-source"] = changedRevision.entries.map(\.reference) == [video]
             && changedEpoch.entries.map(\.reference) == [video]
+        let localChoice = WallpaperOrganizationItem(reference: video,
+            locator: .init(mediaKind: .video), isPublishedLocally: true, isAvailable: true)
+        let readyChoice = WallpaperOrganizationItem(reference: .init(provider: .wallhaven, sourceID: "ready"),
+            locator: .init(mediaKind: .image), isPublishedLocally: true, isAvailable: true)
+        let lateChoice = WallpaperOrganizationItem(reference: pixivSource,
+            locator: .init(mediaKind: .image), isPublishedLocally: true, isAvailable: true)
+        let readinessID = try await workspace.collections!.createPlaylist(name: "Gallery readiness",
+            members: [localChoice, readyChoice, lateChoice])
+        online.snapshot.sourceStatuses = [.wallhaven: .initial]
+        online.preparedSources = []
+        let unrelated = WallpaperLibraryQueryState(search: "No visible results", kinds: [.scene])
+        workspace.prepareSources(for: .playlist(readinessID), query: unrelated)
+        checks["direct-playlist-only-prepares-its-missing-image-source"] = online.preparedSources == [.pixiv]
+        online.preparedSources = []
+        workspace.prepareSources(for: .playlist(readinessID), query: .init(providers: [.wallhaven, .videoLibrary]))
+        checks["explicit-facet-excludes-an-unopened-image-from-automatic-list-preparation"] = online.preparedSources.isEmpty
+        online.snapshot.sourceStatuses = [:]
+
         let id = try await workspace.collections!.createPlaylist(name: "Mixed", members: values.map(\.organizationItem))
         _ = workspace.presentation.switchPage(.playlists)
         _ = await wait { workspace.presentation.directoryEntries.contains { $0.id == id } }

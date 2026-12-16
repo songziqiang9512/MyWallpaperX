@@ -850,7 +850,7 @@ import Foundation
             let ordinaryRelations = resolutionRelationships(locators: manyLocators)
             let tailResult = try resolveMeasured("tail", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["single-tail-preserves-complete-source-dto-including-current-locator"] = tailResult.items == [tail]
-            checks["single-tail-reuses-original-row-without-stored-locator"] = tailResult.work == [0, 0, 1, 0]
+            checks["single-tail-reuses-original-row-without-stored-locator"] = tailResult.work == [0, 0, 0, 0]
             checks["single-tail-skips-stored-locators-on-unaliased-hit"] = tailResult.locatorReads == 0
 
             let native = ref(.steamWorkshop, "single-native"), firstBacking = ref(.videoLibrary, "single-first-backing")
@@ -908,7 +908,7 @@ import Foundation
             checks["single-no-locator-does-not-prepare-unrelated-dtos-or-indexes"] = noLocatorResult.work == [0, 1, 0, 0]
             let repeated = try resolveMeasured("repeated", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["repeated-single-request-keeps-complete-result"] = repeated.items == [tail]
-            checks["repeated-single-request-keeps-bounded-preparation"] = repeated.work == [0, 0, 1, 0]
+            checks["repeated-single-request-keeps-bounded-preparation"] = repeated.work == [0, 0, 0, 0]
             let updatedTail = item(tailReference, "Updated source", kind: .image, size: 7,
                 path: "/single/new.jpg", acquisition: .init(phase: .failed, failureMessage: "new fact"), capabilities: [.inspect])
             let captured = try WallpaperLibraryQuery.Resolver(catalog: many, relationships: ordinaryRelations)
@@ -917,7 +917,7 @@ import Foundation
             let updated = try resolveMeasured("updated", [tailReference], catalog: many,
                 relationships: resolutionRelationships(locators: [.init(reference: tailReference, locator: .init(titleHint: "Not source"))]))
             checks["next-single-request-uses-updated-source-without-retaining-old-dto-or-locator"] = updated.items == [updatedTail]
-            checks["updated-single-keeps-request-local-work"] = updated.work == [0, 0, 1, 0]
+            checks["updated-single-keeps-request-local-work"] = updated.work == [0, 0, 0, 0]
             let duplicateResult = try resolveMeasured("duplicates", [tailReference, relocated, missingAlias, tailReference],
                 catalog: mixed, relationships: missingRelations)
             checks["multi-resolve-keeps-input-order-repeated-request-and-original-owner"] = duplicateResult.items == [tail, nativeLast, expectedMissing, tail]
@@ -954,6 +954,8 @@ import Foundation
                 try WallpaperLibraryQuery.resolve([decomposed, sameBytes, composed], catalog: literalCatalog,
                     relationships: ordinaryRelations).map(\.title) == ["NFD", "NFC", "NFC"]
 
+            checks["single-member-request-skips-later-byte-distinct-owner"] = try WallpaperLibraryQuery.resolve(
+                [sameBytes], catalog: literalCatalog, relationships: ordinaryRelations).map(\.title) == ["NFC"]
             let cycleA = ref(.videoLibrary, "single-cycle-a"), cycleB = ref(.steamWorkshop, "single-cycle-b")
             let cycle: [WallpaperReferenceAlias] = [
                 .init(alias: cycleA, canonical: cycleB, proof: .publishedDownload),

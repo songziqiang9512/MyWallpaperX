@@ -48,13 +48,30 @@ import Foundation
     }
 
     func prepareSources(for page: WallpaperLibraryPage, query: WallpaperLibraryQueryState) {
-        // With a status for every source, prepareLocal cannot start a load.
         let images = OnlineImageLibrary.shared
-        guard OnlineImageSource.allCases.contains(where: { images.snapshot.sourceStatuses[$0] == nil }) else { return }
-        var providers = (try? WallpaperLibraryQuery.requiredProviders(page: page, state: query, relationships: relationships)) ?? []
-        if page == .wallhaven { providers.insert(.wallhaven) }
-        if page == .pixiv { providers.insert(.pixiv) }
-        prepareSources(providers)
+        let hasWallhaven = images.snapshot.sourceStatuses[.wallhaven] != nil
+        let hasPixiv = images.snapshot.sourceStatuses[.pixiv] != nil
+        guard !hasWallhaven || !hasPixiv else { return }
+        var sourceQuery = query
+        let relations = relationships
+        // Only the direct member scan can stop once these missing sources
+        // are known; alias and history dependencies keep their original query.
+        let isDirectCollection: Bool
+        switch page {
+        case .playlist, .favorites: isDirectCollection = relations.aliases.isEmpty
+        default: isDirectCollection = false
+        }
+        if isDirectCollection {
+            if sourceQuery.providers.isEmpty { sourceQuery.providers = [.wallhaven, .pixiv] }
+            else { sourceQuery.providers.formIntersection([.wallhaven, .pixiv]) }
+            if hasWallhaven { sourceQuery.providers.remove(.wallhaven) }
+            if hasPixiv { sourceQuery.providers.remove(.pixiv) }
+            guard !sourceQuery.providers.isEmpty else { return }
+        }
+        var providers = (try? WallpaperLibraryQuery.requiredProviders(page: page, state: sourceQuery, relationships: relations)) ?? []
+        if page == .wallhaven, !hasWallhaven { providers.insert(.wallhaven) }
+        if page == .pixiv, !hasPixiv { providers.insert(.pixiv) }
+        if !providers.isEmpty { prepareSources(providers) }
     }
 
     func prepareSources(_ providers: Set<WallpaperProvider>) {

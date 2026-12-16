@@ -69,10 +69,13 @@ class OnlineImageBrowseTests(unittest.TestCase):
             "MyWallpaperX/Modules/Pixiv/Core/PixivQuery.swift",
             "script/tests/fixtures/OnlineImageBrowseHarness.swift",
         ]
+        controller = "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-browse-", dir="/private/tmp") as directory:
             work = Path(directory)
             sources = work / "sources"; sources.mkdir()
-            frozen, identities = [], {}
+            browser_bytes = (ROOT / controller).read_bytes()
+            browser = browser_bytes.decode()
+            frozen, identities = [], {controller: hashlib.sha256(browser_bytes).hexdigest()}
             for path in paths:
                 data = (ROOT / path).read_bytes()
                 identities[path] = hashlib.sha256(data).hexdigest()
@@ -84,6 +87,12 @@ class OnlineImageBrowseTests(unittest.TestCase):
                                      "extension OnlineImageBrowserSession {\n"
                                      "    func fixtureExpireCache() { state.checkedAt = .distantPast }\n"
                                      "}\n")
+                if target.name == "OnlineImageBrowseHarness.swift":
+                    fixture = data.decode()
+                    for name, signature in (("OBSERVER", "    private func observeBrowseState()"),
+                                            ("SCHEDULER", "    private func scheduleBrowseRender()")):
+                        fixture = fixture.replace("// PRODUCTION_BROWSE_" + name, declaration(browser, signature))
+                    target.write_text(fixture)
                 frozen.append(str(target))
             home = work / "home"; home.mkdir()
             environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
@@ -102,6 +111,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
             for name, passed in checks.items():
                 with self.subTest(name=name): self.assertIs(passed, True)
             print(json.dumps(checks, sort_keys=True))
+            self.assertEqual(identities, {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in identities})
 
 
 if __name__ == "__main__":

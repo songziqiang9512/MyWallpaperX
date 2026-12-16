@@ -16,6 +16,9 @@ nonisolated struct WallpaperLibraryPresentationState: Sendable {
 
     // Only a successful unfiltered directory result can supply artwork facts.
     var unfilteredDirectoryRevision: DirectoryRevision?
+    // Receipt for the existing rows, invalidated by any accepted source update
+    // while outside the directory (including same-revision replacement).
+    fileprivate(set) var acceptedDirectorySearch: String?
     var page: WallpaperLibraryPage = .videos
     var query = WallpaperLibraryQueryState()
     var queryResult = WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
@@ -93,12 +96,19 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
 
     private struct DirectoryProjection {
         let entries: [WallpaperPlaylistDirectoryEntry]
+        let search: String
         let unfilteredRevision: WallpaperLibraryPresentationState.DirectoryRevision?
 
-        init(query: WallpaperLibraryQueryState, catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot) throws {
-            entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
-            unfilteredRevision = query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? .init(catalog, relationships) : nil
+        init(query: WallpaperLibraryQueryState, catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
+             previous: WallpaperLibraryPresentationState? = nil) throws {
+            search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !query.hasFacets, let previous, let accepted = previous.acceptedDirectorySearch,
+               search.utf8.elementsEqual(accepted.utf8) {
+                entries = previous.directoryEntries
+            } else {
+                entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
+            }
+            unfilteredRevision = search.isEmpty ? .init(catalog, relationships) : nil
         }
     }
 
@@ -261,7 +271,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             let removedAnchor = directoryScrollAnchor != nil && anchor == nil
             sessions[nextPage] = session
             state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
-                page: nextPage, query: session.query, queryResult: result,
+                acceptedDirectorySearch: directory?.search, page: nextPage, query: session.query, queryResult: result,
                 directoryEntries: directory?.entries ?? directoryEntries, selectionState: session.selection,
                 directoryScrollAnchor: anchor,
                 directoryScrollOffset: didReset || removedAnchor ? nil : directoryScrollOffset,
@@ -603,7 +613,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                     locationAttempt: locationAttempt, freshlyPrepared: &freshlyPrepared) else { return false }
                 result = located
                 if requestedPage == .playlists {
-                    directory = try DirectoryProjection(query: query, catalog: catalog, relationships: relationships)
+                    directory = try DirectoryProjection(query: query, catalog: catalog, relationships: relationships, previous: state)
                 }
                 let previousSessionID = session.selection.sessionID
                 try reconcile(&session, page: requestedPage, items: result.items, relationships: relationships)
@@ -636,7 +646,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             }
             sessions[requestedPage] = session
             state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
-                page: requestedPage, query: session.query, queryResult: result,
+                acceptedDirectorySearch: directory?.search ?? state.acceptedDirectorySearch, page: requestedPage, query: session.query, queryResult: result,
                 directoryEntries: directory?.entries ?? directoryEntries, selectionState: session.selection,
                 directoryScrollAnchor: directoryScrollAnchor, directoryScrollOffset: directoryScrollOffset,
                 directoryScrollAtTop: directoryScrollAtTop, lastError: settingsError, allowsEditing: state.allowsEditing)

@@ -725,6 +725,153 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.leave()
 }
 
+@MainActor private final class BrowseRenderProbe {
+    let session: OnlineImageBrowserSession
+    private var subscriptions = Set<AnyCancellable>()
+    private var browseRenderPending = false
+    var autoLoadRequestInFlight = false
+    var scrollNumber = 0
+    var scrollReceipt: Int?
+    var scrollSawAcceptedRows = false
+    var notifications = 0
+    var reenter: (() -> Void)?
+    var onStateChange: (() -> Void)?
+    struct Render {
+        let items: [String]
+        let author: String?
+        let loading: Bool
+        let error: String?
+        let scroll: Int?
+        let autoLoadRequestInFlight: Bool
+    }
+    var renders: [Render] = []
+
+    init(_ session: OnlineImageBrowserSession) {
+        self.session = session
+        onStateChange = { [weak self] in self?.notifications += 1 }
+        session.onResetScroll = { [weak self] in
+            guard let self else { return }
+            scrollNumber += 1
+            scrollReceipt = scrollNumber
+            scrollSawAcceptedRows = self.session.state.isLoading && !self.session.state.items.isEmpty
+        }
+        session.onRestoreReturnScroll = { [weak self] in self?.scrollReceipt = -1 }
+        observeBrowseState()
+    }
+    // PRODUCTION_BROWSE_OBSERVER
+    // PRODUCTION_BROWSE_SCHEDULER
+    private func render() {
+        let state = session.state
+        renders.append(.init(items: state.items.map(\.artworkID), author: state.query.authorIdentifier,
+                             loading: state.isLoading, error: state.error, scroll: scrollReceipt,
+                             autoLoadRequestInFlight: autoLoadRequestInFlight))
+        scrollReceipt = nil
+        if let action = reenter { reenter = nil; action() }
+    }
+    func clear() { renders.removeAll(); notifications = 0 }
+}
+
+@MainActor private func drainBrowseRenders() async {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.main.async { continuation.resume() }
+    }
+}
+
+@MainActor private func browseRenderDelivery(_ checks: inout [String: Bool], source: OnlineImageSource) async throws {
+    let library = OnlineImageLibrary()
+    let session = OnlineImageBrowserSession(source: source, library: library)
+    let probe = BrowseRenderProbe(session)
+    let prefix = source.rawValue + ":render:"
+    let next = OnlineImagePageRequest(page: 2, seed: "fresh")
+    let initialIDs = (0..<120).map(String.init)
+    session.enter()
+    let initial = try await request(library, count: 1)
+    await drainBrowseRenders(); probe.clear()
+    try await respond(library, index: initial,
+        result: .success(.init(items: initialIDs.map { artwork(source, $0) }, next: next, total: 157)))
+    await drainBrowseRenders()
+    checks[prefix + "first-page-accepted-reset-then-one-terminal-grid-and-toolbar-delivery"] =
+        probe.scrollSawAcceptedRows && probe.renders.count == 1 && probe.notifications == 1
+        && probe.renders[0].items == initialIDs && probe.renders[0].scroll == probe.scrollNumber
+        && !probe.renders[0].loading && probe.renders[0].error == nil
+
+    probe.clear()
+    probe.autoLoadRequestInFlight = true
+    session.loadMore()
+    let continuation = try await request(library, count: 2)
+    await drainBrowseRenders()
+    checks[prefix + "inflight-pagination-remains-visible-and-keeps-gesture-owner"] =
+        probe.renders.count == 1 && probe.notifications == 1 && probe.renders[0].loading
+        && probe.renders[0].autoLoadRequestInFlight && probe.renders[0].scroll == nil
+    probe.clear()
+    try await respond(library, index: continuation, result: .failure(BrowseFixtureFailure(message: "page-turn-failed")))
+    await drainBrowseRenders()
+    checks[prefix + "separate-turn-failure-still-renders-once-and-releases-gesture-owner"] =
+        probe.renders.count == 1 && probe.notifications == 1 && !probe.renders[0].loading
+        && !probe.renders[0].autoLoadRequestInFlight && probe.renders[0].error == "page-turn-failed"
+        && probe.renders[0].items == initialIDs && probe.renders[0].scroll == nil
+
+    probe.clear()
+    session.openAuthor(.init(source: source, id: "42", name: "author"))
+    let author = try await request(library, count: 3)
+    await drainBrowseRenders()
+    checks[prefix + "author-move-delivers-current-loading-and-reset-not-superseded-empty"] =
+        probe.renders.count == 1 && probe.notifications == 1 && probe.renders[0].loading
+        && probe.renders[0].author == "42" && probe.renders[0].items.isEmpty
+        && probe.renders[0].scroll == probe.scrollNumber
+    probe.clear()
+    let restored = session.restoreReturnContext()
+    await drainBrowseRenders()
+    checks[prefix + "back-delivers-origin-scroll-and-rows-once"] =
+        restored && probe.renders.count == 1 && probe.notifications == 1
+        && probe.renders[0].author == nil && probe.renders[0].items == initialIDs
+        && probe.renders[0].scroll == -1 && !probe.renders[0].loading
+    probe.clear()
+    try await respond(library, index: author,
+        result: .success(.init(items: [artwork(source, "obsolete-author")], next: nil)))
+    await drainBrowseRenders()
+    checks[prefix + "late-author-result-still-does-not-update-grid"] =
+        probe.renders.isEmpty && probe.notifications == 0 && session.state.items.map(\.artworkID) == initialIDs
+
+    session.refresh()
+    let refresh = try await request(library, count: 4)
+    await drainBrowseRenders()
+    probe.clear()
+    probe.reenter = { session.loadMore() }
+    try await respond(library, index: refresh,
+        result: .success(.init(items: [artwork(source, "manual-refreshed")], next: next)))
+    let reentrant = try await request(library, count: 5)
+    await drainBrowseRenders()
+    checks[prefix + "reentrant-render-demand-reschedules-distinct-loading-state"] =
+        probe.renders.count >= 2 && probe.notifications == probe.renders.count
+        && probe.renders.first?.loading == false && probe.renders.first?.scroll != nil
+        && probe.renders.last?.loading == true && probe.renders.last?.items == ["manual-refreshed"]
+    probe.clear()
+
+    if source == .wallhaven { library.wallhavenScope = "new-key" }
+    else { library.pixivScope = "new-account" }
+    session.resetScope()
+    let role = session.hasReturnContext
+    session.enter()
+    let activeScope = try await request(library, count: 6)
+    await drainBrowseRenders()
+    checks[prefix + "scope-replacement-delivers-only-current-loading-rows-and-owns-own-reset"] =
+        !role && probe.renders.count == 1 && probe.notifications == 1
+        && probe.renders[0].items.isEmpty && probe.renders[0].loading && probe.renders[0].scroll == probe.scrollNumber
+    probe.clear()
+    try await respond(library, index: reentrant,
+        result: .success(.init(items: [artwork(source, "obsolete-account")], next: nil)))
+    await drainBrowseRenders()
+    checks[prefix + "canceled-scope-cannot-render-old-rows"] = probe.renders.isEmpty && probe.notifications == 0
+    try await respond(library, index: activeScope,
+        result: .success(.init(items: [artwork(source, "current-account")], next: nil)))
+    await drainBrowseRenders()
+    checks[prefix + "new-scope-ends-loading-with-fresh-rows-and-terminal-receipt"] =
+        !probe.renders.isEmpty && probe.renders.allSatisfy { $0.items == ["current-account"] && !$0.loading }
+        && probe.renders[0].scroll == probe.scrollNumber
+    session.leave()
+}
+
 @main private struct OnlineImageBrowseHarness {
     @MainActor static func main() async throws {
         var checks: [String: Bool] = [:]
@@ -750,6 +897,8 @@ private struct BrowseFixtureFailure: LocalizedError {
         try await preparedCookieScope(&checks)
         try await sourceScopeConsumption(&checks, source: .wallhaven)
         try await sourceScopeConsumption(&checks, source: .pixiv)
+        try await browseRenderDelivery(&checks, source: .wallhaven)
+        try await browseRenderDelivery(&checks, source: .pixiv)
         let data = try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }
