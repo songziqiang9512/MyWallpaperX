@@ -398,6 +398,8 @@ Surface 退休已销毁成员的 CPU/GPU/clock 引用，重建不复活；准备
 
 Reader 由布局和 flags 传已确认角色，Evaluator 沿原 prepared clip：state0 提供普通 TRS，state1 在绝对采样保 bind、在叠加中无贡献。退出要求所有 state1 样本逐值等于 bind 才能准备整槽的旧判据，准备结果无需存放或插值被忽略的样本。其他布局与派生 flags 保既有 bind 等价规则；独立组装姿态、后置曲线、坏 framing 及复杂 opaque 组合仍沿各自边界。
 
+分层姿态在单次求值中先取实际采样的已准备片段，再按骨选择第一个描写该骨的 opaque 片段，随后依作者顺序叠加。无样本或无载入资格的片段仍不参与；参考值与坏片段的首次失败顺序不变。
+
 验收锁同槽的正常骨、参考骨、帧和关联实际 skin/画面。近门覆盖改名、可变参考采样、state0 阳性、旧布局与独立 reference 反例；原包验证头肩，另核独立动力样本和已知后置 track 的局部退化。 [实际骨与画面](runtime-evidence-current.md#puppet-body-slot-330)。
 
 <a id="puppet-counted-reference-envelope"></a>

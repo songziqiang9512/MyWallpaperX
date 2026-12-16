@@ -24,6 +24,8 @@ root local/world、layer/world/camera、attachment 与 child space 分别保身�
 
 LayerImage 继续使用原 compiler：原 base-image owner 将 provider 缺 outcome 时的既有 inline 重试前移，保存最终 loaded/failed outcome，Surface 与 compiler 采用同一 texture/animation。正常已加载输入不重复读取，最终失败不增加第三次重试；deferred、视频及动态 source 继续原 provider 边界。
 
+[位图发射映射](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift)按原像素顺序仅存非透明点的整数索引与累计 alpha，每点由 40 字节降为 8 字节。密集表以至多 256 个权重区间缩短精确前缀搜索，只在选中后按原公式还原坐标。RGBA／BC 源读回、原非零 alpha 权重、RNG 次数、边界与准入不变。合成 Linux 字节读回对照不代表真实 Metal 或作者实现的 alpha 权重。
+
 预热沿原固定步进、RNG、出生/死亡和 SnapshotRecorder，预热期不再记录 birth/death 事件（原每步排空成空操作；显式发射候选预算按实际 capacity 起算），保部分末步和后续 live 随机序列；作者 starttime 以模拟秒推进；实时入口只把固定墙钟步长乘一次实例 rate，预热直接提交原模拟 slice。同一 step 消费已投影的时间，保粒龄、出生、积分和历史同域，不暂换实例字段或另建时钟。所有 root 沿 worker 完整准备，退役3,600步、四百万加权关卡及专属工作计数；static/frame-created child 仍保240步及截断诊断。入口无效时长、容量与资源边界不变。
 
 初始 root 预热的并行边界限定在彼此独占的 CPU Simulator。Runtime 保原序解析世界矩阵、纹理、renderer 和 child；构造完成后，多个有正 starttime 的 root 只在冷准备内使用最多两个工作单元，各消费已冻结的时钟和碰撞帧。零项直接通过，单项留原 worker。每个 root 仍沿同一预热实现检查取消并保持自身顺序，所有工作汇合后才提交诊断和零步首帧。初始多 Surface 冷准备在同一批内保留完成的根模拟值。实际轨迹快照策略一致的同层新模拟器恢复整个值，缺失或策略变化仍按原并行路径预热。批次随准备结束或取消释放，子模拟器、轨迹输出及后续推进归各屏。首个实写可发生一次写时复制。外层取消沿原队列撤销整份 Surface。该方案无需跨根合并状态、删减预热步骤或共享资源；对照须核多根首屏与完整状态、单根反例、旧场景呈现、取消排空及峰值内存。
@@ -326,6 +328,7 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 [RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
 
 RopeTrail 每次历史更新只从校验通过的粒子生成一份活动 ID 集，最终绘制复用该集合判断退役轨迹；活粒子仍按原输入顺序绘制。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
+每次 RopeTrail 准备共用一份局部节点并直接写出实例批，不复制每轨历史。末点仍按同一时间边界插值，原采样间隔、裁剪保留点、静止段合并和退休顺序不变，过期前缀一次移除。
 
 原Metal上传key扩展为layer、child-template与renderer ordinal，避免prepare多batch时覆写同一可变buffer/count；不按kind合并重复组件，不新增GPU owner、缓存或compositor。原command completion、cancel、在途slot和按layer退休释放承接所有ordinal。root与child已有Sprite/SpriteTrail/Rope消费者一并退出scalar选择；未实现的几何/纹理/child组合仍只在其真实消费处失败，不新增组件数量或名称许可。
 

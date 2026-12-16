@@ -111,6 +111,41 @@ extension Harness {
         }
     }
 
+
+    static func ropeTrailPreparationContract() -> [String: Bool] {
+        let renderer = SceneParticleDefinitionParser().parse(root: [
+            "material": "materials/trail.json", "maxcount": 16384,
+            "renderer": [["name": "ropetrail", "length": 1, "segments": 1, "subdivision": 0, "fadealpha": true]],
+        ]).renderers[0]
+        let plan = SceneParticleRopeTrailPlan(renderer: renderer, maximumParticleCount: 16384)!
+        func sample(_ id: UInt64, _ x: Float, _ y: Float) -> SceneParticleStepParticle {
+            .init(id: id, position: .init(x, y, 0), size: 1, color: .init(1, 1, 1), alpha: 1)
+        }
+        var history = SceneParticleRopeTrailHistory(plan: plan)
+        for (frame, x) in [Float(0), 1, 2, 2, 4].enumerated() {
+            history.ingest(by: frame == 0 ? 0 : 0.25,
+                particles: [sample(1, x, 0), sample(2, frame == 4 ? 4 : min(x, 1), 1)])
+        }
+        let head = [sample(1, 5, 0), sample(2, 5, 1)]
+        let first = history.advance(by: 0.125, particles: head, layerAlpha: 1)
+        let sameTime = history.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
+        let frozen = history
+        let expiry = history.advance(by: 1, particles: [sample(2, 9, 1)], layerAlpha: 1)
+        history = frozen
+        let restored = history.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
+        return [
+            "virtualEndpointAndInterpolatedTail": first.map { $0.positionAndSize.x } == [3.5, 1.25, 3, 0.75],
+            "trimBeforeMergingStationaryNodes": first.map { $0.positionAndSize.y } == [0, 0, 1, 1]
+                && first.map { $0.frame0B.z } == [0.625, 0, 0.625, 0],
+            "bothSidesOfTheJointRetainDirection": first.map { $0.trailHeadJoin.x } == [3, 3, 4, 4]
+                && first.map { $0.trailTailJoin.x } == [1.5, 1.5, 0.5, 0.5],
+            "sameTimeHeadAndRollback": sameTime.first?.positionAndSize.x == 4
+                && restored.map(\.positionAndSize) == sameTime.map(\.positionAndSize)
+                && restored.map(\.frame0B) == sameTime.map(\.frame0B),
+            "retirementDoesNotDrawAtExpiredBoundary": expiry.allSatisfy { $0.positionAndSize.y == 1 },
+        ]
+    }
+
     private static func ropeTrailRenderContract() -> [String: Any] {
         let definition = SceneParticleDefinitionParser().parse(root: [
             "material": "materials/particle.json",

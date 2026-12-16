@@ -2365,7 +2365,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinitionParser.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleInitializer.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleInstanceOverride+Dynamic.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmitterCompiler.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerRuntime.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleOscillationCache.swift",
@@ -2413,6 +2412,16 @@
         "particle"
       ],
       "modules": []
+    },
+    {
+      "id": "particle-layer-image",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift",
+        "script/tests/fixtures/SceneParticleLayerImageEmissionMapChecks.swift"
+      ],
+      "modules": [
+        "test_scene_particle_simulator"
+      ]
     },
     {
       "id": "particle-material-coverage",

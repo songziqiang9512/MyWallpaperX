@@ -64,6 +64,7 @@ SWIFT_SOURCES = [
 
 SPHERE_SAMPLING_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleSphereSamplingChecks.swift"
 COMPONENT_OBSERVATION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleComponentObservationChecks.swift"
+LAYER_IMAGE_EMISSION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleLayerImageEmissionMapChecks.swift"
 
 HARNESS_SOURCE = r'''
 import Foundation
@@ -74,6 +75,11 @@ enum Harness {
     static func main() throws {
         if CommandLine.arguments.dropFirst().first == "component-observation" {
             try printJSON(SceneParticleComponentObservationChecks.run())
+        } else if CommandLine.arguments.dropFirst().first == "layer-image-emission" {
+            try printJSON([
+                "points": SceneParticleLayerImageEmissionMapChecks.pointsMatch(),
+                "metal": SceneParticleLayerImageEmissionMapChecks.bitmapMatches(),
+            ])
         } else if CommandLine.arguments.dropFirst().first == "force-safety" {
             try printJSON(forceSafetyResults())
         } else if CommandLine.arguments.dropFirst().first == "periodic-overrides" {
@@ -3592,8 +3598,8 @@ class SceneParticleSimulatorTests(unittest.TestCase):
         harness.write_text(HARNESS_SOURCE, encoding="utf-8")
         cls.binary = directory / "scene-particle-runtime"
         subprocess.run(
-            [swiftc, "-D", "DEBUG", *(str(path) for path in SWIFT_SOURCES), str(SPHERE_SAMPLING_SOURCE), str(COMPONENT_OBSERVATION_SOURCE),
-             str(harness), "-o", str(cls.binary)],
+            [swiftc, "-D", "DEBUG", *(str(path) for path in SWIFT_SOURCES), str(SPHERE_SAMPLING_SOURCE),
+             str(COMPONENT_OBSERVATION_SOURCE), str(LAYER_IMAGE_EMISSION_SOURCE), str(harness), "-o", str(cls.binary)],
             check=True,
             capture_output=True,
             text=True,
@@ -3882,6 +3888,19 @@ class SceneParticleSimulatorTests(unittest.TestCase):
         self.assertTrue(self.results["centeredBoxHasBothSigns"])
         self.assertTrue(self.results["explicitCenteredBoxHasBothSigns"])
         self.assertTrue(self.results["positiveBoxPreservesInterval"])
+
+    def test_layer_image_emission_map_preserves_points_and_weighted_pixel_selection(self) -> None:
+        checks = self.run_harness("layer-image-emission")
+        self.assertTrue(checks["points"])
+        metal = checks["metal"]
+        if metal.pop("metalUnavailable"):
+            self.skipTest("Metal device unavailable for bitmap readback")
+        for name in (
+            "zeroAlphaIsEmpty", "onlyOpaquePixel", "mixedAlphaOddSize",
+            "denseMapCrossesWeightIntervals", "exactIntervalAndPixelBoundary",
+        ):
+            with self.subTest(case=name):
+                self.assertTrue(metal[name], name)
 
     def test_layer_image_emitter_uses_injected_alpha_bitmap_position(self) -> None:
         self.assertEqual(self.results["layerImagePosition"], [-15, 5, 0])

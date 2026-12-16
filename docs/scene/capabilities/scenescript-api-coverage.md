@@ -133,6 +133,7 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 运行资格须在同一 window/Surface 核 cold false→true→false、共享属性的父组与独立粒子、改名及健康后继；图像、实际成员目标→父来源→Program→末合成和输入 generation 同时匹配。依赖、坏树、未接 source 或缺实际资源仍沿原 owner 局部失败；不新增显隐状态、资源表或运行期补编译。此合同针对 layer visibility，effect 的 inactive stage 准备另归[运行输入](runtime-input-property-coverage.md)，不由层目标接纳推定热效果资格。
 
 动态创建仍拒绝未接入的 Puppet animation/effects 以及复杂 composition 的 parent/children/dependency/copybackground 组合。普通动态 image 不自动继承作者 Sprite/Timeline/effect 能力；资源定义可供合法消费者复用，不等于实例已获全部组件。
+资产闭包只收原词法规则允许的动态 image 字面请求。若直连模型读取失败，复用该源码已准备的请求并在仍可用的模型中重选；保首个等价路径的实际拼写、直连优先于命名空间和默认解析边界。索引只在本次准备存活。
 
 源码：[SceneHost](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSLayerSceneHost.c)、[LayerHost](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSLayerHost.c)。
 

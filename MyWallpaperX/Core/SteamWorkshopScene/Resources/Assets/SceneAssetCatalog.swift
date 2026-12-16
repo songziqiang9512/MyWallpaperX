@@ -166,6 +166,7 @@ nonisolated struct SceneAssetCatalogLoader {
         var sourceIDs: [String: Int] = [:]
         var pendingSources: Set<Int> = []
         var sourcesByModel: [String: Set<Int>] = [:]
+        var retryRequests: [Int: SceneScriptDynamicImageReferenceAnalysis.LiteralRequests] = [:]
         var failedModels: Set<String> = []
         func addSource(_ source: String) {
             guard sourceIDs[source] == nil else { return }
@@ -238,13 +239,24 @@ nonisolated struct SceneAssetCatalogLoader {
                     }
                 }
             }
-            let available = modelNames.filter { !failedModels.contains(SceneResourceView.identity($0)) }
+            guard !pendingSources.isEmpty else { continue }
+            var available: SceneScriptDynamicImageReferenceAnalysis.ModelLookup?
             let pending = pendingSources.sorted()
             pendingSources.removeAll(keepingCapacity: true)
             for index in pending {
                 try checkCancellation?()
-                for reference in SceneScriptDynamicImageReferenceAnalysis.references(
-                    in: sources[index], availableModelPaths: available) ?? [] {
+                guard let requests = retryRequests[index]
+                    ?? SceneScriptDynamicImageReferenceAnalysis.literalRequests(in: sources[index]),
+                      !requests.paths.isEmpty else { continue }
+                if available == nil {
+                    available = .init(failedModels.isEmpty ? modelNames : modelNames.filter {
+                        !failedModels.contains(SceneResourceView.identity($0))
+                    })
+                }
+                let references = SceneScriptDynamicImageReferenceAnalysis.references(
+                    for: requests, lookup: available!.resolve)
+                if !references.isEmpty { retryRequests[index] = requests }
+                for reference in references {
                     sourcesByModel[SceneResourceView.identity(reference.modelPath), default: []].insert(index)
                     enqueue(reference.modelPath)
                 }

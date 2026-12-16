@@ -984,13 +984,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "201cab68580e2127bd7e41eca9481092be1caebb126733287057fcefecd716eb",
+        "sourceSHA256": "617f0d8f56944f7509fd8867134cd009c9f10d0834882cb2ca43a8441cb68c45",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作者着色器直照对应的画质设计和实测记录锚点。",
-        "limitations": "仅复核导航，未重跑 Scene 光照或多屏验证。"
+        "scope": "核对分层 Puppet 的首个骨骼替换片段、作者叠加顺序及失败边界。",
+        "limitations": "Linux 逻辑及真实 evaluator 夹具用同一 SIMD 适配；未验证 Mac SIMD、GPU、实呈或兼容性新结论。"
       }
     },
     {
@@ -1077,13 +1077,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4e85dfe02e41b538bced1a88c46516fcd9a151744892b29c0cd8357a87dc4e97",
+        "sourceSHA256": "217709f406f6dea58aeeccfe9f87e4b1018692d77a8fbe9bb0794080675dfc22",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
-        "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
+        "scope": "核对动态 image 字面请求和模型失败后的保序重选；保直连、命名空间及实际路径拼写。",
+        "limitations": "仅 Linux 词法及目录解析等价对照；无原生 QuickJS/Metal、真实首帧或兼容性新结论。"
       }
     },
     {

@@ -460,6 +460,15 @@ class SceneParticleRenderingTests(unittest.TestCase):
         self.assertGreater(taper[3], taper[4])
         self.assertLessEqual(taper[4], 2)
 
+    def test_rope_trail_cpu_preparation_keeps_boundaries_and_joins(self) -> None:
+        facts = self.result["ropeTrailPreparation"]
+        self.assertEqual(set(facts), {
+            "virtualEndpointAndInterpolatedTail", "trimBeforeMergingStationaryNodes",
+            "bothSidesOfTheJointRetainDirection", "sameTimeHeadAndRollback",
+            "retirementDoesNotDrawAtExpiredBoundary",
+        })
+        self.assertTrue(all(facts.values()), facts)
+
     def test_rope_trail_history_draws_a_multisegment_fading_path(self) -> None:
         contract = self.result["ropeTrailRender"]
         if not contract["available"]:

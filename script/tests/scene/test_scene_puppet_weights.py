@@ -140,6 +140,43 @@ func referenceEvaluation(mesh: SceneMdlPuppetMesh, rig: SceneMdlPuppetRig,
             "childWorld": transforms.world[1].columns.3.x,
             "points": points.map { [$0.x, $0.y] }, "written": written.map { [$0.x, $0.y] }]
 }
+
+func layeredPoseAdmissionFacts() throws -> [String: Bool] {
+    let (mesh, rig) = try fixture()
+    let a = clip(31, reference: pose(6), held: pose(10))
+    let b = clip(32, reference: pose(15), held: pose(20))
+    let c = clip(33, reference: pose(6), held: pose(7))
+    let selection = ScenePuppetAnimationSelection(clips: [
+        .init(layer: layer(1, additive: false, id: a.id), animation: a),
+        .init(layer: layer(1, additive: false, id: b.id), animation: b),
+        .init(layer: layer(0.5, id: c.id), animation: c),
+    ], composition: .layered)
+    let evaluator = try ScenePuppetAnimationEvaluator(mesh: mesh, rig: rig, additiveAnimations: [a,b,c])
+    let current = ScenePuppetAnimationEvaluator.FrameSample(frameA: 1, frameB: 1)
+    let bad = ScenePuppetAnimationEvaluator.FrameSample(frameA: -3, frameB: 0)
+    func read(_ samples: [ScenePuppetAnimationEvaluator.FrameSample?], weights: [Double]? = nil) throws -> Float {
+        try evaluator.boneTransforms(selection: selection, frameSamples: samples,
+            blends: weights).local[0].columns.3.x
+    }
+    let partial = try read([current, bad, current])
+    let next = try read([nil, current, current])
+    let restored = try read([current, current, current])
+    func expectedFailure(_ samples: [ScenePuppetAnimationEvaluator.FrameSample?], weights: [Double],
+                         wanted: ScenePuppetAnimationEvaluationFailure) -> Bool {
+        do { _ = try read(samples, weights: weights); return false }
+        catch let failure as ScenePuppetAnimationEvaluationFailure { return failure == wanted }
+        catch { return false }
+    }
+    return [
+        "laterOpaqueNeverControlsAnAlreadyClaimedBone": partial == 11.5 && restored == 11.5,
+        "hiddenFirstOpaqueTransfersToTheNextAuthoredClip": next == 21.5,
+        "invalidChosenFramePrecedesInvalidAdditiveBlend": expectedFailure([bad, current, current],
+            weights: [1, 1, -.infinity], wanted: .invalidFrame(-3)),
+        "baseBlendFailurePrecedesAdditiveFrameFailure": expectedFailure([current, current, bad],
+            weights: [-.infinity, 1, 1], wanted: .invalidBlend),
+    ]
+}
+
 func denseClip(_ id: Int = 1701, root: [SceneMdlPuppetAnimation.Transform]? = nil,
                states: [SceneMdlPuppetAnimation.TransformTrackState] = [.referenceCandidate, .sampled],
                alpha: Bool = false, tag: String = "neutral",
@@ -392,6 +429,7 @@ func denseReferenceCases() throws -> [String: Any] {
         } catch let failure as ScenePuppetAnimationEvaluationFailure {
             result["depthVertexOverflow"] = failure == .invalidDeformedVertex
         }
+        result["layeredAdmission"] = try layeredPoseAdmissionFacts()
         print(String(data: try JSONSerialization.data(withJSONObject: result,options: [.sortedKeys]),encoding: .utf8)!)
     }
 }
@@ -542,6 +580,14 @@ class PuppetWeightTests(unittest.TestCase):
         self.assert_reference_pose("reference-pair", 50, 15)
         self.assert_reference_pose("reference-mixed", 50, 15)
         self.assert_reference_pose("reference-frame0", 28, 10)
+
+    def test_layered_bones_keep_opaque_owner_visibility_and_error_precedence(self):
+        facts = self.result["layeredAdmission"]
+        self.assertEqual(set(facts), {
+            "laterOpaqueNeverControlsAnAlreadyClaimedBone", "hiddenFirstOpaqueTransfersToTheNextAuthoredClip",
+            "invalidChosenFramePrecedesInvalidAdditiveBlend", "baseBlendFailurePrecedesAdditiveFrameFailure",
+        })
+        self.assertTrue(all(facts.values()), facts)
 
     def test_hidden_missing_and_empty_clips_keep_reference_pose(self):
         for key in ("reference-hidden", "reference-single-hidden", "reference-no-clips"):

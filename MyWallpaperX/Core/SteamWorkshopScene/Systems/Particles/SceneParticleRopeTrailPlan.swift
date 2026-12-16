@@ -140,22 +140,15 @@ nonisolated struct SceneParticleRopeTrailHistory {
         let safeLayerAlpha = layerAlpha.isFinite ? min(max(layerAlpha, 0), 1) : 0
         var result: [SceneParticleGPUInstance] = []
         result.reserveCapacity(validParticles.count + retiredIDs.count)
+        var nodes: [TimedSample] = []
         for particle in validParticles {
             guard let track = tracks[particle.id] else { continue }
-            result.append(contentsOf: instances(
-                for: track, layerAlpha: safeLayerAlpha
-            ))
+            appendInstances(for: track, layerAlpha: safeLayerAlpha, nodes: &nodes, result: &result)
         }
-        // Retired ribbons keep emitting their draining remainder so a dead
-        // particle's tail fades out along the retention window instead of
-        // vanishing with the particle. Ids that are live again are skipped
-        // defensively: update() un-retires revived tracks, so the same
-        // geometry is emitted exactly once.
+        // Keep the authored retention and retirement draw order.
         for id in retiredIDs where !liveIDs.contains(id) {
             guard let track = tracks[id] else { continue }
-            result.append(contentsOf: instances(
-                for: track, layerAlpha: safeLayerAlpha
-            ))
+            appendInstances(for: track, layerAlpha: safeLayerAlpha, nodes: &nodes, result: &result)
         }
         return result
     }
@@ -217,12 +210,12 @@ nonisolated struct SceneParticleRopeTrailHistory {
             tracks[id]?.isRetired = true
             retiredIDs.append(id)
         }
-        while let front = retiredIDs.first,
-              let track = tracks[front],
-              track.current.time + plan.length <= elapsed {
-            retiredIDs.removeFirst()
-            tracks.removeValue(forKey: front)
-        }
+        let expired = retiredIDs.prefix { id in
+            guard let track = tracks[id] else { return false }
+            return track.current.time + plan.length <= elapsed
+        }.count
+        for id in retiredIDs.prefix(expired) { tracks.removeValue(forKey: id) }
+        retiredIDs.removeFirst(expired)
 
         for particle in validParticles {
             let sample = TimedSample(time: elapsed, position: particle.position)
@@ -245,11 +238,9 @@ nonisolated struct SceneParticleRopeTrailHistory {
         // combined population exceeds the whole-layer budget. Live tracks
         // are never evicted: the admission guard already bounds them by
         // maximumParticleCount, which is itself inside this budget.
-        while tracks.count > plan.maximumTotalTrackCount,
-              let oldest = retiredIDs.first {
-            retiredIDs.removeFirst()
-            tracks.removeValue(forKey: oldest)
-        }
+        let evictionCount = min(retiredIDs.count, max(0, tracks.count - plan.maximumTotalTrackCount))
+        for id in retiredIDs.prefix(evictionCount) { tracks.removeValue(forKey: id) }
+        retiredIDs.removeFirst(evictionCount)
         return (validParticles, liveIDs)
     }
 
@@ -267,91 +258,69 @@ nonisolated struct SceneParticleRopeTrailHistory {
 
     private func prune(_ track: inout Track) {
         let cutoff = elapsed - plan.length
-        while track.committed.count > 2,
-              track.committed[1].time < cutoff {
-            track.committed.removeFirst()
+        var keep = 0
+        while keep + 2 < track.committed.count,
+              track.committed[keep + 1].time < cutoff {
+            keep += 1
         }
         let maximumSamples = plan.renderSegmentCount * 4 + 4
-        if track.committed.count > maximumSamples {
-            track.committed.removeFirst(track.committed.count - maximumSamples)
-        }
+        track.committed.removeFirst(max(keep, track.committed.count - maximumSamples))
     }
 
     private var historySampleInterval: TimeInterval {
         plan.stepSnapshotPolicy?.interval ?? plan.length
     }
 
-    private func instances(
-        for track: Track,
-        layerAlpha: Float
-    ) -> [SceneParticleGPUInstance] {
-        var samples = track.committed
-        // commit has already appended or replaced a same-time sample.
-        if samples.last?.time != track.current.time {
-            samples.append(track.current)
-        }
-        guard let first = samples.first, samples.count >= 2 else { return [] }
+    private func appendInstances(
+        for track: Track, layerAlpha: Float,
+        nodes: inout [TimedSample], result: inout [SceneParticleGPUInstance]
+    ) {
+        let committed = track.committed
+        guard let first = committed.first, let last = committed.last else { return }
+        let newestIsCommitted = last.time == track.current.time
+        guard committed.count > 1 || !newestIsCommitted else { return }
 
-        // Refine the actual simulated path instead of inventing a curve that
-        // can overshoot it. Drawable nodes come from the prepared history
-        // samples so a curved path keeps its curvature; the authored
-        // segments/subdivision pair only decides how densely that history is
-        // sampled. Shared endpoint joins below keep coverage continuous.
-        var nodes: [TimedSample] = []
-        nodes.reserveCapacity(samples.count)
+        // The current sample is the virtual endpoint of the committed buffer.
+        // Reuse scratch nodes across tracks instead of appending to copied history.
+        nodes.removeAll(keepingCapacity: true)
+        nodes.reserveCapacity(committed.count + (newestIsCommitted ? 0 : 1))
         nodes.append(track.current)
         let oldest = elapsed - plan.length
-        for sample in samples.dropLast().reversed() {
+        let end = committed.count - (newestIsCommitted ? 1 : 0)
+        for sample in committed.prefix(end).reversed() {
             guard sample.time > oldest else { break }
             guard let previous = nodes.last, sample.time < previous.time else { continue }
             nodes.append(sample)
         }
         if let last = nodes.last, last.time > oldest {
-            var upperSampleIndex = samples.count - 1
-            if let value = Self.interpolate(samples, at: oldest, upperIndex: &upperSampleIndex) {
+            if let value = Self.interpolate(committed, current: track.current,
+                                            at: oldest, end: end) {
                 nodes.append(value)
             } else if first.time < last.time {
                 nodes.append(first)
             }
         }
-        // Keep one drawable segment budget for the whole layer.
+
+        // Combine thinning and stationary-point removal in order: it is
+        // important to replace the final thinned point before merging joins.
+        let count = nodes.count
         let allowedNodes = plan.maximumSegmentsPerParticle + 1
-        if nodes.count > allowedNodes {
-            let stride = Int(
-                (Double(nodes.count - 1) / Double(max(allowedNodes - 1, 1))).rounded(.up)
-            )
-            var thinned: [TimedSample] = []
-            thinned.reserveCapacity(allowedNodes)
-            var index = 0
-            while index < nodes.count {
-                thinned.append(nodes[index])
-                index += max(stride, 1)
-            }
-            if let last = nodes.last, thinned.last?.time != last.time {
-                thinned[thinned.count - 1] = last
-            }
-            nodes = thinned
+        let step = count > allowedNodes ? (count - 2) / (allowedNodes - 1) + 1 : 1
+        var write = 0
+        for index in stride(from: 0, to: count, by: step) {
+            let sampled = nodes[index]
+            let node = index + step >= count && sampled.time != nodes[count - 1].time
+                ? nodes[count - 1] : sampled
+            if write > 0, simd_distance(nodes[write - 1].position, node.position) <= 0.0001 { continue }
+            nodes[write] = node
+            write += 1
         }
-        // Stationary intervals have no drawable length. Merge their endpoint
-        // before finding neighbours so resumed motion still has one join and
-        // one width/UV value at the shared position. Keep the newest sample.
-        var distinctNodes: [TimedSample] = []
-        distinctNodes.reserveCapacity(nodes.count)
-        for node in nodes {
-            if let previous = distinctNodes.last,
-               simd_distance(previous.position, node.position) <= 0.0001 {
-                continue
-            }
-            distinctNodes.append(node)
-        }
-        nodes = distinctNodes
-        guard nodes.count >= 2 else { return [] }
+        nodes.removeLast(count - write)
+        guard nodes.count >= 2 else { return }
         // Stretch the texture across the available path, including a growing
         // trail. The retention window can exceed the particle's entire life.
         let textureDuration = track.current.time - nodes[nodes.count - 1].time
 
-        var result: [SceneParticleGPUInstance] = []
-        result.reserveCapacity(nodes.count - 1)
         for index in 0..<(nodes.count - 1) {
             let newer = nodes[index]
             let older = nodes[index + 1]
@@ -409,28 +378,19 @@ nonisolated struct SceneParticleRopeTrailHistory {
                 currentFrame: frame
             ))
         }
-        return result
     }
 
     private static func interpolate(
-        _ samples: [TimedSample],
-        at target: TimeInterval,
-        upperIndex: inout Int
+        _ committed: [TimedSample], current: TimedSample,
+        at target: TimeInterval, end: Int
     ) -> TimedSample? {
-        guard let first = samples.first, let last = samples.last,
-              target >= first.time else {
-            return nil
-        }
-        if target >= last.time {
-            return last
-        }
-        // Targets move backward along the trail, so each history sample is
-        // visited at most once across all segments of this particle.
-        while upperIndex > 1, samples[upperIndex - 1].time >= target {
-            upperIndex -= 1
-        }
-        let lower = samples[upperIndex - 1]
-        let upper = samples[upperIndex]
+        guard target >= committed[0].time else { return nil }
+        if target >= current.time { return current }
+        // The virtual last index is the committed endpoint or the live sample.
+        var upperIndex = end
+        while upperIndex > 1, committed[upperIndex - 1].time >= target { upperIndex -= 1 }
+        let lower = committed[upperIndex - 1]
+        let upper = upperIndex == end ? current : committed[upperIndex]
         let duration = upper.time - lower.time
         let mix = duration > 0 ? Float((target - lower.time) / duration) : 0
         return TimedSample(

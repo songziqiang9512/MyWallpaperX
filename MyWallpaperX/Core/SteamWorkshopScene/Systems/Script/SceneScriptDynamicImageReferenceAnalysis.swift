@@ -21,12 +21,21 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
         in source: String,
         availableModelPaths: [String]
     ) -> [SceneScriptDynamicImageReference]? {
-        guard source.utf8.count <= 65_536 else { return nil }
-        // The lexer reads both identifiers in thisScene.createLayer as
-        // literal ASCII. Missing either capital rules out a request; let the
-        // lexer decide everything else, including comments between tokens.
-        guard source.utf8.contains(UInt8(ascii: "L")),
-              source.utf8.contains(UInt8(ascii: "S")) else { return nil }
+        literalRequests(in: source).map { references(for: $0, lookup: { path in
+            availableModelPaths.first { $0.caseInsensitiveCompare(path) == .orderedSame }
+        }) }
+    }
+
+    nonisolated struct LiteralRequests {
+        let paths: [String]
+        let workshopID: String?
+    }
+
+    /// The closure may retry a model after a failed parse, never the script.
+    static func literalRequests(in source: String) -> LiteralRequests? {
+        guard source.utf8.count <= 65_536,
+              source.range(of: "thisScene", options: .literal) != nil,
+              source.range(of: "createLayer", options: .literal) != nil else { return nil }
         guard let tokens = SceneLaunchOriginTransitionLexer.referenceTokens(source) else { return nil }
         var literals: [String] = []
         var hasInvocation = false
@@ -49,21 +58,57 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
             literals += literalPaths(tokens, argument: index + 4)
         }
         guard hasInvocation else { return nil }
+        return .init(paths: literals.compactMap(normalizedPath), workshopID: workshopID)
+    }
+
+    static func references(
+        for requests: LiteralRequests,
+        lookup: (String) -> String?
+    ) -> [SceneScriptDynamicImageReference] {
         var references: [SceneScriptDynamicImageReference] = []
         var seen: Set<String> = []
-        for authored in literals {
-            guard let normalized = normalizedPath(authored),
-                  let resolved = resolvedModelPath(
-                    normalized, workshopID: workshopID, available: availableModelPaths
-                  ) else { continue }
-            let identity = normalized.lowercased()
-            guard seen.insert(identity).inserted else { continue }
-            references.append(.init(
-                authoredPath: normalized,
-                modelPath: resolved
-            ))
+        for authored in requests.paths {
+            guard let resolved = lookup(authored) ?? namespacedModelPath(
+                authored, workshopID: requests.workshopID
+            ).flatMap(lookup), seen.insert(authored.lowercased()).inserted else { continue }
+            references.append(.init(authoredPath: authored, modelPath: resolved))
         }
         return references
+    }
+
+    /// Exact ordered compare is preserved for Unicode and case aliases. An
+    /// ASCII key excludes only other ASCII paths; an earlier Unicode alias
+    /// (e.g. Straße/STRASSE) must still compete with an ASCII hit.
+    nonisolated struct ModelLookup {
+        private let paths: [String]
+        private let firstASCIIIndex: [String: Int]
+        private let unicodeIndices: [Int]
+
+        init(_ paths: [String]) {
+            self.paths = paths
+            var first: [String: Int] = [:]
+            var unicode: [Int] = []
+            for (index, path) in paths.enumerated() {
+                if path.utf8.allSatisfy({ (32 ..< 127).contains($0) }) {
+                    let key = path.lowercased()
+                    if first[key] == nil { first[key] = index }
+                } else { unicode.append(index) }
+            }
+            firstASCIIIndex = first
+            unicodeIndices = unicode
+        }
+
+        func resolve(_ path: String) -> String? {
+            guard path.utf8.allSatisfy({ (32 ..< 127).contains($0) }) else {
+                return paths.first { $0.caseInsensitiveCompare(path) == .orderedSame }
+            }
+            let ascii = firstASCIIIndex[path.lowercased()]
+            for index in unicodeIndices {
+                if let ascii, index >= ascii { break }
+                if paths[index].caseInsensitiveCompare(path) == .orderedSame { return paths[index] }
+            }
+            return ascii.map { paths[$0] }
+        }
     }
 
     private static func registeredAssetPath(
@@ -73,26 +118,12 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
               tokens[index + 1] == .symbol("."), tokens[index + 2] == .identifier("registerAsset"),
               tokens[index + 3] == .symbol("("), let path = tokens[index + 4].stringValue,
               tokens[index + 5] == .symbol(",") || tokens[index + 5] == .symbol(")") else { return nil }
-        return normalizedPath(path)
+        return path
     }
 
-    private static func resolvedModelPath(
-        _ authored: String,
-        workshopID: String?,
-        available: [String]
-    ) -> String? {
-        if let exact = available.first(where: {
-            $0.caseInsensitiveCompare(authored) == .orderedSame
-        }) {
-            return exact
-        }
-        guard let workshopID,
-              authored.lowercased().hasPrefix("models/") else { return nil }
-        let suffix = authored.dropFirst("models/".count)
-        let namespaced = "models/workshop/\(workshopID)/\(suffix)"
-        return available.first {
-            $0.caseInsensitiveCompare(namespaced) == .orderedSame
-        }
+    private static func namespacedModelPath(_ authored: String, workshopID: String?) -> String? {
+        guard let workshopID, authored.lowercased().hasPrefix("models/") else { return nil }
+        return "models/workshop/\(workshopID)/\(authored.dropFirst("models/".count))"
     }
 
     private static func normalizedPath(_ raw: String) -> String? {

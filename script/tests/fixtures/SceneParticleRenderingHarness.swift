@@ -190,6 +190,7 @@ enum Harness {
                     SIMD4(0, 0, 1, 0), SIMD4(0, 0, 0, 1)
                 ))
             ),
+            "ropeTrailPreparation": ropeTrailPreparationContract(),
             "ropeTrailRender": ropeTrailRenderContract(),
             "ropeTrailJoins": ropeTrailJoinContract(),
             "ropeJoins": ropeTrailJoinContract(connectParticles: true),

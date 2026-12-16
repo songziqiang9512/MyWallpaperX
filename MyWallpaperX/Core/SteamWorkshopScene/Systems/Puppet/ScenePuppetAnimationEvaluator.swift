@@ -654,41 +654,30 @@ nonisolated struct ScenePuppetAnimationEvaluator {
                 output[boneIndex] = referenceLocalMatrices[boneIndex]
             }
         } else {
+            // Freeze a small list of actual sampled clips once. Per-bone
+            // authored ownership, sample validation, and blend order remain
+            // unchanged, including which invalid bone is encountered first.
+            var opaque: [LayeredPoseInput] = []
+            var additive: [LayeredPoseInput] = []
+            for (index, clip) in selection.clips.enumerated() {
+                guard let frame = frameSamples[index], let kind = clip.layer.additive,
+                      let prepared = try? preparedAnimations[clip.animation.id]?.get(),
+                      !prepared.authoredBones.isEmpty else { continue }
+                let input = LayeredPoseInput(posesByBone: prepared.posesByBone,
+                    authoredBones: prepared.authoredBones, frame: frame,
+                    blend: blends?[index] ?? clip.layer.blend ?? 1)
+                if kind { additive.append(input) } else { opaque.append(input) }
+            }
             for boneIndex in rig.bones.indices {
-                var pose = referencePoses[boneIndex]
-                // Preserve the first opaque owner; every additive shares the rig reference.
-                let baseClipIndex = Self.opaqueClipIndex(
-                    boneIndex: boneIndex,
-                    clips: selection.clips,
-                    frameSamples: frameSamples,
-                    preparedAnimationsByID: preparedAnimations
-                )
-                if let baseClipIndex,
-                   let baseSample = frameSamples[baseClipIndex],
-                   let prepared = try? preparedAnimations[
-                       selection.clips[baseClipIndex].animation.id
-                   ]?.get(),
-                   prepared.authoredBones.contains(boneIndex) {
-                    pose = try Self.applying(
-                        Self.sample(prepared.posesByBone[boneIndex], frameSample: baseSample),
-                        relativeTo: referencePoses[boneIndex], to: pose,
-                        weight: blends?[baseClipIndex] ?? selection.clips[baseClipIndex].layer.blend ?? 1
-                    )
+                let reference = referencePoses[boneIndex]
+                var pose = reference
+                if let base = opaque.first(where: { $0.authoredBones.contains(boneIndex) }) {
+                    pose = try Self.applying(Self.sample(base.posesByBone[boneIndex], frameSample: base.frame),
+                        relativeTo: reference, to: pose, weight: base.blend)
                 }
-                for (clipIndex, clip) in selection.clips.enumerated() {
-                    guard let frameSample = frameSamples[clipIndex],
-                          let prepared = try? preparedAnimations[clip.animation.id]?.get(),
-                          prepared.posesByBone.indices.contains(boneIndex),
-                          prepared.authoredBones.contains(boneIndex)
-                    else { continue }
-                    if clipIndex == baseClipIndex { continue }
-                    if clip.layer.additive == true {
-                        pose = try Self.applying(
-                            Self.sample(prepared.posesByBone[boneIndex], frameSample: frameSample),
-                            relativeTo: referencePoses[boneIndex], to: pose,
-                            weight: blends?[clipIndex] ?? clip.layer.blend ?? 1
-                        )
-                    }
+                for input in additive where input.authoredBones.contains(boneIndex) {
+                    pose = try Self.applying(Self.sample(input.posesByBone[boneIndex], frameSample: input.frame),
+                        relativeTo: reference, to: pose, weight: input.blend)
                 }
                 output[boneIndex] = Self.matrix(from: pose)
             }
@@ -856,24 +845,11 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         )
     }
 
-    private static func opaqueClipIndex(
-        boneIndex: Int,
-        clips: [ScenePuppetAnimationSelection.Clip],
-        frameSamples: [FrameSample?],
-        preparedAnimationsByID: [Int: Result<PreparedAnimation, Error>]
-    ) -> Int? {
-        // A replacement (opaque) layer wins for a bone.  The authored layer
-        // order is retained; later replacement layers do not silently replace
-        // the first owner.  This is also the rule used when an autosorted
-        // stack contains multiple replacement clips.
-        for index in clips.indices {
-            guard frameSamples[index] != nil,
-                  clips[index].layer.additive == false,
-                  let prepared = try? preparedAnimationsByID[clips[index].animation.id]?.get(),
-                  prepared.authoredBones.contains(boneIndex) else { continue }
-            return index
-        }
-        return nil
+    nonisolated private struct LayeredPoseInput {
+        let posesByBone: [[Pose]]
+        let authoredBones: Set<Int>
+        let frame: FrameSample
+        let blend: Double
     }
 
     /// Static weight mixing is distinct from time interpolation. A shortest-

@@ -358,6 +358,24 @@ enum Harness {
             requests("thisScene.createLayer(name)") == [],
             requests(registration + "thisScene /* gap */ .\ncreateLayer(name)") == ["models/literal.json"]
         ]
+        let lookupPaths = ["models/Straße.json", "models/STRASSE.json",
+            "models/café.json", "models/workshop/314/fallback.json"]
+        let repeated = "export const __workshopId = '314'; "
+            + "thisScene.createLayer('models/STRASSE.json'); "
+            + "thisScene.createLayer({image:'models/café.json',name:String(1)}); "
+            + "thisScene.createLayer('models/fallback.json')"
+        let literal = SceneScriptDynamicImageReferenceAnalysis.literalRequests(in: repeated)!
+        let exact = SceneScriptDynamicImageReferenceAnalysis.references(
+            in: repeated, availableModelPaths: lookupPaths)
+        let indexed = SceneScriptDynamicImageReferenceAnalysis.ModelLookup(lookupPaths)
+        let afterFailure = SceneScriptDynamicImageReferenceAnalysis.ModelLookup(Array(lookupPaths.dropFirst()))
+        let first = SceneScriptDynamicImageReferenceAnalysis.references(for: literal, lookup: indexed.resolve)
+        let replacement = SceneScriptDynamicImageReferenceAnalysis.references(for: literal, lookup: afterFailure.resolve)
+        result["literalRetryKeepsLookupOrder"] = [
+            first.map(\.modelPath) == exact?.map(\.modelPath),
+            replacement.map(\.modelPath) == ["models/STRASSE.json", "models/café.json", "models/workshop/314/fallback.json"],
+            replacement.map(\.authoredPath) == first.map(\.authoredPath),
+        ]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }
@@ -873,6 +891,9 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
 
     def test_dynamic_references_distinguish_absent_computed_and_split_calls(self):
         self.assertEqual(self.result["dynamicReferenceBoundaries"], [True, True, True, True, True])
+
+    def test_literal_requests_can_be_resolved_again_without_relexing(self) -> None:
+        self.assertEqual(self.result["literalRetryKeepsLookupOrder"], [True, True, True])
 
     def test_reference_closure_reads_only_actual_consumers_and_parses_particles_once(self) -> None:
         # Root handles preserve the index's actual spelling. On a case-insensitive
