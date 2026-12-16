@@ -495,7 +495,7 @@ struct SceneScreenTopology {
         let cancellation = SceneWallpaperLaunchCancellation()
     }
     var pendingSurfacePreparation: PendingSurfacePreparation?
-    func cancelPendingUserTextureUpdates() {}
+    func cancelPendingUserTextureUpdates(includingPromotions: Bool = true) {}
     func preparedCallbackPropertyKeys(definitions: [SceneUserPropertyDefinition]) -> Set<String> { [] }
     init(_ values: [String: SceneUserPropertyValue], acceptsJ: Bool = true, recordID:String="record") {
         self.values = values; self.acceptsJ = acceptsJ;self.activeRecordID=recordID

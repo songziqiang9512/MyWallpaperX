@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 // PRODUCTION_PROTOCOL
 struct WindowLevel { let rawValue = 0 }

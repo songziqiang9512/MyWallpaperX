@@ -805,7 +805,7 @@ void main() {
                     )
                     self.assertTrue(result["ok"], result)
                     source = output.read_text(encoding="utf-8")
-                    self.assertIn(f"mix(replacement, {wide_name}.xyz, step(", source)
+                    self.assertIn(f"mix(replacement, ({wide_name}).xyz, step(", source)
                     self.assertIn(f"return ({wide_name}).xyz;", source)
                     linked = self._link(output)
                     self.assertEqual(linked.returncode, 0, linked.stdout + linked.stderr)
@@ -898,9 +898,23 @@ void main() {
                     f"gl_FragColor = vec4(mix(smallColor, wideColor, {weight}), 1.0); }}\n"
                 )
                 self.assertTrue(result["ok"], result)
-                self.assertIn(f"mix(smallColor, wideColor, {weight})", output.read_text(encoding="utf-8"))
+                expected = {
+                    "unknownWeight": "mix(smallColor, wideColor, unknownWeight)",
+                    "step(vec2(0.0), weightPair)":
+                        "mix((smallColor).xy, (wideColor).xy, step(vec2(0.0), weightPair))",
+                    "weightFunction(0.5)": "mix(smallColor, (wideColor).xyz, weightFunction(0.5))",
+                    "step(0.0, 0.5)": "mix(smallColor, (wideColor).xyz, step(0.0, 0.5))",
+                }
+                self.assertIn(expected[weight], output.read_text(encoding="utf-8"))
                 linked = self._link(output)
-                self.assertNotEqual(linked.returncode, 0, weight)
+                if weight == "weightFunction(0.5)":
+                    # A source-defined float-returning function is a valid
+                    # scalar mix weight once the wider operand keeps its
+                    # proven vec3 width. Unknown and ambiguous overloads stay
+                    # rejected below.
+                    self.assertEqual(linked.returncode, 0, linked.stdout + linked.stderr)
+                else:
+                    self.assertNotEqual(linked.returncode, 0, weight)
 
     def test_return_unknown_array_overload_and_shadow_facts_are_not_narrowed(self) -> None:
         for target in (3, 2):

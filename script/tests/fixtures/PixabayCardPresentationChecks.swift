@@ -327,7 +327,7 @@ import QuartzCore
     browser.applyHoverVisibility(false, animated: false)
     facts.expect("download-progress-pins-one-hourglass-without-restarting-the-transfer", bar.superview != nil
         && !bar.isHidden && bar.alphaValue == 1 && !bar.playButton.isEnabled && bar.playButton.title.isEmpty && bar.primaryState == .switching && bar.playButton.imagePosition == .imageOnly
-        && bar.playButton.accessibilityLabel() == "正在下载")
+        && bar.playButton.accessibilityLabel() == "下载中")
     updateBrowser(downloading: true, progress: 0.61)
     facts.expect("progress-updates-retain-real-title-and-fade-owner", bar.titleView === titleView
         && titleView.layer?.mask === mask && bar.playButton.title.isEmpty && bar.primaryState == .switching && browser.currentDownloadProgress == 0.61)
@@ -374,7 +374,7 @@ import QuartzCore
     facts.expect("bound-favorite-remains-in-the-original-context-menu", favorite == [501]
         && bar.detailButton.accessibilityLabel() == "详细信息")
     let noPlaylistFactory = browser.buildContextMenu()?.items.last
-    facts.expect("browser-does-not-invent-an-action-without-a-native-playlist-menu-factory", noPlaylistFactory?.title == "添加到播放列表"
+    facts.expect("browser-does-not-invent-an-action-without-a-native-playlist-menu-factory", noPlaylistFactory?.title == "添加到列表"
         && noPlaylistFactory?.isEnabled == false && noPlaylistFactory?.submenu == nil && noPlaylistFactory?.action == nil)
     browser.thumbnailView.image = NSImage(size: NSSize(width: 400, height: 200))
     browser.layoutThumbnail()
@@ -460,7 +460,7 @@ import QuartzCore
         && browser.thumbnailView.image === originalImage && OnlineImageThumbnailCache.shared.history.count == originalRequestCount)
     let readyMenu = browser.buildContextMenu()!
     facts.expect("downloaded-browser-menu-appends-organization-and-retains-original-actions", readyMenu.items.map(\.title) == [
-        "下载到本地", "设为壁纸", "", "在 Pixabay 上查看", "", "取消收藏", "添加到播放列表"])
+        "更改下载规格", "设为壁纸", "", "在 Pixabay 上查看", "", "取消收藏", "添加到列表"])
     let playlistParent = readyMenu.items[6], playlistLeaf = readyMenu.items[6].submenu?.items.first
     let stockParent = NSMenuItem(title: "Native submenu control", action: nil, keyEquivalent: "")
     stockParent.submenu = NSMenu()
@@ -501,7 +501,7 @@ import QuartzCore
     invoke(replacementMenu.items[5]); invoke(replacementMenu.items[6])
     facts.expect("withdrawn-local-organization-revokes-held-menu-without-removing-details", bar.glass.subviews.compactMap { $0 as? NSButton }.count == 2
         && favorite.count == beforeRevokedFavorite && chosen.count == beforeStalePlaylist
-        && browser.buildContextMenu()!.items.map(\.title) == ["下载到本地", "设为壁纸", "", "在 Pixabay 上查看"])
+        && browser.buildContextMenu()!.items.map(\.title) == ["更改下载规格", "设为壁纸", "", "在 Pixabay 上查看"])
     browser.configure(item: replacement, isDownloading: false, isDownloaded: false, downloadProgress: nil, thumbnailRequest: browserTarget(browser),
         organization: organization(502, favorite: true, canOrganize: false), onDownload: { downloaded.append(502) }, onSetAsWallpaper: { played.append(502) })
     let beforeOfflineDownload = downloaded.count, beforeOfflineFavorite = favorite.count

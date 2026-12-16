@@ -566,7 +566,7 @@ class ScenePerformanceTelemetryTests(unittest.TestCase):
         self.assertIn("applyRequestedPerformanceProfile()", runner)
         self.assertIn("AnimationFrameRate(rawValue: framesPerSecond)", performance_runner)
         self.assertIn("runtimeHost.applyAnimationFrameRate(frameRate)", performance_runner)
-        self.assertIn("runtimeHost.activeSession?.effectiveAnimationFPS", performance_runner)
+        self.assertTrue("guard let session = runtimeHost.activeSession else { return }\n        let targetFPS = session.effectiveAnimationFPS" in performance_runner)
         self.assertIn("--mwx-debug-scene-performance-warmup", performance_runner)
         self.assertIn("warmupSeconds=%.3f", performance_runner)
         self.assertIn("reset(\n                targetFPS: targetFPS", performance_runner)

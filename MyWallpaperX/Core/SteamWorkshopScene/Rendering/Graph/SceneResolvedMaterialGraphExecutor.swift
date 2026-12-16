@@ -683,10 +683,8 @@ nonisolated final class SceneResolvedMaterialGraphExecutor {
               mainPass.belongs(to: commandBuffer),
               let replay = preparedGraph.terminalMaterialReplay else { return false }
         guard let draw = materialEncoder.preparedTerminalDraw(replay, mainPass: mainPass,
-                                                               commandBuffer: commandBuffer),
-              let encoder = mainPass.encoder() else { return false }
-        draw(encoder)
-        return true
+                                                               commandBuffer: commandBuffer) else { return false }
+        return mainPass.encodePreparedDraw { _, _ in draw }
     }
 
     func encodeResult(

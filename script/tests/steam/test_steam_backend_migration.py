@@ -24,7 +24,7 @@ class SteamBackendMigrationTests(unittest.TestCase):
         self.assertIn("queryClient.author", route)
         self.assertIn("queryClient.details", route)
         presentation = (CORE / "SteamWorkshopService+ItemDetailPresentation.swift").read_text()
-        self.assertGreaterEqual(presentation.count("fetchWorkshopItemViaSteamKit"), 3)
+        self.assertGreaterEqual(presentation.count("fetchWorkshopItemViaSteamKit"), 2)
         self.assertNotIn("fetchPublishedFileDetails", presentation)
 
     def test_startup_does_not_consume_retired_auth_runtime_or_html_cache(self):

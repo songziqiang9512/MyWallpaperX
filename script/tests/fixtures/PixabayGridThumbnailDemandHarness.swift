@@ -163,6 +163,8 @@ enum SteamWorkshopDownloadGridSupport {
 func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem, record: SteamWorkshopDownloadRecord) -> (primary: URL?, fallback: URL?) { (nil, nil) }
 final class SteamWorkshopPreviewState {
     struct Loaders { static func live(priority: ThumbnailCacheRequestPriority) -> Loaders { .init() } }
+    var onChange: (() -> Void)?
+    var image: NSImage? { nil }
     init(loaders: Loaders) {}
     func configure(previewURL: URL?, fallbackImageURL: URL?, fallbackVideoURL: URL?, refreshToken: Int, maxPixelSize: Int) {}
     func reset() {}
@@ -287,13 +289,13 @@ private enum Failure: Error { case assertion(String) }
         let originalURL = URL(string: original)!
         let replacementURL = URL(string: replacement)!
         let request = ThumbnailRequest(width: 512, height: 512, mode: .fill)
-        service.items[27] = .init(id: 27, previewThumbnailURL: originalURL, thumbnailURLSource: original)
+        service.browseRows.merge([.init(id: 27, previewThumbnailURL: originalURL, thumbnailURLSource: original)])
         service.prioritizeVisibleItemIDs([25, 26], request: request)
         try eventually("original source requested") { cache.pending.values.contains { $0.url == originalURL } }
         let originalRequest = service.requestID(27)
         service.prioritizeVisibleItemIDs([25, 26], request: request)
         try expect(service.requestID(27) == originalRequest, "same authored source must retain the producer")
-        service.items[27] = .init(id: 27, previewThumbnailURL: replacementURL, thumbnailURLSource: replacement)
+        service.browseRows.merge([.init(id: 27, previewThumbnailURL: replacementURL, thumbnailURLSource: replacement)])
         service.prioritizeVisibleItemIDs([25, 26], request: request)
         try expect((service.requestID(27) == originalRequest) == (replacementURL == originalURL),
             "source edits must keep the original URL equivalence boundary, not Swift String equivalence")

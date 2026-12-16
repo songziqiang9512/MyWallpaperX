@@ -70,7 +70,8 @@ class PixabayGridThumbnailDemandTests(unittest.TestCase):
             inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in SOURCES}
             binary = work / 'online-grid-demand'
             command = ['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
-                       '-swift-version', '5', *map(str, GRID_SOURCES), str(GRID), str(HELPER), str(source), '-module-cache-path', str(work / 'modules'), '-o', str(binary)]
+                       '-swift-version', '5', *map(str, GRID_SOURCES), str(GRID), str(GRID_TRANSITION),
+                       str(HELPER), str(source), '-module-cache-path', str(work / 'modules'), '-o', str(binary)]
             build = subprocess.run(command, capture_output=True, text=True, timeout=120)
             proof = None
             if destination := os.environ.get('MWX_ONLINE_IMAGE_THUMBNAIL_SCHEDULING_PROOF_DIR'):

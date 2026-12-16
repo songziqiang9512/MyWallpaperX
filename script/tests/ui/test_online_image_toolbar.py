@@ -54,6 +54,11 @@ class OnlineImageToolbarTests(unittest.TestCase):
                     shutil.copy2(path, target)
                 copied.append(str(target))
             binary = prepare_native_app(work, "OnlineImageToolbarChecks")
+            resources = binary.parents[1] / "Resources"; resources.mkdir()
+            subprocess.run(["xcrun", "xcstringstool", "compile",
+                            str(ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"),
+                            "--language", "zh-Hans", "--output-directory", str(resources)],
+                           check=True, capture_output=True, timeout=30)
             home = work / "home"; home.mkdir()
             environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
             command = ["xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
@@ -67,7 +72,7 @@ class OnlineImageToolbarTests(unittest.TestCase):
                 (proof / "inputs.json").write_text(json.dumps(hashes, indent=2) + "\n")
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             try:
-                run = run_native_app(binary, timeout=35)
+                run = run_native_app(binary, ["-AppleLanguages", "(zh-Hans)"], timeout=35)
             except subprocess.TimeoutExpired:
                 diagnostic = (work / "native-app.stderr").read_text()
                 if proof:

@@ -335,9 +335,7 @@ nonisolated enum SceneLayerColorBlendRenderer {
                    local.bind(encoder)
                    pipeline.drawLayer(texture: texture, mvp: mvp, uniforms: uniforms, encoder: encoder)
                }) {
-                guard let encoder = mainPass.encoder() else { return false }
-                composite(encoder)
-                return true
+                return mainPass.encodePreparedDraw { _, _ in composite }
             }
             let encoder: MTLRenderCommandEncoder?
             if let terminalDepth { encoder = terminalDepth.encoder(mainPass) }

@@ -212,8 +212,9 @@ final class Session {
 }
 final class WallpaperEngine: NSObject {
     final class Execution {
+        struct DisplayRequest { let session: Session }
         let multiDisplayEnabled: Bool
-        let sessions: [CGDirectDisplayID: Session]
+        let displayRequests: [CGDirectDisplayID: DisplayRequest]
         let ticket = UUID()
         let wallpaper = "unchanged-video"
         let fillMode = "aspectFit", shouldLoop = true
@@ -222,7 +223,7 @@ final class WallpaperEngine: NSObject {
         // VISIBILITY
         init(multiDisplayEnabled: Bool, sessions: [CGDirectDisplayID: Session]) {
             self.multiDisplayEnabled = multiDisplayEnabled
-            self.sessions = sessions
+            self.displayRequests = sessions.mapValues { DisplayRequest(session: $0) }
         }
     }
     // VIDEO_DISPLAY

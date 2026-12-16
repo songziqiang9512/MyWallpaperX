@@ -246,6 +246,16 @@ def classified_authority_count(text: str, relative: str, rule: dict) -> tuple[in
         # Declaration patterns may include indentation. Match the first real token.
         offset = match.start() + len(match.group()) - len(match.group().lstrip())
         index = positions.get(offset)
+        if index is not None and index not in admitted:
+            # The pattern admits leading attributes/modifiers; the declaration
+            # identity begins at the struct/enum/class keyword, not at the
+            # first modifier token.
+            for candidate in range(index, len(tokens)):
+                if tokens[candidate][1] >= match.end():
+                    break
+                if values[candidate] in {"struct", "enum", "class"}:
+                    index = candidate
+                    break
         if index in admitted:
             weight, number = admitted[index]
             count += weight

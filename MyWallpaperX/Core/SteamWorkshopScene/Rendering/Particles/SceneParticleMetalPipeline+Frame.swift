@@ -167,7 +167,9 @@ nonisolated extension SceneParticleMetalPipeline {
                 } else {
                     didEncode = false
                 }
-            } else if let encoder = mainPass.encoder(depthTexture: depthTexture, clearsDepth: clearsDepth) {
+            } else if let encoder = depthTexture == nil
+                ? mainPass.encoder()
+                : mainPass.encoder(depthTexture: depthTexture, clearsDepth: clearsDepth) {
                 didEncode = draw(
                     texture: batch.texture,
                     instances: instanceBuffer,

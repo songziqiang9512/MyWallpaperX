@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from script.tests.support.source_family import read_source_family
+from script.tests.support.scene_framebuffer_source_test_support import _declaration
 import shutil
 import subprocess
 import tempfile
@@ -225,7 +226,7 @@ enum Harness {
         # The image stage returns its outcome to the ordered-loop caller before
         # binding publication; inspect each real body instead of concatenation order.
         ordered = RENDERER.with_name("SceneMetalRenderer+OrderedLayerEncoding.swift").read_text(encoding="utf-8")
-        image_call = ordered.index("let imageResult = encodeImageLayer(")
+        image_call = ordered.index("imageResult = encodeImageLayer(")
         returned_outcome = ordered.index("guard let drawOutcome = imageResult.outcome", image_call)
         binding_record = ordered.index("dependencyRuntime.recordBindingIfRequired(", returned_outcome)
         claimed_failure_stop = ordered.index(
@@ -256,10 +257,10 @@ enum Harness {
             ordered[binding_record:],
         )
 
-        outcome = compositor.split("enum DrawOutcome: Equatable", maxsplit=1)[1]
-        outcome = outcome.split(
-            "let authoredEffectPipelines:", maxsplit=1
-        )[0]
+        outcome = _declaration(
+            compositor, "DrawOutcome",
+            marker="    enum DrawOutcome: Equatable {",
+        )
         self.assertIn("case layerSourcePassthrough", outcome)
         self.assertIn(
             "case let .normal(consumedDependency),\n"

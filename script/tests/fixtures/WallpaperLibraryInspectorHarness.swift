@@ -264,7 +264,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         await pump()
         checks["fixed-sidebar-starts-expanded-and-keeps-native-width-limits"] = split.splitViewItems.count == 2
             && !split.splitViewItems[0].canCollapse && !split.splitViewItems[0].isCollapsed
-            && split.splitViewItems[0].minimumThickness == 200 && split.splitViewItems[0].maximumThickness == 320
+            && split.splitViewItems[0].minimumThickness == 160 && split.splitViewItems[0].maximumThickness == 320
         split.splitView.setPosition(260, ofDividerAt: 0)
         split.view.layoutSubtreeIfNeeded()
         let draggedWidth = sidebar.view.frame.width

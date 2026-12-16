@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 import unittest
 
+from script.tests.support.native_app_harness import prepare_native_app
+from script.tests.ui.test_main_menu_commands import compile_menu_catalog
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -52,14 +54,15 @@ class WallpaperLibraryDownloadRecoveryTests(unittest.TestCase):
                 sources.append(str(target))
             harness = work / "Checks.swift"
             harness.write_text(fixture)
-            binary = work / "checks"
+            binary = prepare_native_app(work, "WallpaperLibraryDownloadRecoveryChecks")
+            compile_menu_catalog(binary)
             with open("/private/tmp/mywallpaperx-checkpoint-build.flock", "a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 build = subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-parse-as-library", "-default-isolation", "MainActor",
                     *sources, str(harness), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                     capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)
+            run = subprocess.run([str(binary), "-AppleLanguages", "(zh-Hans)"], capture_output=True, text=True, timeout=20)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             checks = json.loads(run.stdout)
             self.assertGreaterEqual(len(checks), 20)

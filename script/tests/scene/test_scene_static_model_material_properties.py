@@ -600,7 +600,9 @@ struct SceneResourceView {
             self.assertLess(one["shadowDepth"], 1, one)
             self.assertEqual(zero["shadowDepth"], 1, zero)
             self.assertLess(one["receiver"][0], zero["receiver"][0], (one, zero))
-            self.assertGreater(one["depth"], zero["depth"], (one, zero))
+            # Authored blending owns the camera depth writer: translucent
+            # models never write camera depth, even at normalized opacity 1.
+            self.assertEqual(one["depth"], zero["depth"], (one, zero))
             half = actual["builtin-half-" + kind]
             self.assertEqual(half["opacity"], "0.5")
             self.assertEqual(half["shadowDepth"], 1, half)

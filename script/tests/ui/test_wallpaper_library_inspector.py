@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
+from script.tests.ui.test_main_menu_commands import compile_menu_catalog
 
 ROOT = Path(__file__).resolve().parents[3]
 NO_GRID_HOVER = "\nimport AppKit\nextension NSView { func refreshLibraryGridHover() {} }\n"
@@ -237,8 +238,10 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     callback = declaration(assembly[assembly.index("    lazy var adapter:"):], "        onInspect:")
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_CALLBACK", callback.split(": ", 1)[1])
                     render = declaration(assembly, "    func render()")
-                    selection = render[render.index("        let selected = state.selectionState"):]
-                    actual = actual.replace("// ACTUAL_CARD_INSPECT_SELECTION_SYNC", "\n".join(selection.splitlines()[:2]))
+                    selection = render[render.index("        let selection = state.selectionState, items = state.queryResult.items"):]
+                    sync = selection.splitlines()
+                    syncEnd = next(i for i, line in enumerate(sync) if line == "        inspector.syncSelection(content: selected)")
+                    actual = actual.replace("// ACTUAL_CARD_INSPECT_SELECTION_SYNC", "\n".join(sync[:syncEnd + 1]))
                     browser = image_browser.read_text()
                     fields = browser[browser.index("    private var projectedItems:"):browser.index("    private var cardTransitions:")]
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_PROJECTION", fields + declaration(
@@ -273,11 +276,12 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                 frozen.append(target)
             compiled = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [*frozen, helpers]}
             binary = prepare_native_app(work, "InspectorChecks")
+            compile_menu_catalog(binary)
             result = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-default-isolation", "MainActor",
                 *map(str, frozen), str(helpers), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=150)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            run = run_native_app(binary, [str(work)], timeout=45)
+            run = run_native_app(binary, [str(work), "-AppleLanguages", "(zh-Hans)"], timeout=45)
             self.assertEqual(run.launch_returncode, 0, run.stdout + run.stderr)
             self.assertTrue(run.stdout.strip(), run.stderr)
             checks = json.loads(run.stdout)
@@ -348,11 +352,12 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                 copied = work / f"Source{index}.swift"; copied.write_text(content); frozen.append(copied)
             compiled = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in frozen}
             binary = prepare_native_app(work, "OnlineInspectorFirstTurn")
+            compile_menu_catalog(binary)
             build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-default-isolation", "MainActor",
                 *map(str, frozen), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=150)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = run_native_app(binary, [str(work)], timeout=25)
+            run = run_native_app(binary, [str(work), "-AppleLanguages", "(zh-Hans)"], timeout=25)
             self.assertEqual(run.launch_returncode, 0, run.stdout + run.stderr)
             self.assertTrue(run.stdout.strip(), run.stderr)
             checks = json.loads(run.stdout)

@@ -90,7 +90,9 @@ nonisolated final class HTMLResolutionObservation: @unchecked Sendable {
         var oracleMatches = true, firstTieMatches = true, canonicalAndContained = true
         var preferredDoesNotEnumerate = true, observedSelections = 0
         func same(_ actual: URL?, _ expected: URL?) -> Bool {
-            actual?.absoluteString == expected?.absoluteString
+            guard let actual, let expected else { return actual == nil && expected == nil }
+            return actual.resolvingSymlinksInPath().standardizedFileURL
+                == expected.resolvingSymlinksInPath().standardizedFileURL
         }
         func resolve(_ label: String, in directory: URL, preferred: String? = nil, isPreferredHit: Bool = false) -> URL? {
             HTMLResolutionObservation.shared.reset()

@@ -12,6 +12,11 @@ SOURCE = Path(__file__).resolve().parents[3] / (
 
 def _declaration(source: str, name: str, *, marker: str | None = None) -> str:
     marker = marker or f"    struct {name} {{"
+    if marker not in source:
+        indentation = marker[:len(marker) - len(marker.lstrip())]
+        annotated = indentation + "nonisolated " + marker[len(indentation):]
+        if source.count(annotated) == 1:
+            marker = annotated
     if source.count(marker) != 1:
         raise AssertionError(f"expected one production declaration: {name}")
     start = source.index(marker)

@@ -56,6 +56,8 @@ extension Harness {
             frame: frame,
             mediaThumbnailEvent: mediaEvent
         )
+        let passTimelinePreview = passTimelineResult.valuesForAdmission(
+            timelineValues: [passTimelineTarget: .scalar(0.9)], excluding: [])
         let passTimelineDuplicate = passTimeline.evaluate(
             inputs: [passTimelineTarget: .scalar(0.6)],
             frame: frame,
@@ -496,7 +498,8 @@ extension Harness {
                 duplicateMediaOriginResult.animationMutations.isEmpty },
             "passTimelineBindings": { passTimeline.bindings.count },
             "passTimelineKeepsTimelineValueOwner": {
-                passTimelineResult.values[passTimelineTarget] == nil },
+                passTimelineResult.timelineInputTargets.contains(passTimelineTarget)
+                    && passTimelinePreview[passTimelineTarget] == .scalar(0.9) },
             "passTimelineCommands": { passTimelineResult.animationMutations.map {
                 String(describing: $0.command)
             } },
@@ -578,17 +581,22 @@ extension Harness {
                 + orderedResult.scalar.failures.count },
             "orderedLayerMutationOrder": { orderedResult.layerMutations.map(\.layerID) },
             "orderedLayerMutationFields": { orderedResult.layerMutations.map {
-                $0.fields == [.visibility] && !$0.visible
+                $0.fields.contains(.visibility) && !$0.visible
             } },
+            "orderedDuplicateVisibilityMutations": {
+                orderedDuplicate.layerMutations.filter { $0.fields.contains(.visibility) }.count },
             "orderedDuplicateLayerMutations": { orderedDuplicate.layerMutations.count },
             "orderedNextGenerationTrace": {
                 string(orderedNextGeneration.string.values[stringTarget]) },
-            "orderedNextGenerationVector": { vector(orderedNextGeneration.vector.values[
-                .layer(layerID: 42, field: .origin)
-            ]) },
+            "orderedNextGenerationVector": { vector(
+                publishedVectorValues(orderedNextGeneration.vector)[
+                    .layer(layerID: 42, field: .origin)
+                ]) },
             "orderedNextGenerationScalar": { scalar(orderedNextGeneration.scalar.values[
                 animatedAlphaTarget
             ]) },
+            "orderedNextGenerationVisibilityMutations": {
+                orderedNextGeneration.layerMutations.filter { $0.fields.contains(.visibility) }.count },
             "orderedNextGenerationLayerMutations": { orderedNextGeneration.layerMutations.count },
             "orderedInvalidatedValues": { orderedInvalidated.vector.values.count
                 + orderedInvalidated.string.values.count

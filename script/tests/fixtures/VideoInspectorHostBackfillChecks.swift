@@ -33,14 +33,20 @@ extension Harness {
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = split; window.setContentSize(.init(width: 1000, height: 700))
-        window.makeKeyAndOrderFront(nil); NSApp.activate()
+        window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         defer { InspectorHostActions.postClose(); window.orderOut(nil); window.close() }
         let mount = NotificationCenter.default.addObserver(forName: .inspectorHostDidPresent, object: nil, queue: .main) { _ in
             InspectorHostActions.postMount(module: .videoLibrary, cardID: current.id, hostedView: inspector)
         }
         defer { NotificationCenter.default.removeObserver(mount) }
         var checks: [String: Bool] = [:], frames: [[String: Any]] = [], identities: [String: [String: Bool]] = [:]
-        checks["native-window-is-visible-active-and-key"] = await wait { window.isVisible && window.isKeyWindow && NSApp.isActive }
+        checks["native-window-is-visible-active-and-key"] = await wait {
+            if !NSApp.isActive {
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            return window.isVisible && window.isKeyWindow && NSApp.isActive
+        }
         let host = split.children.flatMap(\.children).compactMap { $0 as? InspectorHostViewController }.first!
         let animationHost = host.view.superview!, overlay = animationHost.superview!
         func record(_ stage: String) {

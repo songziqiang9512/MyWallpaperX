@@ -12,13 +12,20 @@ UNIFORMS_SOURCE = PROJECTION_SOURCE.with_name("SceneImageLayerCompositor+Uniform
 
 def projection_support():
     source = PROJECTION_SOURCE.read_text(encoding="utf-8")
-    quad = source[source.index("    struct ProjectedClippedQuad {"):source.index("    let layerID: Int")]
+    quad_start = "    nonisolated struct ProjectedClippedQuad {"
+    if quad_start not in source:
+        quad_start = "    struct ProjectedClippedQuad {"
+    quad = source[source.index(quad_start):source.index("    let layerID: Int")]
     projection = source[source.index("    static func projectedGeometry("):]
     return "import Metal\nimport simd\nstruct SceneLayerSourcePassthroughPlan {\n" + quad + projection
 
 
 def completed_source_uniforms_support():
-    return UNIFORMS_SOURCE.read_text(encoding="utf-8").split("extension SceneImageLayerCompositor {", 1)[0]
+    source = UNIFORMS_SOURCE.read_text(encoding="utf-8")
+    boundary = "nonisolated extension SceneImageLayerCompositor {"
+    if boundary not in source:
+        boundary = "extension SceneImageLayerCompositor {"
+    return source.split(boundary, 1)[0]
 
 
 def assert_main_background_reader(test, rows, layer_id, main_target):

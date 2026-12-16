@@ -152,7 +152,7 @@ HARNESS = r'''
                 "typedReturn": matches(result.scalar.values[alpha]),
                 "returnIsWriter": !result.scalar.timelineInputTargets.contains(alpha),
                 "snapshotReturn": matches(transaction.previousValue(for: alpha)),
-                "sameLayerPeer": result.vector.values[peer] == .vector3(1,2,3),
+                "sameLayerPeer": Self.vectorValues(result.vector, targets: [peer])[peer] == .vector3(1,2,3),
                 "peerIsWriter": !result.vector.timelineInputTargets.contains(peer),
                 "foreignQuiet": result.scalar.values[foreign] == .scalar(1),
                 "otherFields": runtime.snapshot().authoredLayerValues[.layer(layerID: 1, field: .scale)] == .vector3(2,3,4),
@@ -334,6 +334,36 @@ HARNESS = r'''
         }
         return out
     }
+    /// Authored transform returns are staged in the layer mutation journal
+    /// rather than the generic value dictionary; fold them back for observation.
+    static func vectorValues(
+        _ result: SceneScriptVectorFrameResult,
+        targets: [SceneDynamicTarget]
+    ) -> [SceneDynamicTarget: SceneDynamicValue] {
+        var values = result.values
+        for target in targets where values[target] == nil {
+            guard case let .layer(layerID, field) = target else { continue }
+            guard let mutation = result.layerMutations.last(where: {
+                guard $0.layerID == layerID else { return false }
+                switch field {
+                case .origin: return $0.fields.contains(.origin)
+                case .scale: return $0.fields.contains(.scale)
+                case .angles: return $0.fields.contains(.angles)
+                default: return false
+                }
+            }) else { continue }
+            switch field {
+            case .origin:
+                values[target] = .vector3(mutation.origin.x, mutation.origin.y, mutation.origin.z)
+            case .scale:
+                values[target] = .vector3(mutation.scale.x, mutation.scale.y, mutation.scale.z)
+            case .angles:
+                values[target] = .vector3(mutation.angles.x, mutation.angles.y, mutation.angles.z)
+            default: break
+            }
+        }
+        return values
+    }
     static func exercise(
         targets: [SceneDynamicTarget],
         capture: () -> SceneScriptProgramFrameState,
@@ -428,10 +458,11 @@ HARNESS = r'''
                     scriptBindings: bindings, userPropertyDefinitions: properties, generation: 1)
                 out[family+"Owners"] = p.bindings.count
                 out[family] = exercise(targets: targets, capture: p.frameStateSnapshot,
-                    evaluate: { g, r in p.evaluate(inputs: Dictionary(uniqueKeysWithValues: targets.map { ($0, .vector3(0,0,0)) }),
+                    evaluate: { g, r in Self.vectorValues(p.evaluate(
+                        inputs: Dictionary(uniqueKeysWithValues: targets.map { ($0, .vector3(0,0,0)) }),
                         effectivePropertyValues: ["mode": .number(Double(r))], frame: frame, propertyRevision: r,
                         mediaThumbnailEvent: thumb(g), mediaPlaybackEvent: playback(g),
-                        mediaPropertiesEvent: metadata(g), mediaTimelineEvent: timeline(g)).values },
+                        mediaPropertiesEvent: metadata(g), mediaTimelineEvent: timeline(g)), targets: targets) },
                     restore: { p.restoreFrameState($0, rejectedOwnerTargets: $1) },
                     finalize: { p.finalizeLayerMutations(committing: $0, rejectedOwnerTargets: $1) })
             }

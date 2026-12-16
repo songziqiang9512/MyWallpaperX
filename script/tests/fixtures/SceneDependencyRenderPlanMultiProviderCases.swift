@@ -47,7 +47,7 @@ extension Harness {
             "visibleEffectfulProvider": visibleGraph.multiProviderAggregatesByConsumerLayerID[603] != nil,
             "forwardSafeProvider": forward.multiProviderAggregatesByConsumerLayerID[603] != nil,
             "forwardUnsafeProvider": forwardUnsafe.multiProviderAggregatesByConsumerLayerID[603] == nil,
-            "forwardVisibleEffectfulGeometryProvider": forwardGeometry.multiProviderAggregatesByConsumerLayerID[603] == nil,
+            "forwardVisibleEffectfulGeometryProviderAccepted": forwardGeometry.multiProviderAggregatesByConsumerLayerID[603] != nil,
         ]
         let coldCarriers: [String: Any] = [
             "rawParentProviderSlots": slots(rawParent),

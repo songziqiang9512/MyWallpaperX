@@ -17,6 +17,7 @@ try:
     from script.tests.support.scene_vector_vm_test_support import C_SOURCES, compile_vector_harness
 except ImportError:
     from script.tests.support.scene_vector_vm_test_support import C_SOURCES, compile_vector_harness
+from script.tests.scene.test_scene_prepared_script_resource_catalog import swift_declaration
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -96,6 +97,10 @@ SOURCES = [
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptValueOwnerConstruction.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptValueOwner+Cursor.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptValueOwner+PuppetBones.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationPlaybackRuntime.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationSelection.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationEvaluator+FrameSampling.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlPuppetAnimation.swift",
 ]
 
 FIXTURES = ROOT / "script/tests/fixtures"
@@ -113,15 +118,62 @@ FIXTURE_NAMES = (
 HARNESS = "\n".join((FIXTURES / name).read_text(encoding="utf-8") for name in FIXTURE_NAMES)
 DOCUMENT_MODELS = SCENE / "Format/SceneDocumentObject.swift"
 document_models = DOCUMENT_MODELS.read_text(encoding="utf-8")
-timeline_start = document_models.index("    struct SceneObjectTimeline:")
+timeline_start = document_models.index("    nonisolated struct SceneObjectTimeline:")
 timeline_end = document_models.index("\n    /// Particle", timeline_start)
 HARNESS = HARNESS.replace("struct SceneDocument {", "struct SceneDocument {\n"
                           + document_models[timeline_start:timeline_end])
+# Keep the fixture's Bloom/Layer declarations aligned with the production
+# declarations the VM projection now calls into.
+_bloom_source = (SCENE / "Rendering/Composition/SceneBloomPostProcess.swift").read_text(encoding="utf-8")
+HARNESS = HARNESS.replace(
+    "    struct Bloom { var hdr: Bool? = nil }",
+    "    struct Bloom {\n        var hdr: Bool? = nil\n        var suppressedByQuality: Bool? = nil\n"
+    + "        " + swift_declaration(_bloom_source, "var allowsBloom:")
+    + "\n        " + swift_declaration(_bloom_source, "func consumes(") + "\n    }",
+)
+_layer_source = (SCENE / "Runtime/Frame/SceneRenderDescriptor+Layer.swift").read_text(encoding="utf-8")
+HARNESS = HARNESS.replace(
+    "struct SceneUtilityLayer {\n    enum Kind: String { case composition, project, fullscreen }\n    let kind: Kind\n    let copyBackground: Bool\n    let passthrough: Bool\n}",
+    "struct SceneUtilityLayer {\n    enum Kind: String { case composition, project, fullscreen }\n    let kind: Kind\n    let copyBackground: Bool\n    let passthrough: Bool\n    var framebufferSource: String? = nil\n}",
+)
+HARNESS = HARNESS.replace(
+    "        var puppetAnimationLayers: [ScenePuppetAnimationLayer] = []\n    }\n    var layers: [Layer]",
+    "        var puppetAnimationLayers: [ScenePuppetAnimationLayer] = []\n        "
+    + swift_declaration(_layer_source, "nonisolated var hasPerspectiveGeometryConsumer:")
+    + "\n    }\n    var layers: [Layer]",
+)
 # Use the production binding/program declarations without pulling the unrelated
 # descriptor compiler into this VM fixture; all sampling/playback stays real.
 HARNESS += (SCENE / "Systems/Timeline/SceneTimelineTargetCompiler.swift").read_text(
     encoding="utf-8"
 ).split("nonisolated enum SceneTimelineTargetCompiler", 1)[0]
+# The VM fixture compiles the production evaluator extension but not the
+# evaluator itself, mirroring compile_vector_harness's sample carrier.
+_evaluator_source = (SCENE / "Systems/Puppet/ScenePuppetAnimationEvaluator.swift").read_text(
+    encoding="utf-8"
+)
+HARNESS += "\nnonisolated struct ScenePuppetAnimationEvaluator {\n" + swift_declaration(
+    _evaluator_source, "    nonisolated struct FrameSample:"
+) + "\n}\n"
+_text_descriptor_source = (SCENE / "Systems/Text/SceneTextDescriptor.swift").read_text(
+    encoding="utf-8"
+)
+if "SceneTextDescriptor" not in HARNESS:
+    HARNESS += "\nnonisolated enum SceneTextDescriptor {\n" + swift_declaration(
+        _text_descriptor_source, "    nonisolated static func normalizedPath("
+    ) + "\n}\n"
+# Only the authored transform overlay is called by the VM; the full runtime
+# pulls the production render descriptor surface this fixture does not carry.
+_dynamic_values_source = (
+    SCENE / "Systems/Script/SceneScriptDynamicLayerRuntime+Values.swift"
+).read_text(encoding="utf-8")
+HARNESS += "\nnonisolated enum SceneScriptDynamicLayerRuntime {\n" + "\n".join(
+    swift_declaration(_dynamic_values_source, signature)
+    for signature in (
+        "static func overlayAuthoredTransforms(",
+        "static func authoredTransformTarget(",
+    )
+) + "\n}\n"
 
 
 class ScenePropertyVectorScriptTests(unittest.TestCase):
@@ -611,7 +663,9 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         self.assertEqual(value["orderedMediaFailures"], 0)
         self.assertEqual(value["orderedLayerMutationOrder"], [10, 42, 77])
         self.assertEqual(value["orderedLayerMutationFields"], [True, True, True])
-        self.assertEqual(value["orderedDuplicateLayerMutations"], 0)
+        self.assertEqual(value["orderedDuplicateVisibilityMutations"], 0)
+        # The vector update's pass-through return journals one origin mutation.
+        self.assertEqual(value["orderedDuplicateLayerMutations"], 1)
 
     def test_prepared_media_dispatch_keeps_generation_inputs_and_lifecycle_live(self) -> None:
         value = self.result()
@@ -622,7 +676,8 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         )
         self.assertEqual(value["orderedNextGenerationVector"], [40, 50, 60])
         self.assertEqual(value["orderedNextGenerationScalar"], 0.3)
-        self.assertEqual(value["orderedNextGenerationLayerMutations"], 0)
+        self.assertEqual(value["orderedNextGenerationVisibilityMutations"], 0)
+        self.assertEqual(value["orderedNextGenerationLayerMutations"], 1)
         self.assertEqual(value["orderedInvalidatedValues"], 0)
         # Scalar invalidation removes the owner before callback dispatch;
         # the existing vector/string lanes still report C-disabled failures.

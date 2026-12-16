@@ -424,7 +424,7 @@ class SceneProductDaemonLifecycleIntegrationTests(unittest.TestCase):
         if not candidate:
             self.skipTest("requires an explicitly staged signed Debug.Startup App")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from script.wallpaper_startup_benchmark import (
+        from script.web.wallpaper_startup_benchmark import (
             STARTUP_BUNDLE_ID, child_processes, finish_selection_process,
             production_preferences_identity, reset_startup_defaults, tree_identity,
         )
@@ -650,7 +650,7 @@ export function update(value) {
         if not configured:
             self.skipTest("requires an explicitly frozen signed Debug App executable")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from script.wallpaper_startup_benchmark import (
+        from script.web.wallpaper_startup_benchmark import (
             child_processes, finish_selection_process, production_preferences_identity, tree_identity,
         )
         from script.web.web_benchmark_capture import stage_signed_app, verify_staged_app, discard_staged_app

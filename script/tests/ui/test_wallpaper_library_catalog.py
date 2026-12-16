@@ -143,7 +143,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             index = next(path for path in sources if path.name == "SteamWorkshopLibraryTransaction+FailedVisibility.swift")
             observed_index = work / index.name
             index_source = index.read_text()
-            marker = "                result[itemID] = try readData(file, maximumBytes: 4 * 1024 * 1024)"
+            marker = "                visit(itemID, try readData(file, maximumBytes: 4 * 1024 * 1024))"
             self.assertEqual(index_source.count(marker), 1)
             observed_index.write_text(index_source.replace(marker,
                 '                LegacyDiscoveryObservation.shared.entered("metadata-read", directory: libraryRoot, preferred: itemID)\n' + marker, 1))
@@ -318,10 +318,13 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             let decode = observed.filter { $0["kind"] == "metadata-decode" }.compactMap { $0["preferred"] }
             let local = cold.downloads[0].entryHTMLURL?.path
             let disk = all.first { $0.id == shell }?.entryHTMLURL?.path
+            func canonical(_ path: String) -> String {
+                URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+            }
             return read == reads && decode == reads && !cold.hasCompletedInstalledLibraryLoad
                 && (result?.capabilities.contains(.play) ?? false) == (resolution != nil)
-                && local == resolution.map { library.appendingPathComponent($0).path }
-                && disk == local
+                && local.map(canonical) == resolution.map { canonical(library.appendingPathComponent($0).path) }
+                && disk.map(canonical) == local.map(canonical)
         }
         checks["cold-shell-reads-managed-host-outside-type-roots"] = try replay("99032", reads: ["99032","99031"], resolution: "Other/99031/index.html")
         checks["cold-shell-reads-current-managed-host-not-stale-other"] = try replay("99045", reads: ["99045","99044"], resolution: "Scene/99044/index.html")

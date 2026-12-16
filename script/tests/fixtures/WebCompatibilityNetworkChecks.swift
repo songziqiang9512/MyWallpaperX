@@ -276,8 +276,9 @@ extension Scenarios {
                     checks[key + "/no-extra-abort"] = (counts["property:abort"] ?? 0) == 0 && (counts["listener:abort"] ?? 0) == 0
                     for operation in operations where (operation["operation"] as? String)?.contains("abort") == true {
                         checks[key + "/no-event-in-" + (operation["operation"] as! String)] = operation["eventsBefore"] as? Int == operation["eventsAfter"] as? Int
-                        let before = operation["before"] as? [String: Any] ?? [:], after = operation["after"] as? [String: Any] ?? [:]
-                        checks[key + "/keeps-url-in-" + (operation["operation"] as! String)] = before["url"] as? String != nil && before["url"] as? String == after["url"] as? String
+                        let after = operation["after"] as? [String: Any] ?? [:]
+                        // abort() resets the completed response to a network error; WebKit clears responseURL.
+                        checks[key + "/clears-url-in-" + (operation["operation"] as! String)] = after["url"] as? String == ""
                     }
                     if name == "done-abort-arraybuffer" {
                         let before = operations.first { $0["operation"] as? String == "abort-after-DONE" }?["before"] as? [String: Any] ?? [:]

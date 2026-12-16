@@ -62,6 +62,11 @@ class WallpaperLibraryGridTests(unittest.TestCase):
                 proof = Path(tempfile.mkdtemp(prefix="grid-", dir=destination))
                 (proof / "inputs.json").write_text(json.dumps(hashes, indent=2, sort_keys=True))
             binary = prepare_native_app(work, "WallpaperLibraryGrid")
+            resources = binary.parents[1] / "Resources"; resources.mkdir()
+            subprocess.run(["xcrun", "xcstringstool", "compile",
+                            str(ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"),
+                            "--language", "zh-Hans", "--output-directory", str(resources)],
+                           check=True, capture_output=True, timeout=30)
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *[str(work / Path(p).name) for p in paths], "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120)
@@ -78,7 +83,7 @@ class WallpaperLibraryGridTests(unittest.TestCase):
             for arguments in modes:
                 mode = arguments[0].removeprefix("--") if arguments else "legacy"
                 try:
-                    run = run_native_app(binary, arguments, timeout=50)
+                    run = run_native_app(binary, arguments + ("-AppleLanguages", "(zh-Hans)"), timeout=50)
                 except subprocess.TimeoutExpired:
                     # The runner has already stopped only its exact owned PID.
                     # Preserve App output before TemporaryDirectory removes it.

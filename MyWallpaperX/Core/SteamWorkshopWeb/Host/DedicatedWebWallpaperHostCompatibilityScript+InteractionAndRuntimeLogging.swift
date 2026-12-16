@@ -432,7 +432,7 @@ let webCompatibilityScriptInteractionAndRuntimeLogging = #"""
     const active = this.readyState === 2;
     originalAbort.call(this);
     this.__mwx_responseHeaders = {};
-    for (const key of ['status', 'statusText', 'responseText', 'response']) {
+    for (const key of ['status', 'statusText', 'responseURL', 'responseText', 'response']) {
       try { delete this[key]; } catch (_) {}
     }
     if (active) {

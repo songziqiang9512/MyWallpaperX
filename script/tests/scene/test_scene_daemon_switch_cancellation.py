@@ -18,6 +18,7 @@ def method(source: str, signature: str) -> str:
 
 SUPPORT = r'''
 import CoreFoundation
+import CoreGraphics
 import Foundation
 @MainActor final class DaemonPlaybackProcessRegistry {static let shared=DaemonPlaybackProcessRegistry();var acceptsNewProcesses=true}
 struct Property {let foundationValue:Int}

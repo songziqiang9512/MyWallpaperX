@@ -79,7 +79,8 @@ nonisolated private struct SourceImageIndex: Encodable {
         let expectedURLs = (wall + pix).map {
             expectedRoot.appendingPathComponent($0.relativePath).standardizedFileURL.absoluteString
         }
-        let pixivReadFirst = OnlineImageStoreProbe.shared.readPaths == [indices[.pixiv]!.path, indices[.wallhaven]!.path]
+        let pixivReadFirst = OnlineImageStoreProbe.shared.readPaths == [
+            indices[.pixiv]!.standardizedFileURL.path, indices[.wallhaven]!.standardizedFileURL.path]
         let unavailable = try await store.scan(.wallhaven)
         let locatorRecords = [wall[0], wall[1], record(.pixiv, "02", "Photo Set/100% #雪.jpg"), pix[0]]
         let regularURL = try store.fileURL(for: locatorRecords[0])

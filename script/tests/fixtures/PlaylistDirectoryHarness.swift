@@ -113,10 +113,19 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
             for appearanceName in [NSAppearance.Name.aqua, .darkAqua] {
                 createCard.appearance = NSAppearance(named: appearanceName)
                 settleUnified()
+                var expected: NSColor!
+                createArtwork.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    expected = NSColor.labelColor.withAlphaComponent(0.04).usingColorSpace(.deviceRGB)
+                }
+                let actual = createArtwork.layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.deviceRGB) }
                 checks["new-card-has-a-light-separator-and-fill-\(appearanceName.rawValue)"] =
-                    (createArtwork.layer?.borderWidth ?? 0) > 0
-                    && (createArtwork.layer?.borderColor?.alpha ?? 0) > 0
-                    && abs((createArtwork.layer?.backgroundColor?.alpha ?? 0) - 0.055) < 0.001
+                    (createArtwork.layer?.borderWidth ?? 1) == 0
+                    && actual.map {
+                        abs($0.redComponent - expected.redComponent) < 0.001
+                            && abs($0.greenComponent - expected.greenComponent) < 0.001
+                            && abs($0.blueComponent - expected.blueComponent) < 0.001
+                            && abs($0.alphaComponent - expected.alphaComponent) < 0.001
+                    } == true
             }
             createCard.appearance = nil
         } else { checks["the-real-create-card-is-mounted-for-appearance-checks"] = false }
@@ -319,7 +328,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let firstCard = firstItem.view
         createCard.layoutSubtreeIfNeeded(); firstCard.layoutSubtreeIfNeeded()
         checks["directory-card-shows-name-with-right-count-and-keeps-full-accessibility"] = descendants(firstCard, of: NSTextField.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue) == [first.name, "3"]
-            && firstCard.accessibilityLabel() == "打开播放列表，\(first.name)，3 张壁纸"
+            && firstCard.accessibilityLabel() == "打开播放列表 \(first.name)，3 张壁纸"
             && descendants(createCard, of: NSTextField.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue) == ["新建列表"]
         let firstName = descendants(firstCard, of: NSTextField.self).first!
         let firstCount = descendants(firstCard, of: NSTextField.self).last!
@@ -405,7 +414,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["same-item-create-to-empty-playlist-clears-old-cover-and-restores-accessibility"] = reusedPlates.isEmpty
             && reusedPlates.isEmpty && reusedArtwork.image != nil
             && reusedArtwork.frame == reusedHost.bounds
-            && reused.view.accessibilityLabel() == "打开播放列表，\(second.name)，0 张壁纸"
+            && reused.view.accessibilityLabel() == "打开播放列表 \(second.name)，0 张壁纸"
         let reusedGeometry = [reused.view.frame, reusedHost.frame, reusedArtwork.frame] + reusedPlates.map(\.frame)
         reused.isSelected = false
         reused.highlightState = .forSelection
@@ -425,7 +434,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
             && reused.view.accessibilityLabel() == "新建列表" && reusedPlates.isEmpty
         reused.configure(entry: second, cover: nil)
         checks["reused-playlist-does-not-inherit-the-previous-selection"] = selectionPresentation(reused, selected: false)
-            && reused.view.accessibilityLabel() == "打开播放列表，\(second.name)，0 张壁纸"
+            && reused.view.accessibilityLabel() == "打开播放列表 \(second.name)，0 张壁纸"
         checks["reused-directory-card-restores-only-the-current-name-and-count"] = descendants(reused.view, of: NSTextField.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue) == [second.name, "0"]
         let longEntry = WallpaperPlaylistDirectoryEntry(id: UUID(), name: String(repeating: "长名称 🎵 ", count: 20), count: 123456, coverReference: nil)
         let longItem = PlaylistDirectoryItem(nibName: nil, bundle: nil)
@@ -441,7 +450,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
             && longItem.view.bounds.contains(longNameRect) && longItem.view.bounds.contains(longCountRect)
             && abs(longCountRect.maxX - longItem.view.bounds.maxX) < 0.01 && longCountRect.minX - longNameRect.maxX >= 5.99
             && longCount.contentCompressionResistancePriority(for: .horizontal) == .required
-            && longItem.view.accessibilityLabel() == "打开播放列表，\(longEntry.name)，123456 张壁纸"
+            && longItem.view.accessibilityLabel() == "打开播放列表 \(longEntry.name)，123,456 张壁纸"
 
         let originalSelection = collection.selectionIndexPaths
         let beforeSelectionActions = actions.count
@@ -524,6 +533,11 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["native-drag-delegate-observation-is-installed"] = controller.responds(to: NSSelectorFromString("collectionView:draggingSession:willBeginAtPoint:forItemsAtIndexPaths:"))
         drag(firstCard)
         checks["real-cover-drag-starts-native-collection-session-without-opening-list"] = DirectoryNativeDragProbe.beginnings == [[IndexPath(item: 1, section: 0)]] && actions.count == beforeDragActions
+        // The synthetic drag does not deliver AppKit's final source restoration.
+        // Retire the real delegate state and restore the source item's visibility
+        // so later menu geometry observes the actual visible cards.
+        controller.collectionView(collection, draggingSession: DirectoryNativeDragProbe.session!, endedAt: .zero, dragOperation: [])
+        firstCard.isHidden = false
         let draggedCards = collection.visibleItems()
         checks["native-cover-drag-keeps-decorative-titles-without-text-selection-background"] = draggedCards.count == 3 && draggedCards.allSatisfy { item in
             descendants(item.view, of: NSTextField.self).allSatisfy { !$0.drawsBackground && $0.currentEditor() == nil }
@@ -578,7 +592,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let reorderedSelection = collection.item(at: IndexPath(item: 2, section: 0))!
         checks["native-selection-presentation-follows-the-same-uuid-after-reorder"] = controller.selectedPlaylistID == second.id
             && selectionPresentation(reorderedSelection, selected: true)
-            && reorderedSelection.view.accessibilityLabel() == "打开播放列表，\(second.name)，0 张壁纸"
+            && reorderedSelection.view.accessibilityLabel() == "打开播放列表 \(second.name)，0 张壁纸"
             && collection.visibleItems().filter(\.isSelected).count == 1
         let beforeRemovedFocus = actions.count
         controller.update(entries: [first], covers: [:], preferredColumns: 4, permitsReordering: false)
@@ -909,7 +923,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["playlist-confirmation-uses-short-remove-cancel-actions-and-preserves-members-scope"] = Set(removalButtons.map(\.title)) == ["移除", "取消"]
             && removalButtons.first { $0.title == "移除" }?.keyEquivalent == "\r"
             && descendants(deleteSheet.contentView!, of: NSTextField.self).contains {
-                $0.stringValue == "仅移除此列表，保留其中 0 张壁纸和其他列表。"
+                $0.stringValue == "只移除这个列表。其 0 张壁纸与其他列表都会保留。"
             }
         let cancelButton = descendants(deleteSheet.contentView!, of: NSButton.self).first { $0.title == "取消" }!
         cancelButton.performClick(nil)

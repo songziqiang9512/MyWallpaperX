@@ -338,13 +338,28 @@ class SceneBackgroundMaterialProviderTests(unittest.TestCase):
         )
         self.assertIn("candidateNode.nodeIndex == nodes.last?.nodeIndex", capability)
         self.assertIn("!admitted.isGraphOutputProvider", capability)
+        route_guard = capability.split("let routeSupportsBackground =", 1)[1]
+        self.assertIn("== .capturedLayerTexture", route_guard)
         self.assertIn(
-            "case .none, .externalPrimary, .graphInternal: true",
-            capability,
+            "|| admitted.sourceRoute == .capturedMainTargetTexture", route_guard
         )
-        # The aggregate vector has no same-layer composite to alias, so it
-        # keeps failing the background compose contract closed.
-        self.assertIn("case .externalAggregate: false", capability)
+        # Dependency ownership is derived from the prepared named inputs after
+        # candidate admission; sceneBackgroundRequirement itself gates only on
+        # the exact route, visibility, provider and same-layer order shape.
+        # Background sizing and attachment replay still require unchanged
+        # ownership and close aggregate ownership.
+        material = (
+            REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapability+Material.swift"
+        ).read_text(encoding="utf-8")
+        self.assertTrue(
+            "guard case .none = dependencyOwnership, !background.capturesTextSourcePrefixRGB else {"
+            in material
+        )
+        self.assertIn(
+            "dependencyOwnership == .none, sceneBackgroundRequirement == nil,",
+            material,
+        )
+        self.assertTrue("case .graphInternal, .externalAggregate:" in material)
         self.assertIn("scene-background-provider-ambiguous", capability)
         self.assertIn("scene-background-compose-shape", capability)
         self.assertIn("schema=scene-background-provider-v1", capability_report)

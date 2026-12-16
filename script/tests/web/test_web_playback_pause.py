@@ -225,7 +225,11 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 precondition(initial[6] == 0 && initial[7] == 0, "Initially paused iframe ran")
                 adapter.updatePaused(false, to: view)
                 try await wait(0.6)
-                let running = try await counters()
+                var running = try await counters()
+                for _ in 0..<100 where running[8] <= 0.1 {
+                    try await wait(0.1)
+                    running = try await counters()
+                }
                 precondition(running[0] > 3 && running[1] > 3 && running[2] == 1 && running[3] == 0)
                 precondition(running[6] > 3 && running[7] > 3)
                 precondition(running[4] > 0 && running[5] > 0, "Animations did not start after resume")

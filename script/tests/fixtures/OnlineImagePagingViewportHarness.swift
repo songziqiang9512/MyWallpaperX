@@ -168,7 +168,7 @@ actor OnlineImageThumbnailCache {
         checks["failure-footer-describes-real-scroll-retry"] = probe.footerText(probe.session.state, count: 2)?.contains("继续下滑可重试") == true
         probe.session.state.error = nil
         checks["empty-result-has-no-pagination-footer"] = probe.footerText(probe.session.state, count: 0) == nil
-        checks["loaded-footer-counts-current-source-items"] = probe.footerText(probe.session.state, count: 24) == "已加载 24 个作品"
+        checks["loaded-footer-counts-current-source-items"] = probe.footerText(probe.session.state, count: 24) == "已加载 24 项"
         probe.shown = true; probe.acceptsInput = true
         let beforePull = probe.session.refreshes
         probe.grid.scrollView.onRefresh?()

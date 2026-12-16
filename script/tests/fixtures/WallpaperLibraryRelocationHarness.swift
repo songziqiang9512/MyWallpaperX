@@ -134,7 +134,7 @@ import UniformTypeIdentifiers
                 && state.locators[0].reference == new && storedPath == selectedPath
             let actual: [WallpaperContentItem]
             if provider == .videoLibrary {
-                actual = await manager.libraryContentItems(from: manager.wallpapers)
+                actual = await VideoLibraryLocalFiles.items(for: manager.wallpapers)
             } else { actual = await images.libraryContentItems(from: images.wallpapers) }
             let catalog = provider == .videoLibrary ? WallpaperLibraryCatalog(videos: actual) : WallpaperLibraryCatalog(images: actual)
             let resolved = try WallpaperLibraryQuery.resolve([old], catalog: catalog, relationships: state)[0]

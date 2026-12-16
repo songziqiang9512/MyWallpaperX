@@ -43,7 +43,7 @@ nonisolated extension SceneMetalRenderer {
             descriptor.usage = .renderTarget
             descriptor.textureType = .type2DMultisample
             descriptor.sampleCount = sampleCount
-            terminalColor = target.device.makeTexture(descriptor: descriptor)
+            terminalColor = target.device.makeSceneTexture(descriptor: descriptor)
             return terminalColor
         }
 
@@ -59,12 +59,12 @@ nonisolated extension SceneMetalRenderer {
             descriptor.usage = .renderTarget
             descriptor.textureType = .type2DMultisample
             descriptor.sampleCount = sampleCount
-            guard let color = target.device.makeTexture(descriptor: descriptor) else {
+            guard let color = target.device.makeSceneTexture(descriptor: descriptor) else {
                 current = nil
                 return nil
             }
             descriptor.pixelFormat = .depth32Float
-            current = target.device.makeTexture(descriptor: descriptor).flatMap {
+            current = target.device.makeSceneTexture(descriptor: descriptor).flatMap {
                 .init(color: color, depth: $0)
             }
             return current

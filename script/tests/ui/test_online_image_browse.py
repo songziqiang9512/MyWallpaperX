@@ -18,6 +18,7 @@ import unittest
 
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.support.native_app_harness import prepare_native_app
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -45,12 +46,17 @@ class OnlineImageBrowseTests(unittest.TestCase):
         identities = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in (controller, fixture, scroll, provider, store, *dependencies)}
         with tempfile.TemporaryDirectory(prefix="mwx-image-paging-", dir="/private/tmp") as directory:
             work = Path(directory); source = work / "Checks.swift"; source.write_text(content)
-            binary = work / "checks"
+            binary = prepare_native_app(work, "OnlineImagePagingChecks")
+            resources = binary.parents[1] / "Resources"; resources.mkdir()
+            subprocess.run(["xcrun", "xcstringstool", "compile",
+                            str(ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"),
+                            "--language", "zh-Hans", "--output-directory", str(resources)],
+                           check=True, capture_output=True, timeout=30)
             built = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 str(source), str(scroll), str(provider), *map(str, dependencies), "-module-cache-path", str(work / "modules"), "-o", str(binary)], capture_output=True, text=True, timeout=90)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             home = work / "home"; home.mkdir()
-            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30,
+            result = subprocess.run([str(binary), "-AppleLanguages", "(zh-Hans)"], capture_output=True, text=True, timeout=30,
                 env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             checks = json.loads(result.stdout); self.assertGreaterEqual(len(checks), 10)

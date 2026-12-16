@@ -57,20 +57,6 @@
       "count": 1
     },
     {
-      "path": "script/tests/scene/test_scene_background_material_provider.py",
-      "scope": "SceneBackgroundMaterialProviderTests.test_route_is_exact_and_layer_ordered",
-      "method": "assertIn",
-      "literal": "case .externalAggregate: false",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_background_material_provider.py",
-      "scope": "SceneBackgroundMaterialProviderTests.test_route_is_exact_and_layer_ordered",
-      "method": "assertIn",
-      "literal": "case .none, .externalPrimary, .graphInternal: true",
-      "count": 1
-    },
-    {
       "path": "script/tests/scene/test_scene_compatibility_context.py",
       "scope": "SceneCompatibilityContextTests.test_project_document_and_runtime_keep_the_two_axes_separate",
       "method": "assertIn",

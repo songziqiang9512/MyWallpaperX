@@ -627,13 +627,21 @@ enum Harness {
             frame: frame,
             userPropertiesJSON: "{}"
         )
+        // The cursor frame journals the transform returned by `init`; the next
+        // frame reads that admitted layer value as its input, like the runtime
+        // snapshot does. Transform returns are not duplicated in `values`.
+        let initCursorInitializedScale = initCursorResult.layerMutations
+            .last { $0.layerID == 90 && $0.fields.contains(.scale) }?.scale
+            ?? SIMD3<Double>(1, 1, 1)
         let initCursorUpdate = initCursorCandidate.vectorProgram.evaluate(
-            inputs: [.layer(layerID: 90, field: .scale): .vector3(1, 1, 1)],
+            inputs: [.layer(layerID: 90, field: .scale): .vector3(
+                initCursorInitializedScale.x, initCursorInitializedScale.y,
+                initCursorInitializedScale.z)],
             effectivePropertyValues: [:], frame: frame
         )
-        // An `init`-only borrowed owner has no value hook of its own, so the
-        // frame evaluation must still run it once to publish the value its
-        // `init` produced; the cursor route alone cannot deliver it.
+        // An `init`-only borrowed owner publishes the value its `init` produced
+        // through the cursor frame's transform journal. The generic value
+        // dictionary has no transform entries, so later frames stay quiet.
         let initOnlyDescriptor = SceneRenderDescriptor(layers: [.init(
             id: 91, layerIndex: 0, name: "init-only-cursor", visible: true,
             originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], scaleHasScript: true,
@@ -1087,21 +1095,23 @@ enum Harness {
             "initCursorUpdateFailures": initCursorUpdate.failures.count,
             "initCursorUpdateOriginX": initCursorUpdate.layerMutations
                 .first?.origin.x ?? -1,
-            "initCursorPublishedX": vectorX(initCursorUpdate.values[
-                .layer(layerID: 90, field: .scale)
-            ]),
+            "initCursorPublishedX": initCursorResult.layerMutations.last {
+                $0.layerID == 90 && $0.fields.contains(.scale)
+            }?.scale.x ?? -1,
             "initOnlyOwners": initOnlyCandidate.cursorProgram.ownerCount,
             "initOnlyCursorFailures": initOnlyResult.failures.count,
             "initOnlyUpdateFailures": initOnlyUpdate.failures.count,
-            "initOnlyPublished": initOnlyUpdate.values[
-                .layer(layerID: 91, field: .scale)
-            ] != nil,
-            "initOnlyPublishedX": vectorX(initOnlyUpdate.values[
-                .layer(layerID: 91, field: .scale)
-            ]),
+            "initOnlyPublished": initOnlyResult.layerMutations.contains {
+                $0.layerID == 91 && $0.fields.contains(.scale)
+            },
+            "initOnlyPublishedX": initOnlyResult.layerMutations.last {
+                $0.layerID == 91 && $0.fields.contains(.scale)
+            }?.scale.x ?? -1,
             "initOnlyAfterPublishPublished": initOnlyAfterPublish.values[
                 .layer(layerID: 91, field: .scale)
-            ] != nil,
+            ] != nil || initOnlyAfterPublish.layerMutations.contains {
+                $0.layerID == 91 && $0.fields.contains(.scale)
+            },
             "passCursorProjectedPassTargets": passCursorProjection
                 .passTargets.map(passTargetLabel).sorted(),
             "passCursorOnlyPassTargets": SceneScriptVectorProgram.project(

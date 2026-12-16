@@ -62,12 +62,11 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
                     if proof: (proof / "actual-steam-artwork.swift").write_text(source)
                 elif path.name == "WallpaperLibraryArtworkHarness.swift":
                     source = "import AppKit\nimport ImageIO\n" + declaration(source, "@MainActor func artworkEncodedSourceData(")
-                elif path.name == "SteamWorkshopPreviewSource.swift":
-                    source = source.replace(declaration(source, "func steamWorkshopPreviewSources("), "")
                 elif path.name == "SteamWorkshopPreviewState.swift":
-                    initializer = "init(loaders: Loaders? = nil) { self.loaders = loaders ?? .live() }"
+                    initializer = "init(loaders: Loaders? = nil, seedUpgrade: Bool = false) {\n        self.loaders = loaders ?? .live()\n        self.seedUpgrade = seedUpgrade\n    }"
                     self.assertEqual(source.count(initializer), 1)
-                    source = source.replace(initializer, initializer[:-1] + "; ArtworkSteamObservation.states.append(.init(self)) }")
+                    observed = initializer[:-1].rstrip() + "\n        ArtworkSteamObservation.states.append(.init(self))\n    }"
+                    source = source.replace(initializer, observed)
                     finish = declaration(source, "    private func finish(")
                     hook = "        guard generation == expected else { return }"
                     self.assertEqual(finish.count(hook), 1)

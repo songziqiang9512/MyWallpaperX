@@ -17,7 +17,8 @@ class SteamAppKitInteractionTests(unittest.TestCase):
     def _download_ui_sources(self, work):
         sources = [ROOT / 'MyWallpaperX' / name for name in (
             'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Shared/ThumbnailRequest.swift',
-            'Shared/UI/WallpaperGridScrollView.swift', 'Modules/Downloads/Core/DownloadTaskProjection.swift',
+            'Shared/Components/WallpaperLibraryControlStyle.swift', 'Shared/UI/WallpaperGridScrollView.swift',
+            'Modules/Downloads/Core/DownloadTaskProjection.swift',
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift')]
         for name, exposed in {
             'DownloadTaskRowView.swift': ['thumbnailView', 'titleLabel', 'statusLabel', 'progressBar'],
@@ -956,6 +957,7 @@ enum GridThumbnailDecoder {
             work = pathlib.Path(directory)
             sources = [ROOT / 'MyWallpaperX' / name for name in (
                 'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Shared/ThumbnailRequest.swift',
+                'Shared/Components/WallpaperLibraryControlStyle.swift',
                 'Modules/Downloads/Core/DownloadTaskProjection.swift', 'Modules/Downloads/UI/DownloadTaskRowPresentation.swift',
                 'Modules/Downloads/UI/DownloadTaskRowView.swift')]
             source = work / 'Harness.swift'; source.write_text(harness)

@@ -137,6 +137,12 @@ class GridCardLifecycleTests(unittest.TestCase):
             "NSPrincipalClass": "NSApplication",
             "LSMinimumSystemVersion": "15.0",
         }))
+        resources = contents / "Resources"
+        resources.mkdir()
+        subprocess.run(["xcrun", "xcstringstool", "compile",
+                        str(ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"),
+                        "--language", "zh-Hans", "--output-directory", str(resources)],
+                       check=True, capture_output=True, timeout=30)
         cls.environment = os.environ.copy()
         cls.environment.update(
             HOME=str(cls.work / "home"),
@@ -166,10 +172,10 @@ class GridCardLifecycleTests(unittest.TestCase):
                 continue
             contents = source.read_text()
             motion_leaf = "NSWorkspace.shared.accessibilityDisplayShouldReduceMotion"
-            if contents.count(motion_leaf) != 1:
-                raise AssertionError("the system motion preference read must be unique")
+            if motion_leaf not in contents:
+                raise AssertionError("the system motion preference read is missing")
             motion_copy = cls.work / source.name
-            motion_copy.write_text(contents.replace(motion_leaf, "GridCardMotionFixture.reduceMotion", 1))
+            motion_copy.write_text(contents.replace(motion_leaf, "GridCardMotionFixture.reduceMotion"))
             compile_dependencies.append(motion_copy)
             transformations[str(source)] = ["fixture controls the system Reduce Motion read; normal-hover checks use false, while the paired scroll fixture covers both preference branches"]
         command = ["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library",

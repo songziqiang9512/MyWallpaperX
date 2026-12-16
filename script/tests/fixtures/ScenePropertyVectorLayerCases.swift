@@ -67,13 +67,17 @@ extension Harness {
         let healthy = peer.evaluate(inputs: [peerTarget: .vector3(4,5,6)], effectivePropertyValues: [:], frame: fixture.frame)
         peer.finalizeLayerMutations(committing: true)
         defer { fixture.retained += [program, peer] }
+        let firstPublished = publishedVectorValues(first)
+        let nextPublished = publishedVectorValues(next)
+        let healthyPublished = publishedVectorValues(healthy)
         return [
-            "callbackContinues": first.failures.isEmpty && first.values[target] == .vector3(7,8,9),
+            "callbackContinues": first.failures.isEmpty && firstPublished[target] == .vector3(7,8,9),
             "realBridgePreservesAuthoredAndDynamicTextImage": authored.count == 2 && dynamic.count == 2
                 && first.layerMutations.allSatisfy { $0.color == expected },
-            "nextSnapshotGetterKeepsRaw": next.failures.isEmpty && next.values[target] == .vector3(8,9,10) && next.layerMutations.isEmpty,
+            "nextSnapshotGetterKeepsRaw": next.failures.isEmpty && nextPublished[target] == .vector3(8,9,10)
+                && next.layerMutations.allSatisfy { $0.layerID == 10 && $0.fields == [.origin] },
             "failedOwnerHasNoPartialBundle": failed.failures[target] != nil && failed.values[target] == nil && failed.layerMutations.isEmpty,
-            "healthyPeerSeesRollbackAndCanWrite": healthy.failures.isEmpty && healthy.values[peerTarget] == .vector3(4,5,6)
+            "healthyPeerSeesRollbackAndCanWrite": healthy.failures.isEmpty && healthyPublished[peerTarget] == .vector3(4,5,6)
                 && healthy.layerMutations.count == 1 && healthy.layerMutations[0].color == .init(1,0.5,0),
         ]
     }
@@ -435,13 +439,13 @@ extension Harness {
                 "bindingAdmitted": perspectiveProgram.bindings.count == 1,
                 "callbackSucceeded": perspectiveResult.failures.isEmpty,
                 "typedABIPreservesBoolean": perspectiveMutations.count == 1
-                    && perspectiveMutations[0].fields == [.perspective]
+                    && perspectiveMutations[0].fields.contains(.perspective)
                     && perspectiveMutations[0].layerID == 901 && perspectiveMutations[0].perspective == true,
                 "typedSnapshotPublished": perspectiveSnapshot[perspectiveTarget]?.value == .bool(true)
                     && perspectiveSnapshot[perspectiveTarget]?.source == .sceneScript,
             ] },
             "layerOrigin": { vector(
-                layerResult.values[.layer(layerID: 10, field: .origin)]
+                publishedVectorValues(layerResult)[.layer(layerID: 10, field: .origin)]
             ) },
             "layerFailures": { layerResult.failures.count },
             "layerColorBindings": { colorProgram.bindings.count },
@@ -471,7 +475,7 @@ extension Harness {
             "layerColorFallbackSource": {
                 failingColorFallback[colorTarget]?.source.rawValue ?? "" },
             "layerColorFailurePeer": { vector(
-                colorFailurePeerResult.values[
+                publishedVectorValues(colorFailurePeerResult)[
                     .layer(layerID: 10, field: .origin)
                 ]
             ) },

@@ -80,7 +80,7 @@ class LibraryWindowToolbarTests(unittest.TestCase):
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             try:
-                ran = run_native_app(binary, [str(work)], timeout=35)
+                ran = run_native_app(binary, [str(work), "-AppleLanguages", "(zh-Hans)"], timeout=35)
             finally:
                 if output := os.environ.get('MWX_LIBRARY_TOOLBAR_PROOF_DIR'):
                     proof = Path(output); proof.mkdir(parents=True, exist_ok=True)

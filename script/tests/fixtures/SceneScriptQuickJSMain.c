@@ -10,8 +10,10 @@ int mwx_test_legacy_capture_cases(void);
 int main(void) {
     MWXSceneScriptQuickJSFixture state = {0};
     MWXSceneScriptQuickJSFixture *fixture = &state;
+    // Every case shares this domain and retains its owners, so the accumulated
+    // fixture heap is larger than the production 32 MB default scaled down.
     fixture->domain = mwx_scene_quickjs_domain_create(
-        2 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic)
+        4 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic)
     );
     if (mwx_fixture_check(fixture->domain != NULL, "domain", fixture->diagnostic)) return 1;
 

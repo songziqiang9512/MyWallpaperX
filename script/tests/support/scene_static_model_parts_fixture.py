@@ -108,7 +108,7 @@ def resource_support():
     # projection. Compile that exact pure declaration without pulling the
     # unused image PlaybackState/renderer into this static resource carrier.
     load=(SCENE/'Systems/Puppet/ScenePuppetLayerLoad.swift').read_text()
-    config=load[load.index('    struct BoneConfiguration {'):
+    config=load[load.index('    nonisolated struct BoneConfiguration {'):
                 load.index('    /// A launch may retain this result')]
     initial=swift_declaration(load, '    static func initialBoneConfiguration(')
     bones='\nenum ScenePuppetLayerLoad {\n'+config+initial+'\n}\n'
@@ -116,7 +116,7 @@ def resource_support():
     visibility=swift_declaration(properties, '    nonisolated static func visibilityTargets(')
     targets='\nenum ScenePuppetAnimationPropertyPreparation {\n'+visibility+'\n}\n'
     source_facts=(SCENE/'Runtime/Frame/SceneRuntimeSourceFacts.swift').read_text()
-    source_type='\nextension SceneMdlStaticModel {\n'+swift_declaration(source_facts, '    struct PreparedSource {')+'\n}\n'
+    source_type='\nextension SceneMdlStaticModel {\n'+swift_declaration(source_facts, '    nonisolated struct PreparedSource {')+'\n}\n'
     prepare=swift_declaration(source_facts, '    private func directStaticModelMaterialLinks(')
     prepare=prepare.replace('    private func ', '    func ', 1)
     prepared='\nstruct SourceFactsPreparationProbe {\n'+prepare+'\n}\n'+r'''

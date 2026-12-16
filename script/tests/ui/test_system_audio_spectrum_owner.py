@@ -270,6 +270,7 @@ struct HotkeySettingsSnapshot: Equatable { init(settings: WallpaperSettings) {} 
     }
     static let shared = WallpaperEngine()
     var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
+    var videoPlaybackEnded: ((String) -> Void)?
     var videoEndDeliveryAdmission: (() -> Bool)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?
@@ -356,6 +357,7 @@ extension Notification.Name {
     func switchVisible(_ ticket: PlaybackSwitchTicket, executionID: UUID) {}
     func switchFailed(_ ticket: PlaybackSwitchTicket, reason: String) { preconditionFailure(reason) }
     func switchLost(_ ticket: PlaybackSwitchTicket, reason: String) {}
+    func handlePlaybackEnded(forPath path: String) {}
     // This gate stops at preparation; endpoint effects/deadlines do not run.
     func runSwitchEffects(_ effects: [PlaybackSwitchTransaction.Effect]) {}
     func scheduleSwitchDeadline(_ ticket: PlaybackSwitchTicket) {}

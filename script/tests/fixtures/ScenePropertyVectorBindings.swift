@@ -16,6 +16,18 @@ extension Harness {
         return number
     }
 
+    /// Transform returns are journaled as authored layer mutations instead of
+    /// the generic value dictionary; overlay them to observe the published frame.
+    static func publishedVectorValues(
+        _ result: SceneScriptVectorFrameResult
+    ) -> [SceneDynamicTarget: SceneDynamicValue] {
+        var values = result.values
+        SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(
+            result.layerMutations, into: &values, cameraOriginInputLayerID: nil
+        )
+        return values
+    }
+
     static func propertyProgram(
         bindings: [(String, SceneDynamicTarget)]
     ) -> ScenePropertyBindingProgram {

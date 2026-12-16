@@ -522,7 +522,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
             && workspace.presentation.queryState.ratings == [.safe] && workspace.presentation.queryState.resolutions == [.fhd]
             && workspace.presentation.queryResult.items.map(\.reference) == [pixabay.reference]
         buttons.first { $0.title == "创意工坊" }!.performClick(nil)
-        buttons.first { $0.title.hasPrefix("Scene（") }!.performClick(nil)
+        buttons.first { $0.title.hasPrefix("场景壁纸（") }!.performClick(nil)
         buttons.first { $0.title == WallpaperContentRating.sensitive.displayName }!.performClick(nil)
         buttons.first { $0.title == "1440 x 2560" }!.performClick(nil)
         checks["playlist-native-filter-unions-within-all-four-groups"] = popup.isShown
@@ -574,7 +574,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
             filters.items.contains { $0.title == title }
         }
         checks["type-counts-use-current-page-and-preserve-other-filters"] = filters.items.contains { $0.title == "全部类型（2）" }
-            && filters.items.contains { $0.title == "视频（1）" } && filters.items.contains { $0.title == "Scene（1）" }
+            && filters.items.contains { $0.title == "视频（1）" } && filters.items.contains { $0.title == "场景壁纸（1）" }
         invoke(filters, "Pixabay")
         invoke(menu("filter"), "视频（1）")
         invoke(menu("filter"), WallpaperContentRating.safe.displayName)
@@ -658,8 +658,10 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         let returnOverflow = item("back").menuFormRepresentation!
         _ = app.sendAction(returnOverflow.action!, to: returnOverflow.target, from: returnOverflow)
         checks["directory-return-overflow-runs-the-captured-action"] = returns == 2
-        let heldSort = menu("sort").items.first { $0.title == "文件名称" }!
-        let heldFilter = menu("filter").items.first { $0.title == "Pixabay" }!
+        let heldSort = menu("sort").items.first { $0.title == "文件名称" }
+            ?? { fatalError("sort titles=\(menu("sort").items.map(\.title))") }()
+        let heldFilter = menu("filter").items.first { $0.title == "Pixabay" }
+            ?? { fatalError("filter titles=\(menu("filter").items.map(\.title))") }()
         let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
         window.beginSheet(sheet, completionHandler: { _ in }); controller.refresh(); settle()
         let originalQuery = workspace.presentation.queryState

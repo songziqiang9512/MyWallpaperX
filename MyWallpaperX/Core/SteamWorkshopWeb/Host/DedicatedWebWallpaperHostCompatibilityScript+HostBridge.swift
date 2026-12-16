@@ -739,6 +739,14 @@ let webCompatibilityScriptHostBridge = #"""
           }
         } else if (typeof node.play === 'function') {
           if (wallpaperShouldResumeMediaAfterHostPause(node) !== true) {
+            // 原生媒体门会按挂起前的播放态恢复已播放过的节点，显式作者暂停
+            // 必须在门之后重新落下，不能只依赖跳过这里的 play()。
+            const originalPause = window.__mwxOriginalMediaPause;
+            if (typeof originalPause === 'function') {
+              originalPause.call(node);
+            } else {
+              node.pause();
+            }
             const pausedSource = String(node.currentSrc || node.src || '').trim();
             hostLogger?.post('media.resume.skipped', `author paused ${pausedSource}`.trim());
             continue;

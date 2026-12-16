@@ -162,6 +162,8 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             '    private enum ContentState:', '    private func contentState(',
             '    private var loadingText:', '    private var emptyStateMessage:',
             '    private var personalLoginGuidance:', '    private func syncContent('))
+        feedback = feedback.replace('    func contentState() -> ContentState',
+                                    '    private func contentState() -> ContentState')
         with tempfile.TemporaryDirectory(prefix='mwx-detail-navigation-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             fragments = ['import AppKit\nimport Combine\nimport Foundation']

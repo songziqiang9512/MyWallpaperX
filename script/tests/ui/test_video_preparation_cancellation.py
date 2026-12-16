@@ -100,9 +100,17 @@ import QuartzCore
                     "width": Double(value.width), "height": Double(value.height)]
         }
         func transitionDiagnostic(_ stage: String) {
+            let requestValue: Any = {
+                guard let value = daemon.currentVideo?.requestID else { return NSNull() }
+                return String(value)
+            }()
+            let pathValue: Any = {
+                guard let value = daemon.currentVideo?.path else { return NSNull() }
+                return value
+            }()
             let facts: [String: Any] = ["stage": stage,
-                "request": daemon.currentVideo?.requestID.map { $0 as Any } ?? NSNull(),
-                "path": daemon.currentVideo?.path.map { $0 as Any } ?? NSNull(),
+                "request": requestValue,
+                "path": pathValue,
                 "slot": daemon.activeSlot == .primary ? "primary" : "secondary",
                 "modelFrame": frameValue(outgoingLayer.frame),
                 "presentationFrame": frameValue(outgoingLayer.presentation()?.frame),

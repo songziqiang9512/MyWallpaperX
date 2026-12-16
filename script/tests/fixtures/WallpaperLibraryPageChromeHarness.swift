@@ -666,7 +666,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             let installedRow = WallpaperContentItem(reference: imported, providerReference: imported,
                 locator: .init(mediaKind: .image), title: "Canonical cover", kind: .image,
                 publishedAvailability: .available, capabilities: [.play, .organize],
-                metadata: .init(), acquisition: .idle, update: .idle, aliases: [reference(0)])
+                metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
             mixed.queryResult = .init(items: [installedRow], unfilteredCount: 1)
             probe.apply(mixed); settle()
             checks["nonempty-playlist-still-shows-current-canonical-source-warning"] =

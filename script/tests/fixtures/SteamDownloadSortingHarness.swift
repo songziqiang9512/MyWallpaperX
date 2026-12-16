@@ -86,11 +86,12 @@ struct SteamWorkshopBrowserItem: Codable { let id: String }
         try FileManager.default.setAttributes([.posixPermissions: 0o111], ofItemAtPath: unreadable.path)
         let inaccessible = SteamWorkshopService.localDownloadStatistics(metadata: nil, sampleDirectory: unreadable, standaloneFile: knownEntry)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: unreadable.path)
-        checks["unreadableDirectoryRemainsUnknownWithoutPartialFileFallback"] = inaccessible.bytes == nil && inaccessible.sizeText == "未知大小"
+        // The UI layer resolves the empty size sentinel to the localized "Unknown size".
+        checks["unreadableDirectoryRemainsUnknownWithoutPartialFileFallback"] = inaccessible.bytes == nil && inaccessible.sizeText.isEmpty
         let missingDirectory = root.appendingPathComponent("absent", isDirectory: true)
         checks["missingDirectoryRemainsUnknown"] = SteamWorkshopService.directoryTotalBytes(at: missingDirectory) == nil
         let missing = SteamWorkshopService.localDownloadStatistics(metadata: nil, sampleDirectory: nil, standaloneFile: nil)
-        checks["unavailableStatisticsRemainUnknown"] = missing.createdAt == nil && missing.bytes == nil && missing.sizeText == "未知大小"
+        checks["unavailableStatisticsRemainUnknown"] = missing.createdAt == nil && missing.bytes == nil && missing.sizeText.isEmpty
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }

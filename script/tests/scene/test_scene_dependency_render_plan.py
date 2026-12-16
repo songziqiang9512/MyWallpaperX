@@ -507,7 +507,7 @@ class SceneDependencyRenderPlanTests(unittest.TestCase):
             "missingProviderOrder": True, "missingConsumerOrder": True,
             "visibleEffectfulProvider": True,
             "forwardSafeProvider": True, "forwardUnsafeProvider": True,
-            "forwardVisibleEffectfulGeometryProvider": True,
+            "forwardVisibleEffectfulGeometryProviderAccepted": True,
         })
         # Cold carriers still require a Program. Consumer dependency metadata
         # and provider visibility do not replace its actual resource interface.
@@ -523,17 +523,21 @@ class SceneDependencyRenderPlanTests(unittest.TestCase):
 
     def test_named_parent_keeps_base_and_graph_owners_without_transform_child_cycles(self) -> None:
         rows = self.result["rawNamedParents"]
+        # Visible forward graph providers and named outputs are valid cold
+        # carriers; the selected Program still owns actual reads.
         for mode, slots in (("ordinary", [2, 5]), ("renamed", [3, 6]),
-                            ("effectful", [2, 5]), ("graphRenamed", [3, 6])):
+                            ("effectful", [2, 5]), ("graphRenamed", [3, 6]),
+                            ("forwardGraph", [2, 5])):
             row = rows[mode]
             parent = row["parent"]
             self.assertEqual(row, {"parent": parent, "childCandidateCount": 1,
                 "externalCandidateCount": 2, "childProviders": [parent],
                 "externalProviders": [parent, parent], "externalSlots": slots,
-                "kinds": ["visibleImageGraphOutput" if mode in ("effectful", "graphRenamed")
+                "kinds": ["visibleImageGraphOutput" if mode in ("effectful", "graphRenamed", "forwardGraph")
                           else "imageLayerBlend"] * 3, "requiredProviders": [parent],
-                "graphProviders": [parent] if mode in ("effectful", "graphRenamed") else [], "cycles": []})
-        for mode in ("secondary", "utility", "shaderCycle", "forwardGraph", "hiddenGraph"):
+                "graphProviders": [parent] if mode in ("effectful", "graphRenamed", "forwardGraph") else [],
+                "cycles": []})
+        for mode in ("secondary", "utility", "shaderCycle", "hiddenGraph"):
             row = rows[mode]
             self.assertEqual(row["childProviders"], [], row)
             self.assertEqual(row["externalProviders"], [], row)

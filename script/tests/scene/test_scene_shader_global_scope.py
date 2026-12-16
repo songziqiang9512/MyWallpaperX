@@ -587,13 +587,24 @@ void main() {{
     {tail}
 }}"""
                 result, directory = self.probe.compile(fragment, resource="unproven-" + name)
-                # None of these authored inputs has an explicit .xy. A sampler
-                # consumer alone cannot authorize truncating an unknown tree.
-                self.assertNotIn(".xy", result["canonicalFragment"])
-                if result["ok"]:
-                    self.probe.generic_metal(directory, accepted=False)
+                # A declared scalar helper and the builtin normalize have a
+                # proven vec4 result type, so the shorter arithmetic width may
+                # narrow them. Unknown trees and unproven calls keep the
+                # authored source untouched.
+                narrowed = {
+                    "user-call": "(coordinates(wide)).xy",
+                    "normalize": "(normalize(wide)).xy",
+                }
+                if name in narrowed:
+                    self.assertIn(narrowed[name], result["canonicalFragment"])
+                    self.probe.generic_metal(directory, accepted=True)
+                else:
+                    self.assertNotIn(".xy", result["canonicalFragment"])
+                    if result["ok"]:
+                        self.probe.generic_metal(directory, accepted=False)
                 self.probe.results.append({"case": name, "boundedHasProgram": result["boundedHasProgram"],
-                    "genericNormalized": result["ok"], "unprovenCoordinateNotRewritten": True})
+                    "genericNormalized": result["ok"],
+                    "coordinateNarrowingMatchesTypeProof": True})
 
         # A constructor's nominal result type does not make invalid arguments
         # legal. The real compiler must still reject three scalar vec2 inputs.

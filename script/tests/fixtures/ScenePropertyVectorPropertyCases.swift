@@ -511,18 +511,18 @@ extension Harness {
             "activeVectorSiblingAccepted": { activeVectorSiblingAccepted },
             "audioScaleBindings": { audioScaleProgram.bindings.count },
             "audioScaleDemand": { audioScaleProgram.hasAudioConsumers },
-            "audioScaleValue": { vector(audioScaleResult.values[
+            "audioScaleValue": { vector(publishedVectorValues(audioScaleResult)[
                 .layer(layerID: 10, field: .scale)
             ]) },
             "audioScaleFailures": { audioScaleResult.failures.count },
             "propertyEventFirst": { vector(
-                propertyEventFirst.values[propertyEventTarget]
+                publishedVectorValues(propertyEventFirst)[propertyEventTarget]
             ) },
             "propertyEventStable": { vector(
-                propertyEventStable.values[propertyEventTarget]
+                publishedVectorValues(propertyEventStable)[propertyEventTarget]
             ) },
             "propertyEventChanged": { vector(
-                propertyEventChanged.values[propertyEventTarget]
+                publishedVectorValues(propertyEventChanged)[propertyEventTarget]
             ) },
             "propertyEventFailures": { propertyEventFirst.failures.count
                 + propertyEventStable.failures.count

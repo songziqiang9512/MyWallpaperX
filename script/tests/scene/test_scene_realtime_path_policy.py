@@ -280,9 +280,9 @@ class SceneRealtimePathPolicyTests(unittest.TestCase):
         lifecycle = (
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialSubmissionCoordinator+Lifecycle.swift"
         ).read_text(encoding="utf-8")
-        executor = (
+        executor = read_source_family(
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialGraphExecutor.swift"
-        ).read_text(encoding="utf-8")
+        )
         self.assertIn(
             "capturesExecutionDiagnostics: capturesExecutionObservations",
             coordinator,

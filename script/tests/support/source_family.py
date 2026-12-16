@@ -14,6 +14,10 @@ _EXTRACTED_STAGES = {
         'Preparation', 'ColorAnalysis', 'ProviderAnalysis', 'Artifact',
         'Frontend', 'Finalization', 'CompileProfile',
     ),
+    'SceneResolvedMaterialGraphExecutor.swift': (
+        'Attachment', 'DynamicUniformDiagnostics', 'Preparation', 'Validation',
+        'VisualFailurePassthrough',
+    ),
 }
 
 
