@@ -967,10 +967,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "75bf6624455b9bf28f3add9c5eb1b41cf8607887fe6f9269b2ca5c8a59685cf4",
+        "sourceSHA256": "81f964edf663cd4e29310cab334933fd4d9bea9b4c1b11c13acb22736799ea67",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置。",
-        "limitations": "Linux 受控 Scene 父端行为，另核真实 Linux 子进程的管道交付；未验证 macOS 原生进程、实际出画或多屏。"
+        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置；独立候选的撤权回执等待可由实际旧进程退出结清。",
+        "limitations": "Linux 受控 Scene 父端与真实事务，含独立 Linux 子进程的终止交付；未验证 macOS 原生窗口、实际出画或多屏。"
       }
     },
     {

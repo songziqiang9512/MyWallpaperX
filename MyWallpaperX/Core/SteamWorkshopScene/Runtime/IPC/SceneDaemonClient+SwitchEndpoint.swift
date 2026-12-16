@@ -72,18 +72,21 @@ extension SceneDaemonClient {
         let transport: DaemonProcessTransport
         let requiresCancellation: Bool
         let requiresRequestRetired: Bool
+        let confirmsOutputWithdrawalOnExit: Bool
         let resourceLifetimes: [PlaybackResourceLifetime]
         let completion: (Bool) -> Void
         var deadline: DispatchWorkItem?
 
         init(generation: UInt64, requestID: UUID?, transport: DaemonProcessTransport,
              requiresCancellation: Bool, requiresRequestRetired: Bool = false,
+             confirmsOutputWithdrawalOnExit: Bool = false,
              resourceLifetimes: [PlaybackResourceLifetime] = [], completion: @escaping (Bool) -> Void) {
             self.generation = generation
             self.requestID = requestID
             self.transport = transport
             self.requiresCancellation = requiresCancellation
             self.requiresRequestRetired = requiresRequestRetired
+            self.confirmsOutputWithdrawalOnExit = confirmsOutputWithdrawalOnExit
             self.resourceLifetimes = resourceLifetimes
             self.completion = completion
         }
@@ -478,7 +481,7 @@ extension SceneDaemonClient {
             return
         }
         sendSwitchControl("setOutputActive", requestID: execution.requestID, child: child,
-                          active: active) { success in
+                          active: active, confirmsOutputWithdrawalOnExit: !active) { success in
             if success { execution.outputActive = active }
             completion(success)
         }
@@ -487,9 +490,12 @@ extension SceneDaemonClient {
     private func sendSwitchControl(_ command: String, requestID: UUID,
                                    child: DaemonProcessTransport, active: Bool? = nil,
                                    requiresCancellation: Bool = false,
+                                   confirmsOutputWithdrawalOnExit: Bool = false,
                                    completion: @escaping (Bool) -> Void) {
         let id = installSwitchControl(child, generation: sessionGeneration, requestID: requestID,
-                                      requiresCancellation: requiresCancellation, completion: completion)
+                                      requiresCancellation: requiresCancellation,
+                                      confirmsOutputWithdrawalOnExit: confirmsOutputWithdrawalOnExit,
+                                      completion: completion)
         var payload: [String: Any] = ["v": SceneDaemonProtocol.version, "cmd": command,
             "requestID": requestID.uuidString, "operationID": id.uuidString]
         if let active { payload["active"] = active }
@@ -506,12 +512,14 @@ extension SceneDaemonClient {
     private func installSwitchControl(_ child: DaemonProcessTransport, generation: UInt64,
                                       requestID: UUID?, requiresCancellation: Bool,
                                       requiresRequestRetired: Bool = false,
+                                      confirmsOutputWithdrawalOnExit: Bool = false,
                                       resourceLifetimes: [PlaybackResourceLifetime] = [],
                                       completion: @escaping (Bool) -> Void) -> UUID {
         let id = UUID()
         let control = SwitchControl(generation: generation, requestID: requestID, transport: child,
                                     requiresCancellation: requiresCancellation,
                                     requiresRequestRetired: requiresRequestRetired,
+                                    confirmsOutputWithdrawalOnExit: confirmsOutputWithdrawalOnExit,
                                     resourceLifetimes: resourceLifetimes, completion: completion)
         switchControls[id] = control
         let deadline = DispatchWorkItem { [weak self, weak control] in
@@ -553,7 +561,9 @@ extension SceneDaemonClient {
             switchControls.removeValue(forKey: id)
             control.deadline?.cancel()
         }
-        completed.values.forEach { $0.completion(false) }
+        // Only withdrawal is proven by physical exit. Restoration needs a
+        // live output, and strong retirement needs its exact resource ACK.
+        completed.values.forEach { $0.completion($0.confirmsOutputWithdrawalOnExit) }
     }
 
     /// Executing this method requires an actual drawable-presented event.

@@ -64,6 +64,8 @@ shutdown 先撤新工作，再关闭 Session/worker/窗口，等待已接纳 CPU
 
 request retirement 使用原协议能力协商；要求强退役时，成功回执须确认指定已知请求的准备、会话、窗口和 GPU 定义范围已经退出。未知请求或缺字段不冒充成功；该回执不承诺 AV 系统缓存、RSS 或所有外部 borrower 立即归零。
 
+旧 Scene 的输出撤权请求尚未回执时，该 transport 的真实退出也证明输出已撤回。已经准备好的独立候选可沿原票据继续，且仍须报告自身的可见结果；同进程失效的候选只能沿既有重放等新代准备及呈现。恢复旧输出仍需存活端点，超时或拒绝本身都不等于撤回，物理退出不产生强退役的复用许可。
+
 App 终止等待实际 retiring transport；回执与强退时限须能在 AppKit 嵌套主循环中投递。Session 的 CPU/GPU 关闭链归[架构退出](runtime-architecture.md#threads)，诊断 PNG 另等[导出 drain](gpu-stage-timestamp-diagnostics.md#drain)。
 
 <a id="inputs"></a>

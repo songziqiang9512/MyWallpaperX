@@ -617,6 +617,7 @@
         "script/tests/scene/test_scene_startup_cross_runtime.py",
         "script/tests/fixtures/SceneStartupCrossRuntimeHarness.swift",
         "script/tests/fixtures/SceneDaemonRequestRetirementHarness.swift",
+        "script/tests/fixtures/SceneDaemonCancellationAndPresentationHarness.swift",
         "script/tests/fixtures/SceneDeferredBaseImageChecks.swift"
       ],
       "modules": [

@@ -155,154 +155,6 @@ enum SceneDaemonProtocol {
     static func double(_ raw:Any?)->Double? { raw as? Double }
 '''
 
-TAIL = r'''
-}
-@main enum Harness {
-    @MainActor static func main() throws {
-        let a=UUID(),b=UUID()
-        let lifetime=PlaybackResourceLifetime()
-        func pending(_ client:SceneDaemonClient) {
-            client.pendingIntent = .init(recordID:"B")
-            client.pendingRequestID=b
-            client.pendingResourceLifetime = .init(lifetime:lifetime)
-            client.requestResourceLifetimes[b]=lifetime
-        }
-        var checks:[String:Bool]=[:]
-        let cold=SceneDaemonClient();pending(cold)
-        cold.cancelPreparationForRuntimeSwitch()
-        checks["coldCancellationRetiresBeforeHello"] = cold.stopped && cold.pendingIntent == nil && cold.pendingRequestID == nil
-        checks["coldCancellationPinsLeaseUntilExit"] = cold.retiredLeases.contains { $0 === lifetime }
-        cold.handleCandidatePrepared(["requestID":b.uuidString])
-        checks["latePreparedCannotReplayColdLaunch"] = cold.sent.isEmpty
-        let beforeHello=SceneDaemonClient();pending(beforeHello);beforeHello.pendingRequestID=nil
-        beforeHello.cancelPreparationForRuntimeSwitch()
-        checks["beforeHelloCancellationPublishesTerminalRecord"] = beforeHello.stopped
-            && beforeHello.pendingIntent == nil && beforeHello.launchState?.recordID == "B"
-
-        let client=SceneDaemonClient();client.endpointReady=true
-        client.activeIntent = .init(recordID:"A");client.activeRecordID="A";client.activeRequestID=a
-        pending(client)
-        client.handleCandidatePrepared(["requestID":UUID().uuidString])
-        checks["wrongPreparedCannotCommit"] = client.sent.isEmpty
-        client.handleCandidatePrepared(["requestID":b.uuidString])
-        checks["matchingPreparedRequestsCommit"] = client.sent.last?["cmd"] as? String == "commitCandidate"
-        client.pendingPresentationRequestID=b;client.pendingPresentationReachability=Reachability()
-        client.cancelPreparationForRuntimeSwitch()
-        checks["cancelAfterChildCommitKeepsPreviousTruth"] = !client.stopped && client.activeRequestID == a && client.pendingIntent == nil
-        checks["cancelCommandsExactCandidate"] = client.sent.last?["cmd"] as? String == "cancelCandidate" && client.sent.last?["requestID"] as? String == b.uuidString
-        checks["cancelledLeaseAwaitsChildDrain"] = client.requestResourceLifetimes[b] === lifetime
-        let count=client.sent.count
-        client.handleFirstFrame(["requestID":b.uuidString,"recordID":"B","uptimeMs":1.0])
-        client.handleCandidatePrepared(["requestID":b.uuidString])
-        checks["latePresentationCannotCommitRevokedCandidate"] = client.activeRequestID == a && client.sent.count == count && client.resumed.isEmpty
-
-        pending(client);client.pendingPresentationRequestID=b;client.pendingPresentationReachability=Reachability()
-        client.handleFirstFrame(["requestID":b.uuidString,"recordID":"B","uptimeMs":2.0])
-        checks["realPresentationCommitsMatchingPending"] = client.activeRequestID == b && client.activeRecordID == "B" && client.pendingIntent == nil && client.pendingRequestID == nil
-        checks["realPresentationFinalizesStandby"] = client.sent.last?["cmd"] as? String == "finalizeCandidate" && client.resumed == [b]
-        let confirmedCount=client.sent.count
-        client.cancelPreparationForRuntimeSwitch()
-        checks["newIntentRetainsAlreadyConfirmedScene"] = client.activeRequestID == b && client.sent.count == confirmedCount && !client.stopped
-        client.activeResourceLifetime = .init(lifetime:lifetime,recordID:"B")
-        client.requestLaunch(.init(recordID:"B"))
-        checks["sameVersionRebuildInheritsActiveLease"] = client.pendingResourceLifetime?.lifetime === lifetime
-        client.cancelPreparationForRuntimeSwitch()
-        var foreign=ScenePlaybackLoadRequest(recordID:"C");foreign.rootURL=URL(fileURLWithPath:"/foreign")
-        client.requestLaunch(foreign)
-        checks["foreignVersionDoesNotBorrowActiveLease"] = client.pendingResourceLifetime == nil
-        let visibleTicket=PlaybackSwitchTicket(epoch:5,id:UUID(),runtime:.scene)
-        let newerTicket=PlaybackSwitchTicket(epoch:6,id:UUID(),runtime:.scene)
-        let queuedClient=SceneDaemonClient();queuedClient.endpointReady=true
-        queuedClient.transport=DaemonProcessTransport()
-        queuedClient.activeIntent = .init(recordID:"A");queuedClient.activeSwitchTicket=visibleTicket
-        queuedClient.pendingIntent = .init(recordID:"B");queuedClient.pendingSwitchTicket=visibleTicket
-        queuedClient.pendingRequestID=b
-        let execution=SceneDaemonClient.SwitchExecution(ticket:visibleTicket,requestID:b,
-            generation:queuedClient.sessionGeneration,transport:queuedClient.transport!,preparation:nil)
-        execution.presented=true;queuedClient.pendingSwitchExecution=execution
-        queuedClient.prepareSwitch(.init(recordID:"C"),ticket:newerTicket,resourceLifetime:nil)
-        queuedClient.requestLaunch(.init(recordID:"B"))
-        checks["internalRebuildCannotOverwriteNewerQueuedProduct"] = queuedClient.queuedSwitchPreparation?.ticket == newerTicket
-            && queuedClient.queuedSwitchPreparation?.request.recordID == "C" && queuedClient.pendingRequestID == b
-        let measured=SceneDaemonClient();pending(measured);measured.endpointReady=true
-        measured.transport=DaemonProcessTransport();measured.pendingSwitchTicket=visibleTicket
-        var observations:[SceneDaemonStartupObservation]=[]
-        measured.debugStartupObserver={ observations.append($0) }
-        var endpoint:PlaybackSwitchEndpoint?
-        measured.switchPrepared={ _,value in endpoint=value }
-        measured.handleCandidatePrepared(["requestID":UUID().uuidString])
-        checks["startupObserverRejectsWrongPrepared"]=observations.isEmpty
-        measured.handleCandidatePrepared(["requestID":b.uuidString])
-        measured.handleCandidatePrepared(["requestID":b.uuidString])
-        checks["startupObserverPreparedOnce"]=observations.count == 1
-            && observations.first?.phase == .prepared && observations.first?.requestID == b
-            && observations.first?.ticketID == visibleTicket.id
-            && observations.first?.transportGeneration == measured.sessionGeneration
-            && observations.first?.daemonPID == 123
-        endpoint?.finalize()
-        checks["startupObserverCannotFinalizeBeforePresentation"]=observations.count == 1
-        measured.pendingSwitchExecution?.presented=true
-        endpoint?.finalize();endpoint?.finalize()
-        checks["startupObserverFinalizesExactExecutionOnce"]=observations.count == 2
-            && observations.last?.phase == .parentFinalized
-            && observations.last?.executionID == observations.first?.executionID
-            && measured.activeRequestID == b
-        var prefix:[SceneDaemonStartupPrefixObservation]=[]
-        measured.debugStartupPrefixObserver={prefix.append($0)}
-        measured.prepareSwitch(.init(recordID:"C"),ticket:newerTicket,resourceLifetime:nil)
-        checks["prefixPreparationUsesIncomingNotOldPendingTicket"]=prefix.count == 1
-            && prefix[0].phase == .preparationReceived && prefix[0].ticketID == newerTicket.id
-            && prefix[0].intentEpoch == newerTicket.epoch && prefix[0].requestID == nil
-            && measured.pendingSwitchTicket == newerTicket
-        measured.pendingRequestID=b
-        measured.observeDebugStartupPrefix(.loadEnqueueAttempted)
-        checks["prefixLoadUsesExistingWireIdentityOnly"]=prefix.count == 2
-            && prefix[1].phase == .loadEnqueueAttempted && prefix[1].requestID == b
-            && prefix[1].transportGeneration == measured.sessionGeneration && prefix[1].daemonPID == 123
-            && prefix[0].uptimeMicros <= prefix[1].uptimeMicros
-        let wireCount=measured.sent.count
-        measured.debugStartupPrefixObserver=nil
-        measured.observeDebugStartupPrefix(.helloObserved)
-        checks["removedPrefixObserverHasNoCallbackOrWireEffect"]=prefix.count == 2 && measured.sent.count == wireCount
-        let helloJSON = #"{"schemaVersion":1,"pid":123,"entryObserved":10,"appKitBegin":11,"appKitReturned":12,"runtimeBegin":13,"runtimeReturned":14,"helloSnapshotCaptured":15}"#
-        let helloValues=try JSONSerialization.jsonObject(with:Data(helloJSON.utf8)) as! [String:Any]
-        let decoded=SceneDaemonClient.debugStartupUptimes(helloValues)
-        checks["helloChildIntegersUseActualStrictDecoder"]=decoded?.count == 8
-            && decoded?["pid"] == 123 && decoded?["runtimeReturned"] == 14
-        checks["missingOrNonDictionaryChildPayloadCannotQualify"]=SceneDaemonClient.debugStartupUptimes(nil) == nil
-            && SceneDaemonClient.debugStartupUptimes("invalid") == nil
-        var malformed=helloValues;malformed.removeValue(forKey:"runtimeBegin")
-        checks["missingChildKeyIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["extra"]=1
-        checks["extraChildKeyIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["entryObserved"]=true
-        checks["booleanChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["schemaVersion"]=NSNumber(value:1.0)
-        checks["integralDoubleChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["entryObserved"]=NSNumber(value:Float(10))
-        checks["integralFloatChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["entryObserved"] = -1
-        checks["negativeChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["entryObserved"]="10"
-        checks["stringChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        malformed=helloValues;malformed["entryObserved"]=NSNumber(value:Double.greatestFiniteMagnitude)
-        checks["overflowingChildValueIsRejected"]=SceneDaemonClient.debugStartupUptimes(malformed) == nil
-        measured.observeDebugStartupPrefix(.helloObserved,childStartupUptimes:decoded)
-        checks["removedObserverCannotRetainChildPayloadOrSend"]=prefix.count == 2 && measured.sent.count == wireCount
-        measured.debugStartupPrefixObserver={prefix.append($0)}
-        measured.observeDebugStartupPrefix(.helloObserved,childStartupUptimes:decoded)
-        checks["childValuesTravelOnSameTicketGenerationAndPID"]=prefix.count == 3
-            && prefix.last?.childStartupUptimes == decoded && decoded != nil
-            && prefix.last?.ticketID == newerTicket.id && prefix.last?.intentEpoch == newerTicket.epoch
-            && prefix.last?.transportGeneration == measured.sessionGeneration && prefix.last?.daemonPID == 123
-            && prefix.last?.phase == .helloObserved && prefix.last?.requestID == nil
-            && measured.sent.count == wireCount
-        print(String(data:try JSONSerialization.data(withJSONObject:checks,options:.sortedKeys),encoding:.utf8)!)
-    }
-}
-'''
-
-
 IDLE_TAIL = r'''
 }
 @main enum Harness {
@@ -615,6 +467,72 @@ IDLE_TAIL = r'''
             checks["physicalExitSettlesFailedRetirement_"+name]=done == 1 && client.switchControls.isEmpty
                 && client.transport == nil && client.idleTransport == nil
         }
+
+        func exerciseOutputExit(active desired: Bool, watchdog: Bool,
+                                runtime: WallpaperRuntimeKind? = nil) {
+            let (client, endpoint, request, child) = active()
+            let original = client.activeSwitchTicket!
+            var transaction = PlaybackSwitchTransaction()
+            let (scene, _) = transaction.begin(.scene)
+            _ = transaction.prepared(scene, executionID: endpoint.id)
+            _ = transaction.visible(scene, executionID: endpoint.id)
+            var successor: PlaybackSwitchTicket?, successorEndpoint: UUID?
+            if let runtime {
+                let (ticket, _) = transaction.begin(runtime)
+                let executionID = UUID()
+                successor = ticket; successorEndpoint = executionID
+                _ = transaction.prepared(ticket, executionID: executionID)
+            }
+            let activity = transaction.activity
+            let label = "\(runtime?.rawValue ?? "restore")-\(watchdog)"
+            var outputs: [Bool] = [], effects: [PlaybackSwitchTransaction.Effect] = []
+            endpoint.setOutputActive(desired) { succeeded in
+                outputs.append(succeeded)
+                // The old endpoint must be invalidated before product callbacks.
+                checks["terminatedOldIdentityEmpty-" + label] =
+                    client.transport == nil && client.activeRequestID == nil
+                    && client.committedSwitchRecovery?.ticket == original
+                if let activity {
+                    effects = transaction.activityCompleted(activity, succeeded: succeeded)
+                }
+            }
+            let command = client.sent.last!
+            let op = operation(client)
+            ack(client, request, op, generation: 6)
+            ack(client, UUID(), op)
+            if watchdog { client.switchControls.values.first?.deadline?.perform() }
+            checks["activityWaitsForExactExit-" + label] = outputs.isEmpty && child.isRunning
+                && command["cmd"] as? String == "setOutputActive"
+                && command["active"] as? Bool == desired
+                && child.terminations == (watchdog ? 1 : 0)
+            exit(client, child)
+            checks["onlyWithdrawalCompletesFromExit-" + label] = outputs == [!desired]
+                && client.switchControls.isEmpty && client.idleTransport == nil
+                && client.requestResourceLifetimes[request] == nil
+            ack(client, request, op)
+            checks["oldReceiptCannotSettleAgain-" + label] = outputs == [!desired]
+            if let successor, let successorEndpoint {
+                let candidate = PlaybackSwitchTransaction.Selection(ticket: successor, executionID: successorEndpoint)
+                checks["exitDoesNotCancelPreparedSuccessor-" + label] =
+                    effects == [.activate(candidate)] && transaction.pending?.phase == .activating
+                    && transaction.committed?.ticket == scene
+            }
+        }
+        exerciseOutputExit(active: false, watchdog: false, runtime: .web)
+        exerciseOutputExit(active: false, watchdog: true, runtime: .video)
+        exerciseOutputExit(active: true, watchdog: false)
+
+        do {
+            let (client, endpoint, request, child) = active()
+            var output: Bool?
+            endpoint.setOutputActive(false) { output = $0 }
+            ack(client, request, operation(client), accepted: false)
+            checks["liveNegativeWithdrawalRemainsFailure"] = output == false && child.isRunning
+                && child.terminations == 0 && client.activeRequestID == request
+            client.stop()
+            exit(client, child)
+        }
+
         let (old,eo,_,co)=active();old.requestRetirementSchemaVersion=nil;var oldDone=false
         eo.retire(web){oldDone=true}
         checks["oldChildUsesOriginalPhysicalExit"]=old.transport == nil && co.gracefulStops == 1 && !oldDone
@@ -1003,7 +921,8 @@ struct SceneScreenTopology: Equatable {
                 "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
                 "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             )))
-            source.write_text(support + "\n".join(methods) + TAIL)
+            fixture = ROOT / "script/tests/fixtures/SceneDaemonCancellationAndPresentationHarness.swift"
+            source.write_text(support + "\n".join(methods) + "\n}\n")
             binary = root / "harness"
             shared = []
             for name in ("WallpaperRuntimeSwitch.swift", "PlaybackSwitchTransaction.swift", "PlaybackPerformanceProfile.swift"):
@@ -1015,7 +934,7 @@ struct SceneScreenTopology: Equatable {
                  *shared,
                  str(ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift"),
                  str(ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift"),
-                 str(IPC / "SceneDaemonClient+SwitchEndpoint.swift"), str(source), "-o", str(binary)],
+                 str(IPC / "SceneDaemonClient+SwitchEndpoint.swift"), str(source), str(fixture), "-o", str(binary)],
                 capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(compilation.returncode, 0, compilation.stderr)
