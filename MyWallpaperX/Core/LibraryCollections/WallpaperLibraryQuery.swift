@@ -113,6 +113,24 @@ nonisolated enum WallpaperLibraryQuery {
         return result
     }
 
+    /// Membership only. The caller still validates the source, availability and command.
+    /// A match cannot hide a later cycle. Only walk aliases reached by these relationships.
+    static func hasRetainedRelationship(_ reference: WallpaperReference, in state: UserCollectionsSnapshot) throws -> Bool {
+        if state.aliases.isEmpty {
+            return state.members.contains { $0.reference == reference }
+                || state.favorites.contains { $0.reference == reference }
+                || state.recent.contains { $0.reference == reference }
+        }
+        let resolver = try Resolver(aliases: state.aliases)
+        var retained = Set<WallpaperReference>(minimumCapacity: max(state.members.count, state.favorites.count, state.recent.count))
+        retained.formUnion(state.members.lazy.map(\.reference))
+        retained.formUnion(state.favorites.lazy.map(\.reference))
+        retained.formUnion(state.recent.lazy.map(\.reference))
+        var found = false
+        for value in retained where try resolver.canonical(value) == reference { found = true }
+        return found
+    }
+
     /// A success receipt compares the exclusion seen at its explicit admission.
     /// Missing keys mean "not hidden then", never permission to clear a later hide.
     static func libraryExclusionRevisions(for references: Set<WallpaperReference>,

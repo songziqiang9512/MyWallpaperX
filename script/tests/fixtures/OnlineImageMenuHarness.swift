@@ -106,6 +106,9 @@ private typealias WallpaperLibraryWorkspace = MenuWorkspace
 private typealias SteamWorkshopService = MenuSteam
 private typealias PixabayService = MenuOnline
 @MainActor private enum WallpaperLibraryQuery {
+    static func hasRetainedRelationship(_ reference: WallpaperReference, in state: MenuWorkspace.Relationships) throws -> Bool {
+        preconditionFailure("Online images must use their original record, not library retention")
+    }
     static func canonicalReferences<S: Sequence>(_ references: S, relationships: MenuWorkspace.Relationships) throws
         -> [WallpaperReference: WallpaperReference] where S.Element == WallpaperReference {
         Dictionary(references.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })

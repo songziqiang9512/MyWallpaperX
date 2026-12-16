@@ -99,6 +99,23 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
         }
         do {
             let (workspace, steam, pixabay) = setup()
+            let original = try menu(workspace, steam, pixabay)!
+            let old = workspace.relationships
+            let loop = WallpaperReference(provider: .videoLibrary, sourceID: "cycle")
+            let aliases = [WallpaperReferenceAlias(alias: loop, canonical: loop, proof: .explicitUserRelocation)]
+            func snapshot(_ recent: [WallpaperRecentUse]) -> UserCollectionsSnapshot {
+                .init(revision: 2, resetEpoch: old.resetEpoch, playlists: [], members: [], favorites: old.favorites,
+                      recent: recent, aliases: aliases, locators: old.locators)
+            }
+            workspace.relationships = snapshot([])
+            checks["unused-cycle-does-not-hide-retained-workshop-recovery"] = try menu(workspace, steam, pixabay) != nil
+            workspace.relationships = snapshot([.init(reference: loop, lastSuccessfulUseAt: nil, commitSequence: 1)])
+            invoke(original, "重新下载")
+            checks["participating-cycle-revokes-recovery-despite-earlier-match"] = try steam.downloads.isEmpty
+                && (try menu(workspace, steam, pixabay)) == nil
+        }
+        do {
+            let (workspace, steam, pixabay) = setup()
             let commands = WallpaperLibraryCommands(workspace, steam, pixabay)
             let recovery = commands.makePrimaryAction(for: try workspace.content(for: steamRef))
             recovery?()
@@ -122,7 +139,8 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
                 workspace.catalog = .init(videos: [missing])
                 pixabay.items = [.init(id: 125, metadataVersion: 1)]
                 let projected = try workspace.content(for: reference)
-                let recovery = WallpaperLibraryCommands(workspace, steam, pixabay).makePrimaryAction(for: projected)
+                let commands = WallpaperLibraryCommands(workspace, steam, pixabay)
+                let recovery = commands.makePrimaryAction(for: projected)
                 recovery?()
                 let recoveryMenu = try menu(workspace, steam, pixabay, reference)
                 checks["trusted-\(reference.provider.rawValue)-missing-backing-retains-canonical-recovery"] = projected.reference == reference
@@ -137,7 +155,8 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
                 publishedAvailability: .unavailable, capabilities: [.inspect], metadata: .init(), acquisition: .idle, update: .idle, aliases: [])])
             let current = try workspace.content(for: steamRef)
             let rejectedMenu = try menu(workspace, steam, pixabay)
-            checks["unproven-cross-provider-backing-cannot-authorize-recovery"] = WallpaperLibraryCommands(workspace, steam, pixabay).makePrimaryAction(for: current) == nil
+            let commands = WallpaperLibraryCommands(workspace, steam, pixabay)
+            checks["unproven-cross-provider-backing-cannot-authorize-recovery"] = commands.makePrimaryAction(for: current) == nil
                 && rejectedMenu == nil
         }
         do {
@@ -246,7 +265,8 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
             let (workspace, steam, pixabay) = setup(pixabayRef)
             let pageOnly = try menu(workspace, steam, pixabay, pixabayRef)!
             checks["uncached-pixabay-metadata-retains-fixed-id-retry-without-inventing-download-url"] = pageOnly.items.map(\.title) == ["重新下载", "查看 Pixabay 原网页"]
-            let uncached = WallpaperLibraryCommands(workspace, steam, pixabay).makePrimaryAction(for: try workspace.content(for: pixabayRef))
+            let commands = WallpaperLibraryCommands(workspace, steam, pixabay)
+            let uncached = commands.makePrimaryAction(for: try workspace.content(for: pixabayRef))
             uncached?()
             checks["uncached-pixabay-return-resolves-the-fixed-id-through-original-source"] = uncached != nil && pixabay.retriedIDs == [125] && pixabay.items.isEmpty
             invoke(pageOnly, "查看 Pixabay 原网页")

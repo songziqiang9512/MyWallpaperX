@@ -138,10 +138,7 @@ import AppKit
         if reference.provider == .wallhaven || reference.provider == .pixiv {
             return OnlineImageLibrary.shared.record(for: reference) != nil ? current : nil
         }
-        let state = workspace.relationships
-        let related = state.members.map(\.reference) + state.favorites.map(\.reference) + state.recent.map(\.reference)
-        guard let canonical = try? WallpaperLibraryQuery.canonicalReferences(Set(related), relationships: state),
-              related.contains(where: { canonical[$0] == reference }) else { return nil }
+        guard (try? WallpaperLibraryQuery.hasRetainedRelationship(reference, in: workspace.relationships)) == true else { return nil }
         return current
     }
 }
