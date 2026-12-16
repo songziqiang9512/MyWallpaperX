@@ -9,7 +9,7 @@
 
 [属性目录](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift)按定义顺序保留每个键最后一个已提供的默认值（包括空字符串、零和 false）。只求有效值且没有覆盖时直接返回默认值。[文档解析](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyResolver.swift)在同一次调用中按原下标核对覆盖与显隐所需的类型，不跨文档复用。重名键保留默认值，但不接纳覆盖，也不据此认定类型；Combo 覆盖仍须匹配原选项的类型和值。见[默认值、覆盖及显隐回归](../../../script/tests/scene/test_scene_color_visibility_bindings.py)。
 
-加载文档时，[绑定解析](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyBindings.swift)按排序后的键收集绑定和诊断，启动值写回仍按原字典遍历、先处理子项。两遍各自沿当前分支维护路径，返回上一级时撤出刚访问的键或数组下标。已记录的绑定、诊断和启动值路径保留各自的快照，不能串到相邻图层或效果。
+加载文档时，[绑定解析与启动值写回](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyBindings.swift)共用一次遍历和作者目标判定，只复制发生改动的容器。启动值仍按原字典遍历、先处理子项；绑定报告按路径恢复原键排序及数组顺序。合法 Script provider 的内层 fallback 继续参与启动值求解，但不产生独立报告或运行 writer。
 
 完整动态快照从作者值起算。三路输入的条目总数不超过候选变换层数的一半时，按输入目标核对最终生效值；否则逐层检查。只有非作者来源、有限的三分量 `origin`、`scale` 或 `angles` 才标记动态层。同帧叠加时，Timeline 不覆盖更高优先级的来源。局部刷新先校验结构与替换范围，再只重置选中目标，并复核受影响层的全部变换字段。准备候选不发布，事务仍按最终值而非来源判断代际变化。
 

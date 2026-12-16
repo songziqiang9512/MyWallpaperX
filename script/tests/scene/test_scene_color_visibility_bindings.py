@@ -44,6 +44,46 @@ import Foundation
             displayCondition: nil, defaultValue: value, options: [])
     }
 
+    static func sharedTraversalChecks() throws -> [String: Bool] {
+        let root: [String: Any] = ["objects": [
+            ["id": 10, "color": ["user": "palette", "value": "0 0 0"],
+             "visible": ["user": "palette", "value": false],
+             "alpha": ["user": "missing", "value": ["user": "opacity", "value": 0.8]],
+             "instanceoverride": ["brightness": ["user": "opacity", "value": 0.65]],
+             "text": ["value": "title", "script": "export function update(value) { return value; }",
+                      "scriptproperties": ["format": ["user": "format", "value": ["user": "legacy", "value": "MM|dd"]]]]],
+            ["id": 11, "visible": ["user": ["name": "layout", "condition": ["not": true]], "value": true]],
+        ]]
+        let decoded = try JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: root)) as! [String: Any]
+        let result = SceneUserPropertyDocumentResolver().resolve(root: decoded,
+            effectiveValues: ["palette": .string("1 1 1"), "opacity": .number(0.3), "legacy": .string("yyyy")],
+            propertyKinds: ["palette": .color])
+        let authored = SceneUserPropertyBindingParser().parse(root: decoded)
+        let objects = result.root["objects"] as! [[String: Any]]
+        let object = objects[0]
+        let alpha = object["alpha"] as? [String: Any]
+        let inner = alpha?["value"] as? [String: Any]
+        let particle = (object["instanceoverride"] as? [String: Any])?["brightness"] as? [String: Any]
+        let provider = ((object["text"] as? [String: Any])?["scriptproperties"] as? [String: Any])?["format"] as? [String: Any]
+        let fallback = provider?["value"] as? [String: Any]
+        return [
+            "reportOnlyMatches": authored.bindings == result.bindingReport.bindings
+                && authored.diagnostics == result.bindingReport.diagnostics,
+            "sortedBindings": authored.bindings.map(\.path.description) == [
+                "$.objects[0].alpha", "$.objects[0].alpha.value", "$.objects[0].color",
+                "$.objects[0].text.scriptproperties.format", "$.objects[0].visible"],
+            "fallbackResolvedWithoutWriter": fallback?["value"] as? String == "yyyy",
+            "childBeforeUnresolvedParent": inner?["value"] as? Double == 0.3,
+            "retainedVisibility": (object["visible"] as? [String: Any])?["value"] as? Bool == false,
+            "inertBrightness": particle?["value"] as? Double == 0.65,
+            "malformedInReport": authored.diagnostics.contains {
+                $0.path.description == "$.objects[1].visible" && $0.kind == .malformedUserReference
+            },
+            "diagnosticsRemainInLanes": result.diagnostics.starts(with: authored.diagnostics)
+                && result.diagnostics.filter { $0.kind == .missingEffectiveValue }.count == 2,
+        ]
+    }
+
     static func fixture(seed: Any = false, script: Bool = false, id: Int = 10,
         kind: SceneUserPropertyKind = .color, definitionCount: Int = 1,
         conditional: Bool = false, effect: Bool = false,
@@ -317,7 +357,9 @@ import Foundation
     static func main() throws {
         let payload = ["startup": try startupChecks(), "compiler": try compilerChecks(),
             "fallback": typedFallbackChecks(), "live": liveChecks()]
-        print(String(decoding: try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]), as: UTF8.self))
+        var outcomes = payload
+        outcomes["sharedTraversal"] = try sharedTraversalChecks()
+        print(String(decoding: try JSONSerialization.data(withJSONObject: outcomes, options: [.sortedKeys]), as: UTF8.self))
     }
 }
 '''
@@ -352,6 +394,9 @@ class SceneColorVisibilityBindingTests(unittest.TestCase):
 
     def test_startup_preserves_both_boolean_seeds_and_script_metadata(self) -> None:
         self.assert_checks("startup")
+
+    def test_single_walk_preserves_report_and_startup_fallback_contracts(self) -> None:
+        self.assert_checks("sharedTraversal")
 
     def test_compiler_retains_typed_fallback_and_real_material_peers(self) -> None:
         for prefix in ("mismatchHasExplicit", "onlyLegalPeers", "programRoundTrip", "zeroLayerID"):

@@ -241,17 +241,125 @@ nonisolated struct SceneUserPropertyResolution {
 
 nonisolated struct SceneUserPropertyBindingParser {
     nonisolated func parse(root: [String: Any]) -> SceneUserPropertyBindingReport {
+        scan(root: root, effectiveValues: nil).bindingReport
+    }
+
+    nonisolated func scan(
+        root: [String: Any],
+        effectiveValues: [String: SceneUserPropertyValue]?,
+        propertyKinds: [String: SceneUserPropertyKind] = [:]
+    ) -> SceneUserPropertyResolution {
         var bindings: [SceneUserPropertyBinding] = []
-        var diagnostics: [SceneUserPropertyBindingDiagnostic] = []
+        var bindingDiagnostics: [SceneUserPropertyBindingDiagnostic] = []
+        var resolutionDiagnostics: [SceneUserPropertyBindingDiagnostic] = []
+        var resolvedCount = 0
+        var startupValuePaths: Set<SceneUserPropertyPath> = []
         var path: [SceneUserPropertyPathComponent] = []
-        visit(
-            root,
-            path: &path,
-            root: root,
-            bindings: &bindings,
-            diagnostics: &diagnostics
-        )
-        return SceneUserPropertyBindingReport(bindings: bindings, diagnostics: diagnostics)
+
+        // Return only edited containers so all untouched authored subtrees survive
+        // unchanged. Keep reporting and startup resolution independent: a
+        // provider fallback may contain value wrappers not exposed as writers.
+        func visit(_ value: Any, reporting: Bool) -> Any? {
+            if let dictionary = value as? [String: Any] {
+                var prepared: (reference: SceneUserPropertyBindingReference, target: SceneUserPropertyBindingTarget)?
+                var retainedVisibility = false
+                var ownsProviderFallback = false
+                if dictionary["user"] != nil {
+                    switch reference(in: dictionary) {
+                    case .success(nil): break
+                    case let .failure(error):
+                        if reporting {
+                            bindingDiagnostics.append(.init(
+                                kind: .malformedUserReference, path: .init(components: path), propertyKey: nil,
+                                message: error == .invalidCondition ? String(localized: "The conditional binding value can’t be resolved.") : String(localized: "The user binding is missing a valid key.")
+                            ))
+                        }
+                    case let .success(reference?):
+                        let target = target(for: path, root: root)
+                        prepared = (reference, target)
+                        if reporting {
+                            let binding = makeBinding(dictionary, path: .init(components: path),
+                                reference: reference, target: target, diagnostics: &bindingDiagnostics)
+                            bindings.append(binding.value)
+                            ownsProviderFallback = binding.ownsProviderFallback
+                            retainedVisibility = binding.value.preservesAuthoredVisibility(
+                                propertyKind: propertyKinds[reference.key])
+                        }
+                    }
+                }
+                var updated: [String: Any]?
+                for (key, child) in dictionary {
+                    if Self.skipsInactiveParticleBrightness(key, under: path, root: root) { continue }
+                    let reportChild = reporting && !(ownsProviderFallback && key == "value")
+                    if !reportChild && effectiveValues == nil { continue }
+                    path.append(.key(key))
+                    let edit = visit(child, reporting: reportChild)
+                    path.removeLast()
+                    if let edit {
+                        if updated == nil { updated = dictionary }
+                        updated?[key] = edit
+                    }
+                }
+                guard let effectiveValues, let (reference, target) = prepared,
+                      !retainedVisibility else { return updated }
+                // Scripted transforms read the effective value on their typed lane.
+                if case .scriptedLayerTransform = target { return updated }
+                let propertyPath = SceneUserPropertyPath(components: path)
+                guard let effectiveValue = effectiveValues[reference.key] else {
+                    if reference.condition == nil { startupValuePaths.insert(propertyPath) }
+                    resolutionDiagnostics.append(.init(
+                        kind: .missingEffectiveValue, path: propertyPath, propertyKey: reference.key,
+                        message: String(localized: "The property has no definition or effective override; the wrapper default is kept.")
+                    ))
+                    return updated
+                }
+                if let condition = reference.condition {
+                    guard target.acceptsConditionalBoolean else { return updated }
+                    if updated == nil { updated = dictionary }
+                    updated?["value"] = effectiveValue.matches(condition)
+                } else {
+                    if updated == nil { updated = dictionary }
+                    updated?["value"] = effectiveValue.foundationValue
+                }
+                startupValuePaths.insert(propertyPath)
+                resolvedCount += 1
+                return updated
+            }
+            if let array = value as? [Any] {
+                var updated: [Any]?
+                for (index, child) in array.enumerated() {
+                    path.append(.index(index))
+                    let edit = visit(child, reporting: reporting)
+                    path.removeLast()
+                    if let edit {
+                        if updated == nil { updated = array }
+                        updated?[index] = edit
+                    }
+                }
+                return updated
+            }
+            return nil
+        }
+
+        let resolved = visit(root, reporting: true) as? [String: Any] ?? root
+        // Resolution follows source iteration for fallback diagnostics. Preserve
+        // the parser's separate sorted-key preorder only on collected paths.
+        func pathPrecedes(_ lhs: SceneUserPropertyPath, _ rhs: SceneUserPropertyPath) -> Bool {
+            lhs.components.lexicographicallyPrecedes(rhs.components) { lhs, rhs in
+                switch (lhs, rhs) {
+                case let (.key(a), .key(b)): a < b
+                case let (.index(a), .index(b)): a < b
+                case (.key, .index): true
+                case (.index, .key): false
+                }
+            }
+        }
+        bindings.sort { pathPrecedes($0.path, $1.path) }
+        bindingDiagnostics.sort { pathPrecedes($0.path, $1.path) }
+        return .init(root: resolved,
+            bindingReport: .init(bindings: bindings, diagnostics: bindingDiagnostics),
+            diagnostics: bindingDiagnostics + resolutionDiagnostics,
+            resolvedBindingCount: resolvedCount, startupValuePaths: startupValuePaths)
     }
 
     nonisolated func reference(
@@ -492,53 +600,6 @@ nonisolated struct SceneUserPropertyBindingParser {
         case invalidCondition
     }
 
-    private nonisolated func visit(
-        _ value: Any,
-        path: inout [SceneUserPropertyPathComponent],
-        root: [String: Any],
-        bindings: inout [SceneUserPropertyBinding],
-        diagnostics: inout [SceneUserPropertyBindingDiagnostic]
-    ) {
-        if let dictionary = value as? [String: Any] {
-            var ownsProviderFallback = false
-            if dictionary.keys.contains("user") {
-                ownsProviderFallback = appendBinding(
-                    dictionary,
-                    path: path,
-                    root: root,
-                    bindings: &bindings,
-                    diagnostics: &diagnostics
-                )
-            }
-            for key in dictionary.keys.sorted() {
-                guard !(ownsProviderFallback && key == "value"),
-                      !Self.skipsInactiveParticleBrightness(key, under: path, root: root),
-                      let child = dictionary[key] else { continue }
-                path.append(.key(key))
-                visit(
-                    child,
-                    path: &path,
-                    root: root,
-                    bindings: &bindings,
-                    diagnostics: &diagnostics
-                )
-                path.removeLast()
-            }
-        } else if let array = value as? [Any] {
-            for (index, child) in array.enumerated() {
-                path.append(.index(index))
-                visit(
-                    child,
-                    path: &path,
-                    root: root,
-                    bindings: &bindings,
-                    diagnostics: &diagnostics
-                )
-                path.removeLast()
-            }
-        }
-    }
-
     nonisolated static func skipsInactiveParticleBrightness(
         _ key: String, under path: [SceneUserPropertyPathComponent], root: [String: Any]
     ) -> Bool {
@@ -553,73 +614,57 @@ nonisolated struct SceneUserPropertyBindingParser {
         }
     }
 
-    private nonisolated func appendBinding(
+    private nonisolated func makeBinding(
         _ dictionary: [String: Any],
-        path: [SceneUserPropertyPathComponent],
-        root: [String: Any],
-        bindings: inout [SceneUserPropertyBinding],
+        path: SceneUserPropertyPath,
+        reference: SceneUserPropertyBindingReference,
+        target: SceneUserPropertyBindingTarget,
         diagnostics: inout [SceneUserPropertyBindingDiagnostic]
-    ) -> Bool {
-        let propertyPath = SceneUserPropertyPath(components: path)
-        switch reference(in: dictionary) {
-        case .success(nil):
-            return false
-        case let .failure(error):
-            diagnostics.append(.init(
-                kind: .malformedUserReference,
-                path: propertyPath,
-                propertyKey: nil,
-                message: error == .invalidCondition ? String(localized: "The conditional binding value can’t be resolved.") : String(localized: "The user binding is missing a valid key.")
-            ))
-            return false
-        case let .success(reference?):
-            let target = target(for: path, root: root)
-            let fallbackValue: SceneUserPropertyValue?
-            let ownsProviderFallback: Bool
-            if case .scriptProperty = target,
-               let rawInput = SceneJSONValue(jsonObject: dictionary),
-               let input = SceneScriptUserPropertyInputContract.dynamicInput(rawInput),
-               input.userPropertyKey == reference.key,
-               input.condition == reference.condition {
-                // The runtime input codec owns this exact nested-provider
-                // contract too: outer key is live, terminal primitive is fallback.
-                fallbackValue = SceneScriptUserPropertyInputContract.userPropertyValue(input.fallback)
-                ownsProviderFallback = true
-            } else {
-                fallbackValue = SceneUserPropertyValue.parse(dictionary["value"])
-                ownsProviderFallback = false
-            }
-            var binding = SceneUserPropertyBinding(
-                reference: reference,
-                fallbackValue: fallbackValue,
-                path: propertyPath,
-                target: target
-            )
-            if case .shaderValue = target, dictionary["user"] is String,
-               dictionary["value"] == nil || dictionary["value"] is NSNull,
-               dictionary["animation"] == nil, dictionary["script"] == nil,
-               dictionary["scriptproperties"] == nil {
-                binding.hasUnspecifiedEffectSeed = true
-            }
-            bindings.append(binding)
-            if case let .unsupported(reason) = target {
-                diagnostics.append(.init(
-                    kind: .unsupportedTarget,
-                    path: propertyPath,
-                    propertyKey: reference.key,
-                    message: reason
-                ))
-            }
-            if reference.isConditional, !target.acceptsConditionalBoolean {
-                diagnostics.append(.init(
-                    kind: .unsupportedConditionalTarget,
-                    path: propertyPath,
-                    propertyKey: reference.key,
-                    message: String(localized: "Conditional bindings are evaluated only for Boolean targets such as visibility.")
-                ))
-            }
-            return ownsProviderFallback
+    ) -> (value: SceneUserPropertyBinding, ownsProviderFallback: Bool) {
+        let fallbackValue: SceneUserPropertyValue?
+        let ownsProviderFallback: Bool
+        if case .scriptProperty = target,
+           let rawInput = SceneJSONValue(jsonObject: dictionary),
+           let input = SceneScriptUserPropertyInputContract.dynamicInput(rawInput),
+           input.userPropertyKey == reference.key,
+           input.condition == reference.condition {
+            // The runtime input codec owns this exact nested-provider
+            // contract too: outer key is live, terminal primitive is fallback.
+            fallbackValue = SceneScriptUserPropertyInputContract.userPropertyValue(input.fallback)
+            ownsProviderFallback = true
+        } else {
+            fallbackValue = SceneUserPropertyValue.parse(dictionary["value"])
+            ownsProviderFallback = false
         }
+        var binding = SceneUserPropertyBinding(
+            reference: reference,
+            fallbackValue: fallbackValue,
+            path: path,
+            target: target
+        )
+        if case .shaderValue = target, dictionary["user"] is String,
+           dictionary["value"] == nil || dictionary["value"] is NSNull,
+           dictionary["animation"] == nil, dictionary["script"] == nil,
+           dictionary["scriptproperties"] == nil {
+            binding.hasUnspecifiedEffectSeed = true
+        }
+        if case let .unsupported(reason) = target {
+            diagnostics.append(.init(
+                kind: .unsupportedTarget,
+                path: path,
+                propertyKey: reference.key,
+                message: reason
+            ))
+        }
+        if reference.isConditional, !target.acceptsConditionalBoolean {
+            diagnostics.append(.init(
+                kind: .unsupportedConditionalTarget,
+                path: path,
+                propertyKey: reference.key,
+                message: String(localized: "Conditional bindings are evaluated only for Boolean targets such as visibility.")
+            ))
+        }
+        return (binding, ownsProviderFallback)
     }
 
     private nonisolated static func object(
