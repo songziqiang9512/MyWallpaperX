@@ -87,55 +87,58 @@ nonisolated struct SceneScriptVectorCandidate: Sendable {
 /// candidates are only metadata until resolved-material admission identifies
 /// an actual consumer; projecting this catalog never evaluates JavaScript.
 nonisolated struct SceneScriptVectorCandidateCatalog: Sendable {
-    let candidates: [SceneScriptVectorCandidate]
+    private let candidates: [SceneScriptVectorCandidate]
+    private let candidateIndices: [SceneDynamicTarget: Int]
     let duplicateTargets: Set<SceneDynamicTarget>
     /// One prepared shader proof shared by material properties and source consumers.
-    let materialBindings: [SceneBaseMaterialColorModulationCompiler.Binding]
+    private(set) var materialBindings: [SceneBaseMaterialColorModulationCompiler.Binding]
 
     static let empty = Self(candidates: [])
 
     init(candidates: [SceneScriptVectorCandidate], materialBindings: [SceneBaseMaterialColorModulationCompiler.Binding] = []) {
         self.materialBindings = materialBindings
         self.candidates = candidates
-        let counts = Dictionary(grouping: candidates, by: { $0.definition.target })
-            .mapValues(\.count)
-        duplicateTargets = Set(counts.compactMap { target, count in
-            count > 1 ? target : nil
-        })
+        var indices: [SceneDynamicTarget: Int] = [:]
+        var duplicates: Set<SceneDynamicTarget> = []
+        for (index, candidate) in candidates.enumerated() {
+            let target = candidate.definition.target
+            guard !duplicates.contains(target) else { continue }
+            if indices.updateValue(index, forKey: target) != nil {
+                indices.removeValue(forKey: target)
+                duplicates.insert(target)
+            }
+        }
+        candidateIndices = indices
+        duplicateTargets = duplicates
     }
 
     var uniqueCandidates: [SceneScriptVectorCandidate] {
-        candidates.filter { !duplicateTargets.contains($0.definition.target) }
+        guard !duplicateTargets.isEmpty else { return candidates }
+        return candidates.filter { !duplicateTargets.contains($0.definition.target) }
     }
 
-    var definitions: [SceneDynamicTargetDefinition] {
-        candidates.map(\.definition)
-    }
-
-    var targets: Set<SceneDynamicTarget> {
-        Set(uniqueCandidates.map { $0.definition.target })
-    }
+    var targets: Set<SceneDynamicTarget> { Set(candidateIndices.keys) }
 
     var passTargets: Set<SceneDynamicTarget> {
-        Set(uniqueCandidates.compactMap { candidate in
-            guard case .effectConstant = candidate.definition.target else {
-                return nil
-            }
-            return candidate.definition.target
+        Set(candidateIndices.keys.filter {
+            if case .effectConstant = $0 { return true }
+            return false
         })
     }
 
     func consumesUserProperty(
         key: String, target: SceneDynamicTarget, valueType: SceneDynamicValueType?
     ) -> Bool {
-        uniqueCandidates.contains {
-            $0.userPropertyInputKey == key && $0.definition.target == target
-                && $0.definition.valueType == valueType
-        }
+        guard let index = candidateIndices[target] else { return false }
+        let candidate = candidates[index]
+        return candidate.userPropertyInputKey == key && candidate.definition.valueType == valueType
     }
 
     var nonPassTargets: Set<SceneDynamicTarget> {
-        targets.subtracting(passTargets)
+        Set(candidateIndices.keys.filter {
+            if case .effectConstant = $0 { return false }
+            return true
+        })
     }
 
     var animationTargets: Set<SceneDynamicTarget> {
@@ -144,26 +147,21 @@ nonisolated struct SceneScriptVectorCandidateCatalog: Sendable {
         })
     }
 
+    func replacingMaterialBindings(
+        _ bindings: [SceneBaseMaterialColorModulationCompiler.Binding]
+    ) -> Self {
+        var copy = self
+        copy.materialBindings = bindings
+        return copy
+    }
+
     func excludingTargets(
         _ targets: Set<SceneDynamicTarget>
-    ) -> SceneScriptVectorCandidateCatalog {
+    ) -> Self {
         guard !targets.isEmpty else { return self }
         return .init(candidates: candidates.filter {
             !targets.contains($0.definition.target)
         }, materialBindings: materialBindings)
-    }
-
-    var admittedScaleLayerIDs: Set<Int> {
-        Set(uniqueCandidates.compactMap { candidate in
-            guard case let .layer(layerID, .scale) = candidate.definition.target else {
-                return nil
-            }
-            return layerID
-        })
-    }
-
-    var dynamicImageModelPaths: Set<String> {
-        Set(uniqueCandidates.flatMap(\.dynamicImageReferences).map(\.modelPath))
     }
 
     var dynamicImageMaterialColorTargets: [String: SceneDynamicTarget] {

@@ -261,10 +261,7 @@ nonisolated struct SceneRuntimeModelBuilder {
             materialInstancesByLayerID: sceneDocument.materialInstancesByLayerID,
             propertyCompilation: proposedMaterialPropertyCompilation, namedLayerIDs: namedMaterialLayerIDs
         )
-        let propertyVectorProjection = SceneScriptVectorCandidateCatalog(
-            candidates: rawPropertyVectorProjection.candidates,
-            materialBindings: admittedMaterials
-        )
+        let propertyVectorProjection = rawPropertyVectorProjection.replacingMaterialBindings(admittedMaterials)
         let sceneBindings = sceneDocument.userPropertyResolution.bindingReport
         let activeSceneBindings = usesHDRWorkingDomain && appliesBloom ? sceneBindings.bindings
             : sceneBindings.bindings.filter { binding in

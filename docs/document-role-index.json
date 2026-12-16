@@ -907,10 +907,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6913df1b5b08675791646b550b0d38bc62efc1abb99cccaad9f02f8fc4eb391a",
+        "sourceSHA256": "db3f4cc86c760ee587c581eba0fe85c7d8b65fa7be4c04e795b572813c3b1d35",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Puppet 动画采样、脚本失败、调试统计及可见性父链的本次调用边界。",
-        "limitations": "可见性已做 Linux 等价与 CPU 对照，未运行原生多屏或 GPU，不据此推断首个可见帧用时或视觉一致性。"
+        "scope": "核对 SceneScript 完整候选的唯一作者顺序、重复拒绝、属性身份及材质证明采纳边界。",
+        "limitations": "Linux typed catalog 等价及合成 CPU 循环；未运行原生 QuickJS/Metal，不能推断真实作品首帧时长或视觉一致性。"
       }
     },
     {

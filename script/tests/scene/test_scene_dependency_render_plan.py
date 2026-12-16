@@ -64,6 +64,14 @@ HARNESS_SOURCE = "\n".join(
 
 
 class SceneDependencyRenderPlanTests(unittest.TestCase):
+    def test_newly_ready_provider_precedes_later_authored_peers_at_the_same_cut(self) -> None:
+        self.assertEqual(self.result["authoredReadyOrder"], {
+            "sharedCutOrder": [20, 30, 10, 40],
+            "prepared": [20, 30, 10, 40, 99],
+            "afterExclusion": [20, 30, 10],
+            "unchangedPlan": True,
+        })
+
     def test_base_material_named_source_follows_current_override(self) -> None:
         for name, passed in self.result["baseMaterialNamedSource"].items():
             with self.subTest(name=name):

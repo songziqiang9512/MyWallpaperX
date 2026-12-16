@@ -38,6 +38,42 @@ extension Harness {
         ]
     }
 
+    static func authoredReadyOrderChecks() -> [String: Any] {
+        let authored = [70, 10, 20, 30, 40, 99]
+        let graphs: Set<Int> = [10, 20, 30, 40, 99]
+        func edge(_ consumer: Int, _ provider: Int, _ name: String) -> SceneDependencyRenderPlan.Binding {
+            .init(consumerLayerID: consumer, providerLayerID: provider,
+                slot: .init(effectID: name, passIndex: 0, slotIndex: 1),
+                blendMode: 0, kind: .resolvedMaterial, requiresResolvedMaterialProgram: true)
+        }
+        let drop = edge(70, 40, "optional")
+        let lastBinding = edge(10, 30, "late")
+        let plan = SceneDependencyRenderPlan(references: [], namedReferenceConsumerLayerIDs: [],
+            executableUtilityConsumerLayerIDs: [], multiProviderCandidateLayerIDs: [],
+            multiProviderAggregatesByConsumerLayerID: [
+                70: .init(consumerLayerID: 70, bindings: [
+                    edge(70, 10, "combined"), edge(70, 20, "separate"), drop,
+                ]),
+                10: .init(consumerLayerID: 10, bindings: [lastBinding, edge(10, 30, "same-source")]),
+            ],
+            requiredEffectConsumerLayerIDs: [], bindingsByConsumerLayerID: [:],
+            staticModelBindingsByConsumerLayerID: [:], baseMaterialNamedSources: [:],
+            requiredProviderLayerIDs: [10, 20, 30, 40],
+            requiredGraphOutputProviderLayerIDs: graphs, staticLayerSourcePassthroughBlockedLayerIDs: [],
+            cyclicLayerIDs: [], issues: [])
+        let source = plan.sourcePreparationPlan(authoredLayerIDs: authored, availableExecutionLayerIDs: graphs,
+            visibleRootLayerIDs: [70, 99], activeStaticModelConsumerLayerIDs: [],
+            sourceAfterLayerIDByLayerID: [:])
+        let full = source?.preparationSchedule()
+        let excluded = source?.preparationSchedule(excludingSlotsByConsumerLayerID: [70: [drop.slot]])
+        return [
+            "sharedCutOrder": full?.prepassProviderLayerIDs ?? [],
+            "prepared": full?.preparationLayerIDs ?? [],
+            "afterExclusion": excluded?.prepassProviderLayerIDs ?? [],
+            "unchangedPlan": source?.preparationSchedule() == full && full != nil,
+        ]
+    }
+
     static func imageBlendResults() -> [String: Any] {
         let imageBlend = imageBlendBinding()
         let parentBase = imageBlendBinding(providerVisible: true, providerChildLayerIDs: [305])

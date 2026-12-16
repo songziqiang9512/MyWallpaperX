@@ -322,10 +322,8 @@ extension SceneDesktopWallpaperHost {
         SceneTimelineFrameEvidence.recordProgram(timelineProgram,
             evidenceWindow: SceneDesktopWallpaperHost.usesDebugEvidenceWindow)
 #endif
-        let propertyVectorNonPassTargets = model.propertyVectorProjection.nonPassTargets
         let propertyVectorPassCandidateTargets = model.propertyVectorProjection.passTargets
-        let propertyVectorScriptTargets = propertyVectorNonPassTargets
-            .union(propertyVectorPassCandidateTargets)
+        let propertyVectorScriptTargets = model.propertyVectorProjection.targets
         let timelineDefinitions = Set(timelineProgram.bindings.map(\.definition))
         let timelineTargets = Set(timelineDefinitions.map(\.target))
         let propertyBindingDefinitions = runtimeInput.propertyBindingProgram.definitions

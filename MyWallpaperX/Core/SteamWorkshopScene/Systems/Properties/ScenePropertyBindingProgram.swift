@@ -440,40 +440,41 @@ nonisolated struct ScenePropertyBindingCompiler {
         var rebuildRequiredKeys = Set(report.diagnostics.compactMap(\.propertyKey))
         let propertiesByKey = Dictionary(grouping: catalog.definitions, by: \.key)
         let sortedBindings = Self.ordered(report.bindings, by: Self.bindingKey)
-        let bindingsByPropertyKey = Dictionary(
-            grouping: sortedBindings.filter {
-                $0.reference.isConditional && $0.target.acceptsConditionalBoolean
-            },
-            by: \.reference.key
+        typealias Mapped = (
+            target: SceneDynamicTarget, valueType: SceneDynamicValueType, propertyKind: SceneUserPropertyKind
         )
-        let conditionalBooleanDomains = Dictionary(
-            uniqueKeysWithValues: bindingsByPropertyKey.compactMap {
-                propertyKey, bindings -> (String, [String])? in
-                guard let domain = Self.conditionalBooleanDomain(
-                    bindings: bindings,
-                    definitions: propertiesByKey[propertyKey] ?? []
-                ) else { return nil }
-                return (propertyKey, domain)
+        var mapped: [Mapped?] = []
+        mapped.reserveCapacity(sortedBindings.count)
+        var conditionalBindingsByKey: [String: [SceneUserPropertyBinding]] = [:]
+        // Keep only the sorted diagnostic witness and whether the target collided.
+        var claims: [SceneDynamicTarget: (first: Int, duplicate: Bool)] = [:]
+        for (index, binding) in sortedBindings.enumerated() {
+            let key = binding.reference.key
+            if binding.reference.isConditional && binding.target.acceptsConditionalBoolean {
+                conditionalBindingsByKey[key, default: []].append(binding)
             }
-        )
-        let admittedConditionalBooleanKeys = Set(
-            conditionalBooleanDomains.keys
-        )
-        var targetBindings: [SceneDynamicTarget: [SceneUserPropertyBinding]] = [:]
-        for binding in sortedBindings {
-            if case let .cameraPathZoom(id) = binding.target, id != cameraInputLayerID { continue }
-            let definitions = propertiesByKey[binding.reference.key] ?? []
-            let propertyKind = definitions.count == 1 ? definitions[0].kind : nil
-            guard let target = Self.map(
-                binding,
-                propertyKind: propertyKind
-            )?.target else { continue }
-            targetBindings[target, default: []].append(binding)
+            if case let .cameraPathZoom(id) = binding.target, id != cameraInputLayerID {
+                mapped.append(nil)
+                continue
+            }
+            let definitions = propertiesByKey[key] ?? []
+            let projection = Self.map(binding, propertyKind: definitions.count == 1 ? definitions[0].kind : nil)
+            mapped.append(projection)
+            if let target = projection?.target {
+                if let slot = claims.index(forKey: target) {
+                    claims.values[slot].duplicate = true
+                } else {
+                    claims[target] = (index, false)
+                }
+            }
+        }
+        let conditionalBooleanDomains = conditionalBindingsByKey.compactMapValues { bindings in
+            Self.conditionalBooleanDomain(bindings: bindings, definitions: propertiesByKey[bindings[0].reference.key] ?? [])
         }
         var definitions: [SceneDynamicTargetDefinition] = []
         var instructions: [ScenePropertyBindingInstruction] = []
 
-        for binding in sortedBindings {
+        for (binding, projection) in zip(sortedBindings, mapped) {
             if case let .cameraPathZoom(id) = binding.target, id != cameraInputLayerID {
                 rebuildRequiredKeys.insert(binding.reference.key)
                 diagnostics.append(Self.compileDiagnostic(code: .unsupportedTarget,
@@ -484,10 +485,7 @@ nonisolated struct ScenePropertyBindingCompiler {
             let propertyKind = propertyDefinitions.count == 1
                 ? propertyDefinitions[0].kind
                 : nil
-            guard let mapped = Self.map(
-                binding,
-                propertyKind: propertyKind
-            ) else {
+            guard let mapped = projection else {
                 rebuildRequiredKeys.insert(binding.reference.key)
                 diagnostics.append(Self.compileDiagnostic(
                     code: .unsupportedTarget,
@@ -499,7 +497,7 @@ nonisolated struct ScenePropertyBindingCompiler {
             }
 
             let admitsConditionalBoolean = binding.target.acceptsConditionalBoolean
-                && admittedConditionalBooleanKeys.contains(binding.reference.key)
+                && conditionalBooleanDomains[binding.reference.key] != nil
             var isValid = true
             var validatedProjectDefault: SceneDynamicValue?
             if binding.reference.isConditional, !admitsConditionalBoolean {
@@ -620,7 +618,7 @@ nonisolated struct ScenePropertyBindingCompiler {
                 ))
                 continue
             }
-            guard targetBindings[mapped.target]?.count == 1 else {
+            guard claims[mapped.target]?.duplicate == false else {
                 rebuildRequiredKeys.insert(binding.reference.key)
                 continue
             }
@@ -689,8 +687,8 @@ nonisolated struct ScenePropertyBindingCompiler {
             ))
         }
 
-        for (target, bindings) in targetBindings where bindings.count > 1 {
-            guard let binding = bindings.first else { continue }
+        for (target, claim) in claims where claim.duplicate {
+            let binding = sortedBindings[claim.first]
             diagnostics.append(Self.compileDiagnostic(
                 code: .duplicateTarget,
                 binding: binding,

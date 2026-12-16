@@ -122,20 +122,16 @@ nonisolated extension SceneDependencyRenderPlan {
                 guard let cut = cuts[consumer] else { continue }
                 requestDependencies(for: consumer, at: cut)
             }
-            let ranks = Dictionary(uniqueKeysWithValues:
-                dependencyOrder.enumerated().map { ($0.element, $0.offset) })
-            let ordered = dependencyOrder.filter { cuts[$0] != nil }.sorted {
-                let lhs = cuts[$0]!, rhs = cuts[$1]!
-                return lhs == rhs ? ranks[$0]! < ranks[$1]! : lhs < rhs
-            }
+            let ordered = dependencyOrder.enumerated().compactMap { rank, layerID in
+                cuts[layerID].map { (layerID: layerID, cut: $0, rank: rank) }
+            }.sorted { ($0.cut, $0.rank) < ($1.cut, $1.rank) }
             var preparation: [Int] = []
             var prepass: [Int] = []
             var before: [Int: [Int]] = [:]
             var scheduledGraphs = Set<Int>()
             var authoredRawProviders = Set<Int>()
-            for layerID in ordered {
+            for (layerID, cut, _) in ordered {
                 let isGraph = graphs.contains(layerID)
-                let cut = cuts[layerID]!
                 if isGraph { preparation.append(layerID) }
                 if cut == ownCuts[layerID] {
                     if !isGraph { authoredRawProviders.insert(layerID) }
@@ -169,9 +165,10 @@ nonisolated extension SceneDependencyRenderPlan {
         previousEligibleProviderLayerIDs: Set<Int> = [],
         previousIneligibleConsumerLayerIDs: Set<Int> = []
     ) -> SourcePreparationPlan? {
-        guard Set(authoredLayerIDs).count == authoredLayerIDs.count else { return nil }
-        let positions = Dictionary(uniqueKeysWithValues:
-            authoredLayerIDs.enumerated().map { ($0.element, $0.offset) })
+        let positions = Dictionary(
+            authoredLayerIDs.enumerated().lazy.map { ($0.element, $0.offset) },
+            uniquingKeysWith: { first, _ in first })
+        guard positions.count == authoredLayerIDs.count else { return nil }
         let graphs = availableExecutionLayerIDs.intersection(positions.keys)
         let rawProviders = requiredProviderLayerIDs.subtracting(graphs)
             .subtracting(cyclicLayerIDs).intersection(positions.keys)
@@ -219,21 +216,30 @@ nonisolated extension SceneDependencyRenderPlan {
         bindingsByConsumer = bindingsByConsumer.mapValues { bindings in
             bindings.filter { needed.contains($0.providerLayerID) }
         }
-        var remaining = Dictionary(uniqueKeysWithValues: needed.map { ($0, 0) })
+        var remaining: [Int: Int] = [:]
         var consumersByProvider: [Int: Set<Int>] = [:]
         for consumer in needed.intersection(graphs) {
-            for provider in Set((bindingsByConsumer[consumer] ?? []).map(\.providerLayerID)) {
+            for binding in bindingsByConsumer[consumer] ?? []
+            where consumersByProvider[binding.providerLayerID, default: []].insert(consumer).inserted {
                 remaining[consumer, default: 0] += 1
-                consumersByProvider[provider, default: []].insert(consumer)
             }
         }
-        var order: [Int] = []
-        while order.count < needed.count {
-            guard let next = authoredLayerIDs.first(where: { remaining[$0] == 0 }) else { return nil }
-            order.append(next)
-            remaining.removeValue(forKey: next)
-            for consumer in consumersByProvider[next] ?? [] { remaining[consumer, default: 0] -= 1 }
+        // Ready providers can unlock an earlier authored consumer. A FIFO
+        // would change the order of independent captures at the same cut.
+        var ready = AuthoredReadyLayers()
+        for layerID in needed where remaining[layerID] == nil {
+            ready.insert(positions[layerID]!)
         }
+        var order: [Int] = []
+        while let position = ready.popFirst() {
+            let layerID = authoredLayerIDs[position]
+            order.append(layerID)
+            for consumer in consumersByProvider[layerID] ?? [] {
+                remaining[consumer, default: 0] -= 1
+                if remaining[consumer] == 0 { ready.insert(positions[consumer]!) }
+            }
+        }
+        guard order.count == needed.count else { return nil }
         var ownCuts: [Int: Int] = [:]
         for layerID in Set(order).union(executionRoots.intersection(positions.keys)) {
             if let trigger = sourceAfterLayerIDByLayerID[layerID] {
@@ -263,4 +269,36 @@ nonisolated extension SceneDependencyRenderPlan {
             executionRoots: executionRoots, directProviders: directProviders,
             previousCandidatesByConsumerLayerID: previousCandidatesByConsumerLayerID)
     }
+    /// Min-heap of authored indices scoped to one schedule reconstruction.
+    nonisolated private struct AuthoredReadyLayers {
+        private var ranks: [Int] = []
+
+        mutating func insert(_ rank: Int) {
+            ranks.append(rank)
+            var child = ranks.count - 1
+            while child > 0 {
+                let parent = (child - 1) / 2
+                guard ranks[parent] > rank else { break }
+                ranks.swapAt(parent, child)
+                child = parent
+            }
+        }
+
+        mutating func popFirst() -> Int? {
+            guard let last = ranks.popLast() else { return nil }
+            guard !ranks.isEmpty else { return last }
+            let first = ranks[0]
+            ranks[0] = last
+            var parent = 0
+            while parent < ranks.count / 2 {
+                var child = parent * 2 + 1
+                if child + 1 < ranks.count && ranks[child + 1] < ranks[child] { child += 1 }
+                guard ranks[child] < last else { break }
+                ranks.swapAt(parent, child)
+                parent = child
+            }
+            return first
+        }
+    }
+
 }

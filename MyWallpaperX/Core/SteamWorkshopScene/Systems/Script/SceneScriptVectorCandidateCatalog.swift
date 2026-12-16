@@ -61,7 +61,7 @@ nonisolated extension SceneScriptVectorProgram {
         let imageOwnerSources = SceneScriptQuickJSProgramCandidate.plannedOwnerSources(
             authoredDescriptor: descriptor, runtimeDescriptor: preparedDescriptor ?? descriptor,
             scriptBindings: scriptBindings, vectorProjection: projectedAuthored,
-            plannedVectorTargets: projectedAuthored.nonPassTargets.union(projectedAuthored.passTargets),
+            plannedVectorTargets: projectedAuthored.targets,
             timelineTargets: timelineTargets, scalarExcludedTargets: excludedTargets,
             stringExcludedTargets: excludedTargets,
             excludedStandaloneCursorLayerIDs: Set(excludedTargets.union(projectedAuthored.duplicateTargets).compactMap {

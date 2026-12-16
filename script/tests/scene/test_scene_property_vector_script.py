@@ -744,6 +744,19 @@ class SceneEffectVisibilitySeedTests(unittest.TestCase):
         self.assertTrue(result["preparedAdmitted"])
         self.assertTrue(result["preparedSeedHidden"])
 
+    def test_catalog_preserves_unique_typed_admission_across_material_and_exclusion(self) -> None:
+        completed = subprocess.run(
+            [str(self.binary)], check=True, capture_output=True, text=True
+        )
+        facts = json.loads(completed.stdout)["catalogAdmissionFacts"]
+        self.assertEqual(set(facts), {
+            "threeDuplicateRowsRejected", "typedPassAndNonPassPartitions", "borrowedExactIdentity",
+            "copyReusesAdmissionWithoutChangingOriginalFacts", "exclusionKeepsHealthyOwnerAndMaterialProof",
+        })
+        for fact, passed in facts.items():
+            with self.subTest(fact=fact):
+                self.assertTrue(passed, facts)
+
 
 if __name__ == "__main__":
     unittest.main()

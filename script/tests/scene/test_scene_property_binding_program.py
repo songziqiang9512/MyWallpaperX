@@ -287,6 +287,27 @@ enum Harness {
                 property("opacity2", .slider, .number(1)),
             ])
         )
+        let conflictingTarget = SceneUserPropertyBindingTarget.materialShaderValue(
+            layerID: 51, passIndex: 1, name: "tint", materialPath: "MATERIALS/COAT.JSON")
+        let aliasTarget = SceneUserPropertyBindingTarget.materialShaderValue(
+            layerID: 51, passIndex: 1, name: "tint", materialPath: "materials\\coat.json")
+        let mixedAliases = [
+            binding("tint", .string("1 broken"), 51, aliasTarget, pathSuffix: "aa"),
+            binding("opacity", .number(0.7), 51, conflictingTarget, pathSuffix: "ab"),
+            alpha,
+        ]
+        let aliased = compiler.compile(report: .init(bindings: mixedAliases, diagnostics: []), catalog: catalog)
+        let aliasedReversed = compiler.compile(
+            report: .init(bindings: mixedAliases.reversed(), diagnostics: []), catalog: catalog)
+        let duplicateAlias = aliased.diagnostics.first { $0.code == .duplicateTarget }
+        let duplicateCameraDefinitions = compiler.compile(
+            report: .init(bindings: [
+                binding("zoom", .number(2), 52, .cameraPathZoom(layerID: 52)),
+                binding("zoom", .number(9), 53, .cameraPathZoom(layerID: 53)),
+            ], diagnostics: []), catalog: .init(definitions: [
+                property("zoom", .slider, .number(2), minimumValue: 1, maximumValue: 10),
+                property("zoom", .slider, .number(9), minimumValue: 1, maximumValue: 99),
+            ]), cameraInputLayerID: 52)
         let rejected = compiler.compile(
             report: .init(bindings: [
                 binding("missing", .number(0.5), 60, .layerAlpha(layerID: 60)),
@@ -1206,6 +1227,15 @@ enum Harness {
                 staleCohortFallback.program.rebuildRequiredPropertyKeys,
             "duplicateCount": duplicate.program.instructions.count,
             "duplicateCodes": codes(duplicate.diagnostics),
+            "duplicateCameraRetainsFirstRange": duplicateCameraDefinitions.program.definitions.first?.userPropertyNumericRange == 1...10
+                && duplicateCameraDefinitions.program.definitions.first?.authoredValue == .scalar(2)
+                && duplicateCameraDefinitions.program.instructions.isEmpty,
+            "duplicateCameraCodes": codes(duplicateCameraDefinitions.diagnostics).sorted(),
+            "duplicateAliasKeys": aliased.program.rebuildRequiredPropertyKeys,
+            "duplicateAliasPath": duplicateAlias?.path?.description ?? "",
+            "duplicateAliasCodes": codes(aliased.diagnostics).sorted(),
+            "duplicateAliasKeepsPeer": aliased == aliasedReversed
+                && aliased.program.instructions.map(\.target) == [alphaTarget],
             "rejectedCount": rejected.program.instructions.count,
             "rejectedDefinitionCount": rejected.program.definitions.count,
             "rejectedAuthored": resolved(rejectedAuthored[rejectedTarget]),
@@ -1629,6 +1659,14 @@ class ScenePropertyBindingProgramTests(unittest.TestCase):
         self.assertEqual(self.result["conditionalCodes"], ["conditionalBinding"])
         self.assertEqual(self.result["duplicateCount"], 0)
         self.assertEqual(self.result["duplicateCodes"], ["duplicateTarget"])
+
+    def test_duplicate_claim_preserves_authored_fallback_and_first_diagnostic(self) -> None:
+        self.assertTrue(self.result["duplicateAliasKeepsPeer"])
+        self.assertEqual(self.result["duplicateAliasKeys"], ["opacity", "tint"])
+        self.assertEqual(self.result["duplicateAliasPath"], "$.objects[51].aa")
+        self.assertEqual(self.result["duplicateAliasCodes"], ["duplicateTarget", "invalidAuthoredValue"])
+        self.assertTrue(self.result["duplicateCameraRetainsFirstRange"])
+        self.assertEqual(self.result["duplicateCameraCodes"], ["duplicatePropertyDefinition", "unsupportedTarget"])
 
     def test_combo_layer_groups_preserve_domain_and_select_whole_cohorts(self) -> None:
         self.assertEqual(self.result["conditionalLayerCount"], 2)

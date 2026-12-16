@@ -35,6 +35,7 @@ quad 由已编译 launch envelope 的完整准备结果、实际 sampler 与 gra
 验收分别核真实 prepared slot0/其他slot资产与隐式graph反例，再以完整App验证嵌套/非均匀父变换、初始关闭后启用/再次关闭、改名、实际采样颜色与健康peer。截图须匹配原capture/CB/Surface/seal/GPU和该quad→组source→父Program→main的实际消费。已有可见父层quad与独立作者作为相邻回归；结构/prepare通过不代GPU或逐像素结果。
 
 嵌套组与 named provider 沿原 pool、reservation、typed dependency 和 pin 工作。隐藏 provider 仍可能被活 consumer 使用，不能因不可见清除其准备或发布。跨 consumer 的背景 prefix 依赖与独立 prepass 不是同一语义。
+准备计划重建时，依赖就绪的层按最早作者位置出队；刚解除阻塞的早序层仍可先于已等待的晚序层。同截点的供货保依赖序，重复槽位只计一条依赖；上帧供货、局部排除及主合成顺序不变。
 
 Utility 在原触发点执行一次。帧预检只为同一捕获计划中的 utility 预约图事务；当前无执行入口时跳过该层，让健康层继续。seal 仍要求已预约事务确实消费。可见输出继续主合成，隐藏输出只供 named consumer。[资源与 ticket](render-graph-shader-coverage.md#named-input-ownership)仍归原 compositor。
 
