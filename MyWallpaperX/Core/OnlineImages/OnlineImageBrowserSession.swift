@@ -184,10 +184,7 @@ import Foundation
                     candidate == sentRequest || completed.seenCursors.contains(candidate) ? nil : candidate
                 }
                 if background && !replacesScope {
-                    if !page.items.isEmpty {
-                        let byID = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-                        completed.items = completed.items.map { byID[$0.id] ?? $0 }
-                    }
+                    completed.items = Self.merging(page.items, into: completed.items, appendNew: false)
                     if completed.firstPageIDs != page.items.map(\.id) { completed.notice = String(localized: "New content available") }
                 } else if reset || replacesScope {
                     completed.items = Self.unique(page.items)
@@ -199,7 +196,7 @@ import Foundation
                     completed = state
                 } else {
                     let previousCount = completed.items.count
-                    if !page.items.isEmpty { completed.items = Self.merging(page.items, into: completed.items) }
+                    completed.items = Self.merging(page.items, into: completed.items, appendNew: true)
                     completed.next = next; completed.notice = page.notice
                     if completed.items.count == previousCount, completed.query.authorIdentifier != nil {
                         completed.notice = page.notice ?? String(localized: "No more content yet")
@@ -220,20 +217,24 @@ import Foundation
         }
     }
 
-    private static func merging(_ page: [OnlineImageArtwork], into items: [OnlineImageArtwork]) -> [OnlineImageArtwork] {
+    private static func merging(
+        _ page: [OnlineImageArtwork], into items: [OnlineImageArtwork], appendNew: Bool
+    ) -> [OnlineImageArtwork] {
+        guard !page.isEmpty else { return items }
         // Page zero identifies the artwork by source and artworkID. Index only the incoming page.
         var pending = Dictionary<OnlineImageAssetID, Int>(minimumCapacity: page.count)
         for index in page.indices { pending[page[index].firstAssetID] = index }
 
         // Consume each key once, keeping its first position but the last incoming value.
         var merged = items
-        merged.reserveCapacity(items.count + page.count)
+        if appendNew { merged.reserveCapacity(items.count + page.count) }
         for index in merged.indices {
             if let update = pending.removeValue(forKey: merged[index].firstAssetID) {
                 merged[index] = page[update]
                 if pending.isEmpty { return merged }
             }
         }
+        guard appendNew else { return merged }
         for item in page {
             if let update = pending.removeValue(forKey: item.firstAssetID) { merged.append(page[update]) }
         }

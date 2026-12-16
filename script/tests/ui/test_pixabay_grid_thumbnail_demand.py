@@ -25,6 +25,7 @@ GRID = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
 GRID_TRANSITION = ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift'
 HELPER = ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift'
 FIXTURE = ROOT / 'script/tests/fixtures/PixabayGridThumbnailDemandHarness.swift'
+MODELS = MODULE / 'Core/PixabayModels.swift'
 GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
     'Core/OnlineImages/OnlineImageModels.swift', 'Core/OnlineImages/OnlineImageContentProjection.swift',
@@ -32,18 +33,19 @@ GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Shared/ThumbnailRequest.swift', 'Shared/UI/GridThumbnailDecoder.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift')]
 GRID_SOURCES.extend([GRID.with_name('WallpaperLibraryCollectionView.swift'),
                      ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift'])
-SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, GRID_TRANSITION, HELPER, FIXTURE, *GRID_SOURCES]
+SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, GRID_TRANSITION, HELPER, FIXTURE, MODELS, *GRID_SOURCES]
 
 
 def harness_source():
     service, browser, adapter = [path.read_text() for path in (SERVICE, BROWSER, ADAPTER)]
     state = declaration(service, '    private struct ThumbnailPrefetch')
-    for name in ('thumbnailPrefetches', 'itemIndexByID', 'previousVisibleStart'):
+    for name in ('thumbnailPrefetches', 'previousVisibleStart'):
         state += '\n' + next(line for line in service.splitlines() if 'private var ' + name in line)
     methods = '\n'.join(declaration(service, signature) for signature in (
         '    func prioritizeVisibleItemIDs(', '    func cancelThumbnailPrefetch(', '    func thumbnailPrefetchNeedsRefresh(',
         '    private func prefetchThumbnailImages('))
     template = FIXTURE.read_text().replace('// ONLINE_PREFETCH_STATE', state)
+    template = template.replace('// ONLINE_BROWSE_ROWS', declaration(MODELS.read_text(), 'struct PixabayBrowseRows {'))
     template = template.replace('// ONLINE_PREFETCH_METHODS', methods)
     lifecycle = ('    override func viewDidMoveToWindow(', '    override func viewDidHide(',
                  '    override func viewDidUnhide(')

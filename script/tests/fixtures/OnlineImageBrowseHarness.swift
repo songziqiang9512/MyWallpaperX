@@ -184,11 +184,24 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.fixtureExpireCache(); session.enter()
     let changed = try await request(library, count: 4)
     try await respond(library, index: changed, result: .success(.init(items: [
-        artwork(source, "15"), artwork(source, "11", "changed-11"), artwork(source, "12")
+        artwork(source, "15"), artwork(source, "11", "changed-11"), artwork(source, "12"),
+        artwork(source, "14", "old-tail"), artwork(source, "14", "fresh-tail")
     ], next: second, total: 73)))
     try await waitFor("changed background page") { !session.state.isLoading }
     checks[prefix + "changed-home-creates-notice-without-inserting-or-reordering-cached-rows"] = session.state.notice != nil
         && session.state.items.map(\.artworkID) == ["11", "12", "13", "14"] && session.state.next == third
+    checks[prefix + "background-refresh-updates-loaded-tail-without-touching-origin-snapshot"] =
+        session.state.items.last?.title == "fresh-tail" && session.state.firstPageIDs == first.map(\.id)
+    session.loadMore()
+    let afterRefresh = try await request(library, count: 5)
+    try await respond(library, index: afterRefresh, result: .success(.init(items: [
+        artwork(source, "15", "added"), artwork(source, "14", "continued"), artwork(source, "15", "last")
+    ], next: nil)))
+    try await waitFor("continuation after changed background page") { !session.state.isLoading }
+    checks[prefix + "continuation-alone-appends-unseen-home-items-at-their-first-position"] =
+        library.client.requests[afterRefresh].page == third && session.state.next == nil
+        && session.state.items.map(\.artworkID) == ["11", "12", "13", "14", "15"]
+        && session.state.items.suffix(2).map(\.title) == ["continued", "last"]
     session.leave()
 }
 

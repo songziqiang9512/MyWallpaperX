@@ -88,7 +88,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         service.$currentParams.dropFirst()
             .sink { [weak self] _ in self?.clearSelection() }
             .store(in: &cancellables)
-        service.$items
+        service.$browseRows
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.syncContent() }
             .store(in: &cancellables)

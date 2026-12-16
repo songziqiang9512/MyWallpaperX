@@ -168,6 +168,25 @@ struct PixabayVideoItem: Decodable, Identifiable, Equatable {
     }
 }
 
+/// A complete page publication. Deferred consumers keep positions bound to
+/// these exact rows even when a later request publishes before delivery.
+struct PixabayBrowseRows {
+    private(set) var rows: [PixabayVideoItem] = []
+    private(set) var positions: [Int: Int] = [:]
+
+    subscript(id: Int) -> PixabayVideoItem? {
+        positions[id].map { rows[$0] }
+    }
+
+    mutating func merge(_ page: [PixabayVideoItem]) {
+        // Page overlap preserves the first position and latest metadata.
+        for item in page {
+            if let index = positions[item.id] { rows[index] = item }
+            else { positions[item.id] = rows.count; rows.append(item) }
+        }
+    }
+}
+
 struct PixabayVideoFiles: Decodable, Equatable {
     let large:  PixabayVideoFile?
     let medium: PixabayVideoFile?

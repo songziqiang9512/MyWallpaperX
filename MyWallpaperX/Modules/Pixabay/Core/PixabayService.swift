@@ -33,7 +33,8 @@ final class PixabayService: ObservableObject {
     }
 
     // MARK: 搜索状态
-    @Published var items:        [PixabayVideoItem] = []
+    @Published private(set) var browseRows = PixabayBrowseRows()
+    var items: [PixabayVideoItem] { browseRows.rows }
     @Published var isLoading:    Bool   = false
     enum SearchFailure: Equatable {
         case apiKey(String)
@@ -58,14 +59,13 @@ final class PixabayService: ObservableObject {
     func clearAPIKeyAndReset() {
         searchTask?.cancel()
         apiKey        = ""
-        items         = []
+        browseRows    = .init()
         searchFailure  = nil
         isLoading     = false
         hasMore       = false
         hasLoadedOnce = false
         toolbarQuery  = ""
         cancelThumbnailPrefetch()
-        itemIndexByID.removeAll()
         objectWillChange.send()
     }
 
@@ -107,7 +107,6 @@ final class PixabayService: ObservableObject {
         var generation: Int?
     }
     private var thumbnailPrefetches: [Int: ThumbnailPrefetch] = [:]
-    private var itemIndexByID: [Int: Int] = [:]
     private var previousVisibleStart: Int?
     private var downloadedContentTask: Task<Void, Never>?
     private var downloadedContentGeneration: UInt64 = 0
@@ -190,12 +189,11 @@ final class PixabayService: ObservableObject {
         searchTask?.cancel()
         currentParams = params
         currentPage   = 1
-        items         = []
+        browseRows    = .init()
         searchFailure  = nil
         hasMore       = false
         hasLoadedOnce = true
         cancelThumbnailPrefetch()
-        itemIndexByID.removeAll()
         fetchPage(page: 1, appending: false)
     }
 
@@ -216,7 +214,7 @@ final class PixabayService: ObservableObject {
     }
 
     func prioritizeVisibleItemIDs(_ ids: [Int], request: ThumbnailRequest) {
-        let visibleIndexes = ids.compactMap { itemIndexByID[$0] }.sorted()
+        let visibleIndexes = ids.compactMap { browseRows.positions[$0] }.sorted()
         guard let first = visibleIndexes.first else { cancelThumbnailPrefetch(); return }
         let direction = previousVisibleStart.map { first == $0 ? 0 : (first > $0 ? 1 : -1) } ?? 0
         previousVisibleStart = first
@@ -629,24 +627,12 @@ final class PixabayService: ObservableObject {
                 switch http.statusCode {
                 case 200:
                     let decoded  = try JSONDecoder().decode(PixabayResponse.self, from: data)
-                    let newItems = decoded.hits
-                    var nextItems: [PixabayVideoItem] = appending ? self.items : []
-                    var nextIndex: [Int: Int] = appending ? self.itemIndexByID : [:]
-                    // Page overlap and repeated hits share one stable row:
-                    // preserve first position, accept the latest metadata.
-                    for value in newItems {
-                        if let index = nextIndex[value.id] { nextItems[index] = value }
-                        else { nextIndex[value.id] = nextItems.count; nextItems.append(value) }
-                    }
+                    var next = appending ? self.browseRows : PixabayBrowseRows()
+                    next.merge(decoded.hits)
                     self.currentPage = page
                     self.totalHits   = decoded.totalHits
                     self.hasMore     = (page * params.perPage) < decoded.totalHits
-                    // @Published emits in willSet. During that callback both
-                    // stored values must still describe the old array; install
-                    // its precomputed index immediately after the array setter,
-                    // with no suspension before deferred UI delivery.
-                    self.items = nextItems
-                    self.itemIndexByID = nextIndex
+                    self.browseRows = next
                 case 400 where String(decoding: data, as: UTF8.self).localizedCaseInsensitiveContains("API key"):
                     self.searchFailure = .apiKey(String(localized: "The API key is invalid or incomplete — enter it again"))
                 case 401, 403:  self.searchFailure = .apiKey(String(localized: "The API key is invalid — enter it again"))

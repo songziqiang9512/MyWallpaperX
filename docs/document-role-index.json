@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "325088bb95df33b72f72062540618c2d1c15e00eb09424a67a0ea4d6afd4802b",
+        "sourceSHA256": "d4655631ee5386aeeffab075206802a96719604700b719f180cf47eae2268ea8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试。",
-        "limitations": "Linux 下使用受控来源和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。",
+        "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },
     {

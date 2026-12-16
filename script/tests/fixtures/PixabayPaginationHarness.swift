@@ -15,7 +15,7 @@ import Foundation
     func cancelThumbnailPrefetch() { thumbnailCancellations += 1 }
     // PRODUCTION_OWNER
     func auditIndex() -> Bool {
-        itemIndexByID.count == items.count && items.enumerated().allSatisfy { itemIndexByID[$0.element.id] == $0.offset }
+        browseRows.positions.count == items.count && items.enumerated().allSatisfy { browseRows.positions[$0.element.id] == $0.offset }
     }
     func task() -> Task<Void, Never>? { searchTask }
     func page() -> Int { currentPage }
@@ -100,20 +100,27 @@ nonisolated private final class ControlledPageProtocol: URLProtocol, @unchecked 
         defer { owner.session.invalidateAndCancel() }
         var storedPairsValid = true, publishedUnique = true, deferredPairsValid = true
         var deliveredArrays: [[Int]] = [], snapshots: [[Int]] = []
-        let immediate = owner.$items.sink { next in
-            // Combine emits before the array setter. The index must describe
-            // that still-stored array, not the about-to-be-published array.
-            MainActor.assumeIsolated {
-                storedPairsValid = storedPairsValid && owner.auditIndex()
-                publishedUnique = publishedUnique && Set(next.map(\.id)).count == next.count
-                deliveredArrays.append(next.map(\.id))
+        var pendingReceipts: [PixabayBrowseRows] = []
+        func agrees(_ value: PixabayBrowseRows) -> Bool {
+            value.positions.count == value.rows.count && value.rows.enumerated().allSatisfy {
+                value.positions[$0.element.id] == $0.offset && value[$0.element.id] == $0.element
             }
         }
-        let delayed = owner.$items.receive(on: DispatchQueue.main).sink { next in
+        let immediate = owner.$browseRows.sink { receipt in
+            // The getter still exposes the old coherent receipt; the
+            // notification already carries the new coherent receipt.
             MainActor.assumeIsolated {
-                deferredPairsValid = deferredPairsValid && owner.auditIndex()
+                storedPairsValid = storedPairsValid && owner.auditIndex()
+                publishedUnique = publishedUnique && agrees(receipt)
+                deliveredArrays.append(receipt.rows.map(\.id))
+                if pendingReceipts.count < 12 { pendingReceipts.append(receipt) }
+            }
+        }
+        let delayed = owner.$browseRows.receive(on: DispatchQueue.main).sink { receipt in
+            MainActor.assumeIsolated {
+                deferredPairsValid = deferredPairsValid && owner.auditIndex() && agrees(receipt)
                 var snapshot = NSDiffableDataSourceSnapshot<Int, Int>()
-                snapshot.appendSections([0]); snapshot.appendItems(next.map(\.id), toSection: 0)
+                snapshot.appendSections([0]); snapshot.appendItems(receipt.rows.map(\.id), toSection: 0)
                 snapshots.append(snapshot.itemIdentifiers)
             }
         }
@@ -146,6 +153,10 @@ nonisolated private final class ControlledPageProtocol: URLProtocol, @unchecked 
         checks["published-arrays-and-native-diffable-snapshots-never-contain-duplicate-ids"] = publishedUnique
             && deliveredArrays.contains([1, 2]) && snapshots.contains([1, 2, 3, 4]) && snapshots.last == owner.items.map(\.id)
         checks["synchronous-willset-and-deferred-subscribers-see-valid-stored-array-index-pairs"] = storedPairsValid && deferredPairsValid && owner.auditIndex()
+        checks["held-page-receipts-retain-original-order-index-and-metadata"] =
+            pendingReceipts.allSatisfy(agrees) && pendingReceipts.contains {
+                $0.rows.map(\.tags) == ["latest", "two"] && $0.positions[1] == 0 && $0.positions[2] == 1
+            } && owner.items.first?.tags != "latest"
         let final = owner.items
         owner.loadNextPage()
         checks["no-request-after-the-server-terminal-page-and-no-extra-source-reset"] = owner.items == final

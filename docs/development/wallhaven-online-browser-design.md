@@ -106,7 +106,7 @@ flowchart LR
 
 完整请求身份包含来源、typed Query、页token、认证作用域/修订和generation。搜索A→B、刷新、取消与返回只由会话owner结算；旧完成不能清掉新loading。每页单flight，成功才推进页token；失败重试原页，按服务端continuation判到尾，不能按去重后/过滤后数量判断。
 
-[续页合并](../../MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift)用作品第 0 页的资产标识 `firstAssetID` 区分来源与作品，只为新到的一页建立临时索引。已显示作品原位更新，新作品按首次出现顺序追加，同页重复取最后一次的元数据。[浏览测试](../../script/tests/ui/test_online_image_browse.py)按作品验证续页去重，Pixiv 下载仍逐页区分资产。
+[续页与后台核对](../../MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift)用作品第 0 页的资产标识 `firstAssetID` 区分来源与作品，只为新到的一页建立临时索引。已显示作品原位更新，同页重复取最后一次的元数据；只有续页按首次出现顺序追加新作品。首次加载和手动刷新仍按首次出现保留作品，首页 ID 快照包含原始重复项。[浏览测试](../../script/tests/ui/test_online_image_browse.py)按作品验证续页去重，Pixiv 下载仍逐页区分资产。
 
 共享在线会话把同一响应的成员、分页、通知和完成状态合并交付。重置滚动仍在本页卡片接纳后、完成回执前执行。网格在这一批同步状态变化只排入一次主队列刷新，在交付时读当前状态并刷新工具栏；不延后原滚动回调，也不合并不同轮到达的加载、失败或完成。来源本地快照和下载进度仍沿原入口。重回该站且缓存过期时，后台核对首页，继续按来源与作品匹配，只在原位置替换，保持最后入参、字节、顺序和续页。首页响应没有作品时不复制已载数组；不改账号、代次、网络或取消边界。
 

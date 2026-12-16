@@ -8,6 +8,7 @@ struct PixabayVideoItem {
     let previewThumbnailURL: URL?
     var thumbnailURLSource: String? = nil
 }
+// ONLINE_BROWSE_ROWS
 enum OnlineImageThumbnailRequestPriority { case visible, prefetch }
 @MainActor final class OnlineImageThumbnailCache {
     static let shared = OnlineImageThumbnailCache()
@@ -40,14 +41,14 @@ enum OnlineImageThumbnailRequestPriority { case visible, prefetch }
 
 @MainActor final class PixabayService {
     private enum Constants { static let visibleThumbnailPrefetchLimit = 18 }
-    var items: [PixabayVideoItem] = []
+    var browseRows = PixabayBrowseRows()
+    var items: [PixabayVideoItem] { browseRows.rows }
     var downloadedContent = DownloadedSnapshot()
     // ONLINE_PREFETCH_STATE
     // ONLINE_PREFETCH_METHODS
     func seed() {
-        items = (0..<60).map { PixabayVideoItem(id: $0, previewThumbnailURL: URL(string: "https://fixture.test/\($0)")!,
-            thumbnailURLSource: "https://fixture.test/\($0)") }
-        itemIndexByID = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($0.element.id, $0.offset) })
+        browseRows.merge((0..<60).map { PixabayVideoItem(id: $0, previewThumbnailURL: URL(string: "https://fixture.test/\($0)")!,
+            thumbnailURLSource: "https://fixture.test/\($0)") })
     }
     func requestCount(_ id: Int) -> Int { OnlineImageThumbnailCache.shared.history[items[id].previewThumbnailURL!, default: 0] }
     func requestID(_ id: Int) -> UUID? { thumbnailPrefetches[id]?.id }

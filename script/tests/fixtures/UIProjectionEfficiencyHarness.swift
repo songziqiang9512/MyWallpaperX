@@ -6,13 +6,22 @@ import AppKit
 import Combine
 import Foundation
 
+// ONLINE_BROWSE_ROWS
 struct PixabayVideoItem: Equatable {
     let id: Int; var title: String = "fixture"
     var previewThumbnailURL: URL? { URL(string: "https://fixture.invalid/\(id).jpg")! }
 }
 @MainActor final class PixabayService: ObservableObject {
     static var downloadDirectory = URL(fileURLWithPath: "/not-configured")
-    @Published var items: [PixabayVideoItem] = []
+    @Published private(set) var browseRows = PixabayBrowseRows()
+    var items: [PixabayVideoItem] {
+        get { browseRows.rows }
+        set {
+            var receipt = PixabayBrowseRows()
+            receipt.merge(newValue)
+            browseRows = receipt
+        }
+    }
     @Published var downloadingIDs: Set<Int> = []
     @Published var downloadedIDs: Set<Int> = []
     @Published var downloadProgressByID: [Int: Double] = [:]

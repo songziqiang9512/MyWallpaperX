@@ -31,6 +31,7 @@ def methods(source, signatures):
 class UIProjectionEfficiencyTests(unittest.TestCase):
     def test_production_projection_outputs_and_bounded_work(self):
         pixabay = (APP / 'Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift').read_text()
+        models = (APP / 'Modules/Pixabay/Core/PixabayModels.swift').read_text()
         template = (ROOT / 'script/tests/fixtures/UIProjectionEfficiencyHarness.swift').read_text()
 
         # Keep the real subscription block, including throttle and all low-frequency
@@ -44,8 +45,8 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
         fragments = {
             '// ONLINE_BINDINGS': bindings,
             '// ONLINE_SELECTION_CALLBACK': method(pixabay, '        cv.onSelectionChanged ='),
-            '// ONLINE_ROWS': pixabay[pixabay.index('    private struct GridItems {'):
-                                     pixabay.index('    private var lastConsumedProgress:')],
+            '// ONLINE_ROWS': '\n'.join(line for line in pixabay.splitlines() if line.startswith('    private var itemsByID =')),
+            '// ONLINE_BROWSE_ROWS': method(models, 'struct PixabayBrowseRows {'),
             '// ONLINE_PROVIDER': provider,
             '// ONLINE_ORGANIZATION_FACTORY': method(pixabay, '    var makeOrganization:'),
             '// ONLINE_METHODS': methods(pixabay, [

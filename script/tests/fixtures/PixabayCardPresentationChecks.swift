@@ -32,7 +32,15 @@ import QuartzCore
 // Source publication and transport leaves only. The complete browser container,
 // native diffable data source and production card execute in the case below.
 @MainActor final class PixabayService: ObservableObject {
-    @Published var items: [PixabayVideoItem] = []
+    @Published private(set) var browseRows = PixabayBrowseRows()
+    var items: [PixabayVideoItem] {
+        get { browseRows.rows }
+        set {
+            var receipt = PixabayBrowseRows()
+            receipt.merge(newValue)
+            browseRows = receipt
+        }
+    }
     @Published var downloadingIDs: Set<Int> = []
     @Published var downloadedIDs: Set<Int> = []
     struct LocalEntry { let id: Int; let localURL: URL; var isAvailable = true }
