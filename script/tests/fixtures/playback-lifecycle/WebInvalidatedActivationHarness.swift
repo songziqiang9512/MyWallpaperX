@@ -3,6 +3,7 @@ import Foundation
 // PRODUCTION_PROTOCOL
 struct WindowLevel { let rawValue = 0 }
 @MainActor final class Window {
+    var visible = false
     private(set) var outCalls = 0
     func orderOut(_ ignored: Any?) { outCalls += 1 }
 }
@@ -11,11 +12,15 @@ final class WKSnapshotConfiguration { var rect=CGRect.zero; var afterScreenUpdat
 @MainActor final class WebView {
     let bounds=CGRect(x:0,y:0,width:10,height:10)
     var pending: [((Int?,Error?)->Void)] = []
+    var volumeCommands: [String] = []
+    var generalVolumes: [Float] = []
+    let endpoint = FrameEndpoint()
     func takeSnapshot(with config:WKSnapshotConfiguration, completion: @escaping (Int?,Error?)->Void) {
         precondition(config.afterScreenUpdates)
         pending.append(completion)
     }
 }
+typealias WKWebView = WebView
 @MainActor final class Surface {
     let screenID: UInt32
     let window=Window()
@@ -23,12 +28,32 @@ final class WKSnapshotConfiguration { var rect=CGRect.zero; var afterScreenUpdat
     init(_ screenID: UInt32) {self.screenID=screenID}
 }
 nonisolated enum PlaybackSurfaceVisibility {
-    struct Evidence {}
+    struct Evidence { let visible: Bool }
     enum Decision: Equatable { case confirmed, deferredOffSpace, retry(String) }
-    @MainActor static func observe(window: Window, displayID: UInt32, expectedLevel: Int) -> Evidence {.init()}
-    static func evaluate(_ e: Evidence) -> Decision { .retry("controlled-window-awaiting-visible") }
+    @MainActor static func observe(window: Window, displayID: UInt32, expectedLevel: Int) -> Evidence {
+        .init(visible: window.visible)
+    }
+    static func evaluate(_ e: Evidence) -> Decision { e.visible ? .confirmed : .retry("controlled-window-awaiting-visible") }
 }
-enum WebRuntimeCommand { case setVolume(Float), stop }
+typealias WebRuntimeCommand = WallpaperEngine.WebWallpaperRuntimeCommand
+enum WallpaperEngine {
+    struct WebWallpaperPropertyUpdate: Codable {}
+    // PRODUCTION_RUNTIME_STATE
+    // PRODUCTION_RUNTIME_COMMAND
+}
+struct WebDaemonLaunch: Codable {
+    var entryURL = URL(fileURLWithPath: "/fixture/index.html")
+    var rootURL = URL(fileURLWithPath: "/fixture", isDirectory: true)
+    let state: WallpaperEngine.WebWallpaperRuntimeState
+    func request(id: UUID) -> UUID { id }
+}
+struct WebDaemonMediaSnapshot: Codable {
+    func resolve(previous: Int?) -> Int? { previous }
+}
+@MainActor final class FrameEndpoint {
+    private var sequence: UInt64 = 0
+    func advancePushSequence() -> UInt64 { sequence &+= 1; return sequence }
+}
 @MainActor final class Host {
     enum Phase { case ready, launching }
     var surfaces = [UInt32(1):Surface(1), UInt32(2):Surface(2)]
@@ -38,21 +63,55 @@ enum WebRuntimeCommand { case setVolume(Float), stop }
     var phase=Phase.ready
     var defersPresentation = true
     var usesActivationWindowLevel = false
-    var outputActivityAllowed = false
+    var outputActivityAllowed = false { didSet { outputLog.append(outputActivityAllowed) } }
+    var outputActivityRevision: UInt64 = 0
+    var currentVolume: Float = 0
+    var requiresMediaSuspension = true
+    var currentRequest: UUID?
+    var paused = false
+    let systemMediaSubscriptionNeedsContent: Bool? = nil
+    let currentSystemMediaSnapshot: Int? = nil
+    // PRODUCTION_EFFECTIVE_VOLUME
     var surfaceWindowLevel = WindowLevel()
     var outputLog:[Bool]=[]
     var stops=0
     var holdMedia=true
     var media:[(Bool)->Void]=[]
-    func handle(_ command: WebRuntimeCommand) { if case .stop=command {stops += 1} }
-    func reassertSurfaceVisibilityAndRuntimeState(orderFront: Bool) {}
-    func setOutputActivity(_ active: Bool, completion: @escaping(Bool)->Void) {
-        outputActivityAllowed=active
-        outputLog.append(active)
-        awaitNativeMediaPolicy(completion:completion)
+    func handle(_ command: WebRuntimeCommand) {
+        switch command {
+            // PRODUCTION_VOLUME_COMMAND
+        case .stop: stops += 1; outputActivityAllowed = false
+        case .pause: paused = true
+        case .resume: paused = false
+        default: break
+        }
     }
-    func awaitNativeMediaPolicy(completion: @escaping (Bool)->Void) {
-        if holdMedia {media.append(completion)} else {completion(true)}
+    func launch(_ id: UUID, runtimeState: WallpaperEngine.WebWallpaperRuntimeState) {
+        currentRequest = id; currentVolume = runtimeState.volume; paused = runtimeState.paused
+    }
+    func updateDisplayConfiguration(multiDisplayEnabled: Bool) {}
+    func receiveSystemMediaSnapshot(_ value: Int) {}
+    func forEachWebView(_ body: (WebView) -> Void) { for surface in surfaces.values { body(surface.webView) } }
+    func reassertSurfaceVisibilityAndRuntimeState(orderFront: Bool) {}
+    func startSyntheticInputForwardingIfNeeded() {}
+    func resetTransientMouseCaptureState() {}
+    func stopGlobalMouseForwarding() {}
+    func setTransientMouseCaptureEnabled(_ enabled: Bool, for surface: Surface) {}
+    func deliverStatePush(to view: WebView, _ script: (FrameEndpoint) -> String) {
+        view.volumeCommands.append(script(view.endpoint))
+    }
+    func sequencedPushScript(_ body: String, sequence: UInt64) -> String { body }
+    func applyGeneralProperties(to view: WebView) { view.generalVolumes.append(effectiveVolume) }
+    // PRODUCTION_HOST_ACTIVITY
+    // PRODUCTION_APPLY_VOLUME
+    func awaitNativeMediaPolicy(completion: @escaping (Bool) -> Void) {
+        let revision = outputActivityRevision
+        let identities = presentationSurfaceIdentities
+        if holdMedia {
+            media.append { [weak self] accepted in
+                completion(accepted && self?.outputActivityRevision == revision && self?.presentationSurfaceIdentities == identities)
+            }
+        } else { completion(true) }
     }
 }
 @MainActor enum CATransaction { static func flush() {} }
@@ -71,6 +130,8 @@ enum Event {
     case activationDeferred(WebDaemonActivationIdentity,String)
     case activationConfirmed(WebDaemonActivationIdentity,[PlaybackSurfaceVisibility.Evidence])
     case activationCancelled(WebDaemonActivationIdentity)
+    case outputActivityChanged(UUID, Bool)
+    case mediaReplayRequested
     case error(String)
 }
 @MainActor final class Child {
@@ -88,8 +149,19 @@ enum Event {
     var activationPoll:DispatchWorkItem?
     var activationDeadline:DispatchWorkItem?
     let host=Host()
-    let inbox=IO(), outbox=IO()
+    let requestID=UUID()
+    let inbox=WebDaemonMailbox<WebDaemonCommand>(), outbox=IO()
+    var mediaReplayPending=false
     var events:[Event]=[]
+    @discardableResult func enqueue(_ command: WebDaemonCommand, requestID: UUID? = nil) -> Bool {
+        let encoded = try! JSONEncoder().encode(WebDaemonEnvelope(requestID: requestID ?? self.requestID, payload: command))
+        let envelope = try! JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: encoded)
+        guard envelope.version == WebDaemonProtocol.version, envelope.requestID == self.requestID else { return false }
+        return inbox.submit(envelope.payload, byteCount: encoded.count, latest: envelope.payload.isLatestValue, schedule: {})
+    }
+    func deliver(_ command: WebDaemonCommand) { precondition(enqueue(command)); drainInbox() }
+    func consumeQueued() { drainInbox() }
+    func captureFrame(_ id: UUID) { preconditionFailure("an unrelated command reached the activation harness") }
     func emitUsage() {}
     func forcePrepare() { preparePresentation() }
     func userStop() { shutdown() }
@@ -118,10 +190,10 @@ enum Event {
             && !child.host.outputActivityAllowed && child.host.outputLog == [true,false])
         print("invalidated old activation sent failure for",token.generation,"child now at",child.preparationGeneration)
         child.cancel(.init(generation:9,activationID:UUID()))
-        precondition(child.pendingCancellation==nil && !child.stopping && !child.inbox.closed)
+        precondition(child.pendingCancellation==nil && !child.stopping && !child.outbox.closed)
         child.cancel(id)
         print("old exact cancellation delivery: shutdown",child.stopping,"pending",child.pendingCancellation != nil,"physical withdrawal calls",child.host.surfaces.values.map{$0.window.outCalls}.sorted())
-        precondition(child.pendingCancellation==nil && child.stopping && child.inbox.closed
+        precondition(child.pendingCancellation==nil && child.stopping && !child.enqueue(.runtime(.setVolume(0.25)))
                      && child.outbox.closed && NSApp.terminated==1 && child.host.stops==1 && child.events.count==2,
                      "the invalidated identity must request real shutdown, not wait or acknowledge cancellation")
         child.cancel(id)
@@ -189,5 +261,97 @@ enum Event {
         for cb in callbacks {cb(true)}
         guard case let .activationCancelled(got) = normal.events.last, got==live else {fatalError("normal media acknowledgement")}
         print("normal cancel waits for native receipt")
+        checkActivationVolume()
+    }
+
+    static func checkActivationVolume() {
+        let child = Child()
+        let id = WebDaemonActivationIdentity(generation: 9, activationID: UUID())
+        let launch = WebDaemonLaunch(state: .init(paused: false, volume: 0.75, playbackRate: 1, spectrumLevels: nil))
+        child.deliver(.launch(launch))
+        child.deliver(.runtime(.setVolume(0.625)))
+        precondition(child.host.currentVolume == 0 && child.desiredVolume == 0.625
+                     && child.host.surfaces.values.allSatisfy { $0.webView.volumeCommands.isEmpty }
+                     && !child.host.outputActivityAllowed)
+        child.deliver(.activate(.init(identity: id, surfaces: child.preparedSurfaces)))
+        precondition(!child.committed && child.host.outputActivityAllowed && child.host.currentVolume == 0.625)
+
+        let activatorMedia = child.host.media
+        for volume: Float in [0, 0.375, 0] {
+            child.deliver(.runtime(.setVolume(volume)))
+        }
+        func anyView(_ child: Child) -> WebView { child.host.surfaces[1]!.webView }
+        func commands(_ volumes: [Float]) -> [String] {
+            volumes.map { String(format: "window.__myWallpaperSetGlobalVolume(%.6f);", $0) }
+        }
+        func hasSuffix(_ child: Child, _ volumes: [Float]) -> Bool {
+            child.host.surfaces.values.allSatisfy { surface in
+                let actual = surface.webView.volumeCommands.suffix(volumes.count)
+                return actual.count == volumes.count && zip(actual, commands(volumes)).allSatisfy { $0.contains($1) }
+            }
+        }
+        precondition(child.host.currentVolume == 0 && hasSuffix(child, [0, 0.375, 0])
+                     && !child.committed && child.events.isEmpty,
+                     "latest volume must be projected under the existing grant before visibility confirmation")
+        for surface in child.host.surfaces.values { surface.window.visible = true }
+        activatorMedia.forEach { $0(true) }; activatorMedia.forEach { $0(true) }
+        child.deliver(.finalize(id)); child.deliver(.finalize(id))
+        let confirmed = child.events.filter { if case .activationConfirmed = $0 { return true }; return false }
+        precondition(confirmed.count == 1 && child.finalized && child.host.currentVolume == 0
+                     && anyView(child).generalVolumes.last == 0 && hasSuffix(child, [0, 0.375, 0]))
+        print("typed activation volume 0 -> 0.375 -> 0 reaches both outputs before confirmation and remains mute")
+
+        let revoked = Child()
+        let live = WebDaemonActivationIdentity(generation: 9, activationID: UUID())
+        revoked.deliver(.launch(launch))
+        revoked.deliver(.activate(.init(identity: live, surfaces: revoked.preparedSurfaces)))
+        // Same ordered batch: first an audible volume, then revoke, then a
+        // newer volume. The final command is only stored, never projected.
+        precondition(revoked.enqueue(.runtime(.setVolume(0.875))))
+        let revokeID = UUID()
+        precondition(revoked.enqueue(.setOutputActivity(false, revokeID)))
+        precondition(revoked.enqueue(.runtime(.setVolume(0))))
+        revoked.consumeQueued()
+        precondition(!revoked.host.outputActivityAllowed && revoked.host.requiresMediaSuspension
+                     && revoked.host.currentVolume == 0.875 && revoked.desiredVolume == 0
+                     && hasSuffix(revoked, [0.875, 0]))
+        let withheld = revoked.host.media
+        let count = anyView(revoked).volumeCommands.count
+        revoked.deliver(.runtime(.setVolume(0.5)))
+        revoked.deliver(.runtime(.setVolume(0)))
+        withheld.forEach { $0(false) }
+        precondition(!revoked.host.outputActivityAllowed && anyView(revoked).volumeCommands.count == count)
+        // Only a fresh explicit grant may open the gate, and its first volume
+        // push must adopt the last raw value before releasing media.
+        let grantID = UUID()
+        revoked.deliver(.setOutputActivity(true, grantID))
+        let grantedCallbacks = revoked.host.media.dropFirst(withheld.count)
+        withheld.forEach { $0(true) }
+        precondition(revoked.host.outputActivityAllowed && !revoked.host.requiresMediaSuspension
+                     && revoked.host.currentVolume == 0 && anyView(revoked).volumeCommands.count == count + 1
+                     && hasSuffix(revoked, [0]),
+                     "an explicit restored output grant must project the newest raw value on its first push")
+        grantedCallbacks.forEach { $0(true) }
+        let receipts = revoked.events.compactMap { event -> UUID? in
+            if case let .outputActivityChanged(id, true) = event { return id }
+            return nil
+        }
+        precondition(receipts == [grantID])
+        revoked.deliver(.finalize(.init(generation: 8, activationID: live.activationID)))
+        precondition(!revoked.finalized)
+        revoked.deliver(.cancelActivation(live))
+        precondition(revoked.activation == nil && !revoked.host.outputActivityAllowed)
+        let afterCancel = anyView(revoked).volumeCommands.count
+        revoked.deliver(.runtime(.setVolume(1)))
+        revoked.deliver(.setOutputActivity(true, UUID()))
+        revoked.deliver(.finalize(live))
+        precondition(!revoked.host.outputActivityAllowed && anyView(revoked).volumeCommands.count == afterCancel)
+        grantedCallbacks.forEach { $0(true) }
+        precondition(!revoked.host.outputActivityAllowed && !revoked.committed && !revoked.finalized)
+        precondition(revoked.enqueue(.shutdown) && revoked.enqueue(.runtime(.setVolume(1))))
+        revoked.consumeQueued()
+        precondition(!revoked.host.outputActivityAllowed && !revoked.enqueue(.runtime(.setVolume(1))))
+        precondition(anyView(revoked).volumeCommands.count == afterCancel)
+        print("closed gate ignores late volume and stale callbacks; only fresh grant uses the latest raw mute")
     }
 }

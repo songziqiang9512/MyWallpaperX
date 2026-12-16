@@ -31,6 +31,8 @@
 
 ## Web 输出音量控制（2026-11-05修复设计）
 
+待确认可见不等于未授权输出。待提交候选在预备或失去输出授权时只保存新音量，不因此向媒体发出新音量命令；激活已开放原输出授权时，立即下发最新音量与静音，不等待可见回执。显式恢复授权先取最新暂存音量，再应用于所有现役表面；撤权仍投影零，旧的可见/媒体回执不恢复授权。此处不改变首帧确认、退休结算、暂停策略、系统音频频谱或协议。端点回放检查的是真实控制命令和请求归属；macOS 实际声轨、WindowServer 可见回执与 WebKit 媒体时序需原生复核。
+
 已查静态链：设置/状态栏→共享Volume/Muted→Multiplexer→Engine→Web daemon→frame桥完整；页面旧逻辑只绝对改HTML媒体volume，实时WebAudio未受控，作者后写/离DOM Audio可绕过。修复继续复用此App/IPC权威，不加音量字段、transport、输出宿主或频谱采集器；以下实现已落地；本轮实际验证与未覆盖范围归[当前修复收尾](../development/code-slimming-program.md)。
 
 同一兼容owner将宿主值作为输出master：普通HTML输出为作者局部volume×master，作者muted保留；实时AudioContext只在原生destination前接一个终端Gain。只映射指向该destination的connect/disconnect节点参数，保作者原destination对象、返回值、原生异常/重载；普通节点、AudioParam和OfflineAudioContext不改变。MediaElementSource成功创建后才标记该element已走WebAudio，恢复作者volume，由终端master施加一次系数，避免h²；不主动把HTML转WebAudio或改变CORS。

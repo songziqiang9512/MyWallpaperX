@@ -166,7 +166,8 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
 #endif
                 if case let .setVolume(volume) = command {
                     desiredVolume = volume
-                    if !committed { continue }
+                    // Activation can grant output before visible confirmation.
+                    if !committed && (activation == nil || !host.outputActivityAllowed) { continue }
                 }
                 host.handle(command)
                 switch command {
@@ -471,7 +472,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         guard !active || committed || activation != nil else { return }
         activityID = id
         if !active { activationMediaReady = false }
-        host.setOutputActivity(active) { _ in }
+        host.setOutputActivity(active, volumeOnGrant: active && !committed ? desiredVolume : nil) { _ in }
         confirmOutputActivity(active, id: id)
     }
 

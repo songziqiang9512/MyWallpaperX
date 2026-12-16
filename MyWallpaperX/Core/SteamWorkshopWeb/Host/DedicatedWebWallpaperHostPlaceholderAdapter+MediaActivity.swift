@@ -27,7 +27,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     /// Activity is an execution grant. It does not overwrite the user's paused,
     /// volume or playback-rate policy, nor hide the retained wallpaper picture.
-    func setOutputActivity(_ active: Bool, completion: @escaping (Bool) -> Void) {
+    func setOutputActivity(_ active: Bool, volumeOnGrant: Float? = nil, completion: @escaping (Bool) -> Void) {
+        // Adopt the retained activation volume before exposing output again.
+        if active, let volumeOnGrant { currentVolume = volumeOnGrant }
         outputActivityRevision &+= 1
         outputActivityAllowed = active
         requiresMediaSuspension = !active

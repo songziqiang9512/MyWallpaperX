@@ -4659,6 +4659,7 @@
         "MyWallpaperX/Core/PlaybackControl/PlaybackSurfaceVisibility.swift",
         "MyWallpaperX/Core/Playback/WallpaperEngine+SwitchExecution.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter+SwitchExecution.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+MediaActivity.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonRuntime.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+SwitchEndpoint.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",

@@ -865,15 +865,35 @@ private func checkWebOffSpaceActivation() throws {
     do {
         let (trace, old, next, identity) = staged()
         reply(trace, old, active: false)
+        let engine = WallpaperEngine()
+        engine.dedicatedWebHostAdapter = trace.adapter
+        let start = next.transport.sent.count
+        for volume: Float in [0, 37.5, 0] { engine.setVolume(volume) }
+        let latest = try next.transport.sent.dropFirst(start).map {
+            try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: $0)
+        }
+        let volumes = latest.compactMap { message -> Float? in
+            guard message.requestID == next.request.id,
+                  case let .runtime(.setVolume(volume)) = message.payload else { return nil }
+            return volume
+        }
+        precondition(next.activationSent && !next.visibilityConfirmed && !trace.tx.committedOutputActive
+            && latest.count == 3 && volumes == [0, 0.375, 0]
+            && next.state.volume == 0 && old.state.volume == 0,
+            "latest user volume must reach the exact activating wallpaper without authorizing output")
+        trace.adapter.receive(.outputActivityChanged(UUID(), true), from: old)
+        precondition(!trace.tx.committedOutputActive && !next.visibilityConfirmed)
         let surface = next.preparedCohort!.surfaces[0]
-        trace.adapter.receive(.activationConfirmed(identity,
-            [endpointFixtureEvidence(display: 1, window: surface.windowID, pid: next.transport.process.processIdentifier)]), from: next)
+        let visible = WebDaemonEvent.activationConfirmed(identity,
+            [endpointFixtureEvidence(display: 1, window: surface.windowID, pid: next.transport.process.processIdentifier)])
+        trace.adapter.receive(visible, from: next)
+        trace.adapter.receive(visible, from: next)
         precondition(next.visibilityConfirmed && trace.adapter.candidate === next && old.transport.stopRequested)
         try deferred(next, identity)
         precondition(trace.failed.isEmpty && trace.adapter.candidate === next,
             "late off-Space cannot downgrade an already proven visible candidate")
         old.transport.end()
-        precondition(trace.adapter.active === next)
+        precondition(trace.adapter.active === next && next.state.volume == 0)
     }
     do {
         let (trace, old, next, identity) = staged()

@@ -512,10 +512,17 @@ protocol PlaybackResourceLifetime: AnyObject {}
                         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                         self.assertIn("playback-switch-endpoints-pass", result.stdout)
 
-    def test_web_invalidated_activation_retires_only_on_the_exact_cancel(self):
+    def test_web_renderer_activation_preserves_exact_cancellation_and_latest_volume(self):
         process = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Process"
         runtime = (process / "WebDaemonRuntime.swift").read_text()
         protocol = (process / "WebDaemonProtocol.swift").read_text()
+        daemon_io = (process / "WebDaemonIO.swift").read_text()
+        transport = (ROOT / "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift").read_text()
+        host = process.parent / "Host"
+        host_types = (host / "WebWallpaperHostTypes.swift").read_text()
+        host_activity = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+MediaActivity.swift").read_text()
+        host_bridge = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
+        host_lifecycle = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text()
         fixtures = ROOT / "script/tests/fixtures/playback-lifecycle"
         template = (fixtures / "WebInvalidatedActivationHarness.swift").read_text()
         # Only the window, IPC and process boundaries use deterministic leaves.
@@ -525,16 +532,34 @@ protocol PlaybackResourceLifetime: AnyObject {}
             "WebDaemonSurfaceIdentity", "WebDaemonPreparedCohort",
             "WebDaemonActivationIdentity", "WebDaemonActivationRequest",
         ))
+        declarations += "\n" + "\n".join(declaration(protocol, signature) for signature in (
+            "nonisolated enum WebDaemonProtocol {", "nonisolated struct WebDaemonEnvelope<",
+            "nonisolated enum WebDaemonCommand:",
+        ))
+        declarations += "\n" + declaration(daemon_io, "nonisolated final class WebDaemonMailbox<")
+        declarations += "\n" + "\n".join(declaration(transport, signature) for signature in (
+            "nonisolated struct DaemonCommandBuffer<", "nonisolated enum DaemonCommandBufferLimits",
+        ))
+        volume_case = host_lifecycle.index("            case let .setVolume(volume):")
+        volume_end = host_lifecycle.index("            case let .setPlaybackRate(", volume_case)
+
         def methods(names):
             return "\n".join(declaration(runtime, f"    private func {name}(") for name in names)
 
         harness = template.replace("// PRODUCTION_PROTOCOL", declarations).replace(
+            "    // PRODUCTION_RUNTIME_STATE", declaration(host_types, "    nonisolated struct WebWallpaperRuntimeState"),
+        ).replace("    // PRODUCTION_RUNTIME_COMMAND", declaration(host_types, "    nonisolated enum WebWallpaperRuntimeCommand")).replace(
+            "    // PRODUCTION_EFFECTIVE_VOLUME", declaration(host_types, "    var effectiveVolume:"),
+        ).replace("            // PRODUCTION_VOLUME_COMMAND", host_lifecycle[volume_case:volume_end]).replace(
+            "    // PRODUCTION_HOST_ACTIVITY", declaration(host_activity, "    func setOutputActivity("),
+        ).replace("    // PRODUCTION_APPLY_VOLUME", declaration(host_bridge, "    func applyVolume(")).replace(
             "        // PRODUCTION_INVALIDATION",
             declaration(runtime, "        host.presentationInvalidationHandler ="),
         ).replace("    // PRODUCTION_PREPARATION", methods(("preparePresentation", "confirmPreparationMedia"))).replace(
             "    // PRODUCTION_CONTROL", methods((
                 "activate", "confirmActivationMedia", "checkActivationVisibility", "stopActivationWork",
-                "failActivation", "cancelActivation", "confirmCancellation", "shutdown",
+                "failActivation", "cancelActivation", "confirmCancellation", "shutdown", "drainInbox",
+                "setOutputActivity", "confirmOutputActivity", "finalizeActivation",
             )),
         )
         swift = ["xcrun", "swiftc"] if shutil.which("xcrun") else ["swiftc"]
