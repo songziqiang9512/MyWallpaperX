@@ -613,7 +613,8 @@ final class SceneDaemonClient: PlaybackEngineControlling {
         guard DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses,
               !hasRequestRetirementControl else { return false }
         discardIdleTransport()
-        if transport?.isRunning == true { return true }
+        // An exited transport still owns its final events and recovery until the exit callback.
+        if let transport { return transport.isRunning }
         warmSessionPending = false
         return spawnSession(silentHandshakeFailure: false)
     }

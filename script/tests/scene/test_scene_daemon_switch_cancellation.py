@@ -353,6 +353,55 @@ IDLE_TAIL = r'''
         checks["pendingRecoveryKeepsItsSelectionAndLease"] = recovering.transport == nil
             && recovering.pendingIntent?.recordID == "A" && recovering.pendingSwitchTicket == ticket
             && recovering.pendingResourceLifetime?.lifetime === lease && recovering.restartReasons.count == 1
+
+        // A user replacement arriving after physical exit must not supersede
+        // the callback that preserves the previous committed selection.
+        for failed in [false, true] {
+            let (switching, _, originalRequest, exited) = active()
+            let original = switching.activeSwitchTicket
+            let lease = switching.activeResourceLifetime?.lifetime
+            exited.isRunning = false
+            switching.prepareSwitch(.init(recordID: "B"), ticket: next, resourceLifetime: nil)
+            checks["replacementWaitsForOriginalExit_\(failed)"] = switching.transport === exited
+                && switching.sessionGeneration == 7 && switching.pendingSwitchTicket == next
+                && switching.pendingRequestID == nil && switching.spawns == 0
+            switching.consumeOutput(try DaemonNewlineJSON.encodeJSONObject([
+                "v": 2, "event": "launchResourcesReleased", "requestID": originalRequest.uuidString,
+                "resourcesRetired": true
+            ]), generation: 7)
+            checks["originalTailStillReleasesItsWireLease_\(failed)"] = switching.requestResourceLifetimes[originalRequest] == nil
+            exit(switching, exited)
+            checks["exitPreservesRecoveryBehindReplacement_\(failed)"] = switching.committedSwitchRecovery?.ticket == original
+                && switching.committedSwitchRecovery?.resourceLifetime === lease
+                && switching.pendingSwitchTicket == next && switching.activeIntent == nil
+                && switching.restartReasons.count == 1
+            _ = switching.ensureSession()
+            switching.replayPendingIntent()
+            let replacement = switching.pendingRequestID!
+            if failed {
+                var reported: PlaybackSwitchTicket?
+                switching.switchFailed = { ticket, _ in reported = ticket }
+                switching.handleLaunchState(["phase": "failed", "recordID": "B",
+                    "requestID": replacement.uuidString, "message": "unavailable"])
+                checks["failedReplacementReusesOriginalTicketAndLease"] = reported == next
+                    && switching.pendingSwitchTicket == original && switching.pendingRequestID != nil
+                    && switching.pendingRequestID != originalRequest && switching.pendingRequestID != replacement
+                    && switching.pendingResourceLifetime?.lifetime === lease
+            } else {
+                var endpoint: PlaybackSwitchEndpoint?
+                switching.switchPrepared = { _, value in endpoint = value }
+                _ = switching.reportPreparedSwitch(requestID: replacement)
+                switching.pendingSwitchExecution?.presented = true
+                endpoint?.finalize()
+                checks["successfulReplacementNeverReloadsOriginal"] = switching.activeSwitchTicket == next
+                    && switching.activeRequestID == replacement && switching.committedSwitchRecovery == nil
+                    && switching.sent.filter { $0["cmd"] as? String == "loadScene" }.count == 1
+            }
+            let child = switching.transport!
+            switching.stop()
+            child.isRunning = false
+            switching.handleTermination(status: 0, generation: 8)
+        }
         let empty = SceneDaemonClient()
         empty.warmSession()
         let unused = empty.transport!
@@ -786,6 +835,17 @@ extension Notification.Name {
         double_stub = "    static func double(_ raw:Any?)->Double? { raw as? Double }"
         support = support.replace(double_stub,
             method(events, "private static func double(_ raw: Any?) -> Double?"))
+        launch_models = (IPC.parent / "Session/SceneDesktopWallpaperLaunchModels.swift").read_text()
+        support = support.replace("struct Reachability {}", method(launch_models,
+            "nonisolated struct ScenePreparedCallbackPropertyReachability: Codable, Equatable, Sendable")
+            + "\ntypealias Reachability = ScenePreparedCallbackPropertyReachability")
+        support = support.replace("struct SceneWallpaperLaunchState " + function_body(support, "struct SceneWallpaperLaunchState"),
+            method(launch_models, "nonisolated struct SceneWallpaperLaunchState: Equatable, Sendable"))
+        signature = "func handleLaunchState(_ value:[String:Any])"
+        support = support.replace("    " + signature + " " + function_body(support, signature), """
+    func bindDeferredTextureUpdates(recordID: String?, requestID: UUID) {}
+    func finishTextureReload(recordID: String?, outcome: Outcome) {}
+""")
         actual = [method(client, signature) for signature in (
             "func cancelPreparationForRuntimeSwitch()",
             "func requestLaunch(_ request: ScenePlaybackLoadRequest)",
@@ -795,6 +855,7 @@ extension Notification.Name {
         )]
         actual += [method(events, signature) for signature in (
             "func handleTermination(status: Int32, generation: UInt64)",
+            "func handleLaunchState(_ payload: [String: Any])",
             "func consumeOutput(_ data: Data, generation: UInt64)",
             "private func handleFirstFrame(_ payload: [String: Any])",
             "private var activeEventAdmission: SceneDaemonEventAdmission",
