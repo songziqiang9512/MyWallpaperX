@@ -117,11 +117,12 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     var lastWorkshopPlaybackRecordID:String?
     var isPlaying=false
     var wallpapers=[VideoWallpaper(path:"/old-video"),VideoWallpaper(path:"/new-video")]
-    var autoSwitchTimer:Timer?
+    // ROTATION_TIMER_STORAGE
     var timerFires=0
     var endedPaths:[String]=[],failedPaths:[String]=[]
     var onFlush:(()->Void)?
     func isSwitchingPlaybackMode()->Bool{true}
+    var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }
     func shouldLoopCurrentItemInEngine()->Bool{true}
     func normalizedPath(_ path:String)->String{path}
     func timerDidFire(){timerFires += 1}
@@ -210,8 +211,7 @@ def product_harness():
         "private func pruneSwitchSelection(", "private func finishSwitchSettlementObservers(",
     )]
     methods += [method(settings, signature) for signature in (
-        "func settleVideoDisplayScope(", "var libraryRotationInterval:", "var libraryRotationEligible:", "func rescheduleLibraryRotationTimer()",
-        "func startAutoSwitchTimer()", "func stopAutoSwitchTimer()",
+        "func settleVideoDisplayScope(", "var libraryRotationInterval:", "var libraryRotationEligible:", "func stopAutoSwitchTimer()",
         "func refreshAutoSwitchTimerIfNeeded(",
         "struct SceneQualityReload", "func reapplyEditedSceneQuality()", "func acceptsSceneQualityReload(",
         "func finishSceneQualitySelection(", "func discardDeferredSceneQualityEdit()",
@@ -223,7 +223,10 @@ def product_harness():
             "engine.videoEndDeliveryAdmission =", "engine.videoPlaybackEnded ="
         )) + "\n}")
     engine = (REPO_ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift").read_text()
-    return SUPPORT.replace("// SELECTION", method(routing, "enum RuntimeSwitchSelection")) \
+    timer_storage = next(line for line in manager.splitlines() if 'var autoSwitchTimerArm:' in line)
+    timer_storage += '\n' + method(manager, 'var autoSwitchTimer: Timer?').replace(': Timer?', ':Timer?')
+    return SUPPORT.replace("// ROTATION_TIMER_STORAGE", timer_storage) \
+        .replace("// SELECTION", method(routing, "enum RuntimeSwitchSelection")) \
         .replace("// MANAGER_METHODS", "\n".join(methods)) \
         .replace("// ENGINE_METHOD", method(engine, "func replayDeferredVideoEndIfNeeded()"))
 

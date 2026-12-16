@@ -207,8 +207,7 @@ extension WallpaperManager {
         return session.snapshot.entries.contains { $0.isPlayable && $0.reference != session.reference }
     }
 
-    func rescheduleLibraryRotationTimer() {
-        stopAutoSwitchTimer()
+    func refreshAutoSwitchTimerIfNeeded() {
         let now = CACurrentMediaTime()
         libraryRotationDeadline.configure(now: now, interval: libraryRotationInterval,
             eligible: libraryRotationEligible)
@@ -216,40 +215,37 @@ extension WallpaperManager {
         guard let session = libraryPlaybackSequence.committed,
               playbackSwitch.committed?.ticket == session.ticket,
               let deadline = libraryRotationDeadline.deadline,
-              libraryPlaybackSequence.pending == nil, playbackSwitch.pending == nil else { return }
-        let generation = libraryPlaybackSequence.rotationGeneration
-        let timer = Timer(timeInterval: max(0.001, deadline - now), repeats: false) { [weak self] _ in
-            guard let self, self.libraryPlaybackSequence.rotationGeneration == generation,
-                  self.libraryRotationDeadline.takeDue(now: CACurrentMediaTime(), scheduledDeadline: deadline) else { return }
-            self.autoSwitchTimer = nil
-            self.advanceLibraryPlayback(cause: .timer)
+              libraryPlaybackSequence.pending == nil, playbackSwitch.pending == nil else {
+            autoSwitchTimer?.invalidate()
+            autoSwitchTimer = nil
+            return
         }
-        RunLoop.main.add(timer, forMode: .common)
+        let generation = libraryPlaybackSequence.rotationGeneration
+        let mode = librarySequenceMode
+        if autoSwitchTimer?.isValid == true, autoSwitchTimerArm?.deadline == deadline,
+           autoSwitchTimerArm?.generation == generation, autoSwitchTimerArm?.mode == mode { return }
+
+        autoSwitchTimer?.invalidate()
+        let timer = Timer(timeInterval: max(0.001, deadline - now), repeats: false) { [weak self] timer in
+            // Only the current timer on the main run loop may spend this budget.
+            MainActor.assumeIsolated {
+                guard let self, self.autoSwitchTimer === timer,
+                      self.libraryPlaybackSequence.rotationGeneration == generation,
+                      self.libraryRotationDeadline.takeDue(now: CACurrentMediaTime(), scheduledDeadline: deadline) else { return }
+                self.autoSwitchTimer = nil
+                self.advanceLibraryPlayback(cause: .timer)
+            }
+        }
+        autoSwitchTimerArm = (deadline, generation, mode)
         autoSwitchTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
-    func startAutoSwitchTimer() {
-        rescheduleLibraryRotationTimer()
-    }
-
-    // 销毁 timer
     func stopAutoSwitchTimer() {
         libraryRotationDeadline.configure(now: CACurrentMediaTime(), interval: libraryRotationInterval,
             eligible: libraryRotationEligible)
         autoSwitchTimer?.invalidate()
         autoSwitchTimer = nil
-    }
-
-
-
-    // All policy callers preserve the current session budget.
-    func refreshAutoSwitchTimerIfNeeded() {
-        rescheduleLibraryRotationTimer()
-    }
-
-    func syncAutoSwitchPlaybackPolicy() {
-        // 只管 timer，不动引擎，不重载视频。
-        refreshAutoSwitchTimerIfNeeded()
     }
 
     func setLoopPlaybackEnabled(_ enabled: Bool) {
@@ -260,19 +256,19 @@ extension WallpaperManager {
             // 循环关闭时自动切换到顺序播放，保证始终有一个播放模式可用。
             applyPlaybackMode(.sequential)
         }
-        syncAutoSwitchPlaybackPolicy()
+        refreshAutoSwitchTimerIfNeeded()
     }
 
     func setRandomPlaybackEnabled(_ enabled: Bool) {
         applyPlaybackMode(enabled ? .random : settings.loopPlayback ? .loop : .sequential)
         // Settings preserve elapsed display time in the shared deadline.
-        startAutoSwitchTimer()
+        refreshAutoSwitchTimerIfNeeded()
     }
 
     func setSequentialPlaybackEnabled(_ enabled: Bool) {
         applyPlaybackMode(enabled ? .sequential : settings.randomPlayback ? .random : settings.loopPlayback ? .loop : .sequential)
         // Settings preserve elapsed display time in the shared deadline.
-        startAutoSwitchTimer()
+        refreshAutoSwitchTimerIfNeeded()
     }
 
     func normalizePlaybackSettings() {

@@ -116,7 +116,10 @@ class WallpaperManager: ObservableObject {
     }
 
     // 自动切换计时器
-    var autoSwitchTimer: Timer?
+    var autoSwitchTimerArm: (deadline: TimeInterval, generation: UInt64, mode: WallpaperPlaybackSequence.Mode)?
+    var autoSwitchTimer: Timer? {
+        didSet { if autoSwitchTimer == nil { autoSwitchTimerArm = nil } }
+    }
 
     let deletionQueue = DispatchQueue(label: "com.mywallpaper.delete", qos: .utility)
     

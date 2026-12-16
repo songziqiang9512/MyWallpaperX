@@ -230,7 +230,6 @@ private final class SettingsContentViewController: NSSplitViewController {
             setRandomPlaybackEnabled: { manager.setRandomPlaybackEnabled($0) },
             setSequentialPlaybackEnabled: { manager.setSequentialPlaybackEnabled($0) },
             setSyncSystemWallpaperEnabled: { manager.setSyncSystemWallpaperEnabled($0) },
-            startAutoSwitchTimer: { manager.startAutoSwitchTimer() },
             stopAutoSwitchTimer: { manager.stopAutoSwitchTimer() },
             updateLoginItemStatus: { manager.updateLoginItemStatus() },
             openScreenSaverSettings: { [weak self] in

@@ -45,7 +45,10 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
     var settings = Settings()
     var mode = WallpaperPlaybackSequence.Mode.sequential
     var libraryRotationDeadline = WallpaperRotationDeadline()
-    var autoSwitchTimer: WorkspaceRotationTimer?
+    var autoSwitchTimerArm: (deadline: TimeInterval, generation: UInt64, mode: WallpaperPlaybackSequence.Mode)?
+    var autoSwitchTimer: WorkspaceRotationTimer? {
+        didSet { if autoSwitchTimer == nil { autoSwitchTimerArm = nil } }
+    }
     func playbackMode() -> WallpaperPlaybackSequence.Mode { mode }
     func isSwitchingPlaybackMode() -> Bool { mode != .loop }
     // ACTUAL_SOURCE_ROTATION

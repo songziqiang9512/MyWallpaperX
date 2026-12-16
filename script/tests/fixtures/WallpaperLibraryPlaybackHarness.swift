@@ -31,9 +31,10 @@ extension Notification.Name {static let pixabayDownloadsPlaybackPathDidChange=Se
 @MainActor final class DeliveryTimer {
     let timeInterval:TimeInterval
     let action:(DeliveryTimer)->Void
+    static var additions = 0
     var isValid=true
     init(timeInterval:TimeInterval,repeats:Bool,block:@escaping(DeliveryTimer)->Void){self.timeInterval=timeInterval;action=block}
-    static func add(_ timer:DeliveryTimer){}
+    static func add(_ timer:DeliveryTimer){ additions += 1 }
     func invalidate(){isValid=false}
     func deliverEvenIfCancelled(){action(self)}
 }
@@ -333,6 +334,15 @@ struct SteamWorkshopDownloadRecord {
             let(manager,_,_,_)=setup()
             let ticket=manager.requestLibraryPlayback(reference:references[.video]!,from:snapshot)!;show(manager,ticket)
             let oldTimer=manager.autoSwitchTimer!
+            let beforeRefresh=DeliveryTimer.additions
+            let deadline=manager.libraryRotationDeadline.deadline
+            for _ in 0..<10 {
+                manager.updateLibraryPlaybackSource(snapshot,reason:.availability,targetTicket:ticket)
+                manager.handleLibraryPlaybackPause(false)
+            }
+            checks["unchangedAvailabilityAndPauseReuseTheArmedTimer"] =
+                manager.autoSwitchTimer === oldTimer && DeliveryTimer.additions == beforeRefresh
+                && manager.libraryRotationDeadline.deadline == deadline && oldTimer.isValid
             PlaybackCommandMultiplexer.shared.isPlaybackPaused=true
             manager.handleLibraryPlaybackPause(true)
             let pausedRemaining=manager.libraryRotationDeadline.remaining!

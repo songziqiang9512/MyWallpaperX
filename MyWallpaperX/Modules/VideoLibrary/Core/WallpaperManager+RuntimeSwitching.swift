@@ -65,7 +65,7 @@ extension WallpaperManager {
     func handleLibraryPlaybackPause(_ isPaused: Bool) {
         libraryRotationDeadline.setPause(effective: isPaused, now: CACurrentMediaTime())
         if libraryPlaybackSequence.committed != nil || libraryPlaybackSequence.pending != nil {
-            rescheduleLibraryRotationTimer()
+            refreshAutoSwitchTimerIfNeeded()
         }
         if let selection = playbackSwitch.committed {
             isPlaying = selection.ticket.runtime != .systemStill && !isPaused

@@ -75,7 +75,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         methods += '\n' + '\n'.join(declaration(playback_settings, signature) for signature in (
             '    func setLoopPlaybackEnabled(', '    func setRandomPlaybackEnabled(',
             '    func setSequentialPlaybackEnabled(', '    func normalizePlaybackSettings(',
-            '    func playbackMode(', '    func applyPlaybackMode(', '    func syncAutoSwitchPlaybackPolicy('))
+            '    func playbackMode(', '    func applyPlaybackMode('))
         methods += '\n' + declaration(routing, '    func setStaticWallpaper(')
         methods += '\n' + declaration(playback_settings, '    func setSyncSystemWallpaperEnabled(')
         desktop_path = ROOT / 'MyWallpaperX/Core/System/SystemDesktopWallpaper.swift'
@@ -107,6 +107,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         # Keep the original Timer callback and all admission checks. Replace
         # scheduling/delivery only so a cancelled callback can be forced late.
         source = source.replace('var autoSwitchTimer:Timer?', 'var autoSwitchTimer:DeliveryTimer?')
+        source = source.replace('var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }', '')
         source = source.replace('let timer = Timer(timeInterval:', 'let timer = DeliveryTimer(timeInterval:')
         source = source.replace('RunLoop.main.add(timer, forMode: .common)', 'DeliveryTimer.add(timer)')
         fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryPlaybackHarness.swift'

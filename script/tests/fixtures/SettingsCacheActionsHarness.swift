@@ -90,7 +90,6 @@ enum PersonalSettingsError: Error { case recoveryRequired(String) }
     func setRandomPlaybackEnabled(_: Bool) {}
     func setSequentialPlaybackEnabled(_: Bool) {}
     func setSyncSystemWallpaperEnabled(_: Bool) {}
-    func startAutoSwitchTimer() {}
     func stopAutoSwitchTimer() {}
     // ACTUAL_LOGIN_ITEM_SYNC
     // ACTUAL_RESET_LOGIN_SETTLEMENT

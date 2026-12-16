@@ -20,7 +20,6 @@ struct AppSettingsActions {
     var setRandomPlaybackEnabled: (_ enabled: Bool) -> Void = { _ in }
     var setSequentialPlaybackEnabled: (_ enabled: Bool) -> Void = { _ in }
     var setSyncSystemWallpaperEnabled: (_ enabled: Bool) -> Void = { _ in }
-    var startAutoSwitchTimer: () -> Void = {}
     var stopAutoSwitchTimer: () -> Void = {}
     var updateLoginItemStatus: () -> Void = {}
     var openScreenSaverSettings: () -> Void = {}

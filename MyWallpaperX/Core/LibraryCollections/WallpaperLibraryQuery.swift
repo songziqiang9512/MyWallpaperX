@@ -334,16 +334,15 @@ nonisolated enum WallpaperLibraryQuery {
             }
         }
         var memberOrder: [WallpaperReference: (date: Date, position: Int)] = [:]
-        var favoritedAt: [WallpaperReference: Date] = [:]
+        // Only one relationship date participates in the requested order.
+        var sortDates: [WallpaperReference: Date] = [:]
         if sortsItems, sort == .favoritedAt {
             for favorite in relationships.favorites {
-                if let date = favorite.favoritedAt { favoritedAt[try canonical(favorite.reference)] = date }
+                if let date = favorite.favoritedAt { sortDates[try canonical(favorite.reference)] = date }
             }
-        }
-        var recentAt: [WallpaperReference: Date] = [:]
-        if sortsItems, sort == .lastUsed {
+        } else if sortsItems, sort == .lastUsed {
             for recent in relationships.recent {
-                if let date = recent.lastSuccessfulUseAt { recentAt[try canonical(recent.reference)] = date }
+                if let date = recent.lastSuccessfulUseAt { sortDates[try canonical(recent.reference)] = date }
             }
         }
         switch page {
@@ -386,20 +385,22 @@ nonisolated enum WallpaperLibraryQuery {
             if sortsItems, sort == .addedAt {
                 memberOrder.reserveCapacity(members.count)
                 for member in members {
-                    let reference = try canonical(member.reference)
-                    // Separate alias rows can supply the earliest date and the first position.
-                    let prior = memberOrder[reference]
-                    memberOrder[reference] = (min(prior?.date ?? member.addedAt, member.addedAt),
-                                              min(prior?.position ?? member.position, member.position))
+                    guard let item = try resolveMember(member.reference) else { continue }
+                    // Position order gives the first slot. A later alias may still
+                    // supply an earlier join date; keep one card for both rows.
+                    if let prior = memberOrder.updateValue((member.addedAt, member.position), forKey: item.reference) {
+                        memberOrder[item.reference] = (min(prior.date, member.addedAt), prior.position)
+                    } else { admit(item) }
                 }
+            } else {
+                try unique(members.indices, resolving: { try resolveMember(members[$0].reference) })
             }
-            try unique(members.indices, resolving: { try resolveMember(members[$0].reference) })
         case .playlists, .workshop, .pixabay, .wallhaven, .pixiv:
             // Directory and server-paginated browser pages use their own typed
             // projections, rather than silently sorting them as local items.
             break
         }
-        guard sortsItems, visible.count > 1, sort != .favoritedAt || !favoritedAt.isEmpty else {
+        guard sortsItems, visible.count > 1, sort != .favoritedAt || !sortDates.isEmpty else {
             return PreparedLocation(.init(items: visible, unfilteredCount: unfilteredCount))
         }
         let usesFileOrder: Bool
@@ -409,19 +410,19 @@ nonisolated enum WallpaperLibraryQuery {
         if let locating, filtersItems, visible.count >= 128, usesFileOrder,
            !visible.contains(where: { $0.reference == locating }) {
             return PreparedLocation(.init(items: visible, unfilteredCount: unfilteredCount),
-                ordering: { [favoritedAt, recentAt, memberOrder] rows in
+                ordering: { [sortDates, memberOrder] rows in
                     sortedRows(rows, sort: sort, ascending: ascending, usesFileOrder: usesFileOrder,
-                               favoritedAt: favoritedAt, recentAt: recentAt, memberOrder: memberOrder)
+                               sortDates: sortDates, memberOrder: memberOrder)
                 })
         }
         return PreparedLocation(.init(items: sortedRows(visible, sort: sort, ascending: ascending,
-            usesFileOrder: usesFileOrder, favoritedAt: favoritedAt, recentAt: recentAt, memberOrder: memberOrder),
+            usesFileOrder: usesFileOrder, sortDates: sortDates, memberOrder: memberOrder),
             unfilteredCount: unfilteredCount))
     }
 
     private static func sortedRows(
         _ visible: [WallpaperContentItem], sort: WallpaperLibrarySort, ascending: Bool, usesFileOrder: Bool,
-        favoritedAt: [WallpaperReference: Date], recentAt: [WallpaperReference: Date],
+        sortDates: [WallpaperReference: Date],
         memberOrder: [WallpaperReference: (date: Date, position: Int)]
     ) -> [WallpaperContentItem] {
         let locale = Locale(identifier: "en_US_POSIX")
@@ -467,8 +468,7 @@ nonisolated enum WallpaperLibraryQuery {
         switch sort {
         case .createdAt: dates = visible.map { $0.metadata.createdAt }
         case .modifiedAt: dates = visible.map { $0.metadata.modifiedAt }
-        case .favoritedAt: dates = visible.map { favoritedAt[$0.reference] }
-        case .lastUsed: dates = visible.map { recentAt[$0.reference] }
+        case .favoritedAt, .lastUsed: dates = visible.map { sortDates[$0.reference] }
         default: dates = []
         }
         let memberKeys = sort == .addedAt ? visible.map { memberOrder[$0.reference] } : []

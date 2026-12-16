@@ -366,7 +366,6 @@ extension Notification.Name {
     func recordInitialIndexUserSelection(_ wallpaper: VideoWallpaper) {}
     func recordPlaybackHistoryIfNeeded(current: VideoWallpaper?, targetNormalizedPath: String, enabled: Bool) {}
     func updateRecentWallpapers(_ wallpaper: VideoWallpaper) {}
-    func startAutoSwitchTimer() {}
     func stopAutoSwitchTimer() {}
     func shouldLoopCurrentItemInEngine(settings: WallpaperSettings? = nil) -> Bool { true }
     // MANAGER_METHODS

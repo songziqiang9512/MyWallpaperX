@@ -550,7 +550,7 @@ final class AppKitSettingsContainerView: NSView {
         // loop 语义（自动切换开启=循环当前项等 timer 到期）由 manager 的
         // 差分投影统一下发，视图不再直呼引擎。
         if enabled {
-            dependency.actions.startAutoSwitchTimer()
+            dependency.actions.refreshAutoSwitchTimerIfNeeded()
         } else {
             dependency.actions.stopAutoSwitchTimer()
         }

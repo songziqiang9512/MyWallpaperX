@@ -405,6 +405,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         shell += '\n' + '\n'.join(source_block(types, signature) for signature in (
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
+        owner = owner.replace('var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }', '')
         model = (MANAGER / 'WallpaperManager.swift').read_text()
         owner = owner.replace(source_block(owner, 'func normalizedPath('), source_block(model, 'func normalizedPath('))
         control = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()

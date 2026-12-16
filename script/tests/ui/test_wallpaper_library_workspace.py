@@ -46,7 +46,7 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
         rotation = '\n'.join(declaration(navigation, signature) for signature in (
             '    var librarySequenceMode:', advance_signature))
         rotation += '\n' + '\n'.join(declaration(settings, signature) for signature in (
-            '    var libraryRotationInterval:', '    var libraryRotationEligible:', '    func rescheduleLibraryRotationTimer(',
+            '    var libraryRotationInterval:', '    var libraryRotationEligible:',
             '    func stopAutoSwitchTimer(', '    func refreshAutoSwitchTimerIfNeeded('))
         for marker in ('let timer = Timer(timeInterval:', 'RunLoop.main.add(timer, forMode: .common)'):
             self.assertEqual(rotation.count(marker), 1, marker)

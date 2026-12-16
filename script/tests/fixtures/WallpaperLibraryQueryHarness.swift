@@ -153,6 +153,10 @@ import Foundation
             }, favorites: [], recent: [], aliases: relations.aliases, locators: relations.locators)
         checks["same-batch-join-time-uses-member-position-instead-of-source-id"] = try WallpaperLibraryQuery.project(
             page: .playlist(playlist.id), state: .init(), catalog: catalog, relationships: joinedTogether).items.map(\.reference) == [image, offline, steam]
+        let readyJoins = try WallpaperLibraryQuery.project(page: .playlist(playlist.id),
+            state: .init(sort: .addedAt, ascending: true), catalog: catalog, relationships: joinedTogether, omitsPendingMembers: true)
+        checks["playlist-orders-ready-members-by-first-position-and-earliest-alias-date"] =
+            readyJoins.unfilteredCount == 2 && readyJoins.items.map(\.reference) == [steam, image]
         catalog.sessionHiddenDownloadReferences = [steam]
         checks["session-download-hide-is-canonical-and-keeps-playlist-and-explicit-playback"] = try project(.downloads).items.map(\.reference) == [pixabay]
             && project(.playlist(playlist.id), .init(sort: .sourceOrder)).items.map(\.reference) == [image, steam, offline]
@@ -194,19 +198,14 @@ import Foundation
             && relations.members.count == 3
         let favorites = try project(.favorites)
         checks["knownFavoritesFirstUnknownKeepMigrationOrder"] = favorites.items.map(\.reference) == [steam, pixabay, image]
-        var state = WallpaperLibraryQueryState(search: "cafe")
-        checks["searchIncludesPlaylistNamesAndDiacritics"] = try project(.favorites, state).items.map(\.reference) == [steam, image]
+        checks["searchIncludesPlaylistNamesAndDiacritics"] = try project(.favorites, .init(search: "cafe")).items.map(\.reference) == [steam, image]
         let filteredMembers = try project(.playlist(playlist.id), .init(search: "Image"))
         checks["filteredPlaylistKeepsCanonicalLocalOrganizationTarget"] = filteredMembers.items.map(\.reference) == [image]
-            && filteredMembers.items.first?.capabilities.contains(.organize) == true
-        state.search = "创意工坊"
-        checks["searchIncludesUserVisibleChineseSource"] = try project(.favorites, state).items.map(\.reference) == [steam]
-        state.search = "本地图片"
-        checks["searchIncludesUserVisibleImageSource"] = try project(.favorites, state).items.map(\.reference) == [image]
-        state = WallpaperLibraryQueryState(kinds: [.scene])
-        checks["typeFilterIsMetadataNotSourceIdentity"] = try project(.downloads, state).items.map(\.reference) == [steam]
-        state = WallpaperLibraryQueryState(providers: [.pixabay])
-        checks["providerFilterKeepsOnlyTargetSource"] = try project(.downloads, state).items.map(\.reference) == [pixabay]
+            && filteredMembers.items.first?.capabilities.contains(.organize) == true && filteredMembers.unfilteredCount == 3
+        checks["searchIncludesUserVisibleChineseSource"] = try project(.favorites, .init(search: "创意工坊")).items.map(\.reference) == [steam]
+        checks["searchIncludesUserVisibleImageSource"] = try project(.favorites, .init(search: "本地图片")).items.map(\.reference) == [image]
+        checks["typeFilterIsMetadataNotSourceIdentity"] = try project(.downloads, .init(kinds: [.scene])).items.map(\.reference) == [steam]
+        checks["providerFilterKeepsOnlyTargetSource"] = try project(.downloads, .init(providers: [.pixabay])).items.map(\.reference) == [pixabay]
         let failed = try WallpaperLibraryQuery.resolve([steam], catalog: catalog, relationships: relations).first
         checks["failedUpdateKeepsPublishedPlayableItem"] = failed?.update.phase == .failed && failed?.capabilities.contains(.play) == true
         do {
