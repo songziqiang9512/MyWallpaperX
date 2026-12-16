@@ -46,6 +46,8 @@ request、record、revision 与 endpoint generation 保持原身份。普通控�
 4. 失败、取消或呈现超时回滚。真实 presented 撤销本地呈现计时，父端忙不能误判未呈现。
 5. finalize 后旧 Session 才退役；读取租约继续等待资源退役回执或实际进程退出。
 
+父端消费 `firstFramePresented` 时，先核单调毫秒数能表示为非负微秒，再推进产品可见性；正常的小数输入仍向零取整。这不是 drawable 回调或首帧等待策略的变更。
+
 首帧 cohort 只协调候选，稳态每屏独立提交。缺 drawable 不重跑共享 VM，也不阻塞正常屏。CPU 采用或 GPU completed 不能替代父端产品提交。
 
 <a id="replay"></a>

@@ -193,7 +193,9 @@ extension SceneDaemonClient {
         guard let rawRequestID = payload["requestID"] as? String,
               let requestID = UUID(uuidString: rawRequestID),
               let uptimeMs = Self.double(payload["uptimeMs"]),
-              uptimeMs >= 0 else { return }
+              uptimeMs >= 0,
+              let uptimeMicros = UInt64(exactly: (uptimeMs * 1_000).rounded(.towardZero))
+        else { return }
         if requestID == pendingPresentationRequestID, requestID == pendingRequestID, pendingIntent != nil {
             if let execution = pendingSwitchExecution, let visible = switchVisible {
                 guard execution.generation == sessionGeneration,
@@ -217,7 +219,7 @@ extension SceneDaemonClient {
         let presentation = SceneFramePresentation(
             requestID: requestID,
             recordID: payload["recordID"] as? String,
-            uptimeMicros: UInt64(uptimeMs * 1_000)
+            uptimeMicros: uptimeMicros
         )
         NotificationCenter.default.post(
             name: .sceneWallpaperFirstFrameDidPresent,

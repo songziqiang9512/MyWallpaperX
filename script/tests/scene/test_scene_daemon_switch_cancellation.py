@@ -400,6 +400,30 @@ IDLE_TAIL = r'''
             exit(client,child)
             checks["idleExitEndsOptionalSuppression_"+String(describing:runtime)] = !client.hasRetainedOrRetiringTransport
         }
+        // Round trips from the producer's fractional milliseconds use its
+        // newline framing and the real client dispatch/first-frame path.
+        let (clockClient, _, clockRequest, clockChild) = active()
+        let stampName = Notification.Name.sceneWallpaperFirstFrameDidPresent
+        var stamps: [UInt64] = []
+        let clockObserver = NotificationCenter.default.addObserver(forName: stampName, object: nil, queue: nil) { note in
+            guard let value = note.object as? SceneFramePresentation, value.requestID == clockRequest else { return }
+            let uptime = value.uptimeMicros
+            MainActor.assumeIsolated { stamps.append(uptime) }
+        }
+        let systemUptime = (ProcessInfo.processInfo.systemUptime * 1_000_000).rounded(.towardZero) / 1_000
+        for milliseconds in [0, 2.1259, systemUptime] {
+            let framed = try DaemonNewlineJSON.encodeJSONObject([
+                "v": 2, "event": "firstFramePresented", "requestID": clockRequest.uuidString,
+                "recordID": "A", "uptimeMs": milliseconds
+            ])
+            clockClient.consumeOutput(framed, generation: clockClient.sessionGeneration)
+        }
+        NotificationCenter.default.removeObserver(clockObserver)
+        checks["presentationWireKeepsOrdinaryUptimePrecision"] =
+            stamps == [0, 2_125, UInt64(systemUptime * 1_000)]
+                && clockClient.activeRequestID == clockRequest
+        clockClient.stop()
+        exit(clockClient, clockChild)
         let (a,ea,ra,ca)=active();weak var oldLease=a.activeResourceLifetime?.lifetime
         let audio=WallpaperEngine.shared
         demand(a,true,1)
@@ -734,6 +758,9 @@ extension Notification.Name {
     }
 }
 @MainActor final class SceneDaemonClient""")
+        double_stub = "    static func double(_ raw:Any?)->Double? { raw as? Double }"
+        support = support.replace(double_stub,
+            method(events, "private static func double(_ raw: Any?) -> Double?"))
         actual = [method(client, signature) for signature in (
             "func cancelPreparationForRuntimeSwitch()",
             "func requestLaunch(_ request: ScenePlaybackLoadRequest)",
@@ -744,6 +771,7 @@ extension Notification.Name {
         actual += [method(events, signature) for signature in (
             "func handleTermination(status: Int32, generation: UInt64)",
             "func consumeOutput(_ data: Data, generation: UInt64)",
+            "private func handleFirstFrame(_ payload: [String: Any])",
             "private var activeEventAdmission: SceneDaemonEventAdmission",
             "private static func integer(_ raw: Any?) -> Int?",
             "static func unsignedInteger(_ raw: Any?) -> UInt64?",
@@ -751,7 +779,7 @@ extension Notification.Name {
             "private func handleAudioSpectrumDemand(\n        _ payload: [String: Any],\n        generation: UInt64\n    )",
             "func revokeAudioSpectrumDemand(generation: UInt64)",
         )]
-        for name in ("handleCandidatePrepared", "handleFirstFrame", "handleFrameStats",
+        for name in ("handleCandidatePrepared", "handleFrameStats",
                      "handlePropertyUpdateResult", "handleTextureUpdateResult", "handleShortcutUpdateResult",
                      "handleFrameCaptured", "handleFrameCaptureFailure"):
             actual.append(f"func {name}(_ payload:[String:Any]){{fatalError(\"unexpected event\")}}")
