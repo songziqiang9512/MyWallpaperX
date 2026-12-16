@@ -204,7 +204,9 @@ enum Harness {
         let variableAtOne = runtime.snapshots(sceneTime: 1)
         let sharedAtHalf = runtime.snapshots(sceneTime: 0.5)
         let boundaryTimes = [Double(1).nextDown, 1, Double(1).nextUp,
-                             Double(3).nextDown, 3, Double(3).nextUp, -Double.ulpOfOne]
+                             Double(3).nextDown, 3, Double(3).nextUp, -Double.ulpOfOne,
+                             -Double.leastNonzeroMagnitude, -Double(3).nextUp,
+                             Double.greatestFiniteMagnitude, -Double.greatestFiniteMagnitude]
         let boundaryAgreement = boundaryTimes.map { time in
             let snapshot = runtime.snapshots(sceneTime: time)[11]!
             let playback = runtime.playbackTimes(layerIDs: [11], sceneTime: time)[11]!
@@ -553,9 +555,9 @@ class SceneTextureAnimationScriptTests(unittest.TestCase):
         self.assertEqual(payload["parsedCount"], 1)
         self.assertEqual(payload["invalidTimelinesRejected"], [True, True])
         self.assertTrue(payload["zeroDurationPreserved"])
-        self.assertEqual(payload["boundaryAgreement"], [True] * 7)
-        self.assertEqual(payload["localBoundaryAgreement"], [True] * 16)
-        self.assertEqual(payload["boundaryFrames"], [1, 1, 1, 0, 0, 0, 0])
+        self.assertEqual(payload["boundaryAgreement"], [True] * 11)
+        self.assertEqual(payload["localBoundaryAgreement"], [True] * 24)
+        self.assertEqual(payload["boundaryFrames"], [1, 1, 1, 0, 0, 0, 0, 0, 0, 2, 1])
         self.assertEqual(payload["host"], "visible")
         self.assertEqual(payload["source"], "self-authored-fixture")
         self.assertEqual(payload["keys"], ["script", "scriptproperties", "user", "value"])

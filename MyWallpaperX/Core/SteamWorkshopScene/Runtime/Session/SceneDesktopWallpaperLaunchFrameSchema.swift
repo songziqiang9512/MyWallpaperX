@@ -72,15 +72,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
     /// launch projections already differ.
     let sceneScriptLayerCatalogToken: String?
     private let launchDefinitions: [SceneDynamicTargetDefinition]
-    private var cachedDefinitionRevision: UInt64?
-    private var cachedDynamicDefinitions: [SceneDynamicTargetDefinition] = []
-    private var cachedDefinitionIndexRevision: UInt64?
-    private var cachedDefinitionIndex: SceneDynamicSnapshotDefinitionIndex?
-    private var cachedTextTargetRevision: UInt64?
-    private var cachedDynamicTextFieldsByLayerID:
-        [Int: Set<SceneDynamicTextField>] = [:]
-    private var cachedRuntimeFieldLayerRevision: UInt64?
-    private var cachedRuntimeFieldLayerIDs: Set<Int> = []
+    private var preparedDynamicSchema: PreparedDynamicSchema?
 
     /// Only committed topology retirement withdraws a producer. Failed owners
     /// keep previous-current; pending and held frame snapshots remain intact.
@@ -92,86 +84,63 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
         sceneScriptStatefulTargets.formUnion(targets)
     }
 
-    /// Static producers are merged once at launch. Dynamic authored layer
-    /// definitions are appended only when the layer runtime publishes a new
-    /// topology revision after a successful frame commit.
-    var dynamicDefinitions: [SceneDynamicTargetDefinition] {
-        let revision = dynamicLayerRuntime.authoredDefinitionRevision
-        if cachedDefinitionRevision == revision {
-            return cachedDynamicDefinitions
-        }
-        var merged = launchDefinitions
-        var existing = Set(merged.map(\.target))
-        for definition in dynamicLayerRuntime.authoredLayerDefinitions
-            where existing.insert(definition.target).inserted {
-            merged.append(definition)
-        }
-        cachedDynamicDefinitions = merged
-        cachedDefinitionRevision = revision
-        return merged
-    }
-
-    /// The target index is rebuilt together with the authored definition
-    /// projection and reused by the preliminary SceneScript snapshot and all
-    /// surface transactions for the frame.
     var dynamicDefinitionIndex: SceneDynamicSnapshotDefinitionIndex {
-        let revision = dynamicLayerRuntime.authoredDefinitionRevision
-        if cachedDefinitionIndexRevision == revision,
-           let cachedDefinitionIndex {
-            return cachedDefinitionIndex
-        }
-        let index = SceneDynamicSnapshotResolver.prepare(
-            definitions: dynamicDefinitions
-        )
-        cachedDefinitionIndexRevision = revision
-        cachedDefinitionIndex = index
-        return index
+        dynamicSchema.index
     }
 
-    /// Text provider interest is a launch/prepared projection of the same
-    /// definition owner used by the frame snapshot.  It is refreshed only
-    /// when authored dynamic-layer topology publishes a new revision.
-    var dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>] {
+    var dynamicDefinitionTargets: Set<SceneDynamicTarget> { dynamicSchema.targets }
+    var dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>] { dynamicSchema.textFields }
+    var sceneScriptRuntimeFieldLayerIDs: Set<Int> { dynamicSchema.runtimeFieldLayerIDs }
+
+    /// All consumers see the same committed definition revision. A pending
+    /// layer mutation does not invalidate any part of the prepared schema.
+    private var dynamicSchema: PreparedDynamicSchema {
         let revision = dynamicLayerRuntime.authoredDefinitionRevision
-        if cachedTextTargetRevision == revision {
-            return cachedDynamicTextFieldsByLayerID
+        if let preparedDynamicSchema, preparedDynamicSchema.revision == revision {
+            return preparedDynamicSchema
         }
-        cachedDynamicTextFieldsByLayerID = dynamicDefinitions.reduce(
-            into: [Int: Set<SceneDynamicTextField>]()
-        ) { result, definition in
-            guard case let .text(layerID, field) = definition.target else {
-                return
-            }
-            result[layerID, default: []].insert(field)
-        }
-        cachedTextTargetRevision = revision
-        return cachedDynamicTextFieldsByLayerID
+        let prepared = PreparedDynamicSchema(revision: revision, launch: launchDefinitions,
+            authored: dynamicLayerRuntime.authoredLayerDefinitions)
+        preparedDynamicSchema = prepared
+        return prepared
     }
 
-    /// Only layers whose runtime fields may be authored by a dynamic
-    /// definition need a fresh Swift/C payload each frame. Static layers are
-    /// explicitly marked as reusing their committed C snapshot fields. The
-    /// set is revision-scoped because SceneScript may publish a new dynamic
-    /// target when a topology transaction commits.
-    var sceneScriptRuntimeFieldLayerIDs: Set<Int> {
-        let revision = dynamicLayerRuntime.authoredDefinitionRevision
-        if cachedRuntimeFieldLayerRevision == revision {
-            return cachedRuntimeFieldLayerIDs
-        }
-        cachedRuntimeFieldLayerIDs = dynamicDefinitions.reduce(
-            into: Set<Int>()
-        ) { result, definition in
-            switch definition.target {
-            case let .layer(layerID, _), let .text(layerID, _),
-                 let .effectVisibility(layerID, _):
-                result.insert(layerID)
-            case .scene, .camera, .effectConstant,
-                 .materialConstant, .particle, .scriptInstanceProperty:
-                break
+    private struct PreparedDynamicSchema {
+        let revision: UInt64
+        let index: SceneDynamicSnapshotDefinitionIndex
+        let targets: Set<SceneDynamicTarget>
+        let textFields: [Int: Set<SceneDynamicTextField>]
+        let runtimeFieldLayerIDs: Set<Int>
+
+        init(revision: UInt64, launch: [SceneDynamicTargetDefinition],
+             authored: [SceneDynamicTargetDefinition]) {
+            self.revision = revision
+            // Keep all original launch definitions (including any duplicate
+            // that its resolver must diagnose). Authored additions never shadow them.
+            var definitions = launch
+            var targets = Set(launch.map(\.target))
+            for definition in authored where targets.insert(definition.target).inserted {
+                definitions.append(definition)
             }
+            var textFields: [Int: Set<SceneDynamicTextField>] = [:]
+            var runtimeFieldLayerIDs: Set<Int> = []
+            for target in targets {
+                switch target {
+                case let .text(layerID, field):
+                    textFields[layerID, default: []].insert(field)
+                    runtimeFieldLayerIDs.insert(layerID)
+                case let .layer(layerID, _), let .effectVisibility(layerID, _):
+                    runtimeFieldLayerIDs.insert(layerID)
+                case .scene, .camera, .effectConstant,
+                     .materialConstant, .particle, .scriptInstanceProperty:
+                    break
+                }
+            }
+            index = SceneDynamicSnapshotResolver.prepare(definitions: definitions)
+            self.targets = targets
+            self.textFields = textFields
+            self.runtimeFieldLayerIDs = runtimeFieldLayerIDs
         }
-        cachedRuntimeFieldLayerRevision = revision
-        return cachedRuntimeFieldLayerIDs
     }
 
     init(

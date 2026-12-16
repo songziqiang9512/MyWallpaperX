@@ -169,6 +169,8 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 | Sound | 原声音定义与 voice registry，volume/播放命令消费既有 typed 值 |
 | Cursor/媒体/用户属性事件 | 原入口快照与 owner 回调；一次性事件不能因 GPU 重试重复派发 |
 
+TEX 控制器将 Scene 时间归一到作者周期，再按渲染使用的 Float 精度取样；定时恰落在周期终点时回到第 0 帧。脚本读取的当前帧与图集及多图渲染沿同一半开区间查找，精确帧边界取下一帧。
+
 <a id="image-single-animation"></a>
 ### 图片创建一次性 Puppet 动画
 

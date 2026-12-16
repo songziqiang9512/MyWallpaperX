@@ -44,9 +44,6 @@ struct SceneDesktopWallpaperLaunchContext {
     var sceneScriptStatefulTargets: Set<SceneDynamicTarget> {
         frameSchema.sceneScriptStatefulTargets
     }
-    var dynamicDefinitions: [SceneDynamicTargetDefinition] {
-        frameSchema.dynamicDefinitions
-    }
     var dynamicDefinitionIndex: SceneDynamicSnapshotDefinitionIndex {
         frameSchema.dynamicDefinitionIndex
     }

@@ -263,7 +263,7 @@ extension SceneDesktopWallpaperSession {
             // A birth is the only point where the committed schema expands.
             // Seed its accepted init result in the existing snapshot owner so
             // next update(value) receives it; the authored fallback stays raw.
-            let targets = Set(context.frameSchema.dynamicDefinitions.map(\.target))
+            let targets = context.frameSchema.dynamicDefinitionTargets
             let snapshot = pendingEvaluation.snapshot
             var scripts = snapshot.values(for: targets, source: .sceneScript)
             for (target, value) in layerPlan.createdPreparedTextValues {

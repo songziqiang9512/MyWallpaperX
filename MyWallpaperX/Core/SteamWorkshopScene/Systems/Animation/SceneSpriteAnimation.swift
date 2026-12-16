@@ -82,6 +82,10 @@ nonisolated struct SceneSpriteAnimation {
         guard frameEndTimes.count > 1, duration > 0 else { return 0 }
         var remaining = elapsed.truncatingRemainder(dividingBy: duration)
         if remaining < 0 { remaining += duration }
+        return frameIndex(atNormalizedTime: remaining, frameEndTimes: frameEndTimes)
+    }
+
+    static func frameIndex(atNormalizedTime remaining: Float, frameEndTimes: [Float]) -> Int {
         // `frameEndTimes` is prepared once from the authored atlas. Locate the
         // first end strictly after the sample so exact frame boundaries keep
         // the historical next-frame behavior without scanning every frame.
@@ -95,7 +99,7 @@ nonisolated struct SceneSpriteAnimation {
                 lower = middle + 1
             }
         }
-        return min(lower, frameEndTimes.count - 1)
+        return min(lower, max(0, frameEndTimes.count - 1))
     }
 
     func encode(

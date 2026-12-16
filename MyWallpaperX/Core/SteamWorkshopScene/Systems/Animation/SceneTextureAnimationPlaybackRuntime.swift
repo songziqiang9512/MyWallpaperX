@@ -43,31 +43,23 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
             return index == 0 ? 0 : Double(frameEndTimes[index - 1])
         }
 
-        func samplingTime(_ value: Double) -> Float {
+        func samplingTime(_ normalized: Double) -> Float {
             // Renderer playback is Float. Quantization can advance to the
             // next frame, including rounding the last instant up to the loop end.
-            let time = Float(normalizedPlaybackTime(value))
+            // A negative remainder close to zero may round up when its
+            // period is added. The endpoint still wraps before Float sampling.
+            guard normalized < duration else { return 0 }
+            let time = Float(normalized)
             return time < Float(duration) ? time : 0
         }
 
-        func frame(atPlaybackTime value: Double) -> Double {
-            guard frameCount > 0, duration > 0 else { return 0 }
-            let time = samplingTime(value)
-            var lower = 0
-            var upper = frameEndTimes.count
-            while lower < upper {
-                let middle = lower + (upper - lower) / 2
-                if time < frameEndTimes[middle] {
-                    upper = middle
-                } else {
-                    lower = middle + 1
-                }
-            }
-            let index = min(lower, frameCount - 1)
+        func frame(atNormalizedTime time: Double) -> Double {
             // The public API reports the discrete frame currently sampled by
             // the renderer.  Authored scripts commonly use strict equality
             // against `frameCount - 1` to schedule stop/restart callbacks.
-            return Double(index)
+            return Double(SceneSpriteAnimation.frameIndex(
+                atNormalizedTime: samplingTime(time), frameEndTimes: frameEndTimes
+            ))
         }
     }
 
@@ -132,10 +124,10 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         if definitions.count > 1 { output.reserveCapacity(definitions.count) }
         for (layerID, definition) in definitions {
             let sharedTime = definition.normalizedPlaybackTime(sceneTime)
-            let sharedFrame = definition.frame(atPlaybackTime: sharedTime)
+            let sharedFrame = definition.frame(atNormalizedTime: sharedTime)
             let state = localStates[layerID]
             let currentFrame = state.map {
-                definition.frame(atPlaybackTime: $0.playbackTime(at: sceneTime, definition: definition))
+                definition.frame(atNormalizedTime: $0.playbackTime(at: sceneTime, definition: definition))
             } ?? sharedFrame
             output[layerID] = SceneTextureAnimationSnapshot(
                 layerID: layerID,

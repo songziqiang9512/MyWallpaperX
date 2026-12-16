@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from script.tests.support.source_family import read_source_family
+from script.tests.scene.test_scene_prepared_script_resource_catalog import swift_declaration
 import json
 import shutil
 import subprocess
@@ -18,6 +19,86 @@ SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 
 
 class SceneRealtimePathPolicyTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("swiftc"), "swiftc is required")
+    def test_scene_definition_consumers_follow_one_committed_revision(self) -> None:
+        schema = (SCENE / "Runtime/Session/SceneDesktopWallpaperLaunchFrameSchema.swift").read_text()
+        projection = "\n".join(swift_declaration(schema, f"    {declaration}") for declaration in (
+            "var dynamicDefinitionIndex:", "var dynamicDefinitionTargets:", "var dynamicTextFieldsByLayerID:",
+            "var sceneScriptRuntimeFieldLayerIDs:", "private var dynamicSchema:", "private struct PreparedDynamicSchema",
+        ))
+        harness = """
+        import Foundation
+        final class Topology {
+            var authoredDefinitionRevision: UInt64 = 0
+            var authoredLayerDefinitions: [SceneDynamicTargetDefinition] = []
+        }
+        final class Schema {
+            var dynamicLayerRuntime = Topology()
+            let launchDefinitions: [SceneDynamicTargetDefinition]
+            private var preparedDynamicSchema: PreparedDynamicSchema?
+            init(_ definitions: [SceneDynamicTargetDefinition]) { launchDefinitions = definitions }
+        """ + projection + """
+        }
+        @main enum Check {
+            static func main() {
+                let text = SceneDynamicTarget.text(layerID: 2, field: .content)
+                let dynamicText = SceneDynamicTarget.text(layerID: 3, field: .pointSize)
+                let effect = SceneDynamicTarget.effectVisibility(layerID: 4, effectIndex: 0)
+                let particle = SceneDynamicTarget.particle(layerID: 5, field: .alpha)
+                let scalar = SceneDynamicTarget.layer(layerID: 6, field: .alpha)
+                func definition(_ target: SceneDynamicTarget, _ value: SceneDynamicValue) -> SceneDynamicTargetDefinition {
+                    .init(target: target, valueType: value.valueType, authoredValue: value)
+                }
+                let launch = [definition(text, .string("authored")), definition(scalar, .scalar(0.5)),
+                              definition(scalar, .scalar(0.7))]
+                let schema = Schema(launch)
+                let frozen = schema.dynamicDefinitionIndex
+                let resolver = SceneDynamicSnapshotResolver()
+                func read(_ index: SceneDynamicSnapshotDefinitionIndex) -> SceneDynamicSnapshotResolution {
+                    resolver.resolve(frameIndex: 0, generation: 0, index: index)
+                }
+                precondition(read(frozen) == resolver.resolve(frameIndex: 0, generation: 0, definitions: launch))
+                schema.dynamicLayerRuntime.authoredLayerDefinitions = [
+                    definition(dynamicText, .scalar(15)), definition(effect, .bool(false)),
+                    definition(particle, .scalar(1)), definition(text, .string("shadowed")),
+                    definition(dynamicText, .scalar(44))
+                ]
+                // Same revision, even if an uncommitted candidate has been planned.
+                precondition(schema.dynamicDefinitionTargets == [text, scalar])
+                precondition(schema.dynamicTextFieldsByLayerID == [2: [.content]])
+                precondition(schema.sceneScriptRuntimeFieldLayerIDs == [2, 6])
+                precondition(read(schema.dynamicDefinitionIndex) == read(frozen))
+                schema.dynamicLayerRuntime.authoredDefinitionRevision = 1
+                let selected = launch + Array(schema.dynamicLayerRuntime.authoredLayerDefinitions.prefix(3))
+                precondition(schema.sceneScriptRuntimeFieldLayerIDs == [2, 3, 4, 6])
+                precondition(schema.dynamicTextFieldsByLayerID == [2: [.content], 3: [.pointSize]])
+                precondition(schema.dynamicDefinitionTargets == [text, scalar, dynamicText, effect, particle])
+                precondition(read(schema.dynamicDefinitionIndex) ==
+                    resolver.resolve(frameIndex: 0, generation: 0, definitions: selected))
+                precondition(!frozen.contains(dynamicText))
+                schema.dynamicLayerRuntime.authoredLayerDefinitions = []
+                schema.dynamicLayerRuntime.authoredDefinitionRevision = 2
+                precondition(schema.dynamicDefinitionTargets == [text, scalar])
+                precondition(schema.dynamicTextFieldsByLayerID == [2: [.content]])
+                precondition(schema.sceneScriptRuntimeFieldLayerIDs == [2, 6])
+                precondition(read(schema.dynamicDefinitionIndex) == read(frozen))
+            }
+        }
+        """
+        with tempfile.TemporaryDirectory(prefix="mwx-committed-scene-schema-") as directory:
+            path = Path(directory)
+            source = path / "Harness.swift"
+            source.write_text(harness)
+            snapshot = SCENE / "Systems/Properties/SceneDynamicSnapshot.swift"
+            binary = path / "schema"
+            compiled = subprocess.run([
+                "swiftc", "-parse-as-library", str(snapshot),
+                str(snapshot.with_stem("SceneDynamicSnapshot+Camera")), str(source), "-o", str(binary)
+            ], text=True, capture_output=True, timeout=60)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            completed = subprocess.run([str(binary)], text=True, capture_output=True, timeout=10)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+
     @unittest.skipUnless(shutil.which("swiftc"), "swiftc is required")
     def test_prepared_topology_values_and_membership_follow_only_revision(self) -> None:
         with tempfile.TemporaryDirectory(prefix="mwx-topology-projection-") as directory:
@@ -100,10 +181,7 @@ class SceneRealtimePathPolicyTests(unittest.TestCase):
         )
         self.assertIn("SceneDesktopWallpaperLaunchFrameSchema(", launch)
         self.assertIn("frameSchema: frameSchema,", launch)
-        # Launch owns the prepared schema; its context forwards the revisioned
-        # index to FrameDriver's typed resolvers. Definitions need not be read
-        # eagerly by Launch merely to establish that handoff.
-        self.assertIn("frameSchema.dynamicDefinitions", launch_context)
+        # Launch owns the prepared schema; its context forwards its index.
         self.assertIn("frameSchema.dynamicDefinitionIndex", launch_context)
         self.assertIn(
             "let definitionIndex = launchContext.dynamicDefinitionIndex",
@@ -114,13 +192,12 @@ class SceneRealtimePathPolicyTests(unittest.TestCase):
             frame_driver,
         )
         self.assertIn("authoredDefinitionRevision", frame_schema)
-        self.assertIn("cachedDefinitionIndexRevision", frame_schema)
         self.assertIn(
             "SceneDynamicSnapshotResolver.prepare(",
             frame_schema,
         )
         self.assertIn(
-            "let sceneScriptStatefulTargets = launchContext.sceneScriptStatefulTargets",
+            "previousValues(for: launchContext.sceneScriptStatefulTargets",
             frame_driver,
         )
         self.assertNotIn(
