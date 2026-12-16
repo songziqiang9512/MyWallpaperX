@@ -527,7 +527,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
                     compilation = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-default-isolation", "MainActor",
                         *(["-D", "DEBUG"] if debug else []),
                         *files,
-                        str(support), str(harness), str(WEB_HARNESS_PATH), "-o", str(binary)],
+                        str(support), str(harness), str(WEB_HARNESS_PATH),
+                        str(WEB_HARNESS_PATH.with_name("WebAuthorPreparationRecoveryChecks.swift")), "-o", str(binary)],
                         capture_output=True, text=True, timeout=60)
                     self.assertEqual(compilation.returncode, 0, compilation.stderr)
                     modes = ([], ["--mwx-debug-web-startup-report"]) if debug else ([],)

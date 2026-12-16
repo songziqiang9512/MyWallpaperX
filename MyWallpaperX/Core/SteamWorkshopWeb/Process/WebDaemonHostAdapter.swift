@@ -22,6 +22,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         var activationIdentity: WebDaemonActivationIdentity?
         var didObserveExit = false
         var isCancelling = false
+        var cancellingReplacements: [UUID: Session] = [:]
         var shouldRecoverOnExit = false
         var visibilityConfirmed = false
         var displayScopeAfterHandoff: Bool?
@@ -142,7 +143,9 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     var retiring: [ObjectIdentifier: Session] = [:]
     var lastAudioDemand = false
     var lastAudioDemandRequestID: UUID?
-    var recoveryGeneration: UInt64 = 0
+    // An empty helper may exit or expire before the accepted request's
+    // author IO finishes. Only transfer or Manager cancellation ends this claim.
+    var authorPreparation: (ticket: PlaybackSwitchTicket, requestID: UUID)?
     let memoryPressure: DispatchSourceMemoryPressure
     var memoryPressureAllowsPreparation = true
     var idlePreparationWorkItem: DispatchWorkItem?
@@ -156,7 +159,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     }
 
     func prepareIdleProcess() {
-        guard memoryPressureAllowsPreparation, candidate == nil, preparedProcess == nil,
+        guard memoryPressureAllowsPreparation, candidate == nil, preparedProcess == nil, authorPreparation == nil,
               mayPrepareIdleProcess?() != false else { return }
         startPreparedProcess(requestID: UUID(), isIdle: true)
     }
@@ -180,8 +183,15 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
 
     /// Overlap AppKit initialization with the existing async project analysis.
     /// A completed empty prewarm can be adopted before or after hello.
-    func prepareProcess(requestID: UUID) {
+    func prepareProcess(requestID: UUID, ticket: PlaybackSwitchTicket? = nil) {
+        if let ticket {
+            authorPreparation = (ticket, requestID)
+            recoveryWorkItem?.cancel(); recoveryWorkItem = nil
+        }
         cancelPreparation(preservingPreparedRequestID: requestID)
+        if let ticket {
+            guard authorPreparation?.ticket == ticket, authorPreparation?.requestID == requestID else { return }
+        }
         if let preparedProcess, preparedProcess.requestID == requestID,
            preparedProcess.transport.isRunning {
             preparedProcess.isIdle = false
@@ -283,7 +293,9 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         if let active { send(.debugExerciseFailure, to: active) }
     }
 #endif
-    var hasPendingRequest: Bool { candidate != nil || displayRebuildSource != nil || preparedProcess?.isIdle == false }
+    var hasPendingRequest: Bool {
+        authorPreparation != nil || candidate != nil || displayRebuildSource != nil || preparedProcess?.isIdle == false
+    }
     var activeRequest: WallpaperEngine.WebWallpaperLaunchRequest? { active?.request }
 
     private var propertySessions: [Session] {
@@ -327,8 +339,11 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
                        runtimeState: WallpaperEngine.WebWallpaperRuntimeState) {
         if let candidate, candidate.ticket.epoch > ticket.epoch { return }
         if let active, active.ticket.epoch > ticket.epoch { return }
+        if let claim = authorPreparation {
+            guard claim.ticket == ticket, claim.requestID == request.id else { return }
+            authorPreparation = nil
+        }
         displayRebuildSource = nil
-        recoveryGeneration &+= 1
         var state = runtimeState
         if !request.listensToAudio { state.spectrumLevels = nil }
         launch(request, state: state, recoveryAttempt: 0, ticket: ticket)
@@ -351,7 +366,9 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         else { discardPreparedProcess() }
         guard let transport = reusable ? prepared?.transport : makeTransport(requestID: request.id) else {
             switchFailed?(ticket, String(localized: "The web host executable isn’t available"))
-            eventHandler?(.failed(message: String(localized: "The web host executable isn’t available"), requestID: request.id)); return
+            eventHandler?(.failed(message: String(localized: "The web host executable isn’t available"), requestID: request.id))
+            schedulePendingRecoveryIfPossible()
+            return
         }
         let session = Session(request: request, state: state, transport: transport,
             recoveryAttempt: recoveryAttempt, ticket: ticket)
@@ -375,9 +392,11 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         } else {
             do { try transport.start() }
             catch {
-                fail(session, message: error.localizedDescription)
-                // No termination callback follows a failed Process.run().
-                if !transport.isRunning { schedulePendingRecoveryIfPossible() }
+                // A failed Process.run() has no exit receipt. A child that
+                // started before a reader failed still owes its normal exit.
+                let expectsExit = transport.isRunning
+                fail(session, message: error.localizedDescription, expectsExit: expectsExit)
+                if !expectsExit { schedulePendingRecoveryIfPossible() }
             }
         }
     }
@@ -408,7 +427,6 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     }
 
     func cancelPreparation(preservingPreparedRequestID: UUID? = nil) {
-        recoveryGeneration &+= 1
         idlePreparationWorkItem?.cancel(); idlePreparationWorkItem = nil
         if preparedProcess?.requestID != preservingPreparedRequestID { discardPreparedProcess() }
         if deferredPreparation?.request.id != preservingPreparedRequestID { deferredPreparation = nil }
@@ -449,7 +467,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
 
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         if case .stop = command {
-            recoveryGeneration &+= 1
+            authorPreparation = nil
             idlePreparationWorkItem?.cancel(); idlePreparationWorkItem = nil
             discardPreparedProcess()
             deferredPreparation = nil
@@ -667,7 +685,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         if !sent { fail(session, message: String(localized: "The Web host command channel is unavailable")) }
     }
 
-    func fail(_ session: Session, message: String) {
+    func fail(_ session: Session, message: String, expectsExit: Bool = true) {
         guard !session.isRetiring, !session.isCancelling else { return }
         let requestID = session.request.id
         if active === session {
@@ -676,8 +694,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             retire(session)
             return
         }
-        if candidate === session { candidate = nil }
-        if active === session { active = nil }
+        withdrawReplacement(session, expectsExit: expectsExit)
         if session.recoveryAttempt > 0 || session.visibilityConfirmed {
             eventHandler?(.stopped(requestID: session.request.id))
             switchLost?(session.ticket, message)

@@ -150,18 +150,23 @@ enum MyWallpaperXApplication {
                 let id = adapter?.availablePreparedRequestID ?? UUID()
                 let epoch = pending.ticket.epoch
                 WallpaperEngine.shared.adoptIntentEpoch(epoch)
-                adapter?.prepareProcess(requestID: id)
+                adapter?.prepareProcess(requestID: id, ticket: pending.ticket)
+                let isCurrent = { [weak adapter] in
+                    adapter?.authorPreparation?.requestID == id && manager.acceptsLibraryPlayback(pending)
+                }
+                guard isCurrent() else { return nil }
                 return WebPlaybackProcessPreparation(
                     requestID: id,
                     cancel: { [weak adapter] in
                         adapter?.cancelPreparedProcess(requestID: id)
-                        if WallpaperManager.shared.playbackIntentEpoch == epoch,
+                        if adapter?.authorPreparation?.requestID == id, manager.playbackIntentEpoch == epoch,
                            !WallpaperManager.shared.hasTransferredWebPreparation(epoch: epoch) {
                             manager.switchFailed(pending.ticket, reason: String(localized: "Web resource preparation failed; the original wallpaper was kept"))
                         }
                     },
-                    isCurrent: { manager.acceptsLibraryPlayback(pending) },
+                    isCurrent: isCurrent,
                     submit: { context, profile, lifetime in
+                        guard isCurrent() else { return false }
                         let accepted = WallpaperLibraryPlaybackRouting.submitWeb(context, profile: profile, lifetime: lifetime,
                             requestID: id, pending: pending, manager: manager, workshop: .shared)
 #if DEBUG

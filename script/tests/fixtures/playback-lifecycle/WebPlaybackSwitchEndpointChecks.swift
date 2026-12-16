@@ -598,18 +598,18 @@ func checkWebPlaybackSwitchEndpoints() throws {
     unused.transport.end()
     precondition(optional.retiringPrepared.isEmpty)
     optional.active = nil
+    checkWebAuthorPreparationRecovery()
     try checkExitedWebCandidateRecovery()
     try checkWebOffSpaceActivation()
     try checkInvalidatedWebCandidateExitBarrier()
 }
 
 @MainActor
-private final class WebExitRecoveryTrace {
+final class WebExitRecoveryTrace {
     let adapter = WebDaemonHostAdapter(spectrumDelivery: .init())
     var tx = PlaybackSwitchTransaction()
     var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
-    var failed: [PlaybackSwitchTicket] = []
-    var lost: [PlaybackSwitchTicket] = []
+    var failed: [PlaybackSwitchTicket] = [], lost: [PlaybackSwitchTicket] = []
     var commits: [(PlaybackSwitchTicket, Bool)] = []
     var nextWindow: UInt32 = 40
 

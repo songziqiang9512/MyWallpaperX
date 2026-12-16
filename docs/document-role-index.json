@@ -1183,9 +1183,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8191285c50cc0a6c1e2116bafd72c2da48c439ed744c9e002dd729df03f9d0b2",
+        "sourceSHA256": "733463b2428073db335e26caf8d649041c3367fed7d2d2df3262b89ddac7bef2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 候选显示重建与旧输出恢复的先后顺序、启动失败后的恢复条件，以及双退出、非活动 Space、激活失效及音量投影边界。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效及音量投影边界。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
       }
     },

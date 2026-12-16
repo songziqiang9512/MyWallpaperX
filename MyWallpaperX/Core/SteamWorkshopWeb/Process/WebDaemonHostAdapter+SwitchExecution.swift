@@ -15,21 +15,35 @@ extension WebDaemonHostAdapter {
             recoveryAttempt: deferred.recoveryAttempt, ticket: deferred.ticket)
     }
 
-    // A display rebuild still owns the candidate slot until its old process exits.
-    private var recoverySlotIsFree: Bool {
-        active == nil && candidate == nil && deferredPreparation == nil && displayRebuildSource == nil
+    // User preparation owns this slot even without a live empty helper;
+    // a display rebuild keeps it until its old process exits.
+    private func recoverySlotIsFree(for session: Session) -> Bool {
+        active == nil && candidate == nil && authorPreparation == nil
+            && deferredPreparation == nil && displayRebuildSource == nil
+            && session.cancellingReplacements.isEmpty
+    }
+
+    // A failure notification can synchronously accept and cancel the next
+    // request. Keep this exact replacement until its cancellation ACK or exit,
+    // without making unrelated retirements a global recovery barrier.
+    func withdrawReplacement(_ session: Session, expectsExit: Bool = true) {
+        guard candidate === session else { return }
+        candidate = nil
+        if expectsExit, !session.didObserveExit {
+            (pendingRecovery?.session ?? active)?.cancellingReplacements[session.executionID] = session
+        }
     }
 
     func schedulePendingRecoveryIfPossible() {
-        guard recoverySlotIsFree,
-              recoveryWorkItem == nil, let recovery = pendingRecovery,
+        guard recoveryWorkItem == nil, let recovery = pendingRecovery,
+              recoverySlotIsFree(for: recovery.session),
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return }
         let session = recovery.session
         let work = DispatchWorkItem { [weak self, weak session] in
             guard let self else { return }
             self.recoveryWorkItem = nil
             guard let session, self.pendingRecovery?.session === session,
-                  self.recoverySlotIsFree else { return }
+                  self.recoverySlotIsFree(for: session) else { return }
             self.pendingRecovery = nil
             self.launch(session.request, state: session.state,
                 recoveryAttempt: recovery.attempt, ticket: session.ticket)
@@ -143,6 +157,11 @@ extension WebDaemonHostAdapter {
     }
 
     func cancelSwitch(ticket: PlaybackSwitchTicket, completion: @escaping () -> Void) {
+        if let claim = authorPreparation, claim.ticket == ticket {
+            authorPreparation = nil
+            cancelPreparedProcess(requestID: claim.requestID)
+            schedulePendingRecoveryIfPossible()
+        }
         if deferredPreparation?.ticket == ticket { deferredPreparation = nil }
         if displayRebuildSource?.ticket == ticket { displayRebuildSource = nil }
         var seen: Set<ObjectIdentifier> = []
@@ -160,11 +179,17 @@ extension WebDaemonHostAdapter {
                        completion: @escaping () -> Void) {
         if !preservingDisplayRebuild, displayRebuildSource === session { displayRebuildSource = nil }
         guard active !== session, standby[ObjectIdentifier(session)] == nil else { completion(); return }
-        if !session.transport.isRunning { completion(); return }
+        if !session.transport.isRunning {
+            // A newer selection can replace this slot before the IPC tail
+            // drains. Keep the old recovery owner waiting for that exact exit.
+            withdrawReplacement(session)
+            completion()
+            return
+        }
         session.cancelCompletions.append(completion)
         guard !session.isCancelling else { return }
         session.isCancelling = true
-        if candidate === session { candidate = nil }
+        withdrawReplacement(session)
         cancelling[ObjectIdentifier(session)] = session
         session.timeout?.cancel(); session.timeout = nil
         if let identity = session.activationIdentity {
@@ -184,6 +209,7 @@ extension WebDaemonHostAdapter {
     }
 
     func finishSessionCancellation(_ session: Session) {
+        (pendingRecovery?.session ?? active)?.cancellingReplacements.removeValue(forKey: session.executionID)
         let callbacks = session.cancelCompletions
         session.cancelCompletions.removeAll()
         cancelling.removeValue(forKey: ObjectIdentifier(session))
