@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/songziqiang9512/MyWallpaperX/releases/latest">Download</a> ·
-  <a href="docs/releases/2.14.0.md">What's new in 2.14.0</a> ·
+  <a href="docs/releases/2.14.1.md">What's new in 2.14.1</a> ·
   <a href="https://www.mwpx.me">Website</a> ·
   <a href="https://github.com/songziqiang9512/MyWallpaperX/issues">Issues</a>
 </p>
