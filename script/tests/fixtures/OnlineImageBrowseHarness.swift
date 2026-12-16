@@ -463,8 +463,15 @@ private struct BrowseFixtureFailure: LocalizedError {
     let stale = session.state
     session.openAuthor(.init(source: source, id: "88"))
     let pending = try await request(library, count: 4)
+    var leaving: [OnlineImageBrowserSession.State] = []
+    let observation = session.$state.dropFirst().sink { leaving.append($0) }
     let returned = session.restoreReturnContext()
+    session.leave()
     try await respond(library, index: pending, result: .success(.init(items: [], next: nil)))
+    observation.cancel()
+    checks[source.rawValue + ":cancel-publishes-author-idle-then-restored-query-but-hide-stays-quiet"] =
+        leaving.count == 2 && !leaving[0].isLoading && leaving[0].query.authorIdentifier == "88"
+        && !leaving[1].isLoading && leaving[1].query == query
     checks[source.rawValue + ":restoring-expired-origin-defers-refresh-until-entry"] = returned && !session.state.isLoading
         && session.state.query == query && session.state.items == stale.items && session.state.checkedAt == stale.checkedAt
         && library.client.requests.count == 4

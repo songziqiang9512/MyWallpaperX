@@ -38,7 +38,13 @@ import Combine
     private var authorTransitionTicket: GridCardTransitionController.Ticket?
     private let registeredCollections = NSHashTable<NSCollectionView>.weakObjects()
     let listThumbnailTintSource = ListThumbnailTintSource()
-    var preferredColumns = WallpaperLibraryGridMetrics.defaultColumns { didSet { if oldValue != preferredColumns { render() } } }
+    var preferredColumns = WallpaperLibraryGridMetrics.defaultColumns {
+        didSet {
+            // The window refreshes the visible grid immediately after presentation.
+            // Preserve the pre-mount and pre-hide layout for visibility changes.
+            if preferredColumns != oldValue, !shown || !shouldShow { render() }
+        }
+    }
     var animatesAuthorTransitions = true
     var opensDetailsOnSingleClick: () -> Bool = { false }
     var onInspect: ((OnlineImageArtwork) -> Void)?
@@ -177,15 +183,15 @@ import Combine
     }
 
     override func viewDidAppear() {
-        super.viewDidAppear(); updateShownState()
+        super.viewDidAppear(); setShown(shouldShow)
     }
     override func viewWillDisappear() {
         super.viewWillDisappear(); setShown(false)
     }
 
-    func setPageVisible(_ visible: Bool) { permitsDisplay = visible; updateShownState() }
-    private func updateShownState() {
-        setShown(permitsDisplay && view.window?.isVisible == true && view.window?.isMiniaturized == false)
+    func setPageVisible(_ visible: Bool) { permitsDisplay = visible; setShown(shouldShow) }
+    private var shouldShow: Bool {
+        permitsDisplay && view.window?.isVisible == true && view.window?.isMiniaturized == false
     }
     private func setShown(_ value: Bool) {
         guard shown != value else { return }

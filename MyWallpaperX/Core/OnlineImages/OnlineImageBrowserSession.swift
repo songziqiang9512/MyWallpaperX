@@ -56,7 +56,10 @@ import Foundation
         else if let checked = state.checkedAt, Date().timeIntervalSince(checked) >= 300 { fetch(request: .init(), firstPage: .revalidate) }
     }
 
-    func leave() { task?.cancel(); task = nil; generation = UUID(); state.isLoading = false }
+    func leave() {
+        task?.cancel(); task = nil; generation = UUID()
+        if state.isLoading { state.isLoading = false }
+    }
 
     func resetScope() {
         leave(); scope = library.requestScope(source)

@@ -175,13 +175,12 @@ import Combine
                 if session.state.query.authorIdentifier == nil { authorOrigins[source] = nil }
                 if workspace.presentation.page == page { inspector.closeInspector(); inspector.closePreview() }
             }
-            onChange?()
+            if workspace.presentation.page == page { onChange?() }
         }
         browsers[source] = browser
         return browser
     }
 
-    func refreshOrganization() { browsers.values.forEach { $0.refreshOrganization() } }
     func setVisible(_ visible: Bool, page: WallpaperLibraryPage) {
         let changed = isDisplayed != visible; isDisplayed = visible
         for (source, browser) in browsers {
