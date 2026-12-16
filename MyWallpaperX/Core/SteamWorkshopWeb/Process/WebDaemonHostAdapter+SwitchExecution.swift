@@ -15,8 +15,13 @@ extension WebDaemonHostAdapter {
             recoveryAttempt: deferred.recoveryAttempt, ticket: deferred.ticket)
     }
 
+    // A display rebuild still owns the candidate slot until its old process exits.
+    private var recoverySlotIsFree: Bool {
+        active == nil && candidate == nil && deferredPreparation == nil && displayRebuildSource == nil
+    }
+
     func schedulePendingRecoveryIfPossible() {
-        guard active == nil, candidate == nil, deferredPreparation == nil,
+        guard recoverySlotIsFree,
               recoveryWorkItem == nil, let recovery = pendingRecovery,
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return }
         let session = recovery.session
@@ -24,7 +29,7 @@ extension WebDaemonHostAdapter {
             guard let self else { return }
             self.recoveryWorkItem = nil
             guard let session, self.pendingRecovery?.session === session,
-                  self.active == nil, self.candidate == nil, self.deferredPreparation == nil else { return }
+                  self.recoverySlotIsFree else { return }
             self.pendingRecovery = nil
             self.launch(session.request, state: session.state,
                 recoveryAttempt: recovery.attempt, ticket: session.ticket)

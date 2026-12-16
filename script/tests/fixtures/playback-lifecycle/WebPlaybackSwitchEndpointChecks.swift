@@ -722,6 +722,25 @@ private final class WebExitRecoveryTrace {
 
 @MainActor
 private func checkExitedWebCandidateRecovery() throws {
+    for scheduled in [false, true] {
+        let trace = WebExitRecoveryTrace(), host = trace.adapter
+        let a = trace.start("A")
+        trace.present(a)
+        if scheduled { a.transport.end() }
+        let b = trace.start("B")
+        host.updateDisplayConfiguration(multiDisplayEnabled: true)
+        if !scheduled { a.transport.end() }
+        precondition((host.recoveryWorkItem != nil) == scheduled)
+        if let work = host.recoveryWorkItem { work.perform(); work.cancel() }
+        precondition(host.candidate == nil && host.pendingRecovery?.session === a && host.displayRebuildSource === b)
+        DaemonProcessTransport.failNextStart = scheduled
+        b.transport.end()
+        if scheduled {
+            precondition(trace.failed == [b.ticket] && host.recoveryWorkItem != nil && host.pendingRecovery?.session === a)
+        } else {
+            precondition(host.candidate?.ticket == b.ticket && host.candidate?.executionID != b.executionID)
+        }
+    }
     do {
         let trace = WebExitRecoveryTrace()
         let (a, b) = trace.stoppedAWhilePreparingB()

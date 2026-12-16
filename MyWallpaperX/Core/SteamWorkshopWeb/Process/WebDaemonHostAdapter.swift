@@ -374,7 +374,11 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             if prepared?.hello == true { receive(.hello, from: session) }
         } else {
             do { try transport.start() }
-            catch { fail(session, message: error.localizedDescription) }
+            catch {
+                fail(session, message: error.localizedDescription)
+                // No termination callback follows a failed Process.run().
+                if !transport.isRunning { schedulePendingRecoveryIfPossible() }
+            }
         }
     }
 

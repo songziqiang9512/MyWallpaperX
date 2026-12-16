@@ -34,7 +34,13 @@ final class DaemonProcessTransport {
         self.arguments = arguments
         Self.nextPID += 1; process = FakeProcess(Self.nextPID)
     }
-    func start() throws {}
+    static var failNextStart = false
+    func start() throws {
+        guard Self.failNextStart else { return }
+        Self.failNextStart = false
+        process.isRunning = false
+        throw NSError(domain: "endpoint.start", code: 1)
+    }
     @discardableResult func sendRequired(_ data: Data) -> Bool {
         guard sent.count < requiredWriteLimit else { return false }
         sent.append(data)
