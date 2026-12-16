@@ -49,7 +49,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         inspectorDetailView?.updateLibraryActions(makeInspectorActions?(item))
     }
     private enum ContentState: Equatable {
-        case loading
+        case loading(String)
         case error(String)
         case empty(symbolName: String, message: String)
         case grid
@@ -275,7 +275,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     private func contentState() -> ContentState {
         switch service.browserState {
         case .idle, .loading:
-            return .loading
+            return .loading(loadingText)
         case .failed(let message):
             return .error(message)
         case .loaded:
@@ -335,7 +335,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             case .idle, .loading, .loaded: break
             }
         }
-        let nextState = authorTransitionPending ? .loading : contentState()
+        let nextState = authorTransitionPending ? .loading(loadingText) : contentState()
         guard force || nextState != currentState else { return }
         listThumbnailTintSource.forward(from: nextState == .grid ? gridView.listThumbnailTintSource : nil)
         currentState = nextState
@@ -357,8 +357,8 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         gridView.alphaValue = 0
         let contentView: NSView
         switch nextState {
-        case .loading:
-            contentView = WallpaperLibraryControlStyle.gridState(label: NSTextField(labelWithString: loadingText))
+        case .loading(let message):
+            contentView = WallpaperLibraryControlStyle.gridState(label: NSTextField(labelWithString: message))
         case .error(let message):
             contentView = makeErrorStateView(message: message)
         case .empty(let symbolName, let message):

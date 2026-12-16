@@ -22,6 +22,11 @@ import Combine
     var browserState = SteamWorkshopBrowserLoadState.loaded
     var browseContext = SteamWorkshopBrowseContext.discovery
     var isBrowsingAuthorWorkshop: Bool { browseContext.isAuthorWorkshop }
+    var activeAuthorWorkshopName: String? {
+        if case let .authorWorkshop(name, _) = browseContext { return name }
+        return nil
+    }
+    var hasVisibleBrowserItems: Bool { !displayedBrowserItems.isEmpty }
     var retainedBrowseSections: [SteamWorkshopBrowseSection: SteamWorkshopDiscoveryBrowseSnapshot] = [:]
     var browserQuery = "", currentPageTitle = "", statusMessage = ""
     var currentWorkshopItemID: String?
@@ -118,6 +123,42 @@ import Combine
     init(_ service: SteamWorkshopService) {
         self.service = service
         scrollView.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 120))
+    }
+}
+
+@MainActor final class WallpaperLibraryEmptyStackView: NSStackView {}
+
+@MainActor enum WallpaperLibraryControlStyle {
+    // ACTUAL_GRID_STATE
+}
+
+@MainActor final class BrowserFeedbackProbe {
+    let service: SteamWorkshopService
+    private let contentHost = NSView()
+    private var currentState: ContentState?
+    private var overlayView: NSView?
+    private let listThumbnailTintSource = Tint()
+    private let gridView = Grid()
+    private let preferredColumns = 5
+    private var onClipWidthChange: ((CGFloat) -> Void)?
+    var authorTransitionPending = false
+    private var authorTransitionWatchdog: DispatchWorkItem?
+    final class Tint { func forward(from: Tint?) {} }
+    @MainActor final class Grid: NSView {
+        let listThumbnailTintSource = Tint()
+        var allowsHitTesting = false, preferredColumns = 0
+        var onClipWidthChange: ((CGFloat) -> Void)?
+        func cancelRouteTransition() {}
+    }
+    init(_ service: SteamWorkshopService) { self.service = service }
+    func installGridIfNeeded() {}
+    func makeErrorStateView(message: String) -> NSView { NSTextField(labelWithString: message) }
+    // ACTUAL_BROWSE_FEEDBACK
+    func sync() { syncContent() }
+    var overlay: NSView? { overlayView }
+    var label: String? {
+        if let field = overlayView as? NSTextField { return field.stringValue }
+        return (overlayView as? NSStackView)?.arrangedSubviews.compactMap { $0 as? NSTextField }.first?.stringValue
     }
 }
 
@@ -541,6 +582,61 @@ import Combine
         externalOrigin.returnFromBrowseSubpage()
         precondition(returned == ["B"] && selectedRoute == nil && externalOrigin.authorWorkshopReturnDestination == nil,
             "toolbar Back must consume the latest exact return action without posting a Downloads route")
+        // Read actual AppKit label content after real source Back and author navigations.
+        // No native window, timer or rendering is needed to check equal-content reuse.
+        let loadingFeedback = SteamWorkshopService(query)
+        loadingFeedback.browserState = .loading
+        let feedback = BrowserFeedbackProbe(loadingFeedback)
+        let publicLoading = String(localized: "Fetching Workshop \(loadingFeedback.browserContentMode.displayName) list...")
+        feedback.sync()
+        precondition(feedback.label == publicLoading)
+        loadingFeedback.showAuthorWorkshop(for: detailed)
+        feedback.authorTransitionPending = true
+        feedback.sync()
+        let authorLoading = String(localized: "Fetching the Workshop list for \(detailed.author)…")
+        precondition(feedback.label == authorLoading, "a new author must replace a still-visible public loading label")
+        let firstOverlay = feedback.overlay
+        let authorFetchCount = loadingFeedback.fetches
+        loadingFeedback.showAuthorWorkshop(for: detailed)
+        for _ in 0..<15 { feedback.sync() }
+        precondition(feedback.overlay === firstOverlay && loadingFeedback.fetches == authorFetchCount,
+            "repeated deliveries of the same text do not reinstall loading feedback")
+        let other = SteamWorkshopService.itemByMergingAuthorMetadata(into: detailed, id: detailed.id, title: nil,
+            author: "Other creator", authorProfileURL: nil,
+            authorWorkshopURL: URL(string: "https://steamcommunity.com/profiles/76561198389424717/myworkshopfiles/?appid=431960"))
+        loadingFeedback.showAuthorWorkshop(for: other)
+        feedback.sync()
+        precondition(feedback.label == String(localized: "Fetching the Workshop list for \(other.author)…")
+            && feedback.overlay !== firstOverlay && loadingFeedback.fetches == authorFetchCount + 1)
+        loadingFeedback.returnFromBrowseSubpage()
+        feedback.sync()
+        precondition(feedback.label == publicLoading && loadingFeedback.fetches == authorFetchCount + 2,
+            "Back retries only the original interrupted feed and replaces the author label")
+        let feedbackKey = loadingFeedback.steamKitBrowseStore.makeKey(source: .featured,
+            contentMode: loadingFeedback.browserContentMode, filters: .none, search: "", window: .week)
+        loadingFeedback.steamKitBrowseStore.resetFor(key: feedbackKey)
+        reply = page(1, [value(brief.id)], more: true)
+        let loadedFeedback = try await loadingFeedback.steamKitBrowseStore.fetch(page: 1,
+            generation: loadingFeedback.steamKitBrowseStore.bumpGeneration())
+        loadingFeedback.browserState = .loaded
+        loadingFeedback.browserItems = loadedFeedback.items.map(SteamWorkshopBrowserItem.make(from:))
+        loadingFeedback.hasMoreBrowserItems = loadedFeedback.hasMore
+        feedback.authorTransitionPending = false
+        feedback.sync()
+        precondition(feedback.overlay == nil)
+        loadingFeedback.showAuthorWorkshop(for: detailed)
+        feedback.authorTransitionPending = true
+        feedback.sync()
+        let beforeWarmBack = loadingFeedback.fetches
+        loadingFeedback.returnFromBrowseSubpage()
+        feedback.sync()
+        precondition(feedback.label == publicLoading && loadingFeedback.fetches == beforeWarmBack
+            && loadingFeedback.browserItems.map(\.id) == [brief.id],
+            "waiting for a retained grid's commit must not say the old author is loading")
+        loadingFeedback.browserState = .failed("fixture offline")
+        feedback.sync()
+        precondition(feedback.label == "fixture offline" && !feedback.authorTransitionPending)
+
         // Public and personal sections reuse the real store snapshots. Author
         // navigation adds one bounded level, not another Shell page owner.
         let nested = SteamWorkshopService(query)

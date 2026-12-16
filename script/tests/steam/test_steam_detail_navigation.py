@@ -156,6 +156,12 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
         recovery = (CORE / 'SteamWorkshopService+BrowseStateRecovery.swift').read_text()
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
         api = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
+        view = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift').read_text()
+        controls = (ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift').read_text()
+        feedback = '\n'.join(method(view, signature) for signature in (
+            '    private enum ContentState:', '    private func contentState(',
+            '    private var loadingText:', '    private var emptyStateMessage:',
+            '    private var personalLoginGuidance:', '    private func syncContent('))
         with tempfile.TemporaryDirectory(prefix='mwx-detail-navigation-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             fragments = ['import AppKit\nimport Combine\nimport Foundation']
@@ -211,6 +217,10 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                              + '\nfunc check() { checkLoadMore() }\n}')
             actual = work/'ActualOwners.swift'
             actual.write_text('\n'.join(fragments))
+            fixture = work/'SteamDetailNavigationHarness.swift'
+            fixture.write_text((ROOT/'script/tests/fixtures/SteamDetailNavigationHarness.swift').read_text()
+                .replace('// ACTUAL_BROWSE_FEEDBACK', feedback)
+                .replace('// ACTUAL_GRID_STATE', method(controls, '    static func gridState(')))
             sources = [ROOT/'MyWallpaperX/Models/WallpaperReference.swift', ROOT/'MyWallpaperX/Models/WallpaperContent.swift',
                 ROOT/'MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift',
                 ROOT/'MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift',
@@ -220,8 +230,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                     'SteamWorkshopQueryClient.swift', 'SteamWorkshopSubscriptionStore.swift',
                     'SteamWorkshopBrowseFilters.swift', 'SteamWorkshopAgeRatingSupport.swift',
                     'SteamWorkshopDetailRefreshSupport.swift',
-                    'SteamWorkshopService+ParsingUtilities.swift']], actual,
-                ROOT/'script/tests/fixtures/SteamDetailNavigationHarness.swift']
+                    'SteamWorkshopService+ParsingUtilities.swift']], actual, fixture]
             binary = work/'check'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
                 *map(str,sources), '-o', str(binary)], capture_output=True, text=True, timeout=120)
