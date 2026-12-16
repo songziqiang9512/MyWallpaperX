@@ -81,6 +81,7 @@ public final class WallpaperEngine: NSObject {
     var currentWebRecordID: String?
     var currentWebRequestID: UUID?
     var activeVideoExecution: VideoSwitchExecution?
+    var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchFailed: ((PlaybackSwitchTicket, String) -> Void)?

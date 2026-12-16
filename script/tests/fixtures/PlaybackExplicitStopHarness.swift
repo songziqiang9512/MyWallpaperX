@@ -77,6 +77,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let engine = WallpaperEngine(); WallpaperEngine.shared = engine
             let manager = WallpaperManager()
             manager.wallpapers = paths.map { VideoWallpaper(path: $0) }
+            manager.wireVideoWithdrawal(engine)
             engine.switchPrepared = { [weak manager] ticket, endpoint in manager?.switchPrepared(ticket, endpoint: endpoint) }
             engine.switchVisible = { [weak manager] ticket, id in manager?.switchVisible(ticket, executionID: id) }
             engine.switchFailed = { [weak manager] ticket, reason in manager?.switchFailed(ticket, reason: reason) }
@@ -195,6 +196,49 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 && engine.displaySessions.isEmpty && sessions.allSatisfy { $0.transport.stopRequested }
             for session in sessions { session.transport.end() }
             manager.stopAutoSwitchTimer()
+        }
+        // A is visible on both screens. Its single-display recovery prepares
+        // after B obtains an async import ticket but before B starts decoding.
+        do {
+            let (manager, engine, _, _) = setup()
+            let (ticket, old) = prepare(manager, engine, index: 0); show(engine, old)
+            manager.settings.multiDisplayEnabled = false
+            manager.settleVideoDisplayScope()
+            let recovery = engine.videoCandidate!, screen = recovery.sessions[1]!
+            let admission = manager.admitImportedVideoPlayback(reference: .init(provider: .steamWorkshop, sourceID: "async"))!
+            func receive(_ value: DaemonEvent) throws {
+                engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(value), for: screen)
+            }
+            try receive(event("prepared", execution: recovery, session: screen))
+            precondition(recovery.ticket == ticket && recovery.didReportPrepared && !recovery.activated)
+            engine.videoPreparationWithdrawn?(ticket, old.id)
+            engine.videoPreparationWithdrawn?(admission.ticket, recovery.id)
+            checks["parked-recovery-ignores-other-ticket-or-execution"] = !recovery.cancelling
+                && manager.playbackSwitch.cancellations.isEmpty && manager.switchEndpoints[recovery.id] != nil
+            manager.prepareVideoSwitch(.init(path: paths[1]), admission: admission)
+            let next = engine.videoCandidate!
+            let ack = event("cancelled", execution: recovery, session: screen)
+            var stale = ack; stale.activationID = UUID()
+            try receive(stale)
+            checks["parked-recovery-waits-for-exact-cancel-ack"] = recovery.cancelling && !recovery.retired
+                && manager.playbackSwitch.cancellations.values.contains { $0.ticket == ticket && $0.executionID == recovery.id }
+                && manager.switchEndpoints[recovery.id] != nil && manager.playbackSwitch.pending?.selection.ticket == admission.ticket
+            try receive(ack); try receive(ack)
+            checks["parked-recovery-released-before-new-video-fails"] = recovery.retired
+                && manager.playbackSwitch.cancellations.isEmpty && manager.switchEndpoints[recovery.id] == nil
+            var failed = event("failed", execution: next, session: screen)
+            failed.preparationGeneration = nil
+            try receive(failed)
+            var cancelled = event("cancelled", execution: next, session: screen)
+            cancelled.preparationGeneration = nil
+            try receive(cancelled)
+            checks["failed-import-does-not-activate-retired-recovery"] = next.retired && !old.retired
+                && engine.activeVideoExecution === old && engine.videoCandidate == nil
+                && manager.playbackSwitch.pending == nil && manager.playbackSwitch.activity == nil
+                && manager.playbackSwitch.committedOutputActive && manager.playbackSwitch.committed?.executionID == old.id
+                && manager.playbackSwitch.cancellations.isEmpty && manager.switchEndpoints.count == 1
+            manager.stopCurrentPlayback()
+            for session in old.sessions.values { session.transport.end() }
         }
         // The helper has already rolled its own slot back off-Space. This
         // terminal is not the cancellation ACK for either screen.

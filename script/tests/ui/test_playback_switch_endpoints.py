@@ -79,6 +79,7 @@ final class WebRuntimeDiagnosticsStore {
     struct ActiveVideoPlayback { let id = UUID(); let wallpaper: VideoWallpaper; let path: String; let multiDisplayEnabled: Bool }
     static let playbackReadyNotification = Notification.Name("ready")
     static let playbackFailedNotification = Notification.Name("failed")
+    var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint)->Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID)->Void)?
     var switchFailed: ((PlaybackSwitchTicket, String)->Void)?
@@ -398,6 +399,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
         control = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
         routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        owner += '\nextension WallpaperManager {\n    func wireVideoWithdrawal(_ engine: WallpaperEngine) {\n' + source_block(
+            routing, 'engine.videoPreparationWithdrawn =') + '\n    }\n}\n'
         owner = owner.replace(source_block(owner, 'func handlePlaybackEnded('), '\n'.join((
             source_block(control, 'func handlePlaybackEnded('),
             source_block(control, 'func advanceLibraryPlayback('),

@@ -319,11 +319,20 @@ extension WallpaperEngine {
         execution.timeout?.cancel()
         if videoCandidate === execution { videoCandidate = nil }
         execution.cancellationDisplays = Set(execution.sessions.keys)
+        if execution.didReportPrepared, !execution.activated {
+            // Drop a parked recovery before any ACK can reenter the Manager.
+            // Its endpoint joins this cancellation, never a second command.
+            videoPreparationWithdrawn?(execution.ticket, execution.id)
+        }
         for (display, session) in execution.sessions {
             if !session.process.isRunning { execution.cancellationDisplays.remove(display) }
             else { sendVideoExecutionControl("cancelVideoPreparation", execution: execution, session: session) }
         }
-        finishVideoCancellationIfPossible(execution)
+        guard !execution.retired else { return }
+        if execution.cancellationDisplays.isEmpty {
+            finishVideoCancellationIfPossible(execution)
+            return
+        }
         let timeout = DispatchWorkItem { [weak self, weak execution] in
             guard let self, let execution, !execution.cancellationDisplays.isEmpty else { return }
             for display in execution.cancellationDisplays {

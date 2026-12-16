@@ -269,6 +269,7 @@ struct HotkeySettingsSnapshot: Equatable { init(settings: WallpaperSettings) {} 
         func configure(overlay: Bool, web: Bool, barCount: Int, routing: SceneAudioSpectrumCaptureRoutingState, scene: Never?) {}
     }
     static let shared = WallpaperEngine()
+    var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
     var videoEndDeliveryAdmission: (() -> Bool)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?

@@ -134,6 +134,16 @@ nonisolated struct PlaybackSwitchTransaction {
         return effects
     }
 
+    /// A native owner can discard a prepared recovery while the newer
+    /// selection is still resolving. Never promote that endpoint on rollback.
+    mutating func withdrawPreparedRecovery(_ ticket: PlaybackSwitchTicket, executionID: UUID) -> [Effect] {
+        guard let parked = recovery, parked.ticket == ticket, parked.executionID == executionID else { return [] }
+        recovery = nil
+        var effects: [Effect] = []
+        cancel(parked, into: &effects)
+        return effects
+    }
+
     mutating func withdraw(_ ticket: PlaybackSwitchTicket) -> [Effect] {
         guard let candidate = pending, candidate.selection.ticket == ticket else { return [] }
         var effects: [Effect] = []
