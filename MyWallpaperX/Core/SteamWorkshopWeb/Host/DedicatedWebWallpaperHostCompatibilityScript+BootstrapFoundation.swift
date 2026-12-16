@@ -379,8 +379,25 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   const nativeAudioDisconnect = window.AudioNode && window.AudioNode.prototype.disconnect;
   const nativeAudioNodeContext = window.AudioNode
     && Object.getOwnPropertyDescriptor(window.AudioNode.prototype, 'context').get;
+  // Only the native state can confirm retirement. An author can shadow
+  // context.state, and close() can fail or finish after a resume request.
+  const nativeAudioState = window.BaseAudioContext &&
+    Object.getOwnPropertyDescriptor(window.BaseAudioContext.prototype, 'state')?.get;
+  const addAudioListener = window.EventTarget?.prototype.addEventListener;
+  const removeAudioListener = window.EventTarget?.prototype.removeEventListener;
+  function retireClosedAudioContext() {
+    if (nativeAudioState.call(this) !== 'closed') return;
+    audioContextInstances.delete(this);
+    removeAudioListener.call(this, 'statechange', retireClosedAudioContext, { capture: true });
+  }
   const registerWallpaperAudioContext = (context) => {
-    audioContextInstances.add(context);
+    if (!audioContextInstances.has(context)) {
+      if (nativeAudioState && addAudioListener && removeAudioListener) {
+        if (nativeAudioState.call(context) === 'closed') return;
+        addAudioListener.call(context, 'statechange', retireClosedAudioContext, { capture: true });
+      }
+      audioContextInstances.add(context);
+    }
     if (context.__mwxAudioOutput) return;
     const gain = context.createGain(), destination = context.destination;
     gain.gain.value = wallpaperHostVolume();

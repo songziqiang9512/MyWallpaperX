@@ -380,6 +380,67 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
 
 
 class WebPlaybackPauseTests(unittest.TestCase):
+    def test_audio_master_retires_only_confirmed_closed_contexts(self):
+        host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
+        foundation = (host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
+        bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
+        production = foundation[foundation.index("  const audioContextInstances ="):
+                                foundation.index("  const randomFileRequestTimeoutMS =")]
+        production += foundation[foundation.index("  const wallpaperHostVolume ="):
+                                 foundation.index("  const defineVisibilityProperty =")]
+        production += "\ninstallWallpaperAudioContexts();\n" + source_block(bridge, "window.__myWallpaperSetGlobalVolume =")
+        script = r'''
+const vm = require('node:vm'), assert = require('node:assert/strict');
+class BaseAudioContext extends EventTarget {
+  nativeState = 'running';
+  get state() { return this.nativeState; }
+  createGain() { return this.output = {gain:{value:1}}; }
+  async resume() {
+    if (this.nativeState === 'closed') throw Error('closed');
+    this.nativeState = 'running';
+  }
+  async close() {
+    if (this.busy) throw Error('busy');
+    this.nativeState = 'closed';
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+class AudioNode { get context() { return null; } connect() {} disconnect() {} }
+const page = { BaseAudioContext, AudioContext: class extends BaseAudioContext {}, AudioNode, EventTarget,
+  wallpaperMediaNodes: () => [], audioStreams: [], volumeListeners: [], hostLogger: null };
+page.window = page;
+vm.runInNewContext(PRODUCTION, page);
+(async () => {
+  const live = new page.AudioContext(), paused = new page.AudioContext();
+  const retired = new (class extends page.AudioContext { get state() { return 'running'; } })();
+  paused.nativeState = 'suspended';
+  paused.dispatchEvent(new Event('statechange'));
+  live.busy = true;
+  await assert.rejects(live.close(), /busy/);
+  let notifications = 0;
+  const onChange = () => notifications++;
+  retired.addEventListener('statechange', onChange);
+  const outputs = [live, paused, retired].map(ctx => ctx.output.gain);
+  page.__myWallpaperSetGlobalVolume(0.5);
+  assert.deepEqual(outputs.map(g => g.value), [0.5,0.5,0.5]);
+  await retired.close();
+  await assert.rejects(retired.resume(), /closed/);
+  page.__myWallpaperSetGlobalVolume(0.25);
+  assert.deepEqual(outputs.map(g => g.value), [0.25,0.25,0.5]);
+  assert.equal(notifications, 1);
+  assert.deepEqual(require('node:events').getEventListeners(retired, 'statechange'), [onChange]);
+  await paused.resume();
+  await paused.resume();
+  page.__myWallpaperSetGlobalVolume(0.75);
+  assert.deepEqual(outputs.map(g => g.value), [0.75,0.75,0.5]);
+  console.log('audio-retirement-pass');
+})();
+'''.replace('PRODUCTION', json.dumps(production))
+        result = subprocess.run(["node", "--unhandled-rejections=strict", "-e", script],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "audio-retirement-pass")
+
     def test_host_resume_respects_latest_explicit_media_intent(self):
         host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
 

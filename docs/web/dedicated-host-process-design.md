@@ -39,6 +39,8 @@
 
 HTML沿现媒体record保存作者volume、viaWebAudio和实际lastAppliedNative写收据，getter供作者读取局部值；原生accessor读取实际输出。setter入口使用原生brand检查及每document一个无src/不挂DOM/永不play的原生audio转换叶，成功才对实际音源写一次；代价是一个无输出元素和入口原生转换，防止先写作者值导致静音短暂被绕过，不手抄WebIDL或在内部反复校验。原生controls的volumechange仅在值不同于lastAppliedNative时更新作者值，避免重复乘；不承诺采样级或跨frame原子静音。
 
+文档内的实时 AudioContext 由构造和恢复入口登记一次。原生 statechange 确认 closed 后，宿主移出音量与暂停分发集合并撤监听；迟到的 resume 不重新收录。只调用 close、关闭失败、作者覆盖 state 或挂起都不作为退场凭据。缺少原生判据时保留原行为。验收要连续重建音源、关闭和调整音量，核对存活上下文仍生效、已关闭上下文不再写 Gain，原生关闭回执与内存回收另验。
+
 原构造/resume/play入口承接late context、new Audio与正常detached播放；活动离DOM元素弱登记，pause/ended/原teardown退役，无新定时器或长期强持。父/子重复接触同一element复用同一record，各frame仍按现endpoint/序号接收当前host值；逐surface收到的master（含候选静音0）、重载/恢复的原snapshot与volume listeners/事件保留，不按listener存在猜测作者混音。普通作者通过通知进一步改变局部gain属于其混音，不做启发式补偿。
 
 验收使用受控loopback同源HTML/WAV、真实WK及只向设备输出零样本的主动拉取sink：测host Gain后的真实PCM比值与HTML有效原生值，覆盖HTML/WebAudio/混合只乘一次、作者改写、mute恢复、late/detached、同源frame重复/导航、connect返回/disconnect重载/异常与Offline反例；测试sink主动消费实际输入并写零输出，不向设备输出测试声；不把静音输出优化导致的零基线当作通过。UI动作/Mux/IPC邻门保持，候选新宿主与原暂停/采集退役不变。新增局部记录只服务原生输出投影，替换旧绝对volume链；若串音、h²、对象保活或接口语义回退则停止候选并复核，不以callback通知当实际声音证明。

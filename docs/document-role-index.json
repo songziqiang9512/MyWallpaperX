@@ -1183,9 +1183,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "733463b2428073db335e26caf8d649041c3367fed7d2d2df3262b89ddac7bef2",
+        "sourceSHA256": "05f46ac8365c3aed2ce6de447a2a9813fb6d0f1d030f279a9b933de593ebc64a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效及音量投影边界。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
       }
     },
