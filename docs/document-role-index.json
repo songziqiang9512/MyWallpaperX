@@ -952,7 +952,7 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3179d53613d7985a4d8f1c76df872e6358fd81984f4100780afff5b436b5b8b6",
+        "sourceSHA256": "2132570580811bcb31fe12cb9854cf0457005c4332357d4bccff3871ca151961",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对离屏预检的准入与淘汰顺序、帧内可读条件、逻辑槽置换、历史恢复和失败回滚；复核最终属性绑定计划没有条件指令时跳过启动延后扫描。",
         "limitations": "Linux 对照纯 Swift 准入结果、帧事务及回滚状态；未验证 macOS Metal 分配、终图或实际首帧。"

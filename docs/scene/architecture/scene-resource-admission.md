@@ -57,6 +57,8 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 [隐藏无效果根图](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+DeferredBaseImages.swift)最终属性绑定计划没有任何条件指令时跳过启动延后扫描；其他情况继续由原有条件可见性准入判定，不据此扩大延后范围。粒子、属性初值、父链可见性及所有原来源检查保持不变。隐藏不代表无消费。现有 named/potential 引用和 static-model 需求参与 base source 准备；capture、可见绘制和 graph-final publication 仍需自己的实际资格。不以 visibility 代替资源消费者，也不因预备 source 就宣布 graph 可执行。
 
+冷底材质 proof、mip 选级与延后资源各从现阶段描述符的同一槽位遍历取参与层或供货层。直接槽和潜在槽仍分开报告：效果隐藏不消除候选，非空 typed system/property 才允许潜在下落，普通 path、未知或空输入继续遮住旧槽。集合不授予实际 graph 执行或 publication 权限。
+
 图片自然/显示尺寸与物理纹理尺寸分别保留；EXIF 方向由 ImageTextureUploader 解释，像素、mapped/physical extent 保持一致。source size 回填不重算已准备 graph 计划。purpose、alpha、数据通道和编码格式不是可互换的事实，领域规则归[采样与颜色](../capabilities/render-graph-shader-coverage.md#sampling)。
 
 <a id="raw-channel-texture-storage"></a>

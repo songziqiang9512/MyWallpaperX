@@ -49,11 +49,8 @@ extension SceneDesktopWallpaperHost {
         // Display visibility does not remove an authored source consumer.
         // Reserve even hidden consumers' possible named inputs at launch;
         // actual capture/publication remains owned by the dependency plan.
-        let namedReferences = SceneNamedTextureDependencyReferenceAnalysis
-            .references(in: descriptor.layers)
-            + SceneNamedTextureDependencyReferenceAnalysis
-                .potentialNamedReferences(in: descriptor.layers)
-        let sourceProviderLayerIDs = Set(namedReferences.map(\.providerLayerID))
+        let sourceProviderLayerIDs = SceneNamedTextureDependencyReferenceAnalysis
+            .providerLayerIDs(in: descriptor.layers)
             .union(modelProviderLayerIDs).union(baseMaterialNamedSources.values.map(\.providerLayerID))
         return SceneDynamicLayerVisibilityRouteAdmission.layerIDs(
             in: descriptor,

@@ -47,8 +47,9 @@ enum SceneDependencyRenderPlan {
     }
 }
 enum SceneNamedTextureDependencyReferenceAnalysis {
-    static func references(in layers: [SceneRenderDescriptor.Layer]) -> [SceneNamedTextureReference] { precondition(expectsAnalysis); trace.steps.append("named"); return [] }
-    static func potentialNamedReferences(in layers: [SceneRenderDescriptor.Layer]) -> [SceneNamedTextureReference] { precondition(expectsAnalysis); trace.steps.append("potential"); return [] }
+    static func providerLayerIDs(in layers: [SceneRenderDescriptor.Layer]) -> Set<Int> {
+        precondition(expectsAnalysis); trace.steps.append("named-providers"); return []
+    }
 }
 enum SceneDynamicLayerVisibilityRouteAdmission {
     static func layerIDs(in descriptor: SceneRenderDescriptor, candidates: Set<SceneDynamicTarget>) -> Set<Int> {
@@ -69,7 +70,7 @@ enum Regression {
             in: .init(), bindingProgram: .init(instructions: instructions),
             effectivePropertyValues: [:], baseMaterialNamedSources: [:])
         precondition(result.isEmpty)
-        let expected = expectsAnalysis ? ["properties", "snapshot", "models", "named", "potential", "hierarchy", "visibility"] : []
+        let expected = expectsAnalysis ? ["properties", "snapshot", "models", "named-providers", "hierarchy", "visibility"] : []
         precondition(trace.steps == expected, "non-layer conditional instructions must keep the same preparation chain")
     }
 }

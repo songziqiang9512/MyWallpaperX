@@ -144,6 +144,8 @@ effect instance 的数值常量在同一 layer/effect 内一次收集，再按�
 
 每阶段的 descriptor、layer map、world frames 来自原 FrameWorldProjection；cursor、Puppet 与 emission 复用同阶段数据。camera factory 消费当前成员与 render order；不再从 base descriptor 选已销毁相机。隐藏不等于销毁，parent 变换保持；当前 winner 缺 world/FOV 时回 general，不跳到任意邻 camera。
 
+原 WorldFrameResolver 逐条收集尚未决议的父链，复用临时路径，再按原顺序从父到子发布。循环仍按原作者遍历顺序截断；缺父回本地矩阵，骨骼挂点在原父层发布点计算，保留 live／bind 回退及乘法顺序。没有新增帧缓存或拓扑 owner。
+
 Default2D origin/zoom 的真实作者来源可能不同，不能用同一个 layer ID 代替两条输入。native perspective 与普通2D、camera parallax、depth parallax 各有自己的空间语义，不统一改成屏幕像素偏移。
 
 普通二维画布的 `general.zoom` 沿[原相机输入合同](../architecture/runtime-architecture.md#default-2d-general-zoom)发布 `.camera(.generalZoom)`；静态值与 wrapper fallback、独立数值 Timeline、直接 user property、scene return-only Scalar Script 共用原 prepared definition。CameraTransforms及原path继续发布原 `.camera(.zoom)` 相对倍率，getter缺省1；完整记录改eye/center再回写只影响这个原通道。原CameraFrame factory一次组合General基准与相对倍率，再除cover世界范围，不另建时钟或setter状态。General缺省1、沿原相机0.01…100数值域；热更由原live consumer消费，Script失败保合法fallback/current及健康peer，HDR仅约束bloom。

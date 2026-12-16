@@ -400,10 +400,33 @@ func reflectedHierarchyResult(dynamic: Bool, orthoHeight: Float?) -> Double {
     return Double(maxError)
 }
 
+func traversalOrder() -> [String: Any] {
+    func layer(_ id: Int, _ parent: Int?, attachment: String? = nil) -> SceneRenderDescriptor.Layer {
+        .init(id: id, parentID: parent, attachmentName: attachment,
+            originXYZ: [Float(id), 0, 0], scaleXYZ: nil, anglesXYZ: nil,
+            parentAttachmentBindFrame: attachment == nil ? nil : attachmentFrame(x: 2, y: 0))
+    }
+    // Child first, a missing parent, a cycle entered through 7, and a self parent.
+    let layers = [layer(2, 1, attachment: "hand"), layer(8, 42), layer(7, 6),
+                  layer(4, 4), layer(1, nil), layer(6, 7), layer(3, 1)]
+    let index = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
+    var calls: [Int] = []
+    var existing: [[Int]] = []
+    let frames = SceneLayerWorldFrameResolver.compute(layers: layers, byID: index,
+        sceneOrthoHeight: nil, transformOverrides: [:], prepareLayerAttachments: { layer, completed in
+            calls.append(layer.id)
+            existing.append(completed.keys.sorted())
+            return layer.id == 1 ? ["hand": SceneMatrix.translation(SIMD3(5, 0, 0))] : nil
+        })
+    let rows = Dictionary(uniqueKeysWithValues: frames.map { (String($0.key), $0.value.columns.3.x) })
+    return ["calls": calls, "existing": existing, "x": rows]
+}
+
 @main
 enum Harness {
     static func main() throws {
         let result: [String: Any] = [
+            "traversalOrder": traversalOrder(),
             "reflectedStatic": reflectedHierarchyResult(dynamic: false, orthoHeight: 1000),
             "reflectedDynamic": reflectedHierarchyResult(dynamic: true, orthoHeight: 1000),
             "unreflectedDynamic": reflectedHierarchyResult(dynamic: true, orthoHeight: nil),
@@ -467,6 +490,14 @@ class SceneLayerWorldFrameTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_traversal_preserves_partial_publication_during_attachment_and_cycle(self) -> None:
+        result = self.result["traversalOrder"]
+        # The self-parent publishes its local fallback then the outer frame.
+        self.assertEqual(result["calls"], [1, 2, 8, 6, 7, 4, 4, 3])
+        self.assertEqual(result["existing"], [[1], [1, 2], [1, 2, 8], [1, 2, 6, 8],
+            [1, 2, 6, 7, 8], [1, 2, 4, 6, 7, 8], [1, 2, 4, 6, 7, 8], [1, 2, 3, 4, 6, 7, 8]])
+        self.assertEqual(result["x"], {"1": 1, "2": 8, "3": 4, "4": 8, "6": 6, "7": 13, "8": 8})
 
     def test_mixed_axis_hierarchy_preserves_points_under_y_basis_conversion(self) -> None:
         self.assertLess(self.result["reflectedStatic"], 0.0002)

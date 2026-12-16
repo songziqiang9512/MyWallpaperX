@@ -40,6 +40,8 @@ nonisolated enum SceneLayerWorldFrameResolver {
         prepareLayerAttachments: ((SceneRenderDescriptor.Layer, [Int: simd_float4x4]) -> [String: simd_float4x4]?)? = nil
     ) -> [Int: simd_float4x4] {
         var cache: [Int: simd_float4x4] = [:]
+        cache.reserveCapacity(layers.count)
+        var ancestors = Set<Int>()
         var attachments = puppetAttachmentFrames.framesByParentLayerID
 
         func attachmentFrame(_ layer: SceneRenderDescriptor.Layer) -> simd_float4x4? {
@@ -69,33 +71,43 @@ nonisolated enum SceneLayerWorldFrameResolver {
                 }
         }
 
-        func resolve(_ layer: SceneRenderDescriptor.Layer, visiting: Set<Int>) -> simd_float4x4 {
-            if let cached = cache[layer.id] { return cached }
-            var nextVisiting = visiting
-            nextVisiting.insert(layer.id)
-            let local = localFrame(layer, sceneOrthoHeight: sceneOrthoHeight, transform: transformOverrides[layer.id])
-            let world: simd_float4x4
-            if let parentID = layer.parentID,
-               !visiting.contains(parentID),
-               let parent = byID[parentID] {
-                let parentWorld = resolve(parent, visiting: nextVisiting)
-                if let attachment = attachmentFrame(layer) {
-                    world = parentWorld * attachment * local
-                } else {
-                    world = parentWorld * local
-                }
-            } else {
-                world = local
-            }
-            cache[layer.id] = world
-            if let current = prepareLayerAttachments?(layer, cache) {
-                attachments[layer.id] = current
-            }
-            return world
-        }
-
+        // Reuse one scratch path, then publish parent before child in
+        // authored traversal order without recursion or copied ancestor sets.
+        var pending: [SceneRenderDescriptor.Layer] = []
         for layer in layers {
-            _ = resolve(layer, visiting: [])
+            guard cache[layer.id] == nil else { continue }
+            var current = layer
+            var parentWorld: simd_float4x4?
+            while true {
+                pending.append(current)
+                guard let parentID = current.parentID, !ancestors.contains(parentID),
+                      let parent = byID[parentID] else { break }
+                if let prepared = cache[parent.id] {
+                    parentWorld = prepared
+                    break
+                }
+                ancestors.insert(current.id)
+                current = parent
+            }
+            while let entry = pending.popLast() {
+                let local = localFrame(entry, sceneOrthoHeight: sceneOrthoHeight, transform: transformOverrides[entry.id])
+                let world: simd_float4x4
+                if let parentWorld {
+                    world = if let attachment = attachmentFrame(entry) {
+                        parentWorld * attachment * local
+                    } else {
+                        parentWorld * local
+                    }
+                } else {
+                    world = local
+                }
+                cache[entry.id] = world
+                if let current = prepareLayerAttachments?(entry, cache) {
+                    attachments[entry.id] = current
+                }
+                parentWorld = world
+            }
+            if !ancestors.isEmpty { ancestors.removeAll(keepingCapacity: true) }
         }
         return cache
     }

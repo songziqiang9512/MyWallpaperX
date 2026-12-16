@@ -542,6 +542,26 @@ enum Harness {
                 consumerID: [outward], providerID: [inward]])
         payload["preparedCycle"] = ["hasCycle": cyclicPlan.issues.contains { $0.kind == .cyclicDependency },
             "providers": cyclicPlan.requiredProviderLayerIDs.sorted()]
+        let declarations = descriptor(effects: [
+            effect(id: "live", visible: true, kind: nil, namedProviderID: 401),
+            effect(id: "hidden", kind: nil, namedProviderID: 402, variant: "b"),
+            effect(id: "overlay", visible: true, kind: .property, namedProviderID: 403),
+            effect(id: "system", kind: .system, namedProviderID: 404),
+            effect(id: "empty", visible: true, kind: .property, value: "", namedProviderID: 405),
+            effect(id: "path", kind: .path, namedProviderID: 406),
+            effect(id: "unknown", kind: .unknown, namedProviderID: 407),
+            effect(id: "shortcut", kind: .userShortcut, namedProviderID: 408),
+        ])
+        let layers = declarations.layers
+        typealias Named = SceneNamedTextureDependencyReferenceAnalysis
+        payload["lookupScopes"] = [
+            "direct": Named.references(in: layers).map(\.providerLayerID),
+            "allDirect": Named.references(in: layers, includingInactiveEffects: true).map(\.providerLayerID),
+            "potential": Named.potentialNamedReferences(in: layers).map(\.providerLayerID),
+            "participants": Named.participatingLayerIDs(in: layers).sorted(),
+            "allParticipants": Named.participatingLayerIDs(in: layers, includingPotential: true).sorted(),
+            "providers": Named.providerLayerIDs(in: layers).sorted(),
+        ]
         let data = try JSONSerialization.data(withJSONObject: payload)
         print(String(decoding: data, as: UTF8.self))
     }
@@ -585,6 +605,13 @@ class SceneInactiveOptionalNamedDependencyTests(unittest.TestCase):
             env=environment,
         )
         cls.disabled_results = json.loads(disabled.stdout)
+
+    def test_named_lookup_scopes_do_not_expand_active_or_typed_demand(self) -> None:
+        self.assertEqual(self.results["lookupScopes"], {
+            "direct": [401], "allDirect": [401, 402], "potential": [402, 403, 404],
+            "participants": [202, 401], "allParticipants": [202, 401, 402, 403, 404],
+            "providers": [401, 402, 403, 404],
+        })
 
     def test_inactive_optional_stage_keeps_exact_potential_carrier(self) -> None:
         expected_reference = {

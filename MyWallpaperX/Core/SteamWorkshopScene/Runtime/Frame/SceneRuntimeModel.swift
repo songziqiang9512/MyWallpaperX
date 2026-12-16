@@ -253,11 +253,9 @@ nonisolated struct SceneRuntimeModelBuilder {
             report: .init(bindings: proposedMaterialProperties, diagnostics: []),
             catalog: project.userProperties
         )
-        let namedMaterialLayerIDs = Set((SceneNamedTextureDependencyReferenceAnalysis.references(
-            in: runtimeDescriptor.layers, includingInactiveEffects: true
-        ) + SceneNamedTextureDependencyReferenceAnalysis.potentialNamedReferences(
-            in: runtimeDescriptor.layers
-        )).flatMap { [$0.consumerLayerID, $0.providerLayerID] })
+        let namedMaterialLayerIDs = SceneNamedTextureDependencyReferenceAnalysis.participatingLayerIDs(
+            in: runtimeDescriptor.layers, includingPotential: true
+        )
         let admittedMaterials = SceneBaseMaterialProviderBindingCompiler.admittedSourceMaterials(
             rawPropertyVectorProjection.materialBindings, descriptor: runtimeDescriptor,
             materialInstancesByLayerID: sceneDocument.materialInstancesByLayerID,
