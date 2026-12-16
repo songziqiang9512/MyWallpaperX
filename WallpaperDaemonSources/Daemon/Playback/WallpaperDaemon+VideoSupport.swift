@@ -58,7 +58,7 @@ extension WallpaperDaemon {
         }
     }
 
-    func waitUntilPlayerReady(_ player: AVQueuePlayer, token: Int, requestID: Int?, videoPath: String, attempt: Int = 0) {
+    func waitUntilPlayerReady(_ player: AVQueuePlayer, token: Int, requestID: Int?, attempt: Int = 0) {
         guard switchToken == token else { return }
 
         if attempt == 0 {
@@ -72,7 +72,7 @@ extension WallpaperDaemon {
 
         guard let currentItem = player.currentItem else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-                self?.waitUntilPlayerReady(player, token: token, requestID: requestID, videoPath: videoPath, attempt: attempt + 1)
+                self?.waitUntilPlayerReady(player, token: token, requestID: requestID, attempt: attempt + 1)
             }
             return
         }
@@ -109,7 +109,7 @@ extension WallpaperDaemon {
 
     func failVideoPreparation(token: Int, requestID: Int?, message: String) {
         guard switchToken == token, let preparation = videoPreparation,
-              preparation.token == token, preparation.requestID == requestID else { return }
+              preparation.token == token, preparation.media.requestID == requestID else { return }
         cancelVideoPreparation(requestID: requestID)
         emitVideoPreparation(type: "failed", message: message, preparation: preparation)
     }
@@ -190,17 +190,12 @@ extension WallpaperDaemon {
         for slot in [Slot.primary, .secondary] {
             let player = slot == .primary ? primaryPlayer : secondaryPlayer
             guard let item = player.currentItem else { continue }
-            let path: String?
-            let request: Int?
-            if let preparation = videoPreparation {
-                let incoming = slot == preparation.incomingSlot
-                path = incoming ? preparation.videoPath : preparation.previousVideoPath
-                request = incoming ? preparation.requestID : preparation.previousRequestID
+            let media = if let preparation = videoPreparation {
+                slot == preparation.incomingSlot ? preparation.media : retainedVideo
             } else {
-                path = slot == activeSlot ? currentVideoPath : nil
-                request = slot == activeSlot ? currentRequestID : nil
+                slot == activeSlot ? retainedVideo : nil
             }
-            guard let path else { continue }
+            guard let media else { continue }
             let looper = slot == .primary ? primaryLooper : secondaryLooper
             if shouldLoop, looper != nil { continue }
             clearPlaybackObservers(for: slot)
@@ -210,7 +205,7 @@ extension WallpaperDaemon {
                 // leave so a newly disabled loop ends at the current item.
                 for queued in player.items() where queued !== item { player.remove(queued) }
                 player.actionAtItemEnd = .pause
-                observePlaybackEnd(for: item, requestID: request, videoPath: path, slot: slot)
+                observePlaybackEnd(for: item, requestID: media.requestID, videoPath: media.path, slot: slot)
             } else {
                 player.actionAtItemEnd = .pause
                 let observation = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,

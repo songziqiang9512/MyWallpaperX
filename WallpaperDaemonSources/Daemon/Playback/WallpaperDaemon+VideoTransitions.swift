@@ -7,18 +7,15 @@ import Darwin
 import UniformTypeIdentifiers
 
 extension WallpaperDaemon {
-    func finishVisualSwitch(targetFrame: CGRect, requestID: Int?, videoPath: String?) {
+    func finishVisualSwitch(targetFrame: CGRect, requestID: Int?) {
         guard let preparation = videoPreparation, preparation.isCommitted,
-              preparation.requestID == requestID else { return }
+              preparation.media.requestID == requestID else { return }
         let token = preparation.token
         let incomingLayer = inactiveLayer
         let outgoingLayer = activeLayer
         let isFirstPlay = outgoingLayer.opacity == 0
 
-        activeSlot = activeSlot == .primary ? .secondary : .primary
-        currentVideoPath = videoPath
-        currentRequestID = requestID
-        currentVideoCohortID = preparation.cohortID
+        activeSlot = preparation.incomingSlot
         window.level = PlaybackSurfaceVisibility.activationLevel(normal: Self.desktopWindowLevel)
         window.orderFrontRegardless()
 
@@ -100,8 +97,8 @@ extension WallpaperDaemon {
             queue: .main
         ) { [weak self] _ in
             guard let self, self.activeSlot == slot,
-                  self.currentRequestID == requestID,
-                  self.currentVideoPath == videoPath else { return }
+                  self.currentVideo?.requestID == requestID,
+                  self.currentVideo?.path == videoPath else { return }
             daemonLog("playbackEnded fired for \(videoPath)")
             self.clearPlaybackObservers(for: slot)
             self.emit(type: "ended", requestID: requestID, message: nil, videoPath: videoPath, contentKind: "video")

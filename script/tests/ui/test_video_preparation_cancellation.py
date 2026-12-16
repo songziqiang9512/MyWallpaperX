@@ -62,10 +62,9 @@ import QuartzCore
         func prepare(_ id: Int, path: String) {
             daemon.cancelVideoPreparation()
             daemon.switchToken += 1
-            daemon.videoPreparation = .init(token: daemon.switchToken, requestID: id,
-                videoPath: path, incomingSlot: daemon.inactiveSlot, previousSlot: daemon.activeSlot,
-                previousVideoPath: daemon.currentVideoPath, previousRequestID: daemon.currentRequestID,
-                previousFillMode: daemon.currentFillMode)
+            daemon.videoPreparation = .init(token: daemon.switchToken,
+                media: .init(path: path, requestID: id, cohortID: nil),
+                incomingSlot: daemon.inactiveSlot, previousFillMode: daemon.currentFillMode)
             daemon.videoPreparation?.isPrepared = true
             daemon.inactivePlayer.insert(item(), after: nil)
         }
@@ -79,7 +78,7 @@ import QuartzCore
         }
         let original = item()
         daemon.primaryPlayer.insert(original, after: nil)
-        daemon.currentVideoPath = "A"; daemon.currentRequestID = 1
+        daemon.retainedVideo = .init(path: "A", requestID: 1, cohortID: nil)
         daemon.primaryLayer.opacity = 1
         prepare(2, path: "B")
         daemon.window.contentView!.layoutSubtreeIfNeeded()
@@ -102,8 +101,8 @@ import QuartzCore
         }
         func transitionDiagnostic(_ stage: String) {
             let facts: [String: Any] = ["stage": stage,
-                "request": daemon.currentRequestID.map { $0 as Any } ?? NSNull(),
-                "path": daemon.currentVideoPath.map { $0 as Any } ?? NSNull(),
+                "request": daemon.currentVideo?.requestID.map { $0 as Any } ?? NSNull(),
+                "path": daemon.currentVideo?.path.map { $0 as Any } ?? NSNull(),
                 "slot": daemon.activeSlot == .primary ? "primary" : "secondary",
                 "modelFrame": frameValue(outgoingLayer.frame),
                 "presentationFrame": frameValue(outgoingLayer.presentation()?.frame),
@@ -112,7 +111,7 @@ import QuartzCore
                 "animationKeys": candidateLayer.animationKeys() ?? [],
                 "level": daemon.window.level.rawValue,
                 "expectedLevel": PlaybackSurfaceVisibility.activationLevel(normal: WallpaperDaemon.desktopWindowLevel).rawValue,
-                "requestMatches": daemon.currentRequestID == 2,
+                "requestMatches": daemon.currentVideo?.requestID == 2,
                 "layoutSettled": outgoingLayoutIsSettled()]
             print("video-transition-diagnostic=" + String(data:
                 try! JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]), encoding: .utf8)!)
@@ -151,8 +150,8 @@ import QuartzCore
             RunLoop.current.run(until: Date().addingTimeInterval(0.005))
         }
         transitionDiagnostic("during-animated-commit")
-        precondition(daemon.currentVideoPath == "B" && daemon.activeSlot == .secondary)
-        renderingFact("animatedCommitPublishesCurrentOutput", daemon.currentRequestID == 2
+        precondition(daemon.currentVideo?.path == "B" && daemon.activeSlot == .secondary)
+        renderingFact("animatedCommitPublishesCurrentOutput", daemon.currentVideo?.requestID == 2
             && hasPresentedFade()
             && [candidateLayer, outgoingLayer].allSatisfy {
                 guard let transform = $0.presentation()?.transform else { return false }
@@ -167,7 +166,7 @@ import QuartzCore
         daemon.window.setFrame(daemon.window.frame.insetBy(dx: 80, dy: 60), display: true)
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowRetainsBothSlotsDuringFade", daemon.switchToken == tokenB
-            && daemon.currentRequestID == 2 && daemon.primaryPlayer.currentItem === original
+            && daemon.currentVideo?.requestID == 2 && daemon.primaryPlayer.currentItem === original
             && outgoingLayer.opacity == 1 && candidateLayer.opacity == 1
             && candidateLayer.animation(forKey: "opacity") != nil
             && daemon.videoPreparation?.transitionComplete == false)
@@ -180,10 +179,10 @@ import QuartzCore
         precondition(daemon.primaryPlayer.currentItem === original, "old A released before finalize")
         daemon.cancelVideoPreparation(requestID: 2)
         precondition(daemon.activationVisibilityDeadline == nil && daemon.activationVisibilityWorkItem == nil)
-        precondition(daemon.currentVideoPath == "A" && daemon.activeSlot == .primary)
+        precondition(daemon.currentVideo?.path == "A" && daemon.activeSlot == .primary)
         precondition(daemon.primaryPlayer.currentItem === original && daemon.secondaryPlayer.currentItem == nil)
         precondition(daemon.primaryLayer.opacity == 1 && daemon.secondaryLayer.opacity == 0)
-        renderingFact("animatedCancelRestoresGeometry", daemon.currentRequestID == 1
+        renderingFact("animatedCancelRestoresGeometry", daemon.currentVideo?.requestID == 1
             && daemon.activeLayer.frame == daemon.window.contentView!.bounds
             && daemon.window.level == WallpaperDaemon.desktopWindowLevel)
         fixedRendering("fixedPropertiesAfterAnimatedCancel")
@@ -199,16 +198,16 @@ import QuartzCore
         RunLoop.current.run(until: Date().addingTimeInterval(0.35))
         precondition(daemon.primaryPlayer.currentItem === itemD, "stale crossfade cleanup destroyed new D")
         daemon.cancelVideoPreparation(requestID: 2)
-        precondition(daemon.videoPreparation?.requestID == 4, "stale cancellation touched D")
+        precondition(daemon.videoPreparation?.media.requestID == 4, "stale cancellation touched D")
         daemon.cancelVideoPreparation(requestID: 4)
-        precondition(daemon.currentVideoPath == "C" && daemon.secondaryPlayer.currentItem != nil)
+        precondition(daemon.currentVideo?.path == "C" && daemon.secondaryPlayer.currentItem != nil)
 
         daemon.clearVideoSlot(.primary); daemon.clearVideoSlot(.secondary)
-        daemon.currentVideoPath = nil; daemon.currentRequestID = nil
+        daemon.retainedVideo = nil
         prepare(5, path: "first")
         daemon.commitVideoPreparation(requestID: 5)
-        renderingFact("firstCommitPublishesCurrentOutput", daemon.currentVideoPath == "first"
-            && daemon.currentRequestID == 5 && daemon.activeLayer.opacity == 1
+        renderingFact("firstCommitPublishesCurrentOutput", daemon.currentVideo?.path == "first"
+            && daemon.currentVideo?.requestID == 5 && daemon.activeLayer.opacity == 1
             && daemon.inactiveLayer.opacity == 0 && daemon.fallbackLayer.opacity == 0
             && daemon.window.level == PlaybackSurfaceVisibility.activationLevel(normal: WallpaperDaemon.desktopWindowLevel))
         precondition(daemon.videoPreparation?.transitionComplete == true,
@@ -216,7 +215,7 @@ import QuartzCore
         precondition(daemon.videoPreparation?.visibilityConfirmed == false,
             "finishing an unanimated transition must not invent a decoded visible frame")
         daemon.cancelVideoPreparation(requestID: 5)
-        precondition(daemon.currentVideoPath == nil)
+        precondition(daemon.currentVideo?.path == nil)
         precondition(daemon.window.level.rawValue < WallpaperDaemon.desktopWindowLevel.rawValue)
         precondition(daemon.players.allSatisfy { $0.currentItem == nil })
 
@@ -225,10 +224,10 @@ import QuartzCore
         finalizeSlot(6)
         daemon.completeVideoTransition(token: daemon.switchToken)
         daemon.cancelVideoPreparation(requestID: 6)
-        precondition(daemon.currentVideoPath == "confirmed" && daemon.activePlayer.currentItem != nil)
+        precondition(daemon.currentVideo?.path == "confirmed" && daemon.activePlayer.currentItem != nil)
         daemon.play(videoPath: "/mwx-no-such-video", framePath: nil,
             fillMode: "aspectFill", shouldLoopCurrentItem: false, requestID: 7)
-        precondition(daemon.currentVideoPath == "confirmed", "missing candidate damaged confirmed output")
+        precondition(daemon.currentVideo?.path == "confirmed", "missing candidate damaged confirmed output")
 
         // Exercise actual decoder/layer readiness below the current desktop,
         // including policy-paused first playback (no time-based success gate).
@@ -279,7 +278,7 @@ import QuartzCore
         for paused in [true, false] {
             daemon.cancelVideoPreparation()
             daemon.clearVideoSlot(.primary); daemon.clearVideoSlot(.secondary)
-            daemon.currentVideoPath = nil; daemon.currentRequestID = nil
+            daemon.retainedVideo = nil
             daemon.paused = paused
             daemon.window.level = NSWindow.Level(rawValue: WallpaperDaemon.desktopWindowLevel.rawValue - 2)
             if paused {
@@ -345,7 +344,7 @@ import QuartzCore
                 RunLoop.current.run(until: Date().addingTimeInterval(0.01))
             }
             precondition(daemon.videoPreparation?.isPrepared == true, "real layer readiness failed, paused=\(paused)")
-            precondition(daemon.currentVideoPath == nil && daemon.inactivePlayer.volume == 0)
+            precondition(daemon.currentVideo?.path == nil && daemon.inactivePlayer.volume == 0)
             let preparedTime = daemon.inactivePlayer.currentTime().seconds
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
             precondition(preparedTime < 0.03 && abs(daemon.inactivePlayer.currentTime().seconds - preparedTime) < 0.01,
@@ -431,7 +430,7 @@ import QuartzCore
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowKeepsCommittedItemAndFit",
             daemon.window.frame == screen.frame && framesMatch(daemon.activeLayer.frame, committedFrame)
-                && daemon.activePlayer.currentItem === committedItem && daemon.currentRequestID == 9
+                && daemon.activePlayer.currentItem === committedItem && daemon.currentVideo?.requestID == 9
                 && CMTimeCompare(daemon.activePlayer.currentTime(), committedTime) == 0
                 && daemon.activePlayer.rate == 0 && daemon.activeLayer.opacity == 1)
         let corrupt = fixtureRoot
@@ -451,7 +450,7 @@ import QuartzCore
         daemon.window.setFrame(testFrame, display: true)
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowKeepsRetainedFitDuringCandidatePreparation",
-            daemon.videoPreparation?.requestID == 10 && daemon.activePlayer.currentItem === committedItem
+            daemon.videoPreparation?.media.requestID == 10 && daemon.activePlayer.currentItem === committedItem
                 && framesMatch(daemon.activeLayer.frame, committedFrame)
                 && daemon.activeLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
         renderingFact("preparedKeepsColdPosterAndLatestFit", coldPosterHeld)
@@ -495,8 +494,8 @@ import QuartzCore
                 "failed candidate did not ACK the parent's exact pre-readiness cancellation")
         }
         precondition(!failures.contains { $0.type == "prepared" || $0.type == "ready" })
-        precondition(daemon.videoPreparation == nil && daemon.currentVideoPath == fixture.path
-            && daemon.currentRequestID == 9 && daemon.activePlayer.currentItem === committedItem,
+        precondition(daemon.videoPreparation == nil && daemon.currentVideo?.path == fixture.path
+            && daemon.currentVideo?.requestID == 9 && daemon.activePlayer.currentItem === committedItem,
             "corrupt existing candidate replaced or damaged committed A")
         // Execute the actual command receiver and stdout encoder. Diagnostics
         // are optional; failure and activity correlation are product IPC.
@@ -510,7 +509,7 @@ import QuartzCore
             .appendingPathComponent("mwx-missing-command-\(UUID().uuidString).mov").path
         handle(["action": "play", "videoPath": missingCommandPath, "requestID": 9001,
                 "cohortID": commandCohort.uuidString])
-        precondition(daemon.currentRequestID == 9 && daemon.activePlayer.currentItem === committedItem)
+        precondition(daemon.currentVideo?.requestID == 9 && daemon.activePlayer.currentItem === committedItem)
         precondition(daemon.outputActivityAllowed)
         handle(["action": "setOutputActivity", "requestID": 9, "outputActive": false])
         precondition(daemon.outputActivityAllowed, "missing activity identity must not change output")

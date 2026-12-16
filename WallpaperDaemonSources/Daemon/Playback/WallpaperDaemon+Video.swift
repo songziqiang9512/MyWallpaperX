@@ -13,12 +13,9 @@ extension WallpaperDaemon {
         let token = switchToken
         // Even a request rejected before AVFoundation work has a preparation
         // identity, so its failure and later cancellation remain correlated.
-        videoPreparation = VideoPreparation(token: token, requestID: requestID,
-            videoPath: videoPath, incomingSlot: inactiveSlot, previousSlot: activeSlot,
-            previousVideoPath: currentVideoPath, previousRequestID: currentRequestID,
-            previousFillMode: currentFillMode)
-        videoPreparation?.cohortID = cohortID
-        videoPreparation?.previousCohortID = currentVideoCohortID
+        videoPreparation = VideoPreparation(token: token,
+            media: .init(path: videoPath, requestID: requestID, cohortID: cohortID),
+            incomingSlot: inactiveSlot, previousFillMode: currentFillMode)
         pendingStatusObservation = nil
         guard FileManager.default.fileExists(atPath: videoPath) else {
             daemonLog("video not found \(videoPath)")
@@ -39,7 +36,7 @@ extension WallpaperDaemon {
         window.setFrame(screen.frame, display: true)
         currentFillMode = fillMode
         updateLayerFrames()
-        if currentVideoPath == nil {
+        if currentVideo == nil {
             showFallback(framePath: framePath, fillMode: fillMode)
         } else {
             window.level = WallpaperDaemon.desktopWindowLevel
@@ -64,7 +61,7 @@ extension WallpaperDaemon {
             incomingPlayer.insert(item, after: nil)
             observePlaybackEnd(for: item, requestID: requestID, videoPath: videoPath, slot: inactiveSlot)
         }
-        waitUntilPlayerReady(incomingPlayer, token: token, requestID: requestID, videoPath: videoPath)
+        waitUntilPlayerReady(incomingPlayer, token: token, requestID: requestID)
     }
 
     func animateLayerFrameForFillMode(_ fillMode: String) {

@@ -14,6 +14,14 @@ final class WallpaperDaemon: NSObject {
     enum Slot {
         case primary
         case secondary
+
+        var other: Slot { self == .primary ? .secondary : .primary }
+    }
+
+    struct VideoMedia {
+        let path: String
+        let requestID: Int?
+        let cohortID: UUID?
     }
 
     struct ItemEndObservation {
@@ -30,21 +38,15 @@ final class WallpaperDaemon: NSObject {
 
     struct VideoPreparation {
         let token: Int
-        let requestID: Int?
-        let videoPath: String
+        let media: VideoMedia
         let incomingSlot: Slot
-        let previousSlot: Slot
-        let previousVideoPath: String?
-        let previousRequestID: Int?
         var previousFillMode: String
         var targetFrame: CGRect = .zero
         var isPrepared = false
         var isCommitted = false
         var transitionComplete = false
         var activationID: UUID? = nil
-        var cohortID: UUID? = nil
         var targetScreenFrame: CGRect? = nil
-        var previousCohortID: UUID? = nil
         var visibilityConfirmed = false
     }
 
@@ -65,9 +67,11 @@ final class WallpaperDaemon: NSObject {
     var videoPreparation: VideoPreparation?
     var pendingDisplayObservation: NSKeyValueObservation?
     var pendingDisplayFallbackWorkItem: DispatchWorkItem?
-    var currentVideoPath: String?
-    var currentVideoCohortID: UUID?
-    var currentRequestID: Int?
+    var retainedVideo: VideoMedia?
+    var currentVideo: VideoMedia? {
+        if let preparation = videoPreparation, preparation.incomingSlot == activeSlot { return preparation.media }
+        return retainedVideo
+    }
     var activeSlot: Slot = .primary
     var switchToken: Int = 0
     var activationVisibilityWorkItem: DispatchWorkItem?

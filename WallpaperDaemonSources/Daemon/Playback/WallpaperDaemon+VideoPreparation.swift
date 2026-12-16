@@ -8,13 +8,13 @@ extension WallpaperDaemon {
     func commitVideoPreparation(requestID: Int?, activationID: UUID? = nil,
                                 generation: UInt64? = nil, cohortID: UUID? = nil) {
         guard let preparation = videoPreparation,
-              preparation.requestID == requestID, preparation.isPrepared,
+              preparation.media.requestID == requestID, preparation.isPrepared,
               !preparation.isCommitted,
               generation == nil || generation == UInt64(preparation.token),
-              cohortID == nil || cohortID == preparation.cohortID else { return }
+              cohortID == nil || cohortID == preparation.media.cohortID else { return }
         if cohortID != nil {
             guard generation == UInt64(preparation.token), activationID != nil,
-                  cohortID == preparation.cohortID else { return }
+                  cohortID == preparation.media.cohortID else { return }
         }
         videoPreparation?.activationID = activationID ?? UUID()
         outputActivityAllowed = true
@@ -26,15 +26,15 @@ extension WallpaperDaemon {
         let targetFrame = window.contentView.map {
             layerFrameForFillMode(currentFillMode, in: $0.bounds, sourceLayer: inactiveLayer)
         } ?? preparation.targetFrame
-        finishVisualSwitch(targetFrame: targetFrame,
-            requestID: requestID, videoPath: preparation.videoPath)
+        finishVisualSwitch(targetFrame: targetFrame, requestID: requestID)
     }
 
     func finalizeVideoPreparation(requestID: Int?) {
         guard let preparation = videoPreparation,
-              preparation.requestID == requestID, preparation.visibilityConfirmed else { return }
+              preparation.media.requestID == requestID, preparation.visibilityConfirmed else { return }
         window.level = Self.desktopWindowLevel
-        clearVideoSlot(preparation.previousSlot)
+        clearVideoSlot(preparation.incomingSlot.other)
+        retainedVideo = preparation.media
         videoPreparation = nil
     }
 
@@ -51,22 +51,17 @@ extension WallpaperDaemon {
 
     func cancelVideoPreparation(requestID: Int? = nil) {
         guard let preparation = videoPreparation,
-              requestID == nil || preparation.requestID == requestID else { return }
+              requestID == nil || preparation.media.requestID == requestID else { return }
         stopActivationVisibilityCheck()
         switchToken += 1
         pendingStatusObservation = nil
         pendingDisplayObservation = nil
         pendingDisplayFallbackWorkItem?.cancel()
         pendingDisplayFallbackWorkItem = nil
-        lastVideoCancellation = .init(requestID: preparation.requestID, cohortID: preparation.cohortID,
+        lastVideoCancellation = .init(requestID: preparation.media.requestID, cohortID: preparation.media.cohortID,
             preparationGeneration: UInt64(preparation.token), activationID: preparation.activationID)
         videoPreparation = nil
-        if preparation.isCommitted {
-            activeSlot = preparation.previousSlot
-            currentVideoPath = preparation.previousVideoPath
-            currentRequestID = preparation.previousRequestID
-            currentVideoCohortID = preparation.previousCohortID
-        }
+        if preparation.isCommitted { activeSlot = preparation.incomingSlot.other }
         currentFillMode = preparation.previousFillMode
         window.alphaValue = 1
         if let screen = Self.screen(for: displayID) { window.setFrame(screen.frame, display: true) }
@@ -74,7 +69,7 @@ extension WallpaperDaemon {
         CATransaction.setDisableActions(true)
         for layer in [primaryLayer, secondaryLayer] {
             layer.removeAllAnimations()
-            layer.opacity = layer === activeLayer && currentVideoPath != nil ? 1 : 0
+            layer.opacity = layer === activeLayer && currentVideo != nil ? 1 : 0
         }
         if let bounds = window.contentView?.bounds {
             activeLayer.frame = layerFrameForFillMode(currentFillMode, in: bounds)
@@ -86,7 +81,7 @@ extension WallpaperDaemon {
         applyVideoOutputVolume(to: activeSlot)
         if paused || !outputActivityAllowed { activePlayer.pause() }
         else { activePlayer.rate = playbackRate }
-        window.level = currentVideoPath == nil
+        window.level = currentVideo == nil
             ? NSWindow.Level(rawValue: Self.desktopWindowLevel.rawValue - 2)
             : Self.desktopWindowLevel
     }

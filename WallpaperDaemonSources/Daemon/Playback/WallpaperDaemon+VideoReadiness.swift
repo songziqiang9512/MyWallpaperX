@@ -14,7 +14,7 @@ extension WallpaperDaemon {
 
         let markPrepared = { [weak self] in
             guard let self, self.switchToken == token,
-                  self.videoPreparation?.requestID == requestID,
+                  self.videoPreparation?.media.requestID == requestID,
                   self.videoPreparation?.isPrepared == false,
                   incomingLayer.isReadyForDisplay else { return }
             self.pendingDisplayObservation = nil

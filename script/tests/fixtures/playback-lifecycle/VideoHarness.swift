@@ -61,7 +61,7 @@ import Foundation
                 shouldLoopCurrentItem: true, requestID: 100, cohortID: empty)
             until { daemon.videoPreparation?.isPrepared == true }
             daemon.handle(command("cancelVideoPreparation", request: 100, cohort: empty, generation: UInt64(daemon.switchToken)))
-            precondition(daemon.currentVideoPath == nil && daemon.videoPreparation == nil
+            precondition(daemon.currentVideo?.path == nil && daemon.videoPreparation == nil
                 && daemon.players.allSatisfy { $0.currentItem == nil && $0.rate == 0 }
                 && daemon.activeLayer.opacity == 0 && daemon.inactiveLayer.opacity == 0)
         }
@@ -76,7 +76,8 @@ import Foundation
         daemon.handle(command("finalizeVideo", request: 1, cohort: cohortA, generation: generationA, activation: UUID()))
         precondition(daemon.videoPreparation != nil, "stale finalize retired state")
         daemon.handle(command("finalizeVideo", request: 1, cohort: cohortA, generation: generationA, activation: activationA))
-        precondition(daemon.videoPreparation == nil && daemon.window.level == WallpaperDaemon.desktopWindowLevel)
+        precondition(daemon.videoPreparation == nil && daemon.window.level == WallpaperDaemon.desktopWindowLevel
+            && daemon.currentVideo?.cohortID == cohortA)
         if checksAudio {
             func setVolume(_ value: Float) {
                 let data = Data("{\"action\":\"setVolume\",\"volume\":\(value)}".utf8)
@@ -179,7 +180,7 @@ import Foundation
             daemon.handle(command("resume", request: 1, cohort: cohortA))
             let retained = daemon.activePlayer.currentItem
             daemon.handle(command("cancelVideoPreparation", request: 101, cohort: interrupted, generation: UInt64(daemon.switchToken)))
-            precondition(daemon.currentRequestID == 1 && daemon.activePlayer.currentItem === retained
+            precondition(daemon.currentVideo?.requestID == 1 && daemon.activePlayer.currentItem === retained
                 && daemon.videoPreparation == nil && daemon.inactivePlayer.currentItem == nil
                 && daemon.outputActivityAllowed == !revoked)
             if revoked {
@@ -205,6 +206,7 @@ import Foundation
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 2, cohortID: cohortB)
         until { daemon.videoPreparation?.isPrepared == true }
         let generationB = UInt64(daemon.switchToken)
+        precondition(daemon.currentVideo?.cohortID == cohortA && daemon.activePlayer.currentItem === original)
         daemon.updateVideoLoopPolicy(false)
         precondition(daemon.primaryLooper == nil && daemon.secondaryLooper == nil)
         precondition(daemon.primaryPlayer.items().count == 1 && daemon.secondaryPlayer.items().count == 1)
@@ -224,7 +226,8 @@ import Foundation
         precondition(daemon.inactivePlayer.currentItem === original, "previous item released before finalize")
         spectrum(0.7)
         daemon.handle(command("cancelVideoPreparation", request: 2, cohort: cohortB, generation: generationB, activation: UUID()))
-        precondition(daemon.currentRequestID == 2, "stale cancel affected candidate")
+        precondition(daemon.currentVideo?.requestID == 2 && daemon.currentVideo?.cohortID == cohortB,
+            "stale cancel affected candidate")
         precondition(daemon.spectrumBarLayers.first === overlay && overlay.opacity > 0,
             "switching or a stale media cancellation discarded current overlay levels")
         spectrum(0)
@@ -234,7 +237,8 @@ import Foundation
         precondition(daemon.lastSpectrumPresentationAt == clearedAt,
             "after switching the second silence frame still needs no presentation work")
         daemon.handle(command("cancelVideoPreparation", request: 2, cohort: cohortB, generation: generationB, activation: activationB))
-        precondition(daemon.currentRequestID == 1 && daemon.activePlayer.currentItem === original)
+        precondition(daemon.currentVideo?.requestID == 1 && daemon.currentVideo?.cohortID == cohortA
+            && daemon.activePlayer.currentItem === original)
         precondition(originalLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: true, activity: UUID()))
@@ -245,7 +249,7 @@ import Foundation
         let cohortC = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 3, cohortID: cohortC)
         daemon.handle(command("cancelVideoPreparation", request: 3, cohort: cohortC, activation: UUID()))
-        precondition(daemon.videoPreparation == nil && daemon.currentRequestID == 1, "early cancel lost retained slot")
+        precondition(daemon.videoPreparation == nil && daemon.currentVideo?.requestID == 1, "early cancel lost retained slot")
         let cohortD = UUID(), activationD = UUID()
         daemon.play(videoPath: fixture.path, framePath: nil, fillMode: "aspectFill", shouldLoopCurrentItem: true, requestID: 4, cohortID: cohortD)
         until { daemon.videoPreparation?.isPrepared == true }
@@ -253,7 +257,7 @@ import Foundation
         daemon.window.alphaValue = 0.2
         daemon.handle(command("commitVideo", request: 4, cohort: cohortD, generation: generationD, activation: activationD))
         until { daemon.videoPreparation == nil }
-        precondition(daemon.currentRequestID == 1 && daemon.activePlayer.currentItem === original,
+        precondition(daemon.currentVideo?.requestID == 1 && daemon.activePlayer.currentItem === original,
             "low-alpha timeout destroyed retained output")
         precondition(!daemon.outputActivityAllowed)
         daemon.handle(command("cancelVideoPreparation", request: 4, cohort: cohortD, generation: generationD, activation: activationD))

@@ -132,7 +132,7 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "81021dbff8b7eb3ce98598c7fd8ef498cc530eaf2500712687b7285adccac54d",
+        "sourceSHA256": "d945efdad4d63818e6eaf8132c78e51a7073439c179c42685feb5c2b8f934bf4",
         "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。",
         "limitations": "Linux 双屏协议回放使用进程与媒体平台替身，未验证原生 AVFoundation、WindowServer 和物理双屏。"
       }

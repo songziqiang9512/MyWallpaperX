@@ -141,7 +141,7 @@ extension WallpaperDaemon {
         activeSlot == .primary ? secondaryPlayer : primaryPlayer
     }
 
-    var inactiveSlot: Slot { activeSlot == .primary ? .secondary : .primary }
+    var inactiveSlot: Slot { activeSlot.other }
 
     var activeLayer: AVPlayerLayer {
         activeSlot == .primary ? primaryLayer : secondaryLayer

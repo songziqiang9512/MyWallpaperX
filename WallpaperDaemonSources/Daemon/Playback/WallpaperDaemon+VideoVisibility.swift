@@ -5,13 +5,13 @@ import QuartzCore
 
 extension WallpaperDaemon {
     func matchesVideoPreparation(_ command: DaemonCommand) -> Bool {
-        guard let preparation = videoPreparation, preparation.requestID == command.requestID,
-              command.cohortID == nil || preparation.cohortID == command.cohortID,
+        guard let preparation = videoPreparation, preparation.media.requestID == command.requestID,
+              command.cohortID == nil || preparation.media.cohortID == command.cohortID,
               command.preparationGeneration == nil || command.preparationGeneration == UInt64(preparation.token),
               command.activationID == nil || preparation.activationID == nil
                 || command.activationID == preparation.activationID else { return false }
-        if preparation.isCommitted, preparation.cohortID != nil {
-            return command.cohortID == preparation.cohortID
+        if preparation.isCommitted, preparation.media.cohortID != nil {
+            return command.cohortID == preparation.media.cohortID
                 && command.preparationGeneration == UInt64(preparation.token)
                 && command.activationID == preparation.activationID
         }
@@ -22,17 +22,17 @@ extension WallpaperDaemon {
                               preparation: VideoPreparation? = nil,
                               visibility: [PlaybackSurfaceVisibility.Evidence]? = nil) {
         guard let preparation = preparation ?? videoPreparation else { return }
-        var event = DaemonEvent(type: type, displayID: displayID, requestID: preparation.requestID,
+        var event = DaemonEvent(type: type, displayID: displayID, requestID: preparation.media.requestID,
             message: message, videoPath: nil, contentKind: "video")
         event.activationID = preparation.activationID
         event.preparationGeneration = UInt64(preparation.token)
-        event.cohortID = preparation.cohortID
+        event.cohortID = preparation.media.cohortID
         event.visibility = visibility
         write(event)
     }
 
     func confirmVideoActivationWhenVisible(requestID: Int?) {
-        guard let preparation = videoPreparation, preparation.requestID == requestID,
+        guard let preparation = videoPreparation, preparation.media.requestID == requestID,
               preparation.isCommitted, !preparation.visibilityConfirmed else { return }
         stopActivationVisibilityCheck()
         let token = preparation.token
@@ -81,7 +81,7 @@ extension WallpaperDaemon {
     private func failVideoActivation(reason: String, deferred: Bool = false) {
         guard let preparation = videoPreparation else { return }
         outputActivityAllowed = false
-        cancelVideoPreparation(requestID: preparation.requestID)
+        cancelVideoPreparation(requestID: preparation.media.requestID)
         emitVideoPreparation(type: deferred ? "activationDeferred" : "failed", message: reason,
                              preparation: preparation)
     }
@@ -114,10 +114,12 @@ extension WallpaperDaemon {
 
     func setOutputActivity(_ command: DaemonCommand) {
         guard let active = command.outputActive, command.activityID != nil else { return }
-        let ownsActive = (command.requestID == nil || command.requestID == currentRequestID)
-            && (command.cohortID == nil || command.cohortID == currentVideoCohortID)
-        let ownsRetained = !active && command.requestID == videoPreparation?.previousRequestID
-            && (command.cohortID == nil || command.cohortID == videoPreparation?.previousCohortID)
+        let current = currentVideo
+        let retained = videoPreparation == nil ? nil : retainedVideo
+        let ownsActive = (command.requestID == nil || command.requestID == current?.requestID)
+            && (command.cohortID == nil || command.cohortID == current?.cohortID)
+        let ownsRetained = !active && command.requestID == retained?.requestID
+            && (command.cohortID == nil || command.cohortID == retained?.cohortID)
         guard ownsActive || ownsRetained else { return }
         if ownsActive {
             outputActivityAllowed = active
