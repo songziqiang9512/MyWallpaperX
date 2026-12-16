@@ -106,7 +106,6 @@ extension WallpaperDaemon {
             self.clearPlaybackObservers(for: slot)
             self.emit(type: "ended", requestID: requestID, message: nil, videoPath: videoPath, contentKind: "video")
         }
-        if slot == .primary { primaryEndObservation = observation }
-        else { secondaryEndObservation = observation }
+        itemEndObservations[slot] = .init(token: observation, reportsEnd: true)
     }
 }

@@ -93,7 +93,7 @@ final class WebRuntimeDiagnosticsStore {
     var videoEndState: (playbackID: UUID, delivered: Bool)?
     var displaySessions: [UInt32: DisplayDaemonSession] = [:], displayIDs: [UInt32] = [1, 2]
     var displayCrashCounts: [UInt32: Int] = [:]
-    var currentWallpaper: VideoWallpaper?, currentContentPath: String?, currentPlaybackContentKind: PlaybackContentKind?
+    var currentContentPath: String?, currentPlaybackContentKind: PlaybackContentKind?
     var currentVideoFillMode = "fill", currentShouldLoopCurrentItem = false
     var effectiveVolumeNormalized: Float = 0.7, currentVolumeNormalized: Float = 0.7, targetPlaybackRate: Float = 1
     var currentSystemAudioSpectrumEnabled = false

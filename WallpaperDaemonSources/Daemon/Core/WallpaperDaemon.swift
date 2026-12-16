@@ -16,6 +16,18 @@ final class WallpaperDaemon: NSObject {
         case secondary
     }
 
+    struct ItemEndObservation {
+        let token: NSObjectProtocol
+        let reportsEnd: Bool
+    }
+
+    struct VideoCancellationIdentity {
+        let requestID: Int?
+        let cohortID: UUID?
+        let preparationGeneration: UInt64?
+        let activationID: UUID?
+    }
+
     struct VideoPreparation {
         let token: Int
         let requestID: Int?
@@ -49,10 +61,7 @@ final class WallpaperDaemon: NSObject {
     var primaryLooper: AVPlayerLooper?
     var secondaryLooper: AVPlayerLooper?
     var pendingStatusObservation: NSKeyValueObservation?
-    var primaryEndObservation: NSObjectProtocol?
-    var secondaryEndObservation: NSObjectProtocol?
-    var primaryLoopEndObservation: NSObjectProtocol?
-    var secondaryLoopEndObservation: NSObjectProtocol?
+    var itemEndObservations: [Slot: ItemEndObservation] = [:]
     var videoPreparation: VideoPreparation?
     var pendingDisplayObservation: NSKeyValueObservation?
     var pendingDisplayFallbackWorkItem: DispatchWorkItem?
@@ -64,7 +73,9 @@ final class WallpaperDaemon: NSObject {
     var activationVisibilityWorkItem: DispatchWorkItem?
     var activationVisibilityDeadline: DispatchWorkItem?
     var outputActivityAllowed = true
-    var lastVideoCancellation: DaemonCommand?
+    // Nil fields preserve the legacy untyped cancellation acknowledgement.
+    var lastVideoCancellation = VideoCancellationIdentity(requestID: nil, cohortID: nil,
+        preparationGeneration: nil, activationID: nil)
     var currentVolume: Float = 0.5
     var audioTrackMutedByVolume: (item: AVPlayerItem, track: AVPlayerItemTrack)?
     var playbackRate: Float = 1.0

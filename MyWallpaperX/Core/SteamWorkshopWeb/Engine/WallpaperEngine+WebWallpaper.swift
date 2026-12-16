@@ -111,7 +111,6 @@ extension WallpaperEngine {
             guard let request = (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.activeRequest,
                   request.id == requestID else { return }
             // This is an engine fact emitted only after Manager.finalize.
-            currentWallpaper = nil
             currentContentPath = request.entryURL.resolvingSymlinksInPath().standardizedFileURL.path
             currentPlaybackContentKind = .web
             currentWebRequestID = requestID; currentWebRecordID = request.recordID
@@ -131,7 +130,6 @@ extension WallpaperEngine {
                 if currentPlaybackContentKind == .web {
                     currentPlaybackContentKind = nil
                     currentContentPath = nil
-                    currentWallpaper = nil
                 }
             }
             // Retiring A must not tear down the shared capture already serving

@@ -129,7 +129,7 @@ enum DebugWebFailureStateRunner {
             return
         }
         let payload = failures.first
-        let terminalCleared = engine.currentWallpaper == nil && engine.currentContentPath == nil
+        let terminalCleared = engine.activeVideoWallpaper == nil && engine.currentContentPath == nil
             && engine.currentPlaybackContentKind == nil
             && engine.currentWebRecordID == nil && !engine.isPlaying()
         let managerStopped = manager.activeWallpaperRuntime == .web && manager.currentWallpaper == nil
@@ -163,13 +163,13 @@ enum DebugWebFailureStateRunner {
         }
         if sessionsReady {
             let videoRecovered = engine.currentPlaybackContentKind == .video
-                && engine.currentWallpaper != nil
+                && engine.activeVideoWallpaper != nil
                 && engine.isPlaying()
                 && manager.activeWallpaperRuntime == .video
                 && manager.currentWallpaper != nil
                 && manager.isPlaying
             engine.stopPlayback()
-            let stopCleared = engine.currentWallpaper == nil
+            let stopCleared = engine.activeVideoWallpaper == nil
                 && engine.currentContentPath == nil
                 && engine.currentPlaybackContentKind == nil
                 && engine.displaySessions.isEmpty

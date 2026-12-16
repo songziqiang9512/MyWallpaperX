@@ -473,7 +473,7 @@ enum DebugWebProcessIsolationRunner {
                 && WallpaperManager.shared.activeWallpaperRuntime == .web
                 && WallpaperManager.shared.requestedRuntime == .web
                 && engine.currentPlaybackContentKind == .web
-                && engine.currentWebRequestID == retainedWebID && engine.currentWallpaper == nil
+                && engine.currentWebRequestID == retainedWebID && engine.activeVideoWallpaper == nil
                 && engine.displaySessions.isEmpty && host.activeRequest?.id == retainedWebID
         }
         if checks["badVideoRestoredWeb"] != true {
@@ -504,10 +504,10 @@ enum DebugWebProcessIsolationRunner {
             let alternate = VideoWallpaper(title: "Alternate isolation video", path: alternateURL.path)
             let oldPlayback = engine.activeVideoExecution?.id
             WallpaperManager.shared.requestDiagnosticVideo(alternate)
-            let replaced = await waitUntil { engine.currentWallpaper?.path == alternate.path
+            let replaced = await waitUntil { engine.activeVideoWallpaper?.path == alternate.path
                 && WallpaperManager.shared.pendingWallpaper == nil && engine.activeVideoExecution?.id != oldPlayback }
             WallpaperManager.shared.requestDiagnosticVideo(video)
-            checks["videoToVideo"] = await waitUntil { replaced && engine.currentWallpaper?.path == video.path
+            checks["videoToVideo"] = await waitUntil { replaced && engine.activeVideoWallpaper?.path == video.path
                 && WallpaperManager.shared.pendingWallpaper == nil }
         } else { checks["videoToVideo"] = false }
         checks["videoOverlayCaptureRestored"] = await waitUntil {
@@ -524,12 +524,12 @@ enum DebugWebProcessIsolationRunner {
         checks["videoWebBadVideoKeptCommittedVideo"] = await waitUntil {
             WallpaperManager.shared.pendingWallpaper == nil && !host.hasPendingRequest
                 && host.activeRequest == nil && engine.currentPlaybackContentKind == .video
-                && engine.currentWallpaper?.path == video.path
+                && engine.activeVideoWallpaper?.path == video.path
                 && WallpaperManager.shared.currentWallpaper?.path == video.path
                 && !engine.displaySessions.isEmpty
         }
         if checks["videoWebBadVideoKeptCommittedVideo"] != true {
-            failureFacts["videoWebBadVideoKeptCommittedVideo"] = "pending=\(WallpaperManager.shared.pendingWallpaper?.path ?? "nil") requested=\(String(describing: WallpaperManager.shared.requestedRuntime)) engine=\(String(describing: engine.currentPlaybackContentKind)) path=\(engine.currentContentPath ?? "nil") model=\(engine.currentWallpaper?.path ?? "nil") manager=\(WallpaperManager.shared.currentWallpaper?.path ?? "nil") sessions=\(engine.displaySessions.count)"
+            failureFacts["videoWebBadVideoKeptCommittedVideo"] = "pending=\(WallpaperManager.shared.pendingWallpaper?.path ?? "nil") requested=\(String(describing: WallpaperManager.shared.requestedRuntime)) engine=\(String(describing: engine.currentPlaybackContentKind)) path=\(engine.currentContentPath ?? "nil") model=\(engine.activeVideoWallpaper?.path ?? "nil") manager=\(WallpaperManager.shared.currentWallpaper?.path ?? "nil") sessions=\(engine.displaySessions.count)"
         }
         postWeb(root: root)
         checks["videoToWeb"] = await waitUntil {

@@ -277,7 +277,6 @@ extension WallpaperEngine {
             displayCrashCounts[display] = 0
         }
         if execution.ended { videoEndState = (execution.id, false) }
-        currentWallpaper = execution.wallpaper
         currentContentPath = execution.path
         currentPlaybackContentKind = .video
         currentVideoFillMode = execution.fillMode
@@ -481,7 +480,7 @@ extension WallpaperEngine {
         if activeVideoExecution === execution, videoCandidate?.hasCompleteVisibility != true {
             activeVideoExecution = nil
             if currentPlaybackContentKind == .video {
-                currentWallpaper = nil; currentContentPath = nil; currentPlaybackContentKind = nil
+                currentContentPath = nil; currentPlaybackContentKind = nil
             }
         }
         let callbacks = execution.retirementCompletions

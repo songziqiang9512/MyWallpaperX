@@ -59,7 +59,7 @@ extension WallpaperEngine {
             switchFailed?(candidate.ticket, "Video display topology changed during preparation")
             cancelVideoExecution(candidate, completion: {})
         }
-        guard currentWallpaper != nil, let active = activeVideoExecution, videoCandidate == nil else { return }
+        guard currentPlaybackContentKind == .video, let active = activeVideoExecution, videoCandidate == nil else { return }
         if !activeTargetsChanged,
            active.sessions.allSatisfy({ display, session in
                displaySessions[display] === session && session.process.isRunning

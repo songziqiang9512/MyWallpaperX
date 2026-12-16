@@ -388,7 +388,7 @@ import QuartzCore
             precondition(daemon.activePlayer.currentTime().seconds < 0.25, "commit started near the end")
             if !paused {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-                precondition(daemon.primaryEndObservation == nil && daemon.secondaryEndObservation == nil,
+                precondition(daemon.itemEndObservations.isEmpty,
                     "short committed clip did not emit ended")
             }
             daemon.cancelVideoPreparation(requestID: 8)

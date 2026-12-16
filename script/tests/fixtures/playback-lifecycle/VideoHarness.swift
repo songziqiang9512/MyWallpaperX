@@ -140,7 +140,7 @@ import Foundation
             let ending = daemon.activePlayer.currentItem!
             precondition(audioTracks(daemon.activePlayer).first?.isEnabled == false)
             daemon.handle(command("resume", request: 5, cohort: nil))
-            until { daemon.primaryEndObservation == nil && daemon.secondaryEndObservation == nil }
+            until { daemon.itemEndObservations.isEmpty }
             precondition(daemon.activePlayer.currentItem === ending
                 && abs(daemon.activePlayer.currentTime().seconds - authoredDuration) < 0.05)
             print("video-selected-audio-pass")
@@ -208,10 +208,10 @@ import Foundation
         daemon.updateVideoLoopPolicy(false)
         precondition(daemon.primaryLooper == nil && daemon.secondaryLooper == nil)
         precondition(daemon.primaryPlayer.items().count == 1 && daemon.secondaryPlayer.items().count == 1)
-        precondition(daemon.primaryEndObservation != nil && daemon.secondaryEndObservation != nil,
+        precondition(daemon.itemEndObservations[.primary]?.reportsEnd == true && daemon.itemEndObservations[.secondary]?.reportsEnd == true,
             "loop policy did not reach candidate and rollback slot")
         daemon.updateVideoLoopPolicy(true)
-        precondition(daemon.primaryLoopEndObservation != nil && daemon.secondaryLoopEndObservation != nil)
+        precondition(daemon.itemEndObservations[.primary]?.reportsEnd == false && daemon.itemEndObservations[.secondary]?.reportsEnd == false)
         let activity = UUID()
         daemon.handle(command("setOutputActivity", request: 1, cohort: cohortA, active: false, activity: activity))
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)

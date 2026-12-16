@@ -226,7 +226,8 @@ final class WallpaperEngine: NSObject {
     var activeVideoExecution: Execution?, videoCandidate: Execution?
     var deferredVideoPreparation: String?
     func runDeferredVideoPreparationIfPossible() {}
-    var currentWallpaper: String? = "unchanged-video"
+    enum PlaybackContentKind { case video, web }
+    var currentPlaybackContentKind: PlaybackContentKind? = .video
     var currentShouldLoopCurrentItem = true
     var currentVideoFillMode = "aspectFit"
     var cancellations = 0, reloads = 0, failures = 0
@@ -314,7 +315,7 @@ final class WallpaperEngine: NSObject {
         ScreenLeaf.screens = [loneDisplay]
         engine.handleScreenParametersChanged()
         precondition(engine.reloads == 6, "A disconnected target can recover under its old ID")
-        engine.currentWallpaper = nil
+        engine.currentPlaybackContentKind = nil
         engine.activeVideoExecution = nil
         engine.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
         ScreenLeaf.screens[0].frame.size.height -= 80

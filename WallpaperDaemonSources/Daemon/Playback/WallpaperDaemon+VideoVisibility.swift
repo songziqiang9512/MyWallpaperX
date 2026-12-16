@@ -99,28 +99,17 @@ extension WallpaperDaemon {
                 outputActivityAllowed = false
             }
             cancelVideoPreparation(requestID: command.requestID)
-            lastVideoCancellation = command
-        } else if lastVideoCancellation?.requestID != command.requestID
-                    || lastVideoCancellation?.cohortID != command.cohortID
+            lastVideoCancellation = .init(requestID: command.requestID, cohortID: command.cohortID,
+                preparationGeneration: command.preparationGeneration, activationID: command.activationID)
+        } else if lastVideoCancellation.requestID != command.requestID
+                    || lastVideoCancellation.cohortID != command.cohortID
                     || (command.preparationGeneration != nil
-                        && lastVideoCancellation?.preparationGeneration != command.preparationGeneration)
-                    || (lastVideoCancellation?.activationID != nil
-                        && lastVideoCancellation?.activationID != command.activationID) {
+                        && lastVideoCancellation.preparationGeneration != command.preparationGeneration)
+                    || (lastVideoCancellation.activationID != nil
+                        && lastVideoCancellation.activationID != command.activationID) {
             return
         }
         emitVideoCommandAcknowledgement(type: "cancelled", command: command)
-    }
-
-    func rememberCancelledPreparation(_ preparation: VideoPreparation) {
-        var command = DaemonCommand(action: "cancelVideoPreparation", videoPath: nil,
-            framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil,
-            volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil,
-            spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil,
-            spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: preparation.requestID)
-        command.cohortID = preparation.cohortID
-        command.activationID = preparation.activationID
-        command.preparationGeneration = UInt64(preparation.token)
-        lastVideoCancellation = command
     }
 
     func setOutputActivity(_ command: DaemonCommand) {

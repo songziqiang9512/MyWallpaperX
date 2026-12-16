@@ -65,7 +65,6 @@ public final class WallpaperEngine: NSObject {
     var deferredVideoPreparation: DeferredVideoSwitchPreparation?
     var videoCandidate: VideoSwitchExecution?
     var videoExecutions: [UUID: VideoSwitchExecution] = [:]
-    var currentWallpaper: VideoWallpaper?
     var currentContentPath: String?
     var currentPlaybackContentKind: PlaybackContentKind?
     var currentWebRecordID: String?
@@ -75,6 +74,11 @@ public final class WallpaperEngine: NSObject {
             if activeVideoExecution?.id != oldValue?.id { videoEndState = nil }
         }
     }
+#if DEBUG
+    var activeVideoWallpaper: VideoWallpaper? {
+        currentPlaybackContentKind == .video ? activeVideoExecution?.wallpaper : nil
+    }
+#endif
     var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?
@@ -191,7 +195,6 @@ public final class WallpaperEngine: NSObject {
         currentPlaybackContentKind = nil
         currentWebRecordID = nil
         currentWebRequestID = nil
-        currentWallpaper = nil
     }
 
     public func cleanup() {
@@ -202,7 +205,6 @@ public final class WallpaperEngine: NSObject {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
 
         displayIDs.removeAll()
-        currentWallpaper = nil
         currentContentPath = nil
         currentPlaybackContentKind = nil
         currentWebRecordID = nil

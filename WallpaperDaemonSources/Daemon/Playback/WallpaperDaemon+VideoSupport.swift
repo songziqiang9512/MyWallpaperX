@@ -169,9 +169,8 @@ extension WallpaperDaemon {
     }
     func applyVideoOutputVolume(to slot: Slot) {
         let player = slot == .primary ? primaryPlayer : secondaryPlayer
-        let endObservation = slot == .primary ? primaryEndObservation : secondaryEndObservation
         let item = player.currentItem
-        let suppressesAudio = outputActivityAllowed && currentVolume == 0 && endObservation != nil
+        let suppressesAudio = outputActivityAllowed && currentVolume == 0 && itemEndObservations[slot]?.reportsEnd == true
         if let muted = audioTrackMutedByVolume, !suppressesAudio || muted.item !== item {
             muted.track.isEnabled = true
             audioTrackMutedByVolume = nil
@@ -222,8 +221,7 @@ extension WallpaperDaemon {
                         player.rate = self.playbackRate
                     }
                 }
-                if slot == .primary { primaryLoopEndObservation = observation }
-                else { secondaryLoopEndObservation = observation }
+                itemEndObservations[slot] = .init(token: observation, reportsEnd: false)
             }
         }
         applyVideoOutputVolume(to: activeSlot)

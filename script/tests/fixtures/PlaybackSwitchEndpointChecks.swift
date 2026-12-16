@@ -69,7 +69,7 @@ func checkMixedVideoDisplayScope() throws {
         if mode == "cold" {
             screen([2])
             precondition(failures == [ticket] && engine.activeVideoExecution == nil && engine.videoCandidate == nil
-                && engine.currentWallpaper == nil && !transaction.retirements.values.contains { $0.ticket == ticket })
+                && engine.currentPlaybackContentKind != .video && !transaction.retirements.values.contains { $0.ticket == ticket })
             do {
                 // The old path must not admit a synthetic recovery ticket.
                 var cancelled = videoEvent("cancelled", old, peer); cancelled.preparationGeneration = nil
@@ -81,7 +81,7 @@ func checkMixedVideoDisplayScope() throws {
         }
         engine.videoDidPrepare(videoEvent("prepared", old, peer), session: peer)
         engine.videoDidBecomeVisible(videoEvent("ready", old, peer), session: peer)
-        precondition(old.finalized && engine.currentWallpaper?.path == path && engine.activeVideoExecution === old)
+        precondition(old.finalized && engine.currentPlaybackContentKind == .video && engine.currentContentPath == path && engine.activeVideoExecution === old)
         let (webTicket, _) = transaction.begin(.web)
         let req = WallpaperEngine.WebWallpaperLaunchRequest(id: UUID(), entryURL: URL(fileURLWithPath: "/controlled-web"),
             rootURL: URL(fileURLWithPath: "/"), propertiesJSON: "{}", source: .steamWorkshop,
@@ -117,7 +117,7 @@ func checkMixedVideoDisplayScope() throws {
         precondition(next.activationSent)
         host.receive(.activationConfirmed(next.activationIdentity!,
             [endpointFixtureEvidence(display: 1, pid: next.transport.process.processIdentifier)]), from: next)
-        precondition(old.retired && engine.activeVideoExecution === old && engine.currentWallpaper?.path == path && host.active == nil)
+        precondition(old.retired && engine.activeVideoExecution === old && engine.currentPlaybackContentKind == .video && engine.currentContentPath == path && host.active == nil)
         if mode == "exit-before-cancel" || mode == "cancel-before-exit" {
             screen([2])
             let recovery = engine.videoCandidate!, newPeer = recovery.sessions[2]!
@@ -163,8 +163,7 @@ func checkMixedVideoDisplayScope() throws {
             precondition(engine.videoCandidate == nil)
         }
         peer.transport.end()
-        precondition(engine.activeVideoExecution == nil && engine.currentWallpaper == nil
-            && engine.currentPlaybackContentKind == .web && host.active === next)
+        precondition(engine.activeVideoExecution == nil && engine.currentPlaybackContentKind == .web && host.active === next)
         engine.updateWebDisplayConfiguration(multiDisplayEnabled: false)
         screen([3])
         precondition(engine.videoCandidate == nil && engine.videoExecutions.isEmpty

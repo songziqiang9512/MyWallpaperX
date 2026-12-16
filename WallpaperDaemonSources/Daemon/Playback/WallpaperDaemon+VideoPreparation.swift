@@ -58,7 +58,8 @@ extension WallpaperDaemon {
         pendingDisplayObservation = nil
         pendingDisplayFallbackWorkItem?.cancel()
         pendingDisplayFallbackWorkItem = nil
-        rememberCancelledPreparation(preparation)
+        lastVideoCancellation = .init(requestID: preparation.requestID, cohortID: preparation.cohortID,
+            preparationGeneration: UInt64(preparation.token), activationID: preparation.activationID)
         videoPreparation = nil
         if preparation.isCommitted {
             activeSlot = preparation.previousSlot
@@ -106,11 +107,8 @@ extension WallpaperDaemon {
     }
 
     func clearPlaybackObservers(for slot: Slot) {
-        let end = slot == .primary ? primaryEndObservation : secondaryEndObservation
-        let loop = slot == .primary ? primaryLoopEndObservation : secondaryLoopEndObservation
-        if let end { NotificationCenter.default.removeObserver(end) }
-        if let loop { NotificationCenter.default.removeObserver(loop) }
-        if slot == .primary { primaryEndObservation = nil; primaryLoopEndObservation = nil }
-        else { secondaryEndObservation = nil; secondaryLoopEndObservation = nil }
+        if let observation = itemEndObservations.removeValue(forKey: slot) {
+            NotificationCenter.default.removeObserver(observation.token)
+        }
     }
 }
