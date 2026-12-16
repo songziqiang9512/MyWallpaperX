@@ -129,6 +129,7 @@ final class WebRuntimeDiagnosticsStore {
         if let session = displaySessions[display] { return session }
         let session = DisplayDaemonSession(displayID: display,
             transport: .init(executableURL: URL(fileURLWithPath: "/unused"), arguments: []))
+        do { try session.transport.start() } catch { return nil }
         displaySessions[display] = session
         session.transport.onTermination = { [weak self, weak session] _ in
             guard let self, let session else { return }
@@ -510,12 +511,22 @@ protocol PlaybackResourceLifetime: AnyObject {}
                 "Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift",
                 "Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter+SwitchExecution.swift",
             ]
+            # This test owns fake display arrivals. Bind the read-only screen
+            # leaf to that same input without rewriting any failure/cancel code.
+            execution = ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+SwitchExecution.swift"
+            code = execution.read_text()
+            native = source_block(code, "private func hasVideoTargetScreen()")
+            controlled = "private func hasVideoTargetScreen() -> Bool { !(nextDisplays?.ids ?? displayIDs).isEmpty }"
+            test_execution = directory / execution.name
+            test_execution.write_text(code.replace(native, controlled))
+            files = [str(test_execution if item.endswith(execution.name) else ROOT / "MyWallpaperX" / item)
+                     for item in sources]
             for debug in (False, True):
                 with self.subTest(debug=debug):
                     binary = directory / ("harness-debug" if debug else "harness-release")
                     compilation = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-default-isolation", "MainActor",
                         *(["-D", "DEBUG"] if debug else []),
-                        *[str(ROOT / "MyWallpaperX" / item) for item in sources],
+                        *files,
                         str(support), str(harness), str(WEB_HARNESS_PATH), "-o", str(binary)],
                         capture_output=True, text=True, timeout=60)
                     self.assertEqual(compilation.returncode, 0, compilation.stderr)

@@ -410,6 +410,71 @@ func endpointFixtureEvidence(display: UInt32, window: UInt32 = 10, pid: Int32) -
             && successorEngine.displaySessions[1] === successorSession && !successorSession.transport.stopRequested,
             "late B cancellation stopped the helper now owned by C")
 
+        for mode in ["exit", "failed", "launch", "survivor", "no-display"] {
+            let owner = WallpaperEngine()
+            owner.nextDisplays = ([1, 2], Array(repeating: CGRect(x: 0, y: 0, width: 200, height: 100), count: 2))
+            var endpoint: PlaybackSwitchEndpoint?
+            var losses: [PlaybackSwitchTicket] = []
+            owner.switchPrepared = { _, value in endpoint = value }
+            owner.switchFailed = { _, _ in }
+            owner.switchLost = { ticket, _ in
+                losses.append(ticket)
+                endpoint?.retire(nil) {}
+            }
+            let ticket = endpointFixtureTicket(.video)
+            owner.prepareVideoSwitch(.init(path: "/recover"), ticket: ticket,
+                multiDisplayEnabled: true, videoFillMode: "fit", shouldLoopCurrentItem: true)
+            let active = owner.videoCandidate!
+            for session in active.sessions.values {
+                owner.videoDidPrepare(videoEvent("prepared", active, session), session: session)
+            }
+            endpoint!.activate()
+            for session in active.sessions.values {
+                owner.videoDidBecomeVisible(videoEvent("ready", active, session), session: session)
+            }
+            precondition(active.finalized && owner.activeVideoExecution === active)
+            if mode == "launch" { DaemonProcessTransport.failNextStart = true }
+            active.sessions[2]!.transport.end()
+            if mode != "survivor" { active.sessions[1]!.transport.end() }
+            let deadline = Date().addingTimeInterval(1)
+            while owner.videoCandidate == nil && losses.isEmpty && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+            if mode == "launch" {
+                precondition(losses == [ticket] && owner.activeVideoExecution == nil,
+                    "a failed recovery launch left its physically absent committed output")
+                continue
+            }
+            let recovery = owner.videoCandidate!
+            precondition(recovery.ticket == ticket && recovery.id != active.id)
+            let replacement = recovery.sessions[2]!
+            precondition(replacement !== active.sessions[2])
+            if mode == "no-display" { owner.nextDisplays = ([], []) }
+            if mode == "exit" { replacement.transport.end() }
+            else {
+                let event = videoEvent("failed", recovery, replacement)
+                owner.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event), for: replacement)
+            }
+            precondition(losses.isEmpty && recovery.cancelling, "recovery had not settled its cancellation")
+            for session in recovery.sessions.values where session.process.isRunning {
+                let ack = videoEvent("cancelled", recovery, session, prepared: false)
+                owner.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(ack), for: session)
+            }
+            precondition(recovery.retired)
+            if mode == "survivor" || mode == "no-display" {
+                precondition(losses.isEmpty && owner.activeVideoExecution === active)
+                if mode == "survivor" {
+                    precondition(owner.displaySessions[1] === active.sessions[1]
+                        && !active.sessions[1]!.transport.stopRequested)
+                }
+            } else {
+                precondition(losses == [ticket] && owner.activeVideoExecution == nil,
+                    "exhausted recovery left a committed Video with no old helper")
+                replacement.transport.end()
+                precondition(losses == [ticket], "old exit repeated Video loss")
+            }
+        }
+
         try checkWebPlaybackSwitchEndpoints()
 
         print("playback-switch-endpoints-pass")

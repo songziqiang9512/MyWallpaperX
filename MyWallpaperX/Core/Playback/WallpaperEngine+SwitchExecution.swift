@@ -17,6 +17,8 @@ extension WallpaperEngine {
         var requests: [UInt32: Int] = [:]
         var generations: [UInt32: UInt64] = [:]
         var visibleDisplays: Set<UInt32> = []
+        var exitedDisplays: Set<UInt32> = []
+        var recoveryFailedBeforePreparation = false
         var hasCompleteVisibility: Bool { !sessions.isEmpty && visibleDisplays.count == sessions.count }
         var lostDisplayDuringHandoff = false
         var cancellationDisplays: Set<UInt32> = []
@@ -123,6 +125,9 @@ extension WallpaperEngine {
         videoExecutions[execution.id] = execution
         videoCandidate = execution
         guard !displays.isEmpty else { failVideoExecution(execution, message: "No target display"); return }
+        if let active = activeVideoExecution, active.ticket == ticket {
+            active.recoveryFailedBeforePreparation = false
+        }
         let framePath = VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: execution.path)
         for display in displays {
             guard let session = ensureSession(for: display) else {
@@ -395,6 +400,7 @@ extension WallpaperEngine {
         replayDeferredVideoEndIfNeeded()
         runDeferredVideoPreparationIfPossible()
         schedulePendingVideoRecoveryIfPossible()
+        settleVideoRecoveryLossIfPossible()
     }
 
     private func setVideoOutputActive(_ execution: VideoSwitchExecution, active: Bool,
@@ -486,8 +492,18 @@ extension WallpaperEngine {
         callbacks.forEach { $0() }
     }
 
+    func recordVideoRecoveryFailureBeforePreparation(_ execution: VideoSwitchExecution) {
+        guard !execution.didReportPrepared, let active = activeVideoExecution, active !== execution,
+              !active.retired, active.ticket == execution.ticket, !active.sessions.isEmpty,
+              active.sessions.values.allSatisfy({ !$0.process.isRunning }) else { return }
+        // A real survivor keeps the current output and its own future recovery
+        // opportunity. A terminated process may still owe its protocol tail.
+        active.recoveryFailedBeforePreparation = true
+    }
+
     private func failVideoExecution(_ execution: VideoSwitchExecution, message: String) {
         guard !execution.retired, !execution.cancelling else { return }
+        recordVideoRecoveryFailureBeforePreparation(execution)
         switchFailed?(execution.ticket, message)
         if switchFailed == nil {
             NotificationCenter.default.post(name: Self.playbackFailedNotification, object: self,
@@ -507,8 +523,15 @@ extension WallpaperEngine {
     }
 
     func videoSessionDidExit(_ session: DisplayDaemonSession, wasCurrent: Bool) {
-        defer { runDeferredVideoPreparationIfPossible() }
-        for execution in Array(videoExecutions.values) where execution.sessions[session.displayID] === session {
+        defer {
+            runDeferredVideoPreparationIfPossible()
+            settleVideoRecoveryLossIfPossible()
+        }
+        // Record this exact physical owner before a joint R/A cancellation
+        // callback can read the old execution's completed exits.
+        let owners = videoExecutions.values.filter { $0.sessions[session.displayID] === session }
+        for execution in owners { execution.exitedDisplays.insert(session.displayID) }
+        for execution in owners {
             if execution.retired {
                 execution.retirementDisplays.remove(session.displayID)
                 finishVideoRetirementIfPossible(execution)
@@ -534,8 +557,31 @@ extension WallpaperEngine {
         guard wasCurrent, let active = activeVideoExecution, !active.retired,
               active.sessions[session.displayID] === session,
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return }
+        guard !settleVideoRecoveryLossIfPossible() else { return }
         pendingVideoRecovery = active
         schedulePendingVideoRecoveryIfPossible()
+    }
+
+    @discardableResult
+    private func settleVideoRecoveryLossIfPossible() -> Bool {
+        guard let active = activeVideoExecution, active.recoveryFailedBeforePreparation, !active.retired,
+              active.exitedDisplays.count == active.sessions.count,
+              videoCandidate == nil, deferredVideoPreparation == nil, pendingVideoRecovery == nil,
+              !videoExecutions.values.contains(where: { $0.cancelling && !$0.retired }),
+              DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses,
+              hasVideoTargetScreen(),
+              let switchLost else { return false }
+        active.recoveryFailedBeforePreparation = false
+        switchLost(active.ticket, String(localized: "Video unavailable"))
+        return true
+    }
+
+    private func hasVideoTargetScreen() -> Bool {
+        // Every current target set contains the first valid display.
+        // Do not consume the topology change that handleScreenParametersChanged owns.
+        NSScreen.screens.contains {
+            $0.deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] is NSNumber
+        }
     }
 
     private func schedulePendingVideoRecoveryIfPossible() {

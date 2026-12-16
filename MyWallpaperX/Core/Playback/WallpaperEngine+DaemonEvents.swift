@@ -52,8 +52,11 @@ extension WallpaperEngine {
                   !execution.cancelling, !execution.retired else { return }
             if execution.finalized {
                 switchLost?(execution.ticket, event.message ?? "Video playback failed")
-            } else { switchFailed?(execution.ticket, event.message ?? "Video playback failed") }
-            if !execution.finalized { cancelVideoExecution(execution, completion: {}) }
+            } else {
+                recordVideoRecoveryFailureBeforePreparation(execution)
+                switchFailed?(execution.ticket, event.message ?? "Video playback failed")
+                cancelVideoExecution(execution, completion: {})
+            }
         case "ended": handlePlaybackEndedEvent(event, for: session)
         default: break
         }
