@@ -10,6 +10,64 @@ import SQLite3
         guard sqlite3_exec(database, statement, nil, nil, nil) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
     }
 
+    // Feed only synthetic success receipts. No source owner or file deletion is involved.
+    @MainActor static func deletionReceipts(in url: URL) async throws -> [String: Bool] {
+        let store = UserCollectionsStore(url: url)
+        let controller = UserCollectionsController(store: store, snapshot: try await store.snapshot())
+        let date = Date(timeIntervalSince1970: 3), later = date.addingTimeInterval(50)
+        let refs = (0..<269).map { WallpaperReference(provider: .videoLibrary, sourceID: "opaque:\($0)") }
+        let alias = WallpaperReference(provider: .videoLibrary, sourceID: "alias")
+        let items = refs.map { WallpaperOrganizationItem(reference: $0, locator: .init(), isPublishedLocally: true, isAvailable: true) }
+        let first = try await controller.createPlaylist(name: "First", members: items, at: date)
+        let second = try await controller.createPlaylist(name: "Second", members: Array(items.reversed()), at: date)
+        let other = try await controller.createPlaylist(name: "Other", members: [items[0]], at: date)
+        try await controller.perform([.linkAlias(.init(alias: alias, canonical: refs[1], proof: .explicitUserRelocation), date)]
+            + items.map { .setFavorite($0, true, date) })
+        controller.recordSuccessfulUse(alias, locator: nil, sequence: 1, at: date)
+        controller.recordSuccessfulUse(refs[0], locator: nil, sequence: 2, at: date)
+        let flushError = await controller.flush()
+        let before = controller.snapshot
+        var publications: [UserCollectionsSnapshot] = []
+        let observer = controller.$snapshot.dropFirst().sink { publications.append($0) }
+        defer { observer.cancel() }
+        var checks: [String: Bool] = [:]
+        let deleted = [alias, alias] + Array(refs[2...257]) + [refs[2]]
+        let receipt = UserCollectionsCommand.removeDeletedSources(deleted, later)
+        let reader = UserCollectionsStore(url: url, allowCreate: false)
+        do {
+            try await controller.perform([receipt, .addMembers(UUID(), [items[0]], later)])
+            checks["laterFailureRollsBackAllSourceReceiptGroups"] = false
+        } catch UserCollectionsError.missingPlaylist {
+            let persisted = try await reader.snapshot()
+            checks["laterFailureRollsBackAllSourceReceiptGroups"] = persisted == before && publications.isEmpty && controller.snapshot == before
+        }
+        let after = try await controller.perform(receipt)
+        let keep = [refs[0]] + Array(refs[258...])
+        let forward = after.members.filter { $0.playlistID == first }, reverse = after.members.filter { $0.playlistID == second }
+        checks["sharedReceiptsNormalizeOnlyAffectedLists"] = forward.map(\.reference) == keep
+            && after.members.filter { $0.playlistID == other } == before.members.filter { $0.playlistID == other }
+            && reverse.map(\.reference) == Array(keep.reversed()) && forward.map(\.position) == Array(keep.indices)
+            && reverse.map(\.position) == Array(keep.indices) && after.members.allSatisfy { $0.addedAt == date }
+            && after.playlists.allSatisfy { $0.modifiedAt == ($0.id == other ? date : later) }
+        checks["receiptAliasesDeduplicateWithoutDeletingHintsOrOtherHistory"] = flushError == nil
+            && before.recent.map(\.reference) == [refs[0], refs[1]] && after.locators == before.locators
+            && after.aliases == before.aliases && after.recent.map(\.reference) == [refs[0]]
+            && Set(after.favorites.map(\.reference)) == Set(keep)
+            && Set(after.excludedLibraryReferences.map(\.reference)) == Set(refs[1...257])
+        checks["groupedReceiptCommitsOneDurablePublication"] = try await reader.snapshot() == after
+            && after.revision == before.revision + 1 && publications == [after]
+        // Each favorite must be removed immediately after its own memberships, not after all keys.
+        try sql(url, """
+            CREATE TRIGGER check_order BEFORE DELETE ON favorites
+            WHEN (SELECT COUNT(*) FROM favorites) != 1 + (SELECT COUNT(*) FROM members WHERE playlist_id='\(first.uuidString)')
+            BEGIN SELECT RAISE(ABORT,'grouped behind trigger'); END
+            """)
+        let triggered = try await controller.perform(.removeDeletedSources(Array(keep.dropFirst()), later))
+        checks["sourceReceiptsPreservePerKeyTriggerOrdering"] = triggered.favorites.map(\.reference) == [refs[0]]
+            && triggered.members.count == 3 && publications == [after, triggered]
+        return checks
+    }
+
     @MainActor static func main() async throws {
         let url = URL(fileURLWithPath: CommandLine.arguments[1])
         let store = UserCollectionsStore(url: url)
@@ -159,6 +217,8 @@ import SQLite3
         aliasController.recordSuccessfulUse(raw, locator: nil, sequence: 3)
         _ = await aliasController.flush()
         checks["new-success-after-canonical-removal-is-not-suppressed"] = aliasController.snapshot.recent.map(\.reference) == [target, retained]
+        let receiptURL = url.deletingLastPathComponent().appendingPathComponent("receipts.sqlite3")
+        checks.merge(try await deletionReceipts(in: receiptURL)) { $0 && $1 }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }

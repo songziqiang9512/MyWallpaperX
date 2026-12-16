@@ -342,12 +342,33 @@ actor UserCollectionsStore {
     private func removeDeletedSources(_ references: [WallpaperReference], at date: Date) throws {
         let canonicalReferences = Set(try references.map(canonical))
         var affected = Set<String>()
-        for reference in canonicalReferences {
-            let key = reference.storageKey
-            affected.formUnion(try strings("SELECT playlist_id FROM members WHERE ref_key=?", [.text(key)]))
-            for table in ["members", "favorites", "recent"] {
-                try execute("DELETE FROM \(table) WHERE ref_key=?", [.text(key)])
+        // The member index starts with playlist_id. Bound repeated full scans
+        // without changing per-key statement order for databases with triggers.
+        var width = 1
+        if canonicalReferences.count >= 8 {
+            let triggers = """
+                SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger')
+                    OR EXISTS(SELECT 1 FROM sqlite_temp_master WHERE type='trigger')
+                """
+            do {
+                if try integer(triggers) == 0 {
+                    width = max(1, min(256, Int(sqlite3_limit(database, SQLITE_LIMIT_VARIABLE_NUMBER, -1))))
+                }
+            } catch {
+                // A failed schema probe may have ended the transaction. Never write outside it.
+                guard sqlite3_get_autocommit(database) == 0 else { throw error }
             }
+        }
+        var cursor = canonicalReferences.startIndex
+        while cursor != canonicalReferences.endIndex {
+            let end = canonicalReferences.index(cursor, offsetBy: width, limitedBy: canonicalReferences.endIndex) ?? canonicalReferences.endIndex
+            let keys = canonicalReferences[cursor..<end].map { Value.text($0.storageKey) }
+            let predicate = keys.count == 1 ? "ref_key=?" : "ref_key IN (" + Array(repeating: "?", count: keys.count).joined(separator: ",") + ")"
+            try rows("SELECT playlist_id FROM members WHERE " + predicate, keys) { affected.insert(try text($0, 0)) }
+            for table in ["members", "favorites", "recent"] {
+                try execute("DELETE FROM \(table) WHERE " + predicate, keys)
+            }
+            cursor = end
         }
         let local = canonicalReferences.filter { $0.provider == .videoLibrary || $0.provider == .staticImageLibrary }
         if !local.isEmpty { try setLibraryExcluded(Array(local), true) }
