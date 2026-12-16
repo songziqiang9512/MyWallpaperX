@@ -5,14 +5,6 @@ extension SteamWorkshopService {
         !browseContext.isAuthorWorkshop || browserQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func loadMoreBrowserItemsIfNeeded() {
-        if shouldUseSteamKitStructuredBrowse {
-            loadMoreDiscoveryViaSteamKitIfNeeded()
-        } else {
-            loadMorePersonalViaSteamKitIfNeeded()
-        }
-    }
-
     /// 用户再次下滑绕过短暂的自动滚动冷却，但仍复用当前 route、QueryKey、
     /// generation 与单请求 guard，不创建第二套分页执行权。
     func retryLoadingMoreBrowserItems() {

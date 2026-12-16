@@ -20,8 +20,6 @@ class SteamBackendMigrationTests(unittest.TestCase):
         self.assertIn("if shouldUseSteamKitStructuredBrowse", fetching)
         self.assertIn("fetchDiscoveryViaSteamKit", fetching)
         self.assertIn("fetchPersonalViaSteamKit", fetching)
-        self.assertIn("loadMoreDiscoveryViaSteamKitIfNeeded", pagination)
-        self.assertIn("loadMorePersonalViaSteamKitIfNeeded", pagination)
         self.assertNotIn("URLSession.shared.data(from:", fetching + pagination)
 
         self.assertIn("case .author", route)

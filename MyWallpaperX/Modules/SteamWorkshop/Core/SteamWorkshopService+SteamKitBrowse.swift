@@ -146,7 +146,7 @@ extension SteamWorkshopService {
     /// 加载，保留远端 hasMore 与再次下滑继续入口；刷新/改键时归零。
     static let maxConsecutiveEmptyLoadMorePages = 3
 
-    func loadMoreDiscoveryViaSteamKitIfNeeded() {
+    func loadMoreBrowserItemsIfNeeded() {
         guard !isLoadingMoreBrowserItems,
               // 刷新在途时抑制 loadMore：loadMore 的 bumpGeneration 会让
               // 在途刷新回包按代际判废，并泄漏 isRefreshingBrowserFeed。
@@ -157,6 +157,7 @@ extension SteamWorkshopService {
               Date() >= browserLoadMoreRetryAfter else {
             return
         }
+        let personal = !shouldUseSteamKitStructuredBrowse
         let page = steamKitBrowseStore.nextPage
         let generation = steamKitBrowseStore.bumpGeneration()
         let expectedNavigationVersion = navigationVersion
@@ -166,16 +167,31 @@ extension SteamWorkshopService {
         Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             do {
-                let result = try await self.steamKitBrowseStore.fetch(page: page, generation: generation)
+                let items: [SteamWorkshopQueryItem]
+                let total: Int
+                let hasMore: Bool
+                let membership: (SteamWorkshopSubscriptionStore.MembershipObservation, [String])?
+                if personal {
+                    let observation = self.steamSubscriptions.beginMembershipObservation()
+                    let result = try await self.steamKitBrowseStore.fetchPersonal(page: page, generation: generation)
+                    (items, total, hasMore) = (result.items, result.total, result.hasMore)
+                    membership = (observation, result.observedSubscribedIDs)
+                } else {
+                    (items, total, hasMore) = try await self.steamKitBrowseStore.fetch(page: page, generation: generation)
+                    membership = nil
+                }
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
                     guard self.navigationVersion == expectedNavigationVersion,
                           generation == self.steamKitBrowseStore.generation,
-                          self.shouldUseSteamKitStructuredBrowse else { return }
-                    let filtered = self.steamKitStructuredPostProcess(result.items)
+                          personal ? self.shouldUseSteamKitPersonal : self.shouldUseSteamKitStructuredBrowse else { return }
+                    if let (observation, ids) = membership, self.source == .mySubscriptions {
+                        self.steamSubscriptions.observeSubscribedIDs(ids, observation: observation)
+                    }
+                    let filtered = (personal ? self.steamKitPersonalPostProcess(items) : self.steamKitStructuredPostProcess(items))
                         .map(SteamWorkshopBrowserItem.make(from:))
                     self.browserItems = filtered
-                    self.hasMoreBrowserItems = result.hasMore
+                    self.hasMoreBrowserItems = hasMore
                     if filtered.count <= previousVisibleCount {
                         self.consecutiveEmptyLoadMorePages += 1
                         if self.consecutiveEmptyLoadMorePages >= Self.maxConsecutiveEmptyLoadMorePages {
@@ -190,8 +206,8 @@ extension SteamWorkshopService {
                         ? String(localized: "No more content yet — keep scrolling to load more") : nil
                     self.browserLoadMoreRetryAfter = .distantPast
                     if self.hasMoreBrowserItems {
-                        self.statusMessage = result.total > 0
-                            ? String(localized: "Loaded \(self.browserItems.count) of \(result.total) items.")
+                        self.statusMessage = total > 0
+                            ? String(localized: "Loaded \(self.browserItems.count) of \(total) items.")
                             : String(localized: "Loaded \(self.browserItems.count) items.")
                         self.appendSteamKitPartialNotice()
                     }
@@ -308,77 +324,6 @@ extension SteamWorkshopService {
                     }
                     self.statusMessage = String(localized: "Loading failed. Try again later.")
                     self.isRefreshingBrowserFeed = false
-                }
-            }
-        }
-    }
-
-    func loadMorePersonalViaSteamKitIfNeeded() {
-        guard !isLoadingMoreBrowserItems,
-              // 刷新在途时抑制 loadMore：与 discovery route 的 SK3.2 修复对齐，
-              // 否则 loadMore 的 bumpGeneration 会判废在途刷新并泄漏
-              // isRefreshingBrowserFeed。
-              !isRefreshingBrowserFeed,
-              hasMoreBrowserItems,
-              browserState == .loaded,
-              consecutiveEmptyLoadMorePages < Self.maxConsecutiveEmptyLoadMorePages,
-              Date() >= browserLoadMoreRetryAfter else {
-            return
-        }
-        let page = steamKitBrowseStore.nextPage
-        let generation = steamKitBrowseStore.bumpGeneration()
-        let expectedNavigationVersion = navigationVersion
-        let previousVisibleCount = browserItems.count
-        browserLoadMoreFailureMessage = nil
-        isLoadingMoreBrowserItems = true
-        Task(priority: .userInitiated) { [weak self] in
-            guard let self else { return }
-            do {
-                let membershipObservation = self.steamSubscriptions.beginMembershipObservation()
-                let result = try await self.steamKitBrowseStore.fetchPersonal(page: page, generation: generation)
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard self.navigationVersion == expectedNavigationVersion,
-                          generation == self.steamKitBrowseStore.generation,
-                          self.shouldUseSteamKitPersonal else { return }
-                    if self.source == .mySubscriptions {
-                        self.steamSubscriptions.observeSubscribedIDs(result.observedSubscribedIDs, observation: membershipObservation)
-                    }
-                    let processed = self.steamKitPersonalPostProcess(result.items)
-                        .map(SteamWorkshopBrowserItem.make(from:))
-                    self.browserItems = processed
-                    self.hasMoreBrowserItems = result.hasMore
-                    if processed.count <= previousVisibleCount {
-                        self.consecutiveEmptyLoadMorePages += 1
-                        if self.consecutiveEmptyLoadMorePages >= Self.maxConsecutiveEmptyLoadMorePages {
-                            self.statusMessage = String(localized: "No more content yet. Scroll further or adjust the filters.")
-                        }
-                    } else {
-                        self.consecutiveEmptyLoadMorePages = 0
-                    }
-                    self.isLoadingMoreBrowserItems = false
-                    self.browserLoadMoreFailureMessage = self.hasMoreBrowserItems
-                        && self.consecutiveEmptyLoadMorePages >= Self.maxConsecutiveEmptyLoadMorePages
-                        ? String(localized: "No more content yet — keep scrolling to load more") : nil
-                    self.browserLoadMoreRetryAfter = .distantPast
-                    if self.hasMoreBrowserItems {
-                        self.statusMessage = result.total > 0
-                            ? String(localized: "Loaded \(self.browserItems.count) of \(result.total) items.")
-                            : String(localized: "Loaded \(self.browserItems.count) items.")
-                        self.appendSteamKitPartialNotice()
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    guard self.navigationVersion == expectedNavigationVersion,
-                          generation == self.steamKitBrowseStore.generation else { return }
-                    self.isLoadingMoreBrowserItems = false
-                    self.hasMoreBrowserItems = true
-                    self.browserLoadMoreFailureMessage = String(localized: "Load Failed · Retry")
-                    self.browserLoadMoreRetryAfter = Date().addingTimeInterval(
-                        Constants.loadMoreRetryCooldown
-                    )
-                    self.statusMessage = String(localized: "Loading the next page failed. Scrolling down again will retry.")
                 }
             }
         }

@@ -781,6 +781,87 @@ final class QueryTransport: SteamServiceTransporting {
         epoch = nil; subscriptions.refresh("1"); subscriptions.toggle("1")
         precondition(writes == 2 && subscriptions.state(for: "1") == .unknown)
         await client.stop(shutdownTimeout: 0)
+        // Drive the actual shared/retired continuation owners over the real wire.
+        for route in ["discovery", "author", "subscriptions", "favorites"] {
+            let transport = QueryTransport()
+            let live = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in transport })
+            let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: live))
+            let ui = Projection(store)
+            ui.source = route == "subscriptions" ? .mySubscriptions : route == "favorites" ? .myFavorites : .featured
+            ui.browseContext.isAuthorWorkshop = route == "author"
+            ui.shouldUseSteamKitPersonal = ui.source.isPersonal
+            ui.shouldUseSteamKitStructuredBrowse = !ui.source.isPersonal
+            let key: SteamKitBrowseStore.Key
+            if route == "author" { key = store.makeAuthorKey(creatorSteamID: "76561198000000000") }
+            else if ui.source.isPersonal { key = store.makePersonalKey(source: ui.source, accountSteamID: ui.steamAuth.steamId,
+                contentMode: .all, filters: .none, search: "", window: .allTime, personalSort: .fileSize) }
+            else { key = store.makeKey(source: .featured, contentMode: .all, filters: .none, search: "query",
+                window: .allTime, searchOrder: .init()) }
+            store.resetFor(key: key)
+            let seed = store.bumpGeneration()
+            var incoming = "101", ready = true, empty = false, requestedPage = 1, hasMore = true
+            transport.respond = { request in
+                let cmd = request["command"] as? String
+                let data = request["payload"] as? [String: Any]
+                if let page = data?["page"] as? Int { requestedPage = page }
+                if !ready { return ["broken": true] }
+                if cmd == "listFavorites" { return ["ids": [incoming], "total": 20, "hasMore": hasMore, "page": requestedPage] }
+                if cmd == "queryDetails" { return ["page": 0, "items": [item(incoming, 10)], "total": 1, "hasMore": false, "wrongAppDropped": 0] }
+                return ["page": requestedPage, "items": empty ? [] : [item(incoming, 10)], "total": 20,
+                        "hasMore": hasMore, "wrongAppDropped": 0]
+            }
+            if ui.source.isPersonal { _ = try await store.fetchPersonal(page: 1, generation: seed, replacingLoadedItems: true) }
+            else { _ = try await store.fetch(page: 1, generation: seed) }
+            ui.browserItems = [.init(id: "101")]; ui.hasMoreBrowserItems = true
+            func waitPage() async {
+                for _ in 0..<30_000 {
+                    if !ui.isLoadingMoreBrowserItems { return }
+                    await Task.yield()
+                }
+                fatalError("page did not settle: " + route)
+            }
+            let oldSends = transport.sends
+            ui.isRefreshingBrowserFeed = true
+            ui.loadMoreBrowserItemsIfNeeded()
+            precondition(transport.sends == oldSends && store.generation == seed && !ui.isLoadingMoreBrowserItems)
+            ui.isRefreshingBrowserFeed = false
+            incoming = "102"
+            ui.loadMoreBrowserItemsIfNeeded()
+            ui.loadMoreBrowserItemsIfNeeded()
+            await waitPage()
+            precondition(requestedPage == 2 && store.nextPage == 3 && ui.browserItems.map(\.id) == ["101", "102"])
+            precondition(ui.steamSubscriptions.state(for: "102") == (route == "subscriptions" ? .known(true) : .unknown))
+            ready = false
+            ui.loadMoreBrowserItemsIfNeeded()
+            await waitPage()
+            precondition(store.nextPage == 3 && ui.hasMoreBrowserItems && ui.browserLoadMoreFailureMessage == "Load Failed · Retry")
+            precondition(ui.browserItems.map(\.id) == ["101", "102"] && ui.browserLoadMoreRetryAfter > Date())
+            // Retry resets the existing error cooldown; the same page is retried, not skipped.
+            ready = true
+            incoming = "102"; empty = true
+            ui.retryLoadingMoreBrowserItems()
+            await waitPage()
+            for _ in 0..<2 { ui.loadMoreBrowserItemsIfNeeded(); await waitPage() }
+            precondition(store.nextPage == 6 && ui.consecutiveEmptyLoadMorePages == 3 && ui.browserLoadMoreFailureMessage != nil)
+            let stopped = store.generation
+            ui.loadMoreBrowserItemsIfNeeded()
+            precondition(store.generation == stopped)
+            ui.consecutiveEmptyLoadMorePages = 0
+            incoming = "103"; empty = false
+            transport.holdsResponses = true
+            ui.loadMoreBrowserItemsIfNeeded()
+            for _ in 0..<30_000 where transport.deferredResponses.isEmpty { await Task.yield() }
+            precondition(!transport.deferredResponses.isEmpty)
+            ui.navigationVersion += 1; store.clear(); store.resetFor(key: key); ui.isLoadingMoreBrowserItems = false
+            ui.browserItems = [.init(id: "999")]
+            transport.holdsResponses = false
+            transport.flushResponses()
+            for _ in 0..<200 { await Task.yield() }
+            precondition(store.rawItems.isEmpty && ui.browserItems.map(\.id) == ["999"])
+            precondition(ui.steamSubscriptions.state(for: "103") == .unknown)
+            print("PAGINATION PASS: " + route)
+        }
+
         print("Strict queries, loaded-page projection, subscription timeout/account isolation PASS")
     }
 }
