@@ -371,6 +371,11 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.run_case(mode)
 
+    def test_pause_after_helper_rejection_cannot_requeue_invalid_staging(self):
+        for code in ('integrity', 'unsupportedContent', 'protocolMismatch'):
+            with self.subTest(code=code):
+                self.run_case('late-cleanup-decided-' + code)
+
     def test_late_cleanup_cannot_project_into_new_request_or_new_attempt(self):
         for mode in ('late-cleanup-new-job', 'late-cleanup-new-attempt', 'late-cleanup-new-account'):
             with self.subTest(mode=mode):

@@ -396,7 +396,14 @@ extension SteamWorkshopService {
             } catch {
                 guard self.activeDownloadJobKeysByItemID[request.id] == key else { return }
                 let stop = self.downloadStopByJobKey[key]
-                if case .pause = stop, let owner = self.downloadJobStore.job(id: job.id),
+                let invalidRecovery: Bool = {
+                    guard case let .helperError(code, _) = error as? SteamServiceClient.RequestError else {
+                        return false
+                    }
+                    return code == "integrity" || code == "unsupportedContent" || code == "protocolMismatch"
+                }()
+                // A helper rejection can already be in flight when Pause is clicked. Never queue an invalid lease.
+                if case .pause = stop, !invalidRecovery, let owner = self.downloadJobStore.job(id: job.id),
                    owner.attempt == job.attempt, owner.accountSteamId == job.accountSteamId,
                    owner.state == .running,
                    self.settlePause(request, job: owner, epoch: epoch, after: error) {
@@ -409,12 +416,6 @@ extension SteamWorkshopService {
                 var cancelled = error is CancellationError
                     || stop?.cancellationFeedback != nil
                     || (error as? SteamServiceClient.RequestError) == .cancelled
-                let invalidRecovery: Bool = {
-                    guard case let .helperError(code, _) = error as? SteamServiceClient.RequestError else {
-                        return false
-                    }
-                    return code == "integrity" || code == "unsupportedContent" || code == "protocolMismatch"
-                }()
                 if cancelled || invalidRecovery,
                    let cleanupJob = self.downloadJobStore.job(id: job.id),
                    cleanupJob.stagingPath != nil {

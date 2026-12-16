@@ -99,7 +99,9 @@ extension SteamWorkshopService {
 
     func runLateCleanupFixtureIfNeeded(mode: String, transport: Transport) async throws -> Bool {
         guard mode.hasPrefix("late-cleanup-") else { return false }
-        let sameAttemptOwner = mode == "late-cleanup-new-attempt" || mode == "late-cleanup-pause-integrity"
+        let decided = mode.hasPrefix("late-cleanup-decided-")
+        let invalidRecovery = decided || mode == "late-cleanup-pause-integrity"
+        let sameAttemptOwner = mode == "late-cleanup-new-attempt" || invalidRecovery
         let changeAccount = mode == "late-cleanup-new-account"
         func wait(_ predicate: () -> Bool) async throws {
             for _ in 0..<100_000 {
@@ -117,12 +119,14 @@ extension SteamWorkshopService {
         let originalKey = "\(original.id)-\(original.attempt)"
         let originalPath = original.stagingPath!
         stagingCleanupBarrier.heldJobID = original.id
-        let integrity = mode == "late-cleanup-pause-integrity"
         let draining = mode == "late-cleanup-pause-drain"
-        let cleanupPause = mode == "late-cleanup-pause-cancel" || integrity
+        let cleanupPause = mode == "late-cleanup-pause-cancel" || invalidRecovery
         let supersededPause = mode == "late-cleanup-cancel-pause"
-        if integrity {
-            transport.finishHeldFailure(jobId: originalKey, code: "integrity", message: "invalid content")
+        if invalidRecovery {
+            let code = decided ? String(mode.dropFirst("late-cleanup-decided-".count)) : "integrity"
+            transport.finishHeldFailure(jobId: originalKey, code: code, message: "invalid content")
+            // Deliver the terminal first, then tap Pause before the executor resumes on the main actor.
+            if decided { pauseDownload(itemID: "123456") }
         } else {
             if supersededPause { pauseDownload(itemID: "123456") }
             cancelDownloadImmediately(itemID: "123456", showFeedback: draining)
@@ -135,7 +139,7 @@ extension SteamWorkshopService {
             }
             transport.finishHeldCancellation(jobId: originalKey)
         }
-        try await wait { self.stagingCleanupBarrier.enteredJob != nil }
+        try await wait { self.stagingCleanupBarrier.enteredJob != nil || self.activeDownloadTasks.isEmpty }
         precondition(stagingCleanupBarrier.enteredJob?.stagingLeaseIdentity == original.stagingLeaseIdentity)
         precondition(FileManager.default.fileExists(atPath: originalPath), "captured lease must still exist while cleanup is held")
 
@@ -145,13 +149,16 @@ extension SteamWorkshopService {
             if cleanupPause { pauseDownload(itemID: "123456") }
             stagingCleanupBarrier.release()
             try await wait { self.activeDownloadTasks.isEmpty && self.terminalDownloadCleanupTask == nil }
-            let expected: SteamDownloadJobState = integrity ? .failed : .cancelled
+            let expected: SteamDownloadJobState = invalidRecovery ? .failed : .cancelled
             precondition(downloadJobStore.job(id: original.id)?.state == expected)
             precondition(!isDownloadPaused(itemID: "123456") && steamJobItemPayloads.isEmpty,
                 "late pause cannot strand the next explicit retry in the queue")
-            if !integrity { precondition(statusMessage == (draining ? String(localized: "Download canceled.") : priorStatus)) }
+            if !invalidRecovery { precondition(statusMessage == (draining ? String(localized: "Download canceled.") : priorStatus)) }
             let reloaded = SteamDownloadJobStore(persistenceURL: transport.jobStoreURL!)
             precondition(reloaded.history.count == 1 && reloaded.activeJobs.isEmpty)
+            if invalidRecovery {
+                precondition(reloaded.job(id: original.id)?.stagingPath == nil && downloadError != nil)
+            }
             precondition(transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
             libraryCopyJobKey = "busy"
         } else if sameAttemptOwner {
@@ -188,6 +195,11 @@ extension SteamWorkshopService {
         let replacement = downloadJobStore.activeJob(forWorkshopItemId: "123456")!
         let replacementKey = "\(replacement.id)-\(replacement.attempt)"
         precondition(replacementKey != originalKey && replacement.state == .running)
+        if invalidRecovery {
+            let start = transport.commands.first { $0["command"] as? String == "startDownload" && $0["jobId"] as? String == replacementKey }
+            let payload = start?["payload"] as! [String: Any]
+            precondition(payload["resumeStagingPath"] == nil, "an explicit retry must not reuse rejected staging")
+        }
         precondition(sameAttemptOwner ? replacement.id == original.id && replacement.attempt > original.attempt : replacement.id != original.id)
         let before = downloads.first { $0.id == "123456" }!
         let progressBefore = downloadProgressStore.snapshot(for: "123456")
