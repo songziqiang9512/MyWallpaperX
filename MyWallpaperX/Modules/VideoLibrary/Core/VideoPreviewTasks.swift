@@ -216,12 +216,13 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
                                         storedPixels: CGSize? = nil, asset: AVURLAsset? = nil, nativeSize: CGSize? = nil) {
         thumbnailQueue.async {
             guard self.isCurrentThumbnailGeneration(source) else { return }
-            let storedPixels = asset == nil && request != nil ? VideoThumbnailAsset.pixelSize(at: source.outputURL.path) : storedPixels
-            let avAsset = asset ?? AVURLAsset(url: URL(filePath: source.path, directoryHint: .notDirectory))
+            let storedPixels = storedPixels ?? (asset == nil && request != nil
+                ? VideoThumbnailAsset.pixelSize(at: source.outputURL.path) : nil)
             if let request, let storedPixels, request.isCovered(by: storedPixels, nativeSize: nativeSize) {
-                self.finishThumbnailAsset(source, asset: avAsset, nativeSize: nativeSize, pixels: storedPixels)
+                self.finishThumbnailAsset(source, asset: asset, nativeSize: nativeSize, pixels: storedPixels)
                 return
             }
+            let avAsset = asset ?? AVURLAsset(url: URL(filePath: source.path, directoryHint: .notDirectory))
             if let request, nativeSize == nil {
                 self.thumbnailGenerationLimiter.wait()
                 guard self.isCurrentThumbnailGeneration(source) else {
@@ -289,7 +290,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         return asset
     }
 
-    private func finishThumbnailAsset(_ source: VideoThumbnailGeneration, asset: AVURLAsset, nativeSize: CGSize?,
+    private func finishThumbnailAsset(_ source: VideoThumbnailGeneration, asset: AVURLAsset?, nativeSize: CGSize?,
                                       pixels: CGSize?, jpeg: Data? = nil) {
         let staged = jpeg.map { _ in
             source.outputURL.deletingLastPathComponent().deletingLastPathComponent()
@@ -341,7 +342,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
                 deliveries.forEach { $0.completion(current) }
             }
         }
-        if let pixels, let request = remaining.compactMap(\.request).max(by: {
+        if let pixels, let request = remaining.lazy.compactMap(\.request).max(by: {
             $0.scale(for: nativeSize ?? pixels) < $1.scale(for: nativeSize ?? pixels)
         }) {
             generateThumbnailAsset(source, request: request, storedPixels: pixels, asset: asset, nativeSize: nativeSize)

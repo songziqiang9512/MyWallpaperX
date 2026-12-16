@@ -252,12 +252,12 @@
       "role": "active-plan",
       "entrypoint": "docs/development/main-window-playlists-redesign.md",
       "retirementCondition": "两项本地首显/回访目标由真实启动与滚动验收完成或用户结束后，稳定边界归原source/缓存合同，结算归精简专项并退役本卡。",
-      "lastReviewed": "2026-12-15",
+      "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "030473e14e01bd6c1f6452678a0419ce291e64bb77362a0514ce1afdda4c7692",
+        "sourceSHA256": "152f67b12e6d729c8ed0c4d6e76344c1c4aa5c9ad3ea648fbb3027a88032549c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执。",
         "limitations": "Linux 覆盖真实 SQLite 与文件事实、受控发布；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },

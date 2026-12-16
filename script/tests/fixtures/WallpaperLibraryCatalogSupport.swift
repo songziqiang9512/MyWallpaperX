@@ -188,9 +188,22 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
         }
     await controller.imageTask?.value
     let checked = controller.catalog.images
-    return ["image-provisional-path-preserves-legacy-url-path-bytes": keepsProvisionalPaths,
+    let checkedRevision = controller.publishedRevisions[.staticImageLibrary]
+    var earlier = values[4], later = values[0], separate = values[1]
+    earlier.id = "\u{e9}"; later.id = earlier.id; separate.id = "e\u{301}"
+    earlier.title = "Earlier"; later.title = "Later"; separate.title = "Separate"
+    let repeated = [earlier, separate, later]
+    controller.replaceImages(repeated)
+    await controller.imageTask?.value
+    let catalog = controller.catalog.images
+    let subset = await controller.images.libraryContentItems(from: repeated)
+    return ["image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
+                catalog == subset && catalog.map(\.title) == repeated.map(\.title)
+                && catalog.map(\.publishedAvailability) == [.available, .unavailable, .available]
+                && catalog.map(\.locator.path) == [picture.path, directory.path, picture.path],
+            "image-provisional-path-preserves-legacy-url-path-bytes": keepsProvisionalPaths,
             "image-background-still-checks-file-type-and-existence":
-                controller.publishedRevisions[.staticImageLibrary] == sourceRevision
+                checkedRevision == sourceRevision
                 && checked.map(\.providerReference.sourceID) == values.map(\.id)
                 && checked.map(\.publishedAvailability) == [.available, .unavailable, .unavailable, .unavailable, .unavailable]
                 && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]

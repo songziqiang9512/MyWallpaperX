@@ -368,11 +368,11 @@ import Foundation
             return StaticImageLibraryContentProjection.project(values[index], facts: .init(isPublishedLocally: true,
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true, localURL: displayURL))
         }
+        let offsets = sameOrder ? positions : Dictionary(grouping: initial.indices) { initial[$0].providerReference }
         publish(initial, provider: .staticImageLibrary, revision: revision,
-                loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional,
-                positions: sameOrder ? positions : nil)
+                loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional, positions: offsets)
         imageTask = Task { [weak self, images, confirmed] in
-            let items = await images.libraryContentItems(from: values, reusing: confirmed)
+            let items = await images.libraryContentItems(from: values, reusing: (confirmed, offsets))
             guard !Task.isCancelled, let self, self.publish(items, provider: .staticImageLibrary, revision: revision) else { return }
             self.refreshImages = false
         }

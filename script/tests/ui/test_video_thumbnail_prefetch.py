@@ -86,10 +86,18 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     shared_decode = shared_decode.replace(entry, '        VideoThumbnailObservations.shared.beginDecode(generator)\n'
         '        defer { VideoThumbnailObservations.shared.endDecode(generator) }\n' + entry)
     observed = observed.replace(hash_leaf, '        VideoThumbnailObservations.shared.hashed()\n' + hash_leaf)
+    asset_entry = 'AVURLAsset(url: URL(filePath: source.path, directoryHint: .notDirectory))'
+    assert observed.count(asset_entry) == 1
+    observed = observed.replace(asset_entry, 'Self.observedOriginalAsset(for: source.path)', 1)
     native_entry = '    private func thumbnailNativeSize(for asset: AVAsset) async -> CGSize? {'
     observed += """
 extension VideoPreviewTasks {
     nonisolated static let nativeReads = ThumbnailCompletions()
+    nonisolated static let originalAssets = ThumbnailCompletions()
+    private static func observedOriginalAsset(for path: String) -> AVURLAsset {
+        originalAssets.record(path, nil)
+        return AVURLAsset(url: URL(filePath: path, directoryHint: .notDirectory))
+    }
     var noScheduledFrames: Bool { lock.withLock { scheduledFrames.isEmpty } }
     func isThumbnailGenerationInFlight(for path: String) -> Bool { lock.withLock { thumbnailInFlight[path] != nil } }
     var permitsThumbnailWork: Bool {

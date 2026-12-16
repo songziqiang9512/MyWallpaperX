@@ -2,37 +2,46 @@ import Foundation
 
 extension SILService {
     func libraryContentItems(from values: [SILWallpaper],
-        reusing confirmed: [Bool?] = []) async -> [WallpaperContentItem] {
-        // SILWallpaper stays on its actor. Only immutable file inputs cross to the worker.
-        // Only this exact ordered snapshot can supply known facts. Unknown slots still require a probe.
-        let aligned = confirmed.count == values.count
-        let inputs = values.indices.map { index in
-            let value = values[index]
-            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-            return (reference, value.path, aligned ? confirmed[index] : nil)
-        }
+        reusing snapshot: (confirmed: [Bool?], positions: [WallpaperReference: [Int]])? = nil
+    ) async -> [WallpaperContentItem] {
+        // Only immutable paths and checked flags leave the SIL actor, in source order.
+        let paths = values.map(\.path)
+        let confirmed = snapshot?.confirmed ?? []
+        let aligned = confirmed.count == paths.count
         let worker = Task.detached(priority: .utility) {
-            var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]
-            for (reference, path, reuse) in inputs {
-                guard !Task.isCancelled else { return facts }
+            var receipts: [(available: Bool, url: URL)] = []
+            receipts.reserveCapacity(paths.count)
+            for index in paths.indices {
+                guard !Task.isCancelled else { return receipts }
+                let path = paths[index]
                 let available: Bool
-                if let reuse { available = reuse }
-                else {
+                if aligned, let checked = confirmed[index] {
+                    available = checked
+                } else {
                     var directory: ObjCBool = false
                     available = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
                         && !directory.boolValue && FileManager.default.isReadableFile(atPath: path)
                 }
-                facts[reference] = WallpaperContentLocalFacts(isPublishedLocally: true,
-                    isAvailable: available, canPlay: available, canDelete: true,
-                    canQuickLook: true, localURL: URL(fileURLWithPath: path))
+                receipts.append((available, URL(fileURLWithPath: path)))
             }
-            return facts
+            return receipts
         }
-        let facts = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-        guard !Task.isCancelled else { return [] }
-        return values.compactMap { value in
-            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-            return facts[reference].map { StaticImageLibraryContentProjection.project(value, facts: $0) }
+        let receipts = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+        guard !Task.isCancelled, receipts.count == values.count else { return [] }
+
+        // Only full catalog refreshes own an existing positions table. On a repeated ID
+        // keep each row's metadata but take the last file receipt, as before.
+        let positions = snapshot?.positions ?? Dictionary(grouping: values.indices) {
+            WallpaperReference(provider: .staticImageLibrary, sourceID: values[$0].id)
+        }
+        let unique = positions.count == values.count
+        return values.indices.map { index in
+            let value = values[index]
+            let source = unique ? index
+                : positions[WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)]?.last ?? index
+            let (available, url) = receipts[source]
+            return StaticImageLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
+                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true, localURL: url))
         }
     }
 }

@@ -91,7 +91,7 @@ def write_catalog_sources(work, paths):
         if path.endswith(("VideoLibraryLocalFiles.swift", "SILService+LibraryContent.swift")):
             original = (ROOT / path).read_text()
             marker = ("        var items: [WallpaperContentItem] = []" if path.endswith("VideoLibraryLocalFiles.swift")
-                      else "            var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]")
+                      else "            var receipts: [(available: Bool, url: URL)] = []")
             if original.count(marker) != 1:
                 raise AssertionError("Provider worker instrumentation is no longer exact: " + path)
             instrumented = original.replace(marker, "            let observed = CatalogFileProbe.shared.begin()\n            defer { CatalogFileProbe.shared.end(observed) }\n" + marker)

@@ -648,12 +648,17 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let fitAttemptsAfterFirst = observed.count(fitSource)
         let fitCanonical = manager.versionedThumbnailURL(for: fitSource)
         let fitStoredAfterFirst = NSImage(contentsOf: fitCanonical)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let fitPath = manager.normalizedPath(fitSource.path)
+        let originalAssetsAfterFit = VideoPreviewTasks.originalAssets.count(fitPath)
         var fittingRectangle: VideoThumbnailAsset?, rectangleFinals: [Bool] = []
         manager.generateThumbnail(for: fitSource, request: ThumbnailRequest(width: 480, height: 320, mode: .fill)) {
             fittingRectangle = $0; rectangleFinals.append($0 != nil)
         }
         checks["existingFitMasterCoversCompatibleRectangleWithoutAV"] = pump { fittingRectangle != nil }
             && fittingRectangle?.path == fitAsset?.path && observed.count(fitSource) == 1
+        checks["coveredJPEGDoesNotConstructOriginalAssetOrInventNativeSize"] = fitCompleted
+            && originalAssetsAfterFit == 1 && VideoPreviewTasks.originalAssets.count(fitPath) == 1
+            && fittingRectangle != nil && fittingRectangle?.nativeSize == nil
         let fitStoredAfterRectangle = NSImage(contentsOf: fitCanonical)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
         let fitObservations: [String: Any] = ["callbackArrived": !fitFinals.isEmpty, "callbackFinals": fitFinals,
             "fitPumpSucceeded": fitCompleted, "callbackWidth": fitImage?.width ?? 0, "callbackHeight": fitImage?.height ?? 0,
