@@ -147,6 +147,19 @@ nonisolated final class HTMLResolutionObservation: @unchecked Sendable {
         let largeClip = try fixtures.file("nested/电影.m4v", in: videos, contents: "longer")
         checks["videoLargestWinsWithoutPreferredMatch"] = same(video("none.mp4"), largeClip)
 
+        let addedWinner = try fixtures.file("new-segment.mp4", in: videos, contents: String(repeating: "x", count: 80))
+        checks["newVideoAppearsOnNextSelection"] = same(video(), addedWinner)
+        try FileManager.default.removeItem(at: addedWinner)
+        checks["removedVideoDoesNotStayRanked"] = same(video(), largeClip)
+        let rewritten = try fixtures.file("movie2.webm", in: videos, contents: String(repeating: "x", count: 90))
+        checks["replacementUpdatesSizeWithoutLosingPreferredEntry"] = same(video(), rewritten)
+            && same(video("  CHAPTER10\\clip.mov "), exact)
+        let videoAlias = try fixtures.link("video-root-alias", in: fixtures.base, to: videos)
+        let viaAlias = SteamWorkshopService.resolveVideoURL(in: videoAlias, preferredFileName: "chapter10/clip.mov")
+        let enumeratedAlias = (FileManager.default.enumerator(at: videoAlias, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.first { $0.lastPathComponent == "clip.MOV" })
+        checks["videoResolverKeepsTheEnumeratedAliasSpelling"] = same(viaAlias, enumeratedAlias)
+
         let empty = try fixtures.directory("empty")
         checks["emptyDirectoryHasNoEntry"] = resolve("empty", in: empty) == nil
         checks["missingDirectoryHasNoEntry"] = resolve("missing", in: empty.appendingPathComponent("missing")) == nil

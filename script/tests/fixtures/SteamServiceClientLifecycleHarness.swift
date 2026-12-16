@@ -893,7 +893,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             "accountSteamId": "76561198000000000", "stagedComplete": true, "manifestId": "18446744073709551615",
             "stagingPath": path, "stagingDevice": "1", "stagingInode": "2",
             "stagingBirthSeconds": "100", "stagingBirthNanoseconds": "200",
-            "projectJsonPresent": true, "totalBytes": 2, "verifiedBytes": 2]
+            "totalBytes": 2, "verifiedBytes": 2]
         func run(_ data: [String: Any], accept: Bool, epochDelta: Int = 0) async throws {
             let before = transport.requests.count
             let task = Task { try await query.startStagedDownload(jobId: "job", workshopId: "123456",
@@ -913,6 +913,12 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             } catch { if accept { throw error } }
         }
         try await run(valid, accept: true)
+        // Older helpers reported this diagnostic; it no longer admits or rejects content.
+        for outdatedFlag in [true, false] {
+            var legacy = valid
+            legacy["projectJsonPresent"] = outdatedFlag
+            try await run(legacy, accept: true)
+        }
         for key in valid.keys {
             var missing = valid; missing.removeValue(forKey: key)
             try await run(missing, accept: false)
@@ -926,7 +932,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             ("stagingBirthSeconds", "0"), ("stagingBirthSeconds", "x"),
             ("stagingBirthNanoseconds", "-1"), ("stagingBirthNanoseconds", "1000000000"),
             ("stagingBirthNanoseconds", "x"),
-            ("projectJsonPresent", false), ("verifiedBytes", 1), ("totalBytes", -1),
+            ("verifiedBytes", 1), ("totalBytes", -1),
             ("totalBytes", 9 * 1024 * 1024 * 1024), ("verifiedBytes", "2"),
             ("stagingPath", "/outside/" + String(repeating: "a", count: 32)),
             ("stagingPath", base + "-other/job-" + String(repeating: "a", count: 32)),

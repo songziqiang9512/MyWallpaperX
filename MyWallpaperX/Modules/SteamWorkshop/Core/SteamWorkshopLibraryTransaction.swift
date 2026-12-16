@@ -450,6 +450,8 @@ nonisolated enum SteamWorkshopLibraryTransaction {
         var total: Int64 = 0
         var tree = SHA256()
         var project: [String: Any]?
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 64 * 1_024, alignment: 1)
+        defer { buffer.deallocate() }
         for entry in inventory {
             try Task.checkCancellation()
             if entry.isDirectory {
@@ -462,7 +464,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
             let input = try openFile(source, entry.path)
             let output = try openFile(destination, entry.path, create: true, readableOutput: true)
             try SteamWorkshopStorageTree.streamFile(input, entry: entry, output: output, tree: &tree,
-                                                     checkCancellation: { try Task.checkCancellation() })
+                                                     buffer: buffer, checkCancellation: { try Task.checkCancellation() })
             try require(fsync(output.value) == 0, String(localized: "The downloaded file couldn’t be synced to disk."))
             total += entry.size
             if entry.path == "project.json",

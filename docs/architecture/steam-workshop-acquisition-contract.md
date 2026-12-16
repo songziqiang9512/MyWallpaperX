@@ -93,7 +93,7 @@ CDN 候选与 token 只属于当前账号 lease 的单个作业。manifest/chunk
 
 ## 5. receipt、v3 发布与消费生命周期
 
-helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、相等的 verified/total bytes 和独占 lease。App 只对盘点结果按 NFC UTF-8 路径排序一次，复制时跳过目录的摘要，按顺序将小端路径字节数（32 位）、规范路径字节、小端文件长度（64 位）和文件 SHA-256 原始 32 字节计入总摘要。仅最终摘要转小写十六进制与收据比对。元数据、依赖、预览或内容能否播放不决定下载是否成功。
+helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、相等的 verified/total bytes 和独占 lease。App 只对盘点结果按 NFC UTF-8 路径排序一次，复制时跳过目录的摘要，按顺序将小端路径字节数（32 位）、规范路径字节、小端文件长度（64 位）和文件 SHA-256 原始 32 字节计入总摘要。仅最终摘要转小写十六进制与收据比对。一次复制共用有界读缓冲，只将实际读出的同一段字节提交摘要和写入，不改变文件同步、取消及前后的描述符身份检查。元数据、依赖、预览或内容能否播放不决定下载是否成功。
 
 v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`，内容放在 `Video|Web|Scene|Other/<WorkshopID>`。已知目录分类取有界读取的作者元数据，缺失、超预算、不可解析或未知类型归 Other。准备阶段只保存安全可定位的已有入口提示。发布后按 commit 与目录标记识别已保存的作品，解析、入口和依赖由消费者处理。已保存而不可播放的版本仍列入下载，可重开、显示文件夹、更新和移除。失败沿原 journal 回滚，旧代在关联或播放持有时沿原租约保护。首次入库时间和后台目录统计沿原链。
 
@@ -111,9 +111,9 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 <a id="published-download-feedback"></a>
 原子发布返回本次已写入的代际与元数据，并在同一同步段推进持久任务完成。保存期间沿现进度 owner 回显。后台用原记录构造器投影新发布项，显示容量取 receipt 的有效载荷加当前标记字节数；新发布项和冷启动单项播放共用依赖解析：按声明 ID 定向读中央索引，已删或不可用的托管宿主不借用旧目录。只在原遗留路径回退；依赖循环不重复读索引。首次整库扫描成功前，冷启动单项播放仍查验当前提交和入口，但不递归统计容量、不借用旧值；未知容量不影响准入且在容量排序中置后。后台整扫只以当前代次回填真实大小，失败保留可播单项和未知值；完整库已加载后的定向查找保持原统计。交还同一资料库的 ready 记录后清理当次进度。期间触发外部刷新时只检查本项的已发布代际，账号切换仅影响账号专属反馈。全库扫描随后处理外部变化、依赖回填和持久快照，并恢复失败或失效的单项投影。下载执行门在整库扫描开始前断言进度清除时已出现 ready，覆盖 Scene、Web、Video、无入口内容、重下与账号切换。资料库门核对 Other 的依赖，AppKit 门核对保存中的重试卡片连续显示。实际 Steam 网络和复制时长另行测量。
 
-v2 仍是当前准备事务与退休 generation 的身份格式，不是可随意删除的旧缓存；v1/v2 ready 迁移和目录复制链已退出。普通目录仍沿当前中央 metadata/无 commit 发现链读取，不因缺少 managed marker 排除正常内容。保留命名空间即使 marker 损坏也从 legacy discovery 排除，避免第二 ready。旧 generation 先改名为同类型隐藏退役目录，再交既有回收器，不在主线程递归清理。
+v2 仍是当前准备事务与退休 generation 的身份格式，不是可随意删除的旧缓存；v1/v2 ready 迁移和目录复制链已退出。普通目录仍沿当前中央 metadata/无 commit 发现链读取，不因缺少 managed marker 排除正常内容。工坊本地 Video 入口仍优先原声明路径、再找同名文件；无声明命中时按文件大小、层级与自然路径次序选取。只在已有候选中择优，不全量排序，也不缓存上一轮文件大小。保留命名空间即使 marker 损坏也从 legacy discovery 排除，避免第二 ready。旧 generation 先改名为同类型隐藏退役目录，再交既有回收器，不在主线程递归清理。
 
-播放/导入消费持有具体 storage identity 的租约，依赖 Web 同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。
+播放/导入消费持有具体 storage identity 的租约，依赖 Web 同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。回收保留集从同一次完整的描述符索引读逐项提取代际，不保留整表原始字节或详情。全部读取、格式和身份通过后才开始回收；目录显示准入与孤儿索引另按原规则处理。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。
 
 ## 6. 旧路退出与后续维护
 

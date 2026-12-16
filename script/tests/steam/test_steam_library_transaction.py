@@ -586,6 +586,20 @@ class SteamLibraryTransactionTests(unittest.TestCase):
         self.scenario(files=files, expected_type='web',
                       mutate=lambda _, stage: (stage / 'empty-directory').mkdir())
 
+    def test_preparation_copies_only_actual_bytes_when_files_share_a_workspace(self):
+        block = bytes(range(255, -1, -1)) * 256
+        files = {
+            'a/large.bin': block + b'\x12\x34',
+            'b/empty': b'',
+            'b/one.bin': b'\xff',
+            'b/short.bin': b'\x01' * 19,
+            'c/under-boundary.bin': block[:-1],
+            'c/at-boundary.bin': block,
+            'd/repeated-blocks.bin': block * 3 + b'\xf1',
+            'project.json': b'{"type":"web","file":"b/one.bin"}',
+        }
+        self.scenario(files=files, expected_type='web')
+
     def test_staging_change_with_canonically_equivalent_spelling_is_not_published(self):
         # Overwrites on normalization-insensitive volumes; adds another entry elsewhere.
         self.scenario(files={'e\u0301.txt': b'old'}, accepted=False,

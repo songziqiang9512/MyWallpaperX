@@ -260,42 +260,40 @@ extension SteamWorkshopService {
 
     nonisolated static func resolveVideoURL(in directory: URL, preferredFileName: String?) -> URL? {
         let urls = videoFileCandidates(in: directory)
-        guard !urls.isEmpty else { return nil }
+        guard urls.count > 1 else { return urls.first }
         let preferred = preferredFileName?
             .replacingOccurrences(of: "\\", with: "/")
             .lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if urls.count == 1, preferred.isEmpty { return urls[0] }
 
         let root = directory.standardizedFileURL.path
-        var candidates = urls.map { (url: $0, path: relativePath(for: $0, under: root)) }
-        candidates.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        let candidates = urls.map { (url: $0, path: relativePath(for: $0, under: root)) }
         if !preferred.isEmpty {
-            if let exact = candidates.first(where: { $0.path.lowercased() == preferred }) {
-                return exact.url
+            // The best natural path only needs comparison among matches.
+            let exact = candidates.lazy.filter { $0.path.lowercased() == preferred }
+            if let entry = exact.min(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }) {
+                return entry.url
             }
             let baseName = URL(fileURLWithPath: preferred).lastPathComponent
-            if let named = candidates.first(where: {
+            let named = candidates.lazy.filter {
                 $0.url.lastPathComponent.caseInsensitiveCompare(baseName) == .orderedSame
-            }) {
-                return named.url
+            }
+            if let entry = named.min(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }) {
+                return entry.url
             }
         }
 
-        return candidates.max { lhs, rhs in
-            let lhsSize = ((try? lhs.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
-            let rhsSize = ((try? rhs.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
-            if lhsSize != rhsSize {
-                return lhsSize < rhsSize
-            }
-
-            let lhsDepth = lhs.path.split(separator: "/").count
-            let rhsDepth = rhs.path.split(separator: "/").count
-            if lhsDepth != rhsDepth {
-                return lhsDepth > rhsDepth
-            }
-            return lhs.path.localizedStandardCompare(rhs.path) == .orderedDescending
-        }?.url
+        var largest: (url: URL, path: String, size: Int, depth: Int)?
+        for (url, path) in candidates {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            if let largest, size < largest.size { continue }
+            let depth = path.split(separator: "/").count
+            if let largest, size == largest.size,
+               depth > largest.depth || (depth == largest.depth
+                   && path.localizedStandardCompare(largest.path) != .orderedAscending) { continue }
+            largest = (url, path, size, depth)
+        }
+        return largest?.url
     }
 
     nonisolated static func resolveHTMLURL(in directory: URL, preferredFileName: String?) -> URL? {

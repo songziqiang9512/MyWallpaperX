@@ -74,19 +74,28 @@ extension SteamWorkshopService {
     func scheduleLibraryVersionReclamation() {
         guard libraryVersionReclamationTask == nil else { return }
         let library = steamDownloadLibraryRootURL
-        let snapshots: [String: SteamWorkshopDownloadMetadataSnapshot]
+        var retained: Set<String> = []
         do {
+            let decoder = JSONDecoder()
+            var decodingError: (any Error)?
+            var invalidIdentity = false
             // Publication still owns its generation when the player no longer admits that format.
-            snapshots = try SteamWorkshopLibraryTransaction.publishedMetadata(libraryRoot: library,
-                requireComplete: true).mapValues {
-                    try JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: $0)
-                }
-            for (itemID, snapshot) in snapshots {
-                if let commit = snapshot.commit {
-                    guard snapshot.item.id == itemID, commit.workshopId == itemID else {
-                        throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download index identity is invalid, so version reclamation is paused."))
+            try SteamWorkshopLibraryTransaction.visitPublishedMetadata(libraryRoot: library, requireComplete: true) { itemID, data in
+                do {
+                    let snapshot = try decoder.decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data)
+                    guard let commit = snapshot.commit else { return }
+                    guard snapshot.item.id == itemID, commit.workshopId == itemID else { invalidIdentity = true; return }
+                    if !commit.removed, let identity = SteamWorkshopLibraryTransaction.storageIdentity(for: commit) {
+                        retained.insert(identity)
                     }
+                } catch {
+                    if decodingError == nil { decodingError = error }
                 }
+            }
+            // Reading errors take precedence, then DTO decoding, then identity.
+            if let decodingError { throw decodingError }
+            guard !invalidIdentity else {
+                throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download index identity is invalid, so version reclamation is paused."))
             }
         } catch {
 #if DEBUG
@@ -95,10 +104,6 @@ extension SteamWorkshopService {
             return
         }
         let leases = steamLibraryVersionLeaseRegistry
-        var retained = Set(snapshots.values.compactMap { snapshot -> String? in
-            guard let commit = snapshot.commit, !commit.removed else { return nil }
-            return SteamWorkshopLibraryTransaction.storageIdentity(for: commit)
-        })
         retained.formUnion(downloadJobStore.jobs.compactMap {
             $0.preparedCommit.flatMap(SteamWorkshopLibraryTransaction.storageIdentity(for:))
         })

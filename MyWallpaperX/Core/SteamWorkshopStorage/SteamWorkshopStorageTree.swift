@@ -124,14 +124,16 @@ nonisolated enum SteamWorkshopStorageTree {
             && lhs.st_birthtimespec.tv_nsec == rhs.st_birthtimespec.tv_nsec
     }
     static func write(_ data: Data, to fd: FD) throws {
-        try data.withUnsafeBytes { buffer in
-            var offset = 0
-            while offset < buffer.count {
-                let n = Darwin.write(fd.value, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
-                if n < 0 && errno == EINTR { continue }
-                try require(n > 0, String(localized: "Writing the download to the library failed. There may not be enough disk space."))
-                offset += n
-            }
+        try data.withUnsafeBytes { try write($0, to: fd) }
+    }
+
+    private static func write(_ buffer: UnsafeRawBufferPointer, to fd: FD) throws {
+        var offset = 0
+        while offset < buffer.count {
+            let n = Darwin.write(fd.value, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+            if n < 0 && errno == EINTR { continue }
+            try require(n > 0, String(localized: "Writing the download to the library failed. There may not be enough disk space."))
+            offset += n
         }
     }
     static func readData(_ fd: FD, maximumBytes: Int,
@@ -154,20 +156,19 @@ nonisolated enum SteamWorkshopStorageTree {
     }
     /// Feed each file into the receipt digest in the NFC UTF-8 order supplied by files(_:).
     static func streamFile(_ input: FD, entry: FileEntry, output: FD, tree: inout SHA256,
-                           checkCancellation: (() throws -> Void)? = nil) throws {
+                           buffer: UnsafeMutableRawBufferPointer, checkCancellation: (() throws -> Void)? = nil) throws {
         let before = try info(input, regular: true)
         guard before.st_size == entry.size else { throw IntegrityError.sourceChanged }
         var offset: Int64 = 0
         var hash = SHA256()
-        var bytes = [UInt8](repeating: 0, count: 64 * 1_024)
         while offset < entry.size {
             try checkCancellation?()
-            let n = pread(input.value, &bytes, min(bytes.count, Int(entry.size - offset)), off_t(offset))
+            let n = pread(input.value, buffer.baseAddress!, min(buffer.count, Int(entry.size - offset)), off_t(offset))
             if n < 0 && errno == EINTR { continue }
             guard n > 0 else { throw IntegrityError.sourceChanged }
-            let data = Data(bytes.prefix(n))
-            hash.update(data: data)
-            try write(data, to: output)
+            let bytes = UnsafeRawBufferPointer(rebasing: buffer[..<n])
+            hash.update(bufferPointer: bytes)
+            try write(bytes, to: output)
             offset += Int64(n)
         }
         try checkCancellation?()

@@ -12,6 +12,17 @@ import Darwin
 nonisolated extension SteamWorkshopLibraryTransaction {
     static func publishedMetadata(libraryRoot: URL, requireComplete: Bool = false,
                                   matchingItemID: String? = nil, matchingFilename: String? = nil) throws -> [String: Data] {
+        var result: [String: Data] = [:]
+        try visitPublishedMetadata(libraryRoot: libraryRoot, requireComplete: requireComplete,
+                                   matchingItemID: matchingItemID, matchingFilename: matchingFilename) {
+            result[$0] = $1
+        }
+        return result
+    }
+
+    static func visitPublishedMetadata(libraryRoot: URL, requireComplete: Bool,
+                                       matchingItemID: String? = nil, matchingFilename: String? = nil,
+                                       visit: (String, Data) -> Void) throws {
         if let matchingFilename { try require(matchingFilename.hasSuffix(".json")
             && !matchingFilename.contains("/") && !matchingFilename.utf8.contains(0)) }
         let targeted = matchingItemID != nil || matchingFilename != nil
@@ -19,7 +30,7 @@ nonisolated extension SteamWorkshopLibraryTransaction {
         do {
             library = try absoluteDirectory(libraryRoot)
         } catch {
-            if errno == ENOENT && !requireComplete { return [:] }
+            if errno == ENOENT && !requireComplete { return }
             throw error
         }
         let index: FD
@@ -28,14 +39,13 @@ nonisolated extension SteamWorkshopLibraryTransaction {
         } catch {
             // A targeted lookup in a local-only library has no metadata. Whole-index
             // GC still requires an existing, readable index before reclaiming anything.
-            if errno == ENOENT && (!requireComplete || targeted) { return [:] }
+            if errno == ENOENT && (!requireComplete || targeted) { return }
             throw error
         }
         let names: [String]
         if let matchingFilename { names = [matchingFilename] }
         else if let matchingItemID { names = [matchingItemID + ".json"] }
         else { names = try childNames(index, limit: 100_000) }
-        var result: [String: Data] = [:]
         for name in names {
             try Task.checkCancellation()
             guard name.hasSuffix(".json"), matchingFilename == nil || matchingFilename == name else { continue }
@@ -47,12 +57,11 @@ nonisolated extension SteamWorkshopLibraryTransaction {
                 let openError = errno
                 if descriptor < 0 && openError == ENOENT && targeted { continue }
                 let file = try FD(descriptor)
-                result[itemID] = try readData(file, maximumBytes: 4 * 1024 * 1024)
+                visit(itemID, try readData(file, maximumBytes: 4 * 1024 * 1024))
             } catch {
                 if requireComplete { throw error }
             }
         }
-        return result
     }
 
     /// The rename is the commit point. Nothing after it may report a pre-commit failure.

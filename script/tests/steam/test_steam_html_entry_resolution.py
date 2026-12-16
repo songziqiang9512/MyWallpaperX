@@ -42,7 +42,9 @@ CHECKS = {
     'largeCandidateSetKeepsTheFormerEntryChoice',
     'videoExactPathBeforeEquivalentBaseName', 'videoBaseNameUsesFirstNaturalPath',
     'videoShallowThenNaturalWhenSizeTies', 'videoLargestWinsWithoutPreferredMatch',
-    'videoHiddenAndDirectoryDoNotBecomeCandidates',
+    'videoHiddenAndDirectoryDoNotBecomeCandidates', 'newVideoAppearsOnNextSelection',
+    'removedVideoDoesNotStayRanked', 'replacementUpdatesSizeWithoutLosingPreferredEntry',
+    'videoResolverKeepsTheEnumeratedAliasSpelling',
 }
 
 

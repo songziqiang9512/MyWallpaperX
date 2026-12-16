@@ -125,6 +125,42 @@ HARNESS_MAIN = r'''
             print("PUBLISHED GENERATION KEPT; UNINDEXED PREPARED RECLAIMED")
             return
         }
+        if mode == "gc-index-rejection" {
+            let generation = "11111111-1111-4111-8111-111111111111"
+            let commit = SteamWorkshopLibraryCommit(version: 2, workshopId: "555555", jobId: "fixture", attempt: 1,
+                directoryName: "555555-" + generation, manifestId: "1", contentDigest: String(repeating: "a", count: 64),
+                contentType: "web", entryPath: "index.html", committedAt: Date(timeIntervalSince1970: 1_600_000_000))
+            let content = try SteamWorkshopLibraryTransaction.contentURL(for: commit, libraryRoot: library)
+            try FileManager.default.createDirectory(at: content, withIntermediateDirectories: true)
+            try JSONEncoder().encode(commit).write(to: content.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
+            try FileManager.default.setAttributes([.modificationDate: commit.committedAt], ofItemAtPath: content.path)
+
+            // Numeric entries must all be readable and decode before any GC task starts.
+            // Off-domain names and plain legacy snapshots do not protect fabricated generations.
+            let broken = entry("111111"), directory = entry("222222"), mismatched = entry("333333")
+            try Data("{".utf8).write(to: broken)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            let legacy = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: commit.committedAt, item: .init(id: "other"),
+                legacyFolderURL: nil, exportedVideoURL: nil, commit: nil)
+            var mismatch = legacy; mismatch.commit = commit
+            try JSONEncoder().encode(mismatch).write(to: mismatched)
+            try JSONEncoder().encode(legacy).write(to: entry("444444"))
+            try Data("{".utf8).write(to: entry("not-a-steam-id"))
+            for invalid in [directory, broken, mismatched] {
+                service.scheduleLibraryVersionReclamation()
+                precondition(service.libraryVersionReclamationTask == nil,
+                    "a readability, decode, or identity failure forbids all reclamation")
+                precondition(FileManager.default.fileExists(atPath: content.path) && exists(),
+                    "no deleter uses a partially collected strict protection set")
+                try FileManager.default.removeItem(at: invalid)
+            }
+            service.scheduleLibraryVersionReclamation()
+            while service.libraryVersionReclamationTask != nil { await Task.yield() }
+            precondition(!FileManager.default.fileExists(atPath: content.path),
+                "the negative controls must not disable normal reclamation after recovery")
+            print("STRICT RECLAMATION RETRIES AFTER COMPLETE INDEX")
+            return
+        }
         if mode == "gc-aged-orphan" {
             let candidates = SteamWorkshopService.scanOrphanedMetadataEntries(
                 libraryRoot: library, minimumAge: 3_600)
@@ -260,6 +296,7 @@ class SteamLibraryIndexGCTests(unittest.TestCase):
                 'gc-active-after-scan': 'ACTIVE AFTER SCAN KEPT',
                 'gc-scheduled': 'SCHEDULED GC RECLAIMED',
                 'gc-published-generation': 'PUBLISHED GENERATION KEPT; UNINDEXED PREPARED RECLAIMED',
+                'gc-index-rejection': 'STRICT RECLAMATION RETRIES AFTER COMPLETE INDEX',
             }[mode], result.stdout)
             verify(root)
 
@@ -282,6 +319,10 @@ class SteamLibraryIndexGCTests(unittest.TestCase):
             self.assertTrue((root / 'library/.mywallpaperx-steam-metadata/123456.json').is_file())
             self.assertFalse((root / f'library/Web/654321-{generation}').exists())
         self.run_mode('gc-published-generation', [], verify)
+
+    def test_reclamation_never_uses_a_partial_strict_index_then_retries_after_repair(self):
+        self.run_mode('gc-index-rejection', [('123456', True)], lambda root: self.assertFalse(
+            (root / 'library/.mywallpaperx-steam-metadata/123456.json').exists()))
 
     def test_index_gc_keeps_entry_replaced_during_scan(self):
         def verify(root):
