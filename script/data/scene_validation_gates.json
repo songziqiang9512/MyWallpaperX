@@ -6411,7 +6411,9 @@
         "test_wallpaper_library_sidebar",
         "test_wallpaper_playlist_editor",
         "test_wallpaper_playlist_picker",
-        "test_wallpaper_library_command_transactions"
+        "test_wallpaper_library_command_transactions",
+        "test_online_image_browse",
+        "test_wallpaper_library_download_recovery"
       ]
     },
     {
