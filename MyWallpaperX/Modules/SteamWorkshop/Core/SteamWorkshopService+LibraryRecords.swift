@@ -203,19 +203,6 @@ extension SteamWorkshopService {
         )
     }
 
-    func buildInstalledRecord(from metadata: SteamWorkshopDownloadMetadataSnapshot?, legacyDirectory: URL?,
-                              fallbackProject: SteamWorkshopProject?, fallbackIdentifier: String,
-                              resolvingIDs: Set<String> = [],
-                              managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]? = nil) -> SteamWorkshopDownloadRecord? {
-        Self.scanBuildInstalledRecord(
-            from: metadata, legacyDirectory: legacyDirectory,
-            fallbackProject: fallbackProject, fallbackIdentifier: fallbackIdentifier,
-            resolvingIDs: resolvingIDs,
-            managedSnapshots: managedSnapshots ?? managedDownloadSnapshots(),
-            context: installedLibraryScanContext()
-        )
-    }
-
     func installedLibraryScanContext() -> SteamWorkshopInstalledLibraryScanContext {
         var fallbackItemsByID: [String: SteamWorkshopBrowserItem] = [:]
         for item in browserItems {
@@ -600,7 +587,7 @@ extension SteamWorkshopService {
 
         let dependency: SteamWorkshopInstalledRecordPreparation? = {
             guard let dependencyItemID,
-                  dependencyItemID != identifier else { return nil }
+                  !resolving.contains(dependencyItemID) else { return nil }
             // A single-item projection only reads the declared dependency's index entry.
             let dependencies = managed ?? (try? scanManagedDownloadSnapshots(requireComplete: false,
                 matchingItemID: dependencyItemID, libraryRoot: context.libraryRoot))

@@ -89,7 +89,6 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
                 declaration(sync, "    func managedDownloadSnapshots() ->"),
                 declaration(app_service, "    func installedRecordForLaunchReplay("),
                 declaration(app_service, "    func upsertInstalledDownloadRecord("),
-                declaration(records, "    func buildInstalledRecord(from metadata:"),
                 declaration(records, "    func installedLibraryScanContext("),
                 declaration(records, "    func downloadMetadataIndexDirectoryURL("),
                 declaration(content, "    func libraryContentItemForExplicitPlayback("),
@@ -149,8 +148,9 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             previewRelativePath: nil, exportedVideoURL: clip, legacyFolderURL: folder, commit: commit, firstDownloadedAt: date)
         try SteamWorkshopLibraryTransaction.publish(metadata: JSONEncoder().encode(metadata), itemID: id, libraryRoot: library)
         let service = SteamWorkshopService(root: library)
-        let real = service.buildInstalledRecord(from: metadata, legacyDirectory: folder, fallbackProject: nil,
-            fallbackIdentifier: id, managedSnapshots: [id: metadata])!
+        let real = SteamWorkshopService.scanBuildInstalledRecord(from: metadata, legacyDirectory: folder,
+            fallbackProject: nil, fallbackIdentifier: id, managedSnapshots: [id: metadata],
+            context: service.installedLibraryScanContext())!
         func cached(_ id: String) throws -> SteamWorkshopDownloadRecord {
             var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(real)) as! [String: Any]
             object["id"] = id; object["title"] = "cached " + id
@@ -182,6 +182,79 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         try Data("broken metadata".utf8).write(to: index)
         checks["corrupt-targeted-metadata-cannot-fall-back-to-warm-row"] = service.libraryContentItemForExplicitPlayback(id: id) == nil
             && !service.hasCompletedInstalledLibraryLoad
+        func publish(_ id: String, type: String = "web", dependency: String? = nil,
+                     withEntry: Bool = false, removed: Bool = false) throws -> SteamWorkshopDownloadMetadataSnapshot {
+            var commit = SteamWorkshopLibraryCommit(version: 3, workshopId: id, jobId: "owned-" + id, attempt: 1,
+                directoryName: id, manifestId: "77", contentDigest: String(repeating: "a", count: 64),
+                contentType: type, entryPath: type == "web" && withEntry ? "index.html" : nil, committedAt: date,
+                generation: "11111111-2222-4333-8444-555555555555")
+            let folder = try SteamWorkshopLibraryTransaction.contentURL(for: commit, libraryRoot: library)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var project = ["type":"web"]
+            if let dependency { project["dependency"] = dependency }
+            if withEntry {
+                project["file"] = "index.html"
+                try Data("owned HTML".utf8).write(to: folder.appendingPathComponent("index.html"))
+            }
+            try JSONEncoder().encode(project).write(to: folder.appendingPathComponent("project.json"))
+            try JSONEncoder().encode(commit).write(to: folder.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
+            commit.removed = removed
+            let snapshot = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: date, item: try browser(id),
+                sourceVideoRelativePath: nil, previewRelativePath: nil, exportedVideoURL: nil,
+                legacyFolderURL: folder, commit: commit, firstDownloadedAt: date)
+            try SteamWorkshopLibraryTransaction.publish(metadata: JSONEncoder().encode(snapshot), itemID: id, libraryRoot: library)
+            return snapshot
+        }
+        _ = try publish("99031", type: "unknown", withEntry: true) // Managed Other is outside legacy Web/Scene dirs.
+        _ = try publish("99032", dependency: "99031")
+        _ = try publish("99033", dependency: "99032")
+        _ = try publish("99034", dependency: "99035", withEntry: true)
+        _ = try publish("99036", dependency: "99035")
+        _ = try publish("99037", dependency: "99038")
+        _ = try publish("99038", dependency: "99037")
+        _ = try publish("99039", type: "unknown", withEntry: true, removed: true)
+        _ = try publish("99040", dependency: "99039")
+        _ = try publish("99041", dependency: "99042")
+        _ = try publish("99043", dependency: "../../outside")
+        // A real 24-hop chain must be followed without reading unrelated entries.
+        for link in 99051...99074 { _ = try publish(String(link), dependency: String(link - 1)) }
+        _ = try publish("99050", dependency: "99031")
+        _ = try publish("99044", type: "unknown", withEntry: true)
+        _ = try publish("99045", dependency: "99044")
+        _ = try publish("99044", type: "scene", withEntry: true) // Re-publish without removing the old Other files.
+        for legacyID in ["99039", "99042"] {
+            let legacy = library.appendingPathComponent("Web/" + legacyID, isDirectory: true)
+            try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+            try Data("legacy".utf8).write(to: legacy.appendingPathComponent("index.html"))
+        }
+        let complete = try service.loadManagedDownloadSnapshots(requireComplete: false)
+        let all = try SteamWorkshopService.scanInstalledLibraryRecords(managed: complete, context: service.installedLibraryScanContext())
+        func replay(_ shell: String, reads: [String], resolution: String?) throws -> Bool {
+            let cold = SteamWorkshopService(root: library)
+            cold.downloads = [try cached(shell)]
+            _ = LegacyDiscoveryObservation.shared.take()
+            let result = cold.libraryContentItemForExplicitPlayback(id: shell)
+            let observed = LegacyDiscoveryObservation.shared.take()
+            let read = observed.filter { $0["kind"] == "metadata-read" }.compactMap { $0["preferred"] }
+            let decode = observed.filter { $0["kind"] == "metadata-decode" }.compactMap { $0["preferred"] }
+            let local = cold.downloads[0].entryHTMLURL?.path
+            let disk = all.first { $0.id == shell }?.entryHTMLURL?.path
+            return read == reads && decode == reads && !cold.hasCompletedInstalledLibraryLoad
+                && (result?.capabilities.contains(.play) ?? false) == (resolution != nil)
+                && local == resolution.map { library.appendingPathComponent($0).path }
+                && disk == local
+        }
+        checks["cold-shell-reads-managed-host-outside-type-roots"] = try replay("99032", reads: ["99032","99031"], resolution: "Other/99031/index.html")
+        checks["cold-shell-reads-current-managed-host-not-stale-other"] = try replay("99045", reads: ["99045","99044"], resolution: "Scene/99044/index.html")
+        checks["cold-shell-resolves-transitive-host"] = try replay("99033", reads: ["99033","99032","99031"], resolution: "Other/99031/index.html")
+        checks["cold-shell-keeps-own-html-with-missing-host"] = try replay("99034", reads: ["99034"], resolution: "Web/99034/index.html")
+        checks["cold-shell-does-not-invent-missing-host"] = try replay("99036", reads: ["99036"], resolution: nil)
+        checks["cold-shell-cycle-is-bounded"] = try replay("99037", reads: ["99037","99038"], resolution: nil)
+        checks["cold-shell-cannot-borrow-alias-from-removed-host"] = try replay("99040", reads: ["99040","99039"], resolution: nil)
+        checks["cold-shell-retains-legacy-host-fallback"] = try replay("99041", reads: ["99041"], resolution: "Web/99042/index.html")
+        checks["cold-shell-refuses-escaping-dependency"] = try replay("99043", reads: ["99043"], resolution: nil)
+        checks["cold-shell-walks-only-the-long-declared-chain"] = try replay("99074",
+            reads: (99050...99074).reversed().map(String.init) + ["99031"], resolution: "Other/99031/index.html")
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
 """ + browser + "\n}\n")
@@ -202,7 +275,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
                 env=dict(os.environ, HOME=str(work / "home"), CFFIXED_USER_HOME=str(work / "home")))
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             checks = json.loads(run.stdout)
-            self.assertEqual(len(checks), 6)
+            self.assertEqual(len(checks), 16)
             for name, passed in checks.items():
                 with self.subTest(name=name): self.assertIs(passed, True)
             self.assertEqual(inputs, {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in inputs})
