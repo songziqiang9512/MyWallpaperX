@@ -84,6 +84,15 @@ extension SceneDaemonClient {
         updateDisplayConfiguration(multiDisplayEnabled: multiDisplayEnabled)
     }
 
+    /// The previous renderer already exited, so there is no cohort to revoke.
+    func adoptDeferredDisplayConfigurationForNewEndpoint() {
+        guard deferredDisplayConfigurationUpdate else { return }
+        let configuration = SceneScreenTopology.capture(screens: configuredWallpaperScreens)
+        guard !configuration.isEmpty else { return }
+        deferredDisplayConfigurationUpdate = false
+        installDisplayConfiguration(configuration)
+    }
+
     private func installDisplayConfiguration(_ configuration: [SceneScreenTopology]) {
         let previousLimit = configuredAnimationCadenceLimit
         displayConfiguration = configuration

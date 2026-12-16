@@ -967,9 +967,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7fb911ca7b533cfe1a1cb648ada5ec1f441393884823a8d8e8cfd8c21ae70ad1",
+        "sourceSHA256": "75bf6624455b9bf28f3add9c5eb1b41cf8607887fe6f9269b2ca5c8a59685cf4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复。",
+        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置。",
         "limitations": "Linux 受控 Scene 父端行为，另核真实 Linux 子进程的管道交付；未验证 macOS 原生进程、实际出画或多屏。"
       }
     },

@@ -32,6 +32,7 @@ extension SceneDaemonClient {
                    Self.unsignedInteger(capability) == 1 {
                     requestRetirementSchemaVersion = 1
                 }
+                if !endpointReady { adoptDeferredDisplayConfigurationForNewEndpoint() }
                 endpointReady = true
 #if DEBUG
                 if debugStartupPrefixObserver != nil {

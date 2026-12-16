@@ -374,6 +374,7 @@ struct Execution {let presented:Bool}
     func finishPendingShortcutUpdates(_ value:Outcome){}
     func finishPendingTextureUpdates(_ value:Outcome){}
     func sendDisplayConfiguration(){}
+    func adoptDeferredDisplayConfigurationForNewEndpoint(){}
     func setCanvasFit(_ value:Bool){}
     func send(_ value:[String:Any]){sent.append(value)}
     func sendSimpleCommand(_ value:String){}

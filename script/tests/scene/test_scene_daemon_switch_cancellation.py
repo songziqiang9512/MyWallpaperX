@@ -402,6 +402,51 @@ IDLE_TAIL = r'''
             child.isRunning = false
             switching.handleTermination(status: 0, generation: 8)
         }
+
+        let (recoverTopology, _, oldTopologyRequest, oldTopologyChild) = active()
+        recoverTopology.pendingIntent = .init(recordID: "B")
+        recoverTopology.pendingSwitchTicket = next
+        recoverTopology.pendingRequestID = UUID()
+        let promoted = SceneDaemonClient.SwitchExecution(ticket: next,
+            requestID: recoverTopology.pendingRequestID!, generation: 7, transport: oldTopologyChild, preparation: nil)
+        promoted.presented = true
+        recoverTopology.pendingSwitchExecution = promoted
+        NSScreen.screens = [.init(displayID: 2, modeRefreshRate: 50), .init(displayID: 3, modeRefreshRate: 50)]
+        recoverTopology.updateDisplayConfiguration(multiDisplayEnabled: true)
+        checks["liveHandoffKeepsItsFirstFrameGeometry"] = recoverTopology.deferredDisplayConfigurationUpdate
+            && recoverTopology.displayConfiguration.map(\.displayID) == [1]
+            && recoverTopology.pendingRequestID == promoted.requestID
+        let topologyRecoveryLease = PlaybackResourceLifetime()
+        let afterPromotion = PlaybackSwitchTicket(epoch: 4, id: UUID(), runtime: .scene)
+        recoverTopology.prepareSwitch(.init(recordID: "C"), ticket: afterPromotion, resourceLifetime: topologyRecoveryLease)
+        exit(recoverTopology, oldTopologyChild)
+        _ = recoverTopology.ensureSession()
+        // The next hello, not a departed child or the old screen collection,
+        // projects the latest value before the first recovery load command.
+        let helloData = try DaemonNewlineJSON.encodeJSONObject(["v": 2, "role": "scene-daemon"])
+        recoverTopology.endpointReady = false
+        recoverTopology.consumeOutput(helloData, generation: 7)
+        checks["staleHelloCannotConsumeDeferredDisplayChange"] = recoverTopology.deferredDisplayConfigurationUpdate
+            && recoverTopology.sent.isEmpty && recoverTopology.pendingRequestID == nil
+        NSScreen.screens = [.init(displayID: 4, modeRefreshRate: 48), .init(displayID: 5, modeRefreshRate: 48)]
+        recoverTopology.consumeOutput(helloData, generation: 8)
+        let recoveredCommands = recoverTopology.sent
+        let recoveredDisplays = recoveredCommands.first?["screens"] as? [[String: Any]]
+        checks["newHelloProjectsLatestDisplayScopeBeforeLoad"] = recoveredCommands.first?["cmd"] as? String == "setDisplayConfiguration"
+            && recoveredDisplays?.compactMap { $0["id"] as? UInt32 } == [4, 5]
+            && recoveredCommands.filter { $0["cmd"] as? String == "setDisplayConfiguration" }.count == 1
+            && recoveredCommands.filter { $0["cmd"] as? String == "loadScene" }.count == 1
+            && !recoverTopology.deferredDisplayConfigurationUpdate && recoverTopology.cadenceNotifications == 1
+            && recoverTopology.configuredAnimationCadenceLimit == 48
+        checks["displayReplayPreservesQueuedSelectionAndRecovery"] = recoverTopology.pendingSwitchTicket == afterPromotion
+            && recoverTopology.pendingResourceLifetime?.lifetime === topologyRecoveryLease
+            && recoverTopology.pendingRequestID != oldTopologyRequest && recoverTopology.pendingRequestID != promoted.requestID
+            && recoverTopology.committedSwitchRecovery?.ticket == next
+        let topologyChild = recoverTopology.transport!
+        recoverTopology.stop()
+        topologyChild.isRunning = false
+        recoverTopology.handleTermination(status: 0, generation: 8)
+        NSScreen.screens = [.init(displayID: 1, modeRefreshRate: 120)]
         let empty = SceneDaemonClient()
         empty.warmSession()
         let unused = empty.transport!
@@ -832,6 +877,47 @@ extension Notification.Name {
     }
 }
 @MainActor final class SceneDaemonClient""")
+        topology = (IPC / "SceneDaemonClient+DisplayConfiguration.swift").read_text()
+        screen = (IPC.parent / "Frame/SceneScreenTopology.swift").read_text()
+        support = support.replace("@MainActor final class SceneDaemonClient", r"""
+@MainActor struct NSScreen {
+    let displayID: UInt32
+    let modeRefreshRate: Double
+    static var screens = [Self(displayID: 1, modeRefreshRate: 120)]
+}
+struct SceneScreenTopology: Equatable {
+    let displayID: UInt32
+    let modeRefreshRate: Double?
+    let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    let backingScaleFactor: CGFloat = 1
+    let unknownModeRefreshLimit: Double? = nil
+    static let conservativeCadenceLimit: Double = 60
+    @MainActor static func capture(screens: [NSScreen]) -> [Self] {
+        screens.map { .init(displayID: $0.displayID, modeRefreshRate: $0.modeRefreshRate) }
+    }
+    // DISPLAY_POLICY
+}
+@MainActor final class SceneDaemonClient""")
+        support = support.replace("// DISPLAY_POLICY", "\n".join(method(screen, signature) for signature in (
+            "static func hasSameGeometry(_ lhs: [Self], _ rhs: [Self]) -> Bool",
+            "static func cadenceLimit(for screens: [Self]) -> Double",
+        )))
+        support = support.replace("func flushDeferredDisplayConfigurationUpdate() {}", """
+    var deferredDisplayConfigurationUpdate = false, multiDisplayEnabled = true
+    var displayConfiguration = SceneScreenTopology.capture(screens: NSScreen.screens)
+    var configuredAnimationCadenceLimit: Double { SceneScreenTopology.cadenceLimit(for: displayConfiguration) }
+    var cadenceNotifications = 0
+    func notifyAnimationCadenceChanged() { cadenceNotifications += 1 }
+""")
+        support = support.replace("func sendDisplayConfiguration(){}", "")
+        support += "\n" + "\n".join(method(topology, signature) for signature in (
+            "var configuredWallpaperScreens: [NSScreen]",
+            "func updateDisplayConfiguration(multiDisplayEnabled: Bool)",
+            "func flushDeferredDisplayConfigurationUpdate()",
+            "func adoptDeferredDisplayConfigurationForNewEndpoint()",
+            "private func installDisplayConfiguration(_ configuration: [SceneScreenTopology])",
+            "func sendDisplayConfiguration()",
+        )) + "\n"
         double_stub = "    static func double(_ raw:Any?)->Double? { raw as? Double }"
         support = support.replace(double_stub,
             method(events, "private static func double(_ raw: Any?) -> Double?"))
