@@ -937,10 +937,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a59447fd00d8a61516f7cb908c2d8c202c5cdf9c541e979c90705a62853bb133",
+        "sourceSHA256": "866001257b3882d04a53688f6ab41330655e5d6931aff38fc79e90b0eb28911c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作者原文、目录准备及 QuickJS C 身份、父层、特效预算、诊断和回退路径。",
-        "limitations": "Linux C 准入与准备阶段已对照；未做实际 macOS App/Metal 首帧验收。"
+        "scope": "复核作者原文、目录准备、底材质候选索引及 QuickJS C 准入的诊断和回退路径。",
+        "limitations": "仅核 Linux C 准入与 Swift 底材质候选路由，不是实际 macOS App/Metal 首帧验收。"
       }
     },
     {

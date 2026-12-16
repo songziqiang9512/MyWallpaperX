@@ -127,7 +127,7 @@ nonisolated struct SceneRuntimeModelBuilder {
             SceneTimelineTargetCompiler.compile(descriptor: renderDescriptor)
                 .bindings.map(\.target)
         )
-        let structuralPropertyVectorProjection = SceneScriptVectorProgram.project(
+        let startupScriptTargets = SceneScriptVectorProgram.startupProjectionTargets(
             descriptor: renderDescriptor,
             scriptBindings: sceneDocument.scriptBindings,
             timelineTargets: timelineTargets
@@ -157,7 +157,7 @@ nonisolated struct SceneRuntimeModelBuilder {
                 to: scalarProjectedDescriptor
             )
         let particleProjectedDescriptor = SceneScriptParticleProjection.apply(
-            admittedTargets: projectedScalarTargets.union(structuralPropertyVectorProjection.targets),
+            admittedTargets: projectedScalarTargets.union(startupScriptTargets),
             to: fallbackProjectedDescriptor
         )
         // A failed optional scale producer keeps the resolved authored current.
@@ -168,10 +168,8 @@ nonisolated struct SceneRuntimeModelBuilder {
             in: runtimeDescriptor
         )
         let typedVisibilityOwnerLayerIDs = Set(
-            structuralPropertyVectorProjection.uniqueCandidates.compactMap {
-                candidate -> Int? in
-                guard case let .layer(layerID, .visibility) =
-                        candidate.definition.target else { return nil }
+            startupScriptTargets.compactMap { target -> Int? in
+                guard case let .layer(layerID, .visibility) = target else { return nil }
                 return layerID
             }
         )
@@ -191,7 +189,7 @@ nonisolated struct SceneRuntimeModelBuilder {
         )
         let visibilityPreparationTargets = SceneDynamicLayerVisibilityRouteAdmission.targets(
             in: runtimeDescriptor,
-            candidates: propertyVisibilityTargets.union(structuralPropertyVectorProjection.targets),
+            candidates: propertyVisibilityTargets.union(startupScriptTargets),
             hasScriptLayerAccess: !sceneDocument.scriptBindings.isEmpty
         )
         var colorConsumerLayerIDs = visibleLayerIDs.union(typedVisibilityOwnerLayerIDs)

@@ -46,16 +46,47 @@ nonisolated enum SceneBaseMaterialColorModulationCompiler {
     ) -> [Binding] {
         guard !shaderContracts.isEmpty else { return [] }
         let dynamicPaths = Set(dynamicImageModelPaths.map(normalized))
-        let modelPaths = dynamicPaths.union(descriptor.layers.compactMap(\.imagePath).map(normalized))
+        guard !descriptor.modelMaterialLinks.isEmpty else {
+#if DEBUG
+            let modelPaths = dynamicPaths.union(descriptor.layers.compactMap(\.imagePath).map(normalized))
+            for modelPath in modelPaths.sorted() { _ = reject(modelPath, "model-material-link") }
+#endif
+            return []
+        }
+        // Store positions so rejected models do not copy large layer values.
+        var layersByModel: [String: [Int]] = [:]
+        for (index, layer) in descriptor.layers.enumerated() {
+            if let path = layer.imagePath { layersByModel[normalized(path), default: []].append(index) }
+        }
+        let modelPaths = dynamicPaths.union(layersByModel.keys)
+        guard !modelPaths.isEmpty else { return [] }
+        let linksByModel = Dictionary(grouping: descriptor.modelMaterialLinks) { normalized($0.modelPath) }
+        let passesByMaterial = Dictionary(grouping: descriptor.materialPasses) { normalized($0.materialPath) }
+        var contractsByShader: [String: [SceneShaderContract]]?
         return modelPaths.sorted().compactMap { modelPath in
             let hasDynamicImageDemand = dynamicPaths.contains(modelPath)
+            // Keep the original path comparison separate from emitted identity.
+            guard let links = linksByModel[normalized(modelPath)],
+                  links.count == 1, let materialPath = links[0].materialPath else {
+                return reject(modelPath, "model-material-link")
+            }
+            guard let passes = passesByMaterial[normalized(materialPath)], passes.count == 1 else {
+                return reject(modelPath, "material-pass-count")
+            }
             guard let result = binding(
                 modelPath: modelPath,
-                descriptor: descriptor,
-                shaderContracts: shaderContracts,
+                pass: passes[0],
+                sourceLayers: {
+                    (layersByModel[normalized(modelPath)] ?? []).map { descriptor.layers[$0] }
+                },
                 hasDynamicImageDemand: hasDynamicImageDemand,
-                admittedLayerColorConsumerIDs:
-                    admittedLayerColorConsumerIDs
+                admittedLayerColorConsumerIDs: admittedLayerColorConsumerIDs,
+                contractsForShader: { path in
+                    if contractsByShader == nil {
+                        contractsByShader = Dictionary(grouping: shaderContracts) { normalizedShader($0.identity) }
+                    }
+                    return contractsByShader?[normalizedShader(path)] ?? []
+                }
             ), result.scriptSource == nil || hasDynamicImageDemand else { return nil }
             return result
         }
@@ -63,24 +94,12 @@ nonisolated enum SceneBaseMaterialColorModulationCompiler {
 
     private static func binding(
         modelPath: String,
-        descriptor: SceneRenderDescriptor,
-        shaderContracts: [SceneShaderContract],
+        pass: SceneRenderDescriptor.MaterialPassDescriptor,
+        sourceLayers: () -> [SceneRenderDescriptor.Layer],
         hasDynamicImageDemand: Bool,
-        admittedLayerColorConsumerIDs: Set<Int>
+        admittedLayerColorConsumerIDs: Set<Int>,
+        contractsForShader: (String) -> [SceneShaderContract]
     ) -> Binding? {
-        let links = descriptor.modelMaterialLinks.filter {
-            normalized($0.modelPath) == normalized(modelPath)
-        }
-        guard links.count == 1,
-              let materialPath = links[0].materialPath else {
-            return reject(modelPath, "model-material-link")
-        }
-        let passes = descriptor.materialPasses.filter {
-            normalized($0.materialPath) == normalized(materialPath)
-        }
-        guard passes.count == 1, let pass = passes.first else {
-            return reject(modelPath, "material-pass-count")
-        }
         guard
               pass.passIndex == 0,
               pass.userShaderValues.isEmpty,
@@ -97,9 +116,7 @@ nonisolated enum SceneBaseMaterialColorModulationCompiler {
             return reject(modelPath, "material-pass-shape")
         }
 
-        let sourceLayers = descriptor.layers.filter {
-            $0.imagePath.map(normalized) == normalized(modelPath)
-        }
+        let sourceLayers = sourceLayers()
         let hasHiddenSource = sourceLayers.contains { $0.visible == false }
         // Validate every consumer before selecting the authored context. A
         // filtered subset could silently skip the first reference or apply the
@@ -119,9 +136,7 @@ nonisolated enum SceneBaseMaterialColorModulationCompiler {
             return reject(modelPath, "source-layer-consumer")
         }
 
-        let contracts = shaderContracts.filter {
-            normalizedShader($0.identity) == normalizedShader(shaderPath)
-        }
+        let contracts = contractsForShader(shaderPath)
         guard contracts.count == 1, let contract = contracts.first,
               contract.sourceKind == .authoredSource,
               contract.diagnostics.isEmpty else {

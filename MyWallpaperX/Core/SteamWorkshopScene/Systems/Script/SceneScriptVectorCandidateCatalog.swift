@@ -1,6 +1,34 @@
 import Foundation
 
 nonisolated extension SceneScriptVectorProgram {
+    /// The load-time paint/particle projection only claims these targets.
+    /// No resource discovery, material planning or prepared seed is needed yet.
+    /// These targets cannot collide with a pass, material constant, or puppet owner.
+    static func startupProjectionTargets(
+        descriptor: SceneRenderDescriptor,
+        scriptBindings: [SceneScriptBindingIR],
+        timelineTargets: Set<SceneDynamicTarget>
+    ) -> Set<SceneDynamicTarget> {
+        var accepted: Set<SceneDynamicTarget> = []
+        var duplicates: Set<SceneDynamicTarget> = []
+        for (ordinal, binding) in scriptBindings.enumerated() where binding.owner.kind == .object {
+            let candidate: SceneScriptVectorCandidate?
+            switch binding.targetKey {
+            case "visible":
+                candidate = visibilityProjection(binding, authoredOrdinal: ordinal,
+                    descriptor: descriptor, collectsImageReferences: false)
+            case "colorn":
+                candidate = objectVectorProjection(binding, authoredOrdinal: ordinal,
+                    descriptor: descriptor, timelineTargets: timelineTargets)
+            default: continue
+            }
+            if let target = candidate?.definition.target, !accepted.insert(target).inserted {
+                duplicates.insert(target)
+            }
+        }
+        return accepted.subtracting(duplicates)
+    }
+
     static func project(
         descriptor: SceneRenderDescriptor,
         scriptBindings: [SceneScriptBindingIR],
@@ -351,6 +379,14 @@ nonisolated extension SceneScriptVectorProgram {
         ) {
             return candidate
         }
+        return objectVectorProjection(binding, authoredOrdinal: authoredOrdinal,
+            descriptor: descriptor, timelineTargets: timelineTargets)
+    }
+
+    private static func objectVectorProjection(
+        _ binding: SceneScriptBindingIR, authoredOrdinal: Int,
+        descriptor: SceneRenderDescriptor, timelineTargets: Set<SceneDynamicTarget>
+    ) -> SceneScriptVectorCandidate? {
         guard binding.owner.kind == .object,
               binding.valueType == .string,
               let sourceValue = binding.authoredValue?.stringValue,
@@ -656,7 +692,8 @@ nonisolated extension SceneScriptVectorProgram {
     private static func visibilityProjection(
         _ binding: SceneScriptBindingIR,
         authoredOrdinal: Int,
-        descriptor: SceneRenderDescriptor
+        descriptor: SceneRenderDescriptor,
+        collectsImageReferences: Bool = true
     ) -> SceneScriptVectorCandidate? {
         guard binding.owner.kind == .object,
               binding.targetKey == "visible",
@@ -666,11 +703,6 @@ nonisolated extension SceneScriptVectorProgram {
               let layerID = binding.owner.objectID,
               descriptor.layers.indices.contains(objectIndex) else { return nil }
         let layer = descriptor.layers[objectIndex]
-        let dynamicImageReferences =
-            SceneScriptDynamicImageReferenceAnalysis.references(
-                in: binding.source,
-                descriptor: descriptor
-            ) ?? []
         guard layer.id == layerID,
               layer.layerIndex == objectIndex,
               binding.targetPath == [
@@ -705,7 +737,9 @@ nonisolated extension SceneScriptVectorProgram {
                     inputs: properties
                 ),
             hasCurrentAnimation: false,
-            dynamicImageReferences: dynamicImageReferences,
+            dynamicImageReferences: collectsImageReferences
+                ? SceneScriptDynamicImageReferenceAnalysis.references(in: binding.source, descriptor: descriptor) ?? []
+                : [],
             requiresStatefulOwner: true,
             evaluatesAfterSharedProviders: false,
             dynamicMaterialModelPath: nil,

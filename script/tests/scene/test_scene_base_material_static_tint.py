@@ -261,6 +261,13 @@ class SceneBaseMaterialStaticTintTests(unittest.TestCase):
         self.assertEqual(self.result["normalizedDuplicate"]["count"], 1)
         self.assertEqual(self.result["normalizedDuplicate"]["model"], "models/unseen/tint.json")
 
+    def test_lookup_aliases_keep_authored_context_and_reject_ambiguous_rows(self) -> None:
+        for name, context in [("indexedAliases", 58), ("indexedReversedAliases", 57)]:
+            row = self.result[name]
+            self.assertEqual(row, dict(self.result["staticNonwhite"], context=context))
+        for name in ["indexedAmbiguousLink", "indexedAmbiguousPass", "indexedAmbiguousContract"]:
+            self.assertEqual(self.result[name], {"count": 0})
+
     def test_unknown_user_and_conflicting_wrappers_are_unadmitted(self) -> None:
         for name in ["unknownWrapper", "userColor", "userAlpha", "userShaderValue",
                      "partialScript", "scriptStaticConflict", "animatedColor"]:

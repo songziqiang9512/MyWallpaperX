@@ -517,6 +517,22 @@ enum Harness {
         for mode in ["no-owner", "property", "property-child", "invalid-color", "script"] {
             let model = try SceneRuntimeModelBuilder().build(rootURL: directory.appendingPathComponent(mode))
             let descriptor = model.renderDescriptor
+            let authored = model.authoredRenderDescriptor
+            let timeline = Set(SceneTimelineTargetCompiler.compile(descriptor: authored).bindings.map(\.target))
+            let bindings = model.sceneDocument.scriptBindings
+            for inputs in [bindings, bindings + bindings, Array(bindings.reversed())] {
+                let full = SceneScriptVectorProgram.project(
+                    descriptor: authored, scriptBindings: inputs, timelineTargets: timeline
+                ).targets.filter { target in
+                    switch target {
+                    case .layer(_, .visibility), .particle: true
+                    default: false
+                    }
+                }
+                precondition(SceneScriptVectorProgram.startupProjectionTargets(
+                    descriptor: authored, scriptBindings: inputs, timelineTargets: timeline
+                ) == full)
+            }
             let colors = model.propertyVectorProjection.uniqueCandidates.filter {
                 if case .layer(_, .color) = $0.definition.target { return true }; return false
             }

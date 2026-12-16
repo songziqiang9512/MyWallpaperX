@@ -32,13 +32,17 @@ extension Harness {
         let particleColorRecovered = evaluateParticleColor(.vector3(1, 1, 1))
         let colorProjection = SceneScriptVectorProgram.project(descriptor: particleColorDescriptor,
             scriptBindings: colorBindings)
+        precondition(SceneScriptVectorProgram.startupProjectionTargets(descriptor: particleColorDescriptor,
+            scriptBindings: colorBindings, timelineTargets: []) == [particleColorTarget])
         let clearedParticleColor = SceneScriptParticleProjection.apply(
             admittedTargets: colorProjection.targets, to: particleColorDescriptor)
             .layers[3].particleInstanceOverride?.normalizedColor?.hasScript == false
         let rejectedParticleColors = [particleColorBindings(user: "conflict"),
             particleColorBindings(key: "color"), particleColorBindings(value: "0 1 1"),
             colorBindings + colorBindings].map {
-                SceneScriptVectorProgram.project(descriptor: particleColorDescriptor,
+                precondition(SceneScriptVectorProgram.startupProjectionTargets(descriptor: particleColorDescriptor,
+                    scriptBindings: $0, timelineTargets: []).isEmpty)
+                return SceneScriptVectorProgram.project(descriptor: particleColorDescriptor,
                     scriptBindings: $0).targets.isEmpty
             }
 

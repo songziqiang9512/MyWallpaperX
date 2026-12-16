@@ -64,9 +64,9 @@ private typealias Descriptor = SceneRenderDescriptor
 
     static func output(_ descriptor: Descriptor,
         dynamic: Set<String> = [], shader: SceneShaderContract? = nil,
-        consumers: Set<Int> = [57, 58]) -> [String: Any] {
+        consumers: Set<Int> = [57, 58], additionalShaders: [SceneShaderContract] = []) -> [String: Any] {
         let bindings = SceneBaseMaterialColorModulationCompiler.compile(
-            descriptor: descriptor, shaderContracts: [shader ?? contract()],
+            descriptor: descriptor, shaderContracts: [shader ?? contract()] + additionalShaders,
             dynamicImageModelPaths: dynamic, admittedLayerColorConsumerIDs: consumers)
         guard let first = bindings.first else { return ["count": 0] }
         return ["count": bindings.count, "model": first.modelPath, "context": first.sourceLayerID,
@@ -426,6 +426,27 @@ private typealias Descriptor = SceneRenderDescriptor
         aliasedColor.materialPasses[0].constantShaderValues["surfaceColor"] = userColor
         results["multipleColorAliases"] = output(aliasedColor)
         results["normalizedDuplicate"] = output(base, dynamic: ["MODELS\\UNSEEN\\TINT.JSON", "models/unseen/tint.json"])
+
+        // Lookup aliases still refer to one owner; aliases that name multiple
+        // authored links, passes or contracts are not silently collapsed.
+        var lookup = base
+        lookup.layers.insert(.init(id: 58, imagePath: " MODELS\\UNSEEN\\TINT.JSON "), at: 0)
+        lookup.modelMaterialLinks[0].materialPath = " MATERIALS\\UNSEEN\\TINT.JSON "
+        lookup.materialPasses[0].shaderPath = " SHADERS\\UNSEEN\\TINT.FRAG "
+        results["indexedAliases"] = output(lookup)
+        lookup.layers.reverse()
+        results["indexedReversedAliases"] = output(lookup)
+        var ambiguous = lookup
+        ambiguous.modelMaterialLinks.append(.init(modelPath: " MODELS\\UNSEEN\\TINT.JSON ", materialPath: nil))
+        results["indexedAmbiguousLink"] = output(ambiguous)
+        ambiguous = lookup
+        ambiguous.materialPasses.append(lookup.materialPasses[0])
+        ambiguous.materialPasses[1].materialPath = " MATERIALS\\UNSEEN\\TINT.JSON "
+        ambiguous.materialPasses[1].passIndex = 1
+        results["indexedAmbiguousPass"] = output(ambiguous)
+        results["indexedAmbiguousContract"] = output(lookup, shader: shader, additionalShaders: [
+            contract(identity: "shaders/UNSEEN/tint.vert")
+        ])
 
         var malformed = nonwhite
         malformed.rawValue = "0.2 junk 0.4 0.6"
