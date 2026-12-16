@@ -22,9 +22,12 @@ import Foundation
 
 extension SteamWorkshopService {
     func runUnsavedCancellationFixtureIfNeeded(mode: String, transport: Transport) async throws -> Bool {
-        guard mode.hasPrefix("unsaved-cancel-") else { return false }
+        let pausing = mode.hasPrefix("unsaved-pause-")
+        guard pausing || mode.hasPrefix("unsaved-cancel-") else { return false }
         let id = "123456", store = downloadJobStore
         transport.hold = true
+        var restored = 0
+        if pausing { prepareExplicitLibraryRestoration = { _ in { restored += 1 } } }
         downloadWorkshopItem(id: id)
         while !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
         let running = store.activeJob(forWorkshopItemId: id)!
@@ -36,25 +39,54 @@ extension SteamWorkshopService {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         let showFeedback = mode == "unsaved-cancel-feedback"
         statusMessage = "original status"
-        cancelDownloadImmediately(itemID: id, showFeedback: showFeedback)
+        if pausing { pauseDownload(itemID: id) }
+        else { cancelDownloadImmediately(itemID: id, showFeedback: showFeedback) }
         while !transport.commands.contains(where: { $0["command"] as? String == "cancelDownload" && $0["jobId"] as? String == key }) {
             await Task.yield()
         }
-        transport.finishHeldCancellation(jobId: key)
+        if mode == "unsaved-pause-success" { transport.finishHeldSuccess(jobId: key) }
+        else { transport.finishHeldCancellation(jobId: key) }
         while !activeDownloadTasks.isEmpty || terminalDownloadCleanupTask != nil { await Task.yield() }
         precondition(!store.lastSaveSucceeded && store.job(id: running.id) == running && store.history.isEmpty)
         precondition(downloadProgressStore.snapshot(for: id) == nil)
         precondition(downloadError?.contains("couldn’t be saved") == true,
-                     "physical stop without durable cancellation must report the write failure")
-        precondition(statusMessage == (showFeedback ? downloadError : "original status"))
+                     "physical stop without durable settlement must report the write failure")
+        precondition(statusMessage == (pausing || showFeedback ? downloadError : "original status"))
+        if pausing {
+            pauseDownload(itemID: id) // Still unwritable, not a successful pause.
+            precondition(!store.lastSaveSucceeded && store.job(id: running.id) == running)
+            precondition(!isDownloadPaused(itemID: id) && !canRequestDownload(id: id) && restored == 0)
+            precondition(FileManager.default.fileExists(atPath: running.stagingPath!))
+        }
         precondition(downloads.contains { $0.id == id }, "unsettled job must not be retired as cancelled")
         try FileManager.default.removeItem(at: url)
         try FileManager.default.moveItem(at: backup, to: url)
         processNextQueuedDownloadIfPossible()
         precondition(activeDownloadTasks.isEmpty && transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
+        if pausing && mode != "unsaved-pause-abandon" {
+            pauseDownload(itemID: id)
+            processNextQueuedDownloadIfPossible()
+            let queued = store.job(id: running.id)!
+            precondition(queued.state == .queued && queued.attempt == running.attempt && isDownloadPaused(itemID: id))
+            precondition(queued.stagingLeaseIdentity == running.stagingLeaseIdentity && restored == 0)
+            precondition(activeDownloadTasks.isEmpty && store.history.isEmpty)
+            transport.observedPersistedIdentityBeforeAcknowledgement = false
+            resumeDownload(itemID: id)
+            while !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
+            let starts = transport.commands.filter { $0["command"] as? String == "startDownload" }
+            precondition(starts.count == 2 && store.job(id: running.id)?.attempt == running.attempt + 1)
+            let payload = starts.last!["payload"] as! [String: Any]
+            precondition(payload["resumeStagingPath"] as? String == running.stagingPath)
+            transport.finishHeldSuccess()
+            while !activeDownloadTasks.isEmpty { await Task.yield() }
+            precondition(store.job(id: running.id)?.state == .completed && restored == 1 && steamJobItemPayloads.isEmpty)
+            await steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return true
+        }
         cancelDownloadImmediately(itemID: id, showFeedback: false)
         await terminalDownloadCleanupTask?.value
-        precondition(store.job(id: running.id)?.state == .cancelled)
+        precondition(store.job(id: running.id)?.state == .cancelled && steamJobItemPayloads.isEmpty && restored == 0)
         let reloaded = SteamDownloadJobStore(persistenceURL: url)
         precondition(reloaded.history.filter { $0.jobID == running.id }.map(\.outcome) == [.cancelled])
         precondition(!FileManager.default.fileExists(atPath: running.stagingPath!))

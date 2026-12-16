@@ -7,6 +7,8 @@ struct SteamWorkshopPendingDownloadRequest {
     /// Created only at an explicit user download admission. Recovered jobs
     /// have no in-memory callback and cannot revive a later library exclusion.
     var libraryRestoration: (() -> Void)? = nil
+    /// Retry a failed pause write only for this exact stopped transfer.
+    var unsavedPauseKey: String? = nil
 }
 
 /// Session-only, keyed by job and attempt. Never a durable queue state.
