@@ -200,6 +200,17 @@ final class PixabayService: ObservableObject {
     }
 
     func loadNextPage() {
+        guard searchFailure == nil else { return }
+        fetchContinuation()
+    }
+
+    func retrySearch() {
+        guard !isLoading, case .request = searchFailure else { return }
+        if hasMore { fetchContinuation() }
+        else { search(params: currentParams) }
+    }
+
+    private func fetchContinuation() {
         guard hasMore, !isLoading else { return }
         fetchPage(page: currentPage + 1, appending: true)
     }

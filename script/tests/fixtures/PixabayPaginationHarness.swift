@@ -386,8 +386,60 @@ nonisolated private final class ControlledPageProtocol: URLProtocol, @unchecked 
             && owner.errorMessage == nil && !owner.isLoading && owner.auditIndex()
         return checks
     }
+    @MainActor static func retry() async -> [String: Bool] {
+        let owner = service(), transport = ControlledPageProtocol.state
+        defer { owner.session.invalidateAndCancel() }
+        owner.search(params: .init(query: "retry-current", perPage: 2, order: .latest))
+        await wait("initial request") { transport.count("retry-current:1") == 1 }
+        transport.reply("retry-current:1", data: Data(), status: 500)
+        await owner.task()?.value
+        owner.toolbarQuery = "unsubmitted draft"
+        owner.retrySearch()
+        await wait("exact initial retry") { transport.count("retry-current:1") == 2 }
+        var checks = ["initial-retry-keeps-submitted-query": transport.parameters("retry-current:1")["order"] == "latest"]
+        transport.reply("retry-current:1", data: response([(10, "one"), (11, "two")], total: 6))
+        await owner.task()?.value
+        owner.loadNextPage()
+        await wait("continuation") { transport.count("retry-current:2") == 1 }
+        transport.reply("retry-current:2", data: Data(), status: 429)
+        await owner.task()?.value
+        let original = owner.items
+        owner.loadNextPage(); owner.loadNextPage()
+        checks["automatic-demand-cannot-retry-a-failed-continuation"] =
+            !owner.isLoading && owner.items == original && owner.errorMessage != nil && owner.page() == 1
+        owner.retrySearch(); owner.retrySearch()
+        await wait("continuation retry") { transport.count("retry-current:2") == 2 }
+        checks["explicit-retry-keeps-old-rows-and-retries-exact-page-once"] =
+            owner.items == original && owner.page() == 1 && owner.auditIndex()
+            && transport.count("retry-current:1") == 2
+            && transport.parameters("retry-current:2")["order"] == "latest"
+        transport.reply("retry-current:2", data: response([(11, "updated"), (12, "three")], total: 6))
+        await owner.task()?.value
+        checks["successful-retry-updates-and-appends-without-resetting-rows"] =
+            owner.items.map(\.id) == [10, 11, 12] && owner.items[1].tags == "updated"
+            && owner.page() == 2 && owner.hasMore && owner.errorMessage == nil && owner.auditIndex()
+        owner.loadNextPage()
+        await wait("unauthorized continuation") { transport.count("retry-current:3") == 1 }
+        transport.reply("retry-current:3", data: Data(), status: 403)
+        await owner.task()?.value
+        owner.loadNextPage(); owner.retrySearch()
+        if case .apiKey = owner.searchFailure {
+            checks["credential-failure-does-not-retry"] = !owner.isLoading && owner.items.count == 3
+        } else { checks["credential-failure-does-not-retry"] = false }
+        owner.refresh()
+        await wait("explicit refresh starts home") { transport.count("retry-current:1") == 3 }
+        checks["explicit-refresh-still-restarts-the-list"] = owner.items.isEmpty && !owner.hasMore
+        transport.reply("retry-current:1", data: response([(19, "current")], total: 1))
+        await owner.task()?.value
+        return checks
+    }
     @MainActor static func main() async {
-        let checks = CommandLine.arguments.last == "cancellation" ? await cancellation() : await pages()
+        let checks: [String: Bool]
+        switch CommandLine.arguments.last {
+        case "cancellation": checks = await cancellation()
+        case "retry": checks = await retry()
+        default: checks = await pages()
+        }
         print(String(data: try! JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }

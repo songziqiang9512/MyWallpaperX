@@ -38,8 +38,8 @@ class PixabayPaginationTests(unittest.TestCase):
         fields = "\n".join(next(line for line in source.splitlines() if line.startswith(prefix))
                            for prefix in field_prefixes)
         owner = "\n".join(declaration(source, signature) for signature in (
-            "    enum SearchFailure:", "    func clearAPIKeyAndReset(", "    func setAPIKeyAndSearch(", "    func search(params:", "    func loadNextPage(",
-            "    private func fetchPage(", "    private func buildURL(", "    func searchWithCurrentContext("))
+            "    enum SearchFailure:", "    func clearAPIKeyAndReset(", "    func setAPIKeyAndSearch(", "    func search(params:", "    func loadNextPage(", "    func retrySearch(", "    func refresh()",
+            "    private func fetchContinuation(", "    private func fetchPage(", "    private func buildURL(", "    func searchWithCurrentContext("))
         loop_body = "                        if let index = nextIndex[value.id]"
         self.assertEqual(owner.count(loop_body), 1)
         owner = owner.replace(loop_body, "                        self.mergeVisits += 1\n" + loop_body, 1)
@@ -65,7 +65,7 @@ class PixabayPaginationTests(unittest.TestCase):
                 (proof / "inputs.json").write_text(json.dumps({"inputs": inputs, "command": command,
                     "scope": __doc__, "transforms": ["extract owner/fields/decoder; count real merge loop entries; inject ephemeral URLSession in fixture"]}, indent=2))
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            modes = [os.environ["MWX_ONLINE_PAGINATION_MODE"]] if os.environ.get("MWX_ONLINE_PAGINATION_MODE") else ["pages", "cancellation"]
+            modes = [os.environ["MWX_ONLINE_PAGINATION_MODE"]] if os.environ.get("MWX_ONLINE_PAGINATION_MODE") else ["pages", "cancellation", "retry"]
             for mode in modes:
                 with self.subTest(mode=mode):
                     run = subprocess.run([str(work / "checks"), mode], capture_output=True, text=True,

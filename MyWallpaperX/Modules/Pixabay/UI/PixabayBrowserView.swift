@@ -331,7 +331,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     @objc private func retrySearch() {
-        service.searchWithCurrentContext()
+        service.retrySearch()
     }
 
     @objc private func startBrowsing() {
