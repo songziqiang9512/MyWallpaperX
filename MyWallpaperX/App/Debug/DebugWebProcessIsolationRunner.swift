@@ -502,10 +502,10 @@ enum DebugWebProcessIsolationRunner {
         }
         if let alternateURL = DebugVideoFixture.videoURL(named: "B") {
             let alternate = VideoWallpaper(title: "Alternate isolation video", path: alternateURL.path)
-            let oldPlayback = engine.activeVideoPlayback?.id
+            let oldPlayback = engine.activeVideoExecution?.id
             WallpaperManager.shared.requestDiagnosticVideo(alternate)
             let replaced = await waitUntil { engine.currentWallpaper?.path == alternate.path
-                && WallpaperManager.shared.pendingWallpaper == nil && engine.activeVideoPlayback?.id != oldPlayback }
+                && WallpaperManager.shared.pendingWallpaper == nil && engine.activeVideoExecution?.id != oldPlayback }
             WallpaperManager.shared.requestDiagnosticVideo(video)
             checks["videoToVideo"] = await waitUntil { replaced && engine.currentWallpaper?.path == video.path
                 && WallpaperManager.shared.pendingWallpaper == nil }

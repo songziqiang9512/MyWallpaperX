@@ -78,7 +78,6 @@ final class WebRuntimeDiagnosticsStore {
 @MainActor final class WallpaperEngine {
     enum PlaybackContentKind { case video, web }
     // REAL_VIDEO_SESSION
-    struct ActiveVideoPlayback { let id = UUID(); let wallpaper: VideoWallpaper; let path: String; let multiDisplayEnabled: Bool }
     static let playbackReadyNotification = Notification.Name("ready")
     static let playbackFailedNotification = Notification.Name("failed")
     var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
@@ -91,7 +90,6 @@ final class WebRuntimeDiagnosticsStore {
     var videoCandidate: VideoSwitchExecution?, activeVideoExecution: VideoSwitchExecution?
     var videoExecutions: [UUID: VideoSwitchExecution] = [:]
     var videoOutputAcknowledgements: [UUID: VideoOutputAcknowledgement] = [:]
-    var activeVideoPlayback: ActiveVideoPlayback?
     var videoEndState: (playbackID: UUID, delivered: Bool)?
     var displaySessions: [UInt32: DisplayDaemonSession] = [:], displayIDs: [UInt32] = [1, 2]
     var displayCrashCounts: [UInt32: Int] = [:]
@@ -389,8 +387,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
             '    var playbackIntentEpoch:UInt64=0\n    var videoEndDeliveryAdmission:(()->Bool)?\n'
             '    var currentWebRecordID:String?\n    func setWebAudioSpectrumRequested(_ value:Bool){}')
         shell = shell.replace('func adoptIntentEpoch(_ epoch: UInt64) {}', declaration(engine_text, '    public func adoptIntentEpoch('))
-        shell = shell.replace('    var activeVideoPlayback: ActiveVideoPlayback?',
-            declaration(engine_text, '    var activeVideoPlayback: ActiveVideoPlayback?'))
+        shell = shell.replace('    var videoCandidate: VideoSwitchExecution?, activeVideoExecution: VideoSwitchExecution?',
+            '    var videoCandidate: VideoSwitchExecution?\n' + declaration(engine_text, '    var activeVideoExecution:'))
         shell = shell.replace('func replayDeferredVideoEndIfNeeded() {}',
             declaration(event_path.read_text(), '    func replayDeferredVideoEndIfNeeded('))
         shell = shell.replace('// REAL_VIDEO_PAUSE', '\n'.join(declaration(pause_path.read_text(), signature) for signature in (

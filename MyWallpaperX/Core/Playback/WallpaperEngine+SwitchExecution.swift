@@ -277,11 +277,7 @@ extension WallpaperEngine {
             sendVideoExecutionControl("finalizeVideo", execution: execution, session: session)
             displayCrashCounts[display] = 0
         }
-        activeVideoPlayback = .init(wallpaper: execution.wallpaper, path: execution.path,
-            multiDisplayEnabled: execution.multiDisplayEnabled)
-        if execution.ended, let activeVideoPlayback {
-            videoEndState = (activeVideoPlayback.id, false)
-        }
+        if execution.ended { videoEndState = (execution.id, false) }
         currentWallpaper = execution.wallpaper
         currentContentPath = execution.path
         currentPlaybackContentKind = .video
@@ -482,7 +478,7 @@ extension WallpaperEngine {
         guard execution.retired, execution.retirementDisplays.isEmpty else { return }
         videoExecutions.removeValue(forKey: execution.id)
         if activeVideoExecution === execution, videoCandidate == nil {
-            activeVideoExecution = nil; activeVideoPlayback = nil
+            activeVideoExecution = nil
             if currentPlaybackContentKind == .video {
                 currentWallpaper = nil; currentContentPath = nil; currentPlaybackContentKind = nil
             }

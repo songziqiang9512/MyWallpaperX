@@ -58,17 +58,6 @@ public final class WallpaperEngine: NSObject {
     var displayCrashCounts: [CGDirectDisplayID: Int] = [:]
 
     var displaySessions: [CGDirectDisplayID: DisplayDaemonSession] = [:]
-    struct ActiveVideoPlayback {
-        let id = UUID()
-        let wallpaper: VideoWallpaper
-        let path: String
-        let multiDisplayEnabled: Bool
-    }
-    var activeVideoPlayback: ActiveVideoPlayback? {
-        didSet {
-            if activeVideoPlayback?.id != oldValue?.id { videoEndState = nil }
-        }
-    }
     var videoEndState: (playbackID: UUID, delivered: Bool)?
     var videoEndDeliveryAdmission: (() -> Bool)?
     var videoOutputAcknowledgements: [UUID: VideoOutputAcknowledgement] = [:]
@@ -81,7 +70,11 @@ public final class WallpaperEngine: NSObject {
     var currentPlaybackContentKind: PlaybackContentKind?
     var currentWebRecordID: String?
     var currentWebRequestID: UUID?
-    var activeVideoExecution: VideoSwitchExecution?
+    var activeVideoExecution: VideoSwitchExecution? {
+        didSet {
+            if activeVideoExecution?.id != oldValue?.id { videoEndState = nil }
+        }
+    }
     var videoPreparationWithdrawn: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?
@@ -193,7 +186,6 @@ public final class WallpaperEngine: NSObject {
         }
         videoCandidate = nil
         activeVideoExecution = nil
-        activeVideoPlayback = nil
         // Reclaim the actual owned sessions even when a cancelled transition
         // has already restored the active Web projection.
         for displayID in Array(displaySessions.keys) {

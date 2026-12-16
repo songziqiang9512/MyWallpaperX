@@ -70,7 +70,7 @@ extension WallpaperEngine {
             candidate.ended = true
             return
         }
-        guard let active = activeVideoPlayback, let path = event.videoPath,
+        guard let active = activeVideoExecution, let path = event.videoPath,
               normalizedPath(path) == active.path,
               let requestID = event.requestID,
               requestID == session.latestFinalizedPlayRequestID,
@@ -84,7 +84,7 @@ extension WallpaperEngine {
     func replayDeferredVideoEndIfNeeded() {
         guard let end = videoEndState, !end.delivered else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self, let active = self.activeVideoPlayback,
+            guard let self, let active = self.activeVideoExecution,
                   self.videoEndState?.playbackID == end.playbackID,
                   self.videoEndState?.delivered == false,
                   // Pause can arrive after EOF was queued on the main thread.

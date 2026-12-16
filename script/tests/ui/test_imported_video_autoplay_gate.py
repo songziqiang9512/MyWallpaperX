@@ -49,9 +49,7 @@ struct VideoWallpaper {let path:String;var id:String{path}}
     static let playbackEndedNotification=Notification.Name("ended")
     static let playbackReadyNotification=Notification.Name("legacy-ready")
     enum Kind {case video,web}
-    struct Active {let id=UUID();let path:String}
-    struct Execution {let id:UUID;let ticket:PlaybackSwitchTicket}
-    var activeVideoPlayback:Active?
+    struct Execution {let id:UUID;let ticket:PlaybackSwitchTicket;let path:String}
     var activeVideoExecution:Execution?
     var videoEndState:(playbackID:UUID,delivered:Bool)?
     var videoEndDeliveryAdmission:(()->Bool)?
@@ -76,7 +74,7 @@ struct VideoWallpaper {let path:String;var id:String{path}}
         Trace.values.append("cancelEndpoint");cancellation?(ticket);completion()
     }
     func adoptIntentEpoch(_ value:UInt64){epoch=value;Trace.values.append("adopt")}
-    func stopPlayback() { activeVideoPlayback = nil; activeVideoExecution = nil }
+    func stopPlayback() { activeVideoExecution = nil; videoEndState = nil }
     func cleanup(){cleanups += 1;Trace.values.append("cleanup")}
     // ENGINE_METHOD
 }
@@ -180,8 +178,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     if runtime == .video {
         native.onFinalize={
             let engine=WallpaperEngine.shared
-            engine.activeVideoPlayback = .init(path:path)
-            engine.activeVideoExecution = .init(id:native.id,ticket:ticket)
+            engine.activeVideoExecution = .init(id:native.id,ticket:ticket,path:path)
             engine.videoEndState=nil;engine.currentPlaybackContentKind = .video;engine.currentContentPath=path
         }
     }
@@ -608,7 +605,7 @@ final class PreferenceWrites: UserDefaults {
             object:nil,userInfo:["videoPath":"/new-video"])
         precondition(manager.autoSwitchTimer === timer && video.finalizations == 1,
             "duplicate proof cannot restart committed Video timer")
-        let retainedID=engine.activeVideoPlayback!.id
+        let retainedID=engine.activeVideoExecution!.id
         let pendingWeb=candidate(manager,.web)
         let adapter=engine.dedicatedWebHostAdapter as! WebDaemonHostAdapter
         adapter.hasPendingRequest=true
@@ -639,7 +636,7 @@ final class PreferenceWrites: UserDefaults {
             && manager.pendingWallpaper != nil,"same URL is a new typed execution, including an ended slot")
         explicitSameVideo.show(manager)
         precondition(manager.pendingWallpaper == nil && manager.autoSwitchTimer != nil
-            && engine.activeVideoPlayback?.id != retainedID && engine.videoEndState == nil)
+            && engine.activeVideoExecution?.id != retainedID && engine.videoEndState == nil)
         manager.stopAutoSwitchTimer()
         print("video-ready-timer-pass")
     }

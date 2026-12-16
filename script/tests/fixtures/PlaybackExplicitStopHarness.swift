@@ -156,7 +156,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 && manager.playbackSwitch.retirements.isEmpty && manager.switchEndpoints.isEmpty
                 && manager.switchSelections.isEmpty && engine.videoExecutions.isEmpty
                 && execution.retirementDisplays.isEmpty && execution.retirementCompletions.isEmpty
-                && engine.activeVideoExecution == nil && engine.activeVideoPlayback == nil
+                && engine.activeVideoExecution == nil
                 && manager.libraryPlaybackSequence.committed == nil && manager.autoSwitchTimer == nil
         }
         do {
@@ -192,7 +192,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             // retirement. Their original immediate cleanup stays intact.
             engine.stopPlayback()
             checks["direct-engine-stop-without-retirement-keeps-prior-cleanup-semantics"] = engine.videoExecutions.isEmpty
-                && engine.activeVideoExecution == nil && engine.activeVideoPlayback == nil
+                && engine.activeVideoExecution == nil
                 && engine.displaySessions.isEmpty && sessions.allSatisfy { $0.transport.stopRequested }
             for session in sessions { session.transport.end() }
             manager.stopAutoSwitchTimer()
@@ -521,6 +521,97 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 && engine.deferredVideoPreparation?.shouldLoop == false && !old.shouldLoop && !visible.shouldLoop
             manager.stopCurrentPlayback()
             for session in old.sessions.values { session.transport.end() }
+        }
+        for reason in ["new-ticket", "same-ticket", "retiring-a", "replay-deferred", "old-pipe-tail"] {
+            let engine = WallpaperEngine()
+            defer {
+                engine.stopPlayback()
+            }
+            engine.displayIDs = [1, 2]
+            engine.videoEndDeliveryAdmission = { false }
+            var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
+            engine.switchPrepared = { _, value in endpoints[value.id] = value; value.activate() }
+            engine.switchVisible = { _, executionID in endpoints[executionID]!.finalize() }
+            let aTicket = PlaybackSwitchTicket(epoch: 1, id: UUID(), runtime: .video)
+            engine.prepareVideoSwitch(.init(path: paths[0]), ticket: aTicket, multiDisplayEnabled: true,
+                videoFillMode: "fit", shouldLoopCurrentItem: false)
+            let a = engine.videoCandidate!
+            for peer in a.sessions.values { engine.videoDidPrepare(event("prepared", execution: a, session: peer), session: peer) }
+            show(engine, a)
+            precondition(a.finalized)
+            let retained = a.sessions[1]!, departing = a.sessions[2]!
+            func observeEnd(_ execution: WallpaperEngine.VideoSwitchExecution, on peer: WallpaperEngine.DisplayDaemonSession) throws {
+                engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: execution, session: peer)), for: peer)
+            }
+            func drain() async {
+                await withCheckedContinuation { resume in DispatchQueue.main.async { resume.resume() } }
+            }
+            var notices: [UUID] = []
+            let observer = NotificationCenter.default.addObserver(forName: WallpaperEngine.playbackEndedNotification, object: nil, queue: nil) { note in
+                MainActor.assumeIsolated {
+                    if let execution = note.userInfo?["executionID"] as? UUID { notices.append(execution) }
+                }
+            }
+            defer { NotificationCenter.default.removeObserver(observer) }
+            let aEnd = engine.videoEndState?.playbackID
+            if reason != "retiring-a" {
+                try observeEnd(a, on: retained)
+                precondition(engine.videoEndState?.delivered == false && engine.videoEndState?.playbackID != aEnd)
+            }
+            let bTicket = reason == "same-ticket" ? aTicket : PlaybackSwitchTicket(epoch: 2, id: UUID(), runtime: .video)
+            engine.switchPrepared = { _, value in endpoints[value.id] = value; value.activate() }
+            engine.switchVisible = { _, _ in } // Keep an in-flight handoff.
+            engine.prepareVideoSwitch(.init(path: paths[0]), ticket: bTicket, multiDisplayEnabled: reason != "retiring-a",
+                videoFillMode: "fit", shouldLoopCurrentItem: false)
+            let b = engine.videoCandidate!
+            for peer in b.sessions.values { engine.videoDidPrepare(event("prepared", execution: b, session: peer), session: peer) }
+            precondition(engine.activeVideoExecution === a && b.activated && !b.finalized)
+            if reason == "retiring-a" {
+                show(engine, b)
+                var completed = false
+                endpoints[a.id]!.retire(bTicket) { completed = true }
+                precondition(a.retired && !completed && engine.activeVideoExecution === a && engine.videoCandidate === b)
+                try observeEnd(a, on: retained)
+                await drain()
+                checks["retiring-a-has-old-eof-until-exact-retirement"] = engine.videoEndState?.delivered == false && notices.isEmpty
+                departing.transport.end()
+                precondition(completed && !b.finalized && engine.activeVideoExecution === a)
+            }
+            if reason == "replay-deferred" {
+                var finished = false
+                endpoints[b.id]!.cancel { finished = true }
+                for peer in b.sessions.values {
+                    engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("cancelled", execution: b, session: peer)), for: peer)
+                }
+                precondition(finished && engine.activeVideoExecution === a)
+                engine.videoEndDeliveryAdmission = { true }
+                engine.replayDeferredVideoEndIfNeeded()
+                try observeEnd(a, on: departing)
+                await drain()
+                checks["retained-a-eof-resumes-once-after-cancelled-b"] = notices == [a.id]
+                continue
+            }
+            if reason != "retiring-a" { show(engine, b) }
+            precondition(!b.finalized && engine.activeVideoExecution === a)
+            // Both screens (or the one remaining target) can report the same
+            // candidate's same-path EOF before finalize; it remains undelivered.
+            if reason != "old-pipe-tail" {
+                for peer in b.sessions.values { try observeEnd(b, on: peer) }
+            }
+            let previousEOF = engine.videoEndState?.playbackID
+            endpoints[b.id]!.finalize()
+            precondition(engine.activeVideoExecution === b && b.finalized && a.id != b.id)
+            checks["same-path-\(reason)-replaces-only-at-finalize"] = reason == "old-pipe-tail"
+                ? engine.videoEndState == nil
+                : engine.videoEndState?.playbackID != previousEOF && engine.videoEndState?.delivered == false
+            try observeEnd(a, on: retained)
+            engine.videoEndDeliveryAdmission = { true }
+            engine.replayDeferredVideoEndIfNeeded()
+            await drain()
+            checks["same-path-\(reason)-late-a-cannot-steal-eof"] = notices == (reason == "old-pipe-tail" ? [] : [b.id])
+            if let end = b.sessions[1] { try observeEnd(b, on: end) }
+            await drain()
+            checks["same-path-\(reason)-b-eof-is-once"] = notices == [b.id]
         }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
