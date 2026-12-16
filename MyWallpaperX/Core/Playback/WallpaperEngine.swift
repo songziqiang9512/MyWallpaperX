@@ -223,16 +223,12 @@ public final class WallpaperEngine: NSObject {
         dispatchWebRuntimeCommand(.setVolume(effectiveVolume))
         // A preparing Web surface may still retain the previous video sessions.
         // Every live surface obeys the same result throughout the transition.
-        for session in displaySessions.values where session.process.isRunning {
-            send(DaemonCommand(action: "setVolume", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil, volume: effectiveVolume, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
-        }
+        sendVideoControl(DaemonCommand(action: "setVolume", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil, volume: effectiveVolume, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil))
     }
 
     public func setFillMode(_ fillMode: String) {
         updateVideoExecutionPolicies(fillMode: fillMode)
-        for session in displaySessions.values where session.process.isRunning {
-            send(DaemonCommand(action: "setFillMode", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: fillMode, shouldLoopCurrentItem: nil, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
-        }
+        sendVideoControl(DaemonCommand(action: "setFillMode", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: fillMode, shouldLoopCurrentItem: nil, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil))
     }
 
     public func setLoopCurrentItem(_ shouldLoop: Bool) {
@@ -241,9 +237,7 @@ public final class WallpaperEngine: NSObject {
         // an admitted or queued Video preparation already owns its policy.
         guard activeVideoExecution?.retired == false || videoCandidate != nil || deferredVideoPreparation != nil else { return }
         updateVideoExecutionPolicies(shouldLoop: shouldLoop)
-        for session in displaySessions.values where session.process.isRunning {
-            send(DaemonCommand(action: "setLoop", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: shouldLoop, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
-        }
+        sendVideoControl(DaemonCommand(action: "setLoop", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: shouldLoop, volume: nil, playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil))
     }
 
     public func setPlaybackRate(_ rate: Float) {
@@ -254,9 +248,7 @@ public final class WallpaperEngine: NSObject {
         guard !playbackPaused else { return }
         // A preparing Web surface may still retain the previous video sessions.
         // Every live surface obeys the same result throughout the transition.
-        for session in displaySessions.values where session.process.isRunning {
-            send(DaemonCommand(action: "resume", videoPath: nil, framePath: nil, propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil, volume: nil, playbackRate: clampedRate, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil, spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil, spectrumPeakCapsEnabled: nil, requestID: nil), to: session)
-        }
+        sendVideoControl(videoPauseCommand(false))
     }
 
     public func isPlaying() -> Bool {
@@ -267,7 +259,7 @@ public final class WallpaperEngine: NSObject {
         }
 
         guard let active = activeVideoExecution, active.finalized, !active.retired else { return false }
-        return active.sessions.values.contains { $0.process.isRunning }
+        return active.displayRequests.values.contains { $0.session.process.isRunning }
     }
 
     public func togglePlayback() {

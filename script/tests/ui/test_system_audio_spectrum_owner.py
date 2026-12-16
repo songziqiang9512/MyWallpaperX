@@ -295,6 +295,9 @@ struct HotkeySettingsSnapshot: Equatable { init(settings: WallpaperSettings) {} 
     enum Command { case pushAudioSpectrum([Float]) }
     func dispatchWebRuntimeCommand(_ value: Command) {}
     func send(_ command: DaemonCommand, to session: Session) { session.commands.append(command) }
+    func sendVideoControl(_ command: DaemonCommand) {
+        for session in displaySessions.values where session.process.isRunning { send(command, to: session) }
+    }
     func setVolume(_ value: Float) { effectiveVolumeNormalized = value / 100 }
     func setPlaybackRate(_ value: Float) { targetPlaybackRate = value }
     func setFillMode(_ value: String) { fillModeCommands.append(value) }

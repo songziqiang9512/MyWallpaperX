@@ -13,13 +13,17 @@ extension WallpaperEngine {
         var multiDisplayEnabled: Bool
         var fillMode: String
         var shouldLoop: Bool
-        var sessions: [UInt32: DisplayDaemonSession] = [:]
-        var requests: [UInt32: Int] = [:]
-        var generations: [UInt32: UInt64] = [:]
+
+        struct DisplayRequest {
+            let session: DisplayDaemonSession
+            let id: Int
+            var generation: UInt64? = nil
+        }
+        var displayRequests: [UInt32: DisplayRequest] = [:]
         var visibleDisplays: Set<UInt32> = []
         var exitedDisplays: Set<UInt32> = []
         var recoveryFailedBeforePreparation = false
-        var hasCompleteVisibility: Bool { !sessions.isEmpty && visibleDisplays.count == sessions.count }
+        var hasCompleteVisibility: Bool { !displayRequests.isEmpty && visibleDisplays.count == displayRequests.count }
         var lostDisplayDuringHandoff = false
         var cancellationDisplays: Set<UInt32> = []
         var cancellationCompletions: [() -> Void] = []
@@ -52,9 +56,8 @@ extension WallpaperEngine {
         let executionID: UUID
         let desired: Bool
         var pendingDisplays: Set<UInt32>
-        let sessions: [UInt32: DisplayDaemonSession]
-        let requests: [UInt32: Int]
-        var awaitingExit: Set<UInt32> = []
+        let displayRequests: [UInt32: VideoSwitchExecution.DisplayRequest]
+        var waitsForPhysicalExit = false
         var succeeded = true
         let completion: (Bool) -> Void
     }
@@ -82,7 +85,7 @@ extension WallpaperEngine {
               active.multiDisplayEnabled != enabled else { return }
         active.multiDisplayEnabled = enabled
         let targets = videoTargetDisplayIDs(multiDisplayEnabled: enabled)
-        guard !targets.isEmpty, Set(active.sessions.keys) != Set(targets) else { return }
+        guard !targets.isEmpty, Set(active.displayRequests.keys) != Set(targets) else { return }
         prepareVideoSwitch(active.wallpaper, ticket: active.ticket,
             multiDisplayEnabled: enabled, videoFillMode: active.fillMode, shouldLoopCurrentItem: active.shouldLoop)
     }
@@ -131,10 +134,9 @@ extension WallpaperEngine {
             guard let session = ensureSession(for: display) else {
                 failVideoExecution(execution, message: String(localized: "Couldn’t start the video playback process")); return
             }
-            execution.sessions[display] = session
             session.nextRequestID += 1
             let request = session.nextRequestID
-            execution.requests[display] = request
+            execution.displayRequests[display] = .init(session: session, id: request)
 #if DEBUG
             session.latestRequestedPlayRequestID = request
             session.latestReadyPlayRequestID = nil
@@ -152,7 +154,7 @@ extension WallpaperEngine {
                 spectrumPeakCapsEnabled: currentSystemAudioSpectrumPeakCapsEnabled, requestID: request)
             command.cohortID = execution.id
             send(command, to: session)
-            sendPlaybackPaused(playbackPaused, to: session)
+            send(videoPauseCommand(playbackPaused), to: session)
         }
         armVideoTimeout(execution, seconds: 45)
         PlaybackPolicyController.shared.refresh()
@@ -176,20 +178,21 @@ extension WallpaperEngine {
         }
     }
 
-    func videoExecution(for event: DaemonEvent, session: DisplayDaemonSession) -> VideoSwitchExecution? {
+    func videoExecution(for event: DaemonEvent, session: DisplayDaemonSession)
+        -> (VideoSwitchExecution, VideoSwitchExecution.DisplayRequest)? {
         guard let id = event.cohortID, let execution = videoExecutions[id],
-              execution.sessions[session.displayID] === session,
-              execution.requests[session.displayID] == event.requestID else { return nil }
-        return execution
+              let request = execution.displayRequests[session.displayID], request.session === session,
+              request.id == event.requestID else { return nil }
+        return (execution, request)
     }
 
     func videoDidPrepare(_ event: DaemonEvent, session: DisplayDaemonSession) {
-        guard let execution = videoExecution(for: event, session: session),
+        guard let (execution, _) = videoExecution(for: event, session: session),
               videoCandidate === execution, !execution.cancelling,
               let generation = event.preparationGeneration else { return }
-        execution.generations[session.displayID] = generation
-        guard execution.generations.count == execution.sessions.count,
-              !execution.didReportPrepared else { return }
+        execution.displayRequests[session.displayID]?.generation = generation
+        guard !execution.didReportPrepared,
+              execution.displayRequests.values.allSatisfy({ $0.generation != nil }) else { return }
         execution.didReportPrepared = true
         let endpoint = videoEndpoint(execution)
         if let switchPrepared { switchPrepared(execution.ticket, endpoint) }
@@ -203,8 +206,8 @@ extension WallpaperEngine {
                       !execution.cancelling, !execution.activated else { return }
                 execution.activated = true
                 self.armVideoTimeout(execution, seconds: 8)
-                for session in execution.sessions.values {
-                    self.sendVideoExecutionControl("commitVideo", execution: execution, session: session)
+                for request in execution.displayRequests.values {
+                    self.sendVideoExecutionControl("commitVideo", execution: execution, request: request)
                 }
             },
             finalize: { [weak self, weak execution] in
@@ -226,10 +229,10 @@ extension WallpaperEngine {
     }
 
     private func pendingVideoActivation(_ event: DaemonEvent, session: DisplayDaemonSession) -> VideoSwitchExecution? {
-        guard event.displayID == session.displayID, let execution = videoExecution(for: event, session: session),
+        guard event.displayID == session.displayID, let (execution, request) = videoExecution(for: event, session: session),
               videoCandidate === execution, execution.activated, !execution.cancelling,
               event.activationID == execution.activationID,
-              let generation = execution.generations[session.displayID], event.preparationGeneration == generation,
+              let generation = request.generation, event.preparationGeneration == generation,
               !execution.visibleDisplays.contains(session.displayID) else { return nil }
         return execution
     }
@@ -266,13 +269,13 @@ extension WallpaperEngine {
         videoCandidate = nil
         activeVideoExecution = execution
         var needsDisplayRecovery = execution.lostDisplayDuringHandoff
-        for (display, session) in execution.sessions {
-            guard session.process.isRunning else {
+        for (display, request) in execution.displayRequests {
+            guard request.session.process.isRunning else {
                 needsDisplayRecovery = true
                 continue
             }
-            session.latestFinalizedPlayRequestID = execution.requests[display]
-            sendVideoExecutionControl("finalizeVideo", execution: execution, session: session)
+            request.session.latestFinalizedPlayRequestID = request.id
+            sendVideoExecutionControl("finalizeVideo", execution: execution, request: request)
             displayCrashCounts[display] = 0
         }
         if execution.ended { videoEndState = (execution.id, false) }
@@ -287,7 +290,7 @@ extension WallpaperEngine {
         guard activeVideoExecution === execution, !execution.retired, videoCandidate == nil else { return }
         let targets = videoTargetDisplayIDs(multiDisplayEnabled: execution.multiDisplayEnabled)
         guard !targets.isEmpty,
-              needsDisplayRecovery || Set(execution.sessions.keys) != Set(targets) else { return }
+              needsDisplayRecovery || Set(execution.displayRequests.keys) != Set(targets) else { return }
         prepareVideoSwitch(execution.wallpaper, ticket: execution.ticket,
             multiDisplayEnabled: execution.multiDisplayEnabled, videoFillMode: execution.fillMode,
             shouldLoopCurrentItem: execution.shouldLoop)
@@ -307,16 +310,16 @@ extension WallpaperEngine {
     }
 
     private func sendVideoExecutionControl(_ action: String, execution: VideoSwitchExecution,
-                                          session: DisplayDaemonSession) {
+                                          request: VideoSwitchExecution.DisplayRequest) {
         var command = DaemonCommand(action: action, videoPath: nil, framePath: nil,
             propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil, volume: nil,
             playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil,
             spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil,
-            spectrumPeakCapsEnabled: nil, requestID: execution.requests[session.displayID])
+            spectrumPeakCapsEnabled: nil, requestID: request.id)
         command.cohortID = execution.id
         command.activationID = execution.activationID
-        command.preparationGeneration = execution.generations[session.displayID]
-        send(command, to: session)
+        command.preparationGeneration = request.generation
+        send(command, to: request.session)
     }
 
     func cancelVideoExecution(_ execution: VideoSwitchExecution, completion: @escaping () -> Void) {
@@ -326,15 +329,15 @@ extension WallpaperEngine {
         execution.cancelling = true
         execution.timeout?.cancel()
         if videoCandidate === execution { videoCandidate = nil }
-        execution.cancellationDisplays = Set(execution.sessions.keys)
+        execution.cancellationDisplays = Set(execution.displayRequests.keys)
         if execution.didReportPrepared, !execution.activated {
             // Drop a parked recovery before any ACK can reenter the Manager.
             // Its endpoint joins this cancellation, never a second command.
             videoPreparationWithdrawn?(execution.ticket, execution.id)
         }
-        for (display, session) in execution.sessions {
-            if !session.process.isRunning { execution.cancellationDisplays.remove(display) }
-            else { sendVideoExecutionControl("cancelVideoPreparation", execution: execution, session: session) }
+        for (display, request) in execution.displayRequests {
+            if !request.session.process.isRunning { execution.cancellationDisplays.remove(display) }
+            else { sendVideoExecutionControl("cancelVideoPreparation", execution: execution, request: request) }
         }
         guard !execution.retired else { return }
         if execution.cancellationDisplays.isEmpty {
@@ -344,7 +347,7 @@ extension WallpaperEngine {
         let timeout = DispatchWorkItem { [weak self, weak execution] in
             guard let self, let execution, !execution.cancellationDisplays.isEmpty else { return }
             for display in execution.cancellationDisplays {
-                guard let session = execution.sessions[display] else { continue }
+                guard let session = execution.displayRequests[display]?.session else { continue }
                 // No ACK means silence/visibility is unproved. Reclaim the exact
                 // helper; actual exit supplies the cancellation acknowledgement.
                 session.isClosingVideoInput = true
@@ -357,9 +360,8 @@ extension WallpaperEngine {
     }
 
     func videoDidCancel(_ event: DaemonEvent, session: DisplayDaemonSession) {
-        guard let execution = videoExecution(for: event, session: session), execution.cancelling,
-              event.activationID == execution.activationID,
-              event.preparationGeneration == execution.generations[session.displayID] else { return }
+        guard let (execution, request) = videoExecution(for: event, session: session), execution.cancelling,
+              event.activationID == execution.activationID, event.preparationGeneration == request.generation else { return }
         guard !session.isClosingVideoInput else { return }
         execution.cancellationDisplays.remove(session.displayID)
         finishVideoCancellationIfPossible(execution)
@@ -370,14 +372,11 @@ extension WallpaperEngine {
         execution.timeout?.cancel(); execution.timeout = nil
         execution.retired = true
         videoExecutions.removeValue(forKey: execution.id)
-        for (display, session) in execution.sessions {
-            let hasExecutionOwner = videoExecutions.values.contains {
-                !$0.retired && !$0.cancelling && $0.sessions[display] === session
-            }
-            let hasActiveOwner = activeVideoExecution.map {
-                $0.finalized && !$0.retired && !$0.cancelling && $0.sessions[display] === session
-            } == true
-            guard !hasExecutionOwner, !hasActiveOwner else { continue }
+        for (display, request) in execution.displayRequests {
+            let session = request.session
+            guard !videoExecutions.values.contains(where: {
+                !$0.retired && !$0.cancelling && $0.displayRequests[display]?.session === session
+            }) else { continue }
             // A cancellation ACK proves the candidate withdrew its media and
             // window. An otherwise ownerless helper must also leave the live
             // display table; physical retention stays with its transport.
@@ -396,27 +395,26 @@ extension WallpaperEngine {
     private func setVideoOutputActive(_ execution: VideoSwitchExecution, active: Bool,
                                       completion: @escaping (Bool) -> Void) {
         guard !execution.retired else { completion(!active); return }
-        let live = execution.sessions.filter { $0.value.process.isRunning }
-        if active, live.count != execution.sessions.count { completion(false); return }
-        guard !live.isEmpty else { completion(!active); return }
+        let live = execution.displayRequests.filter { $0.value.session.process.isRunning }
+        guard !live.isEmpty, !active || live.count == execution.displayRequests.count else { completion(!active); return }
         let id = UUID()
         videoOutputAcknowledgements[id] = .init(executionID: execution.id, desired: active,
-            pendingDisplays: Set(live.keys), sessions: live, requests: execution.requests, completion: completion)
-        for (display, session) in live {
+            pendingDisplays: Set(live.keys), displayRequests: live, completion: completion)
+        for request in live.values {
             var command = DaemonCommand(action: "setOutputActivity", videoPath: nil, framePath: nil,
                 propertiesJSON: nil, fillMode: nil, shouldLoopCurrentItem: nil, volume: nil,
                 playbackRate: nil, spectrumEnabled: nil, spectrumLevels: nil, spectrumBarCount: nil,
                 spectrumColorHex: nil, spectrumOffsetX: nil, spectrumOffsetY: nil,
-                spectrumPeakCapsEnabled: nil, requestID: execution.requests[display])
+                spectrumPeakCapsEnabled: nil, requestID: request.id)
             command.cohortID = execution.id; command.outputActive = active; command.activityID = id
-            send(command, to: session)
+            send(command, to: request.session)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, var acknowledgement = self.videoOutputAcknowledgements[id] else { return }
-            acknowledgement.awaitingExit = acknowledgement.pendingDisplays
+            acknowledgement.waitsForPhysicalExit = true
             self.videoOutputAcknowledgements[id] = acknowledgement
             for display in acknowledgement.pendingDisplays {
-                guard let session = acknowledgement.sessions[display] else { continue }
+                guard let session = acknowledgement.displayRequests[display]?.session else { continue }
                 session.isClosingVideoInput = true
                 session.transport.requestGracefulStop(gracePeriod: 0)
             }
@@ -425,9 +423,9 @@ extension WallpaperEngine {
 
     func videoDidChangeOutputActivity(_ event: DaemonEvent, session: DisplayDaemonSession) {
         guard let id = event.activityID, var acknowledgement = videoOutputAcknowledgements[id],
-              acknowledgement.sessions[session.displayID] === session,
-              acknowledgement.requests[session.displayID] == event.requestID,
-              !acknowledgement.awaitingExit.contains(session.displayID),
+              let request = acknowledgement.displayRequests[session.displayID], request.session === session,
+              request.id == event.requestID,
+              !acknowledgement.waitsForPhysicalExit || !acknowledgement.pendingDisplays.contains(session.displayID),
               event.cohortID == acknowledgement.executionID else { return }
         acknowledgement.succeeded = acknowledgement.succeeded && event.outputActive == acknowledgement.desired
         acknowledgement.pendingDisplays.remove(session.displayID)
@@ -441,7 +439,7 @@ extension WallpaperEngine {
     private func retireVideoExecution(_ execution: VideoSwitchExecution, completion: @escaping () -> Void) {
         if pendingVideoRecovery === execution { pendingVideoRecovery = nil }
         if let recovery = videoCandidate, recovery !== execution, recovery.ticket == execution.ticket,
-           recovery.visibleDisplays.count != recovery.sessions.count {
+           recovery.visibleDisplays.count != recovery.displayRequests.count {
             cancelVideoExecution(recovery, completion: {})
         }
         if execution.retired {
@@ -452,14 +450,15 @@ extension WallpaperEngine {
         if !execution.finalized { cancelVideoExecution(execution, completion: completion); return }
         execution.retired = true
         execution.retirementCompletions.append(completion)
-        for (display, session) in execution.sessions {
+        for (display, request) in execution.displayRequests {
+            let session = request.session
             let sharesVisibleSuccessor = videoCandidate.map { successor in
-                successor !== execution && successor.sessions[display] === session
+                successor !== execution && successor.displayRequests[display]?.session === session
                     && successor.visibleDisplays.contains(display) && !successor.cancelling
             } == true
             // The candidate already occupies this helper's visible slot. Its
             // later finalize releases the retained old slot without killing it.
-            if sharesVisibleSuccessor || session.latestFinalizedPlayRequestID != execution.requests[display] { continue }
+            if sharesVisibleSuccessor || session.latestFinalizedPlayRequestID != request.id { continue }
             guard session.process.isRunning else { continue }
             execution.retirementDisplays.insert(display)
             if displaySessions[display] === session { terminateSession(for: display) }
@@ -487,8 +486,8 @@ extension WallpaperEngine {
 
     func recordVideoRecoveryFailureBeforePreparation(_ execution: VideoSwitchExecution) {
         guard !execution.didReportPrepared, let active = activeVideoExecution, active !== execution,
-              !active.retired, active.ticket == execution.ticket, !active.sessions.isEmpty,
-              active.sessions.values.allSatisfy({ !$0.process.isRunning }) else { return }
+              !active.retired, active.ticket == execution.ticket, !active.displayRequests.isEmpty,
+              active.displayRequests.values.allSatisfy({ !$0.session.process.isRunning }) else { return }
         // A real survivor keeps the current output and its own future recovery
         // opportunity. A terminated process may still owe its protocol tail.
         active.recoveryFailedBeforePreparation = true
@@ -522,7 +521,7 @@ extension WallpaperEngine {
         }
         // Record this exact physical owner before a joint R/A cancellation
         // callback can read the old execution's completed exits.
-        let owners = videoExecutions.values.filter { $0.sessions[session.displayID] === session }
+        let owners = videoExecutions.values.filter { $0.displayRequests[session.displayID]?.session === session }
         for execution in owners { execution.exitedDisplays.insert(session.displayID) }
         for execution in owners {
             if execution.retired {
@@ -537,10 +536,9 @@ extension WallpaperEngine {
         }
         for id in Array(videoOutputAcknowledgements.keys) {
             guard var acknowledgement = videoOutputAcknowledgements[id],
-                  acknowledgement.sessions[session.displayID] === session,
+                  acknowledgement.displayRequests[session.displayID]?.session === session,
                   acknowledgement.pendingDisplays.contains(session.displayID) else { continue }
             acknowledgement.pendingDisplays.remove(session.displayID)
-            acknowledgement.awaitingExit.remove(session.displayID)
             acknowledgement.succeeded = acknowledgement.succeeded && !acknowledgement.desired
             if acknowledgement.pendingDisplays.isEmpty {
                 videoOutputAcknowledgements.removeValue(forKey: id)
@@ -548,7 +546,7 @@ extension WallpaperEngine {
             } else { videoOutputAcknowledgements[id] = acknowledgement }
         }
         guard wasCurrent, let active = activeVideoExecution, !active.retired,
-              active.sessions[session.displayID] === session,
+              active.displayRequests[session.displayID]?.session === session,
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return }
         guard !settleVideoRecoveryLossIfPossible() else { return }
         pendingVideoRecovery = active
@@ -558,7 +556,7 @@ extension WallpaperEngine {
     @discardableResult
     private func settleVideoRecoveryLossIfPossible() -> Bool {
         guard let active = activeVideoExecution, active.recoveryFailedBeforePreparation, !active.retired,
-              active.exitedDisplays.count == active.sessions.count,
+              active.exitedDisplays.count == active.displayRequests.count,
               videoCandidate == nil, deferredVideoPreparation == nil, pendingVideoRecovery == nil,
               !videoExecutions.values.contains(where: { $0.cancelling && !$0.retired }),
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses,
@@ -581,9 +579,9 @@ extension WallpaperEngine {
         guard let active = pendingVideoRecovery, activeVideoExecution === active,
               !active.retired, videoCandidate == nil, deferredVideoPreparation == nil,
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return }
-        let failures = active.sessions.keys.map { displayCrashCounts[$0, default: 0] }.max() ?? 0
+        let failures = active.displayRequests.keys.map { displayCrashCounts[$0, default: 0] }.max() ?? 0
         let delay = DaemonRestartBackoff.delay(forConsecutiveFailureCount: failures)
-        for display in active.sessions.keys { displayCrashCounts[display, default: 0] += 1 }
+        for display in active.displayRequests.keys { displayCrashCounts[display, default: 0] += 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak active] in
             guard let self, let active, self.pendingVideoRecovery === active,
                   self.activeVideoExecution === active, self.videoCandidate == nil,

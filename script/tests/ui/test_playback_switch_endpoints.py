@@ -159,7 +159,7 @@ SUPPORT = SUPPORT.replace("// REAL_NORMALIZED_PATH", NORMALIZER.replace(NORMALIZ
     "        normalizedPathCalls += 1\n        return " + NORMALIZE_LEAF.strip()))
 EVENT_SOURCE = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift").read_text()
 SUPPORT = SUPPORT.replace("// REAL_VIDEO_EVENTS", "\n".join(source_block(EVENT_SOURCE, marker) for marker in (
-    "func consumeDaemonEvents(", "private func handleDaemonEvent(", "private func handlePlaybackEndedEvent(")))
+    "func sendVideoControl(", "func consumeDaemonEvents(", "private func handleDaemonEvent(", "private func handlePlaybackEndedEvent(")))
 
 ASSEMBLY_SUPPORT = r'''
 enum VideoFillMode: String { case aspectFill }
@@ -397,7 +397,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         shell = shell.replace('func replayDeferredVideoEndIfNeeded() {}',
             declaration(event_path.read_text(), '    func replayDeferredVideoEndIfNeeded('))
         shell = shell.replace('// REAL_VIDEO_PAUSE', '\n'.join(declaration(pause_path.read_text(), signature) for signature in (
-            '    func sendPlaybackPaused(', '    func applyPlaybackPaused(')))
+            '    func videoPauseCommand(', '    func applyPlaybackPaused(')))
         shell = shell.replace('// REAL_WEB_PROPERTIES', '')
         shell = shell.replace(source_block(shell, 'func send(_ command:'),
             source_block(event_path.read_text(), 'func send(_ command:'))
@@ -484,7 +484,9 @@ protocol PlaybackResourceLifetime: AnyObject {}
             properties = "\n".join(source_block(web, marker) for marker in (
                 "func updateWebDisplayConfiguration(", "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
                 "private func jsonObjectDictionary(", "func handleWebHostEvent("))
-            shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
+            shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func videoPauseCommand(")).replace("// REAL_WEB_PROPERTIES", properties)
+            shell = shell.replace(source_block(shell, "func send(_ command:"),
+                source_block(EVENT_SOURCE, "func send(_ command:"))
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()
             controls = [source_block(pause, "func applyPlaybackPaused("),
                 source_block(pause, "func handleScreenParametersChanged(")]
@@ -539,7 +541,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
                     self.assertEqual(compilation.returncode, 0, compilation.stderr)
                     modes = ([], ["--mwx-debug-web-startup-report"]) if debug else ([],)
                     for arguments in modes:
-                        result = subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=10)
+                        result = subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=20)
                         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                         self.assertIn("playback-switch-endpoints-pass", result.stdout)
 

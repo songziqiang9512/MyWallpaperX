@@ -22,6 +22,16 @@ extension WallpaperEngine {
         }
     }
 
+    /// A shared control is the same wire frame for every live Video helper.
+    func sendVideoControl(_ command: DaemonCommand) {
+        var packet: Data?
+        for session in displaySessions.values where session.process.isRunning && !session.isClosingVideoInput {
+            if packet == nil { packet = try? DaemonNewlineJSON.encode(command) }
+            guard let packet else { return }
+            session.transport.sendRequired(packet)
+        }
+    }
+
     func consumeDaemonEvents(from data: Data, for session: DisplayDaemonSession) {
         guard displaySessions[session.displayID] === session else { return }
         for line in session.outputFrames.append(data) {
@@ -48,7 +58,7 @@ extension WallpaperEngine {
         case "cancelled": videoDidCancel(event, session: session)
         case "outputActivityChanged": videoDidChangeOutputActivity(event, session: session)
         case "failed":
-            guard let execution = videoExecution(for: event, session: session),
+            guard let (execution, _) = videoExecution(for: event, session: session),
                   !execution.cancelling, !execution.retired else { return }
             if execution.finalized {
                 switchLost?(execution.ticket, event.message ?? "Video playback failed")
@@ -64,8 +74,8 @@ extension WallpaperEngine {
 
     private func handlePlaybackEndedEvent(_ event: DaemonEvent, for session: DisplayDaemonSession) {
         if let candidate = videoCandidate, candidate.activated, !candidate.cancelling,
-           candidate.sessions[session.displayID] === session,
-           candidate.requests[session.displayID] == event.requestID,
+           let request = candidate.displayRequests[session.displayID], request.session === session,
+           request.id == event.requestID,
            event.videoPath.map(normalizedPath) == candidate.path {
             candidate.ended = true
             return

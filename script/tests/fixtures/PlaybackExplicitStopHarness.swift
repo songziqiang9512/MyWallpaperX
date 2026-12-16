@@ -94,7 +94,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
         func event(_ type: String, execution: WallpaperEngine.VideoSwitchExecution,
                    session: WallpaperEngine.DisplayDaemonSession) -> DaemonEvent {
             var value = DaemonEvent(type: type, displayID: session.displayID,
-                requestID: execution.requests[session.displayID], message: nil, videoPath: execution.path, contentKind: "video")
+                requestID: execution.displayRequests[session.displayID]?.id, message: nil, videoPath: execution.path, contentKind: "video")
             value.cohortID = execution.id; value.activationID = execution.activationID; value.preparationGeneration = 1
             let rect = PlaybackSurfaceVisibility.Rect(CGRect(x: 0, y: 0, width: 200, height: 100))
             value.visibility = [.init(displayID: session.displayID, windowID: 10,
@@ -108,18 +108,18 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             -> (PlaybackSwitchTicket, WallpaperEngine.VideoSwitchExecution) {
             let ticket = manager.requestLibraryPlayback(reference: references[index], from: snapshot)!
             let execution = engine.videoCandidate!
-            for session in execution.sessions.values { engine.videoDidPrepare(event("prepared", execution: execution, session: session), session: session) }
+            for session in execution.displayRequests.values.map(\.session) { engine.videoDidPrepare(event("prepared", execution: execution, session: session), session: session) }
             return (ticket, execution)
         }
         func show(_ engine: WallpaperEngine, _ execution: WallpaperEngine.VideoSwitchExecution) {
-            for session in execution.sessions.values { engine.videoDidBecomeVisible(event("ready", execution: execution, session: session), session: session) }
+            for session in execution.displayRequests.values.map(\.session) { engine.videoDidBecomeVisible(event("ready", execution: execution, session: session), session: session) }
         }
         do {
             let (manager, engine, workspace, commands) = setup()
             let (ticket, execution) = prepare(manager, engine, index: 0); show(engine, execution)
             precondition(manager.playbackSwitch.committed?.ticket == ticket
                 && manager.libraryPlaybackSequence.committed?.ticket == ticket && execution.finalized)
-            let sessions = execution.sessions.values.sorted { $0.displayID < $1.displayID }
+            let sessions = execution.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             precondition(sessions.count == 2 && sessions.allSatisfy { $0.process.isRunning })
             var settlements = 0
             manager.switchSettlementObservers[ticket] = [{ settlements += 1 }]
@@ -162,7 +162,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
         do {
             let (manager, engine, _, commands) = setup()
             let (old, execution) = prepare(manager, engine, index: 0); show(engine, execution)
-            let sessions = execution.sessions.values.sorted { $0.displayID < $1.displayID }
+            let sessions = execution.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             var settlements = 0
             manager.switchSettlementObservers[old] = [{ settlements += 1 }]
             commands.makePrimaryAction(for: content(0))!()
@@ -174,7 +174,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 && manager.playbackSwitch.retirements.isEmpty && manager.playbackSwitch.pending?.selection.ticket == next
                 && manager.libraryPlaybackSequence.pending?.ticket == next && candidate.activated
                 && manager.switchEndpoints[execution.id] == nil && manager.switchEndpoints[candidate.id] != nil
-                && candidate.sessions.values.allSatisfy { $0.process.isRunning && !$0.transport.stopRequested }
+                && candidate.displayRequests.values.map(\.session).allSatisfy { $0.process.isRunning && !$0.transport.stopRequested }
             // In the negative control a stuck barrier leaves this unactivated;
             // do not fake visibility to erase the observed failure.
             if candidate.activated {
@@ -182,12 +182,12 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 precondition(manager.playbackSwitch.committed?.ticket == next)
             }
             manager.stopCurrentPlayback()
-            for session in candidate.sessions.values { session.transport.end() }
+            for session in candidate.displayRequests.values.map(\.session) { session.transport.end() }
         }
         do {
             let (manager, engine, _, _) = setup()
             let (_, execution) = prepare(manager, engine, index: 0); show(engine, execution)
-            let sessions = Array(execution.sessions.values)
+            let sessions = execution.displayRequests.values.map(\.session)
             // Existing direct Engine callers have no registered Manager
             // retirement. Their original immediate cleanup stays intact.
             engine.stopPlayback()
@@ -203,7 +203,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let (manager, engine, _, _) = setup()
             let (_, old) = prepare(manager, engine, index: 0); show(engine, old)
             let (_, replacement) = prepare(manager, engine, index: 1)
-            let screens = replacement.sessions.values.sorted { $0.displayID < $1.displayID }
+            let screens = replacement.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             for screen in screens {
                 let sent = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
                 var ack = event("outputActivityChanged", execution: old, session: screen)
@@ -228,9 +228,9 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             closing.transport.end()
             checks["closing-video-exit-launches-current-ticket-on-a-fresh-helper"] = replacement.retired
                 && engine.deferredVideoPreparation == nil && engine.videoCandidate?.ticket == ticket
-                && engine.videoCandidate?.sessions[closing.displayID].map { $0 !== closing } == true
+                && engine.videoCandidate?.displayRequests[closing.displayID].map { $0.session !== closing } == true
             manager.stopCurrentPlayback()
-            for screen in engine.videoExecutions.values.flatMap({ $0.sessions.values }) where screen.process.isRunning {
+            for screen in engine.videoExecutions.values.flatMap({ $0.displayRequests.values.map(\.session) }) where screen.process.isRunning {
                 screen.transport.end()
             }
         }
@@ -241,7 +241,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let (ticket, old) = prepare(manager, engine, index: 0); show(engine, old)
             manager.settings.multiDisplayEnabled = false
             manager.settleVideoDisplayScope()
-            let recovery = engine.videoCandidate!, screen = recovery.sessions[1]!
+            let recovery = engine.videoCandidate!, screen = recovery.displayRequests[1]!.session
             let admission = manager.admitImportedVideoPlayback(reference: .init(provider: .steamWorkshop, sourceID: "async"))!
             func receive(_ value: DaemonEvent) throws {
                 engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(value), for: screen)
@@ -275,7 +275,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 && manager.playbackSwitch.committedOutputActive && manager.playbackSwitch.committed?.executionID == old.id
                 && manager.playbackSwitch.cancellations.isEmpty && manager.switchEndpoints.count == 1
             manager.stopCurrentPlayback()
-            for session in old.sessions.values { session.transport.end() }
+            for session in old.displayRequests.values.map(\.session) { session.transport.end() }
         }
         // The helper has already rolled its own slot back off-Space. This
         // terminal is not the cancellation ACK for either screen.
@@ -283,7 +283,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             let (manager, engine, _, _) = setup()
             let (ticket, old) = prepare(manager, engine, index: 0); show(engine, old)
             let (_, next) = prepare(manager, engine, index: 1)
-            let screens = next.sessions.values.sorted { $0.displayID < $1.displayID }
+            let screens = next.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             func receive(_ value: DaemonEvent, on screen: WallpaperEngine.DisplayDaemonSession) throws {
                 engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(value), for: screen)
             }
@@ -318,7 +318,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 let cancel = try JSONDecoder().decode(DaemonCommand.self, from: screen.transport.sent.last!)
                 precondition(cancel.action == "cancelVideoPreparation" && cancel.cohortID == next.id
                     && cancel.activationID == next.activationID && cancel.preparationGeneration == 1
-                    && cancel.requestID == next.requests[screen.displayID])
+                    && cancel.requestID == next.displayRequests[screen.displayID]?.id)
             }
             let writes = screens.map { $0.transport.sent.count }
             try receive(deferred, on: screens[1])
@@ -357,7 +357,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
             }
             let (ticket, original) = prepare(manager, engine, index: 0); show(engine, original)
-            let screens = original.sessions.values.sorted { $0.displayID < $1.displayID }
+            let screens = original.displayRequests.values.map(\.session).sorted { $0.displayID < $1.displayID }
             var deliveries = 0
             let observer = NotificationCenter.default.addObserver(forName: WallpaperEngine.playbackEndedNotification,
                 object: nil, queue: nil) { notification in
@@ -454,7 +454,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 manager.activeWallpaperRuntime = runtime
                 manager.settings.autoSwitchEnabled = phase != "cold"
                 let (_, execution) = prepare(manager, engine, index: 0)
-                let screen = execution.sessions[1]!
+                let screen = execution.displayRequests[1]!.session
                 let writes = screen.transport.sent.count
                 if phase != "cold" {
                     for value in (phase == "rapid" ? [false, true, false] : [false]) {
@@ -472,7 +472,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 checks["candidate-loop-\(runtime.rawValue)-\(phase)"] = updates == expected
                     && !execution.shouldLoop && engine.activeVideoExecution === execution
                 manager.stopCurrentPlayback()
-                for session in execution.sessions.values { session.transport.end() }
+                for session in execution.displayRequests.values.map(\.session) { session.transport.end() }
             }
         }
         for action in ["idle", "stop", "supersede"] {
@@ -491,12 +491,12 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             manager.settings = settings
             checks["loop-no-admitted-video-" + action] = process.transport.sent.count == writes
             let (_, next) = prepare(manager, engine, index: 1)
-            let controls = try next.sessions[1]!.transport.sent.map { try JSONDecoder().decode(DaemonCommand.self, from: $0) }
+            let controls = try next.displayRequests[1]!.session.transport.sent.map { try JSONDecoder().decode(DaemonCommand.self, from: $0) }
             checks["next-play-uses-actual-settings-" + action] = controls.last { $0.action == "play" }?.shouldLoopCurrentItem == true
                 && next.shouldLoop
             manager.stopCurrentPlayback()
             process.transport.end()
-            for session in next.sessions.values { session.transport.end() }
+            for session in next.displayRequests.values.map(\.session) { session.transport.end() }
         }
         do {
             let (manager, engine, _, _) = setup()
@@ -519,7 +519,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
                 engine.deferredVideoPreparation?.ticket == ticket
                 && engine.deferredVideoPreparation?.shouldLoop == false && !old.shouldLoop && !visible.shouldLoop
             manager.stopCurrentPlayback()
-            for session in old.sessions.values { session.transport.end() }
+            for session in old.displayRequests.values.map(\.session) { session.transport.end() }
         }
         for reason in ["new-ticket", "same-ticket", "retiring-a", "replay-deferred", "old-pipe-tail"] {
             let engine = WallpaperEngine()
@@ -535,10 +535,10 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             engine.prepareVideoSwitch(.init(path: paths[0]), ticket: aTicket, multiDisplayEnabled: true,
                 videoFillMode: "fit", shouldLoopCurrentItem: false)
             let a = engine.videoCandidate!
-            for peer in a.sessions.values { engine.videoDidPrepare(event("prepared", execution: a, session: peer), session: peer) }
+            for peer in a.displayRequests.values.map(\.session) { engine.videoDidPrepare(event("prepared", execution: a, session: peer), session: peer) }
             show(engine, a)
             precondition(a.finalized)
-            let retained = a.sessions[1]!, departing = a.sessions[2]!
+            let retained = a.displayRequests[1]!.session, departing = a.displayRequests[2]!.session
             func observeEnd(_ execution: WallpaperEngine.VideoSwitchExecution, on peer: WallpaperEngine.DisplayDaemonSession) throws {
                 engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("ended", execution: execution, session: peer)), for: peer)
             }
@@ -563,7 +563,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             engine.prepareVideoSwitch(.init(path: paths[0]), ticket: bTicket, multiDisplayEnabled: reason != "retiring-a",
                 videoFillMode: "fit", shouldLoopCurrentItem: false)
             let b = engine.videoCandidate!
-            for peer in b.sessions.values { engine.videoDidPrepare(event("prepared", execution: b, session: peer), session: peer) }
+            for peer in b.displayRequests.values.map(\.session) { engine.videoDidPrepare(event("prepared", execution: b, session: peer), session: peer) }
             precondition(engine.activeVideoExecution === a && b.activated && !b.finalized)
             if reason == "retiring-a" {
                 show(engine, b)
@@ -579,7 +579,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             if reason == "replay-deferred" {
                 var finished = false
                 endpoints[b.id]!.cancel { finished = true }
-                for peer in b.sessions.values {
+                for peer in b.displayRequests.values.map(\.session) {
                     engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(event("cancelled", execution: b, session: peer)), for: peer)
                 }
                 precondition(finished && engine.activeVideoExecution === a)
@@ -595,7 +595,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             // Both screens (or the one remaining target) can report the same
             // candidate's same-path EOF before finalize; it remains undelivered.
             if reason != "old-pipe-tail" {
-                for peer in b.sessions.values { try observeEnd(b, on: peer) }
+                for peer in b.displayRequests.values.map(\.session) { try observeEnd(b, on: peer) }
             }
             let previousEOF = engine.videoEndState?.playbackID
             endpoints[b.id]!.finalize()
@@ -608,7 +608,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             engine.replayDeferredVideoEndIfNeeded()
             await drain()
             checks["same-path-\(reason)-late-a-cannot-steal-eof"] = notices == (reason == "old-pipe-tail" ? [] : [b.id])
-            if let end = b.sessions[1] { try observeEnd(b, on: end) }
+            if let end = b.displayRequests[1]?.session { try observeEnd(b, on: end) }
             await drain()
             checks["same-path-\(reason)-b-eof-is-once"] = notices == [b.id]
         }

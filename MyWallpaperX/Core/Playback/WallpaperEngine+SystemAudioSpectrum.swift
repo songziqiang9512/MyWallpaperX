@@ -110,29 +110,26 @@ extension WallpaperEngine {
             dispatchWebRuntimeCommand(.pushAudioSpectrum(webLevels))
         }
 
-        for session in displaySessions.values where session.process.isRunning {
-            send(
-                DaemonCommand(
-                    action: "setSpectrumEnabled",
-                    videoPath: nil,
-                    framePath: nil,
-                    propertiesJSON: nil,
-                    fillMode: nil,
-                    shouldLoopCurrentItem: nil,
-                    volume: nil,
-                    playbackRate: nil,
-                    spectrumEnabled: enabled,
-                    spectrumLevels: currentSpectrumLevels,
-                    spectrumBarCount: normalizedBarCount,
-                    spectrumColorHex: colorHex,
-                    spectrumOffsetX: currentSystemAudioSpectrumOffsetX,
-                    spectrumOffsetY: currentSystemAudioSpectrumOffsetY,
-                    spectrumPeakCapsEnabled: peakCapsEnabled,
-                    requestID: nil
-                ),
-                to: session
+        sendVideoControl(
+            DaemonCommand(
+                action: "setSpectrumEnabled",
+                videoPath: nil,
+                framePath: nil,
+                propertiesJSON: nil,
+                fillMode: nil,
+                shouldLoopCurrentItem: nil,
+                volume: nil,
+                playbackRate: nil,
+                spectrumEnabled: enabled,
+                spectrumLevels: currentSpectrumLevels,
+                spectrumBarCount: normalizedBarCount,
+                spectrumColorHex: colorHex,
+                spectrumOffsetX: currentSystemAudioSpectrumOffsetX,
+                spectrumOffsetY: currentSystemAudioSpectrumOffsetY,
+                spectrumPeakCapsEnabled: peakCapsEnabled,
+                requestID: nil
             )
-        }
+        )
     }
 
     func setWebAudioSpectrumRequested(_ requested: Bool) {

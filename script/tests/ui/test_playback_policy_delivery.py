@@ -23,6 +23,9 @@ final class WallpaperEngine {
     struct RunningProcess { var isRunning = true }
     final class DisplayDaemonSession {
         var process = RunningProcess()
+        var isClosingVideoInput = false
+        var transport: DisplayDaemonSession { self }
+        func sendRequired(_ data: Data) { commands.append(try! JSONDecoder().decode(DaemonCommand.self, from: data)) }
         var nextRequestID = 0
         var latestRequestedPlayRequestID: Int?
         var latestPreparedPlayRequestID: Int?
@@ -112,7 +115,7 @@ final class SceneDaemonClient: PlaybackEngineControlling {
         mux.dispatch(.pause)
         precondition(session.commands.last?.action == "pause")
         precondition(scene.isPaused && scene.commands.isEmpty)
-        // Actual prepareVideoSwitch + sendPlaybackPaused replay is covered by
+        // Actual prepareVideoSwitch + Video pause-command replay is covered by
         // test_playback_switch_endpoints; this harness keeps multiplexer and
         // Scene pre-handshake/restart delivery at their real production owners.
         // Scene handshake / restart replay must retain a pause received before ready.
@@ -497,12 +500,14 @@ final class Host {
 
     def test_production_handlers_and_replay(self):
         video = (CORE / "Playback/WallpaperEngine+PlaybackControl.swift").read_text()
+        events = (CORE / "Playback/WallpaperEngine+DaemonEvents.swift").read_text()
         scene = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift").read_text()
         protocol = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol.swift").read_text()
         display = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+DisplayConfiguration.swift").read_text()
         storage = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+ScriptStorage.swift").read_text()
         harness = HARNESS.replace("// RESET_STATE", method(storage, "struct ScriptStorageReset {")).replace("// VIDEO_METHODS", "\n".join([
-            method(video, "func applyPlaybackPaused("), method(video, "func sendPlaybackPaused("),
+            method(video, "func applyPlaybackPaused("), method(video, "func videoPauseCommand("),
+            method(events, "func sendVideoControl("),
         ])).replace("// SCENE_METHODS", "\n".join([
             method(scene, "func handle("), method(scene, "func replayPendingIntent("),
             method(scene, "private func sendSimpleCommand("),
@@ -514,7 +519,7 @@ final class Host {
         with tempfile.TemporaryDirectory(prefix="mwx-pause-delivery-") as directory:
             path = Path(directory)
             (path / "Harness.swift").write_text(harness)
-            sources = [CORE / "Playback/DaemonProtocol.swift",
+            sources = [CORE / "Playback/DaemonProtocol.swift", CORE / "DaemonKit/DaemonNewlineJSON.swift",
                 CORE / "SteamWorkshopStorage/ScenePlaybackSource.swift",
                 CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol+UserShortcuts.swift",
                 CORE / "PlaybackControl/PlaybackSurfaceVisibility.swift",

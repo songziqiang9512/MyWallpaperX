@@ -737,10 +737,10 @@ enum DebugPlaybackCoexistenceRunner {
                 (pid, request) = (activePID, open.id.uuidString)
             case .video:
                 guard let active = engine.activeVideoExecution, active.id == execution, active.finalized,
-                      let display = active.sessions.values.first, let id = display.latestFinalizedPlayRequestID,
-                      id == active.requests[display.displayID],
+                      let record = active.displayRequests.values.first,
+                      let id = record.session.latestFinalizedPlayRequestID, id == record.id,
                       scene.activeIntent == nil, web.activeRequest == nil else { return nil }
-                (pid, request) = (display.process.processIdentifier, String(id))
+                (pid, request) = (record.session.process.processIdentifier, String(id))
             case .systemStill: return nil
             }
             let windows = onscreen.filter { $0.value == pid }.map(\.key).sorted()

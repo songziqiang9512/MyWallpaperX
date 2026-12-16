@@ -644,10 +644,9 @@ private final class DebugSceneStartupRun {
            let execution = engine.activeVideoExecution,
            execution.ticket == ticket, execution.id == manager.playbackSwitch.committed?.executionID,
            execution.activated, execution.finalized, !execution.retired, !execution.cancelling,
-           !execution.sessions.isEmpty,
-           execution.visibleDisplays == Set(execution.sessions.keys),
-           Set(execution.requests.keys) == Set(execution.sessions.keys),
-           Set(execution.generations.keys) == Set(execution.sessions.keys) {
+           !execution.displayRequests.isEmpty,
+           execution.visibleDisplays == Set(execution.displayRequests.keys),
+           execution.displayRequests.values.allSatisfy({ $0.generation != nil }) {
             let client = SceneDaemonClient.shared
             guard let first = rows.first,
                   let rawRequest = first["requestID"] as? String,
@@ -676,10 +675,10 @@ private final class DebugSceneStartupRun {
                 DaemonPlaybackProcessRegistry.shared.liveProcessIdentifiers.contains(pid)
             videoFacts["oldSceneTransportStillAttached"] = client.debugProcessIdentifier == pid
             videoFacts["visibleDisplays"] = execution.visibleDisplays.sorted()
-            videoFacts["displayRequests"] = execution.requests.map { display, request in
-                ["displayID": display, "requestID": request,
-                 "preparationGeneration": execution.generations[display] ?? 0,
-                 "daemonPID": execution.sessions[display]?.process.processIdentifier ?? 0] as [String: Any]
+            videoFacts["displayRequests"] = execution.displayRequests.map { display, request in
+                ["displayID": display, "requestID": request.id,
+                 "preparationGeneration": request.generation ?? 0,
+                 "daemonPID": request.session.process.processIdentifier] as [String: Any]
             }.sorted { ($0["displayID"] as? UInt32 ?? 0) < ($1["displayID"] as? UInt32 ?? 0) }
             videoTicket = nil
             // Leave the engine finalize / old endpoint retirement stack before
