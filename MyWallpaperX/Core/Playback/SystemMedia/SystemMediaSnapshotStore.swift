@@ -22,18 +22,18 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
         }
 
         var current: Data?
-        let primaryColor: SIMD3<Double>?
-        let secondaryColor: SIMD3<Double>?
-        let tertiaryColor: SIMD3<Double>?
-        let textColor: SIMD3<Double>?
-        let highContrastColor: SIMD3<Double>?
-        let generation: UInt64
-        let playbackState: Int?
-        let playbackGeneration: UInt64
-        let properties: Properties?
-        let propertiesGeneration: UInt64
-        let timeline: Timeline?
-        let timelineGeneration: UInt64
+        fileprivate(set) var primaryColor: SIMD3<Double>?
+        fileprivate(set) var secondaryColor: SIMD3<Double>?
+        fileprivate(set) var tertiaryColor: SIMD3<Double>?
+        fileprivate(set) var textColor: SIMD3<Double>?
+        fileprivate(set) var highContrastColor: SIMD3<Double>?
+        fileprivate(set) var generation: UInt64
+        fileprivate(set) var playbackState: Int?
+        fileprivate(set) var playbackGeneration: UInt64
+        fileprivate(set) var properties: Properties?
+        fileprivate(set) var propertiesGeneration: UInt64
+        fileprivate(set) var timeline: Timeline?
+        fileprivate(set) var timelineGeneration: UInt64
 
         init(
             current: Data?,
@@ -88,47 +88,13 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
     /// Optional fields remain optional and a clear cannot retain old artwork.
     @discardableResult
     func replaceSystemSnapshot(_ value: Snapshot) -> Bool {
-        guard value.current.map({ !$0.isEmpty && $0.count <= Self.maximumEncodedByteCount }) != false,
-              value.properties.map({ properties in
-                [properties.title, properties.artist, properties.subTitle,
-                 properties.albumTitle, properties.albumArtist, properties.genres,
-                 properties.contentType].allSatisfy(Self.isValidMediaProperty)
-              }) != false,
-              value.playbackState.map({ (0...2).contains($0) }) != false,
-              value.timeline.map({ $0.position.isFinite && $0.position >= 0
-                  && $0.duration.isFinite && $0.duration >= 0 }) != false,
-              [value.primaryColor, value.secondaryColor, value.tertiaryColor,
-               value.textColor, value.highContrastColor]
-                .allSatisfy({ $0.map(Self.isNormalizedColor) != false }) else { return false }
-        os_unfair_lock_lock(&lock)
-        defer { os_unfair_lock_unlock(&lock) }
-        let artChanged = snapshot.current != value.current
-            || snapshot.primaryColor != value.primaryColor
-            || snapshot.secondaryColor != value.secondaryColor
-            || snapshot.tertiaryColor != value.tertiaryColor
-            || snapshot.textColor != value.textColor
-            || snapshot.highContrastColor != value.highContrastColor
-        let propertiesChanged = snapshot.properties != value.properties
-        let playbackChanged = snapshot.playbackState != value.playbackState
-        let timelineChanged = snapshot.timeline != value.timeline
-        guard (!artChanged || snapshot.generation < .max),
-              (!propertiesChanged || snapshot.propertiesGeneration < .max),
-              (!playbackChanged || snapshot.playbackGeneration < .max),
-              (!timelineChanged || snapshot.timelineGeneration < .max) else { return false }
-        snapshot = Snapshot(
-            current: value.current,
+        commitSession(
+            artwork: value.current, properties: value.properties,
+            playbackState: value.playbackState, timeline: value.timeline,
             primaryColor: value.primaryColor, secondaryColor: value.secondaryColor,
             tertiaryColor: value.tertiaryColor, textColor: value.textColor,
-            highContrastColor: value.highContrastColor,
-            generation: snapshot.generation + (artChanged ? 1 : 0),
-            playbackState: value.playbackState,
-            playbackGeneration: snapshot.playbackGeneration + (playbackChanged ? 1 : 0),
-            properties: value.properties,
-            propertiesGeneration: snapshot.propertiesGeneration + (propertiesChanged ? 1 : 0),
-            timeline: value.timeline,
-            timelineGeneration: snapshot.timelineGeneration + (timelineChanged ? 1 : 0)
+            highContrastColor: value.highContrastColor, zeroColorsWithoutArtwork: false
         )
-        return true
     }
 
     func latest() -> Snapshot {
@@ -148,13 +114,8 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
     ) -> Bool {
         guard !encodedImage.isEmpty,
               encodedImage.count <= Self.maximumEncodedByteCount,
-              primaryColor.map(Self.isNormalizedColor) != false,
-              secondaryColor.map(Self.isNormalizedColor) != false,
-              tertiaryColor.map(Self.isNormalizedColor) != false,
-              textColor.map(Self.isNormalizedColor) != false,
-              highContrastColor.map(Self.isNormalizedColor) != false else {
-            return false
-        }
+              Self.isValidPalette(primaryColor, secondaryColor, tertiaryColor, textColor, highContrastColor)
+        else { return false }
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
         guard snapshot.current != encodedImage
@@ -166,21 +127,13 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
             return true
         }
         guard snapshot.generation < .max else { return false }
-        snapshot = Snapshot(
-            current: encodedImage,
-            primaryColor: primaryColor,
-            secondaryColor: secondaryColor,
-            tertiaryColor: tertiaryColor,
-            textColor: textColor,
-            highContrastColor: highContrastColor,
-            generation: snapshot.generation + 1,
-            playbackState: snapshot.playbackState,
-            playbackGeneration: snapshot.playbackGeneration,
-            properties: snapshot.properties,
-            propertiesGeneration: snapshot.propertiesGeneration,
-            timeline: snapshot.timeline,
-            timelineGeneration: snapshot.timelineGeneration
-        )
+        snapshot.current = encodedImage
+        snapshot.primaryColor = primaryColor
+        snapshot.secondaryColor = secondaryColor
+        snapshot.tertiaryColor = tertiaryColor
+        snapshot.textColor = textColor
+        snapshot.highContrastColor = highContrastColor
+        snapshot.generation += 1
         return true
     }
 
@@ -191,21 +144,8 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
         defer { os_unfair_lock_unlock(&lock) }
         guard snapshot.playbackState != state else { return true }
         guard snapshot.playbackGeneration < .max else { return false }
-        snapshot = Snapshot(
-            current: snapshot.current,
-            primaryColor: snapshot.primaryColor,
-            secondaryColor: snapshot.secondaryColor,
-            tertiaryColor: snapshot.tertiaryColor,
-            textColor: snapshot.textColor,
-            highContrastColor: snapshot.highContrastColor,
-            generation: snapshot.generation,
-            playbackState: state,
-            playbackGeneration: snapshot.playbackGeneration + 1,
-            properties: snapshot.properties,
-            propertiesGeneration: snapshot.propertiesGeneration,
-            timeline: snapshot.timeline,
-            timelineGeneration: snapshot.timelineGeneration
-        )
+        snapshot.playbackState = state
+        snapshot.playbackGeneration += 1
         return true
     }
 
@@ -219,12 +159,6 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
         genres: String = "",
         contentType: String = ""
     ) -> Bool {
-        let values = [
-            title, artist, subTitle, albumTitle, albumArtist, genres, contentType,
-        ]
-        guard values.allSatisfy(Self.isValidMediaProperty) else {
-            return false
-        }
         let properties = Snapshot.Properties(
             title: title,
             artist: artist,
@@ -234,25 +168,13 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
             genres: genres,
             contentType: contentType
         )
+        guard Self.isValidProperties(properties) else { return false }
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
         guard snapshot.properties != properties else { return true }
         guard snapshot.propertiesGeneration < .max else { return false }
-        snapshot = Snapshot(
-            current: snapshot.current,
-            primaryColor: snapshot.primaryColor,
-            secondaryColor: snapshot.secondaryColor,
-            tertiaryColor: snapshot.tertiaryColor,
-            textColor: snapshot.textColor,
-            highContrastColor: snapshot.highContrastColor,
-            generation: snapshot.generation,
-            playbackState: snapshot.playbackState,
-            playbackGeneration: snapshot.playbackGeneration,
-            properties: properties,
-            propertiesGeneration: snapshot.propertiesGeneration + 1,
-            timeline: snapshot.timeline,
-            timelineGeneration: snapshot.timelineGeneration
-        )
+        snapshot.properties = properties
+        snapshot.propertiesGeneration += 1
         return true
     }
 
@@ -261,31 +183,14 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
     /// can report an advancing position before a duration refresh arrives.
     @discardableResult
     func publishMediaTimeline(position: Double, duration: Double) -> Bool {
-        guard position.isFinite, position >= 0,
-              duration.isFinite, duration >= 0 else { return false }
-        let timeline = Snapshot.Timeline(
-            position: position,
-            duration: duration
-        )
+        let timeline = Snapshot.Timeline(position: position, duration: duration)
+        guard Self.isValidTimeline(timeline) else { return false }
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
         guard snapshot.timeline != timeline else { return true }
         guard snapshot.timelineGeneration < .max else { return false }
-        snapshot = Snapshot(
-            current: snapshot.current,
-            primaryColor: snapshot.primaryColor,
-            secondaryColor: snapshot.secondaryColor,
-            tertiaryColor: snapshot.tertiaryColor,
-            textColor: snapshot.textColor,
-            highContrastColor: snapshot.highContrastColor,
-            generation: snapshot.generation,
-            playbackState: snapshot.playbackState,
-            playbackGeneration: snapshot.playbackGeneration,
-            properties: snapshot.properties,
-            propertiesGeneration: snapshot.propertiesGeneration,
-            timeline: timeline,
-            timelineGeneration: snapshot.timelineGeneration + 1
-        )
+        snapshot.timeline = timeline
+        snapshot.timelineGeneration += 1
         return true
     }
 
@@ -304,22 +209,42 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
         textColor: SIMD3<Double>? = nil,
         highContrastColor: SIMD3<Double>? = nil
     ) -> Bool {
+        commitSession(
+            artwork: artwork, properties: properties, playbackState: playbackState, timeline: timeline,
+            primaryColor: primaryColor, secondaryColor: secondaryColor,
+            tertiaryColor: tertiaryColor, textColor: textColor,
+            highContrastColor: highContrastColor, zeroColorsWithoutArtwork: true
+        )
+    }
+
+    private func commitSession(
+        artwork: Data?,
+        properties: Snapshot.Properties?,
+        playbackState: Int?,
+        timeline: Snapshot.Timeline?,
+        primaryColor: SIMD3<Double>?,
+        secondaryColor: SIMD3<Double>?,
+        tertiaryColor: SIMD3<Double>?,
+        textColor: SIMD3<Double>?,
+        highContrastColor: SIMD3<Double>?,
+        zeroColorsWithoutArtwork: Bool
+    ) -> Bool {
         guard artwork.map({ !$0.isEmpty && $0.count <= Self.maximumEncodedByteCount }) != false,
-              [properties.title, properties.artist, properties.subTitle,
-               properties.albumTitle, properties.albumArtist, properties.genres,
-               properties.contentType].allSatisfy(Self.isValidMediaProperty),
-              (0...2).contains(playbackState),
-              timeline.position.isFinite, timeline.position >= 0,
-              timeline.duration.isFinite, timeline.duration >= 0,
-              [primaryColor, secondaryColor, tertiaryColor, textColor, highContrastColor]
-                .allSatisfy({ $0.map(Self.isNormalizedColor) != false }) else { return false }
+              properties.map(Self.isValidProperties) != false,
+              playbackState.map({ (0...2).contains($0) }) != false,
+              timeline.map(Self.isValidTimeline) != false,
+              Self.isValidPalette(primaryColor, secondaryColor, tertiaryColor, textColor, highContrastColor)
+        else { return false }
+        // An IPC snapshot can carry a palette before its chunks arrive.
+        // A local session without artwork clears its palette, after validation.
+        let clearColors = zeroColorsWithoutArtwork && artwork == nil
+        let primary = clearColors ? .zero : primaryColor
+        let secondary = clearColors ? .zero : secondaryColor
+        let tertiary = clearColors ? .zero : tertiaryColor
+        let text = clearColors ? .zero : textColor
+        let contrast = clearColors ? .zero : highContrastColor
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
-        let primary = artwork == nil ? .zero : primaryColor
-        let secondary = artwork == nil ? .zero : secondaryColor
-        let tertiary = artwork == nil ? .zero : tertiaryColor
-        let text = artwork == nil ? .zero : textColor
-        let contrast = artwork == nil ? .zero : highContrastColor
         let artChanged = snapshot.current != artwork
             || snapshot.primaryColor != primary
             || snapshot.secondaryColor != secondary
@@ -363,21 +288,22 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
         guard snapshot.current != nil, snapshot.generation < .max else { return }
-        snapshot = Snapshot(
-            current: nil,
-            primaryColor: .zero,
-            secondaryColor: .zero,
-            tertiaryColor: .zero,
-            textColor: .zero,
-            highContrastColor: .zero,
-            generation: snapshot.generation + 1,
-            playbackState: snapshot.playbackState,
-            playbackGeneration: snapshot.playbackGeneration,
-            properties: snapshot.properties,
-            propertiesGeneration: snapshot.propertiesGeneration,
-            timeline: snapshot.timeline,
-            timelineGeneration: snapshot.timelineGeneration
-        )
+        snapshot.current = nil
+        snapshot.primaryColor = .zero
+        snapshot.secondaryColor = .zero
+        snapshot.tertiaryColor = .zero
+        snapshot.textColor = .zero
+        snapshot.highContrastColor = .zero
+        snapshot.generation += 1
+    }
+
+    private static func isValidPalette(
+        _ primary: SIMD3<Double>?, _ secondary: SIMD3<Double>?, _ tertiary: SIMD3<Double>?,
+        _ text: SIMD3<Double>?, _ contrast: SIMD3<Double>?
+    ) -> Bool {
+        primary.map(isNormalizedColor) != false && secondary.map(isNormalizedColor) != false
+            && tertiary.map(isNormalizedColor) != false && text.map(isNormalizedColor) != false
+            && contrast.map(isNormalizedColor) != false
     }
 
     nonisolated private static func isNormalizedColor(
@@ -387,6 +313,18 @@ nonisolated final class SystemMediaSnapshotStore: @unchecked Sendable {
             && (0...1).contains(value.x)
             && (0...1).contains(value.y)
             && (0...1).contains(value.z)
+    }
+
+    private static func isValidTimeline(_ value: Snapshot.Timeline) -> Bool {
+        value.position.isFinite && value.position >= 0
+            && value.duration.isFinite && value.duration >= 0
+    }
+
+    private static func isValidProperties(_ value: Snapshot.Properties) -> Bool {
+        isValidMediaProperty(value.title) && isValidMediaProperty(value.artist)
+            && isValidMediaProperty(value.subTitle) && isValidMediaProperty(value.albumTitle)
+            && isValidMediaProperty(value.albumArtist) && isValidMediaProperty(value.genres)
+            && isValidMediaProperty(value.contentType)
     }
 
     nonisolated private static func isValidMediaProperty(

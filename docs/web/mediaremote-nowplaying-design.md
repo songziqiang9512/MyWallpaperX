@@ -38,6 +38,8 @@ D5 frame 定向推送      SceneMediaThumbnailInbox
 
 共享采集与 snapshot 类型归 `Core/Playback`，沿当前音频共享服务的主 App 装配边界接入；平台 source 与取色实现按职责迁出 `Systems/Media`，Scene Inbox、VM 事件和纹理仍归 Scene。服务不持有 WKWebView 或 Scene renderer。主 App 的权限交互保留现有设置入口；读取、解码、PNG 转换和取色在 utility 队列串行执行，一次至多一个 Music 请求，多屏复用一份结果。共享 snapshot 含 enabled、provider 状态、source/session identity、epoch/sequence、曲目 generation、可选属性/状态/进度、artwork identity/字节和颜色；通道变更标记避免每次进度更新重传封面。
 
+主 App 发布与 Scene IPC 接收各自使用进程内的 `SystemMediaSnapshotStore`。整帧共用同一套校验和加锁提交逻辑：封面与配色、歌曲属性、播放状态、时间线按本地差异独立计代，不沿用对端计数；任一字段非法或发生变化的通道不能再递增时，整帧不写入。App 无封面时先校验再清零配色，IPC 在封面分块到达前保留帧内可选配色。调试入口只更新指定通道，不从锁外快照回填其余字段。
+
 原 Scene IPC 只有 `publishAudioSpectrum` 等命令，没有媒体元数据通道。实施须新增媒体需求事件与 typed snapshot/clear 命令，按 transport generation、request/session 需求身份接纳，冷启动/重启后重放最新快照；不拿频谱包夹带歌曲信息。Scene 保留现有受限原图字节与质量，不套用 Web 缩图。最大 16MiB 封面通过有 artwork generation 的有界分片（单片至多 256KiB）传输，一个在途曲目、一个最新待发快照，控制消息优先；完整校验后才提交 Inbox，换曲/clear/退出立即撤销旧分片及缓存。ACK 故障先 clear，daemon 12 秒本地租约防永久残留、主 App 4 秒续租；最多一次自动重建，耗尽后仍可关开恢复。同一曲目跨 Scene 需求仅复用身份完全一致的已完成原图。不提高现有 8MiB 控制队列预算，也不把整幅 base64 原图塞入控制队列。只在 artwork identity 改变或首次重放时发送图片，metadata 增量保留图片身份。接收方先验证来源/曲目/sequence，封面失败只清封面，不能阻塞控制消息。主 App 与 daemon 来自同一 App 包；不支持该新命令的旧 transport 如实报告元数据不可用，不启动第二采集 owner。
 
 ## 作者接口与投递

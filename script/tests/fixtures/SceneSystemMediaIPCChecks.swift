@@ -146,6 +146,36 @@ enum SceneDaemonProtocol { static let version = 2 }
         checks["local_generation_does_not_follow_remote_reset"] = local.latest().generation > localGeneration
             && local.latest().current == nil
 
+        let store = SystemMediaSnapshotStore()
+        let pending = snapshot(7).media
+        let accepted = store.replaceSystemSnapshot(pending)
+        let awaitingArt = store.latest()
+        checks["pending_ipc_art_preserves_optional_palette_and_local_clocks"] = accepted
+            && awaitingArt.current == nil && awaitingArt.primaryColor == pending.primaryColor
+            && awaitingArt.secondaryColor == nil && awaitingArt.generation == 1
+            && awaitingArt.timelineGeneration == 1 && awaitingArt.propertiesGeneration == 1
+        func localSession(_ color: SIMD3<Double>) -> Bool {
+            store.publishMediaSession(artwork: nil, properties: pending.properties!,
+                playbackState: 1, timeline: pending.timeline!, primaryColor: color)
+        }
+        checks["invalid_missing_art_palette_rejected_atomically"] =
+            !localSession(.init(1, .nan, 0)) && store.latest() == awaitingArt
+        let clearedPalette = localSession(pending.primaryColor!)
+        let noArt = store.latest()
+        checks["local_missing_art_zeroes_only_palette"] = clearedPalette
+            && noArt.primaryColor == .zero && noArt.secondaryColor == .zero
+            && noArt.tertiaryColor == .zero && noArt.textColor == .zero && noArt.highContrastColor == .zero
+            && noArt.generation == 2 && noArt.timelineGeneration == 1
+            && noArt.propertiesGeneration == 1 && noArt.playbackGeneration == 1
+        store.publishMediaTimeline(position: 130, duration: 120)
+        store.publishMediaTimeline(position: 130, duration: 120)
+        let advanced = store.latest()
+        checks["timeline_advance_retains_other_channels_and_deduplicates"] =
+            advanced.timeline?.position == 130 && advanced.timelineGeneration == 2
+            && advanced.properties == noArt.properties && advanced.propertiesGeneration == 1
+            && advanced.playbackState == 1 && advanced.playbackGeneration == 1
+            && advanced.generation == 2 && advanced.primaryColor == .zero && noArt.timeline?.position == 7
+
         // The declared product limit is accepted at original quality, without
         // raising the pipe's control budget or publishing intermediate images.
         let maximumImage = Data(repeating: 77, count: SceneDaemonMediaWire.maximumArtworkBytes)
