@@ -207,6 +207,23 @@ enum WKContentWorld { case page }
             expect(body.utf8.elementsEqual(expected.utf8) && formattedValueCount - prior == count,
                    "fixed precision, sign, order and non-frame lengths must match individual conversions")
         }
+        for length in [0, 127, 128, 129] {
+            let values = (0..<length).map { edges[$0 % edges.count] }
+            let expected = "[" + values.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]"
+            let initial = formattedValueCount
+            let liveFirst = WebWallpaperSpectrumPush(values)
+            let liveBody = liveFirst.scriptBody()
+            let replayFirst = WebWallpaperSpectrumPush(values)
+            expect(liveFirst.arrayLiteral().utf8.elementsEqual(expected.utf8), "live-to-replay preserves literal")
+            expect(replayFirst.arrayLiteral().utf8.elementsEqual(expected.utf8), "replay-first literal")
+            expect(replayFirst.scriptBody().utf8.elementsEqual(liveBody.utf8), "replay and live share the same value")
+            expect(liveFirst.levels.map(\.bitPattern) == values.map(\.bitPattern),
+                   "debug and IPC-side original Float bits are not reconstructed from the formatted literal")
+            for _ in 0..<64 {
+                expect(liveFirst.arrayLiteral() == expected && replayFirst.scriptBody() == liveBody, "both caches are stable")
+            }
+            expect(formattedValueCount == initial + 2 * length, "each observed value formats once, in either order")
+        }
         print("spectrum delivery checks passed")
     }
 }

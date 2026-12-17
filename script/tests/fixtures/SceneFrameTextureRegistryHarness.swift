@@ -66,6 +66,7 @@ enum Harness {
             "maskedAuthorRetirement": maskedAuthorRetirementChecks(device),
             "systemAbsenceRetirement": systemAbsenceRetirementChecks(device),
             "environmentPublication": environmentPublication(device),
+            "snapshotTableIsolated": snapshotTableIsolation(device),
             "programSamplerAdmissionIsBounded": programSamplerAdmissionIsBounded,
         ]
         result.merge(currentResult) { _, new in new }
@@ -73,6 +74,31 @@ enum Harness {
         result.merge(lifecycleResult) { _, new in new }
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func snapshotTableIsolation(_ device: MTLDevice) -> Bool {
+        let registry = SceneFrameTextureRegistry()
+        let original = texture(device), replacement = texture(device)
+        let id = SceneFrameTextureIdentity.layerSource(8)
+        registry.beginFrame(layerSources: [8: original], explicitLayerSources: [8: publication(original, generation: 1)])
+        registry.commitFramePublication()
+        let submitted = registry.snapshot()
+        do {
+            registry.beginFrame(layerSources: [8: replacement], explicitLayerSources: [8: publication(replacement, generation: 2)])
+            let staged = registry.snapshot()
+            registry.set(.pending, for: id)
+            guard case .pending? = registry.lookup(id), registry.texture(for: id) == nil,
+                  staged.resource(for: id)?.publication.texture === replacement,
+                  submitted.resource(for: id)?.publication.texture === original,
+                  staged.frameEpoch != submitted.frameEpoch else { return false }
+            registry.discardFramePublication()
+            guard registry.lookup(id) == nil,
+                  staged.resource(for: id)?.publication.texture === replacement else { return false }
+            registry.beginFrame(layerSources: [8: original], explicitLayerSources: [8: publication(original, generation: 1)])
+            guard registry.resource(for: id)?.resourceGeneration == submitted.resource(for: id)?.resourceGeneration else { return false }
+        }
+        registry.retireLayerSource(8, matching: original)
+        return registry.lookup(id) == nil && submitted.resource(for: id)?.publication.texture === original
     }
 
     static func texture(

@@ -21,7 +21,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let volumeLiteral = String(format: "%.6f", effectiveVolume)
         let playbackRateLiteral = String(format: "%.6f", currentPlaybackRate)
         let pausedLiteral = paused ? "true" : "false"
-        let spectrumLiteral: String
+        let spectrumLiteral: Substring
         let now = ProcessInfo.processInfo.systemUptime
         let hasAudioDemand = frameEndpointRegistry.endpoints(in: webView).contains {
             $0.audioDemandActive && $0.isLeaseValid(now: now)
@@ -31,11 +31,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // runtime spectrum may still update the transport cache after the
             // final consumer retires; it cannot restore bars in a passive page.
             spectrumLiteral = "new Array(128).fill(0)"
-        } else if let levels = currentSpectrumLevels {
-            let joinedLevels = WebWallpaperSpectrumPush.literals(for: levels)
-            spectrumLiteral = "[\(joinedLevels)]"
         } else {
-            spectrumLiteral = "null"
+            spectrumLiteral = currentSpectrumPush?.arrayLiteral() ?? "null"
         }
         return """
         (() => {

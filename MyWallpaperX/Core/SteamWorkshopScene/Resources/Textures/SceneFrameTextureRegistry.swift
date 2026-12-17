@@ -48,40 +48,6 @@ nonisolated final class SceneFrameTextureRegistry {
         case unavailable
     }
 
-    nonisolated private enum StoredResource {
-        case bare(MTLTexture)
-        case publication(SceneTextureProviderPublication)
-
-        var texture: MTLTexture {
-            switch self {
-            case let .bare(texture):
-                return texture
-            case let .publication(publication):
-                return publication.texture
-            }
-        }
-
-    }
-
-    nonisolated private struct Entry {
-        let status: ProviderStatus
-        let generation: UInt64
-        let resource: PersistentEntry?
-
-        var lookupStatus: SceneFrameTextureLookupStatus? {
-            switch status {
-            case .ready:
-                return resource?.lookupStatus
-            case .absent:
-                return .absent
-            case .pending:
-                return .pending
-            case .unavailable:
-                return .unavailable
-            }
-        }
-    }
-
     /// Launch/topology-stable dictionary key order. Provider status and
     /// publication values remain frame-live; only the sorting work is reused
     /// while the identity set is unchanged.
@@ -102,37 +68,9 @@ nonisolated final class SceneFrameTextureRegistry {
         }
     }
 
-    nonisolated private struct PersistentEntry {
-        let stored: StoredResource
-        let generation: UInt64
-
-        var lookupStatus: SceneFrameTextureLookupStatus {
-            switch stored {
-            case let .bare(texture):
-                return .incomplete(.bare(
-                    texture: texture,
-                    resourceGeneration: generation
-                ))
-            case let .publication(publication):
-                guard publication.isComplete else {
-                    return .incomplete(.publication(
-                        publication,
-                        resourceGeneration: generation
-                    ))
-                }
-                return .ready(SceneFrameTextureResource(
-                    publication: publication,
-                    resourceGeneration: generation
-                ))
-            }
-        }
-    }
-
-    private var entries: [SceneFrameTextureIdentity: Entry] = [:]
-    private var persistentEntries: [SceneFrameTextureIdentity: PersistentEntry] = [:]
-    private var committedPublications: [
-        SceneFrameTextureIdentity: PersistentEntry
-    ] = [:]
+    private var entries: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus] = [:]
+    private var persistentEntries: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus] = [:]
+    private var committedPublications: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus] = [:]
     private var orderedLayerSourceIDs = OrderedKeyCache<Int>()
     private var orderedAssetIdentities = OrderedKeyCache<SceneAssetTextureIdentity>()
     private var orderedUserPropertyTextureKeys = OrderedKeyCache<String>()
@@ -141,8 +79,8 @@ nonisolated final class SceneFrameTextureRegistry {
     private var orderedSystemProviderIdentities = OrderedKeyCache<SceneSystemProviderTextureIdentity>()
     private var resourceGeneration: UInt64 = 0
     nonisolated private struct FramePublicationBaseline {
-        var persistentEntries: [SceneFrameTextureIdentity: PersistentEntry]
-        var committedPublications: [SceneFrameTextureIdentity: PersistentEntry]
+        var persistentEntries: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus]
+        var committedPublications: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus]
         let resourceGeneration: UInt64
     }
     private var framePublicationBaseline: FramePublicationBaseline?
@@ -153,7 +91,7 @@ nonisolated final class SceneFrameTextureRegistry {
     /// drawable fails. Resource readiness does not decide consumer lifetime.
     func retireLayerSources<Value>(keeping layerIDs: Dictionary<Int, Value>.Keys) {
         var retired: Set<SceneFrameTextureIdentity> = []
-        func collect<Stored>(_ values: [SceneFrameTextureIdentity: Stored]) {
+        func collect(_ values: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus]) {
             for identity in values.keys {
                 let layerID: Int
                 switch identity {
@@ -178,15 +116,14 @@ nonisolated final class SceneFrameTextureRegistry {
         let graph = SceneAuthoredEffectRenderPlan.TextureIdentity(kind: .layerSource,
             layerID: layerID, effect: nil, name: nil)
         for identity in [SceneFrameTextureIdentity.layerSource(layerID), .graph(graph)] {
-            let registered = entries[identity]?.resource ?? persistentEntries[identity]
-                ?? committedPublications[identity]
-            if registered?.stored.texture === texture { retire(identity) }
+            let registered = self.texture(of: entries[identity]) ?? self.texture(of: persistentEntries[identity])
+                ?? self.texture(of: committedPublications[identity])
+            if registered === texture { retire(identity) }
         }
     }
 
     private func retire(_ identity: SceneFrameTextureIdentity) {
-        let previous = lookup(identity)
-        entries.removeValue(forKey: identity)
+        let previous = entries.removeValue(forKey: identity)
         liveSelectionDigest = liveSelectionDigest.replacing(identity, previous: previous, with: nil)
         persistentEntries.removeValue(forKey: identity)
         committedPublications.removeValue(forKey: identity)
@@ -318,41 +255,18 @@ nonisolated final class SceneFrameTextureRegistry {
         _ status: ProviderStatus,
         for identity: SceneFrameTextureIdentity
     ) {
-        let resource: PersistentEntry?
         switch status {
         case let .ready(texture):
-            resource = PersistentEntry(
-                stored: .bare(texture),
-                generation: frameEpoch
-            )
-        case .absent, .pending, .unavailable:
-            resource = nil
+            storeLookup(.incomplete(.bare(texture: texture, resourceGeneration: frameEpoch)), for: identity)
+        case .absent: storeLookup(.absent, for: identity)
+        case .pending: storeLookup(.pending, for: identity)
+        case .unavailable: storeLookup(.unavailable, for: identity)
         }
-        let previousLookup = lookup(identity)
-        entries[identity] = Entry(
-            status: status,
-            generation: frameEpoch,
-            resource: resource
-        )
-        // 新 lookup 与 lookup(identity) 的转换口径一致（bare →
-        // .incomplete(.bare)；absent/pending/unavailable 原样）。
-        let newLookup: SceneFrameTextureLookupStatus
-        switch status {
-        case let .ready(texture):
-            newLookup = .incomplete(.bare(
-                texture: texture,
-                resourceGeneration: frameEpoch
-            ))
-        case .absent:
-            newLookup = .absent
-        case .pending:
-            newLookup = .pending
-        case .unavailable:
-            newLookup = .unavailable
-        }
-        liveSelectionDigest = liveSelectionDigest.replacing(
-            identity, previous: previousLookup, with: newLookup
-        )
+    }
+
+    private func storeLookup(_ status: SceneFrameTextureLookupStatus, for identity: SceneFrameTextureIdentity) {
+        let previous = entries.updateValue(status, forKey: identity)
+        liveSelectionDigest = liveSelectionDigest.replacing(identity, previous: previous, with: status)
     }
 
     func set(
@@ -423,8 +337,7 @@ nonisolated final class SceneFrameTextureRegistry {
     }
 
     func lookup(_ identity: SceneFrameTextureIdentity) -> SceneFrameTextureLookupStatus? {
-        guard let entry = entries[identity] else { return nil }
-        return entry.lookupStatus
+        entries[identity]
     }
 
     func resource(for identity: SceneFrameTextureIdentity) -> SceneFrameTextureResource? {
@@ -432,51 +345,45 @@ nonisolated final class SceneFrameTextureRegistry {
         return resource
     }
 
-    /// M3.1：live digest 随每次 entries 写入增量折叠（写入点仅
-    /// set(status:for:)/publish(resource:for:) 两处与两处 removeAll），
-    /// snapshot() 不再每帧 O(entries) 全量折叠。digest 只承载选择
-    /// fact（世代仅保留 >0 布尔），跨视频帧天然稳定。
+    /// The current typed table is also the snapshot value. Each write folds
+    /// only that identity’s selection facts; retaining a snapshot preserves
+    /// its earlier table and digest while the registry prepares a later frame.
     private var liveSelectionDigest = SceneFrameTextureSelectionDigest.empty()
 
     func snapshot() -> SceneFrameTextureRegistrySnapshot {
         SceneFrameTextureRegistrySnapshot(
             frameEpoch: frameEpoch,
             frameIndex: frameIndex,
-            entries: entries.reduce(into: Dictionary<SceneFrameTextureIdentity, SceneFrameTextureLookupStatus>(
-                minimumCapacity: entries.count
-            )) { result, pair in
-                if let status = pair.value.lookupStatus {
-                    result[pair.key] = status
-                }
-            },
+            entries: entries,
             selectionDigest: liveSelectionDigest
         )
     }
 
     func texture(for identity: SceneFrameTextureIdentity) -> MTLTexture? {
-        guard case let .ready(texture) = entries[identity]?.status else { return nil }
-        return texture
+        texture(of: entries[identity])
+    }
+
+    private func texture(of status: SceneFrameTextureLookupStatus?) -> MTLTexture? {
+        switch status {
+        case let .ready(resource): return resource.publication.texture
+        case let .incomplete(.publication(publication, _)): return publication.texture
+        case let .incomplete(.bare(texture, _)): return texture
+        case .absent, .pending, .unavailable, nil: return nil
+        }
     }
 
     private func publishPersistent(
         _ texture: MTLTexture,
         for identity: SceneFrameTextureIdentity,
-        previous: PersistentEntry?
+        previous: SceneFrameTextureLookupStatus?
     ) {
-        let generation: UInt64
-        if let previous,
-           case let .bare(previousTexture) = previous.stored,
+        if let previous, case let .incomplete(.bare(previousTexture, _)) = previous,
            previousTexture === texture {
-            generation = previous.generation
+            publish(previous, for: identity)
         } else {
             resourceGeneration &+= 1
-            generation = resourceGeneration
+            publish(.incomplete(.bare(texture: texture, resourceGeneration: resourceGeneration)), for: identity)
         }
-        let resource = PersistentEntry(
-            stored: .bare(texture),
-            generation: generation
-        )
-        publish(resource, for: identity)
     }
 
     private func publishExplicit(
@@ -485,7 +392,7 @@ nonisolated final class SceneFrameTextureRegistry {
     ) {
         guard publication.requestIdentity == identity else { return }
         if let previous = committedPublications[identity],
-           case let .publication(previousPublication) = previous.stored {
+           let previousPublication = publishedAtom(of: previous) {
             let sameLifecycle = publication.lifecycleIdentity
                 == previousPublication.lifecycleIdentity
             if sameLifecycle,
@@ -500,12 +407,19 @@ nonisolated final class SceneFrameTextureRegistry {
         }
 
         resourceGeneration &+= 1
-        let resource = PersistentEntry(
-            stored: .publication(publication),
-            generation: resourceGeneration
-        )
+        let resource: SceneFrameTextureLookupStatus = publication.isComplete
+            ? .ready(.init(publication: publication, resourceGeneration: resourceGeneration))
+            : .incomplete(.publication(publication, resourceGeneration: resourceGeneration))
         committedPublications[identity] = resource
         publish(resource, for: identity)
+    }
+
+    private func publishedAtom(of status: SceneFrameTextureLookupStatus) -> SceneTextureProviderPublication? {
+        switch status {
+        case let .ready(resource): return resource.publication
+        case let .incomplete(.publication(publication, _)): return publication
+        default: return nil
+        }
     }
 
     private func publish(
@@ -568,24 +482,15 @@ nonisolated final class SceneFrameTextureRegistry {
     }
 
     private func publish(
-        _ resource: PersistentEntry,
+        _ resource: SceneFrameTextureLookupStatus,
         for identity: SceneFrameTextureIdentity
     ) {
-        let previousLookup = lookup(identity)
         persistentEntries[identity] = resource
-        entries[identity] = Entry(
-            status: .ready(resource.stored.texture),
-            generation: resource.generation,
-            resource: resource
-        )
-        liveSelectionDigest = liveSelectionDigest.replacing(
-            identity, previous: previousLookup, with: resource.lookupStatus
-        )
+        storeLookup(resource, for: identity)
         if case let .materialUserProperty(property) = identity,
            property.purpose == .premultipliedColor,
-           case let .publication(publication) = resource.stored,
-           publication.requestIdentity == identity, publication.isComplete,
-           publication.candidate.purpose == property.purpose {
+           case let .ready(ready) = resource,
+           ready.publication.requestIdentity == identity, ready.publication.candidate.purpose == property.purpose {
             // Both lookups retain this exact publication and resource generation;
             // the legacy bare-key view does not mint a second lifecycle atom.
             publish(resource, for: .userProperty(property.propertyKey))

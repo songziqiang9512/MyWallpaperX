@@ -2,6 +2,37 @@ import AppKit
 import Foundation
 
 extension PersonalSettingsImportHarness {
+    private static func orderedProfileExportValues(cover: WallpaperPlaylistCoverAsset,
+                                                   preferences: PersonalSettingsPreferences) throws -> Bool {
+        let date = Date(timeIntervalSince1970: 950.25)
+        let a = WallpaperReference(provider: .videoLibrary, sourceID: "00\0café")
+        let b = WallpaperReference(provider: .videoLibrary, sourceID: "00\0cafe\u{301}")
+        let sourceAlias = WallpaperReference(provider: .videoLibrary, sourceID: "source-alias")
+        let workshop = WallpaperReference(provider: .steamWorkshop, sourceID: "video:00")
+        let favorite = WallpaperReference(provider: .staticImageLibrary, sourceID: "favorite")
+        let located = WallpaperReference(provider: .pixiv, sourceID: "00:p2")
+        let hidden = WallpaperReference(provider: .staticImageLibrary, sourceID: "hidden")
+        let playlist = WallpaperPlaylist(id: UUID(), name: "One", createdAt: date, sidebarRank: 0,
+            customCoverAssetID: cover.id)
+        let source = PersonalSettingsLocalSource(reference: sourceAlias, path: "/input.mov", title: "Alias")
+        let refs = [a, b, workshop]
+        let state = UserCollectionsSnapshot(revision: 7, resetEpoch: UUID(), playlists: [playlist], members:
+            refs.enumerated().map { .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: date) },
+            favorites: [.init(reference: favorite, favoritedAt: date)], recent: [],
+            aliases: [.init(alias: sourceAlias, canonical: a, proof: .explicitUserRelocation)],
+            locators: [.init(reference: located, locator: .init(titleHint: "Page two"))],
+            excludedLibraryReferences: [.init(reference: sourceAlias, revision: 3), .init(reference: hidden, revision: 4)])
+        let exported = try LibraryPersonalSettings.export(sources: [source], preferences: preferences, state: state,
+            coverAssets: [cover, cover], at: date)
+        let values = exported.collections
+        return exported.sources == [source] && values.favoriteStates.map(\.reference) == [a, b, workshop, favorite, located, hidden]
+            && values.favoriteStates.map(\.isFavorite) == [false, false, false, true, false, false]
+            && values.favoriteStates.map(\.favoritedAt) == [nil, nil, nil, date, nil, nil]
+            && values.libraryExclusionStates.map(\.reference) == [a, b, favorite, hidden]
+            && values.libraryExclusionStates.map(\.isExcluded) == [true, false, false, true]
+            && values.coverAssets == [cover] && values.aliases == state.aliases && values.members == state.members
+    }
+
     @MainActor static func runPlaylistMetadataChecks(root: URL, manager: WallpaperManager, images: SILService,
                                                      checks: inout [String: Bool]) async throws {
         // The earlier source/termination assertions are complete. Start this
@@ -31,13 +62,20 @@ extension PersonalSettingsImportHarness {
         let member = WallpaperOrganizationItem(reference: hidden, locator: .init(), isPublishedLocally: true, isAvailable: true)
         _ = try await controller.perform([.addMembers(id, [member], fractionalDate), .setFavorite(member, true, fractionalDate), .setLibraryExcluded([hidden], true)])
         let profile = root.appendingPathComponent("cover-profile.json")
-        _ = try await importer.exportPersonalSettings(to: profile)
+        let summary = try await importer.exportPersonalSettings(to: profile)
         let portableBytes = try Data(contentsOf: profile)
         let portable = try LibraryPersonalSettings.decode(portableBytes)
+        let exportedValues = try LibraryPersonalSettings.export(sources: [], preferences: portable.preferences,
+            state: controller.snapshot, coverAssets: [asset], at: portable.exportedAt)
+        checks["ExportReturnsCountsFromTheWrittenSchemaEightSnapshot"] = try LibraryPersonalSettings.encode(exportedValues) == portableBytes
+            && summary.wallpaperCount == portable.collections.favoriteStates.count
+            && summary.tagCount == portable.collections.playlists.count
         checks["SchemaEightExportsOnlyReferencedControlledCoverCopiesAndExplicitHideStates"] = portable.schemaVersion == 8
             && portable.collections.coverAssets == [asset] && portable.collections.playlists.first?.descriptionText == "A description"
             && portable.collections.libraryExclusionStates.contains { $0.reference == hidden && $0.isExcluded } == true
             && portable.collections.expectedLibraryExclusions == nil
+        checks["ExportKeepsFirstCanonicalOrderAndExplicitUnfavoriteAndUnhide"] =
+            try orderedProfileExportValues(cover: asset, preferences: portable.preferences)
         let downloads = [WallpaperProvider.steamWorkshop, .pixabay, .wallhaven, .pixiv].map { ref($0 == .pixiv ? "123:p0" : "old-download-hide", $0) }
         _ = try await controller.perform(.setLibraryExcluded(downloads, true))
         let exported = try LibraryPersonalSettings.export(sources: [], preferences: portable.preferences, state: controller.snapshot, coverAssets: [asset])

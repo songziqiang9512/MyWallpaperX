@@ -31,31 +31,35 @@ nonisolated enum LibraryPersonalSettings {
                        state: UserCollectionsSnapshot, coverAssets: [WallpaperPlaylistCoverAsset] = [],
                        at date: Date = Date()) throws -> PersonalSettingsPayload {
         let canonical = try aliasMap(state.aliases)
-        var references: [WallpaperReference] = []
-        var seen = Set<WallpaperReference>()
-        for reference in sources.map(\.reference) + state.members.map(\.reference)
-            + state.favorites.map(\.reference) + state.locators.map(\.reference)
-            + state.excludedLibraryReferences.map(\.reference) {
-            let ref = canonical[reference] ?? reference
-            if seen.insert(ref).inserted { references.append(ref) }
-        }
-        let favorites = Dictionary(uniqueKeysWithValues: state.favorites.map { ($0.reference, $0) })
+        let favorites = Dictionary(uniqueKeysWithValues: state.favorites.lazy.map { ($0.reference, $0) })
+        let excluded = Set(state.excludedLibraryReferences.lazy.map { canonical[$0.reference] ?? $0.reference })
         var collections = LibraryCollectionsPersonalSettingsImport()
         collections.playlists = state.playlists
         collections.members = state.members
-        collections.favoriteStates = references.map {
-            .init(reference: $0, isFavorite: favorites[$0] != nil, favoritedAt: favorites[$0]?.favoritedAt)
+        var seen = Set<WallpaperReference>()
+        func appendReferences(_ references: some Sequence<WallpaperReference>) {
+            for incoming in references {
+                let reference = canonical[incoming] ?? incoming
+                guard seen.insert(reference).inserted else { continue }
+                let favorite = favorites[reference]
+                collections.favoriteStates.append(.init(reference: reference, isFavorite: favorite != nil,
+                    favoritedAt: favorite?.favoritedAt))
+                if reference.provider == .videoLibrary || reference.provider == .staticImageLibrary {
+                    collections.libraryExclusionStates.append(.init(reference: reference, isExcluded: excluded.contains(reference)))
+                }
+            }
         }
+        appendReferences(sources.lazy.map(\.reference))
+        appendReferences(state.members.lazy.map(\.reference))
+        appendReferences(state.favorites.lazy.map(\.reference))
+        appendReferences(state.locators.lazy.map(\.reference))
+        appendReferences(state.excludedLibraryReferences.lazy.map(\.reference))
         collections.locators = state.locators
         collections.aliases = state.aliases
         let covers = try checkedCoverAssets(coverAssets)
         let needed = Set(state.playlists.compactMap(\.customCoverAssetID))
         guard needed.isSubset(of: Set(covers.keys)) else { throw PersonalSettingsError.invalidPayload(String(localized: "The list cover copy is missing.")) }
         collections.coverAssets = needed.sorted { $0.uuidString < $1.uuidString }.compactMap { covers[$0] }
-        let excluded = Set(state.excludedLibraryReferences.map { canonical[$0.reference] ?? $0.reference })
-        collections.libraryExclusionStates = references.filter {
-            $0.provider == .videoLibrary || $0.provider == .staticImageLibrary
-        }.map { .init(reference: $0, isExcluded: excluded.contains($0)) }
         var preferences = preferences
         if let reference = preferences.screenSaver?.reference {
             preferences.screenSaver?.reference = canonical[reference] ?? reference

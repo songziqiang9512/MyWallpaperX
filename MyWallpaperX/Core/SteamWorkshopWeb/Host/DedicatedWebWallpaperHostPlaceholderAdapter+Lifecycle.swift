@@ -44,7 +44,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         didEmitReadyEventForCurrentRequest = false
         currentVolume = runtimeState.volume
         currentPlaybackRate = runtimeState.playbackRate
-        currentSpectrumLevels = runtimeState.spectrumLevels
+        currentSpectrumPush = runtimeState.spectrumLevels.map(WebWallpaperSpectrumPush.init)
         currentFrameRateSuggestion = runtimeState.frameRateSuggestion
         appliedFrameRateSuggestion = runtimeState.frameRateSuggestion
         phase = .launching
@@ -269,8 +269,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         switch command {
         case let .pushAudioSpectrum(levels):
-            currentSpectrumLevels = levels
             let push = WebWallpaperSpectrumPush(levels)
+            currentSpectrumPush = push
             forEachWebView { self.pushAudioSpectrum(push, to: $0) }
         default:
             switch command {

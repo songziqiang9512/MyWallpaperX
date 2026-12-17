@@ -207,24 +207,25 @@ extension WallpaperEngine {
     }
 }
 
-/// One command's immutable values and lazily prepared body. Endpoints retain
-/// only their latest pending push; no history or cross-command cache is kept.
+/// One command's immutable values and lazily prepared JavaScript. Snapshots
+/// and live delivery reuse the same array literal; none is built before use.
 @MainActor
 final class WebWallpaperSpectrumPush {
-    private let levels: [Float]
+    let levels: [Float]
     private var preparedBody: String?
+    private static let bodyPrefix = "window.__myWallpaperPushAudioSpectrum("
 
     init(_ levels: [Float]) { self.levels = levels }
 
-    static func literals(for levels: [Float]) -> String {
-        // macOS Foundation overflows when one variadic call receives all 128 bins.
-        levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+    func arrayLiteral() -> Substring {
+        scriptBody().dropFirst(Self.bodyPrefix.count).dropLast(2)
     }
 
     func scriptBody() -> String {
         if let preparedBody { return preparedBody }
-        let literals = Self.literals(for: levels)
-        let body = "window.__myWallpaperPushAudioSpectrum([\(literals)]);"
+        // macOS Foundation overflows when one variadic call receives all 128 bins.
+        let values = levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+        let body = "\(Self.bodyPrefix)[\(values)]);"
         preparedBody = body
         return body
     }
@@ -604,7 +605,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
     var currentVolume: Float = 0.5
     var currentPlaybackRate: Float = 1.0
-    var currentSpectrumLevels: [Float]?
+    var currentSpectrumPush: WebWallpaperSpectrumPush?
     var currentFrameRateSuggestion: Int?
     // Other general-property updates still reach paused pages with their last FPS.
     var appliedFrameRateSuggestion: Int?

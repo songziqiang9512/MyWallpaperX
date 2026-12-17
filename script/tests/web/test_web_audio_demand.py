@@ -52,7 +52,7 @@ ADAPTER_STATE = r'''
     func forEachWebView(_ action: (WKWebView) -> Void) { surfaces.values.forEach { action($0.webView) } }
     func stopFrameEndpointLeaseRenewalTimer() {}
     func ensureFrameEndpointLeaseRenewalTimer() {}
-    var currentSpectrumLevels: [Float]?
+    var currentSpectrumPush: WebWallpaperSpectrumPush?
     var effectiveVolume = 1.0
     var outputActivityAllowed = true
     var currentPlaybackRate = 1.0
@@ -280,22 +280,28 @@ CHECKS = r'''
         let listening = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-audio", frameInfo: WKFrameInfo(20), in: snapshotView)!
         let retained = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-passive", frameInfo: WKFrameInfo(21), in: snapshotView)!
         send(snapshotAdapter, 1, payload(listening))
-        snapshotAdapter.currentSpectrumLevels = [0.75]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.75])
         snapshotAdapter.goodbye(payload(listening), nonce: listening.documentNonce, webView: snapshotView)
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         var snapshots = [snapshotView.sent.last!.script]
         // Reproduce a late in-flight runtime command overwriting the cache;
         // the actual hello -> snapshot projection must still publish silence.
-        snapshotAdapter.currentSpectrumLevels = [0.9]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.9])
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-passive", frameInfo: WKFrameInfo(22), webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         snapshotAdapter.handleFrameEndpointHello(nonce: retained.documentNonce, frameInfo: WKFrameInfo(21), webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         let renewed = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-renewed-audio", frameInfo: WKFrameInfo(23), in: snapshotView)!
         send(snapshotAdapter, 1, payload(renewed))
-        snapshotAdapter.currentSpectrumLevels = (0..<128).map { Float($0) / 1000 }
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush((0..<128).map { Float($0) / 1000 })
         snapshotAdapter.applyCompatibilitySnapshot(to: renewed, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
+        let resumedSpectrum = snapshotAdapter.currentSpectrumPush!
+        snapshotAdapter.pushAudioSpectrum(resumedSpectrum, to: snapshotView)
+        let sentSpectrum = snapshotView.sent.last!.script
+        expect(sentSpectrum.contains(resumedSpectrum.scriptBody())
+               && snapshots.last!.contains(resumedSpectrum.arrayLiteral()),
+               "fresh snapshot and running endpoint receive the same precise spectrum")
         renewed.leaseExpiresAt = 0
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
@@ -303,7 +309,7 @@ CHECKS = r'''
         snapshotAdapter.surfaces[2] = .init(webView: otherSnapshotView, audioDemandMessageHandler: WebAudioDemandMessageHandler(adapter: snapshotAdapter, screenID: 2))
         let otherScreenListener = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "other-screen-audio", frameInfo: WKFrameInfo(24), in: otherSnapshotView)!
         send(snapshotAdapter, 2, payload(otherScreenListener))
-        snapshotAdapter.currentSpectrumLevels = [0.85]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.85])
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a"},"blocked":{"type":"directory","mode":"fetchall","value":"/a/blocked"}}"#
