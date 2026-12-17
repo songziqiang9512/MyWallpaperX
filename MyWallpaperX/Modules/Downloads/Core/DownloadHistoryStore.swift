@@ -26,7 +26,20 @@ import Foundation
     /// In particular, cancellation after a commit is still a completed result.
     func record(_ entry: DownloadTerminalReceipt) throws {
         if entries.first(where: { $0.id == entry.id }) == entry { return }
-        try commit(Self.sortedUnique([entry] + entries))
+        var seen = Set([entry.id])
+        var next = [entry]
+        next.reserveCapacity(entries.count + 1)
+        for old in entries where seen.insert(old.id).inserted { next.append(old) }
+        // Stable sort puts this delivery before ties, preserving the first old
+        // value for any other duplicate, even if a later duplicate is newer.
+        next.sort {
+            switch ($0.recordedAt, $1.recordedAt) {
+            case let (left?, right?): return left > right
+            case (_?, nil): return true
+            default: return false
+            }
+        }
+        try commit(next)
     }
 
     func remove(_ id: DownloadTaskIdentity) throws {
@@ -46,18 +59,5 @@ import Foundation
         try FileManager.default.createDirectory(at: persistenceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(contents).write(to: persistenceURL, options: .atomic)
         entries = next
-    }
-
-    private static func sortedUnique(_ values: [DownloadTerminalReceipt]) -> [DownloadTerminalReceipt] {
-        var seen: Set<DownloadTaskIdentity> = []
-        let unique = values.enumerated().filter { seen.insert($0.element.id).inserted }.sorted { lhs, rhs in
-            switch (lhs.element.recordedAt, rhs.element.recordedAt) {
-            case let (left?, right?) where left != right: return left > right
-            case (_?, nil): return true
-            case (nil, _?): return false
-            default: return lhs.offset < rhs.offset
-            }
-        }
-        return unique.map(\.element)
     }
 }

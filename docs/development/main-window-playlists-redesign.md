@@ -178,7 +178,7 @@ Video 当前“添加时间”分支读取 lastUsed，不能直接当成统一�
 
 下载任务面板用[NSTableViewDiffableDataSource](https://developer.apple.com/documentation/appkit/nstableviewdiffabledatasource-c5gl)及原生行复用，仅创建可见控件；保留400×460面板、76pt任务行、48pt图片、16pt横向内边距和分组/提示、动作、键盘、关闭行为。不截断历史，不限制原首屏外图片准备；来源snapshot、执行与持久化不变，面板只观察原进度/错误，只呈现来源真实支持的取消/重试。Steam账号仅管Steam，离线/未登录不阻断Pixabay及本地内容。
 
-`DownloadTaskProjection` 先取当前任务，再取历史，同一次尝试只保留第一条。活动项按队列顺序显示，终态按记录时间倒序，同时间保留输入顺序，无时间放末尾。`DownloadTasksController` 在预览回调前捕获已发布记录，只为面板用到的来源建立行号索引，重复记录取首条。
+`DownloadTaskProjection` 先取当前任务，再取历史，同一次尝试只保留第一条。活动项按队列顺序显示，终态按记录时间倒序，同时间保留输入顺序，无时间放末尾。App 启动时即订阅终态，但不打开历史文件；首次收到非 Steam 终态或打开任务面板时才读取，之后共用同一本地记录。打开面板只扫描到足以确定全部需要预热的在线来源。历史读取时不清洗或改写原文件；实际记录变化时以新回执优先，对其他尝试保留首条原值，再按与面板相同的稳定日期顺序整理。仅在原子落盘成功后更新内存；移除、清空、重试权限不变。`DownloadTasksController` 在预览回调前捕获已发布记录，只为面板用到的来源建立行号索引，重复记录取首条。
 
 原RowView的行身份、图片租约/保图、进度和速率样本迁至唯一`DownloadTaskRowPresentation`；RowView只渲染并交原命令。ContentController按原identity持有状态，以NSWindow backing按来源顺序准备全部图片；回收视图只解绑，删除/关闭才沿原unbind撤模型，不增第二缓存/队列/模型镜像。顺序/分组变化交原生snapshot，禁差异动画；同值echo保正在操作的控件，终态日期仅在视图消费时格式化，原源/目标/attempt拒迟到边界不变。验收归E组；图片回访、动作或生命周期退化即停止候选，不叠状态机补丁。
 

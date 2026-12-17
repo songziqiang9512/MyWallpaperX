@@ -7,7 +7,14 @@ import Combine
     private let steam: SteamWorkshopService
     private let pixabay: PixabayService
     private let images: OnlineImageLibrary
-    private let history: DownloadHistoryStore?
+    private let historyURL: URL?
+    private lazy var history: DownloadHistoryStore? = {
+        do { return try DownloadHistoryStore(persistenceURL: historyURL) }
+        catch {
+            historyError = String(localized: "Couldn’t read download history:") + error.localizedDescription
+            return nil
+        }
+    }()
     private var historyError: String?
     private var subscriptions = Set<AnyCancellable>()
     private let changed = PassthroughSubject<Void, Never>()
@@ -21,8 +28,7 @@ import Combine
     init(steam: SteamWorkshopService, pixabay: PixabayService, images: OnlineImageLibrary,
          historyURL: URL? = nil) {
         self.steam = steam; self.pixabay = pixabay; self.images = images
-        do { history = try DownloadHistoryStore(persistenceURL: historyURL) }
-        catch { history = nil; historyError = String(localized: "Couldn’t read download history:") + error.localizedDescription }
+        self.historyURL = historyURL
         Publishers.Merge(pixabay.downloadTerminals, images.downloadTerminals).sink { [weak self] receipt in
             guard let self, let history else { return }
             do { try history.record(receipt); historyError = nil }
@@ -56,7 +62,12 @@ import Combine
     }
 
     func makePopoverController() -> DownloadTasksPopoverController {
-        images.prepareLocal(Set((history?.entries ?? []).compactMap { OnlineImageAssetID(reference: $0.id.reference)?.source }))
+        var sources = Set<OnlineImageSource>()
+        for receipt in history?.entries ?? [] {
+            if let id = OnlineImageAssetID(reference: receipt.id.reference) { sources.insert(id.source) }
+            if sources.count == OnlineImageSource.allCases.count { break }
+        }
+        images.prepareLocal(sources)
         return DownloadTasksPopoverController(snapshot: { [weak self] in self?.snapshot() ?? .init() }, changes: changes,
             bindings: .init(perform: { [weak self] row, action in self?.perform(row, action: action) },
                 loadThumbnail: { [weak self] row, request, receive in self?.loadThumbnail(row, request: request, receive: receive) },

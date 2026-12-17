@@ -130,6 +130,17 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
             let original = pixabay.downloadedContent
             let receiptID = DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: "frozen")
             defer { pixabay.downloadedContent = original; service.onBrowserPreview = nil }
+            // A corrupt ledger does not affect startup. First actual use reads once,
+            // reports the error, and never rewrites or silently retries corrupt data.
+            let lateURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let late = ToolbarTaskCommands(historyURL: lateURL)
+            let broken = Data("broken".utf8)
+            try broken.write(to: lateURL)
+            let deferred = late.historyError == nil && late.history == nil && late.historyError != nil
+            let raw = try Data(contentsOf: lateURL)
+            try FileManager.default.removeItem(at: lateURL)
+            checks["download-history-opens-on-first-use-and-retains-failure"] =
+                deferred && raw == broken && late.history == nil
             try taskCommands.history?.record(.init(id: receiptID, title: "Local video", outcome: .completed, recordedAt: nil))
             pixabay.downloadedContent.entries = [
                 .init(id: 42, isAvailable: true, thumbnailSourceKey: "first", localURL: recordURL),
@@ -337,6 +348,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             '// ACTUAL_TASK_MODELS': '\n'.join(declaration(models.read_text(), signature) for signature in [
                 'enum SteamDownloadJobState:', 'struct SteamDownloadJob:',
                 'enum SteamDownloadHistoryOutcome:', 'struct SteamDownloadHistoryEntry:']),
+            '// ACTUAL_LAZY_HISTORY': declaration(tasks.read_text(), '    private lazy var history:').replace('    private lazy', '    lazy', 1) + '()',
             '// ACTUAL_TASK_COMMANDS': '\n'.join(method(tasks.read_text(), signature) for signature in [
                 '    func makePopoverController(', '    private func snapshot(', '    private func perform(',
                 '    private func clearHistory(', '    private func steamPhase(', '    private func steamPreviewURL(']),
