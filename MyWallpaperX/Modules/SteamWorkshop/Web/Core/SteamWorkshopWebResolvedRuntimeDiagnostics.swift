@@ -137,7 +137,7 @@ extension SteamWorkshopService {
                 hasUncertainUserPropertyUsage = true
             }
 
-            for reference in Self.extractLocalWebResourceReferences(from: content, fileExtension: fileURL.pathExtension) {
+            Self.enumerateWebResourceReferences(in: content) { reference in
                 switch reference {
                 case let .local(path):
                     let resolved = Self.resolveWebResourceURL(path, relativeTo: fileURL, rootURL: rootURL)
@@ -148,7 +148,7 @@ extension SteamWorkshopService {
                         if Self.shouldScanWebDependencyFile(named: normalizedPath) {
                             hasUncertainUserPropertyUsage = true
                         }
-                        continue
+                        return
                     }
                     let ext = resolvedURL.pathExtension.localizedLowercase
                     if ext == "webm" {

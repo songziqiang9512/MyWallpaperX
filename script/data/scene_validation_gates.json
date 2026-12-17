@@ -510,6 +510,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeRiskFlags.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation*.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/WebStaticFileSignalScanner.swift",
+        "script/tests/web/test_web_author_reference_order.py",
         "script/tests/web/test_web_launch_profile.py",
         "script/tests/fixtures/WebLaunchProfileChecks.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
@@ -526,6 +527,7 @@
         "test_web_navigation_policy",
         "test_web_response_transformer",
         "test_web_static_content_signals",
+        "test_web_author_reference_order",
         "test_web_launch_profile",
         "test_web_interactive_region_projection"
       ]

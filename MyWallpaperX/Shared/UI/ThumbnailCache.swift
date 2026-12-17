@@ -28,6 +28,17 @@ nonisolated enum ThumbnailCacheKey {
     }
 }
 
+/// Identity follows one immutable encoded input, across decode sizes and consumers.
+nonisolated final class ThumbnailEncodedSource: Sendable {
+    let data: Data
+    let signature: Data
+
+    init(_ data: Data) {
+        self.data = data
+        signature = Data(SHA256.hash(data: data))
+    }
+}
+
 /// A consumer cancellation, distinct from the shared producer's task lifetime.
 nonisolated protocol ThumbnailCacheLoadCancellation: Sendable {
     var cancelled: Bool { get }
@@ -215,13 +226,13 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     /// The hook is one successful-source publication action, shared by joiners.
     /// Registration is synchronous; preparation never acquires a source slot.
     func prepare(
-        _ data: Data,
+        _ input: ThumbnailEncodedSource,
         forKey key: String,
         request target: ThumbnailRequest? = nil,
         priority: ThumbnailCacheRequestPriority = .visible,
         beforePublication: (@Sendable () async -> Bool)? = nil
     ) -> AsyncStream<NSImage?> {
-        let signature = Data(SHA256.hash(data: data))
+        let signature = input.signature
         return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let cancellation = ThumbnailCacheRequestCancellation()
             continuation.onTermination = { _ in cancellation.cancel() }
@@ -242,7 +253,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
                 }
             } else {
                 enqueue(key: requestKey, request: request, lane: .decode) { [self] done in
-                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(data), request: target) }
+                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(input.data), request: target) }
                     publishPreparation(request, key: requestKey, hasImage: image != nil, done: done) { accepted in
                         self.finishImageRequest(request, key: key, outputURL: nil,
                             image: accepted ? image : nil, target: target, signature: signature)

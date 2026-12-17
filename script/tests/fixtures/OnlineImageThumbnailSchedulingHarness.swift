@@ -123,7 +123,7 @@ extension OnlineImageThumbnailCache {
     fileprivate func hasDiskEntry(_ resource: URL) -> Bool { FileManager.default.fileExists(atPath: cacheFile(for: resource).path) }
     fileprivate func seedScopedRaw(_ request: OnlineImageThumbnailRequest, data: Data) {
         _ = register(request)
-        store(data: data, for: request.cacheURL, generation: cacheGeneration, scopeID: request.scopeID)
+        store(ThumbnailEncodedSource(data), for: request.cacheURL, generation: cacheGeneration, scopeID: request.scopeID)
     }
     fileprivate func evictRawMemory(_ resource: URL) { memCache.removeObject(forKey: resource.absoluteString as NSString) }
     fileprivate func evictRaw(_ resource: URL) {
@@ -163,23 +163,31 @@ extension OnlineImageThumbnailCache {
         let escaped = url("~ab?x=1")
         let legacy = cacheDir.appendingPathComponent("aHR0cHM6Ly90aHVtYm5haWwudGVzdC9-YWI_eD0x")
         try data.write(to: legacy)
-        try expect(cachedData(for: escaped) == data, "legacy disk keys with both substitutions must still load")
+        try expect(cachedEncodedSource(for: escaped)?.data == data, "legacy disk keys with both substitutions must still load")
         try FileManager.default.removeItem(at: legacy)
         memCache.removeObject(forKey: escaped.absoluteString as NSString)
-        try expect(cachedData(for: resource) == nil, "missing disk cache must miss")
+        try expect(cachedEncodedSource(for: resource) == nil, "missing disk cache must miss")
         try data.write(to: file)
-        try expect(cachedData(for: resource) == data, "fresh disk cache must load")
+        let disk = cachedEncodedSource(for: resource)
+        try expect(disk?.data == data, "fresh disk cache must load")
         try FileManager.default.removeItem(at: file)
-        try expect(cachedData(for: resource) == data, "loaded memory snapshot must remain usable")
+        try expect(disk != nil && cachedEncodedSource(for: resource) === disk,
+            "warm compressed bytes rebuilt their encoded identity after the disk file disappeared")
+        try data.write(to: file)
         memCache.removeObject(forKey: resource.absoluteString as NSString)
-        try expect(cachedData(for: resource) == nil, "missing disk cache must not survive memory eviction")
+        let reopened = cachedEncodedSource(for: resource)
+        try expect(reopened != nil && reopened !== disk && reopened?.signature == disk?.signature,
+            "a separate disk receipt for the same bytes changed the decode identity")
+        try FileManager.default.removeItem(at: file)
+        memCache.removeObject(forKey: resource.absoluteString as NSString)
+        try expect(cachedEncodedSource(for: resource) == nil, "missing disk cache must not survive memory eviction")
         try data.write(to: file)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-maxAge - 1)],
                                              ofItemAtPath: file.path)
-        try expect(cachedData(for: resource) == nil, "expired disk cache must miss")
+        try expect(cachedEncodedSource(for: resource) == nil, "expired disk cache must miss")
         try FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-        try expect(cachedData(for: resource) == nil, "unreadable cache entry must miss")
+        try expect(cachedEncodedSource(for: resource) == nil, "unreadable cache entry must miss")
         try FileManager.default.removeItem(at: file)
     }
     fileprivate func suspendDecodeQueue(_ value: Bool) { preparedImages.suspendDecodeQueue(value) }
@@ -225,28 +233,38 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
     static func leases() async throws {
         let coordinator = coordinator()
         let resource = url("leases")
-        let first = Task { await coordinator.loadData(from: resource, priority: .prefetch) }
+        let first = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .prefetch) }
         try await eventually("first started") { ControlledThumbnailProtocol.state.count(resource) == 1 }
-        let second = Task { await coordinator.loadData(from: resource, priority: .visible) }
+        let second = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .visible) }
         try await eventually("both consumers") { await coordinator.consumerCount(resource) == 2 }
         first.cancel()
         try expect(await first.value == nil, "cancelled consumer must return without waiting for shared HTTP")
         try expect(ControlledThumbnailProtocol.state.count(resource, stopped: true) == 0,
             "one consumer cancellation terminated another consumer")
         ControlledThumbnailProtocol.state.deliver(resource, data: Data([7]))
-        try expect(await second.value == Data([7]), "remaining consumer lost shared result")
+        try expect(await second.value?.data == Data([7]), "remaining consumer lost shared result")
         try expect(ControlledThumbnailProtocol.state.count(resource) == 1, "same URL requested twice")
 
+        let sharedURL = url("shared-encoded-receipt")
+        let preload = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .prefetch) }
+        let visible = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .visible) }
+        try await eventually("both consumers join the HTTP receipt") { await coordinator.consumerCount(sharedURL) == 2 }
+        try await eventually("one request started") { ControlledThumbnailProtocol.state.count(sharedURL) == 1 }
+        ControlledThumbnailProtocol.state.deliver(sharedURL, data: Data([7, 8]))
+        let (receipt, peer) = await (preload.value, visible.value)
+        try expect(receipt?.data == Data([7, 8]) && receipt === peer,
+            "coalesced consumers received separate encoded identities")
+
         let lastURL = url("last-consumer")
-        let last = Task { await coordinator.loadData(from: lastURL, priority: .visible) }
+        let last = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible) }
         try await eventually("last started") { ControlledThumbnailProtocol.state.count(lastURL) == 1 }
         last.cancel()
         try expect(await last.value == nil, "last cancellation did not return")
         try await eventually("HTTP cancelled") { ControlledThumbnailProtocol.state.count(lastURL, stopped: true) == 1 }
-        let retry = Task { await coordinator.loadData(from: lastURL, priority: .visible) }
+        let retry = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible) }
         try await eventually("retry started") { ControlledThumbnailProtocol.state.count(lastURL) == 2 }
         ControlledThumbnailProtocol.state.deliver(lastURL, data: Data([9]))
-        try expect(await retry.value == Data([9]), "cancelled request poisoned later retry")
+        try expect(await retry.value?.data == Data([9]), "cancelled request poisoned later retry")
     }
     static func scheduler() async throws {
         let scheduler = OnlineImageThumbnailRequestScheduler()
@@ -288,7 +306,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         await cache.suspendDecodeQueue(true)
         let generation = await cache.publicationGeneration()
         let data = pngData(), resource = url("decode")
-        await cache.store(data: data, for: resource, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: resource, generation: generation)
         let first = Task { await cache.image(for: resource, request: thumbnailTarget(256), priority: .prefetch) }
         try await eventually("queued first decode") { await cache.decodeAudit().requests == 1 }
         let second = Task { await cache.image(for: resource, request: thumbnailTarget(256), priority: .visible) }
@@ -304,27 +322,27 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(cache.readyImage(for: resource, request: thumbnailTarget(256)) != nil, "ready pixels not published")
 
         await cache.suspendDecodeQueue(true)
-        await cache.store(data: data, for: url("clear-decode"), generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: url("clear-decode"), generation: generation)
         let stale = Task { await cache.image(for: url("clear-decode"), request: thumbnailTarget(512), priority: .prefetch) }
         try await eventually("stale decode queued") { await cache.decodeAudit().requests == 1 }
         await cache.clearAll()
         try expect(await stale.value == nil, "clear did not release suspended decode consumer")
         await cache.suspendDecodeQueue(false)
-        try expect(await cache.cachedData(for: url("clear-decode")) == nil, "clear stale decode wrote raw cache")
+        try expect(await cache.cachedEncodedSource(for: url("clear-decode")) == nil, "clear stale decode wrote raw cache")
     }
     static func preparationPolicy() async throws {
         let cache = OnlineImageThumbnailCache(requestCoordinator: coordinator())
         await cache.clearAll()
         let resource = url("corrupt-cache-fallback"), data = pngData()
         let generation = await cache.publicationGeneration()
-        await cache.store(data: Data([1, 2, 3]), for: resource, generation: generation)
+        await cache.store(ThumbnailEncodedSource(Data([1, 2, 3])), for: resource, generation: generation)
         let repaired = Task { await cache.image(for: resource, request: thumbnailTarget(512), priority: .visible) }
         try await eventually("corrupt raw cache falls back to HTTP once") { ControlledThumbnailProtocol.state.count(resource) == 1 }
         ControlledThumbnailProtocol.state.deliver(resource, data: data)
         let image = await repaired.value
         try expect(image != nil && cache.readyImage(for: resource, request: thumbnailTarget(512)) === image,
             "corrupt optional raw cache masked a valid HTTP image")
-        try expect(await cache.cachedData(for: resource) == data, "ready publication preceded successful raw publication")
+        try expect(await cache.cachedEncodedSource(for: resource)?.data == data, "ready publication preceded successful raw publication")
         try expect(await cache.image(for: resource, request: thumbnailTarget(256), priority: .visible) === image
             && cache.hasReadyImage(for: resource, request: thumbnailTarget(256))
             && ControlledThumbnailProtocol.state.count(resource) == 1, "compatible smaller request repeated HTTP/decode")
@@ -333,20 +351,20 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try await eventually("bad data HTTP starts") { ControlledThumbnailProtocol.state.count(badURL) == 1 }
         ControlledThumbnailProtocol.state.deliver(badURL, data: Data([3, 2, 1]))
         try expect(await bad.value == nil, "invalid HTTP bytes became ready pixels")
-        try expect(await cache.cachedData(for: badURL) == nil && !cache.hasReadyImage(for: badURL, request: thumbnailTarget(512)),
+        try expect(await cache.cachedEncodedSource(for: badURL) == nil && !cache.hasReadyImage(for: badURL, request: thumbnailTarget(512)),
             "invalid HTTP bytes persisted before successful preparation")
 
         await cache.suspendDecodeQueue(true)
         let knownURL = url("known-data-identity")
-        await cache.store(data: data, for: knownURL, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: knownURL, generation: generation)
         let red = Task { await cache.image(for: knownURL, request: thumbnailTarget(256), priority: .visible) }
         try await eventually("first known Data queued") { await cache.decodeAudit().requests == 1 }
         let replacement = pngData(width: 64, height: 36)
-        await cache.store(data: replacement, for: knownURL, generation: generation)
+        await cache.store(ThumbnailEncodedSource(replacement), for: knownURL, generation: generation)
         let blue = Task { await cache.image(for: knownURL, request: thumbnailTarget(256), priority: .visible) }
         try await eventually("different known Data cannot join old input") { await cache.decodeAudit().requests == 2 }
         let queuedURL = url("third-short-decode")
-        await cache.store(data: data, for: queuedURL, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: queuedURL, generation: generation)
         let third = Task { await cache.image(for: queuedURL, request: thumbnailTarget(256), priority: .prefetch) }
         try await eventually("third short decode waits in the same owner") { await cache.decodeAudit().requests == 3 }
         let audit = await cache.decodeAudit()
@@ -355,11 +373,11 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(await red.value?.size == NSSize(width: 256, height: 144), "first known input received replacement data")
         try expect(await blue.value?.size == NSSize(width: 64, height: 36), "replacement known input received old pixels")
         try expect(await third.value != nil, "queued short decode lost its bounded slot")
-        try expect(await cache.cachedData(for: knownURL) == replacement, "cached-data decode rewrote an older raw version")
+        try expect(await cache.cachedEncodedSource(for: knownURL)?.data == replacement, "cached-data decode rewrote an older raw version")
 
         await cache.suspendDecodeQueue(true)
         let joinURL = url("cached-creator-http-join")
-        await cache.store(data: data, for: joinURL, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: joinURL, generation: generation)
         let storesBefore = ControlledThumbnailProtocol.state.storeAudit(joinURL).count
         let cachedCreator = Task { await cache.image(for: joinURL, request: thumbnailTarget(512), priority: .prefetch) }
         try await eventually("cached creator registers before raw eviction") { await cache.decodeAudit().requests == 1 }
@@ -376,11 +394,11 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         let stores = ControlledThumbnailProtocol.state.storeAudit(joinURL)
         try expect(stores.count - storesBefore == 1 && !stores.afterReady,
             "same-data successful source was missing, duplicated, or stored after ready publication")
-        try expect(await cache.cachedData(for: joinURL) == data && cache.readyImage(for: joinURL, request: thumbnailTarget(512)) === joinedImage,
+        try expect(await cache.cachedEncodedSource(for: joinURL)?.data == data && cache.readyImage(for: joinURL, request: thumbnailTarget(512)) === joinedImage,
             "same-data HTTP join did not ensure raw before ready")
 
         let oldRawURL = url("cached-old-must-not-rewrite-new-HTTP")
-        await cache.store(data: data, for: oldRawURL, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: oldRawURL, generation: generation)
         let rawBefore = ControlledThumbnailProtocol.state.storeAudit(oldRawURL).count
         let oldEntered = DispatchSemaphore(value: 0), oldRelease = DispatchSemaphore(value: 0)
         defer { oldRelease.signal(); ControlledThumbnailProtocol.state.releaseInputHold() }
@@ -392,11 +410,11 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try await eventually("new HTTP B after raw eviction") { ControlledThumbnailProtocol.state.count(oldRawURL) == 1 }
         ControlledThumbnailProtocol.state.deliver(oldRawURL, data: replacement)
         try expect(await freshHTTP.value?.size == NSSize(width: 64, height: 36), "new HTTP input joined old cached Data")
-        try expect(await cache.cachedData(for: oldRawURL) == replacement, "HTTP B did not store before its final callback")
+        try expect(await cache.cachedEncodedSource(for: oldRawURL)?.data == replacement, "HTTP B did not store before its final callback")
         oldRelease.signal()
         try expect(await cachedOld.value?.size == NSSize(width: 256, height: 144), "cached A lost its independent old input")
         ControlledThumbnailProtocol.state.releaseInputHold()
-        try expect(await cache.cachedData(for: oldRawURL) == replacement
+        try expect(await cache.cachedEncodedSource(for: oldRawURL)?.data == replacement
             && ControlledThumbnailProtocol.state.storeAudit(oldRawURL).count - rawBefore == 1,
             "late cached A rewrote newer HTTP B raw data")
 
@@ -404,12 +422,12 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         for operation in ["clear", "prefix"] {
             let key = "held-warm/" + operation
             var firstWarm: NSImage?
-            for await value in warmStore.prepare(data, forKey: key, request: thumbnailTarget(512)) { firstWarm = value }
+            for await value in warmStore.prepare(ThumbnailEncodedSource(data), forKey: key, request: thumbnailTarget(512)) { firstWarm = value }
             try expect(firstWarm != nil, "warm lifecycle setup failed")
             let enteredWarm = DispatchSemaphore(value: 0), releaseWarm = DispatchSemaphore(value: 0)
             defer { releaseWarm.signal() }
             let warming = Task { () -> NSImage? in
-                for await value in warmStore.prepare(data, forKey: key, request: thumbnailTarget(512), beforePublication: {
+                for await value in warmStore.prepare(ThumbnailEncodedSource(data), forKey: key, request: thumbnailTarget(512), beforePublication: {
                     holdProbe(enteredWarm, release: releaseWarm); return true
                 }) { return value }
                 return nil
@@ -422,7 +440,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
             try expect(warmStore.cachedImage(forKey: key, request: thumbnailTarget(512)) == nil,
                 "held warm hook refilled invalidated ready pixels")
             var nextWarm: NSImage?
-            for await value in warmStore.prepare(data, forKey: key, request: thumbnailTarget(512)) { nextWarm = value }
+            for await value in warmStore.prepare(ThumbnailEncodedSource(data), forKey: key, request: thumbnailTarget(512)) { nextWarm = value }
             try expect(nextWarm != nil, "fresh request joined an invalidated warm hook")
         }
 
@@ -448,7 +466,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(ControlledThumbnailProtocol.state.hookAudit(heldURL).cancelled,
             "cancelled successful-source action never exercised the actor cancellation guard")
         await cache.drainDecodeQueue()
-        try expect(await cache.cachedData(for: heldURL) == nil && !cache.hasReadyImage(for: heldURL, request: thumbnailTarget(512)),
+        try expect(await cache.cachedEncodedSource(for: heldURL) == nil && !cache.hasReadyImage(for: heldURL, request: thumbnailTarget(512)),
             "cancelled pre-publication hook wrote raw or ready data")
         await cache.clearAll()
     }
@@ -479,13 +497,13 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         await cache.clearAll()
         ControlledThumbnailProtocol.state.deliver(resource, data: data)
         try expect(await old.value == nil, "late HTTP request crossed cache clear epoch")
-        try expect(await cache.cachedData(for: resource) == nil, "late HTTP repopulated raw cache")
+        try expect(await cache.cachedEncodedSource(for: resource) == nil, "late HTTP repopulated raw cache")
         try expect(cache.readyImage(for: resource, request: thumbnailTarget(256)) == nil, "late HTTP repopulated decoded cache")
         let fresh = Task { await cache.image(for: resource, request: thumbnailTarget(256), priority: .visible) }
         try await eventually("fresh HTTP") { ControlledThumbnailProtocol.state.count(resource) == 2 }
         ControlledThumbnailProtocol.state.deliver(resource, data: data)
         try expect(await fresh.value != nil, "fresh request failed after clear")
-        try expect(await cache.cachedData(for: resource) == data, "fresh request did not persist")
+        try expect(await cache.cachedEncodedSource(for: resource)?.data == data, "fresh request did not persist")
         await cache.clearAll()
     }
     static func scopes() async throws {
@@ -542,7 +560,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(cache.readyImage(for: a, request: thumbnailTarget(256)) == nil
             && cache.readyImage(for: b, request: thumbnailTarget(256)) != nil
             && cache.readyImage(for: other, request: thumbnailTarget(256)) != nil, "scope invalidation crossed sources")
-        let oldRaw = await cache.cachedData(for: a.cacheURL)
+        let oldRaw = await cache.cachedEncodedSource(for: a.cacheURL)?.data
         let oldFile = await cache.hasDiskEntry(a.cacheURL), survivingFile = await cache.hasDiskEntry(b.cacheURL)
         try expect(oldRaw == nil && !oldFile && survivingFile, "scope disk/raw invalidation crossed sources or left old data")
 
@@ -607,7 +625,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(await cache.image(for: neighbor, request: thumbnailTarget(256), priority: .visible) != nil,
             "neighbor scope did not warm")
         let generation = await cache.publicationGeneration()
-        await cache.store(data: data, for: anonymous, generation: generation)
+        await cache.store(ThumbnailEncodedSource(data), for: anonymous, generation: generation)
         try expect(await cache.image(for: anonymous, request: thumbnailTarget(256), priority: .visible) != nil,
             "anonymous source did not warm")
         await cache.suspendDecodeQueue(true)
@@ -645,7 +663,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(image?.size == NSSize(width: 64, height: 36),
             "old scope decode replaced the new same-URL revision: size=\(String(describing: image?.size))")
         await cache.drainDecodeQueue()
-        try expect(await cache.cachedData(for: lateRequest.cacheURL) == freshData,
+        try expect(await cache.cachedEncodedSource(for: lateRequest.cacheURL)?.data == freshData,
             "cancelled scope decode overwrote the fresh raw publication")
         try expect(cache.readyImage(for: neighbor, request: thumbnailTarget(1200)) != nil,
             "neighbor pixel tier failed to publish after the scope disk scan")

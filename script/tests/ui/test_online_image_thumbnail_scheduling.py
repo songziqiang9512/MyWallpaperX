@@ -38,22 +38,22 @@ class OnlineImageThumbnailSchedulingTests(unittest.TestCase):
                                TMPDIR=str(work / 'tmp') + '/')
             # Same-file extensions observe the real private actors without adding product diagnostics.
             source = work / 'Harness.swift'
-            raw_write = '        try? data.write(to: file, options: .atomic)'
+            raw_write = '        try? input.data.write(to: file, options: .atomic)'
             instrumented = PIPELINE.read_text()
             self.assertEqual(instrumented.count(raw_write), 1)
             instrumented = instrumented.replace(raw_write, raw_write + '\n        ControlledThumbnailProtocol.state.stored(url, alreadyReady: preparedImages.hasCachedResult(forKey: url.absoluteString))')
-            source_call = '                await self?.publishSource(data, for: url, generation: generation, scope: scope) ?? false'
+            source_call = '                await self?.publishSource(input, for: url, generation: generation, scope: scope) ?? false'
             self.assertEqual(instrumented.count(source_call), 1)
             instrumented = instrumented.replace(source_call,
                 '                ControlledThumbnailProtocol.state.requestedHook(url)\n' + source_call.replace('await self?', 'return await self?'))
-            publisher = '    private func publishSource(_ data: Data, for url: URL, generation: Int, scope: ScopeStamp?) -> Bool {'
+            publisher = '    private func publishSource(_ input: ThumbnailEncodedSource, for url: URL, generation: Int, scope: ScopeStamp?) -> Bool {'
             self.assertEqual(instrumented.count(publisher), 1)
             instrumented = instrumented.replace(publisher, publisher + '\n        ControlledThumbnailProtocol.state.sourceHook(url, cancelled: Task.isCancelled)')
             cache_path = ROOT / 'MyWallpaperX/Shared/UI/ThumbnailCache.swift'
             cache = cache_path.read_text()
-            decoded = '                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(data), request: target) }'
+            decoded = '                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(input.data), request: target) }'
             self.assertEqual(cache.count(decoded), 1)
-            cache = cache.replace(decoded, decoded + '\n                    ControlledThumbnailProtocol.state.pauseInput(data, key: key)')
+            cache = cache.replace(decoded, decoded + '\n                    ControlledThumbnailProtocol.state.pauseInput(input.data, key: key)')
             source.write_text('\n'.join(instrumented if path == PIPELINE else cache if path == cache_path else path.read_text() for path in SOURCES))
             inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in SOURCES}
             binary = work / 'online-scheduling'
