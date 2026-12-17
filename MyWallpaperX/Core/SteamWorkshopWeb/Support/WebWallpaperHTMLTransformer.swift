@@ -40,21 +40,23 @@ enum WebWallpaperHTMLTransformer {
 
     static func transform(_ html: String, lastLinkByteOffset: Int = .max) -> String {
         let source = html as NSString
-        let ranges = linkTagRanges(in: source, lastLinkByteOffset: lastLinkByteOffset)
-
-        var output: NSMutableString?
-        for range in ranges.reversed() {
-            let tag = source.substring(with: range)
-            guard let rewritten = rewriteLinkTag(tag) else { continue }
-            let working = output ?? NSMutableString(string: html)
-            working.replaceCharacters(in: range, with: rewritten)
-            output = working
+        var rewritten: String?
+        var copiedThrough = 0
+        forEachLinkTag(in: source, lastLinkByteOffset: lastLinkByteOffset) { range in
+            guard let link = rewriteLinkTag(source.substring(with: range)) else { return }
+            if rewritten == nil { rewritten = "" }
+            rewritten?.append(source.substring(with: NSRange(location: copiedThrough, length: range.location - copiedThrough)))
+            rewritten?.append(link)
+            copiedThrough = NSMaxRange(range)
         }
-        return output.map { $0 as String } ?? html
+        guard var rewritten else { return html }
+        rewritten += source.substring(from: copiedThrough)
+        return rewritten
     }
 
-    private static func linkTagRanges(in source: NSString, lastLinkByteOffset: Int) -> [NSRange] {
-        var ranges: [NSRange] = []
+    private static func forEachLinkTag(
+        in source: NSString, lastLinkByteOffset: Int, _ visit: (NSRange) -> Void
+    ) {
         var cursor = 0
         var rawTextElementName: String?
 
@@ -95,10 +97,9 @@ enum WebWallpaperHTMLTransformer {
             }
             cursor = NSMaxRange(tag.range)
             guard let name = tag.name else { continue }
-            if name == "link" { ranges.append(tag.range) }
+            if name == "link" { visit(tag.range) }
             if rawTextElementNames.contains(name) { rawTextElementName = name }
         }
-        return ranges
     }
 
     private static func consumeTag(

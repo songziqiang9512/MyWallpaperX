@@ -208,28 +208,17 @@ import Foundation
     }
 
     private func scheduleInitialMetadata(_ rows: [VideoWallpaper]) {
-        func needsMetadata(_ index: Int) -> Bool {
-            rows[index].fileSize == nil || rows[index].duration == nil || rows[index].resolution == nil
-        }
-        var count = 0
-        for index in rows.indices where needsMetadata(index) { count += 1 }
-        // Share the snapshot when all rows need work; otherwise copy just the missing rows.
-        var missing: [VideoWallpaper] = []
-        if count == rows.count {
-            missing = rows
-        } else if count > 0 {
-            missing.reserveCapacity(count)
-            for index in rows.indices where needsMetadata(index) {
-                missing.append(rows[index])
-            }
-        }
-        guard !missing.isEmpty else { return }
-        initialMetadataTask = Task(priority: .utility) { [weak self, missing] in
-            let (sizes, media) = await Self.initialFileSizes(missing)
+        // A complete library needs no task. After the first missing field,
+        // let the existing worker consume the immutable snapshot by position.
+        guard let first = rows.firstIndex(where: {
+            $0.fileSize == nil || $0.duration == nil || $0.resolution == nil
+        }) else { return }
+        initialMetadataTask = Task(priority: .utility) { [weak self, rows] in
+            let (sizes, media) = await Self.initialFileSizes(rows, startingAt: first)
             guard !Task.isCancelled else { return }
             self?.applyInitialMetadata(sizes)
             if !media.isEmpty {
-                let updates = await Self.readInitialMetadata(media)
+                let updates = await Self.readInitialMetadata(rows, offsets: media)
                 guard !Task.isCancelled else { return }
                 self?.applyInitialMetadata(updates)
             }
