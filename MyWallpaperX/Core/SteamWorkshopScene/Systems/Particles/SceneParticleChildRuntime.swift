@@ -116,8 +116,6 @@ nonisolated final class SceneParticleChildRuntime {
     private let nestedParentPaths: Set<String>
     private let streamsRootParticles: Bool
     private let streamsNestedParticles: Bool
-    private let followsRootParticles: Bool
-    private let followsNestedParticles: Bool
     private var systems: [SceneParticleChildSystem] = []
     private var instanceScratch: [SceneParticleChildRendererKey: [SceneParticleGPUInstance]] = [:]
     private var nextSeed: UInt64 = 0
@@ -286,8 +284,6 @@ nonisolated final class SceneParticleChildRuntime {
         nestedParentPaths = Set(preparedTemplates.compactMap(\.parentAssetPath))
         streamsRootParticles = preparedTemplates.contains { $0.depth == 1 && $0.particleControlPointMask != 0 }
         streamsNestedParticles = preparedTemplates.contains { $0.depth == 2 && $0.particleControlPointMask != 0 }
-        followsRootParticles = preparedTemplates.contains { $0.depth == 1 && $0.trigger == .follow }
-        followsNestedParticles = preparedTemplates.contains { $0.depth == 2 && $0.trigger == .follow }
         systems = initialSystems
         nextSystemID = initialNextSystemID
 #if DEBUG
@@ -315,7 +311,7 @@ nonisolated final class SceneParticleChildRuntime {
         by frameDelta: TimeInterval, timing: SceneParticleFrameTiming = .init(),
         spawnEvents: [SceneParticleState],
         deathEvents: [SceneParticleState],
-        parentParticles: some Collection<SceneParticleState>,
+        parentParticles: ArraySlice<SceneParticleState>,
         layerAlpha: Float,
         dynamicInstanceValues: SceneDynamicParticleValues? = nil,
         pointerLocalPosition: SIMD3<Double>? = nil,
@@ -492,16 +488,14 @@ nonisolated final class SceneParticleChildRuntime {
     }
 
     private func advanceDepthOne(
-        _ rootParticles: some Collection<SceneParticleState>,
+        _ rootParticles: ArraySlice<SceneParticleState>,
         points: [SIMD3<Double>], input: FrameInputs
     ) -> [SceneParticleChildParentFrame] {
-        let parentsByID = followsRootParticles
-            ? Dictionary(uniqueKeysWithValues: rootParticles.map { ($0.id, $0) }) : [:]
         var frames: [SceneParticleChildParentFrame] = []
         for index in systems.indices where systems[index].depth == 1 {
             let template = templatesByIndex[systems[index].templateIndex]!
             if let parentID = systems[index].parentParticleID {
-                if let parent = parentsByID[parentID] {
+                if let parent = SceneParticleBuffer.particle(id: parentID, in: rootParticles) {
                     refreshFollower(at: index, parent: parent, position: parent.position, input: input)
                 } else {
                     systems[index].parentParticleID = nil
@@ -529,16 +523,13 @@ nonisolated final class SceneParticleChildRuntime {
         retiredRenderSystems: inout [SceneParticleChildSystem]
     ) {
         guard !nestedParentPaths.isEmpty else { return }
-        let framesByID = Dictionary(uniqueKeysWithValues: parentFrames.map { ($0.systemID, $0) })
-        let parentsByScope = followsNestedParticles ? framesByID.mapValues {
-            Dictionary(uniqueKeysWithValues: $0.particles.map { ($0.id, $0) })
-        } : [:]
+        let framesByID = Dictionary(uniqueKeysWithValues: parentFrames.indices.lazy.map { (parentFrames[$0].systemID, $0) })
         for index in systems.indices where systems[index].depth == 2 && systems[index].id < firstNewSystemID {
             let template = templatesByIndex[systems[index].templateIndex]!
             let scope = systems[index].spawnScopeID!
-            let frame = framesByID[scope]
+            let frame = framesByID[scope].map { parentFrames[$0] }
             if let parentID = systems[index].parentParticleID {
-                if let frame, let particle = parentsByScope[scope]?[parentID] {
+                if let frame, let particle = SceneParticleBuffer.particle(id: parentID, in: frame.particles) {
                     refreshFollower(at: index, parent: particle, position: frame.position(for: particle), input: input)
                 } else {
                     systems[index].parentParticleID = nil

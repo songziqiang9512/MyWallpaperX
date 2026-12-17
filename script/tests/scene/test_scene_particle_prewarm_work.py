@@ -331,6 +331,9 @@ class SceneParticlePrewarmWorkTests(unittest.TestCase):
             [2, 0.25, 2, 1, 0, 0], [3, 0.1875, 6, 0.5, 0.5, 0.25], [4, 0, 12, 0, 1, 0.5],
         ])
 
+    def test_follower_lookup_matches_live_identity_after_deaths_and_rollback(self) -> None:
+        self.assertEqual(self.result["followerIdentityLookup"], [True] * 5)
+
     def test_live_and_zero_step_render_views_share_nonzero_head_storage(self) -> None:
         rows = self.result["liveRenderStorage"]
         self.assertEqual([row["prefix"] for row in rows], list(range(1, 64)))
