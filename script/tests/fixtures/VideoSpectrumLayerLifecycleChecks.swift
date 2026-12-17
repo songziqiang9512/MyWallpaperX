@@ -64,8 +64,29 @@ enum VideoSpectrumLayerLifecycleChecks {
         return result
     }
 
+    nonisolated static func checkAcceptedLevelBuffers() {
+        let count = 28
+        let normalized = (0..<count).map { Float($0) / Float(count - 1) }
+        let prepared = WallpaperDaemon.preparedSpectrumLevels(normalized, barCount: count)
+        precondition(prepared.levels == normalized && !prepared.isSilent && prepared.hasPositiveLevel)
+        precondition(normalized.withUnsafeBufferPointer { original in
+            prepared.levels.withUnsafeBufferPointer { $0.baseAddress == original.baseAddress }
+        }, "normalized payload must reach the existing presentation owner without a second buffer")
+        let signedZeros = Array(repeating: Float(-0.0), count: count)
+        let silence = WallpaperDaemon.preparedSpectrumLevels(signedZeros, barCount: count)
+        precondition(silence.isSilent && !silence.hasPositiveLevel
+            && silence.levels.allSatisfy { $0.bitPattern == Float(0).bitPattern })
+        let altered = WallpaperDaemon.preparedSpectrumLevels([-1, 0.4, 2], barCount: 12)
+        let expected: [Float] = Array(repeating: 0, count: 4) + Array(repeating: 0.4, count: 4) + Array(repeating: 1, count: 4)
+        precondition(!altered.isSilent && altered.hasPositiveLevel && altered.levels == expected)
+        let notSilent = WallpaperDaemon.preparedSpectrumLevels([Float.nan], barCount: 12)
+        precondition(!notSilent.isSilent && !notSilent.hasPositiveLevel && notSilent.levels.allSatisfy(\.isNaN),
+            "a nonfinite synthetic level follows existing clamp semantics; actual wire admission is unchanged")
+    }
+
     @discardableResult
     static func run(_ daemon: WallpaperDaemon) -> [String: Any] {
+        checkAcceptedLevelBuffers()
         let originalFrame = daemon.window.frame
         defer {
             daemon.setSpectrumEnabled(false)

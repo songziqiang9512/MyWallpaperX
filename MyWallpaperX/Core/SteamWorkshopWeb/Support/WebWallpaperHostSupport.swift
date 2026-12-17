@@ -33,9 +33,32 @@ nonisolated enum WebWallpaperHostSupport {
     }
 
     private static func javaScriptEscaped(_ raw: String) -> String {
+        // Leave canonical matching to Foundation for Unicode and line breaks.
+        // Compact JSON and ordinary ASCII paths only need quote/backslash escaping.
+        var source = raw
+        let fast = source.withUTF8 { bytes -> String? in
+            var extra = 0
+            for byte in bytes {
+                guard byte < 0x80, byte != 0x0D, byte != 0x0A else { return nil }
+                if byte == 0x22 || byte == 0x5C { extra += 1 }
+            }
+            guard extra > 0 else { return raw }
+            return String(unsafeUninitializedCapacity: bytes.count + extra) { output in
+                var end = 0
+                for byte in bytes {
+                    if byte == 0x22 || byte == 0x5C {
+                        output[end] = 0x5C
+                        end += 1
+                    }
+                    output[end] = byte
+                    end += 1
+                }
+                return end
+            }
+        }
+        if let fast { return fast }
         // Check the original bytes only: no replacement introduces a later search character.
         // E2 covers both Unicode line separators. Keep Foundation's ordered replacements.
-        var source = raw
         return source.withUTF8 { bytes in
             var escaped = raw
             if bytes.contains(0x5C) { escaped = escaped.replacingOccurrences(of: "\\", with: "\\\\") }

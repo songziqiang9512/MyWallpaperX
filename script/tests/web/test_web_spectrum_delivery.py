@@ -79,6 +79,19 @@ enum WKContentWorld { case page }
         let expected = "[\"\",\"" + title + "\"," + quoted + "," + quoted + "]"
         expect(WebWallpaperHostSupport.javaScriptQuotedString(path).utf8.elementsEqual(quoted.utf8),
                "retain the six ordered escapes for individual frame values")
+        let ascii = String(repeating: "A\\B\"C /&", count: 30)
+        expect(WebWallpaperHostSupport.javaScriptQuotedString(ascii).utf8.elementsEqual(
+            ("\"" + String(repeating: "A\\\\B\\\"C /&", count: 30) + "\"").utf8),
+            "ASCII backslash and quote escape in one buffer without changing bytes")
+        let unicode = "\u{2028}\u{20E3}e\u{301}\"\u{301} 🎵\n"
+        let original = unicode.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        expect(WebWallpaperHostSupport.javaScriptQuotedString(unicode).utf8.elementsEqual(("\"" + original + "\"").utf8),
+               "Unicode combining behavior remains the same as Foundation at the host")
         expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: []) == "[]", "no phantom empty path")
         expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: [""]) == "[\"\"]", "one empty path")
         let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: ["", title, path, path])

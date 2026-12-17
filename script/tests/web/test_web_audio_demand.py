@@ -133,11 +133,27 @@ CHECKS = r'''
         adapter.frameEndpointRegistry.revokeAll(in: second)
         adapter.outputActivityAllowed = true
         first.sent.removeAll(); first.pending.removeAll(); adapter.generalPropertyPushes = 0
+        let propertyJSON = #"{"speed":{"value":4},"enabled":{"value":true}}"#
+        let initialQuotes = WebWallpaperHostSupport.propertyFormattingCount
+        adapter.applyProperties(propertyJSON)
+        expect(WebWallpaperHostSupport.propertyFormattingCount == initialQuotes &&
+               first.sent.isEmpty && second.sent.isEmpty, "no recipient does not prepare a property body")
         let propertyFrame = adapter.frameEndpointRegistry.register(documentNonce: "property-only", frameInfo: WKFrameInfo(30), in: first)!
-        adapter.applyProperties(#"{"speed":{"value":4},"enabled":{"value":true}}"#, to: first)
+        let otherPropertyFrame = adapter.frameEndpointRegistry.register(
+            documentNonce: "second-display", frameInfo: WKFrameInfo(31), in: second)!
+        _ = otherPropertyFrame.advancePushSequence()
+        adapter.applyProperties(propertyJSON)
+        expect(WebWallpaperHostSupport.propertyFormattingCount == initialQuotes + 1,
+               "both displays share one property body")
         expect(adapter.generalPropertyPushes == 0 && first.sent.count == 1 && first.sent[0].frame.id == 30,
                "user property changes deliver the full payload without repeating unchanged general properties")
+        expect(second.sent.count == 1 && second.sent[0].frame.id == 31 &&
+               otherPropertyFrame.pushSequence > propertyFrame.pushSequence,
+               "each display receives the shared update with its own frame sequence")
         print("property-push=" + String(data: try! JSONEncoder().encode(first.sent[0].script), encoding: .utf8)!)
+        print("property-push-second=" + String(data: try! JSONEncoder().encode(second.sent[0].script), encoding: .utf8)!)
+        adapter.frameEndpointRegistry.revoke(token: otherPropertyFrame.token, in: second)
+        second.sent.removeAll(); second.pending.removeAll()
         adapter.frameEndpointRegistry.revoke(token: propertyFrame.token, in: first)
         first.sent.removeAll(); first.pending.removeAll()
         let only = adapter.frameEndpointRegistry.register(documentNonce: "only-audio", frameInfo: WKFrameInfo(1), in: first)!
@@ -699,11 +715,15 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         methods += "\n" + "\n".join(method(watchers, marker) for marker in (
             "func notifyFetchAllDirectoryChanges(", "func notifyFetchAllDirectoryAccessState("))
         support_source = (HOST.parent / "Support/WebWallpaperHostSupport.swift").read_text()
-        # Count array encoding calls at the bridge without replacing its implementation.
+        # Count encoding calls at the bridge without replacing its implementation.
         support = support_source.replace("enum WebWallpaperHostSupport {",
-            "enum WebWallpaperHostSupport {\n    @MainActor static var arrayFormattingCount = 0", 1)
+            "enum WebWallpaperHostSupport {\n    @MainActor static var arrayFormattingCount = 0\n    @MainActor static var propertyFormattingCount = 0", 1)
         support = support.replace("    static func javaScriptArrayLiteral(from strings: [String]) -> String {",
             "    @MainActor static func javaScriptArrayLiteral(from strings: [String]) -> String {\n        arrayFormattingCount += 1", 1)
+        quoted = r'        "\"\(javaScriptEscaped(raw))\""'
+        self.assertEqual(support.count(quoted), 1)
+        support = support.replace("    static func javaScriptQuotedString", "    @MainActor static func javaScriptQuotedString", 1
+        ).replace(quoted, "        propertyFormattingCount += 1\n        return " + quoted.lstrip(), 1)
         goodbye = lifecycle.split('            case "goodbye":', 1)[1].split('            case "hello", nil:', 1)[0]
         methods += '\nfunc goodbye(_ body: [String: Any], nonce: String, webView: WKWebView) {\n' + goodbye + '\n}\n'
         methods += method(navigation, "func webView(_ webView: WKWebView, didStartProvisionalNavigation")
@@ -755,13 +775,16 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                 self.assertEqual(json.loads(stale.stdout), [])
             snapshots = json.loads(next(line.removeprefix("snapshots=") for line in result.stdout.splitlines()
                                         if line.startswith("snapshots=")))
-            property_push = json.loads(next(line.removeprefix("property-push=") for line in result.stdout.splitlines()
-                                             if line.startswith("property-push=")))
-            projection = "const window={__myWallpaperApplyProperties:p=>{window.current=p}};\n" + property_push
-            projection += "\nconsole.log(JSON.stringify(window.current));"
-            projected = subprocess.run(["node", "-e", projection], capture_output=True, text=True, timeout=15)
-            self.assertEqual(projected.returncode, 0, projected.stderr)
-            self.assertEqual(json.loads(projected.stdout), {"speed": {"value": 4}, "enabled": {"value": True}})
+            for label in ("property-push=", "property-push-second="):
+                property_push = json.loads(next(line.removeprefix(label) for line in result.stdout.splitlines()
+                                                if line.startswith(label)))
+                projection = (
+                    "const values=[];const window={__myWallpaperApplyProperties:p=>values.push(p)};\n"
+                    + property_push + property_push + "\nconsole.log(JSON.stringify(values));"
+                )
+                projected = subprocess.run(["node", "-e", projection], capture_output=True, text=True, timeout=15)
+                self.assertEqual(projected.returncode, 0, projected.stderr)
+                self.assertEqual(json.loads(projected.stdout), [{"speed": {"value": 4}, "enabled": {"value": True}}])
             directory_snapshot = json.loads(next(line.removeprefix("directory-snapshot=") for line in result.stdout.splitlines()
                                                   if line.startswith("directory-snapshot=")))
             bridge = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()

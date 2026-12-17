@@ -120,7 +120,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var published = 0
     var randomFilePreparations = 0
     func forEachWebView(_ body: (WKWebView) -> Void) { for view in views { body(view) } }
-    func applyProperties(_ value: String, to view: WKWebView) {}
+    func applyProperties(_ value: String) {}
     func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) { published += 1 }
     func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: WKWebView) {}
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {

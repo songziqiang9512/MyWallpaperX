@@ -403,20 +403,26 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
-    func applyProperties(_ propertiesJSON: String, to webView: WKWebView) {
-        let escapedProperties = WebWallpaperHostSupport.javaScriptQuotedString(propertiesJSON)
-        deliverStatePush(to: webView) { endpoint in
-            sequencedPushScript(
-                """
-                (() => {
-                  const properties = JSON.parse(\(escapedProperties));
-                  if (typeof window.__myWallpaperApplyProperties === 'function') {
-                    window.__myWallpaperApplyProperties(properties);
-                  }
-                })();
-                """,
-                sequence: endpoint.advancePushSequence()
-            )
+    func applyProperties(_ propertiesJSON: String) {
+        var body: String?
+        func propertyBody() -> String {
+            if let body { return body }
+            let escapedProperties = WebWallpaperHostSupport.javaScriptQuotedString(propertiesJSON)
+            let script = """
+            (() => {
+              const properties = JSON.parse(\(escapedProperties));
+              if (typeof window.__myWallpaperApplyProperties === 'function') {
+                window.__myWallpaperApplyProperties(properties);
+              }
+            })();
+            """
+            body = script
+            return script
+        }
+        forEachWebView { webView in
+            deliverStatePush(to: webView) { endpoint in
+                sequencedPushScript(propertyBody(), sequence: endpoint.advancePushSequence())
+            }
         }
     }
 

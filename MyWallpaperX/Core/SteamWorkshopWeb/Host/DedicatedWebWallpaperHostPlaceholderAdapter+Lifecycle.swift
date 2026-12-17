@@ -295,7 +295,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                     refreshReadableResourceRoots()
                     syncFetchAllDirectoryProperties()
                 }
-                forEachWebView { self.applyProperties(update.propertiesJSON, to: $0) }
+                applyProperties(update.propertiesJSON)
             case .stop:
                 let requestID = currentRequest?.id
                 teardownHostSurfaces()

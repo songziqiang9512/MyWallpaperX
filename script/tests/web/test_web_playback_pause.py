@@ -45,6 +45,8 @@ enum WebWallpaperHostSupport {
     /// D5：与产品 adapter 同名的 frame endpoint 登记桩（同表面），供提取出的
     /// applyPausedState/deliverStatePush 在 harness 内编译与运行。
     var frameEndpointRegistry = WebWallpaperFrameEndpointRegistry()
+    weak var view: WKWebView?
+    func forEachWebView(_ body: (WKWebView) -> Void) { if let view { body(view) } }
     // ADAPTER_METHODS
 }
 /// D5 frame endpoint 登记桩：与产品 WebWallpaperFrameEndpointRegistry 同表面。
@@ -149,6 +151,7 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let adapter = Adapter()
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 200), configuration: config)
+        adapter.view = view
         endpointStub.adapter = adapter
         endpointStub.webView = view
         view.setAllMediaPlaybackSuspended(true, completionHandler: nil)
@@ -264,7 +267,7 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 // 走 adapter.applyProperties（deliverStatePush 逐 endpoint 投递），
                 // 不再经主 frame 中继；dom.ready 只由顶层 frame 发出；子 frame 的
                 // 交互区域登记被丢弃并留诊断。
-                adapter.applyProperties("{\"frameProbe\":{\"value\":\"child\"}}", to: view)
+                adapter.applyProperties("{\"frameProbe\":{\"value\":\"child\"}}")
                 var childReceivedPropertyPush = false
                 for _ in 0..<50 where !childReceivedPropertyPush {
                     childReceivedPropertyPush = (try? await js(
