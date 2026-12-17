@@ -13,6 +13,7 @@ nonisolated final class WebAuthorFileReader {
     private var attemptedProjects = Set<URL>()
     private var revisions: [URL: WebAuthorFileRevision] = [:]
     private var references: [WebAuthorDependencyReference] = []
+    private var referenceKeys = Set<DependencyReceiptKey>()
     private(set) var unstable = false
 
     private func key(_ url: URL) -> URL { url.resolvingSymlinksInPath().standardizedFileURL }
@@ -38,8 +39,27 @@ nonisolated final class WebAuthorFileReader {
         observe(url).state != nil
     }
 
+    // Swift String equality folds canonically equivalent spellings. File
+    // systems need not: compare the exact path bytes before removing a receipt.
+    private struct DependencyReceiptKey: Hashable {
+        let path: Data
+        let source: Data
+        let root: Data
+        let resolved: Data?
+
+        init(_ receipt: WebAuthorDependencyReference) {
+            path = Data(receipt.path.utf8)
+            source = Data(receipt.sourceURL.absoluteString.utf8)
+            root = Data(receipt.rootURL.absoluteString.utf8)
+            resolved = receipt.resolvedURL.map { Data($0.absoluteString.utf8) }
+        }
+    }
+
     func recordDependency(_ path: String, source: URL, root: URL, resolved: URL?) {
-        references.append(.init(path: path, sourceURL: source, rootURL: root, resolvedURL: resolved))
+        let receipt = WebAuthorDependencyReference(path: path, sourceURL: source, rootURL: root, resolvedURL: resolved)
+        // Warm validation needs each actual resolver observation once. Keep
+        // both receipts if the same spelling changed target during capture.
+        if referenceKeys.insert(DependencyReceiptKey(receipt)).inserted { references.append(receipt) }
     }
 
     private func openRegular(_ url: URL) -> (FileHandle, stat)? {

@@ -128,6 +128,8 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 6. 任一屏提交后，Session 消费唯一 pending provider 输入，文字与封面各请求一次；一个 attempt 的所有屏仍消费循环前固定的 publication。全未提交保留到重试或下一 cadence 覆盖。
 7. 原 commit/finalize 接纳 typed mutation、动画/媒体命令、storage 与 topology；下一 cadence 不重放已消费的 VM 或事件。
 
+粒子参与资格在当前 VM 准备阶段按已发布屏集合与脚本代次检查一次，取全部当前屏已准备粒子层的交集。同帧 instance 字段、直接显隐与父容器资源检查共用该交集，不跨帧保存；播放观察仍只发布全部屏根实例意图、版本一致的层。Surface 保实际粒子实例，粒子 Runtime 以同一个层索引服务资格、播放观察、命令和显隐；索引只在构造与实际退休后跟随有序模拟数组重建，不改绘制顺序或跨屏共享状态。
+
 前置与最终 snapshot 有不同消费者，不能合成一个阶段来省调用。camera、visibility、particle、texture command 的当帧/next-frame 边界由各自实际语义决定，不能统一改为立即或下一帧。
 
 `SceneDesktopWallpaperSession` 只在 Debug 汇总日志用的图层修改数和诊断明细。Release 仍合并光标与脚本执行失败的目标，并排除请求显示但资源尚未准备好的图层，避免它们的修改进入当前帧。

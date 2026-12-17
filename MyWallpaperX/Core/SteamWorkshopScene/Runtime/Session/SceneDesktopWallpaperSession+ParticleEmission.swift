@@ -142,24 +142,21 @@ extension SceneDesktopWallpaperSession {
 
 extension SceneDesktopWallpaperSession {
     func particlePlaybackObservations(
-        context: SceneDesktopWallpaperLaunchContext,
-        committed: [Int: SceneParticlePlaybackSnapshot]
+        layerIDs: Set<Int>, committed: [Int: SceneParticlePlaybackSnapshot]
     ) -> [Int: SceneParticlePlaybackObservation] {
-        guard !surfaces.isEmpty, Set(surfaces.keys) == preparedSurfaceIDs,
-              surfaces.values.allSatisfy({ $0.scriptGeneration == context.propertyVectorScriptProgram.generation }) else { return [:] }
         var observations: [Int: SceneParticlePlaybackObservation] = [:]
-        for layer in context.runtimeInput.renderDescriptor.layers where layer.contentKind == "particle" {
-            let current = committed[layer.id] ?? .init()
+        for layerID in layerIDs {
+            let current = committed[layerID] ?? .init()
             var live = false, pending = false, rearm = false, complete = true
             for surface in surfaces.values {
-                guard let value = surface.particlePlayback?.playbackObservation(layerID: layer.id),
+                guard let value = surface.particlePlayback?.playbackObservation(layerID: layerID),
                       value.intent == current.intent, value.revision == current.revision else { complete = false; break }
                 live = live || value.liveAny
                 pending = pending || value.emissionPending
                 rearm = rearm || value.rearmHasWork
             }
             if complete {
-                observations[layer.id] = .init(liveAny: live, emissionPending: pending,
+                observations[layerID] = .init(liveAny: live, emissionPending: pending,
                     rearmHasWork: rearm, intent: current.intent, revision: current.revision)
             }
         }

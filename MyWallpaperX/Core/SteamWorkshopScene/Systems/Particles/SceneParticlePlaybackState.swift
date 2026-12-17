@@ -11,8 +11,7 @@ nonisolated final class SceneParticlePlaybackState {
     var hasPreparedReducedColor: Bool { runtime.hasPreparedReducedColor }
     private let runtime: SceneParticleRuntime
     private let hasTurbulence: Bool
-    private var retainedLayerIDs: Set<Int>
-    var preparedLayerIDs: Set<Int> { didTeardown ? [] : retainedLayerIDs }
+    var preparedLayerIDs: Dictionary<Int, Int>.Keys { runtime.layerIndices.keys }
     var pointerControlPointDemands: Set<Int> {
         runtime.pointerControlPointDemands
     }
@@ -82,7 +81,6 @@ nonisolated final class SceneParticlePlaybackState {
         self.hasTurbulence = preparedAssets.assetsByPath.values.contains { asset in
             asset.definition.operators.contains { $0.kind == .turbulence }
         }
-        self.retainedLayerIDs = Set(runtime.activeLayerIDs)
         self.batches = runtime.advance(
             by: 0, timing: .init(sceneTime: initialSceneTime), dynamicValues: initialDynamicValues,
             audioInput: initialAudioInput, layerWorldFrames: initialWorldFrames
@@ -384,10 +382,9 @@ nonisolated final class SceneParticlePlaybackState {
     }
 
     func retire(layerIDs: Set<Int>) {
-        let retired = retainedLayerIDs.intersection(layerIDs)
+        let retired = layerIDs.filter { runtime.layerIndices[$0] != nil }
         guard !retired.isEmpty else { return }
         runtime.retire(layerIDs: retired)
-        retainedLayerIDs.subtract(retired)
         batches.removeAll { retired.contains($0.layerID) }
     }
 

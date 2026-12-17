@@ -398,6 +398,31 @@ import Foundation
             output["parentPromotion-\(fault)"] = ["accepted": [first, second],
                 "waiting": waiting, "final": snapshot(session, resources)]
         }
+        do {
+            let (session, _, _) = make(parentParticleCohort: true)
+            let context = session.launchContext!
+            let all = session.preparedParticleLayers(in: context)
+            let primary = session.surfaces[1]!.metalView
+            let secondary = session.surfaces[2]!.metalView
+            primary.preparedParticleLayerIDs = [42, 43, 999]
+            secondary.preparedParticleLayerIDs = [42, 999]
+            let shared = session.preparedParticleLayers(in: context)
+            let parentLayerID = context.particleVisibilityRequirements.first(where: { $0.value == [42, 43] })!.key
+            let visibility = [parentLayerID, 42, 43, 999].map {
+                session.layerVisibilityResourcesPrepared(layerID: $0, requirements: context.particleVisibilityRequirements,
+                    particleLayerIDs: context.particleLayerIDs, preparedParticles: shared)
+            }
+            session.preparedSurfaceIDs = [1, 777] // Equal counts but the wrong identity.
+            let wrongMembership = session.preparedParticleLayers(in: context)
+            session.preparedSurfaceIDs = [1, 2]
+            session.surfaces[2]!.scriptGeneration += 1
+            let stale = session.preparedParticleLayers(in: context)
+            session.surfaces[2]!.scriptGeneration -= 1
+            let recovered = session.preparedParticleLayers(in: context)
+            output["particleFrameCohort"] = ["all": all.sorted(), "shared": shared.sorted(),
+                "visibility": visibility, "wrongMembership": wrongMembership.sorted(),
+                "stale": stale.sorted(), "recovered": recovered.sorted()]
+        }
         print(String(decoding: try JSONSerialization.data(
             withJSONObject: output, options: [.sortedKeys]), as: UTF8.self))
     }

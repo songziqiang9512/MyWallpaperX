@@ -41,34 +41,36 @@ extension SceneDesktopWallpaperSession {
         })
     }
 
-    func particleVisibilityResourcesPrepared(
-        layerID: Int,
-        context: SceneDesktopWallpaperLaunchContext
-    ) -> Bool {
-        !surfaces.isEmpty && Set(surfaces.keys) == preparedSurfaceIDs
-            && surfaces.values.allSatisfy {
-                $0.scriptGeneration == context.propertyVectorScriptProgram.generation
-                    && $0.particlePlayback?.preparedLayerIDs.contains(layerID) == true
-            }
+    func preparedParticleLayers(in context: SceneDesktopWallpaperLaunchContext) -> Set<Int> {
+        guard !context.particleLayerIDs.isEmpty, surfaces.count == preparedSurfaceIDs.count,
+              let (firstID, first) = surfaces.first, preparedSurfaceIDs.contains(firstID),
+              first.scriptGeneration == context.propertyVectorScriptProgram.generation,
+              let playback = first.particlePlayback else { return [] }
+        var ready = Set(playback.preparedLayerIDs.filter(context.particleLayerIDs.contains))
+        for (id, surface) in surfaces where id != firstID {
+            guard !ready.isEmpty, preparedSurfaceIDs.contains(id),
+                  surface.scriptGeneration == first.scriptGeneration,
+                  let playback = surface.particlePlayback else { return [] }
+            ready.formIntersection(playback.preparedLayerIDs)
+        }
+        return ready
     }
 
     func layerVisibilityResourcesPrepared(
-        layerID: Int,
-        context: SceneDesktopWallpaperLaunchContext
+        layerID: Int, requirements: [Int: Set<Int>],
+        particleLayerIDs: Set<Int>, preparedParticles: Set<Int>
     ) -> Bool {
-        let requirements = context.particleVisibilityRequirements[layerID]
-            ?? (context.particleLayerIDs.contains(layerID) ? [layerID] : [])
-        return requirements.allSatisfy {
-            particleVisibilityResourcesPrepared(layerID: $0, context: context)
-        }
+        if let required = requirements[layerID] { return required.isSubset(of: preparedParticles) }
+        return !particleLayerIDs.contains(layerID) || preparedParticles.contains(layerID)
     }
 
     func unavailableLiveConsumerTargets(
         in context: SceneDesktopWallpaperLaunchContext
     ) -> Set<SceneDynamicTarget> {
-        let particleTargets = context.particleVisibilityRequirements.keys
-            .filter { !layerVisibilityResourcesPrepared(layerID: $0, context: context) }
-            .map { SceneDynamicTarget.layer(layerID: $0, field: .visibility) }
+        let ready = context.particleVisibilityRequirements.isEmpty ? [] : preparedParticleLayers(in: context)
+        let particleTargets = context.particleVisibilityRequirements.compactMap { layerID, required in
+            required.isSubset(of: ready) ? nil : SceneDynamicTarget.layer(layerID: layerID, field: .visibility)
+        }
         return SceneDesktopWallpaperHost.unavailableLiveScriptPropertyTargets(in: context)
             .union(particleTargets)
             .union(unavailableDirectModelAnimationTargets(in: context))

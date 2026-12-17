@@ -21,6 +21,7 @@ nonisolated final class SceneParticleRuntime {
 
     private let device: MTLDevice
     private(set) var layers: [SceneParticleLayerRuntime] = []
+    private(set) var layerIndices: [Int: Int] = [:]
     private var retainedColorMipLayerIDs: Set<Int> = []
     private var reducedColorMipLayerIDs: Set<Int> = []
     var hasPreparedOrdinaryColor: Bool { !retainedColorMipLayerIDs.isEmpty || hasPreparedReducedColor }
@@ -57,7 +58,7 @@ nonisolated final class SceneParticleRuntime {
     /// its simulator and visibility checkpoint together, without a second reset.
     func installPlaybackCandidate(layerID: Int, state: SceneParticleSimulator.FrameSnapshot,
                                   visibility: SceneParticlePlaybackVisibility?) {
-        guard let index = layers.firstIndex(where: { $0.layerID == layerID }),
+        guard let index = layerIndices[layerID],
               var root = layers[index].rootRender else {
             preconditionFailure("validated particle instance disappeared during install")
         }
@@ -91,7 +92,7 @@ nonisolated final class SceneParticleRuntime {
     /// Session validates the complete surface set before applying any command.
     func applyPlaybackTransitions(_ transitions: [SceneParticlePlaybackTransition]) {
         for transition in transitions {
-            guard let index = layers.firstIndex(where: { $0.layerID == transition.layerID }),
+            guard let index = layerIndices[transition.layerID],
                   var root = layers[index].rootRender,
                   transition.revision > root.simulator.playback.revision else { continue }
             root.simulator.applyPlaybackTransition(transition)
@@ -103,6 +104,10 @@ nonisolated final class SceneParticleRuntime {
     }
 
     var activeLayerIDs: [Int] { layers.map(\.layerID) }
+
+    private func rebuildLayerIndices() {
+        layerIndices = Dictionary(uniqueKeysWithValues: layers.enumerated().map { ($0.element.layerID, $0.offset) })
+    }
     var hasAudioConsumer: Bool {
         layers.contains {
             $0.definition.hasBoundedAudioConsumer
@@ -509,6 +514,7 @@ nonisolated final class SceneParticleRuntime {
                 layerID: layer.layerID, path: layer.particlePath, handlesAllChildren: entry.handlesAllChildren)
         }
 #endif
+        rebuildLayerIndices()
         pointerControlPointDemands = pointerDemands
         worldSpaceRequiringLayerIDs = worldSpaceDemandLayerIDs
         let canUseSceneDepth = SceneParticleCameraFrame.acceptsNativePerspectiveProjection(camera: descriptor.camera)
@@ -559,14 +565,14 @@ nonisolated final class SceneParticleRuntime {
                 if frozenWorldSpaceLayerIDs.remove(layerID) != nil {
 #if DEBUG
                     addDiagnostic(kind: .simulationLimitation, layerID: layerID,
-                        path: layers.first { $0.layerID == layerID }?.particlePath ?? "",
+                        path: layerIndices[layerID].map { layers[$0].particlePath } ?? "",
                         detail: "world-space root translation resumed")
 #endif
                 }
             } else if frozenWorldSpaceLayerIDs.insert(layerID).inserted {
 #if DEBUG
                 addDiagnostic(kind: .simulationLimitation, layerID: layerID,
-                    path: layers.first { $0.layerID == layerID }?.particlePath ?? "",
+                    path: layerIndices[layerID].map { layers[$0].particlePath } ?? "",
                     detail: "world-space root translation frozen: invalid current frame")
 #endif
             }
@@ -579,7 +585,7 @@ nonisolated final class SceneParticleRuntime {
             && (frozenWorldSpaceLayerIDs.contains(layerID)
                 || !chain.isDisjoint(with: transformLayerIDs)) {
 #if DEBUG
-            let path = layers.first { $0.layerID == layerID }?.particlePath ?? ""
+            let path = layerIndices[layerID].map { layers[$0].particlePath } ?? ""
 #endif
             if let current = layerWorldFrames[layerID],
                let frame = SceneParticleWorldSpaceFrame(worldFrame: current) {
@@ -816,11 +822,13 @@ nonisolated final class SceneParticleRuntime {
 #endif
 
     func retire(layerIDs: Set<Int>) {
+        let previousCount = layers.count
         layers.removeAll { layer in
             guard layerIDs.contains(layer.layerID) else { return false }
             layer.childRuntime?.teardown()
             return true
         }
+        if layers.count != previousCount { rebuildLayerIndices() }
         for layerID in layerIDs {
             worldSpaceChains.removeValue(forKey: layerID)
             rootWorldTranslationPlans.removeValue(forKey: layerID)
@@ -851,7 +859,7 @@ nonisolated final class SceneParticleRuntime {
     }
 
     func teardown() {
-        retire(layerIDs: Set(activeLayerIDs))
+        retire(layerIDs: Set(layerIndices.keys))
         layers.removeAll(keepingCapacity: false)
     }
 

@@ -359,13 +359,14 @@ extension SceneDesktopWallpaperSession {
         let sceneScriptPuppetPoseFrame = cursor.surfaceID.flatMap { puppetPoseFrames[$0] } ?? .empty
         let worldFrames = cursor.surfaceID.flatMap { scriptWorldFrames[$0] } ?? [:]
         let sceneScriptFrame = prepareSceneScriptFrame(launchContext, timing: timing, surface: cursor.surface)
+        let particleLayerIDs = launchContext.particleLayerIDs
+        let particleInstanceLayerIDs = preparedParticleLayers(in: launchContext)
         let particleObservations = particlePlaybackObservations(
-            context: launchContext,
-            committed: layerMutationSnapshot.particlePlayback
-        )
-        let particleInstanceLayerIDs = Set(launchContext.particleLayerIDs.filter {
-            particleVisibilityResourcesPrepared(layerID: $0, context: launchContext)
-        })
+            layerIDs: particleInstanceLayerIDs, committed: layerMutationSnapshot.particlePlayback)
+        func visibilityResourcesPrepared(_ layerID: Int) -> Bool {
+            layerVisibilityResourcesPrepared(layerID: layerID, requirements: launchContext.particleVisibilityRequirements,
+                particleLayerIDs: particleLayerIDs, preparedParticles: particleInstanceLayerIDs)
+        }
         let sceneScriptLayerSnapshotFailure: SceneScriptScalarRuntimeFailure?
         do {
             launchContext.propertyVectorScriptProgram.domain?.bindPuppetAnimationSources(
@@ -606,7 +607,7 @@ extension SceneDesktopWallpaperSession {
         for values in [sceneScriptVectorResult.values, sceneScriptStringResult.values, sceneScriptResult.values] {
             for (target, value) in values {
                 guard case let .layer(layerID, .visibility) = target, case .bool(true) = value,
-                      !layerVisibilityResourcesPrepared(layerID: layerID, context: launchContext) else { continue }
+                      !visibilityResourcesPrepared(layerID) else { continue }
                 executionFailedOwners.insert(target)
             }
         }
@@ -763,12 +764,10 @@ extension SceneDesktopWallpaperSession {
                     guard owner.layerMutations.contains(where: { mutation in
                         guard !mutation.isDynamic, mutation.kind == .upsert else { return false }
                         if !mutation.fields.intersection(.particleInstance).isEmpty,
-                           launchContext.particleLayerIDs.contains(mutation.layerID),
+                           particleLayerIDs.contains(mutation.layerID),
                            !particleInstanceLayerIDs.contains(mutation.layerID) { return true }
                         return mutation.fields.contains(.visibility) && mutation.visible
-                            && !self.layerVisibilityResourcesPrepared(
-                                layerID: mutation.layerID, context: launchContext
-                            )
+                            && !visibilityResourcesPrepared(mutation.layerID)
                     }) else { return nil }
                     return owner.ownerTarget
                 }
