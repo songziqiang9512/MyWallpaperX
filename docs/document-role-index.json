@@ -959,10 +959,10 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6e02439402b4b1a78b04f7cde88d01a1513f8b3e2d52edf58403c7778dc914d9",
+        "sourceSHA256": "47825364f47de15310550e2bcb862b5ad3dc74d36cf5cdb50f640a1084180fb5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 PKGV 索引窗口、预算与跨页字段，并保留此前资源使用期、VP9 包边界。",
-        "limitations": "Linux POSIX FD 测试；苹果 FD 路径、真实场景加载及 macOS 首帧未验证。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，并保留 PKGV 跨页读取、资源使用期与 VP9 包边界。",
+        "limitations": "Linux 测试覆盖 MDL Reader 和上传字节；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
       }
     },
     {

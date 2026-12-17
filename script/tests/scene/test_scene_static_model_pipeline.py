@@ -141,6 +141,8 @@ class SceneStaticModelPipelineTests(unittest.TestCase):
             ("uint32-65536", 65_537, 1, (0, 65_535, 65_536), 4),
             ("large-source16-small-indices", 65_537, 0, (0, 1, 2), 2),
             ("large-source32-small-indices", 65_537, 1, (2, 1, 0), 2),
+            ("many-source32-narrow-indices", 65_537, 1, (2, 1, 0) * 16_385, 2),
+            ("many-source32-late-wide-index", 65_537, 1, (2, 1, 0) * 16_384 + (0, 65_535, 65_536), 4),
             ("signed-zero-bounds", 3, 0, (0, 1, 2), 2),
         ]
         with tempfile.TemporaryDirectory(prefix="mwx-model-upload-") as tmp:

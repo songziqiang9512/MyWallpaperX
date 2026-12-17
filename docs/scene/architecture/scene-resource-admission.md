@@ -101,6 +101,8 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 [PKGV 包 reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift) 在同一已打开 FD 上为连续索引字段保留一个 16 KiB 的短读窗口，跨界时从当前字段补页，长记录仍按原范围读取。每字段仍先核对文件和表预算；页内未消费的字节不建立条目，也不传给调用者。索引窗口在发布索引时释放。所选条目的原读取循环仍以至多 64 KiB 的单次读直接填入返回块。正短读按实际字节推进，取消、提前 EOF 或 revision 改变沿原入口拒绝。ResourceView 负责条目范围和消费，完整 snapshot 仍等待原读循环成功，流式消费者按原事务暂存。 [范围与性能证据](../../development/wallpaper-quality-work-card.md#scene-package-read-copy)
 
+静态／bind 几何在有界 Reader 内直接展开原顶点通道；旧格式无作者 bounds 时在同一次解码合并顶点范围。GPU 上传按原条件选择 16／32 位索引：窄索引直接写入预算内最终 buffer，宽索引借原数组完成同步拷贝，不创建额外 `Data`。实际顶点的 GPU 紧 bounds、顶点索引字节、上传顺序和资源失败半径不变。
+
 不可变 bind 顶点可共享；skinning 完整成功才发布当前顶点，失败使用完整 bind，不发布半写 scratch。精确 bounds、device、generation、command buffer 与 storage lease 留在实际消费者。具体格式、几何与动画范围归[模型合同](../capabilities/advanced-object-coverage.md#models)。
 
 源码：[MDL reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlStaticModelReader.swift)、[准备设备资源](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift)。
