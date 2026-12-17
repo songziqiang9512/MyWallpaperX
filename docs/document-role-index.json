@@ -1244,9 +1244,9 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8be0d1ad5df78716bcec9230fdc9317f119392e9388217b47ad97f99296f1ad2",
+        "sourceSHA256": "a780f4bdb6d27e248c889821304bc915adbe5d075558c929dfb1506dc0d21aba",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 fetchall 快照与随机文件池的不同消费者、刷新边界和授权换代。",
+        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },

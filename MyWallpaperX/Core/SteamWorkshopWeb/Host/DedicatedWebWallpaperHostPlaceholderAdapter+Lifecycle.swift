@@ -459,7 +459,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     /// D5 hello 登记 + ack + 全量快照重放。ack/frame 快照都按发送 frame 定向
     /// evaluateJavaScript（.page world，与注入面同 world）。General properties
-    /// 随所有 frame 的 ack 使用实时值，其余主 frame 快照仍走 dom.ready / didFinish。
+    /// 随所有 frame 的 ack 使用实时值；主 frame 的目录也在 ACK 补发，播放状态仍走 dom.ready / didFinish。
     func handleFrameEndpointHello(nonce: String, frameInfo: WKFrameInfo, webView: WKWebView) {
         guard let endpoint = frameEndpointRegistry.register(
             documentNonce: nonce,
@@ -481,8 +481,20 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let routingGeneration = endpoint.routingGeneration
         let tokenLiteral = WebWallpaperHostSupport.javaScriptQuotedString(endpoint.token)
         let nonceLiteral = WebWallpaperHostSupport.javaScriptQuotedString(nonce)
-        let generalProperties = sequencedPushScript(generalPropertiesPushBody(for: webView),
-            sequence: endpoint.advancePushSequence())
+        var helloState = generalPropertiesPushBody(for: webView)
+        if frameInfo.isMainFrame {
+            let directory = directoryReplayScript(for: webView)
+            // BFCache preserves the document, not its old token. Seed each
+            // document once so a renewed lease cannot repeat author callbacks.
+            helloState += """
+
+            if (window.__myWallpaperSeededDirectoryDocument !== \(nonceLiteral)) {
+              window.__myWallpaperSeededDirectoryDocument = \(nonceLiteral);
+              \(directory)
+            }
+            """
+        }
+        let generalProperties = sequencedPushScript(helloState, sequence: endpoint.advancePushSequence())
         webView.evaluateJavaScript(
             """
             (() => {

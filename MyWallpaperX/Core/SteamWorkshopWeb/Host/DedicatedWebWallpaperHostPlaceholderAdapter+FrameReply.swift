@@ -70,7 +70,20 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint,
         webView: WKWebView
     ) {
-        var script = compatibilityStateScript(for: webView)
+        let script = compatibilityStateScript(for: webView) + directoryReplayScript(for: webView)
+        let sequence = endpoint.advancePushSequence()
+        webView.evaluateJavaScript(
+            sequencedPushScript(script, sequence: sequence),
+            in: endpoint.frameInfo,
+            in: .page
+        ) { _ in }
+    }
+
+    /// Committed directory state is shared by the first main-document ACK and
+    /// the complete child-frame snapshot. Neither route starts a new scan.
+    func directoryReplayScript(for webView: WKWebView) -> String {
+        guard !directorySnapshotsByProperty.isEmpty || !directoryAccessErrorsByProperty.isEmpty else { return "" }
+        var script = ""
         // A new document may register after the request's directory scan has
         // completed. Replay the committed snapshot to this frame without
         // enumerating the same directories again for every screen/hello.
@@ -93,12 +106,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let message = WebWallpaperHostSupport.javaScriptQuotedString(error)
             script += "\nwindow.__myWallpaperNotifyDirectoryAccessError(\(property), \(message));"
         }
-        let sequence = endpoint.advancePushSequence()
-        webView.evaluateJavaScript(
-            sequencedPushScript(script, sequence: sequence),
-            in: endpoint.frameInfo,
-            in: .page
-        ) { _ in }
+        return script
     }
 
     /// D5 唯一推送投递面：逐已注册 endpoint 定向 evaluateJavaScript（.page

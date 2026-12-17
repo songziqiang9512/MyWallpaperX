@@ -299,6 +299,17 @@ CHECKS = r'''
         let directorySnapshot = snapshotView.sent.last!
         expect(directorySnapshot.frame.id == 25, "late child receives its own current resource snapshot")
         print("directory-snapshot=" + String(data: try! JSONEncoder().encode(directorySnapshot.script), encoding: .utf8)!)
+        // The main document can register after the directory scan completes.
+        // Its ordinary DOM-ready playback replay intentionally has no directory list.
+        let mainFrame = WKFrameInfo(28); mainFrame.isMainFrame = true
+        let initial = snapshotView.sent.count
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        expect(snapshotView.sent.count == initial + 2, "directory replay must share main ACK, not add an evaluation")
+        snapshotAdapter.frameEndpointRegistry.revokeAll(in: snapshotView) // pagehide, same JS document survives
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        expect(snapshotView.sent.count == initial + 3, "re-registration must not add a separate directory evaluation")
+        print("main-directory=" + String(data: try! JSONEncoder().encode(snapshotView.sent[initial...].map(\.script)), encoding: .utf8)!)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a/new-selection"}}"#
         let lateReplacement = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "late-directory-replacement", frameInfo: WKFrameInfo(26), in: snapshotView)!
         snapshotAdapter.applyCompatibilitySnapshot(to: lateReplacement, webView: snapshotView)
@@ -548,7 +559,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
             "func sequencedPushScript(", "func pushAudioSpectrum(", "func clearAudioSpectrum(",
             "func screenForGeneralProperties(", "func generalPropertiesPushBody(for webView:",
             "func generalPropertiesPushBody(for screen:",
-            "func compatibilityStateScript(", "func applyCompatibilitySnapshot(", "func deliverStatePush(",
+            "func compatibilityStateScript(", "func directoryReplayScript(", "func applyCompatibilitySnapshot(", "func deliverStatePush(",
             "private func deliverAudioSpectrum(", "private func renewFrameEndpointLeases(",
         ]).replace("private func renewFrameEndpointLeases", "func renewFrameEndpointLeases")
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
@@ -616,6 +627,23 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                              [{"type": "files", "name": "slides", "files": ["/a/next.jpg", "/a/photo.jpg"]}])
             self.assertEqual([e["detail"] for e in current["events"] if e["type"] == "wallpaper-directory-access-error"],
                              [{"propertyName": "blocked", "errorMessage": "permission denied"}])
+            main_scripts = json.loads(next(line.removeprefix("main-directory=") for line in result.stdout.splitlines()
+                                           if line.startswith("main-directory=")))
+            for nonce in ("late-main", "different-document"):
+                # Execute the initial and replacement-token ACKs in one document. All
+                # unrelated playback hooks throw to expose accidental double delivery.
+                fixture = ("const events=[], hostLogger=null, window={};"
+                           "const CustomEvent=function(type,init){this.type=type;this.detail=init.detail};"
+                           "window.dispatchEvent=e=>events.push(e);window.__myWallpaperReceiveGeneralProperties=()=>{};"
+                           "window.wallpaperPropertyListener={userDirectoryFilesAddedOrChanged:(name,files)=>events.push({type:'files',name,files})};"
+                           "window.__myWallpaperHostFrameDocumentNonce=" + json.dumps(nonce) + ";")
+                run_main = fixture + projection + "\n".join("try {" + ack + "} catch(e) { if(e.message!=='stale-frame-hello') throw e; }"
+                                                           for ack in main_scripts)
+                run_main += "\nconsole.log(JSON.stringify({state:window.__myWallpaperDirectoryState,events}));"
+                main = subprocess.run(["node", "-e", run_main], capture_output=True, text=True, timeout=15)
+                self.assertEqual(main.returncode, 0, main.stderr)
+                self.assertEqual(json.loads(main.stdout), current if nonce == "late-main" else {"events": []},
+                                 "late main document receives exactly one directory snapshot and scoped error; stale document none")
             not_ready_snapshots = json.loads(next(line.removeprefix("directory-not-ready=") for line in result.stdout.splitlines()
                                                  if line.startswith("directory-not-ready=")))
             for pending_snapshot in not_ready_snapshots:
@@ -642,7 +670,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         registration = foundation.split("  window.__myWallpaperReportAudioDemand =", 1)[1]
         registration = "window.__myWallpaperReportAudioDemand =" + registration.split("  window.wallpaperRegisterVolumeListener", 1)[0]
         lifecycle = method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text(), "func handleFrameEndpointHello(")
-        ack = lifecycle.split('"""', 2)[1]
+        ack = lifecycle.split('webView.evaluateJavaScript(', 1)[1].split('"""', 2)[1]
         def ack_for(nonce, token):
             return (ack.replace(r"\(nonceLiteral)", json.dumps(nonce))
                     .replace(r"\(tokenLiteral)", json.dumps(token)).replace(r"\(generalProperties)", ""))
