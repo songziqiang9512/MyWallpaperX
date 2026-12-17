@@ -213,9 +213,41 @@ nonisolated struct ScenePkgReader {
         return result
     }
 
+    /// Only lives during one opened file's index parse. Sequential scalar
+    /// reads share one page; larger records consume their exact byte range.
+    nonisolated private struct IndexWindow {
+        static let pageBytes = 16 * 1_024
+        var offset = 0
+        var bytes = Data()
+
+        mutating func load(at start: Int, count: Int, limit: Int,
+                           read: (Int, Int) throws -> Data) throws -> Data.SubSequence {
+            // A record may cross the previous page; refill at the record,
+            // without changing its validated start or field bounds.
+            let local = start - offset
+            if local >= 0, local <= bytes.count, count <= bytes.count - local {
+                return bytes[local..<(local + count)]
+            }
+            if count >= Self.pageBytes { return try read(start, count) }
+            let prefetch = min(Self.pageBytes, limit - start)
+            offset = start
+            do {
+                bytes = try read(start, prefetch)
+            } catch ReadError.sourceChanged where prefetch > count {
+                // A short read may concern bytes beyond the current field.
+                // Preserve table error precedence; the final FD check still
+                // rejects any revision change before the index is published.
+                bytes = try read(start, count)
+            }
+            return bytes.prefix(count)
+        }
+    }
+
     private static func parseIndex(fileSize: Int, limits: IndexLimits, checkCancellation: (() throws -> Void)?,
                                     read: (Int, Int) throws -> Data) throws -> ScenePkgIndex {
         var cursor = 0
+        var window = IndexWindow()
+        let fileTableLimit = min(fileSize, limits.maximumTableBytes ?? fileSize)
 
         func readBytes(_ count: Int) throws -> Data {
             try checkCancellation?()
@@ -227,7 +259,7 @@ nonisolated struct ScenePkgReader {
                     throw ReadError.limitExceeded("table-bytes")
                 }
             }
-            let value = try read(cursor, count)
+            let value = try window.load(at: cursor, count: count, limit: fileTableLimit, read: read)
             cursor += count
             return value
         }
