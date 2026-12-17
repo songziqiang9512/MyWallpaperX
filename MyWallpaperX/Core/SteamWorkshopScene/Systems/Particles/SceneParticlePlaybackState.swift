@@ -54,9 +54,9 @@ nonisolated final class SceneParticlePlaybackState {
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        let authoredWorldFrames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)
         let initialWorldFrames = SceneLayerDynamicWorldFrameResolver.resolve(
-            descriptor: descriptor, byID: layersByID, snapshot: initialDynamicValues,
-            staticFrames: SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)
+            descriptor: descriptor, byID: layersByID, snapshot: initialDynamicValues, staticFrames: authoredWorldFrames
         )
         let runtime = SceneParticleRuntime(
             descriptor: descriptor,
@@ -66,11 +66,10 @@ nonisolated final class SceneParticlePlaybackState {
             layerImage: layerImage,
             colorMipSelection: colorMipSelection,
             automaticColors: automaticColors,
-            staticWorldSpaceFrames: descriptor.staticParticleWorldSpaceFrames,
             preparedParticleVisibilityLayerIDs:
                 preparedParticleVisibilityLayerIDs,
             initialDynamicValues: initialDynamicValues,
-            initialWorldFrames: initialWorldFrames,
+            authoredWorldFrames: authoredWorldFrames, initialWorldFrames: initialWorldFrames,
             initialPlayback: initialPlayback,
             initialAudioInput: initialAudioInput, initialSceneTime: initialSceneTime,
             destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs,

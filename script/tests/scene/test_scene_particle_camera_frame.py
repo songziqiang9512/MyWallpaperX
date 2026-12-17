@@ -388,7 +388,12 @@ class SceneParticleCameraFrameTests(unittest.TestCase):
         self.assertLess(self.result["fallingNDCY"], self.result["stationaryNDCY"])
 
     def test_static_world_space_plan_and_direction_inverse(self) -> None:
-        self.assertEqual(self.result["eligibleWorldSpaceLayers"], [1, 2])
+        self.assertEqual(self.result["eligibleWorldSpaceLayers"], [1, 2, 8, 10])
+
+    def test_world_space_preparation_only_visits_requested_chains(self) -> None:
+        result = self.result["worldSpaceChainSelection"]
+        self.assertEqual(result["chains"], {"2": [1, 2], "8": [8]})
+        self.assertEqual(result["visitedCandidatesAndAncestors"], [1, 2, 3, 4, 6, 7, 8, 9, 11])
         for actual, expected in zip(
             self.result["worldSpaceDirectionRoundTrip"],
             [12, -7, 0],

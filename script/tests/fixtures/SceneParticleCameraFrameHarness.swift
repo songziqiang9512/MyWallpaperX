@@ -209,34 +209,28 @@ enum Harness {
             .localDirection(SIMD3(12, -7, 0))
         let existingParticle = SIMD4<Float>(11, -9, 0, 1)
         let drawDelta = drawRight * existingParticle - drawLeft * existingParticle
-        let eligibleWorldSpaceLayers = SceneParticleStaticWorldSpacePlan.eligibleLayerIDs(
-            nodes: [
-                .init(
-                    id: 1, parentID: nil,
-                    hasAuthoredTransformMotion: false
-                ),
-                .init(
-                    id: 2, parentID: 1,
-                    hasAuthoredTransformMotion: false
-                ),
-                .init(
-                    id: 3, parentID: nil,
-                    hasAuthoredTransformMotion: true
-                ),
-                .init(
-                    id: 4, parentID: 3,
-                    hasAuthoredTransformMotion: false
-                ),
-                .init(
-                    id: 6, parentID: 7,
-                    hasAuthoredTransformMotion: false
-                ),
-                .init(
-                    id: 7, parentID: 6,
-                    hasAuthoredTransformMotion: false
-                ),
-            ]
-        ).sorted()
+        let nodes: [Int: SceneParticleStaticWorldSpacePlan.Node] = [
+            1: .init(id: 1, parentID: nil, hasAuthoredTransformMotion: false),
+            2: .init(id: 2, parentID: 1, hasAuthoredTransformMotion: false),
+            3: .init(id: 3, parentID: nil, hasAuthoredTransformMotion: true),
+            4: .init(id: 4, parentID: 3, hasAuthoredTransformMotion: false),
+            6: .init(id: 6, parentID: 7, hasAuthoredTransformMotion: false),
+            7: .init(id: 7, parentID: 6, hasAuthoredTransformMotion: false),
+            8: .init(id: 8, parentID: 9, hasAuthoredTransformMotion: false),
+            10: .init(id: 10, parentID: 1, hasAuthoredTransformMotion: false),
+        ]
+        var visited = Set<Int>()
+        let selected = SceneParticleStaticWorldSpacePlan.chainMembership(candidates: [2, 4, 6, 8, 11]) {
+            visited.insert($0)
+            return nodes[$0]
+        }
+        let eligibleWorldSpaceLayers = SceneParticleStaticWorldSpacePlan.chainMembership(
+            candidates: Set(nodes.keys), nodeForID: { nodes[$0] }
+        ).keys.sorted()
+        let worldSpaceChainSelection: [String: Any] = [
+            "chains": Dictionary(uniqueKeysWithValues: selected.map { (String($0.key), $0.value.sorted()) }),
+            "visitedCandidatesAndAncestors": visited.sorted(),
+        ]
         let inheritedScale = SceneParticleCameraFrame.billboardScale(
             inheritedFrom: layerModel
         )
@@ -711,6 +705,7 @@ enum Harness {
                 reprojectedDirection.z
             )),
             "eligibleWorldSpaceLayers": eligibleWorldSpaceLayers,
+            "worldSpaceChainSelection": worldSpaceChainSelection,
             "parallaxDirectionUnchanged": directionLeft == directionRight,
             "parallaxExistingParticleDelta": vector3(SIMD3(drawDelta.x, drawDelta.y, drawDelta.z)),
             "parallaxScaleUnchanged": SceneParticleCameraFrame.billboardScale(inheritedFrom: drawLeft)

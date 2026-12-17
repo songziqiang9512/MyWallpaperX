@@ -15,6 +15,7 @@ import Foundation
 
 @main struct Harness {
     @MainActor static func main() {
+        checkObserverSnapshots()
         let store = SteamWorkshopDownloadProgressStore()
         var itemAEvents: [SteamWorkshopDownloadProgressSnapshot?] = []
         var itemBEvents = 0
@@ -93,6 +94,61 @@ import Foundation
         store.removeAll()
         precondition(store.snapshot(for: "A") == nil)
         print("Download progress: scoped observer, 0/1/50/100 boundaries, retry identity and terminal retention PASS")
+    }
+
+    @MainActor static func checkObserverSnapshots() {
+        let store = SteamWorkshopDownloadProgressStore()
+        final class Owner {}
+        final class Capture {}
+        final class WeakCapture {
+            weak var value: Capture?
+            init(_ value: Capture?) { self.value = value }
+        }
+        var owner: Owner? = Owner()
+        var captured: Capture? = Capture()
+        let weakCapture = WeakCapture(captured)
+        _ = store.addObserver(for: "unrelated", owner: owner!) { [held = captured!] _ in
+            withExtendedLifetime(held) {}
+        }
+        let dropOwner = { owner = nil; captured = nil }
+        dropOwner()
+        precondition(weakCapture.value != nil, "observer still owns its capture until a cleanup point")
+        var grouped: [String: [String]] = [:]
+        var addedObserver: UUID?
+        var attached: [UUID] = []
+        for label in ["one", "two", "three"] {
+            attached.append(store.addObserver(for: "watched") { snapshot in
+                guard let snapshot else { return }
+                grouped[label, default: []].append(snapshot.jobKey)
+                if addedObserver == nil, snapshot.jobKey == "first" {
+                    for id in attached { store.removeObserver(id) }
+                    addedObserver = store.addObserver(for: "watched") { snapshot in
+                        grouped["new", default: []].append(snapshot?.jobKey ?? "nil")
+                    }
+                    store.begin(itemID: "watched", jobKey: "nested", attempt: 2)
+                }
+            })
+        }
+        // A release after the observer registrations must also be noticed by a
+        // progress tick for a different item, not just by a matching callback.
+        precondition(weakCapture.value == nil, "registration also prunes weak owners")
+        var anotherOwner: Owner? = Owner()
+        var anotherCaptured: Capture? = Capture()
+        let weakAnother = WeakCapture(anotherCaptured)
+        _ = store.addObserver(for: "other", owner: anotherOwner!) { [held = anotherCaptured!] _ in
+            withExtendedLifetime(held) {}
+        }
+        anotherOwner = nil
+        anotherCaptured = nil
+        store.begin(itemID: "watched", jobKey: "first", attempt: 1)
+        precondition(weakAnother.value == nil, "unrelated progress must unlink the released observer")
+        for label in ["one", "two", "three"] {
+            precondition(grouped[label] == ["first"], "the outer snapshot must finish exactly once")
+        }
+        precondition(grouped["new"] == ["first", "nested"])
+        precondition(store.snapshot(for: "watched")?.jobKey == "nested")
+        store.removeAll()
+        precondition(grouped["new"] == ["first", "nested", "nil"])
     }
 }
 '''

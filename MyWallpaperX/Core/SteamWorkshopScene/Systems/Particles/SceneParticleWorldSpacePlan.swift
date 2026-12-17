@@ -98,31 +98,21 @@ nonisolated enum SceneParticleStaticWorldSpacePlan {
         let hasAuthoredTransformMotion: Bool
     }
 
-    nonisolated static func eligibleLayerIDs(nodes: [Node]) -> Set<Int> {
-        Set(chainMembership(nodes: nodes).keys)
-    }
-
-    /// Eligible layer -> every layer of its ancestor chain. A runtime
-    /// transform write into any chain member invalidates the prepared
-    /// static world frame of that system.
-    nonisolated static func chainMembership(nodes: [Node]) -> [Int: Set<Int>] {
-        let byID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+    /// Eligible layer -> every member of its authored ancestor chain.
+    /// A write to any of those layers invalidates the prepared static frame.
+    nonisolated static func chainMembership(
+        candidates: Set<Int>, nodeForID: (Int) -> Node?
+    ) -> [Int: Set<Int>] {
         var membership: [Int: Set<Int>] = [:]
-        for node in nodes {
+        for layerID in candidates {
+            guard let node = nodeForID(layerID) else { continue }
             var chain: Set<Int> = []
             var current: Node? = node
-            var visited: Set<Int> = []
-            var eligible = true
-            while let value = current, visited.insert(value.id).inserted {
-                chain.insert(value.id)
-                if value.hasAuthoredTransformMotion {
-                    eligible = false
-                    break
-                }
-                current = value.parentID.flatMap { byID[$0] }
+            while let member = current, !member.hasAuthoredTransformMotion,
+                  chain.insert(member.id).inserted {
+                current = member.parentID.flatMap(nodeForID)
             }
-            if current != nil { eligible = false } // unreachable parent cycle
-            if eligible { membership[node.id] = chain }
+            if current == nil { membership[layerID] = chain }
         }
         return membership
     }

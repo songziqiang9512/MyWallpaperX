@@ -18,13 +18,13 @@ nonisolated extension SceneRenderDescriptor {
     }
 
     /// Prepared reference and initial typed source, before simulator prewarm.
-    func particleRootWorldTranslations(initialDynamicValues: SceneDynamicSnapshot)
-        -> [Int: (plan: SceneParticleRootWorldTranslationPlan, frame: SceneParticleWorldSpaceFrame)] {
+    func particleRootWorldTranslations(
+        candidates: [Layer], layersByID: [Int: Layer],
+        authoredFrames: () -> [Int: simd_float4x4], initialFrames: () -> [Int: simd_float4x4]
+    ) -> [Int: (plan: SceneParticleRootWorldTranslationPlan, frame: SceneParticleWorldSpaceFrame)] {
         guard let width = camera.orthoWidth, let height = camera.orthoHeight,
               width.isFinite, height.isFinite, width > 0, height > 0 else { return [:] }
-        let byID = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
-        let candidates = layers.filter { layer in
-            guard layer.contentKind == "particle" else { return false }
+        let candidates = candidates.filter { layer in
             var current: Layer? = layer
             var visited: Set<Int> = []
             var hasOriginWriter = false
@@ -37,16 +37,14 @@ nonisolated extension SceneRenderDescriptor {
                 else { return false }
                 hasOriginWriter = hasOriginWriter || member.hasTransformWriter(.origin)
                 guard let parentID = member.parentID else { return hasOriginWriter }
-                guard let parent = byID[parentID] else { return false }
+                guard let parent = layersByID[parentID] else { return false }
                 current = parent
             }
             return false
         }
         guard !candidates.isEmpty else { return [:] }
-        let reference = SceneLayerWorldFrameResolver.compute(
-            layers: layers, byID: byID, sceneOrthoHeight: camera.orthoHeight)
-        let current = SceneLayerDynamicWorldFrameResolver.resolve(descriptor: self,
-            byID: byID, snapshot: initialDynamicValues, staticFrames: reference)
+        let reference = authoredFrames()
+        let current = initialFrames()
         return Dictionary(uniqueKeysWithValues: candidates.compactMap { layer
             -> (Int, (plan: SceneParticleRootWorldTranslationPlan, frame: SceneParticleWorldSpaceFrame))? in
             guard let source = reference[layer.id], let live = current[layer.id],
@@ -57,42 +55,13 @@ nonisolated extension SceneRenderDescriptor {
     }
 
     /// Eligible world-space layer -> its full ancestor-chain member set.
-    /// Derived with the same node facts as `staticParticleWorldSpaceFrames`.
-    var staticParticleWorldSpaceChains: [Int: Set<Int>] {
-        let nodes = worldSpacePlanNodes
-        return SceneParticleStaticWorldSpacePlan.chainMembership(nodes: nodes)
-    }
-
-    var staticParticleWorldSpaceFrames: [Int: SceneParticleWorldSpaceFrame] {
-        let layersByID = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
-        // Chain eligibility: a static node under a transform-writing ancestor
-        // still has a dynamic world frame.
-        let eligibleChains = SceneParticleStaticWorldSpacePlan.chainMembership(
-            nodes: worldSpacePlanNodes
-        )
-        let worldFrames = SceneLayerWorldFrameResolver.compute(
-            layers: layers,
-            byID: layersByID,
-            sceneOrthoHeight: camera.orthoHeight
-        )
-        return Dictionary(uniqueKeysWithValues: eligibleChains.keys.compactMap { layerID in
-            guard let worldFrame = worldFrames[layerID],
-                  let frame = SceneParticleWorldSpaceFrame(worldFrame: worldFrame) else {
-                return nil
+    func staticParticleWorldSpaceChains(candidates: Set<Int>, layersByID: [Int: Layer])
+        -> [Int: Set<Int>] {
+        // Camera parallax remains a draw-time translation of existing particles.
+        SceneParticleStaticWorldSpacePlan.chainMembership(candidates: candidates) { id in
+            layersByID[id].map { layer in
+                .init(id: id, parentID: layer.parentID, hasAuthoredTransformMotion: layer.hasAuthoredTransformMotion)
             }
-            return (layerID, frame)
-        })
-    }
-
-    private var worldSpacePlanNodes: [SceneParticleStaticWorldSpacePlan.Node] {
-        // Camera parallax is the renderer's view translation. It moves already
-        // born particles with their layer without changing this direction basis.
-        layers.map { layer in
-            SceneParticleStaticWorldSpacePlan.Node(
-                id: layer.id,
-                parentID: layer.parentID,
-                hasAuthoredTransformMotion: layer.hasAuthoredTransformMotion
-            )
         }
     }
 }

@@ -596,9 +596,12 @@ enum Harness {
         } else {
             authoredRawTexture = nil
         }
-        let frames = descriptor.staticParticleWorldSpaceFrames
-        let chains = descriptor.staticParticleWorldSpaceChains
+        let chains = descriptor.staticParticleWorldSpaceChains(
+            candidates: Set(layers.keys), layersByID: layers
+        )
         let worldFrames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layers)
+        let frames = worldFrames.filter { chains[$0.key] != nil }
+            .compactMapValues(SceneParticleWorldSpaceFrame.init(worldFrame:))
         let parallax = SceneLayerParallax.resolveAll(layersByID: layers)
         let staticWorldSpaceTRS = Dictionary(uniqueKeysWithValues: [170, 171, 180, 181, 190, 191].map { id in
             var result: [String: Any] = [
@@ -638,7 +641,7 @@ enum Harness {
             "solidSourceInputs": solidSourceInputs,
             "staticWorldSpaceTRS": staticWorldSpaceTRS,
             "cameraParallaxEnabled": descriptor.camera.parallaxEnabled,
-            "worldSpaceFrameLayerIDs": descriptor.staticParticleWorldSpaceFrames.keys.sorted(),
+            "worldSpaceFrameLayerIDs": frames.keys.sorted(),
             "documentColors": [10, 20, 30].map { objects[$0]?.colorRGB ?? [] },
             "contentKinds": [10, 20, 30, 40].map { layers[$0]?.contentKind ?? "" },
             "modelDeclaredSizeWH": [45, 40].map { layers[$0]?.sizeWH ?? [] },
