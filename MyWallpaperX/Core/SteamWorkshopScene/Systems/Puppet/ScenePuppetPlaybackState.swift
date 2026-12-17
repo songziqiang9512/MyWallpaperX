@@ -41,11 +41,44 @@ nonisolated final class ScenePuppetPlaybackState {
     }
 
     nonisolated struct PoseConfiguration {
-        let bones: ScenePuppetLayerLoad.BoneConfiguration
-        let queryLocalMatrices: [Double]
-        let queryWorldAnchor: Int?
+        let localMatrices: [simd_float4x4]
+        let boneWorldMatrices: [simd_float4x4]
+        let parentIndices: [Int32]
+        let queryAnchor: ScenePuppetAnimationEvaluator.QueryAnchor?
+        let queryBoneOrigins: [Int: SIMD3<Float>]
         let attachmentFrames: [String: simd_float4x4]
         let meshToWorld: simd_float4x4
+
+        func scriptLocals() -> (query: [Double], render: [Double]) {
+            let render = Array<Double>(unsafeUninitializedCapacity: localMatrices.count * 16) { buffer, count in
+                for (index, matrix) in localMatrices.enumerated() {
+                    let offset = index * 16
+                    for column in 0..<4 {
+                        let value = matrix[column]
+                        let start = offset + column * 4
+                        for row in 0..<4 {
+                            buffer.initializeElement(at: start + row, to: Double(value[row]))
+                        }
+                    }
+                }
+                count = buffer.count
+            }
+            var query = render
+            if let queryAnchor {
+                let offset = queryAnchor.index * 16
+                for column in 0..<4 {
+                    let value = queryAnchor.local[column]
+                    for row in 0..<4 { query[offset + column * 4 + row] = Double(value[row]) }
+                }
+            }
+            for (index, origin) in queryBoneOrigins {
+                let offset = index * 16 + 12
+                query[offset] = Double(origin.x)
+                query[offset + 1] = Double(origin.y)
+                query[offset + 2] = Double(origin.z)
+            }
+            return (query, render)
+        }
     }
 
     nonisolated enum Failure: Error, CustomStringConvertible {
@@ -107,6 +140,7 @@ nonisolated final class ScenePuppetPlaybackState {
     let geometry: Geometry
     private let evaluator: ScenePuppetAnimationEvaluator
     private let attachments: [SceneMdlPuppetAttachment]
+    private let scriptBoneParents: [Int32]
     /// The evaluator's rig is immutable; script edits change pose, not physics membership.
     let hasTranslationPhysics: Bool
     var hasAttachments: Bool { !attachments.isEmpty }
@@ -298,13 +332,6 @@ nonisolated final class ScenePuppetPlaybackState {
         return preparedAttachmentFrames
     }
 
-    /// Returns the current render pose, including physical displacement.
-    func boneConfiguration(
-        animationFrame: ScenePuppetAnimationPlaybackRuntime.LayerFrame
-    ) -> ScenePuppetLayerLoad.BoneConfiguration? {
-        poseConfiguration(animationFrame: animationFrame)?.bones
-    }
-
     /// Evaluates one typed current pose for the pre-script frame snapshot.
     /// Bone handles, animated attachments and cursor/world projections all
     /// consume this result instead of evaluating independent hierarchies.
@@ -322,31 +349,12 @@ nonisolated final class ScenePuppetPlaybackState {
                 blends: animationFrame.blends, locals: &localMatrixScratch, worlds: &worldMatrixScratch)
         } catch { return nil }
         if let frameIndex { evaluatedPose = (frameIndex, boneRevision) }
-        func flatten(_ matrix: simd_float4x4) -> [Double] {
-            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-                .flatMap { [Double($0.x), Double($0.y), Double($0.z), Double($0.w)] }
-        }
-        let bones = ScenePuppetLayerLoad.BoneConfiguration(
-            names: evaluator.boneNames,
-            parentIndices: evaluator.boneParentIndices,
-            worldMatrices: worldMatrixScratch.flatMap(flatten),
-            localMatrices: localMatrixScratch.flatMap(flatten)
-        )
-        var queryLocalMatrices = bones.localMatrices
-        if let queryAnchor {
-            let first = queryAnchor.index * 16
-            queryLocalMatrices.replaceSubrange(first..<(first + 16), with: flatten(queryAnchor.local))
-        }
-        for (index, origin) in queryBoneOrigins {
-            let offset = index * 16 + 12
-            queryLocalMatrices[offset] = Double(origin.x)
-            queryLocalMatrices[offset + 1] = Double(origin.y)
-            queryLocalMatrices[offset + 2] = Double(origin.z)
-        }
         return PoseConfiguration(
-            bones: bones,
-            queryLocalMatrices: queryLocalMatrices,
-            queryWorldAnchor: queryAnchor?.index,
+            localMatrices: localMatrixScratch,
+            boneWorldMatrices: worldMatrixScratch,
+            parentIndices: scriptBoneParents,
+            queryAnchor: queryAnchor,
+            queryBoneOrigins: queryBoneOrigins,
             attachmentFrames: ScenePuppetAttachmentPoseProjection.frames(
                 attachments: attachments,
                 boneWorldMatrices: worldMatrixScratch
@@ -462,6 +470,7 @@ nonisolated final class ScenePuppetPlaybackState {
         self.selection = selection
         self.evaluator = evaluator
         self.attachments = attachments
+        scriptBoneParents = evaluator.rig.bones.map { Int32($0.parentIndex) }
         hasTranslationPhysics = evaluator.rig.bones.contains {
             $0.translationPhysics != nil
         }

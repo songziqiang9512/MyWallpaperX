@@ -11,8 +11,6 @@ nonisolated extension ScenePuppetAnimationEvaluator {
         let local: simd_float4x4
     }
 
-    var boneNames: [String] { rig.bones.map(\.name) }
-    var boneParentIndices: [Int] { rig.bones.map(\.parentIndex) }
 
     func boneTransforms(
         selection: ScenePuppetAnimationSelection,

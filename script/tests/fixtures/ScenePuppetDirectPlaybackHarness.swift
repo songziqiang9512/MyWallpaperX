@@ -24,12 +24,6 @@ struct SceneScriptPuppetBoneMutation {
         self.operation = .matrix(matrix)
     }
 }
-enum ScenePuppetLayerLoad {
-    struct BoneConfiguration {
-        let names: [String], parentIndices: [Int]
-        let worldMatrices: [Double], localMatrices: [Double]
-    }
-}
 func columns(_ matrix: simd_float4x4) -> [Float] {
     (0..<4).flatMap { column in (0..<4).map { matrix[column][$0] } }
 }
@@ -180,21 +174,21 @@ func physicsSubsetChecks() throws -> Bool {
         subject.state.advanceBonePhysics(animationFrame: singleFrame(0), deltaTime: 0.05, frameIndex: cadence)
         let pose = subject.state.poseConfiguration(animationFrame: singleFrame(0))!
         for index in configurations.indices {
-            valid = valid && abs(pose.bones.localMatrices[index * 16 + 14] - Double(expected[index])) < 1e-6
-                && abs(pose.queryLocalMatrices[index * 16 + 14]
+            valid = valid && abs(pose.scriptLocals().render[index * 16 + 14] - Double(expected[index])) < 1e-6
+                && abs(pose.scriptLocals().query[index * 16 + 14]
                     - Double(configurations[index] == nil ? written[index] : 0)) < 1e-6
         }
     }
-    let before = subject.state.poseConfiguration(animationFrame: singleFrame(0))!.bones.localMatrices
+    let before = subject.state.poseConfiguration(animationFrame: singleFrame(0))!.scriptLocals().render
     subject.state.advanceBonePhysics(animationFrame: singleFrame(0), deltaTime: 0.25, frameIndex: 11)
-    valid = valid && before == subject.state.poseConfiguration(animationFrame: singleFrame(0))!.bones.localMatrices
+    valid = valid && before == subject.state.poseConfiguration(animationFrame: singleFrame(0))!.scriptLocals().render
         && expected[1] != written[1] && expected[3] != written[3]
     let ordinary = try makeSubject()
     var matrix = matrix_identity_float4x4; matrix.columns.3.z = 0.75
     ordinary.state.apply(scriptBoneMutations: [.init(layerID: 42, boneIndex: 1,
         matrix: columns(matrix).map(Double.init))])
     ordinary.state.advanceBonePhysics(animationFrame: singleFrame(0), deltaTime: 0.05, frameIndex: 10)
-    return valid && ordinary.state.poseConfiguration(animationFrame: singleFrame(0))!.bones.localMatrices[30] == 0.75
+    return valid && ordinary.state.poseConfiguration(animationFrame: singleFrame(0))!.scriptLocals().render[30] == 0.75
 }
 
 func membershipChecks() throws -> [String: Any] {
@@ -240,25 +234,25 @@ func membershipChecks() throws -> [String: Any] {
     physicsFirst.advanceBonePhysics(animationFrame: born, deltaTime: 0.05, frameIndex: 1)
     physicsFirst.prepareFrame(animationFrame: born)
     let physicalRepeated = physicsFirst.renderFrame!
-    let physicalZ = physicalQuery.bones.localMatrices[14]
+    let physicalZ = physicalQuery.scriptLocals().render[14]
     let facts = [
-        "queryBeforeGeometryAdopts": queried.bones.localMatrices[14] == 4
+        "queryBeforeGeometryAdopts": queried.scriptLocals().render[14] == 4
             && memberValues[0].position.z == 7,
         "geometryBeforeQueryAdopts": read(geometryFirst.renderFrame) == memberValues
-            && geometryQuery.bones.localMatrices == queried.bones.localMatrices,
+            && geometryQuery.scriptLocals().render == queried.scriptLocals().render,
         "sameRevisionReusesSignature": repeated.revision == member.revision,
-        "emptyMembershipClearsSelection": removedQuery.bones.localMatrices[14] == 0
+        "emptyMembershipClearsSelection": removedQuery.scriptLocals().render[14] == 0
             && read(cleared) == subject.vertices && cleared.revision > member.revision,
         "frozenMemberFrameKept": read(member) == memberValues && read(initial) == subject.vertices,
-        "physicsBeforeQueryAdopts": physicalQuery.queryLocalMatrices[14] == 4
+        "physicsBeforeQueryAdopts": physicalQuery.scriptLocals().query[14] == 4
             && physicalZ > 4 && physicalZ < 9
             && abs(Double(read(physicalFrame)![0].position.z) - (3 + physicalZ)) < 1e-6,
         "sameCadenceDoesNotAdvancePhysics": physicalRepeated.revision == physicalFrame.revision
             && read(physicalRepeated) == read(physicalFrame),
     ]
-    return ["facts": facts, "queryZ": queried.bones.localMatrices[14],
-        "geometryZ": memberValues[0].position.z, "removedQueryZ": removedQuery.bones.localMatrices[14],
-        "physicsQueryZ": physicalQuery.queryLocalMatrices[14], "physicsRenderZ": physicalZ,
+    return ["facts": facts, "queryZ": queried.scriptLocals().render[14],
+        "geometryZ": memberValues[0].position.z, "removedQueryZ": removedQuery.scriptLocals().render[14],
+        "physicsQueryZ": physicalQuery.scriptLocals().query[14], "physicsRenderZ": physicalZ,
         "initialRevision": initial.revision, "memberRevision": member.revision,
         "repeatedRevision": repeated.revision, "clearedRevision": cleared.revision]
 }
@@ -271,6 +265,7 @@ func membershipChecks() throws -> [String: Any] {
         let subject = try makeSubject()
         rows["unpreparedHasNoFrame"] = subject.state.renderFrame == nil
         let frozen = prepare(subject, singleFrame(1))!
+        let frozenPose = subject.state.poseConfiguration(animationFrame: singleFrame(1))!
         let firstValues = read(frozen)!
         let repeated = prepare(subject, singleFrame(1))!
         var override = matrix_identity_float4x4; override.columns.3.z = 9
@@ -281,9 +276,16 @@ func membershipChecks() throws -> [String: Any] {
         rows["poseAndSignature"] = subject.state.isDirectModel && firstValues[0].position.z == 7
             && firstValues[0].normal == SIMD3(2, 1, 0) && firstValues[0].uv == SIMD2(0.25, 0.75)
             && repeated.revision == frozen.revision && values[0].position.z == 12
-            && changed.revision > frozen.revision && query.bones.worldMatrices[14] == 9
+            && changed.revision > frozen.revision && query.boneWorldMatrices[0].columns.3.z == 9
         rows["frozenFrameValueSurvivesLaterPrepare"] = read(frozen) == firstValues
             && read(changed) != firstValues
+        let retained = frozenPose.scriptLocals()
+        let current = query.scriptLocals()
+        rows["frozenScriptPoseRetainsItsMatrixAndABI"] = frozenPose.parentIndices == [-1, -1]
+            && query.parentIndices == frozenPose.parentIndices
+            && retained.query == retained.render && current.query == current.render
+            && retained.render[14] == 4 && current.render[14] == 9
+            && frozenPose.boneWorldMatrices[0].columns.3.z == 4
         let renamed = try makeSubject(renamed: true)
         rows["renamed"] = read(prepare(renamed, singleFrame(1))) == firstValues
         let late = try makeSubject(lateSingular: true)
@@ -301,7 +303,7 @@ func membershipChecks() throws -> [String: Any] {
             let activePose = value.state.poseConfiguration(animationFrame: activeSample)
             channels = channels && value.state.directModelPoseStatus == .bindFallback(.unsupportedAnimationChannels)
                 && read(active) == value.vertices
-                && activePose?.bones.worldMatrices[14] == 6
+                && activePose?.boneWorldMatrices[0].columns.3.z == 6
             let restored = prepare(value, frame(1))
             channels = channels && value.state.directModelPoseStatus == .animated
                 && read(restored)![0].position.z == 7
