@@ -527,14 +527,15 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     updateMediaStatus: 'status', updateMediaProperties: 'properties',
     updateMediaThumbnail: 'thumbnail', updateMediaTimeline: 'timeline', updateMediaPlayback: 'playback'
   };
+  const wallpaperLegacyMediaNames = Object.keys(wallpaperLegacyMediaChannels);
   const wallpaperLegacyMediaHooks = new WeakMap();
-  const wallpaperLastLegacyMediaCallbacks = new Map();
+  let wallpaperLastLegacyMediaCallbacks = [];
   let wallpaperLastLegacyMediaObject = null;
   const wallpaperObserveLegacyMediaObject = (legacy) => {
     if (!legacy || typeof legacy !== 'object') return;
     let hooks = wallpaperLegacyMediaHooks.get(legacy);
     if (!hooks) { hooks = new Map(); wallpaperLegacyMediaHooks.set(legacy, hooks); }
-    for (const name of Object.keys(wallpaperLegacyMediaChannels)) {
+    for (const name of wallpaperLegacyMediaNames) {
       try {
         const descriptor = Object.getOwnPropertyDescriptor(legacy, name);
         const installed = hooks.get(name);
@@ -569,22 +570,31 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   const wallpaperRefreshMediaDemand = (force) => {
     const legacy = wallpaperPropertyListenerValue || {};
     wallpaperObserveLegacyMediaObject(legacy);
-    const callbacks = new Map(Object.keys(wallpaperLegacyMediaChannels).map((name) => {
-      try { return [name, typeof legacy[name] === 'function' ? legacy[name] : null]; }
-      catch (_) { return [name, null]; }
-    }));
-    const needsMedia = mediaPropertiesListeners.length > 0 || mediaThumbnailListeners.length > 0
-      || mediaTimelineListeners.length > 0 || mediaPlaybackListeners.length > 0
-      || Array.from(callbacks).some(([name, callback]) => name !== 'updateMediaStatus' && callback);
-    const active = needsMedia || mediaStatusListeners.length > 0 || !!callbacks.get('updateMediaStatus');
+    const callbacks = wallpaperLegacyMediaNames.map((name) => {
+      // Preserve the second accessor read when the first yields a function.
+      try { return typeof legacy[name] === 'function' ? legacy[name] : null; }
+      catch (_) { return null; }
+    });
+    let needsMedia = mediaPropertiesListeners.length > 0 || mediaThumbnailListeners.length > 0
+      || mediaTimelineListeners.length > 0 || mediaPlaybackListeners.length > 0;
+    let hasLegacyStatus = false;
     const newlyRegistered = [];
-    for (const [name, callback] of callbacks) {
-      if (callback && (wallpaperLastLegacyMediaObject !== legacy || wallpaperLastLegacyMediaCallbacks.get(name) !== callback)) {
-        newlyRegistered.push([name, callback]);
+    // Read all getters before comparing or committing. A getter can request
+    // a nested refresh, and the original observes that refresh's updates here.
+    for (let index = 0; index < wallpaperLegacyMediaNames.length; ++index) {
+      const name = wallpaperLegacyMediaNames[index];
+      const callback = callbacks[index];
+      if (callback) {
+        if (name === 'updateMediaStatus') hasLegacyStatus = true;
+        else needsMedia = true;
+        if (wallpaperLastLegacyMediaObject !== legacy || wallpaperLastLegacyMediaCallbacks[index] !== callback) {
+          newlyRegistered.push([name, callback]);
+        }
       }
-      wallpaperLastLegacyMediaCallbacks.set(name, callback);
     }
+    const active = needsMedia || mediaStatusListeners.length > 0 || hasLegacyStatus;
     wallpaperLastLegacyMediaObject = legacy;
+    wallpaperLastLegacyMediaCallbacks = callbacks;
     const token = window.__myWallpaperHostFrameEndpointToken;
     if (token) {
       const signature = token + ':' + active + ':' + needsMedia;

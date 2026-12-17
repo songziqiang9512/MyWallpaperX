@@ -160,17 +160,11 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         }
     }
 
-    func validate(
-        _ commands: [SceneTextureAnimationCommand],
-        sceneTime: TimeInterval
-    ) -> Result<Void, Failure> {
+    func validate(_ commands: [SceneTextureAnimationCommand]) -> Result<Void, Failure> {
         lock.lock()
         defer { lock.unlock() }
-        return stagedStates(
-            applying: commands,
-            sceneTime: sceneTime,
-            to: localStates
-        ).map { _ in () }
+        if let failure = rejection(of: commands) { return .failure(failure) }
+        return .success(())
     }
 
     @discardableResult
@@ -180,74 +174,69 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
     ) -> Result<Void, Failure> {
         lock.lock()
         defer { lock.unlock() }
-        switch stagedStates(
-            applying: commands,
-            sceneTime: sceneTime,
-            to: localStates
-        ) {
-        case let .success(staged):
-            localStates = staged
-            return .success(())
-        case let .failure(failure):
-            return .failure(failure)
-        }
-    }
+        if let failure = rejection(of: commands) { return .failure(failure) }
 
-    private func stagedStates(
-        applying commands: [SceneTextureAnimationCommand],
-        sceneTime: TimeInterval,
-        to initial: [Int: LocalState]
-    ) -> Result<[Int: LocalState], Failure> {
-        guard commands.count <= Self.maximumCommandsPerFrame else {
-            return .failure(.commandBudgetExceeded)
-        }
-        var staged = initial
+        // Definitions cannot change while this lock is held. Validate the
+        // whole bundle first, then edit only the clocks it actually touches.
         for command in commands {
-            guard let definition = definitions[command.layerID] else {
-                return .failure(.unknownLayer(layerID: command.layerID))
-            }
             if case .join = command.action {
-                staged[command.layerID] = nil
+                localStates.removeValue(forKey: command.layerID)
                 continue
             }
-            var state = staged[command.layerID] ?? LocalState(
-                anchorSceneTime: sceneTime,
-                anchorPlaybackTime: definition.normalizedPlaybackTime(sceneTime),
-                rate: 1,
-                isPlaying: true
+            let definition = definitions[command.layerID]!
+            let existing = localStates[command.layerID]
+            var state = existing ?? LocalState(
+                anchorSceneTime: sceneTime, anchorPlaybackTime: 0, rate: 1, isPlaying: true
             )
-            let currentTime = state.playbackTime(
-                at: sceneTime,
-                definition: definition
-            )
-            state.anchorSceneTime = sceneTime
-            state.anchorPlaybackTime = currentTime
+            func currentPlaybackTime() -> Double {
+                if existing == nil { state.anchorPlaybackTime = definition.normalizedPlaybackTime(sceneTime) }
+                return state.playbackTime(at: sceneTime, definition: definition)
+            }
             switch command.action {
             case .play:
+                state.anchorPlaybackTime = currentPlaybackTime()
                 state.isPlaying = true
             case .pause:
+                state.anchorPlaybackTime = currentPlaybackTime()
                 state.isPlaying = false
             case .stop:
                 state.anchorPlaybackTime = 0
                 state.isPlaying = false
             case let .setFrame(frame):
-                guard frame.isFinite, frame >= 0,
-                      frame.rounded(.towardZero) == frame,
-                      frame < Double(definition.frameCount) else {
-                    return .failure(.invalidFrame(layerID: command.layerID))
-                }
                 state.anchorPlaybackTime = definition.playbackTime(forFrame: frame)
             case let .setRate(rate):
-                guard rate.isFinite,
-                      abs(rate) <= Self.maximumAbsoluteRate else {
-                    return .failure(.invalidRate(layerID: command.layerID))
-                }
+                state.anchorPlaybackTime = currentPlaybackTime()
                 state.rate = rate
             case .join:
                 break
             }
-            staged[command.layerID] = state
+            state.anchorSceneTime = sceneTime
+            localStates[command.layerID] = state
         }
-        return .success(staged)
+        return .success(())
+    }
+
+    private func rejection(of commands: [SceneTextureAnimationCommand]) -> Failure? {
+        guard commands.count <= Self.maximumCommandsPerFrame else { return .commandBudgetExceeded }
+        for command in commands {
+            // Only seek needs the TEX definition. Other actions need just
+            // membership; avoid retaining both timeline arrays to prove it.
+            let index = definitions.index(forKey: command.layerID)
+            guard let index else { return .unknownLayer(layerID: command.layerID) }
+            switch command.action {
+            case let .setFrame(frame):
+                guard frame.isFinite, frame >= 0,
+                      frame.rounded(.towardZero) == frame,
+                      frame < Double(definitions.values[index].frameCount) else {
+                    return .invalidFrame(layerID: command.layerID)
+                }
+            case let .setRate(rate):
+                guard rate.isFinite, abs(rate) <= Self.maximumAbsoluteRate else {
+                    return .invalidRate(layerID: command.layerID)
+                }
+            default: break
+            }
+        }
+        return nil
     }
 }

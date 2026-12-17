@@ -283,6 +283,7 @@ enum Harness {
 
         let payload: [String: Any] = [
             "retirement": retirementChecks(animation: atlasAnimation, conflicting: conflictingAnimation),
+            "batchAdmission": batchAdmissionChecks(animation: atlasAnimation),
             "inputChecks": inputChecks,
             "parsedCount": parsed.count,
             "invalidTimelinesRejected": invalidTimelinesRejected,
@@ -422,6 +423,69 @@ enum Harness {
         return facts
     }
 
+    static func batchAdmissionChecks(animation: SceneSpriteAnimation) -> [String: Bool] {
+        let runtime = SceneTextureAnimationPlaybackRuntime()
+        let control = SceneTextureAnimationPlaybackRuntime()
+        for layer in 1...128 {
+            for candidate in [runtime, control] {
+                precondition(isSuccess(candidate.register(
+                    layerID: layer, sourceIdentity: "shared", animation: animation
+                )))
+            }
+        }
+        let time = 0.625
+        let commands: [SceneTextureAnimationCommand] = [
+            .init(layerID: 2, action: .setRate(-1)),
+            .init(layerID: 1, action: .setFrame(1)),
+            .init(layerID: 2, action: .join),
+            .init(layerID: 1, action: .pause),
+            .init(layerID: 2, action: .setRate(2)),
+            .init(layerID: 1, action: .join),
+            .init(layerID: 1, action: .pause),
+        ]
+        func failed(
+            _ input: [SceneTextureAnimationCommand],
+            _ reason: SceneTextureAnimationPlaybackRuntime.Failure
+        ) -> Bool {
+            guard case .failure(reason) = runtime.validate(input),
+                  case .failure(reason) = runtime.apply(input, sceneTime: time) else { return false }
+            return runtime.snapshots(sceneTime: time) == control.snapshots(sceneTime: time)
+                && runtime.snapshots(sceneTime: 9) == control.snapshots(sceneTime: 9)
+        }
+        let before = runtime.snapshots(sceneTime: 9)
+        var facts = ["readOnlyAdmission": isSuccess(runtime.validate(commands))
+            && runtime.snapshots(sceneTime: 9) == before]
+        facts["orderedApply"] = isSuccess(runtime.apply(commands, sceneTime: time))
+        for command in commands {
+            precondition(isSuccess(control.apply([command], sceneTime: time)))
+        }
+        facts["orderedApply"] = facts["orderedApply"]!
+            && runtime.snapshots(sceneTime: 9) == control.snapshots(sceneTime: 9)
+            && runtime.playbackTimes(layerIDs: [1, 2, 128], sceneTime: 0.875) == [1: 0.625, 2: 1.125, 128: 0.875]
+        let join = SceneTextureAnimationCommand(layerID: 1, action: .join)
+        let noLayer = SceneTextureAnimationCommand(layerID: 0, action: .join)
+        let invalidFrame = SceneTextureAnimationCommand(layerID: 2, action: .setFrame(.nan))
+        let invalidRate = SceneTextureAnimationCommand(layerID: 1, action: .setRate(.infinity))
+        facts["rollbackAndFirstFailure"] = failed([join, invalidFrame, invalidRate, noLayer], .invalidFrame(layerID: 2))
+            && failed([join, invalidRate, noLayer], .invalidRate(layerID: 1))
+            && failed([join, noLayer, invalidFrame], .unknownLayer(layerID: 0))
+        facts["budgetOverridesInvalidPayload"] = failed(
+            Array(repeating: noLayer, count: 65), .commandBudgetExceeded
+        )
+        let atBoundary = Array(repeating: join, count: 64)
+        facts["exactBudgetAndEmptyBatch"] = isSuccess(runtime.validate(atBoundary))
+            && isSuccess(runtime.apply(atBoundary, sceneTime: time))
+            && isSuccess(runtime.validate([]))
+            && isSuccess(runtime.apply([], sceneTime: .nan))
+            && runtime.snapshots(sceneTime: 9)[1]?.isPlaying == true
+
+        runtime.retire(layerIDs: [1])
+        facts["commitRechecksRetiredLayer"] = isSuccess(control.validate(commands))
+            && isFailure(runtime.apply(commands, sceneTime: time))
+            && runtime.snapshots(sceneTime: 9)[2] == control.snapshots(sceneTime: 9)[2]
+        return facts
+    }
+
     static func sidecarInputChecks(root: URL, data: Data) throws -> [String: Bool] {
         let primary = root.appendingPathComponent("primary")
         let lower = root.appendingPathComponent("lower")
@@ -551,6 +615,7 @@ class SceneTextureAnimationScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
         self.assertTrue(all(payload["retirement"].values()), payload["retirement"])
+        self.assertTrue(all(payload["batchAdmission"].values()), payload["batchAdmission"])
         self.assertTrue(all(payload["inputChecks"].values()), payload["inputChecks"])
         self.assertEqual(payload["parsedCount"], 1)
         self.assertEqual(payload["invalidTimelinesRejected"], [True, True])
