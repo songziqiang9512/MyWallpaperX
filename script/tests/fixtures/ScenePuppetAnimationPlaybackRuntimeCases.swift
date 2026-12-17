@@ -364,9 +364,46 @@ func singleInstanceReport() throws -> [[String: Any]] {
     }
 }
 
+func retainedLayerCadences() throws -> [String: Bool] {
+    let clips = (1...32).map { index in
+        ScenePuppetAnimationSelection.Clip(
+            layer: layer(id: index, animationID: index, binding: nil),
+            animation: animation(id: index, events: index == 4 ? [event("turn", 1)] : [])
+        )
+    }
+    let authored = ScenePuppetAnimationSelection(clips: clips, composition: .layered)
+    let runtime = try eventRuntime(authored)
+    let first = step(runtime, 0, 0)
+    let firstSamples = report(first)
+    let firstStates = first.animationSnapshots
+    let changed = firstStates[1].identity
+    try runtime.apply([control(changed, .setFrame(3), 1), control(changed, .pause, 1, 1)],
+        frameIndex: 0).get()
+    let second = step(runtime, 1, 0.5)
+    let secondSamples = report(second)
+    let secondStates = second.animationSnapshots
+    let births = selection(layer(binding: nil), animation(events: [event("peer", 1)]))
+    try runtime.register(layerID: 77, selection: births, authoredLayers: births.clips.map(\.layer)).get()
+    let replay = step(runtime, 1, 20)
+    runtime.synchronizeDynamicLayers(topologyRevision: 2, liveLayerIDs: [], destroyedAuthoredLayerIDs: [42])
+    let third = step(runtime, 2, 1)
+    return [
+        "firstStayedFrozen": report(first) == firstSamples && first.animationSnapshots == firstStates,
+        "secondPositionAndEvent": secondStates[1].currentFrame == 3 && !secondStates[1].isPlaying
+            && second.animationEvents.map(\.name) == ["turn"] && secondSamples != firstSamples,
+        "lateParentDidNotResample": report(replay) == secondSamples && replay[77] != nil
+            && Array(replay.animationSnapshots.prefix(32)) == secondStates
+            && replay.animationEvents == second.animationEvents,
+        "retirementPreservedSharedFrames": third[42] == nil && third[77] != nil
+            && report(second) == secondSamples && second.animationSnapshots == secondStates
+            && replay[42] != nil && replay[77] != nil,
+    ]
+}
+
 @main enum Harness {
     static func main() throws {
         var output: [String: Any] = [:]
+        output["retainedLayerCadences"] = try retainedLayerCadences()
         let definition = selection(layer(), animation())
         let runtime = ScenePuppetAnimationPlaybackRuntime()
         try runtime.register(layerID: 42, selection: definition,

@@ -40,6 +40,10 @@ class PuppetAnimationPlaybackRuntimeTests(unittest.TestCase):
             run = subprocess.run([str(binary)], capture_output=True, text=True, check=True, timeout=30)
             cls.result = json.loads(run.stdout)
 
+    def test_stored_layer_updates_do_not_mutate_retained_multiclip_cadences(self) -> None:
+        results = self.result["retainedLayerCadences"]
+        self.assertTrue(all(results.values()), results)
+
     def test_source_frame_crossings_survive_same_cadence_republication_and_late_registration(self) -> None:
         result = self.result["animationEvents"]["crossing"]
         self.assertEqual(result["initial"], [])

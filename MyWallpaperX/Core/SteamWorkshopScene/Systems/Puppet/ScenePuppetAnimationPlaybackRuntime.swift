@@ -231,118 +231,12 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
             // after this cadence was consumed. Fill only that missing parent;
             // existing samples and their visibility decisions remain frozen.
             guard layers[layerID] == nil else { continue }
-            var local = states[layerID]!
-            var samples: [ScenePuppetAnimationEvaluator.FrameSample?] = []
-            var blends: [Double] = []
-            var crossings: [EventCrossing] = []
-            var eventSources: Set<Int> = []
-            var eventBatchOverflowed = false
-            var retired: [Int] = []
-            samples.reserveCapacity(local.members.count)
-            blends.reserveCapacity(local.members.count)
-            for index in local.members.indices {
-                let clip = local.members[index].clip
-                var state = local.members[index].state
-                if clip.usesDynamicVisibility {
-                    state.visible = clip.isVisible(layerID: layerID, snapshot: dynamicValues)
-                }
-                let startsNow = state.playbackTime == nil
-                if startsNow {
-                    // Preserve first-visible nonzero sceneTime compatibility.
-                    state.playbackTime = state.visible ? max(0, currentSceneTime) : 0
-                }
-                if clip.layer.hasRateScript == true || clip.layer.rateTimeline != nil, let id = clip.layer.id,
-                   let resolved = dynamicValues[ScenePuppetAnimationPropertyTarget.rate(
-                       layerID: layerID, animationLayerID: id)],
-                   (clip.layer.hasRateScript == true && resolved.source == .sceneScript)
-                    || (clip.layer.rateTimeline != nil && resolved.source == .timeline),
-                   case let .scalar(rate) = resolved.value,
-                   ScenePuppetAnimationCommand.acceptsScalarControl(rate) {
-                    state.setRate(rate, clip: clip)
-                }
-                if clip.layer.blendTimeline != nil, let id = clip.layer.id,
-                   let resolved = dynamicValues[ScenePuppetAnimationPropertyTarget.blend(
-                       layerID: layerID, animationLayerID: id)],
-                   resolved.source == .timeline, case let .scalar(blend) = resolved.value,
-                   ScenePuppetAnimationCommand.acceptsScalarControl(blend) {
-                    state.blend = Double(Float(blend))
-                }
-                if !startsNow && state.visible && state.isPlaying {
-                    let previousPhase = state.explicitFrame ?? state.phase(clip)
-                    state.playbackTime! += elapsed
-                    if let explicit = state.explicitFrame, elapsed > 0, state.rate > 0 {
-                        state.phaseOffset = max(0, explicit)
-                            + elapsed * state.rate * Double(clip.animation.framesPerSecond)
-                            - state.playbackTime! * state.rate * Double(clip.animation.framesPerSecond)
-                        state.explicitFrame = nil
-                    }
-                    if case .created = clip.identity.instance,
-                       elapsed > 0, state.rate > 0, state.explicitFrame == nil,
-                       state.phase(clip) >= Double(clip.animation.frameCount) {
-                        retired.append(index)
-                        continue
-                    }
-                    if case .authored = clip.identity.instance, state.explicitFrame == nil {
-                        Self.recordEnded(clip: clip, previousPhase: previousPhase, state: &state)
-                        switch Self.eventCrossings(clip: clip, clipIndex: index,
-                            previousPhase: previousPhase, state: state,
-                            ordinals: local.members[index].eventOrdinals) {
-                        case let .success(events):
-                            if !events.isEmpty {
-                                eventSources.insert(index)
-                                if events.count > Self.eventBudget - crossings.count {
-                                    eventBatchOverflowed = true
-                                    crossings.removeAll(keepingCapacity: true)
-                                } else if !eventBatchOverflowed {
-                                    crossings.append(contentsOf: events)
-                                }
-                            }
-                        case let .failure(failure):
-                            state.eventFailure = failure
-                            if failure == .eventBudgetExceeded {
-                                eventSources.insert(index)
-                                eventBatchOverflowed = true
-                                crossings.removeAll(keepingCapacity: true)
-                            }
-                        }
-                    }
-                }
-                local.members[index].state = state
-                let sample = Self.sample(clip: clip, state: state)
-                samples.append(state.visible ? sample : nil)
-                blends.append(state.blend)
-                animationSnapshots.append(Self.snapshot(clip: clip, state: state, sample: sample))
-            }
-            if eventBatchOverflowed {
-                for index in eventSources { local.members[index].state.eventFailure = .eventBudgetExceeded }
-            } else {
-                crossings.sort {
-                    if $0.fraction != $1.fraction { return $0.fraction < $1.fraction }
-                    return $0.clipIndex == $1.clipIndex
-                        ? $0.eventIndex < $1.eventIndex : $0.clipIndex < $1.clipIndex
-                }
-                for crossing in crossings {
-                    let index = crossing.clipIndex
-                    let clip = local.members[index].clip
-                    let event = clip.animation.events[crossing.eventIndex]
-                    local.members[index].state.eventSequence += 1
-                    animationEvents.append(.init(identity: clip.identity,
-                        sequence: local.members[index].state.eventSequence, name: event.name, frame: event.frame))
-                }
-            }
-            for member in local.members {
-                if let failure = member.state.eventFailure {
-                    eventFailures[member.clip.identity] = failure
-                }
-            }
-            if !retired.isEmpty {
-                for index in retired.reversed() { local.members.remove(at: index) }
-                local.selection = Self.selection(for: local.members)
-                local.membershipRevision = frameIndex
-            }
-            states[layerID] = local
-            layers[layerID] = LayerFrame(samples: samples, blends: blends,
-                selection: local.selection, membershipRevision: local.membershipRevision)
+            layers[layerID] = Self.advanceLayer(
+                &states[layerID]!, layerID: layerID, frameIndex: frameIndex,
+                sceneTime: currentSceneTime, elapsed: elapsed, dynamicValues: dynamicValues,
+                animationSnapshots: &animationSnapshots, animationEvents: &animationEvents,
+                eventFailures: &eventFailures
+            )
         }
         let frame = FrameSnapshot(frameIndex: frameIndex, sceneTime: currentSceneTime, layers: layers,
             animationSnapshots: Self.sorted(animationSnapshots),
@@ -350,6 +244,128 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         latestFrame = frame
         lastSceneTime = currentSceneTime
         return frame
+    }
+
+    /// Cadence is already consumed under the runtime lock. Borrow this stored
+    /// parent in place: copying LayerState would clone its member buffer on
+    /// the first clip write, even when not a single membership changed.
+    private static func advanceLayer(
+        _ local: inout LayerState, layerID: Int, frameIndex: UInt64,
+        sceneTime currentSceneTime: Double, elapsed: Double, dynamicValues: SceneDynamicSnapshot,
+        animationSnapshots: inout [ScenePuppetAnimationSnapshot],
+        animationEvents: inout [ScenePuppetAnimationEventOccurrence],
+        eventFailures: inout [ScenePuppetAnimationIdentity: ScenePuppetAnimationEventFailure]
+    ) -> LayerFrame {
+        var samples: [ScenePuppetAnimationEvaluator.FrameSample?] = []
+        var blends: [Double] = []
+        var crossings: [EventCrossing] = []
+        var eventSources: Set<Int> = []
+        var eventBatchOverflowed = false
+        var retired: [Int] = []
+        samples.reserveCapacity(local.members.count)
+        blends.reserveCapacity(local.members.count)
+        for index in local.members.indices {
+            let clip = local.members[index].clip
+            var state = local.members[index].state
+            if clip.usesDynamicVisibility {
+                state.visible = clip.isVisible(layerID: layerID, snapshot: dynamicValues)
+            }
+            let startsNow = state.playbackTime == nil
+            if startsNow {
+                // Preserve first-visible nonzero sceneTime compatibility.
+                state.playbackTime = state.visible ? max(0, currentSceneTime) : 0
+            }
+            if clip.layer.hasRateScript == true || clip.layer.rateTimeline != nil, let id = clip.layer.id,
+               let resolved = dynamicValues[ScenePuppetAnimationPropertyTarget.rate(
+                   layerID: layerID, animationLayerID: id)],
+               (clip.layer.hasRateScript == true && resolved.source == .sceneScript)
+                || (clip.layer.rateTimeline != nil && resolved.source == .timeline),
+               case let .scalar(rate) = resolved.value,
+               ScenePuppetAnimationCommand.acceptsScalarControl(rate) {
+                state.setRate(rate, clip: clip)
+            }
+            if clip.layer.blendTimeline != nil, let id = clip.layer.id,
+               let resolved = dynamicValues[ScenePuppetAnimationPropertyTarget.blend(
+                   layerID: layerID, animationLayerID: id)],
+               resolved.source == .timeline, case let .scalar(blend) = resolved.value,
+               ScenePuppetAnimationCommand.acceptsScalarControl(blend) {
+                state.blend = Double(Float(blend))
+            }
+            if !startsNow && state.visible && state.isPlaying {
+                let previousPhase = state.explicitFrame ?? state.phase(clip)
+                state.playbackTime! += elapsed
+                if let explicit = state.explicitFrame, elapsed > 0, state.rate > 0 {
+                    state.phaseOffset = max(0, explicit)
+                        + elapsed * state.rate * Double(clip.animation.framesPerSecond)
+                        - state.playbackTime! * state.rate * Double(clip.animation.framesPerSecond)
+                    state.explicitFrame = nil
+                }
+                if case .created = clip.identity.instance,
+                   elapsed > 0, state.rate > 0, state.explicitFrame == nil,
+                   state.phase(clip) >= Double(clip.animation.frameCount) {
+                    retired.append(index)
+                    continue
+                }
+                if case .authored = clip.identity.instance, state.explicitFrame == nil {
+                    Self.recordEnded(clip: clip, previousPhase: previousPhase, state: &state)
+                    switch Self.eventCrossings(clip: clip, clipIndex: index,
+                        previousPhase: previousPhase, state: state,
+                        ordinals: local.members[index].eventOrdinals) {
+                    case let .success(events):
+                        if !events.isEmpty {
+                            eventSources.insert(index)
+                            if events.count > Self.eventBudget - crossings.count {
+                                eventBatchOverflowed = true
+                                crossings.removeAll(keepingCapacity: true)
+                            } else if !eventBatchOverflowed {
+                                crossings.append(contentsOf: events)
+                            }
+                        }
+                    case let .failure(failure):
+                        state.eventFailure = failure
+                        if failure == .eventBudgetExceeded {
+                            eventSources.insert(index)
+                            eventBatchOverflowed = true
+                            crossings.removeAll(keepingCapacity: true)
+                        }
+                    }
+                }
+            }
+            local.members[index].state = state
+            let sample = Self.sample(clip: clip, state: state)
+            samples.append(state.visible ? sample : nil)
+            blends.append(state.blend)
+            animationSnapshots.append(Self.snapshot(clip: clip, state: state, sample: sample))
+        }
+        if eventBatchOverflowed {
+            for index in eventSources { local.members[index].state.eventFailure = .eventBudgetExceeded }
+        } else {
+            crossings.sort {
+                if $0.fraction != $1.fraction { return $0.fraction < $1.fraction }
+                return $0.clipIndex == $1.clipIndex
+                    ? $0.eventIndex < $1.eventIndex : $0.clipIndex < $1.clipIndex
+            }
+            for crossing in crossings {
+                let index = crossing.clipIndex
+                let clip = local.members[index].clip
+                let event = clip.animation.events[crossing.eventIndex]
+                local.members[index].state.eventSequence += 1
+                animationEvents.append(.init(identity: clip.identity,
+                    sequence: local.members[index].state.eventSequence, name: event.name, frame: event.frame))
+            }
+        }
+        for member in local.members {
+            if let failure = member.state.eventFailure {
+                eventFailures[member.clip.identity] = failure
+            }
+        }
+        if !retired.isEmpty {
+            for index in retired.reversed() { local.members.remove(at: index) }
+            local.selection = Self.selection(for: local.members)
+            local.membershipRevision = frameIndex
+        }
+        return LayerFrame(samples: samples, blends: blends,
+            selection: local.selection, membershipRevision: local.membershipRevision)
     }
 
     /// Committed membership belongs to this launch owner, independently of

@@ -141,9 +141,7 @@ actor UserCollectionsStore {
                     try relocateLocalReference(source, replacement: replacement, at: date)
                 case .rememberLocator(let item): try remember(try canonical(item.reference), locator: item.locator, replacing: true)
                 case .removeRecent(let references):
-                    for reference in references {
-                        try execute("DELETE FROM recent WHERE ref_key=?", [.text(try canonical(reference).storageKey)])
-                    }
+                    try writeReferenceKeys(references, sql: "DELETE FROM recent WHERE ref_key=?")
                 case .removeDeletedSources(let references, let date):
                     try removeDeletedSources(references, at: date)
                 case .clearRecent: try execute("DELETE FROM recent")
@@ -241,11 +239,13 @@ actor UserCollectionsStore {
                 return $0.offset < $1.offset
             }
             try withBatchWrite(Self.appendMemberSQL) { insert in
+                var playlistLookup: OpaquePointer?
+                defer { sqlite3_finalize(playlistLookup) }
                 var nextPositions: [UUID: Int64] = [:]
                 for (_, member) in ordered {
                     let id = member.playlistID
                     guard member.position >= 0 else { throw UserCollectionsError.personalSettingsConflict }
-                    try requirePlaylist(id); try requireFinite(member.addedAt)
+                    try requirePlaylist(id, lookup: &playlistLookup); try requireFinite(member.addedAt)
                     let key = try canonical(member.reference, lookup: &lookup).storageKey
                     let position = try nextPositions[id] ?? integer("SELECT COALESCE(MAX(position),-1)+1 FROM members WHERE playlist_id=?", [.text(id.uuidString)])
                     try insert([.text(id.uuidString), .text(key), .integer(position), .real(member.addedAt.timeIntervalSince1970)])
@@ -341,7 +341,9 @@ actor UserCollectionsStore {
     // MARK: Identity and relationship transactions
 
     private func removeDeletedSources(_ references: [WallpaperReference], at date: Date) throws {
-        let canonicalReferences = Set(try references.map(canonical))
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        let canonicalReferences = Set(try references.map { try canonical($0, lookup: &lookup) })
         var affected = Set<String>()
         // The member index starts with playlist_id. Bound repeated full scans
         // without changing per-key statement order for databases with triggers.
@@ -575,7 +577,13 @@ actor UserCollectionsStore {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw UserCollectionsError.invalidName }
     }
     private func requirePlaylist(_ id: UUID) throws {
-        guard try integer("SELECT COUNT(*) FROM playlists WHERE id=?", [.text(id.uuidString)]) == 1 else { throw UserCollectionsError.missingPlaylist }
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        try requirePlaylist(id, lookup: &lookup)
+    }
+    private func requirePlaylist(_ id: UUID, lookup: inout OpaquePointer?) throws {
+        let query = try reuse("SELECT COUNT(*) FROM playlists WHERE id=?", &lookup)
+        guard try integer(query, [.text(id.uuidString)]) == 1 else { throw UserCollectionsError.missingPlaylist }
     }
     private func requireEpoch(_ epoch: UUID) throws {
         guard try meta("reset_epoch") == epoch.uuidString else { throw UserCollectionsError.staleResetEpoch }
@@ -685,12 +693,25 @@ actor UserCollectionsStore {
     private func setLibraryExcluded(_ references: [WallpaperReference], _ excluded: Bool) throws {
         let revision = try metaInteger("revision")
         guard revision < Int64.max else { throw UserCollectionsError.corruptData("revision overflow") }
-        for reference in references {
-            let key = try canonical(reference).storageKey
-            if excluded {
-                try execute("INSERT INTO library_exclusions VALUES(?,?) ON CONFLICT(ref_key) DO UPDATE SET revision=excluded.revision",
-                    [.text(key), .integer(revision + 1)])
-            } else { try execute("DELETE FROM library_exclusions WHERE ref_key=?", [.text(key)]) }
+        if excluded {
+            try writeReferenceKeys(references,
+                sql: "INSERT INTO library_exclusions VALUES(?,?) ON CONFLICT(ref_key) DO UPDATE SET revision=excluded.revision",
+                revision: revision + 1)
+        } else {
+            try writeReferenceKeys(references, sql: "DELETE FROM library_exclusions WHERE ref_key=?")
+        }
+    }
+
+    // Reuse statements, not resolved identities: a preceding row can change
+    // the alias seen by the next row (including a repeated input reference).
+    private func writeReferenceKeys(_ references: [WallpaperReference], sql: String, revision: Int64? = nil) throws {
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        try withBatchWrite(sql) { write in
+            for reference in references {
+                let key = Value.text(try canonical(reference, lookup: &lookup).storageKey)
+                try write(revision.map { [key, .integer($0)] } ?? [key])
+            }
         }
     }
 
