@@ -994,9 +994,9 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d206e2dabac5089fc0595ce7eb984b844f381a2e4fb7c98209abc6b1e7d7a75c",
+        "sourceSHA256": "39eecf930e897090ef16d9329dc5d3633d0de63c8d3cf4cdde7ba6cac719317e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界。",
+        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入。",
         "limitations": "Linux 解析器及前后差分；未在 macOS 验证真实作品的首帧、蒙皮或 GPU。"
       }
     },

@@ -411,6 +411,40 @@ private struct Checks {
             && refreshedContinuation.next == nil, "author refresh continuation uses the new snapshot")
     }
 
+    static func checkPageArtworkProjection(client: PixivClient) async throws {
+        let validDate = "2026-10-25T17:00:00+09:00"
+        let canonicalDate = "2026-10-25T08:00:00Z"
+        let invalidDate = "2026-not-a-date"
+        let works = [
+            item("100", extra: ",\"aiType\":2,\"createDate\":\"\(validDate)\""),
+            item("101", extra: ",\"aiType\":\"1\",\"createDate\":\"\(validDate)\""),
+            item("102", extra: ",\"aiType\":1,\"createDate\":\"\(invalidDate)\""),
+            item("103", type: "7", extra: ",\"aiType\":1,\"createDate\":\"\(canonicalDate)\""),
+            item("104", extra: ",\"aiType\":\"unknown\",\"createDate\":\"\(canonicalDate)\""),
+            item("105", type: "1", extra: ",\"aiType\":1,\"createDate\":\"\(canonicalDate)\"")
+        ]
+        // Ranking and search project the same native fixture data through two
+        // separate response envelopes. Keep malformed dates and unknown type.
+        let data = works.joined(separator: ",")
+        var query = PixivQuery(); query.ai = .hide
+        for search in [false, true] {
+            query.search = search ? "fixture western hour" : ""
+            FixtureProtocol.responder = { _ in
+                let response = search
+                    ? "{\"error\":false,\"body\":{\"illustManga\":{\"data\":[\(data)],\"total\":6,\"lastPage\":2}}}"
+                    : "{\"contents\":[\(data)],\"next\":2,\"rank_total\":6}"
+                return (200, "application/json", response)
+            }
+            let page = try await client.page(query: query)
+            let expected: [Date?] = [ISO8601DateFormatter().date(from: canonicalDate), nil,
+                                     ISO8601DateFormatter().date(from: canonicalDate)]
+            expect(page.items.map(\.artworkID) == ["101", "102", "103"]
+                && page.items.map(\.createdAt) == expected && page.items.last?.kind == .unknown
+                && page.items.allSatisfy { $0.isAIGenerated == false } && page.next?.page == 2 && page.total == 6,
+                "page projection preserves numeric/string AI, malformed dates, offset dates, unknown kind and original cursor")
+        }
+    }
+
     static func main() async throws {
         let transport = session()
         let client = PixivClient(session: transport, minimumRequestInterval: 0)
@@ -669,6 +703,7 @@ private struct Checks {
         expect(isolated.originalCacheScope == "pixiv-anonymous", "logout cannot reuse the previous account original cache")
         try await checkOfficialIdentityMetadata()
         try await checkNetworkCookieBridge()
+        try await checkPageArtworkProjection(client: client)
         try await checkAuthorRefreshSnapshot()
         try await checkControlledCookieBridge()
         transport.retire()

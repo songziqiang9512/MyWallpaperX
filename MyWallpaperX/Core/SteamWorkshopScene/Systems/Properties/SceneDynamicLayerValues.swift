@@ -43,10 +43,13 @@ nonisolated enum SceneDynamicLayerValues {
         authoredValue: [Float]?,
         snapshot: SceneDynamicSnapshot
     ) -> SIMD3<Float> {
-        let target = SceneDynamicTarget.layer(layerID: layerID, field: .color)
-        if let resolved = snapshot[target],
-           case let .vector3(x, y, z) = resolved.value,
-           x.isFinite, y.isFinite, z.isFinite {
+        color(snapshot[.layer(layerID: layerID, field: .color)]?.value, authoredValue: authoredValue)
+    }
+
+    // Native light and legacy shader color share one lookup, but legacy
+    // shader admission still validates the original typed value separately.
+    static func color(_ value: SceneDynamicValue?, authoredValue: [Float]?) -> SIMD3<Float> {
+        if case let .vector3(x, y, z)? = value, x.isFinite, y.isFinite, z.isFinite {
             return normalizedColor(x, y, z)
         }
         guard let authoredValue else {

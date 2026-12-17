@@ -118,7 +118,7 @@ actor PixivClient {
         let response: PixivAuthorWorks = try await envelope(PixivRequestURL.make(path: "/ajax/user/\(author)/profile/illusts", query: parameters))
         try requireCurrent(capturedGeneration)
         if let pendingSnapshot { authorSnapshot = pendingSnapshot }
-        let items = artworks(currentIDs.compactMap { id in
+        let items = artworks(currentIDs.lazy.compactMap { id in
             guard let value = response.works[id], value.id == id else { return nil }
             return value
         }, query: query, authorBatch: true)
@@ -126,19 +126,21 @@ actor PixivClient {
             next: end < total ? .init(page: request.page + 1, offset: end) : nil, total: total)
     }
 
-    private func artworks(_ values: [PixivArtworkDTO], query: PixivQuery, authorBatch: Bool = false) -> [OnlineImageArtwork] {
+    private func artworks(_ values: some Sequence<PixivArtworkDTO>, query: PixivQuery, authorBatch: Bool = false) -> [OnlineImageArtwork] {
+        // One formatter per admitted response, none for empty or undated rows.
+        // It is not actor state and never spans an await or another response.
+        lazy var dates = ISO8601DateFormatter()
         // The source may return unsupported/unknown works; keep those visible as
         // unsupported cards rather than converting them into image assets.
-        values.compactMap { value in
+        return values.compactMap { value in
             if value.type?.value == 0, query.workType == .manga { return nil }
             if value.type?.value == 1, query.workType == .illustrations { return nil }
             // Search/ranking supply the requested source scope. The author
             // batch has no mode parameter, so only explicit non-adult metadata
             // can satisfy this local narrowing; unknown is never called safe.
             if authorBatch, query.content == .safe, value.xRestrict?.value != 0 { return nil }
-            let artwork = value.artwork()
-            if query.ai == .hide, artwork.isAIGenerated != false { return nil }
-            return artwork
+            if query.ai == .hide, value.isAIGenerated != false { return nil }
+            return value.artwork { dates.date(from: $0) }
         }
     }
 

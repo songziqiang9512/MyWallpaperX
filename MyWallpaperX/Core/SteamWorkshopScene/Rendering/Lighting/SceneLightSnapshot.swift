@@ -96,7 +96,7 @@ nonisolated struct SceneLightSnapshot {
     static func make(
         descriptor: SceneRenderDescriptor,
         worldFramesByLayerID: [Int: simd_float4x4],
-        dynamicLayerColors: [Int: SIMD3<Float>] = [:],
+        dynamicLayerColors: [Int: SIMD3<Float>]? = nil,
         dynamicSnapshot: SceneDynamicSnapshot? = nil,
         candidateLayerIDs: [Int]? = nil,
         layersByID: [Int: SceneRenderDescriptor.Layer]? = nil,
@@ -117,7 +117,6 @@ nonisolated struct SceneLightSnapshot {
                 in: descriptor, layersByID: resolvedLayersByID, snapshot: $0
             )
         } ?? SceneLayerVisibility.visibleLayerIDs(in: descriptor)
-        let lightLayers = lightLayerIDs.compactMap { resolvedLayersByID[$0] }
         var directionalLights: [Directional] = []
         var pointLights: [Point] = []
         var spotLights: [Spot] = []
@@ -129,7 +128,8 @@ nonisolated struct SceneLightSnapshot {
             ambient: descriptor.lighting?.ambientColorRGB,
             directLightSlots: directLightSlots
         )
-        for layer in lightLayers {
+        for layerID in lightLayerIDs {
+            guard let layer = resolvedLayersByID[layerID] else { continue }
             // The same current visibility authority gates direct light,
             // shadow publication and the model-light budget. Launch candidates
             // remain complete so a later show can use its prepared producers.
@@ -168,7 +168,15 @@ nonisolated struct SceneLightSnapshot {
                 admitted = true
             }
             guard admitted else { continue }
-            let dynamicColor = dynamicLayerColors[layer.id]
+            let colorField = dynamicSnapshot?[.layer(layerID: layer.id, field: .color)]?.value
+            let dynamicColor: SIMD3<Float>?
+            if let dynamicLayerColors {
+                dynamicColor = dynamicLayerColors[layer.id]
+            } else if dynamicSnapshot != nil {
+                dynamicColor = SceneDynamicLayerValues.color(colorField, authoredValue: layer.colorRGB)
+            } else {
+                dynamicColor = nil
+            }
             let intensity = dynamicSnapshot.flatMap {
                 SceneDynamicLayerValues.lightIntensity(
                     layerID: layer.id,
@@ -189,10 +197,8 @@ nonisolated struct SceneLightSnapshot {
                 // ordinary ABI validates the same frame's raw typed value;
                 // a present invalid target must not fall back to authored white.
                 let sourceColor: SIMD3<Float>?
-                if let resolved = dynamicSnapshot?[
-                    .layer(layerID: layer.id, field: .color)
-                ] {
-                    if case let .vector3(red, green, blue) = resolved.value {
+                if let colorField {
+                    if case let .vector3(red, green, blue) = colorField {
                         sourceColor = SIMD3(Float(red), Float(green), Float(blue))
                     } else {
                         sourceColor = nil

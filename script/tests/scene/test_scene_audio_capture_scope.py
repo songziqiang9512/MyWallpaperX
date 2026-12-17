@@ -140,6 +140,7 @@ enum Harness {
             "observedIncludesCurrentProcess": observedIncludesCurrentProcess,
             "observedScopeEpochs": observedScopeEpochs,
             "snapshot": snapshotChecks(),
+            "framePublication": framePublicationChecks(),
             "routing": routingChecks(),
             "latestHandoff": latestHandoffChecks(),
         ]
@@ -179,6 +180,30 @@ enum Harness {
                 && current.right == edited && previous.right[15] == 1,
             "missing-widths-use-canonical-silence": current.left32 == silent.left32
                 && current.right64 == silent.right64 && silent.isSilent,
+        ]
+    }
+
+    static func framePublicationChecks() -> [String: Bool] {
+        let inbox = SceneAudioSpectrumInbox(uptime: { 2 })
+        let noDemand = inbox.prepareFrame().snapshot
+        inbox.publish(left: bands, right: bands)
+        let forTwoDisplays = inbox.prepareFrame()
+        let leftDisplay = forTwoDisplays.snapshot
+        let nextBands = bands.map { $0 + 0.25 }
+        inbox.publish(left: nextBands, right: bands)
+        let rightDisplay = forTwoDisplays.snapshot
+        inbox.commitFrame(forTwoDisplays)
+        let nextCadence = inbox.prepareFrame().snapshot
+
+        // A display never re-reads the producer mid-cadence. A new
+        // observation is for the following cadence, not another surface.
+        return [
+            "absent-publication-is-silent": noDemand.isSilent,
+            "same-frozen-band-buffers": leftDisplay.left == bands
+                && leftDisplay.left == rightDisplay.left && leftDisplay.right == rightDisplay.right,
+            "same-frozen-generation": leftDisplay.generation == rightDisplay.generation,
+            "following-cadence-keeps-new-publish": nextCadence.left == nextBands
+                && nextCadence.generation > rightDisplay.generation,
         ]
     }
 
@@ -302,6 +327,10 @@ class SceneAudioCaptureScopeTests(unittest.TestCase):
 
     def test_snapshot_keeps_valid_bands_and_canonicalizes_wrong_or_signed_zeros(self) -> None:
         for key, passed in self.payload["snapshot"].items():
+            self.assertTrue(passed, key)
+
+    def test_frozen_frame_can_feed_multiple_displays_after_a_new_publication(self) -> None:
+        for key, passed in self.payload["framePublication"].items():
             self.assertTrue(passed, key)
 
     def test_only_matching_applied_scope_tokens_publish(self) -> None:

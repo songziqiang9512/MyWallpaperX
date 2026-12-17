@@ -90,6 +90,7 @@ struct SceneRenderDescriptor {
         let spotLight: SceneSpotLightDefinition?
         let directionalLight: SceneDirectionalLightDefinition?
         var parentID: Int? = nil
+        var colorRGB: [Float]? = nil
         var displayScriptOwnership: SceneLayerDisplayScriptOwnership? = nil
         var originXYZ: [Float]? = nil
         var scaleXYZ: [Float]? = nil

@@ -30,14 +30,14 @@ nonisolated enum SceneDynamicValue {
     case vector4(Double, Double, Double, Double), bool(Bool), string(String)
 }
 nonisolated enum SceneDynamicLayerField: Hashable {
-    case alpha, brightness, color, intensity, radius, visibility
+    case alpha, brightness, color, imageAlignment, intensity, radius, visibility
     __RADIUS_ACCEPTANCE__
 }
 nonisolated enum SceneDynamicTarget: Hashable {
     case layer(layerID: Int, field: SceneDynamicLayerField)
 }
 nonisolated struct SceneDynamicSnapshot {
-    struct Resolved { let value: SceneDynamicValue }
+    struct Resolved { let value: SceneDynamicValue; var source: SceneDynamicSource = .authored }
     var values: [SceneDynamicTarget: Resolved] = [:]
     subscript(_ target: SceneDynamicTarget) -> Resolved? { values[target] }
 }
@@ -76,6 +76,7 @@ HARNESS = r'''
                       intensity: Float = 0.5, kind: String = "point") -> SceneRenderDescriptor.Layer {
         var layer = SceneRenderDescriptor.Layer(id: id, visible: true,
             spotLight: nil, directionalLight: nil)
+        layer.colorRGB = color
         layer.pointLight = .init(kind: kind, colorRGB: color, intensity: intensity,
             radius: radius, castsVolumetrics: false, castsShadow: true, isSolid: true)
         layer.originXYZ = [Float(id), Float(id * 10), Float(id + 100)]
@@ -89,17 +90,11 @@ HARNESS = r'''
             ambientColorRGB: [0.125, 0.25, 0.375], skylightColorRGB: [0.9, 0.8, 0.7]),
             layers: layers, renderOrderLayerIDs: order, sceneOrthoHeight: height)
         let index = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
-        // Match renderFrame's existing native sanitizer, including its entries
-        // for lights without a live color target. Ordinary host inputs must
-        // validate their raw source even when this map contains safe substitutes.
-        let dynamicLightColors = Dictionary(uniqueKeysWithValues: layers.map { layer in
-            (layer.id, SceneDynamicLayerValues.color(layerID: layer.id,
-                authoredValue: layer.pointLight?.colorRGB, snapshot: dynamic ?? .init()))
-        })
+        // Exercise the same route as renderFrame; native and raw author
+        // colors must still have independent normalization/admission.
         return .make(descriptor: descriptor,
             worldFramesByLayerID: SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: index),
-            dynamicLayerColors: dynamicLightColors,
-            dynamicSnapshot: dynamic)
+            dynamicSnapshot: dynamic ?? .init())
     }
     static func inputs(_ lighting: SceneAuthoredShaderLightingInputs,
                        size: CGSize = .init(width: 100, height: 50),
@@ -227,6 +222,16 @@ HARNESS = r'''
         facts["raw-author-color-above-one-preserved"] = rawAboveOne.authoredShaderLighting
             .colorsPremultiplied?[0] == SIMD4(16, 4, 10, 0)
             && rawAboveOne.point.first?.color == SIMD3(1, 0.5, 1)
+        let shadowed = snapshot([light(18, color: [0.125, 0.25, 0.5], kind: "lpoint")], dynamic: liveColor)
+        facts["modern-light-keeps-native-color-and-shadow"] = shadowed.point.first?.color == SIMD3(0.25, 0.75, 1)
+            && shadowed.shadowLights.compactMap(\.layerID) == [18]
+        var hiddenFields = SceneDynamicSnapshot()
+        hiddenFields.values[.layer(layerID: 18, field: .color)] = .init(value: .vector3(.nan, 0, 0))
+        hiddenFields.values[.layer(layerID: 18, field: .visibility)] = .init(value: .bool(false))
+        let hiddenInvalid = snapshot([light(18, color: [.nan, 0, 0]), light(19, color: [0.25, 0.5, 1])],
+            dynamic: hiddenFields)
+        facts["hidden-invalid-color-does-not-poison-visible-peer"] = hiddenInvalid.point.map(\.layerID) == [19]
+            && hiddenInvalid.authoredShaderLighting.colorsPremultiplied?[0] == SIMD4(2, 4, 8, 0)
         var model = SceneMatrix.translation(SIMD3(300, 400, 7))
             * SceneMatrix.scale(SIMD3(200, -100, 1))
         let modelA = floats(bytes(.effectModelMatrix, type: .float4x4,
@@ -447,6 +452,8 @@ class OrdinaryEffectLightingTests(unittest.TestCase):
         support += "\n" + LIGHTING_STUB.replace(
             "struct SceneLayerDisplayScriptOwnership", "nonisolated struct SceneLayerDisplayScriptOwnership"
         ) + "\n"
+        support += method_body(dynamic, "nonisolated enum SceneDynamicValueType:") + "\n"
+        support += method_body(dynamic, "nonisolated enum SceneDynamicSource:") + "\n"
         support += method_body(model, "nonisolated enum SceneAuthoredShaderValueType:") + "\n"
         support += method_body(model, "nonisolated enum SceneAuthoredShaderHostArrayShape") + "\n"
         support += method_body(model, "nonisolated struct SceneAuthoredShaderUniformLayout:") + "\n"

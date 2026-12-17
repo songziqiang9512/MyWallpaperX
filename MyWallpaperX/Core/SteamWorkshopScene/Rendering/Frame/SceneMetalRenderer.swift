@@ -153,15 +153,6 @@ nonisolated struct SceneMetalRenderer {
             in: frameProjection.descriptor, layersByID: frameProjection.layersByID,
             snapshot: frameContext.dynamicValues
         )
-        let dynamicLightColors = Dictionary(uniqueKeysWithValues:
-            frameProjection.lightLayerIDs.compactMap { layerID -> (Int, SIMD3<Float>)? in
-                guard let layer = frameProjection.layersByID[layerID] else { return nil }
-                return (layerID, SceneDynamicLayerValues.color(
-                    layerID: layerID, authoredValue: layer.colorRGB,
-                    snapshot: frameContext.dynamicValues
-                ))
-            }
-        )
         let volumeLightingEnabled = volumeLighting.isEnabled
         let pointVolumePipeline = pointVolumePipelines?.pipeline(for: volumeLighting)
         let drawsCanvasPointVolume = volumeLightingEnabled && self.drawsCanvasPointVolume
@@ -169,7 +160,6 @@ nonisolated struct SceneMetalRenderer {
         let frameLightSnapshot = SceneLightSnapshot.make(
             descriptor: frameProjection.descriptor,
             worldFramesByLayerID: frameProjection.worldFrames,
-            dynamicLayerColors: dynamicLightColors,
             dynamicSnapshot: frameContext.dynamicValues,
             candidateLayerIDs: frameProjection.lightLayerIDs,
             layersByID: frameProjection.layersByID,

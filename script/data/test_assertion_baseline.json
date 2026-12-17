@@ -23,20 +23,6 @@
   "entries": [
     {
       "path": "script/tests/scene/test_scene_audio_demand.py",
-      "scope": "SceneAudioDemandWiringTests.test_host_samples_one_spectrum_per_frame_for_all_surfaces",
-      "method": "assertIn",
-      "literal": "let audioSpectrum = audioSpectrumFrame.snapshot",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_audio_demand.py",
-      "scope": "SceneAudioDemandWiringTests.test_host_samples_one_spectrum_per_frame_for_all_surfaces",
-      "method": "assertIn",
-      "literal": "let audioSpectrumFrame = SceneAudioSpectrumInbox.shared.prepareFrame()",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_audio_demand.py",
       "scope": "SceneAudioDemandWiringTests.test_spectrum_reaches_the_unified_executor_inputs",
       "method": "assertIn",
       "literal": "let audioSpectrum: SceneAudioSpectrumSnapshot",
@@ -89,13 +75,6 @@
       "scope": "SceneDaemonProtocolTests.test_daemon_mode_skips_main_ui_and_reports_property_results",
       "method": "assertIn",
       "literal": "case let .setDisplayConfiguration(topology)",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_detail_diagnostics_on_demand.py",
-      "scope": "SceneDetailDiagnosticsOnDemandTests.test_inspection_runs_off_main_and_rejects_stale_completion",
-      "method": "assertIn",
-      "literal": "guard presentedIdentity == identity",
       "count": 1
     },
     {
@@ -432,13 +411,6 @@
       "scope": "SceneRealtimePathPolicyTests.test_dynamic_frame_schema_is_prepared_at_launch",
       "method": "assertIn",
       "literal": "let definitionIndex = launchContext.dynamicDefinitionIndex",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_realtime_path_policy.py",
-      "scope": "SceneRealtimePathPolicyTests.test_dynamic_frame_schema_is_prepared_at_launch",
-      "method": "assertIn",
-      "literal": "let sceneScriptStatefulTargets = launchContext.sceneScriptStatefulTargets",
       "count": 1
     },
     {
