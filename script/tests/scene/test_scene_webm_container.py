@@ -32,7 +32,8 @@ def uint(identifier: int, value: int) -> bytes:
 
 def vp9(*, profile: int = 0, depth: int = 8, color: int = 0,
         full: bool = False, width: int = 16, height: int = 8,
-        key: bool = True, show: bool = True, x: int = 0, y: int = 0) -> bytes:
+        key: bool = True, show: bool = True, x: int = 0, y: int = 0,
+        render_size: tuple[int, int] | None = None) -> bytes:
     bits: list[int] = []
 
     def write(value: int, count: int) -> None:
@@ -62,7 +63,10 @@ def vp9(*, profile: int = 0, depth: int = 8, color: int = 0,
             write(0, 1)
         write(width - 1, 16)
         write(height - 1, 16)
-        write(0, 1)  # render size matches
+        write(render_size is not None, 1)
+        if render_size is not None:
+            write(render_size[0] - 1, 16)
+            write(render_size[1] - 1, 16)
     bits.extend([0] * (-len(bits) % 8))
     return bytes(sum(bits[pos + bit] << (7 - bit) for bit in range(8))
                  for pos in range(0, len(bits), 8)) + b"\x11\x22\x00"
@@ -120,6 +124,17 @@ def webm(*, tracks: bytes | None = None, clusters: bytes | None = None,
 HARNESS = r'''
 import Foundation
 import CryptoKit
+nonisolated private final class CancelAfter: @unchecked Sendable {
+    var checks = 0
+    let limit: Int?
+    init(_ limit: Int?) { self.limit = limit }
+
+    func check() throws {
+        checks += 1
+        if let limit, checks >= limit { throw CancellationError() }
+    }
+}
+
 @main enum Harness {
     static func main() throws {
         let requests = try JSONSerialization.jsonObject(with:
@@ -141,10 +156,10 @@ import CryptoKit
                 if let value = values["clusters"] { limits.maximumClusters = value }
                 if let value = values["dimension"] { limits.maximumDimension = value }
                 if let value = values["duration"] { limits.maximumDurationNanoseconds = Int64(value) }
-                let cancelled = request["cancel"] as? Bool == true
-                let result = try SceneWebMContainer.parse(data, limits: limits) {
-                    if cancelled { throw CancellationError() }
-                }
+                let cancellation = CancelAfter(
+                    request["cancel"] as? Bool == true ? 1 : request["cancelAt"] as? Int
+                )
+                let result = try SceneWebMContainer.parse(data, limits: limits, cancellationCheck: cancellation.check)
                 let packets: [[String: Any]] = result.packets.map {
                     let range = (data.startIndex + $0.dataRange.lowerBound)..<(data.startIndex + $0.dataRange.upperBound)
                     return ["pts": $0.presentationTimeNanoseconds, "duration": $0.durationNanoseconds,
@@ -252,6 +267,24 @@ class SceneWebMContainerTests(unittest.TestCase):
                       webm(tracks=track(colour=uint(0x55B1, 9)),
                            clusters=cluster(block(vp9(color=2))))], category="malformed")
 
+    def test_unaligned_profile_three_size_fields_and_tail_bounds(self) -> None:
+        width, height = 267, 131
+        metadata = track(width=width, height=height)
+        encoded = vp9(profile=3, depth=12, color=2, width=width, height=height,
+                      render_size=(width, height))
+        source = webm(tracks=metadata, clusters=cluster(block(encoded)))
+        ordinary = self.parse([source])[0]
+        sliced = self.parse([source], slice=True)[0]
+        self.assertEqual(ordinary, sliced)
+        self.assertEqual((ordinary["width"], ordinary["height"]), (width, height))
+        self.assertEqual(ordinary["configuration"], "010000000300c60101010000")
+        self.assertEqual(ordinary["packets"][0]["sha256"], hashlib.sha256(encoded).hexdigest())
+        self.rejects([webm(tracks=metadata, clusters=cluster(block(encoded[:-5])))],
+                     category="malformed", slice=True)
+        different = vp9(profile=3, depth=12, color=2, width=width, height=height,
+                        render_size=(width, height + 1))
+        self.rejects([webm(tracks=metadata, clusters=cluster(block(different)))], slice=True)
+
     def test_refuses_media_features_that_cannot_be_preserved(self) -> None:
         self.rejects([
             webm(tracks=track(codec="V_VP8")),
@@ -302,6 +335,22 @@ class SceneWebMContainerTests(unittest.TestCase):
             with self.subTest(limits=limits):
                 self.rejects([pair], category="budget", limits=limits)
         self.assertEqual(self.parse([pair], cancel=True)[0]["error"], "CancellationError()")
+
+    def test_long_packet_table_preserves_each_offset_and_still_cancels_mid_parse(self) -> None:
+        frames = [vp9()] + [vp9(key=False)] * 511
+        blocks = b"".join(block(value, relative=i * 17, flags=0x80 if i == 0 else 0)
+                          for i, value in enumerate(frames))
+        data = webm(clusters=cluster(blocks), duration=None)
+        result = self.parse([data], slice=True)[0]
+        self.assertEqual(len(result["packets"]), len(frames))
+        self.assertEqual([p["pts"] for p in result["packets"]],
+                         [i * 17_000_000 for i in range(len(frames))])
+        for packet, payload in zip(result["packets"], frames):
+            start = packet["offset"]
+            self.assertEqual(data[start:start+packet["size"]], payload)
+        self.rejects([data], category="budget", limits={"packets": 511}, slice=True)
+        self.assertEqual(self.parse([data], cancelAt=150, slice=True)[0]["error"],
+                         "CancellationError()")
 
     def test_nonzero_data_start_index_has_zero_based_packet_ranges(self) -> None:
         ordinary = self.parse([webm()])[0]

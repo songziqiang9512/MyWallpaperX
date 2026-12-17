@@ -959,10 +959,10 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "aa9bb9e8b8aff9678c0aa2308c3a932d77d28104d3a87b7228b5499d0a6292bd",
+        "sourceSHA256": "f37f01d426444a30484f75cb9064457e769596c7e9aa5f7855d56d711cb3603f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 BC 纹理预检、裁剪物理步幅、逐级 CPU 像素使用期和上传失败顺序。",
-        "limitations": "Linux 字节与受控上传对比，不含 macOS Metal 真机或 App 首帧。"
+        "scope": "核对 BC 纹理逐级使用期和 VP9 WebM 借用、包范围、时序及失败边界。",
+        "limitations": "Linux 字节和 VP9/ffprobe 对照，未验证 macOS Metal、AV 写者或 App 首帧。"
       }
     },
     {

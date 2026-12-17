@@ -51,7 +51,7 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 <a id="mp4-tex-snapshot"></a> **普通 MP4 TEX 的有效载荷。** 受管资源已完整读取并核定 revision。格式 0 的无附加元数据单图、单 mip、非体积、非精灵图条目中，未压缩 MP4 的记录恰到条目末尾时，容器读取保留快照的 Data 区间。其它未压缩 mip 保留独立 Data。外部文件可能映射原文件，仍复制剪出的载荷。解码缓存为所持整条快照计费，媒体写者只写有效区间。缓存沿原准备结束退役，材质媒体声明可沿既有使用期继续持该区间。实测归[工作卡](../../development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial)。
 
-<a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)
+<a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。 VP9 WebM 的 EBML/VP9 解析同步借用源字节，返回相对该 Data 视图的包范围；仍按原元素、时序和取消边界验证，重封装写者不借用跨解析寿命的指针。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)
 
 格式明确的 2D RGBA8 mip 按宽高乘四的精确字节、原容器总额与设备上传资格接纳，覆盖超过通用单项上限的大图集。RGBA8 PNG 按像素与过滤行的实际解码容量接纳，zlib 从经校验的 IDAT 区间增量读取，省去输入副本和拼接缓冲。完整解包后，每行只分派一次原滤波器：连续行在像素结果重建，Adam7 稀疏行在相应解包区间重建后再散写，且每个 pass 重新起算上一行。保持区间、CRC、完整流、精确解码长度、透明像素 RGB 和 APNG 转交。原容器仍核对各级标记、尺寸和布局，只有实际选中的作者级才重建像素；不保留新的 TEX 快照、不改原生 BC 路线。用大尺寸原包、移除图集依赖的同域变体及额度、错误长度和坏流反例验证，画面结论以原样本 GPU 捕获为准。
 
