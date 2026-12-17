@@ -258,6 +258,13 @@ final class ControlledRasterProducer: @unchecked Sendable {
         lock.lock(); calls.append(content); fontInputs.append(preparedFont ?? "none")
         let callCount = calls.count
         lock.unlock()
+        if CommandLine.arguments.contains("--schema-revision") {
+            switch content {
+            case "B": return rasterB
+            case "D", "A": return rasterD
+            default: preconditionFailure("unexpected raster request: \(content)")
+            }
+        }
         if CommandLine.arguments.contains("--retired-font") {
             if callCount == 1 { startedB.signal(); wait(allowB); return rasterB }
             startedD.signal(); wait(allowD); return rasterD
@@ -318,6 +325,45 @@ __FRAME_ASSEMBLY_METHOD__
         let d = raster("g4",6,7,[360,70],19)
         let producer = ControlledRasterProducer(b,d)
         SceneTextTextureLoader.producer = producer
+        if CommandLine.arguments.contains("--schema-revision") {
+            let store = SceneDynamicTextTextureStore(descriptor: .init(layers: [.init(id: 7), .init(id: 8)]),
+                resourceView: nil, device: device, initialRasters: [7: a, 8: a],
+                dynamicTextFieldsByLayerID: [7: [.content]], onPublication: { _ in producer.published.signal() })
+            let active: [Int: Set<SceneDynamicTextField>] = [7: [.content]]
+            let base = store.snapshot()
+            func update(_ content: String, fields: [Int: Set<SceneDynamicTextField>], revision: UInt64,
+                        clones: [SceneRenderDescriptor.Layer] = [], retired: Set<Int> = []) {
+                store.update(from: .init(values: [.text(layerID: 7, field: .content): .init(value: .string(content)),
+                    .text(layerID: -9, field: .content): .init(value: .string("D"))]), dynamicLayers: clones,
+                    destroyedAuthoredLayerIDs: retired, dynamicTextFieldsByLayerID: fields, topologyRevision: revision)
+            }
+            update("B", fields: active, revision: 10); producer.wait(producer.published)
+            let current = store.snapshot()
+            for _ in 0..<25 { update("B", fields: active, revision: 10) }
+            update("B", fields: [:], revision: 10); producer.wait(producer.published)
+            let restored = store.snapshot()
+            for _ in 0..<25 { update("B", fields: [:], revision: 10) }
+            update("B", fields: active, revision: 10); producer.wait(producer.published)
+            update("B", fields: active, revision: 11, clones: [.init(id: -9)]); producer.wait(producer.published)
+            let clone = store.snapshot()
+            update("B", fields: active, revision: 12, retired: [7])
+            for _ in 0..<25 { update("B", fields: active, revision: 12, retired: [7]) }
+            let remaining = store.snapshot()
+            let drained = DispatchSemaphore(value: 0)
+            store.closeAndDrain { drained.signal() }; producer.wait(drained)
+            let result = [
+                "sameRevisionStillRefreshesPropertyFields": producer.renderedContents() == ["B", "A", "B", "D"],
+                "singleAtomChanges": current.layerSources[7]?.texture === b.texture
+                    && current.layerSources[8]?.texture === a.texture && base.layerSources[7]?.texture === a.texture,
+                "lostWriterRestoredAuthoredExactlyOnce": restored.layerSources[7]?.texture === d.texture,
+                "revisionAdoptsCloneAndRetiresAuthoredWithNoResurrection": Set(remaining.layerSources.keys) == [8]
+                    && clone.layerSources[-9]?.texture === d.texture,
+                "previousSnapshotRetainsBothOriginalPublications": Set(clone.layerSources.keys) == [-9, 7, 8]
+                    && clone.layerSources[7]?.texture === b.texture,
+            ]
+            print(String(decoding: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), as: UTF8.self))
+            return
+        }
         if CommandLine.arguments.contains("--authored-retirement") {
             let store = SceneDynamicTextTextureStore(
                 descriptor: .init(layers: [.init(id: 7), .init(id: 8), .init(id: 9, visible: false)]),
@@ -686,7 +732,7 @@ class SceneDynamicTextGenerationTests(unittest.TestCase):
                 (directory / (flag[2:] + ".log")).write_text(rejected.stdout + rejected.stderr)
                 self.assertEqual(rejected.returncode, 0, rejected.stderr)
                 self.assertEqual(json.loads(rejected.stdout), result)
-            for flag in ("--retired-font", "--authored-retirement"):
+            for flag in ("--retired-font", "--authored-retirement", "--schema-revision"):
                 retired = subprocess.run([str(binary), flag], capture_output=True, text=True, timeout=30)
                 (directory / (flag[2:] + ".log")).write_text(retired.stdout + retired.stderr)
                 self.assertEqual(retired.returncode, 0, retired.stderr)

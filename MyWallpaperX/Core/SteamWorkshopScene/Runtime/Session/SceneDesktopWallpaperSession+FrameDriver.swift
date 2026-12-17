@@ -900,6 +900,7 @@ extension SceneDesktopWallpaperSession {
             dynamicLayers: layerTopology.dynamicLayers,
             destroyedAuthoredLayerIDs: layerTopology.destroyedAuthoredLayerIDs,
             dynamicTextFieldsByLayerID: launchContext.frameSchema.dynamicTextFieldsByLayerID,
+            textTopologyRevision: layerTopology.topologyRevision,
             mediaInput: mediaInput
         )
         let spriteLayerIDs = surfaces.values.reduce(into: Set<Int>()) {

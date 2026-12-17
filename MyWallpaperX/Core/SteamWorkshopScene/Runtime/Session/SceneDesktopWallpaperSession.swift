@@ -109,6 +109,7 @@ final class SceneDesktopWallpaperSession {
         dynamicLayers: [SceneRenderDescriptor.Layer],
         destroyedAuthoredLayerIDs: Set<Int>,
         dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>],
+        textTopologyRevision: UInt64,
         mediaInput: SceneMediaThumbnailInbox.Snapshot
     )?
     var pendingUserTextureUpdates: [UInt64: PendingUserTextureUpdate] = [:]

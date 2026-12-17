@@ -1,6 +1,6 @@
 import Foundation
 
-enum StaticImageLibraryContentProjection {
+nonisolated enum StaticImageLibraryContentProjection {
     static func project(_ wallpaper: SILWallpaper, facts: WallpaperContentLocalFacts) -> WallpaperContentItem {
         let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: wallpaper.id)
         var metadata = WallpaperContentMetadata()

@@ -246,7 +246,7 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 |---|---|---|
 | 属性 / Timeline | `Systems/Properties/`、`Systems/Timeline/` | prepared definitions/曲线与实例 current/anchor 分开 |
 | SceneScript | `Systems/Script/` | 同场景 VM domain；typed mutation、owner、job 与 handle 各有实际寿命 |
-| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；失败保原 raster。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
+| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；作者字段或拓扑改动才重排动态更新对象，移除字段时用作者值恢复一次。已就绪纹理和定位在实际完成或退休时更新一条发布，普通帧借同一份值快照；失败保原 raster。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
 | 粒子 | `Systems/Particles/`、`Rendering/Particles/` | Surface CPU 实例/RNG/child 与 GPU buffer/slot 分开；批次是值 |
 | Puppet / 模型 | `Systems/Puppet/`、`Rendering/Geometry/` | CPU 准备共享；Surface pose/physics/RenderFrame；View GPU 几何 |
 | 图片 / Sprite | `Resources/Textures/`、`Systems/Animation/` | 原 loader 准备和共享上传；动画 clock 与 GPU 更新事务分开 |

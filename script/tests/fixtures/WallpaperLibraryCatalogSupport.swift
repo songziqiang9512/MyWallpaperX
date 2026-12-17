@@ -196,8 +196,12 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
     controller.replaceImages(repeated)
     await controller.imageTask?.value
     let catalog = controller.catalog.images
+    CatalogFileProbe.shared.resetScans("image-projection")
     let subset = await controller.images.libraryContentItems(from: repeated)
-    return ["image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
+    let projections = CatalogFileProbe.shared.scans
+    return ["image-outcomes-project-on-original-file-worker":
+                projections.visits["image-projection"] == repeated.count && !projections.onMain.contains("image-projection"),
+            "image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
                 catalog == subset && catalog.map(\.title) == repeated.map(\.title)
                 && catalog.map(\.publishedAvailability) == [.available, .unavailable, .available]
                 && catalog.map(\.locator.path) == [picture.path, directory.path, picture.path],
