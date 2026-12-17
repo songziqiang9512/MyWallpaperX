@@ -255,10 +255,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "152f67b12e6d729c8ed0c4d6e76344c1c4aa5c9ad3ea648fbb3027a88032549c",
+        "sourceSHA256": "ca06c4572f8acb13e545fdac344d85f38dbfe9bf95e59e6744de5addcba67237",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执。",
-        "limitations": "Linux 覆盖真实 SQLite 与文件事实、受控发布；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界。",
+        "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
     {
@@ -1190,7 +1190,7 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "05f46ac8365c3aed2ce6de447a2a9813fb6d0f1d030f279a9b933de593ebc64a",
+        "sourceSHA256": "4b57672e2df38841e5a5b0e9cf5383399a4b06e01443564b62c7465580f7a14c",
         "method": "document_registry --audit + document_health --check",
         "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"

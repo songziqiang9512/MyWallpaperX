@@ -79,6 +79,7 @@ actor OnlineImageThumbnailCache {
         // PRODUCTION_SCROLL_SETTLED
     }
     // PRODUCTION_VIEWPORT
+    // PRODUCTION_PREFETCH_UPDATE
     // PRODUCTION_CANCEL_PREFETCH
     // PRODUCTION_FOOTER
 }
@@ -239,6 +240,13 @@ actor OnlineImageThumbnailCache {
             && probe.prefetched[local.reference]?.request == larger
         probe.viewport([local], [], request: request)
         checks["changed-visible-target-revokes-old-interest-without-starting-prefetch"] = probe.prefetched.isEmpty
+        let sharedID = "duplicated-local"
+        let remoteState = WallpaperContentItem(reference: sharedID)
+        let availableState = WallpaperContentItem(reference: sharedID, publishedAvailability: .available,
+                                                  locator: local.locator, metadata: local.metadata)
+        probe.viewport([availableState], [remoteState], request: request)
+        checks["duplicate-reference-retains-nearby-start-authority-for-visible-facts"] =
+            probe.prefetched[sharedID]?.source == path.path
         probe.cancelPrefetch(); consumer.cancel()
         print(String(decoding: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), as: UTF8.self))
     }

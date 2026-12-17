@@ -592,7 +592,11 @@ protocol PlaybackResourceLifetime: AnyObject {}
             "    // PRODUCTION_SEQUENCED_PUSH", declaration(frame_reply, "    func sequencedPushScript("),
         ).replace(
             "    // PRODUCTION_HOST_ACTIVITY", declaration(host_activity, "    func setOutputActivity("),
-        ).replace("    // PRODUCTION_APPLY_VOLUME", declaration(host_bridge, "    func applyVolume(")).replace(
+        ).replace("    // PRODUCTION_SURFACE_IDENTITIES", "\n".join(
+            declaration(host_activity, marker).replace("HostSurface", "Surface")
+            for marker in ("    var presentationSurfaceIdentities:", "    func matchesPresentationSurfaces(",
+                           "    private func presentationSurfaceIdentity(")
+        )).replace("    // PRODUCTION_APPLY_VOLUME", declaration(host_bridge, "    func applyVolume(")).replace(
             "        // PRODUCTION_INVALIDATION",
             declaration(runtime, "        host.presentationInvalidationHandler ="),
         ).replace("    // PRODUCTION_PREPARATION", methods(("preparePresentation", "confirmPreparationMedia"))).replace(

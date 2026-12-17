@@ -212,3 +212,23 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
                 && checked.map(\.publishedAvailability) == [.available, .unavailable, .unavailable, .unavailable, .unavailable]
                 && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]
 }
+
+
+@MainActor
+func checkCatalogSteamDuplicateFacts(root: URL, video: URL) async -> [String: Bool] {
+    let steam = SteamWorkshopService(), probe = "catalog-steam-off-main-fixture"
+    let composed = "é", separate = "e\u{301}", missing = root.appendingPathComponent("missing-duplicate.mp4")
+    let rows = [WallpaperLibraryCatalogHarness.record(id: composed, video: video, title: probe),
+                WallpaperLibraryCatalogHarness.record(id: separate, video: video, title: "separate"),
+                WallpaperLibraryCatalogHarness.record(id: composed, video: missing, title: "last")]
+    CatalogFileProbe.shared.resetScans(probe)
+    let result = await steam.libraryContentItems(from: rows, jobs: [], account: nil, reusing: [], previousRecords: [])
+    let scans = CatalogFileProbe.shared.scans
+    return ["steam-cards-project-on-original-file-worker":
+                scans.visits[probe] == 1 && !scans.onMain.contains(probe),
+            "steam-repeated-reference-shares-only-last-facts-and-preserves-byte-distinct-id":
+                result.map(\.title) == rows.map(\.title) && result.map(\.providerReference) == rows.map {
+                    WallpaperReference(provider: .steamWorkshop, sourceID: $0.id)
+                } && result.map(\.publishedAvailability) == [.unavailable, .available, .unavailable]
+                && result.map(\.locator.path) == [missing.path, video.path, missing.path]]
+}

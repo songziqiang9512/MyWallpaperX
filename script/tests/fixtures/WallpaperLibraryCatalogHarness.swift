@@ -475,6 +475,7 @@
             reusedWeb.map(\.publishedAvailability) == [.unavailable, .available] && changedWeb.first?.publishedAvailability == .available
         checks["targeted-web-refresh-rechecks-the-selected-file-despite-reusable-facts"] =
             targetedWeb.first?.capabilities.contains(.play) == true
+        checks.merge(await checkCatalogSteamDuplicateFacts(root: root, video: sharedFile)) { _, result in result }
         let failed = record(id: "failed-local-intent", video: root.appendingPathComponent("not-published.mp4"), status: .failed("failed"))
         let failedItems = await steam.libraryContentItems(from: [failed], jobs: [], account: nil, reusing: [], previousRecords: [])
         checks["failed-initial-intent-retains-original-owner-discard-without-fake-media"] = failedItems[0].publishedAvailability == .remote
@@ -598,7 +599,6 @@
         _ = await wait { controller.catalog.downloads.first?.title == "shared published" }
         steam.downloads = [accountIntent, publishedSameID]
         checks["synchronous-revocation-preserves-same-id-untagged-publication"] = controller.catalog.downloads.first?.title == "shared published"
-
         // @Published emits each snapshot before the source getter is replaced.
         let statusSource = PixabayService()
         statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: .initial)

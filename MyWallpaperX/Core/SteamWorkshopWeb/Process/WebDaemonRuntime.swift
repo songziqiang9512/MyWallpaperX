@@ -259,7 +259,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
             surface.webView.takeSnapshot(with: configuration) { [weak self] image, error in
                 guard let self, !self.stopping, !self.committed,
                       self.preparationGeneration == generation,
-                      self.host.presentationSurfaceIdentities == self.preparedSurfaces else { return }
+                      self.host.matchesPresentationSurfaces(self.preparedSurfaces) else { return }
                 failed = failed || error != nil || image == nil
                 remaining -= 1
                 guard remaining == 0 else { return }
@@ -282,7 +282,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         host.awaitNativeMediaPolicy { [weak self] accepted in
             guard let self, accepted, !self.stopping, !self.committed, self.activation == nil,
                   self.preparationGeneration == generation, self.preparationSnapshotReady,
-                  self.host.presentationSurfaceIdentities == self.preparedSurfaces else { return }
+                  self.host.matchesPresentationSurfaces(self.preparedSurfaces) else { return }
             guard !self.didPrepare else { return }
             self.didPrepare = true
 #if DEBUG
@@ -303,7 +303,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
     private func activate(_ request: WebDaemonActivationRequest) {
         guard didPrepare, preparationGeneration == request.identity.generation,
               request.surfaces == preparedSurfaces,
-              request.surfaces == host.presentationSurfaceIdentities,
+              host.matchesPresentationSurfaces(request.surfaces),
               !committed, host.phase == .ready, activation == nil else {
             emit(.activationFailed(request.identity, "web-activation-identity-mismatch")); return
         }
@@ -351,7 +351,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         host.awaitNativeMediaPolicy { [weak self] accepted in
             guard let self, accepted, !self.stopping, self.activation?.identity == identity,
                   self.mediaConfirmationRevision == revision,
-                  self.host.presentationSurfaceIdentities == self.preparedSurfaces else { return }
+                  self.host.matchesPresentationSurfaces(self.preparedSurfaces) else { return }
 #if DEBUG
             self.startupTiming?.nativePolicyAcceptedAt = ProcessInfo.processInfo.systemUptime
 #endif
@@ -364,7 +364,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         guard !stopping, !committed, activation?.identity == identity else { return }
         activationPoll?.cancel(); activationPoll = nil
         guard preparationGeneration == identity.generation,
-              host.presentationSurfaceIdentities == preparedSurfaces, host.phase == .ready else {
+              host.matchesPresentationSurfaces(preparedSurfaces), host.phase == .ready else {
             failActivation(identity, reason: "web-activation-cohort-changed"); return
         }
         let evidence = host.surfaces.values.sorted { $0.screenID < $1.screenID }.map {

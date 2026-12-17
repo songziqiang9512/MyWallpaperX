@@ -105,6 +105,17 @@ def write_catalog_sources(work, paths):
             copy = work / Path(path).name
             copy.write_text(instrumented)
             compiled.append(str(copy))
+        elif path.endswith("SteamWorkshopLibraryContentProjection.swift"):
+            original = (ROOT / path).read_text()
+            seam = "        let browser = browserItem ?? record?.browserItem"
+            if original.count(seam) != 1:
+                raise AssertionError("Unique real Steam row projection observation entry required")
+            copy = work / Path(path).name
+            copy.write_text(original.replace(seam,
+                '        if record?.title == "catalog-steam-off-main-fixture" {\n'
+                '            CatalogFileProbe.shared.noteScan("catalog-steam-off-main-fixture")\n'
+                '        }\n' + seam, 1))
+            compiled.append(str(copy))
         elif path.endswith("SteamWorkshopModels.swift"):
             original = (ROOT / path).read_text()
             marker = "    var videoURL: URL? {"

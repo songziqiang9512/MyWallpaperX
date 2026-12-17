@@ -33,6 +33,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
         for marker, signature in (("REFRESH", "        grid.scrollView.onRefresh ="),
                                   ("SCROLL_SETTLED", "        grid.onScrollSettled ="),
                                   ("VIEWPORT", "    private func viewport("),
+                                  ("PREFETCH_UPDATE", "    private func refreshPrefetch("),
                                   ("CANCEL_PREFETCH", "    private func cancelPrefetch("),
                                   ("FOOTER", "    private func footerText(")):
             content = content.replace("// PRODUCTION_" + marker, declaration(text, signature).replace("private func", "func"))

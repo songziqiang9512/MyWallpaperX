@@ -1,10 +1,14 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 // PRODUCTION_PROTOCOL
 struct WindowLevel { let rawValue = 0 }
 @MainActor final class Window {
     var visible = false
+    var windowNumber = 0
+
     private(set) var outCalls = 0
     func orderOut(_ ignored: Any?) { outCalls += 1 }
 }
@@ -25,7 +29,8 @@ typealias WKWebView = WebView
     let screenID: UInt32
     let window=Window()
     let webView=WebView()
-    init(_ screenID: UInt32) {self.screenID=screenID}
+    let id = UUID()
+    init(_ screenID: UInt32) { self.screenID = screenID; window.windowNumber = Int(screenID) + 99 }
 }
 nonisolated enum PlaybackSurfaceVisibility {
     struct Evidence { let visible: Bool }
@@ -61,8 +66,9 @@ struct WebDaemonMediaSnapshot: Codable {
 @MainActor final class Host {
     enum Phase { case ready, launching }
     var surfaces = [UInt32(1):Surface(1), UInt32(2):Surface(2)]
-    var presentationSurfaceIdentities = [WebDaemonSurfaceIdentity(displayID:1,surfaceID:UUID(),navigationGeneration:3,windowID:100),
-                                         WebDaemonSurfaceIdentity(displayID:2,surfaceID:UUID(),navigationGeneration:4,windowID:101)]
+    struct Nav { var generation: UInt64 }
+    var navigationOwnershipByScreen: [UInt32: Nav] = [1: .init(generation: 3), 2: .init(generation: 4)]
+    // PRODUCTION_SURFACE_IDENTITIES
     var presentationInvalidationHandler:(()->Void)?
     var phase=Phase.ready
     var defersPresentation = true
@@ -189,6 +195,21 @@ enum Event {
 
 @main @MainActor enum Test {
     static func main() {
+        let matcher = Host()
+        let identities = matcher.presentationSurfaceIdentities
+        precondition(matcher.matchesPresentationSurfaces(identities), "same prepared cohort")
+        precondition(!matcher.matchesPresentationSurfaces(Array(identities.reversed())), "cohort order remains canonical")
+        precondition(!matcher.matchesPresentationSurfaces([identities[0], identities[0]]), "duplicates cannot replace a screen")
+        matcher.navigationOwnershipByScreen[2]?.generation += 1
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a changed navigation rejects a prepared cohort")
+        matcher.navigationOwnershipByScreen[2]?.generation -= 1
+        matcher.surfaces[2]?.window.windowNumber += 1
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a reused screen with a different window rejects")
+        matcher.surfaces[2]?.window.windowNumber -= 1
+        matcher.surfaces[2] = Surface(2)
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a replacement surface UUID is not admitted")
+        matcher.surfaces.removeValue(forKey: 2)
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a removed screen invalidates previously prepared work")
         let child=Child()
         let id=WebDaemonActivationIdentity(generation:9,activationID:UUID())
         child.start(id)

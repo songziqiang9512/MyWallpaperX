@@ -411,51 +411,69 @@ import Combine
 
     private func viewport(_ visible: [WallpaperContentItem], _ nearby: [WallpaperContentItem], request: ThumbnailRequest) {
         guard shown else { cancelPrefetch(); return }
-        let nearbyReferences = Set(nearby.map(\.reference))
-        let wanted = nearbyReferences.union(visible.map(\.reference))
-        for key in Array(prefetched.keys) where !wanted.contains(key) { prefetched.removeValue(forKey: key)?.cancel() }
-        for content in nearby + visible {
-            let startsIfMissing = nearbyReferences.contains(content.reference)
-            guard startsIfMissing || prefetched[content.reference] != nil else { continue }
-            if content.publishedAvailability.isAvailable, let path = content.locator.path {
-                let revision = content.metadata.resourceRevision
-                if let old = prefetched[content.reference], old.source.utf8.elementsEqual(path.utf8),
-                   old.revision == revision, old.request == request, !startsIfMissing || old.isWarm() { continue }
-                prefetched.removeValue(forKey: content.reference)?.cancel()
-                guard startsIfMissing else { continue }
-                let cancellation = ThumbnailCacheRequestCancellation()
-                let demand = Prefetch(source: path, revision: revision, request: request, cancel: { cancellation.cancel() })
-                prefetched[content.reference] = demand
-                localThumbnails.load(path: path, request: request, priority: .prefetch, cancellation: cancellation) { [weak demand, cache = localThumbnails.cache] result in
-                    if case .image = result {
-                        demand?.isWarm = { !cancellation.cancelled && cache.hasCachedResult(forKey: path, request: request) }
-                    }
-                }
-            } else if !content.publishedAvailability.isAvailable, let art = artwork(content), let url = art.thumbnailURL ?? art.previewURL {
-                let remote = library.thumbnailRequest(url: url, source: art.source)
-                if let old = prefetched[content.reference], old.source == remote.cacheURL.absoluteString,
-                   old.request == request, !startsIfMissing || old.isWarm() { continue }
-                prefetched.removeValue(forKey: content.reference)?.cancel()
-                guard startsIfMissing else { continue }
-                let task = Task { [weak self] in
-                    let image = await OnlineImageThumbnailCache.shared.image(for: remote, request: request, priority: .prefetch)
-                    guard !Task.isCancelled, image != nil else { return }
-                    self?.prefetched[content.reference]?.isWarm = {
-                        OnlineImageThumbnailCache.shared.hasReadyImage(for: remote, request: request)
-                    }
-                }
-                prefetched[content.reference] = Prefetch(source: remote.cacheURL.absoluteString, revision: nil,
-                    request: request, cancel: { task.cancel() })
-            } else {
-                prefetched.removeValue(forKey: content.reference)?.cancel()
+        let nearbyReferences = Set(nearby.lazy.map(\.reference))
+        if !prefetched.isEmpty {
+            var retained = nearbyReferences
+            // Include only visible keys that actually have an existing lease.
+            // Copy keys, not leases: cancellation still releases each entry now.
+            let before = Array(prefetched.keys)
+            for row in visible where prefetched[row.reference] != nil { retained.insert(row.reference) }
+            for key in before where !retained.contains(key) { prefetched.removeValue(forKey: key)?.cancel() }
+        }
+        // Neighbor order determines start priority. A visible copy of the
+        // same reference still processes its own current facts afterwards.
+        for content in nearby { refreshPrefetch(content, request: request, startsIfMissing: true) }
+        if !prefetched.isEmpty || !nearbyReferences.isEmpty {
+            for content in visible {
+                refreshPrefetch(content, request: request, startsIfMissing: nearbyReferences.contains(content.reference))
             }
         }
         if !session.state.isLoading, !session.state.hasFirstPageFailure,
-           let next = session.state.next, autoLoadedCursor?.request != next,
-           (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
+           let next = session.state.next, autoLoadedCursor?.request != next {
+            if let last = session.state.items.last {
+                let reference = last.firstAssetID.reference
+                guard visible.contains(where: { $0.reference == reference }) else { return }
+            }
             autoLoadedCursor = (next, grid.scrollView.isGridScrolling)
             autoLoadRequestInFlight = true
             session.loadMore()
+        }
+    }
+
+    private func refreshPrefetch(_ content: WallpaperContentItem, request: ThumbnailRequest, startsIfMissing: Bool) {
+        let reference = content.reference, existing = prefetched[reference]
+        guard startsIfMissing || existing != nil else { return }
+        if content.publishedAvailability.isAvailable, let path = content.locator.path {
+            let revision = content.metadata.resourceRevision
+            if let old = existing, old.source.utf8.elementsEqual(path.utf8),
+               old.revision == revision, old.request == request, !startsIfMissing || old.isWarm() { return }
+            prefetched.removeValue(forKey: reference)?.cancel()
+            guard startsIfMissing else { return }
+            let cancellation = ThumbnailCacheRequestCancellation()
+            let demand = Prefetch(source: path, revision: revision, request: request, cancel: { cancellation.cancel() })
+            prefetched[reference] = demand
+            localThumbnails.load(path: path, request: request, priority: .prefetch, cancellation: cancellation) { [weak demand, cache = localThumbnails.cache] result in
+                if case .image = result {
+                    demand?.isWarm = { !cancellation.cancelled && cache.hasCachedResult(forKey: path, request: request) }
+                }
+            }
+        } else if !content.publishedAvailability.isAvailable, let art = artwork(content), let url = art.thumbnailURL ?? art.previewURL {
+            let remote = library.thumbnailRequest(url: url, source: art.source)
+            if let old = existing, old.source == remote.cacheURL.absoluteString,
+               old.request == request, !startsIfMissing || old.isWarm() { return }
+            prefetched.removeValue(forKey: reference)?.cancel()
+            guard startsIfMissing else { return }
+            let task = Task { [weak self] in
+                let image = await OnlineImageThumbnailCache.shared.image(for: remote, request: request, priority: .prefetch)
+                guard !Task.isCancelled, image != nil else { return }
+                self?.prefetched[reference]?.isWarm = {
+                    OnlineImageThumbnailCache.shared.hasReadyImage(for: remote, request: request)
+                }
+            }
+            prefetched[reference] = Prefetch(source: remote.cacheURL.absoluteString, revision: nil,
+                request: request, cancel: { task.cancel() })
+        } else {
+            prefetched.removeValue(forKey: reference)?.cancel()
         }
     }
 

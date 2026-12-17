@@ -156,6 +156,7 @@
 - 本地持久关系的缺行只有在相关来源完成初载后才可成为缺失卡；已有内容保持，初始交付沿现loadedProviders/索引回调，不以固定延迟掩盖。后台确认不可用时沿原能力/提示更新，不向播放路径授予缓存许可。
 - Steam 仅在当前资料库根目录匹配时恢复展示快照，登录状态和临时下载意图不入快照，不另建目录缓存。后台[安装记录扫描](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BDownloadLibrarySync.swift)按更新时间从新到旧稳定排列行号，同一时刻保持发现顺序，未换序时复用原数组。
   写入和恢复各自只保留 `.ready` 且没有账号意图的本地行；全部合格时无需复制筛选结果。恢复只标记解码得到的展示行，不代表完整扫描成功，也不触发自动恢复播放。原有单次在途扫描与代次检查继续对账；读取失败明确提示并保留旧基线，不按成功空库处理。见[扫描排序](../../script/tests/steam/test_steam_library_legacy_discovery.py)和[快照恢复与竞态用例](../../script/tests/steam/test_steam_library_reload_coalescing.py)。
+  [Steam 已载目录](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BLibraryContent.swift)在原主线程边界过滤账号并捕获任务进度；同一个可取消的资料库后台任务复用旧可用性、核对实际文件并输出按源顺序的卡片。复用仍按首个旧卡和首条旧记录，重复引用的结果仍由最后一条可用性回执决定、各行保留自己的内容元数据。首次暂存展示和显式播放前的来源校验不变。
 
 **缩略图方案。** 复用原ThumbnailCache、严格LRU与磁盘派生图，不另建全库位图副本、轮询或第二缓存owner。
 
