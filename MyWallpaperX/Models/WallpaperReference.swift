@@ -312,6 +312,30 @@ nonisolated struct WallpaperReferenceAlias: Codable, Equatable, Sendable {
     let alias: WallpaperReference
     let canonical: WallpaperReference
     let proof: WallpaperAliasProof
+
+    /// Resolve the validated edge dictionary once. A root is never an edge
+    /// source, so a source mapped to itself marks only the current walk.
+    static func resolvedTargets(_ edges: [WallpaperReference: WallpaperReference],
+                                cycle: @autoclosure () -> any Error) throws -> [WallpaperReference: WallpaperReference] {
+        var resolved = Dictionary<WallpaperReference, WallpaperReference>(minimumCapacity: edges.count)
+        var path: [WallpaperReference] = []
+        for source in edges.keys where resolved[source] == nil {
+            var cursor = source
+            while let next = edges[cursor] {
+                if let root = resolved[cursor] {
+                    guard root != cursor else { throw cycle() }
+                    cursor = root
+                    break
+                }
+                resolved[cursor] = cursor
+                path.append(cursor)
+                cursor = next
+            }
+            for alias in path { resolved[alias] = cursor }
+            path.removeAll(keepingCapacity: true)
+        }
+        return resolved
+    }
 }
 
 /// Normal user organization commands require a currently published local item.

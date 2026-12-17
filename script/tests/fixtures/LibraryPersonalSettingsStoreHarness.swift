@@ -106,6 +106,26 @@ import SQLite3
             && state.locators.first { $0.reference == c }?.locator == WallpaperLocator(path: "/new/景", titleHint: "third")
         checks["profile-member-positions-roll-back-and-restart-on-the-same-command-retry"] = state.members.filter { $0.playlistID == rollbackPlaylist.id }.map(\.reference) == [a,c]
             && state.members.filter { $0.playlistID == rollbackPlaylist.id }.map(\.position) == [0,1]
+        let chains = UserCollectionsStore(url: root.appendingPathComponent("profile-alias-chains.sqlite3"))
+        let chainStart = try await chains.snapshot()
+        let chainRefs = (0..<170).map { WallpaperReference(provider: .staticImageLibrary, sourceID: "chain:\($0)") }
+        let chain = zip(chainRefs, chainRefs.dropFirst()).map {
+            WallpaperReferenceAlias(alias: $0, canonical: $1, proof: .restoredSourceRecord)
+        }
+        let accepted = LibraryCollectionsPersonalSettingsImport(aliases: Array(chain.reversed()))
+        let chainApplied = try await chains.applyPersonalSettings(accepted, commandID: UUID(),
+            expectedOrganization: chainStart.organizationState, expectedEpoch: chainStart.resetEpoch)
+        checks["profile-long-chain-attaches-every-alias-to-the-original-leaf"] =
+            chainApplied.aliases.count == chain.count && chainApplied.aliases.allSatisfy { $0.canonical == chainRefs.last }
+        let cycle = LibraryCollectionsPersonalSettingsImport(aliases: [
+            .init(alias: chainRefs.last!, canonical: chainRefs[0], proof: .restoredSourceRecord)])
+        do {
+            _ = try await chains.applyPersonalSettings(cycle, commandID: UUID(),
+                expectedOrganization: chainApplied.organizationState, expectedEpoch: chainStart.resetEpoch)
+            checks["profile-indirect-chain-cycle-does-not-rewrite-any-prior-alias"] = false
+        } catch UserCollectionsError.corruptData("alias cycle") {
+            checks["profile-indirect-chain-cycle-does-not-rewrite-any-prior-alias"] = try await chains.snapshot() == chainApplied
+        }
         let aliasSafetyBefore = state
         let redirect = LibraryCollectionsPersonalSettingsImport(aliases: [.init(alias: b, canonical: a, proof: .restoredSourceRecord)])
         do {

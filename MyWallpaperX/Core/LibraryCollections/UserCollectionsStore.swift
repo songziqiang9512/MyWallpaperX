@@ -189,27 +189,25 @@ actor UserCollectionsStore {
                 throw UserCollectionsError.personalSettingsConflict
             }
             for asset in payload.coverAssets { try saveCoverAsset(asset) }
-            var declaredAliases = Dictionary(uniqueKeysWithValues: before.aliases.map { ($0.alias, $0) })
-            var incomingAliases = Set<WallpaperReference>()
-            for alias in payload.aliases {
-                guard alias.proof != .publishedDownload, incomingAliases.insert(alias.alias).inserted,
-                      !alias.alias.sourceID.isEmpty, !alias.canonical.sourceID.isEmpty else {
+            if !payload.aliases.isEmpty {
+                var targets = Dictionary(uniqueKeysWithValues: before.aliases.map { ($0.alias, $0.canonical) })
+                let priorRoots = try WallpaperReferenceAlias.resolvedTargets(targets, cycle: UserCollectionsError.corruptData("alias cycle"))
+                var incoming = Set<WallpaperReference>()
+                for alias in payload.aliases {
+                    guard alias.proof != .publishedDownload, incoming.insert(alias.alias).inserted,
+                          !alias.alias.sourceID.isEmpty, !alias.canonical.sourceID.isEmpty else {
+                        throw UserCollectionsError.personalSettingsConflict
+                    }
+                    let target = priorRoots[alias.canonical] ?? alias.canonical
+                    if let existing = priorRoots[alias.alias] {
+                        guard existing == target else { throw UserCollectionsError.personalSettingsConflict }
+                    } else { targets[alias.alias] = alias.canonical }
+                }
+                let proposed = try WallpaperReferenceAlias.resolvedTargets(targets, cycle: UserCollectionsError.corruptData("alias cycle"))
+                // Reject indirect redirection of an old root as well as direct changes.
+                for (source, root) in priorRoots where proposed[source] != root {
                     throw UserCollectionsError.personalSettingsConflict
                 }
-                let existing = try canonical(alias.alias), target = try canonical(alias.canonical)
-                guard existing == alias.alias || existing == target else { throw UserCollectionsError.personalSettingsConflict }
-                if let prior = declaredAliases[alias.alias] {
-                    guard try canonical(prior.canonical) == target else { throw UserCollectionsError.personalSettingsConflict }
-                } else { declaredAliases[alias.alias] = alias }
-            }
-            try validateAliasGraph(Array(declaredAliases.values))
-            let targets = declaredAliases.mapValues(\.canonical)
-            // An old backup must not indirectly redirect an established alias
-            // by adding an edge from its current canonical root elsewhere.
-            for prior in before.aliases {
-                var resolved = prior.alias
-                while let target = targets[resolved] { resolved = target }
-                guard try canonical(prior.alias) == resolved else { throw UserCollectionsError.personalSettingsConflict }
             }
             for alias in payload.aliases { try link(alias) }
             let incomingIDs = Set(payload.playlists.map(\.id))

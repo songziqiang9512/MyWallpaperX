@@ -243,15 +243,7 @@ nonisolated enum LibraryPersonalSettings {
             if let previous = edges[alias.alias], previous != alias.canonical { throw PersonalSettingsError.invalidPayload(String(localized: "Identity Declaration Conflict")) }
             edges[alias.alias] = alias.canonical
         }
-        var resolved: [WallpaperReference: WallpaperReference] = [:]
-        for source in edges.keys {
-            var cursor = source, seen = Set<WallpaperReference>()
-            while let next = edges[cursor] {
-                guard seen.insert(cursor).inserted else { throw PersonalSettingsError.invalidPayload(String(localized: "Identity Declaration Cycle")) }
-                cursor = next
-            }
-            resolved[source] = cursor
-        }
-        return resolved
+        return try WallpaperReferenceAlias.resolvedTargets(edges, cycle:
+            PersonalSettingsError.invalidPayload(String(localized: "Identity Declaration Cycle")))
     }
 }
