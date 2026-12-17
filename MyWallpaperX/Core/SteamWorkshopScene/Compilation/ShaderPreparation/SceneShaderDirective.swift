@@ -353,7 +353,7 @@ nonisolated extension SceneShaderPreprocessor {
     nonisolated struct ExpressionParser {
         let tokens: [ExpressionToken]
         let macros: [String: SceneShaderMacroValue]
-        let definedNames: Set<String>
+        let functionMacros: [String: SceneShaderFunctionMacro]
         var index = 0
 
         mutating func parse() throws -> Int64 {
@@ -445,7 +445,7 @@ nonisolated extension SceneShaderPreprocessor {
                     if parenthesized, !consume(.rightParen) {
                         throw ExpressionError(message: "defined is missing a closing parenthesis.")
                     }
-                    return definedNames.contains(identifier) ? 1 : 0
+                    return macros[identifier] != nil || functionMacros[identifier] != nil ? 1 : 0
                 }
                 guard let macro = macros[name] else { return name.contains(".") ? nil : 0 }
                 guard let value = macro.expressionValue else {

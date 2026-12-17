@@ -656,11 +656,11 @@ private func runPreprocessorFixtures(at base: URL) throws -> [String] {
         #define TEMP(value) value
         #define NEGATIVE -1.3
         #define PLUS +1.3
-        #ifdef TEMP
+        #if defined(TEMP) && !defined(NOT_AUTHORED)
         float functionDefined = 1;
         #endif
         #undef TEMP
-        #ifndef TEMP
+        #if !defined TEMP && defined(NEGATIVE)
         float functionUndefined = 1;
         #endif
         float doubled = DOUBLE(3);
@@ -754,7 +754,7 @@ private func runPreprocessorFixtures(at base: URL) throws -> [String] {
     checks.append("function_redefinition")
 
     try write(
-        "#if 1\nFIRST\n#endif\n\n#endif\n\n#if 1\nSECOND\n#endif",
+        "#if 1\nFIRST\n#endif\n/* #endif */\n#endif\n\n#if 1\nSECOND\n#endif",
         to: looseRoot,
         "shaders/logic/redundant_top_level_endif.frag"
     )
@@ -767,7 +767,8 @@ private func runPreprocessorFixtures(at base: URL) throws -> [String] {
     try expect(
         redundantEndif.source.contains("FIRST")
             && redundantEndif.source.contains("SECOND")
-            && !redundantEndif.source.contains("#endif"),
+            && !redundantEndif.source.split(separator: "\n").contains("#endif")
+            && redundantEndif.sourceMap.map(\.sourceLine) == [2, 4, 6, 8],
         "The bounded duplicated top-level #endif shape was not normalized."
     )
     checks.append("redundant_top_level_endif")
