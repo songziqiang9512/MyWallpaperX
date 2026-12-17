@@ -300,12 +300,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c54d9c36bdf1300190cb3ea1837802b6d729be8b0abf9fb56b01e0ebf1604063",
+        "sourceSHA256": "764d349c65f4f9771acac54db8edfba0417fa5ed42ff12f3094543e91321d92e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。",
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求。",
         "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },

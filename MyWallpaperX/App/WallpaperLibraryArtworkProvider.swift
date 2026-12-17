@@ -102,6 +102,9 @@ import AppKit
         }
     }
 
+    // The prepared unfiltered directory is also the source for the visible page header.
+    func directoryEntry(for id: UUID) -> WallpaperPlaylistDirectoryEntry? { entries[id] }
+
     /// The resolver returns one value per input reference, in that order, using
     /// one current catalog/relationship projection for the entire visible batch.
     func update(entries: [WallpaperPlaylistDirectoryEntry], resetEpoch: UUID? = nil,
@@ -187,7 +190,12 @@ import AppKit
         reconciliation = expected
         var desired = demands.values.reduce(into: Set<UUID>()) { $0.formUnion($1) }
         if directoryTintDemanded, case .directory(let id) = tintTarget { desired.insert(id) }
-        desired.formIntersection(entries.keys)
+        // Visible cards usually need a handful of covers, not the whole directory.
+        if desired.count <= entries.count / 2 {
+            for id in desired where entries[id] == nil { desired.remove(id) }
+        } else {
+            desired.formIntersection(entries.keys)
+        }
         let candidates = desired.compactMap { id -> (key: String, reference: WallpaperReference)? in
             guard customCovers[id] == nil, let reference = entries[id]?.coverReference else { return nil }
             return (desired.count > 1 ? id.uuidString : "", reference)

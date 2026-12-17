@@ -8,10 +8,10 @@ import AppKit
         lastDirectoryRevision = revision
         do {
             let state = workspace.presentation.state
-            allEntries = try state.unfilteredDirectoryEntries(matching: revision)
+            let entries = try state.unfilteredDirectoryEntries(matching: revision)
                 ?? WallpaperLibraryQuery.directory(state: .init(), catalog: catalog, relationships: relationships)
             artwork.update(
-                entries: allEntries, resetEpoch: workspace.relationships.resetEpoch,
+                entries: entries, resetEpoch: workspace.relationships.resetEpoch,
                 customCovers: Dictionary(
                     uniqueKeysWithValues: workspace.relationships.playlists.compactMap { row in
                         row.customCoverAssetID.map { (row.id, $0) }
@@ -45,7 +45,7 @@ import AppKit
     }
 
     func updateHeader(_ state: WallpaperLibraryPresentationState) {
-        guard case .playlist(let id) = state.page, let entry = allEntries.first(where: { $0.id == id }) else { return }
+        guard case .playlist(let id) = state.page, let entry = artwork.directoryEntry(for: id) else { return }
         let items = state.queryResult.items
         let playable = items.indices.count { items[$0].capabilities.contains(.play) }
         let query = state.query

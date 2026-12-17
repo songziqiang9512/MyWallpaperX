@@ -103,6 +103,17 @@ final class ArtworkRequests {
         let rows = [entry(4, decomposed), entry(0, item("custom")), entry(2, decomposed), entry(3, nil),
                     entry(1, composed), entry(3, item("ignored")), entry(1, item("later"))]
         let asset = UUID(), token = UUID()
+        let missing = UUID()
+        // The same demand survives a directory growing and shrinking around it.
+        var observed: Set<UUID> = []
+        let partial = WallpaperLibraryArtworkProvider(loader: { _, _ in {} })
+        partial.onCoversChanged = { observed = Set($0.keys) }
+        partial.setDemand(sourceToken: token, playlistIDs: [ids[0], ids[2], missing])
+        let hidden = WallpaperPlaylistDirectoryEntry(id: UUID(), name: "Offscreen", count: 0, coverReference: nil)
+        partial.update(entries: rows + [hidden]) { _ in [] }
+        checks["sparse-cover-demand-admits-only-known-ids"] = observed == [ids[0], ids[2]]
+        partial.update(entries: [rows[1]]) { _ in [] }
+        checks["dense-cover-demand-retires-directory-removals"] = observed == [ids[0]]
         var rendered: [UUID: WallpaperPlaylistArtwork] = [:], batches: [[WallpaperReference]] = []
         provider.onCoversChanged = { rendered = $0 }
         func update(_ result: [WallpaperContentItem]) {
@@ -120,6 +131,9 @@ final class ArtworkRequests {
         }
         checks["first-entry-and-uuid-order-deduplicate-only-exact-automatic-references"] =
             batches == Array(repeating: [composed.reference, decomposed.reference], count: 3)
+        checks["page-header-uses-the-same-first-directory-entry-and-never-matches-a-missing-id"] =
+            provider.directoryEntry(for: ids[1])?.coverReference == composed.reference
+            && provider.directoryEntry(for: ids[3]) == rows[3] && provider.directoryEntry(for: UUID()) == nil
         for request in requests.requests where request.content.reference == decomposed.reference { request.completion(image) }
         checks["one-resolved-reference-can-back-independent-leases"] = requests.requests.count == 3
             && Set(rendered.compactMap { $0.value.image == nil ? nil : $0.key }) == [ids[2], ids[4]]

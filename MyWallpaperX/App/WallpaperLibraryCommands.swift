@@ -631,7 +631,6 @@ import Combine
         let page = workspace.presentation.page
         let session = workspace.presentation.selectionState.sessionID
         let accountEpoch = steam.steamServiceClient.accountEpoch
-        let source = items.first.flatMap { try? workspace.capturePlaybackSnapshot(for: $0.reference) }
         func add(_ title: String, _ symbol: String, enabled: Bool = true, action: @escaping () -> Void) {
             let item = ActionMenuItem(title: title, symbol: symbol) { [weak self] in
                 guard let self, self.workspace.relationships.resetEpoch == epoch,
@@ -645,6 +644,7 @@ import Combine
             if workspace.isPlaying(item.reference), let ticket = manager.playbackSwitch.committed?.ticket {
                 add(String(localized: "Stop Playback"), "stop.fill") { [weak self] in self?.stop(item.reference, expectedTicket: ticket) }
             } else {
+                let source = try? workspace.capturePlaybackSnapshot(for: item.reference)
                 add(String(localized: "Set as Wallpaper"), "play.fill", enabled: item.capabilities.contains(.play)) { [weak self] in
                     self?.workspace.play(item.reference, from: source)
                 }
