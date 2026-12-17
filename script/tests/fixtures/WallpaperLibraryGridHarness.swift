@@ -302,6 +302,19 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let nextRowFrame = flow.layoutAttributesForItem(at: IndexPath(item: 5, section: 0))!.frame
         checks["native-grid-default-five-and-steam-spacing"] = metrics.columns == 5
             && secondFrame.minX - firstFrame.maxX >= 8 && nextRowFrame.minY - firstFrame.maxY == 10
+        // Exercise a warm positional lookup before and after a native move.
+        var nativeSelection = WallpaperLibrarySelectionState()
+        nativeSelection.references = [values[2].reference]
+        nativeSelection.focusedReference = values[2].reference
+        update(selection: nativeSelection)
+        let originalIndex = collection.selectionIndexPaths == [IndexPath(item: 2, section: 0)]
+        var moved = values
+        moved.swapAt(2, 3)
+        update(selection: nativeSelection, items: moved)
+        let movedIndex = collection.selectionIndexPaths == [IndexPath(item: 3, section: 0)]
+        update(selection: .init())
+        checks["native-selection-uses-new-positions-after-reorder"] = originalIndex && movedIndex
+            && collection.selectionIndexPaths.isEmpty
         let factoriesBeforeMetadata = factoryCalls, hidesBeforeMetadata = hiddenCells
         let metadataCell = controller.collection.item(at: IndexPath(item: 0, section: 0))!
         let old = values[0]
