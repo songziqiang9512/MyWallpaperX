@@ -88,7 +88,7 @@ static JSValue new_vec3_snapshot(
     for (size_t index = 0; index < 3; ++index) {
         JS_FreeValue(context, arguments[index]);
     }
-    return freeze_snapshot_value(domain, value);
+    return value;
 }
 
 static JSValue scene_input_getter(

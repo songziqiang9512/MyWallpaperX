@@ -265,10 +265,10 @@ void mwx_fixture_scalar_runtime_cases(MWXSceneScriptQuickJSFixture *fixture) {
         "  const resolution = engine.screenResolution;\n"
         "  if (!(screen instanceof Vec2) || !(canvas instanceof Vec2) ||\n"
         "      !(resolution instanceof Vec2) ||\n"
-        "      !Object.isFrozen(input) || !Object.isFrozen(world) ||\n"
+        "      !Object.isFrozen(input) || Object.isFrozen(world) ||\n"
         "      !Object.isFrozen(screen) || !Object.isFrozen(canvas) ||\n"
         "      !Object.isFrozen(resolution)) {\n"
-        "    throw new Error('mutable surface snapshot');\n"
+        "    throw new Error('surface snapshot contract changed');\n"
         "  }\n"
         "  const divisor = new Vec3(canvas, 1).divide(new Vec3(10, 5, 1));\n"
         "  const arithmetic = new Vec3(15, 15, 2).subtract(divisor);\n"
@@ -331,9 +331,11 @@ void mwx_fixture_scalar_runtime_cases(MWXSceneScriptQuickJSFixture *fixture) {
     fixture->failures += mwx_fixture_check(
         fixture->immutable_surface != NULL, "immutable surface compile", fixture->diagnostic
     );
+    // cursorWorldPosition is a writable per-read copy so authored scripts can
+    // clamp its z or otherwise transform it without changing host state.
     fixture->failures += mwx_fixture_update(
-        fixture->immutable_surface, 49, 1, MWX_SCENE_QUICKJS_EXCEPTION, 0,
-        "surface snapshots are immutable"
+        fixture->immutable_surface, 49, 1, MWX_SCENE_QUICKJS_OK, 1,
+        "surface snapshots are mutable local copies"
     );
     fixture->failures += mwx_fixture_update(
         fixture->isolated, 2, 3, MWX_SCENE_QUICKJS_OK, 13,
