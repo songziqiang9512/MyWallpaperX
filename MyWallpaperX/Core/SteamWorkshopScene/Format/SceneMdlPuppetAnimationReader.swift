@@ -84,8 +84,8 @@ nonisolated enum SceneMdlPuppetAnimationReader {
     }
 
     nonisolated private struct VersionContract {
-        let skeletonMarker: Data
-        let animationMarker: Data
+        let skeletonVersion: UInt8
+        let animationVersion: UInt8
         let trailer: TrailerContract
     }
 
@@ -101,43 +101,40 @@ nonisolated enum SceneMdlPuppetAnimationReader {
 
     private static let versionContracts = [
         "MDLV0013": VersionContract(
-            skeletonMarker: Data("MDLS0001\0".utf8),
-            animationMarker: Data("MDLA0001\0".utf8),
+            skeletonVersion: 1,
+            animationVersion: 1,
             trailer: .legacyZeros(4)
         ),
         "MDLV0016": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            animationMarker: Data("MDLA0003\0".utf8),
+            skeletonVersion: 2,
+            animationVersion: 3,
             trailer: .perBoneAuxiliary
         ),
         "MDLV0017": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            animationMarker: Data("MDLA0004\0".utf8),
+            skeletonVersion: 2,
+            animationVersion: 4,
             trailer: .legacyZeros(10)
         ),
         "MDLV0019": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            animationMarker: Data("MDLA0005\0".utf8),
+            skeletonVersion: 2,
+            animationVersion: 5,
             trailer: .perBoneAlphaZeros29
         ),
         "MDLV0021": VersionContract(
-            skeletonMarker: Data("MDLS0003\0".utf8),
-            animationMarker: Data("MDLA0006\0".utf8),
+            skeletonVersion: 3,
+            animationVersion: 6,
             trailer: .modernAuxiliary
         ),
         "MDLV0023": VersionContract(
-            skeletonMarker: Data("MDLS0004\0".utf8),
-            animationMarker: Data("MDLA0006\0".utf8),
+            skeletonVersion: 4,
+            animationVersion: 6,
             trailer: .modernBoundsAuxiliary
         ),
     ]
-    private static let knownAnimationMarkers = [
-        Data("MDLA0001\0".utf8),
-        Data("MDLA0003\0".utf8),
-        Data("MDLA0004\0".utf8),
-        Data("MDLA0005\0".utf8),
-        Data("MDLA0006\0".utf8),
-    ]
+    // The same version can occur more than once in opaque payloads. Keep only
+    // the first offset per admitted marker, as for a per-version first match.
+    private static let knownAnimationVersions = Set(versionContracts.values.map(\.animationVersion))
+
     private static let attachmentMarker = Data("MDAT0001\0".utf8)
     private static let morphFamily = Data("MDMP".utf8)
     private static let morphMarker = Data("MDMP0001\0".utf8)
@@ -160,20 +157,12 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         hasLegacyControlTracks: Bool = false, planarGoalTrack: Int? = nil
     ) throws -> SceneMdlPuppetAnimationSet? {
         let data = rawData.startIndex == 0 ? rawData : Data(rawData)
-        let presentMarkers = knownAnimationMarkers.compactMap { marker in
-            data.range(of: marker).map { (marker: marker, offset: $0.lowerBound) }
-        }
-        guard presentMarkers.isEmpty == false else {
-            return nil
-        }
         let magic = String(decoding: data.prefix(8), as: UTF8.self)
-        guard let contract = versionContracts[magic],
-              let animationOffset = presentMarkers.first(where: {
-                  $0.marker == contract.animationMarker
-              })?.offset
-        else {
-            throw SceneMdlPuppetAnimationReadError.unsupportedMagic(magic)
-        }
+        let contract = versionContracts[magic]
+        let (markers, skeleton) = blockOffsets(in: data, skeletonVersion: contract?.skeletonVersion)
+        guard !markers.isEmpty else { return nil }
+        guard let contract, let animationOffset = markers[contract.animationVersion]
+        else { throw SceneMdlPuppetAnimationReadError.unsupportedMagic(magic) }
         let animationHeader = animationOffset + markerSize
         let endOffset = animationHeader + 8 <= data.count
             ? Int(readUInt32(data, at: animationHeader)) : 0
@@ -181,12 +170,12 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         // payload is outside the version-matched animation-marker search.
         let hasMorphTail = imageMorphLayout != nil && contract.trailer == .modernBoundsAuxiliary
             && endOffset >= animationHeader + 8 && matches(morphFamily, in: data, at: endOffset)
-        guard presentMarkers.count == 1 || (hasMorphTail && presentMarkers.allSatisfy {
-            $0.marker == contract.animationMarker || $0.offset >= endOffset
+        guard markers.count == 1 || (hasMorphTail && markers.allSatisfy {
+            $0.key == contract.animationVersion || $0.value >= endOffset
         }) else {
             throw SceneMdlPuppetAnimationReadError.unsupportedMagic(magic)
         }
-        guard let skeletonOffset = data.range(of: contract.skeletonMarker)?.lowerBound,
+        guard let skeletonOffset = skeleton,
               skeletonOffset < animationOffset
         else {
             throw SceneMdlPuppetAnimationReadError.skeletonBlockMissing
@@ -228,6 +217,42 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 animations.contains { !$0.morphTargets.isEmpty } ? morphs.addresses : nil
             }
         )
+    }
+
+    private static func blockOffsets(in data: Data, skeletonVersion: UInt8?) -> ([UInt8: Int], Int?) {
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard bytes.count >= markerSize else { return ([:], nil) }
+            var animations: [UInt8: Int] = [:]
+            var skeleton: Int?
+            // Align the last byte of "MDL". If it is M or D, retain its
+            // possible prefix; any other non-L rules out the next two starts.
+            var i = 0
+            let last = bytes.count - markerSize
+            while i <= last {
+                switch bytes[i + 2] {
+                case 77: i += 2; continue // M
+                case 68: i += 1; continue // D
+                case 76: break            // L
+                default: i += 3; continue
+                }
+                let offset = i
+                i += 3
+                guard bytes[offset] == 77, bytes[offset + 1] == 68,
+                      bytes[offset + 4] == 48, bytes[offset + 5] == 48,
+                      bytes[offset + 6] == 48, bytes[offset + 8] == 0 else { continue }
+                let digit = bytes[offset + 7]
+                guard (48...57).contains(digit) else { continue }
+                let version = digit - 48
+                switch bytes[offset + 3] {
+                case 83 where version == skeletonVersion && skeleton == nil: // S
+                    skeleton = offset
+                case 65 where knownAnimationVersions.contains(version) && animations[version] == nil: // A
+                    animations[version] = offset
+                default: break
+                }
+            }
+            return (animations, skeleton)
+        }
     }
 
     private static func readImageMorphs(
