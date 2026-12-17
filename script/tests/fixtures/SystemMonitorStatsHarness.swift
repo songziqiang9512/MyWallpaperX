@@ -12,6 +12,9 @@ import Foundation
     static var calls: [Int32] = []
     static var children: [Int32: [Int32]] = [:]
     static var childQueries: [Int32] = []
+    static var fillStorage: [UInt: Int32] = [:]
+    static var fillBounds: [Int32: Int32] = [:]
+    static var changedChildren: [Int32: [Int32]] = [:]
     static var useNativeTree = false
     static func listChildren(_ parent: Int32, _ output: UnsafeMutableRawPointer?, _ capacity: Int32) -> Int32 {
         if useNativeTree { return proc_listchildpids(parent, output, capacity) }
@@ -19,8 +22,12 @@ import Foundation
             childQueries.append(parent)
             return Int32(children[parent]?.count ?? 0)
         }
-        let values = Array((children[parent] ?? []).prefix(Int(capacity) / MemoryLayout<Int32>.stride))
-        values.withUnsafeBytes { bytes in output.copyMemory(from: bytes.baseAddress!, byteCount: bytes.count) }
+        fillStorage[UInt(bitPattern: output), default: 0] += 1
+        fillBounds[parent] = capacity / Int32(MemoryLayout<Int32>.stride)
+        let values = Array((changedChildren[parent] ?? children[parent] ?? []).prefix(Int(capacity) / MemoryLayout<Int32>.stride))
+        values.withUnsafeBytes { bytes in
+            if let base = bytes.baseAddress { output.copyMemory(from: base, byteCount: bytes.count) }
+        }
         return Int32(values.count)
     }
     static var timebaseCalls = 0
@@ -169,6 +176,18 @@ import Foundation
         check("closing-does-not-enumerate-processes", MonitorProcessRead.childQueries == queriesBeforeClose
             && family.sampledPIDs.isEmpty && family.stats.memUsed == nil && family.stats.cpuUsage == nil)
 
+        MonitorProcessRead.children = [1: [2, 3, 4, 5], 2: [99, 98], 3: [97], 4: [96]]
+        // Mimic children ending between sizing and filling. Old contents from
+        // the shared buffer are outside the actual returned count.
+        MonitorProcessRead.changedChildren = [2: [], 3: [-3], 4: [6, 7]]
+        MonitorProcessRead.fillStorage = [:]
+        MonitorProcessRead.fillBounds = [:]
+        let churn = SystemMonitor()
+        sample(churn, at: 4010, pids: [1, 5], expectedReadPIDs: [1, 5, 2, 3, 4, 6])
+        check("shared-process-buffer-keeps-each-native-fill-bound", MonitorProcessRead.fillBounds == [1: 4, 2: 2, 3: 1, 4: 1])
+        check("fixed-width-process-fills-reuse-storage-without-reading-old-pids",
+            MonitorProcessRead.fillStorage.values.sorted() == [4] && churn.sampledPIDs == [1, 2, 3, 4, 5, 6])
+        MonitorProcessRead.changedChildren = [:]
         var formatting = SystemStats()
         check("missing-process-values-format-as-unavailable", formatting.cpuUsageString == "–" && formatting.memUsedString == "–")
         formatting.memUsed = 2_147_483_648

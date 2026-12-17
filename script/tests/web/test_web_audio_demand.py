@@ -1107,6 +1107,20 @@ assert.equal(edits.at(-1)[0], 'second');
 assert.deepEqual(Object.keys(edits.at(-1)[1]), ['rendering', 'color', 'enabled'],
   'a new listener object sharing the previous function consumes the complete latest snapshot');
 
+
+const retained = [], large = page({ applyUserProperties: value => retained.push(Object.keys(value)) });
+const unchanged = Object.fromEntries(Array.from({length: 45}, (_, i) =>
+  ['option' + i, {value: i, text: 'original'}]));
+function changeLarge(last) { large.context.__myWallpaperApplyProperties({ ...unchanged, value: { value: last } }); }
+changeLarge(1); large.runTimer(0); large.settled();
+vm.runInContext('globalThis.decodeCount = 0; const originalParse = JSON.parse; ' +
+  'JSON.parse = value => { decodeCount++; return originalParse(value); };', large.context);
+changeLarge(2); large.runTimer(0); large.settled();
+assert.deepEqual(retained.map(keys => keys.length), [46, 1]);
+assert.equal(retained[1][0], 'value');
+assert.equal(large.context.decodeCount, 1, 'only changed values are decoded after signature comparison');
+assert.equal(Object.keys(large.events.at(-1).detail).length, 46, 'the event still sees the complete property bag');
+
 const names = ['\u{10000}', '\uE000'], reads = [], metadata = {};
 for (const key of names.slice().reverse()) {
   Object.defineProperty(metadata, key, { enumerable: true, get() { reads.push(key); return key; } });

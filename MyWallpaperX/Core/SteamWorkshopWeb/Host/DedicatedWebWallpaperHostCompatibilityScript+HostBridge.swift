@@ -384,7 +384,12 @@ let webCompatibilityScriptHostBridge = #"""
     const { signatures, properties } = snapshot;
     const previous = state.applied?.listener === listener && state.applied.callback === callback
       ? state.applied.signatures : null;
-    const changed = Array.from(signatures).filter(([key, value]) => previous?.get(key) !== value);
+    const changed = [];
+    // Compare entries in the prepared order. Parse only changed values to
+    // preserve isolation without copying the complete signature map.
+    for (const entry of signatures) {
+      if (previous?.get(entry[0]) !== entry[1]) changed.push(entry);
+    }
     const consume = function(notify) {
       state.applied = { listener, callback, signatures };
       if (state.pending === snapshot) {
@@ -401,9 +406,10 @@ let webCompatibilityScriptHostBridge = #"""
       return;
     }
     // The prepared comparison values also isolate nested data from author mutations.
-    const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(
-      changed.map(([key, value]) => [key, JSON.parse(value)[0]])
-    ));
+    for (const entry of changed) {
+      entry[1] = JSON.parse(entry[1])[0];
+    }
+    const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(changed));
     const applyResult = myWallpaperInvokeUserPropertyCallback(listener, callback, authorProperties);
     if (applyResult.completed === true) {
       consume(true);
