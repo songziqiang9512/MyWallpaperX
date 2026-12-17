@@ -132,7 +132,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace('// ACTUAL_RENDER_SIGNATURE', signature)
         fixture = fixture.replace('// ACTUAL_FILE_DROP_BINDING', declaration(composition, '    private func configureFileDrop('))
         grid_path = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
-        grid_fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryGridHarness.swift'
+        grid_fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryGridDragChecks.swift'
         grid = grid_path.read_text()
         fixture = fixture.replace('// ACTUAL_FILE_DROP_RECEIPT', '\n'.join(declaration(grid, signature) for signature in (
             '    func collectionView(_ collectionView: NSCollectionView, validateDrop',
