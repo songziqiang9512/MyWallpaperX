@@ -5,6 +5,14 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+private func organizationItems(_ receipt: WallpaperSourceImportResult) -> [WallpaperOrganizationItem] {
+    WallpaperSourceImportResult.summarized([receipt], failureLimit: 0).0
+}
+
+private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [WallpaperOrganizationItem]? {
+    receipt.map(organizationItems)
+}
+
 private func importFixtureIsMainThread() -> Bool { Thread.isMainThread }
 
 // PRODUCTION_IMAGE_MODEL
@@ -249,7 +257,7 @@ extension WallpaperLibraryImportHarness {
                     && value.items[0].organizationItem?.isAvailable == true
                     && value.items[1].organizationItem?.isAvailable == false
                     && value.items[1].failureMessage != nil && value.items[2].failureMessage == String(localized: "File not found")
-                    && value.organizationItems.count == 1
+                    && organizationItems(value).count == 1
                 checks["firstMetadataAndPathRemainSourceFact"] = service.wallpapers.count == 1
                     && service.wallpapers[0].path == a.path && service.wallpapers[0].pixelWidth == 1
                     && !FileManager.default.fileExists(atPath: a.path)
@@ -701,15 +709,19 @@ struct ImportAlert { let title: String; let message: String }
                 attempt(unreadableImage, .added, available: false), attempt(missingImage, published: false), attempt(imageA, id: "other"),
                 .init(sourceURL: missingImage, disposition: .failed, organizationItem: nil, failureMessage: "missing"),
                 attempt(imageB), attempt(imageA)])
-            checks["FirstEligibleReceiptWinsInInputOrder"] = mixed.organizationItems.compactMap(\.locator.path) == [imageA.path, imageB.path]
-            let summary = WallpaperSourceImportResult.summary([mixed], failureLimit: 8)
+            checks["FirstEligibleReceiptWinsInInputOrder"] = organizationItems(mixed).compactMap(\.locator.path) == [imageA.path, imageB.path]
+            let summary = WallpaperSourceImportResult.summarized([mixed], failureLimit: 8).1
             checks["SkippedOrganizationKeepsPerInputCountsAndFailures"] = summary.added == 1 && summary.existing == 4
                 && summary.failed == 2 && summary.examples.map(\.sourceURL) == [unreadableImage, missingImage]
             let extra = WallpaperSourceImportResult(items: (0..<9).map {
                 .init(sourceURL: imageA, disposition: .failed, organizationItem: nil, failureMessage: "reason-\($0)")
             })
-            let combined = WallpaperSourceImportResult.summary([mixed, extra], failureLimit: 8)
-            checks["FailureExamplesKeepReceiptOrderAndFullCount"] = combined.added == 1 && combined.existing == 4
+            let secondProviderReceipt = WallpaperSourceImportResult(items: [attempt(imageA), attempt(imageB)])
+            let (matching, combined) = WallpaperSourceImportResult.summarized(
+                [mixed, extra, secondProviderReceipt], failureLimit: 8)
+            checks["MatchingUsesFirstQualifiedItemPerReceiptNotAcrossReceipts"] =
+                matching.compactMap(\.locator.path) == [imageA.path, imageB.path, imageA.path]
+            checks["FailureExamplesKeepReceiptOrderAndFullCount"] = combined.added == 1 && combined.existing == 6
                 && combined.failed == 11 && combined.examples.map(\.failureMessage)
                     == ["unreadable", "missing", "reason-0", "reason-1", "reason-2", "reason-3", "reason-4", "reason-5"]
         }
@@ -717,7 +729,7 @@ struct ImportAlert { let title: String; let message: String }
             && sourceResult.items.contains { $0.sourceURL == missingImage && $0.disposition == .failed && $0.failureMessage == String(localized: "File not found") }
         checks["ActualImageWorkerKeepsUnreadableSourceButExcludesOrganization"] = !FileManager.default.isReadableFile(atPath: unreadableImage.path)
             && sourceResult.items.contains { $0.sourceURL == unreadableImage && $0.organizationItem?.isAvailable == false }
-            && !sourceResult.organizationItems.contains { $0.locator.path == unreadableImage.path }
+            && !organizationItems(sourceResult).contains { $0.locator.path == unreadableImage.path }
         checks["ImageMetadataUsesOriginalWorkerAndJSONOwner"] = images.wallpapers.first { $0.path == imageA.path }?.pixelWidth == 1
             && (try? JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: images.persistenceURL)))?.count == images.wallpapers.count
         checks["ImageNamedDirectoryNeverBecomesAvailableSource"] = sourceResult.items.contains { $0.sourceURL.standardizedFileURL.path == misleading.standardizedFileURL.path && $0.disposition == .failed }
@@ -736,7 +748,7 @@ struct ImportAlert { let title: String; let message: String }
             failingImages.importImages(from: [imageB], presentsSummary: false) { failure = $0 }
             try await wait { failure != nil }
             let afterFailure = try Data(contentsOf: saved)
-            checks["ExplicitImageReceiptRequiresActualJSONPersistenceBeforeSourcePublication"] = failure?.organizationItems.isEmpty == true
+            checks["ExplicitImageReceiptRequiresActualJSONPersistenceBeforeSourcePublication"] = organizationItems(failure)?.isEmpty == true
                 && failure?.items.count == 1 && failure?.items.first?.disposition == .failed
                 && failure?.items.first?.failureMessage?.contains(String(localized: "Image library didn’t confirm the save:")) == true
                 && failingImages.wallpapers.map(\.id) == originalIDs && afterFailure == original
@@ -751,13 +763,13 @@ struct ImportAlert { let title: String; let message: String }
             let actual = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: saved))
             checks["WriteAfterAcknowledgementFailurePublishesDiskFactButNeverSuccessfulReceipt"] = actual.count == 1
                 && uncertain.wallpapers == actual && failure?.items.first?.disposition == .failed
-                && failure?.organizationItems.isEmpty == true
+                && organizationItems(failure)?.isEmpty == true
                 && failure?.items.first?.failureMessage?.contains(String(localized: "Image library didn’t confirm the save:")) == true
         }
-        checks["DirectoryImportRemainsImagesOnlyAndPreservesNestedReceiptOrder"] = sourceResult.organizationItems.contains { $0.locator.path == nestedA.path }
-            && sourceResult.organizationItems.contains { $0.locator.path == nestedB.path }
+        checks["DirectoryImportRemainsImagesOnlyAndPreservesNestedReceiptOrder"] = organizationItems(sourceResult).contains { $0.locator.path == nestedA.path }
+            && organizationItems(sourceResult).contains { $0.locator.path == nestedB.path }
             && !images.wallpapers.contains { $0.path == nestedVideo.path }
-            && sourceResult.organizationItems.compactMap { $0.locator.path }.filter { $0.hasPrefix(directory.path + "/") }
+            && organizationItems(sourceResult).compactMap { $0.locator.path }.filter { $0.hasPrefix(directory.path + "/") }
                 == images.wallpapers.map(\.path).filter { $0.hasPrefix(directory.path + "/") }
         let imageHold = ImageImportProbe.shared.holdNext()
         var lateImageCallback = false
@@ -785,13 +797,13 @@ struct ImportAlert { let title: String; let message: String }
             && secondVideo?.items.count(where: { $0.disposition == .added }) == 1
             && manager.wallpapers.map(\.path) == [manager.normalizedPath(videoA.path), manager.normalizedPath(videoB.path)]
         checks["ConcurrentSamePathVideoCommandReusesCommittedSourceID"] = samePathVideo?.items.count(where: { $0.disposition == .existing }) == 1
-            && samePathVideo?.organizationItems.first?.reference == firstVideo?.organizationItems.first?.reference
+            && organizationItems(samePathVideo)?.first?.reference == organizationItems(firstVideo)?.first?.reference
             && manager.wallpapers.count == 2
         checks["ActualVideoWorkerPreservesPerInputOrderAndFailureReasons"] = firstVideo?.items.map(\.sourceURL.path)
                 == [videoA, videoA, missingVideo, unreadableVideo].map { manager.normalizedPath($0.path) }
             && firstVideo?.items.map(\.disposition) == [.added, .existing, .failed, .failed]
             && firstVideo?.items[2].failureMessage == String(localized: "File not found") && firstVideo?.items[3].failureMessage == String(localized: "Couldn’t read the file")
-        checks["VideoReceiptUsesStableSourceIDAndNoOrganizationAutoplay"] = firstVideo?.organizationItems.first?.reference.sourceID == manager.wallpapers[0].id
+        checks["VideoReceiptUsesStableSourceIDAndNoOrganizationAutoplay"] = organizationItems(firstVideo)?.first?.reference.sourceID == manager.wallpapers[0].id
             && manager.automaticPlays == 0
         let resetHold = manager.holdQueue(); precondition(resetHold.0.wait(timeout: .now() + 3) == .success)
         var lateVideoCallback = false

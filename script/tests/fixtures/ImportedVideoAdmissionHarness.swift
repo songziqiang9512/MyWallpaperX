@@ -1,3 +1,7 @@
+private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [WallpaperOrganizationItem]? {
+    receipt.map { WallpaperSourceImportResult.summarized([$0], failureLimit: 0).0 }
+}
+
 @main enum ImportedVideoAdmissionChecks {
     @MainActor static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
@@ -348,7 +352,7 @@
                 && receipt?.items[0].organizationItem?.reference == receipt?.items[3].organizationItem?.reference
                 && receipt?.items[1].organizationItem?.reference.sourceID == "old"
                 && receipt?.items[2].failureMessage == String(localized: "File not found")
-                && receipt?.organizationItems.count == 2
+                && organizationItems(receipt)?.count == 2
                 && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
@@ -360,8 +364,8 @@
             manager.processImportedVideos(.library([secondURL], completion: { b = $0 }))
             release.signal()
             await wait { a != nil && b != nil }
-            checks["independentExplicitImportCommandsBothFinishInOriginalSerialQueue"] = a?.organizationItems.first?.locator.path == firstURL.path
-                && b?.organizationItems.first?.locator.path == secondURL.path && manager.wallpapers.count == 3
+            checks["independentExplicitImportCommandsBothFinishInOriginalSerialQueue"] = organizationItems(a)?.first?.locator.path == firstURL.path
+                && organizationItems(b)?.first?.locator.path == secondURL.path && manager.wallpapers.count == 3
                 && manager.backingPublications.isEmpty
         }
         do {

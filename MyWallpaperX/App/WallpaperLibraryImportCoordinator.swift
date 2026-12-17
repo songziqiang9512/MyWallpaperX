@@ -277,19 +277,21 @@ nonisolated private struct PreparedImport: Sendable {
     }
 
     private func finish(_ batch: Batch, page: WallpaperLibraryPage, collections: UserCollectionsController, epoch: UUID) {
-        let imported = batch.results.flatMap(\.organizationItems)
+        let results = batch.results
         let fileRanks = batch.fileRanks
         let directoryRanks = batch.directoryRanks
         Task { @MainActor [self] in
-            let ordered = await Task.detached(priority: .userInitiated) {
-                guard !imported.isEmpty else { return imported }
+            let (ordered, summary) = await Task.detached(priority: .userInitiated) {
+                let (imported, summary) = WallpaperSourceImportResult.summarized(results, failureLimit: 8)
+                guard imported.count > 1 else { return (imported, summary) }
                 let firstDirectoryRank = directoryRanks.values.min() ?? Int.max
                 let ranks = imported.map {
                     Self.rank(for: $0.locator.path, fileRanks: fileRanks,
                               directoryRanks: directoryRanks, firstDirectoryRank: firstDirectoryRank)
                 }
-                guard ranks.indices.dropFirst().contains(where: { ranks[$0 - 1] > ranks[$0] }) else { return imported }
-                return ranks.indices.sorted { ranks[$0] == ranks[$1] ? $0 < $1 : ranks[$0] < ranks[$1] }.map { imported[$0] }
+                guard ranks.indices.dropFirst().contains(where: { ranks[$0 - 1] > ranks[$0] }) else { return (imported, summary) }
+                let ordered = ranks.indices.sorted { ranks[$0] == ranks[$1] ? $0 < $1 : ranks[$0] < ranks[$1] }.map { imported[$0] }
+                return (ordered, summary)
             }.value
             guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
             do {
@@ -313,7 +315,7 @@ nonisolated private struct PreparedImport: Sendable {
                 self.workspace.didEditMembers(of: page)
                 }
                 guard collections.snapshot.resetEpoch == epoch else { return }
-                let (added, existing, failed, examples) = WallpaperSourceImportResult.summary(batch.results, failureLimit: 8)
+                let (added, existing, failed, examples) = summary
                 var lines = [String(localized: "Added to library: \(added)"), String(localized: "Already in Library: \(existing)"), String(localized: "Not completed: \(failed)")]
                 lines += examples.map { $0.sourceURL.lastPathComponent + "：" + ($0.failureMessage ?? String(localized: "Incomplete")) }
                 if failed > examples.count { lines.append(String(localized: "\(failed - examples.count) more not shown")) }

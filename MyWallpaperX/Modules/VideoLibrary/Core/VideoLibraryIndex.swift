@@ -399,24 +399,31 @@ import Foundation
     func applyImportedAssetMetadataUpdates(_ updates: [ImportedAssetMetadataUpdate], notify: (String) -> Void) {
         guard !updates.isEmpty else { return }
         var lookup = VideoLibraryPathLookup(wallpapers)
-        var updatedWallpapers = wallpapers
-        var matchedUpdates: [(path: String, index: Int)] = []
-        matchedUpdates.reserveCapacity(updates.count)
+        var changed: [Int: ImportedAssetMetadataUpdate] = [:]
+        var matchedPaths: [String] = []
         for update in updates {
             guard let index = lookup.firstIndex(for: normalizedPath(update.path), normalize: normalizedPath) else { continue }
-            updatedWallpapers[index].fileSize = update.size
-            updatedWallpapers[index].duration = update.duration
-            updatedWallpapers[index].resolution = update.resolution
-            matchedUpdates.append((update.path, index))
+            matchedPaths.append(update.path)
+            let original = wallpapers[index]
+            if original.fileSize == update.size, original.duration == update.duration,
+               original.resolution == update.resolution {
+                // The last receipt for this row may restore all original fields.
+                changed.removeValue(forKey: index)
+            } else {
+                changed[index] = update
+            }
         }
-        // 仅比较命中行的最终状态；重复更新最终没有变化时也不发布整库。
-        if matchedUpdates.contains(where: { updatedWallpapers[$0.index] != wallpapers[$0.index] }) {
-            wallpapers = updatedWallpapers
+        if !changed.isEmpty {
+            var rows = wallpapers
+            for (index, update) in changed {
+                rows[index].fileSize = update.size
+                rows[index].duration = update.duration
+                rows[index].resolution = update.resolution
+            }
+            wallpapers = rows
         }
-        // 保留每条匹配更新的通知及顺序，包括字段未变化的匹配项。
-        for update in matchedUpdates {
-            notify(update.path)
-        }
+        // Notify each matching raw path in receipt order, even on a no-op.
+        for path in matchedPaths { notify(path) }
     }
 
     func updateAssetPaths(for normalized: String, thumbnailPath: String?, staticFramePath: String?) {

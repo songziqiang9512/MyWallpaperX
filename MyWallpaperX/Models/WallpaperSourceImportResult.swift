@@ -13,36 +13,31 @@ nonisolated struct WallpaperSourceImportResult: Sendable {
     }
     let items: [Item]
 
-    var organizationItems: [WallpaperOrganizationItem] {
-        var seen = Set<WallpaperReference>()
-        var result: [WallpaperOrganizationItem] = []
-        for index in items.indices {
-            guard let value = items[index].organizationItem, value.isPublishedLocally, value.isAvailable else { continue }
-            if seen.isEmpty { seen.reserveCapacity(items.count) }
-            guard seen.insert(value.reference).inserted else { continue }
-            result.append(value)
-        }
-        return result
-    }
+    typealias Summary = (added: Int, existing: Int, failed: Int, examples: [Item])
 
-    static func summary(_ results: [Self], failureLimit: Int) -> (added: Int, existing: Int, failed: Int, examples: [Item]) {
-        var added = 0, existing = 0, failed = 0
-        var examples: [Item] = []
+    static func summarized(_ results: [Self], failureLimit: Int) -> ([WallpaperOrganizationItem], Summary) {
+        var imported: [WallpaperOrganizationItem] = []
+        var summary: Summary = (0, 0, 0, [])
         for result in results {
-            for index in result.items.indices {
-                let item = result.items[index]
+            // Duplicate suppression belongs to an individual source receipt.
+            var seen = Set<WallpaperReference>()
+            for item in result.items {
                 switch item.disposition {
-                case .added: added += 1
-                case .existing: existing += 1
+                case .added: summary.added += 1
+                case .existing: summary.existing += 1
                 case .failed: break
                 }
                 // An unreadable source still counts as added or existing.
-                guard item.isFailure else { continue }
-                failed += 1
-                if examples.count < failureLimit { examples.append(item) }
+                if item.isFailure {
+                    summary.failed += 1
+                    if summary.examples.count < failureLimit { summary.examples.append(item) }
+                }
+                guard let value = item.organizationItem, value.isPublishedLocally, value.isAvailable else { continue }
+                if seen.isEmpty { seen.reserveCapacity(result.items.count) }
+                if seen.insert(value.reference).inserted { imported.append(value) }
             }
         }
-        return (added, existing, failed, examples)
+        return (imported, summary)
     }
 }
 

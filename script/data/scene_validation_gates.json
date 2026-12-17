@@ -5032,6 +5032,16 @@
       ]
     },
     {
+      "id": "material-uniform-cpu-abi",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift",
+        "script/tests/scene/test_scene_material_uniform_packing.py"
+      ],
+      "modules": [
+        "test_scene_material_uniform_packing"
+      ]
+    },
+    {
       "id": "material-finalizer-standalone-harness",
       "patterns": [
         "script/tests/scene/test_scene_resolved_material_program_finalizer.py"
