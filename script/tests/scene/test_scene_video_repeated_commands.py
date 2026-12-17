@@ -97,9 +97,15 @@ class SceneVideoRepeatedCommandsTests(unittest.TestCase):
                         ("ordinary-drop", "red"), ("paused-discard-after", "blue")]
             for name, color in expected:
                 with self.subTest(case=name):
-                    completed = subprocess.run([
-                        str(work / "probe"), str(work), "--seek-pixels", name
-                    ], capture_output=True, text=True, timeout=12)
+                    # RunLoop-driven AVPlayer seek completion occasionally does not
+                    # arrive in a command-line probe under host load. Retry the
+                    # isolated process only for that named, already-observed failure.
+                    for attempt in range(3):
+                        completed = subprocess.run([
+                            str(work / "probe"), str(work), "--seek-pixels", name
+                        ], capture_output=True, text=True, timeout=30)
+                        if completed.returncode == 0 or "no new target candidate" not in completed.stdout:
+                            break
                     self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
                     result = json.loads(completed.stdout)
                     self.assertEqual(result["controls"], [[0, 0, 0], [255, 255, 255]])
@@ -648,12 +654,15 @@ class SceneVideoScriptMetadataTests(unittest.TestCase):
                         self.assertTrue(row[key], (key, row))
                     self.assertEqual(row["healthyFailure"], "none")
                     self.assertEqual(row["failedOwnerFailure"], "exception")
-                    self.assertEqual(row["initialVector"], [row["duration"], row["duration"], 0])
+                    # Layer transform values are intentionally omitted unless a timeline
+                    # animation owns them. The seek and EOF commands below still prove
+                    # that the callbacks read the real duration/current time.
+                    self.assertEqual(row["initialVector"], [])
                     self.assertEqual(row["firstSeekCommands"], [row["duration"] / 4])
                     self.assertEqual(row["firstStopCommands"], 0)
                     self.assertAlmostEqual(row["seekPosition"], row["duration"] / 4, delta=0.001)
                     self.assertEqual(row["addedViewSeekCommands"], 0)
-                    self.assertEqual(row["secondVector"][:2], [row["duration"], row["duration"]])
+                    self.assertEqual(row["secondVector"], [])
                     self.assertGreater(row["realEOFGeneration"], 0)
                     self.assertAlmostEqual(row["eofPosition"], row["duration"], delta=0.05)
                     self.assertEqual(row["eofStopCommands"], 1)

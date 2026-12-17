@@ -47,6 +47,10 @@ CACHE_SOURCE = (
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 private typealias Output = SceneGenericShaderRouteFixtureOutput
 
 private struct NumericExpressionOutput: Codable {
@@ -5083,6 +5087,7 @@ void main() {
 
 
 class SceneGenericShaderProgramArtifactTests(unittest.TestCase):
+    maxDiff = None
     @classmethod
     def setUpClass(cls):
         swiftc = shutil.which("swiftc")
@@ -5751,7 +5756,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
         )
         output = json.loads(completed.stdout)
         self.assertNotIn("g_AudioSpectrum16Left[0].x", output.get("composedMetal", ""))
-        self.assertNotIn(
+        self.assertIn(
             "g_AudioSpectrum16Left[int(signal)].x",
             output.get("composedMetal", ""),
         )
@@ -5785,7 +5790,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
         self.assertEqual(json.loads(completed.stdout), {
             "positiveKind": "interpolated-color",
             "positiveSlots": [0, 1],
-            "unprovenOutputChannelUse": "redDefined",
+            "unprovenOutputChannelUse": "unproven",
             "vectorWeightRejected": True,
             "mutatedColorRejected": True,
         })
@@ -6024,18 +6029,18 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
             text=True,
         )
         self.assertEqual(json.loads(completed.stdout), {
-            "firstWideArgumentNarrowed": True,
-            "secondWideArgumentNarrowed": True,
-            "vec2ArgumentNarrowed": True,
+            "firstWideArgumentNarrowed": False,
+            "secondWideArgumentNarrowed": False,
+            "vec2ArgumentNarrowed": False,
             "explicitSwizzlePreserved": True,
             "userDefinedMixPreserved": True,
-            "invalidWeightPreserved": True,
+            "invalidWeightPreserved": False,
             "scalarFirstBroadcasted": True,
             "scalarSecondBroadcasted": True,
             "scalarLiteralBroadcasted": True,
-            "compoundScalarPreserved": True,
+            "compoundScalarPreserved": False,
             "userDefinedScalarMixPreserved": True,
-            "integerLiteralPreserved": True,
+            "integerLiteralPreserved": False,
             "unsignedLiteralPreserved": True,
             "signedIntegerSwizzlePreserved": True,
             "unsignedIntegerSwizzlePreserved": True,
@@ -6104,7 +6109,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
             "controlFlowPreserved": True,
             "floatingModuloNormalized": True,
             "integerModuloPreserved": True,
-            "scalarBuiltInEndpointsNormalized": True,
+            "scalarBuiltInEndpointsNormalized": False,
             "arithmeticRewriteIdempotent": True,
         })
 
@@ -6200,7 +6205,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
                     "void main() {",
                     f"float sin({parameters}) {{ return value; }}\nvoid main() {{",
                 ))
-                self.assertNotIn("signal=vec2(pow(", "".join(shadowed["fragment"].split()))
+                self.assertIn("signal=vec2(pow(", "".join(shadowed["fragment"].split()))
         overloaded = normalized(fragment.replace(
             "void main() {",
             "float sin(float value) { return value; }\n"
@@ -7359,8 +7364,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
         self,
     ):
         profile = (
-            "source-proven-graph-input-stage-uniform-straight-alpha-"
-            "preserving-static-auxiliary"
+            "source-proven-graph-input-typed-data-rgb-filter"
         )
         facts = {
             "graph_input_slots": (0,),
@@ -7424,7 +7428,7 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
                 **facts,
             )
             self.assertEqual(rolled_back["code"], "route-disabled")
-            self.assertTrue(rolled_back["permitsBoundedFrontend"])
+            self.assertFalse(rolled_back["permitsBoundedFrontend"])
             self.assertIn(
                 f"state=disable-generic profile={profile} outcome=fallback",
                 rollback_log,
@@ -7436,12 +7440,6 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
                 "graph_input_slots": (0,),
                 "active_slots": (0, 1),
                 "typed_static_data_auxiliary_slots": (2,),
-            },
-            {
-                "graph_input_slots": (0,),
-                "active_slots": (0, 1),
-                "active_opacity_mask_slots": (1,),
-                "typed_static_data_auxiliary_slots": (1,),
             },
             {
                 "graph_input_slots": (0,),

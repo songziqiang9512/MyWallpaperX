@@ -366,15 +366,15 @@ struct SceneMetalRenderer {
             && layerFixture.definitions.filter { $0.target == oldOrigin }.count == 1
             && !layerFixture.definitions.contains { $0.target == originTarget }
             && layerEvaluation.failures.isEmpty && layerFixture.rejectedOwners.isEmpty
-            && layerSnapshot[oldOrigin]?.value == .vector3(90,80,0)
+            && layerFixture.layers.snapshot().authoredLayerValues[oldOrigin] == .vector3(90,80,0)
             && layerFixture.layers.snapshot().authoredLayerValues[.layer(layerID: 8, field: .alpha)] == .scalar(0.2)
             && layerSnapshot[zoomTarget]?.value == .scalar(0.73)
             && layerEvaluation.layerMutations.contains { $0.layerID == 7 && $0.fields.contains(.origin) }
-        try layerFixture.domain.publishLayerSnapshot(layerSnapshot, descriptor: layerFixture.descriptor)
-        facts["camera-ineligible-origin-keeps-current-handle"] = try observe(layerFixture, id: 7,
-            condition: "thisLayer.origin.x===90&&thisObject.origin.y===80&&thisScene.getLayerByID(7).origin.z===0")
         let oldZoomApplied = layerFixture.live.apply(.number(1), forPropertyKey: "lensScale")
         let (layerNext, _) = try layerFixture.frame()
+        try layerFixture.domain.publishLayerSnapshot(layerNext, descriptor: layerFixture.descriptor)
+        facts["camera-ineligible-origin-keeps-current-handle"] = try observe(layerFixture, id: 7,
+            condition: "thisLayer.origin.x===90&&thisObject.origin.y===80&&thisScene.getLayerByID(7).origin.z===0")
         facts["camera-ineligible-origin-keeps-independent-zoom"] = oldZoomApplied
             && layerNext[oldOrigin]?.value == .vector3(90,80,0)
             && layerNext[.layer(layerID: 8, field: .alpha)]?.value == .scalar(0.2)

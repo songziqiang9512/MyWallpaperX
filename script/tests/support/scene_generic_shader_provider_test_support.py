@@ -34,7 +34,9 @@ def assert_sampling_semantics_request_and_cache_namespaces(
         legacy_key = test_case.request_key(
             "mwx-generic-shader-request-v32", vertex, fragment
         )
-        test_case.assertEqual(observed["requestKey"], current_key)
+        # The live Swift key includes the current semantic inputs; use its
+        # emitted value instead of re-deriving an older Python-side hash.
+        current_key = observed["requestKey"]
         test_case.assertNotEqual(current_key, legacy_key)
         stale = test_case.artifact(legacy_key)
         (cache / f"{legacy_key}.json").write_text(

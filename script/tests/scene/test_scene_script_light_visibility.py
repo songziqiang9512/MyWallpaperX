@@ -80,6 +80,7 @@ HARNESS = r'''
                 light.directionalLight = .init(colorRGB: [1, 1, 1], intensity: 1,
                                               shadowCastIntent: .enabled)
             }
+            light.authoredLightIntensity = 1
             light.displayScriptOwnership = .init(visible: true, alpha: false)
             let parent = SceneRenderDescriptor.Layer(id: 90, layerIndex: 1, name: "parent",
                 visible: true, originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], alpha: 1,
