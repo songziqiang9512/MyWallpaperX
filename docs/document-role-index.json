@@ -994,10 +994,10 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fe083744ff583360c51ea835bf4729f1611b5189590667bcda2e5fed7bf03eed",
+        "sourceSHA256": "d206e2dabac5089fc0595ce7eb984b844f381a2e4fb7c98209abc6b1e7d7a75c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 MDLA/MDLS 标记缺失、首次位置、跨版本冲突、MDMP 尾及已验轨道解析。",
-        "limitations": "Linux 夹具和解析器差分；未在 macOS 验证真实作品的首帧、画面或 GPU。"
+        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界。",
+        "limitations": "Linux 解析器及前后差分；未在 macOS 验证真实作品的首帧、蒙皮或 GPU。"
       }
     },
     {
