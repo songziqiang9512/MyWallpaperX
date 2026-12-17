@@ -131,11 +131,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 // HOST MEMBERS
 }
-enum WebWallpaperHostSupport {
-    static let localScheme = "mwx-local"
-}
 @main enum Harness {
-    static func main() throws {
+    @MainActor static func main() throws {
         let fm = FileManager.default
         let base = URL(fileURLWithPath: fm.currentDirectoryPath).resolvingSymlinksInPath()
         let root = base.appendingPathComponent("project")
@@ -658,13 +655,16 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
             "func resetRandomFileSnapshots(", "func refreshRandomFileSnapshots(",
             "private func scheduleRandomFileSnapshotRefresh(",
             "func absoluteLocalSchemeURL(")]
+        members = [member.replace("func resolveRandomFilePath(", "@MainActor func resolveRandomFilePath(")
+                   for member in members]
         branch = lifecycle[lifecycle.index("            case let .applyProperties(update):"):
                            lifecycle.index("            case .stop:", lifecycle.index("            case let .applyProperties(update):"))]
         source = RESOURCE_HARNESS.replace("// DECLARATIONS", declarations).replace(
             "// ENGINE TYPES", engine).replace("// IPC TYPES", ipc_types).replace(
             "// HOST MEMBERS", "\n".join(members)).replace("// APPLY BRANCH", branch)
-        run = compile_and_run(source, TRANSFORMER_SOURCES + [SUPPORT / "WebWallpaperLoopbackServer.swift",
-            SUPPORT / "WebWallpaperLoopbackServer+Connection.swift"], "web-resource-grants-pass")
+        run = compile_and_run(source, TRANSFORMER_SOURCES + [SUPPORT / "WebWallpaperHostSupport.swift",
+            SUPPORT / "WebWallpaperLoopbackServer.swift", SUPPORT / "WebWallpaperLoopbackServer+Connection.swift"],
+            "web-resource-grants-pass")
         preparations = json.loads(next(line.removeprefix("random-file-preparations=") for line in run.stdout.splitlines()
                                        if line.startswith("random-file-preparations=")))
         self.assertEqual(set(preparations), {"ordinary", "resourceRevision", "randomPrime"})

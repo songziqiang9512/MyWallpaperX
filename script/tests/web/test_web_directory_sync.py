@@ -88,7 +88,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(condition(), "directory lifecycle \(phase) did not settle")
     }
 
-    static func randomPool(_ root: URL) throws {
+    @MainActor static func randomPool(_ root: URL) throws {
         let fm = FileManager.default, host = Host()
         let project = root.appendingPathComponent("random-project"), directory = root.appendingPathComponent("random-list")
         for folder in [project, directory] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
@@ -139,6 +139,51 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         spin("retired random scan") { drained }
         check(host.randomFilePoolsByDirectoryPath.isEmpty && host.randomFileEnumeratingDirectoryPaths.isEmpty,
               "a queued old scan cannot restore revoked paths")
+    }
+
+    @MainActor static func fetchAllRandomPool(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let project = root.appendingPathComponent("fetch-project"), directory = root.appendingPathComponent("fetch-album")
+        for folder in [project, directory] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let allowed = (0..<96).map { directory.appendingPathComponent("图片 \($0) 🎞️.png") }
+        for file in allowed { try Data([42]).write(to: file) }
+        let allPaths = Set(allowed.map { host.absoluteLocalSchemeURL(for: $0) })
+        let id = UUID(), grant = WebWallpaperResourceGrant(kind: .directory, url: directory)
+        let bag = ["slides": ["type":"directory", "mode":"fetchall", "value":directory.path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        func install(_ revision: UInt64, _ grants: [WebWallpaperResourceGrant]) {
+            host.currentRequest = .init(id: id, rootURL: project, propertiesJSON: json,
+                                        resourceGrants: grants, resourceRevision: revision)
+            host.syncFetchAllDirectoryProperties()
+        }
+        install(1, [grant])
+        spin("fetchall index ready") { host.directorySnapshotsByProperty["slides"]?.filesByPath.count == 96 }
+        let snapshot = host.directorySnapshotsByProperty["slides"]!
+        for _ in 0..<128 {
+            check(host.resolveRandomFilePath(forPropertyNamed: "slides").map(allPaths.contains) == true,
+                  "all warm choices are byte-preserving members of the current authorized snapshot")
+        }
+        check(host.enumerationCount == 1, "repeated draws do not re-enumerate")
+        host.syncFetchAllDirectoryProperties()
+        spin("unchanged palette settlement") { host.directoryScanState == .idle }
+        check(host.directorySnapshotsByProperty["slides"] === snapshot && host.changes.count == 1,
+            "an unchanged poll keeps the current snapshot and its prepared values")
+        let outside = root.appendingPathComponent("outside-\(id).png")
+        try Data([1]).write(to: outside)
+        for file in allowed {
+            try fm.removeItem(at: file)
+            try fm.createSymbolicLink(at: file, withDestinationURL: outside)
+        }
+        for _ in 0..<16 {
+            check(host.resolveRandomFilePath(forPropertyNamed: "slides") == nil,
+                  "cached paths are not grants after symlink retarget")
+        }
+        install(2, [])
+        spin("revoked fetchall settlement") { host.directorySnapshotsByProperty["slides"]?.filesByPath.isEmpty == true }
+        check(host.directorySnapshotsByProperty["slides"] !== snapshot
+            && host.resolveRandomFilePath(forPropertyNamed: "slides") == nil,
+            "a changed or revoked snapshot retires its earlier index")
+        host.currentRequest = nil
     }
 
     // Put an actual serial-queue barrier after the first scan so its publication
@@ -310,7 +355,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
 
 #endif
 
-    static func main() throws {
+    @MainActor static func main() throws {
         let host = Host()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
         try Data("must not be disclosed".utf8).write(to: cwd.appendingPathComponent("cwd-secret.txt"))
@@ -360,6 +405,8 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(unchanged.changeNotifications.isEmpty, "unchanged directory sends no duplicate list")
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: file.path)
         let modified = scan(json, previous: unchanged.snapshotsByProperty)
+        check(unchanged.snapshotsByProperty["slides"] === initial.snapshotsByProperty["slides"],
+              "a quiet poll preserves the prepared snapshot")
         check(modified.snapshotsByProperty["slides"] !== initial.snapshotsByProperty["slides"]
               && modified.changeNotifications.first?.addedOrChangedFiles == [file.path],
               "metadata changes replace the snapshot and still report that file")
@@ -375,6 +422,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
         check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
         try randomPool(cwd)
+        try fetchAllRandomPool(cwd)
         try slowScanAndChurn(cwd)
 #if os(macOS)
         try watcherLifecycle(host, root: cwd, directory: directory, alias: aliasForSharedScan)
@@ -510,6 +558,7 @@ assert.deepEqual(seen.splice(0), ['']);
         # Count the real enumeration boundary; product code keeps no counter.
         declarations = [value.replace("        guard let enumerator = FileManager.default.enumerator(",
                                       "        enumerationCount += 1\n        guard let enumerator = FileManager.default.enumerator(")
+                        .replace("func resolveRandomFilePath(", "@MainActor func resolveRandomFilePath(")
                         for value in declarations]
         with tempfile.TemporaryDirectory(prefix="mwx-web-directory-sync-") as temporary:
             root = Path(temporary)

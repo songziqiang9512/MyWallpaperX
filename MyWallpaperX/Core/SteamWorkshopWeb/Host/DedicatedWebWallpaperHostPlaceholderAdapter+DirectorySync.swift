@@ -124,7 +124,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             hasFetchAllDirectory = hasFetchAllDirectory || (!directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && nextStatus.errorMessage != "directory_not_authorized" && cancellation?.isCancelled != true)
             let nextSnapshot = nextStatus.snapshot
-            snapshotsByProperty[propertyName] = nextSnapshot
+            let previousSnapshot = previousSnapshots[propertyName]
 
             if nextStatus.isAccessible, let sourcePath = nextSnapshot.sourceDirectoryPath {
                 // Watch the same canonical directory that produced the value.
@@ -132,7 +132,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 watchedDirectoryPaths.insert(sourcePath)
             }
 
-            let previousFiles = previousSnapshots[propertyName]?.filesByPath ?? [:]
+            let previousFiles = previousSnapshot?.filesByPath ?? [:]
             let nextFiles = nextSnapshot.filesByPath
 
             let addedOrChanged = nextFiles.compactMap { path, modifiedAt -> String? in
@@ -148,6 +148,14 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // 的语义是"发生了变更"。首次同步 previousFiles 为空，非空目录的
             // added 即全量必然非空，初始投递不受影响（零文件目录首同步无事件，
             // 与 access 事件 nil==nil 去重的既有口径一致）。
+            if addedOrChanged.isEmpty, removed.isEmpty,
+               let previousSnapshot, previousSnapshot.sourceDirectoryPath == nextSnapshot.sourceDirectoryPath {
+                // No replay or random draw needs to rebuild its index because
+                // the new scan delivered the same file facts for this source.
+                snapshotsByProperty[propertyName] = previousSnapshot
+            } else {
+                snapshotsByProperty[propertyName] = nextSnapshot
+            }
             if addedOrChanged.isEmpty == false || removed.isEmpty == false {
                 changeNotifications.append(
                     FetchAllDirectoryNotification(

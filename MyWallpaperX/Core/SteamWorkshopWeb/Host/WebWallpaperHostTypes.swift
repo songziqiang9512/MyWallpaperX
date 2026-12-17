@@ -469,6 +469,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let sourceDirectoryPath: String?
         let filesByPath: [String: TimeInterval]
         @MainActor private var preparedFiles: String?
+        @MainActor private var selectablePaths: [String]?
+        private static let indexedRandomChoiceMinimumCount = 64
 
         init(sourceDirectoryPath: String? = nil, filesByPath: [String: TimeInterval]) {
             self.sourceDirectoryPath = sourceDirectoryPath
@@ -481,6 +483,18 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
             let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: filesByPath.keys.sorted())
             preparedFiles = files
             return files
+        }
+
+        @MainActor func randomFilePath() -> String? {
+            if let selectablePaths { return selectablePaths.randomElement() }
+            guard filesByPath.count >= Self.indexedRandomChoiceMinimumCount else {
+                return filesByPath.keys.randomElement()
+            }
+            // Dictionary.Keys is not random access. Build at most one index
+            // for a sufficiently large snapshot that actually serves a draw.
+            let paths = Array(filesByPath.keys)
+            selectablePaths = paths
+            return paths.randomElement()
         }
     }
 

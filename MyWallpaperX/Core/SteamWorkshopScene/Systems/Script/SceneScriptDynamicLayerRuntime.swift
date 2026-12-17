@@ -34,6 +34,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     private var authoredDefinitionsByTarget:
         [SceneDynamicTarget: SceneDynamicTargetDefinition] = [:]
     private var order: [Int]
+    private let hasUniqueAuthoredOrder: Bool
     private var modelGeometryByID: [UInt64: SceneScriptModelGeometry] = [:]
     private var dynamicLayersByID: [Int: SceneRenderDescriptor.Layer] = [:]
     private var dynamicLayerCreatorTargetsByID: [Int: SceneDynamicTarget] = [:]
@@ -71,6 +72,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         self.textTemplates = textTemplates
         self.layerOrderProjection = layerOrderProjection
         order = descriptor.renderOrderLayerIDs
+        hasUniqueAuthoredOrder = Set(order).count == order.count
         let initialDefinitions = descriptor.layers.flatMap { layer -> [SceneDynamicTargetDefinition] in
             var definitions = authoredMutationLayerIDs.contains(layer.id)
                 ? Self.initialAuthoredDefinitions(for: layer)
@@ -179,6 +181,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         // Values and membership validate locally. Only the domain journal
         // projects render order after the accepted owner set has settled.
         var requiresRetirement = false
+        var orderChanged = false
         for mutation in mutations where mutation.kind != .modelUpdate {
             let usesDescriptorTransform = mutation.isDynamic
                 && (mutation.kind == .upsert || mutation.isNewborn)
@@ -457,6 +460,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             if mutation.kind == .destroy {
                 if candidateLayers.removeValue(forKey: mutation.layerID) != nil {
                     candidateOrder.removeAll { $0 == mutation.layerID }
+                    orderChanged = true
                     candidateCreators.removeValue(forKey: mutation.layerID)
                     candidateTextTemplates.removeValue(forKey: mutation.layerID)
                     candidateDefinitionOrder.removeAll {
@@ -524,6 +528,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             guard mutation.kind == .upsert else { continue }
             if candidateLayers[mutation.layerID] == nil {
                 candidateOrder.append(mutation.layerID)
+                orderChanged = true
                 if let creator = mutation.ownerTarget {
                     candidateCreators[mutation.layerID] = creator
                     requiresRetirement = requiresRetirement || (Self.layerID(for: creator,
@@ -571,6 +576,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             case let .success(value): projected = value
             case let .failure(failure): return .failure(failure)
             }
+            orderChanged = orderChanged || projected != nil || requiresRetirement
             Self.finalizeTopology(requiresRetirement: requiresRetirement, projectedOrder: projected,
                 destroyedAuthoredLayerIDs: candidateDestroyedAuthoredLayerIDs, authoredLayerIDs: authoredLayerIDs,
                 cameraOriginInputLayerID: cameraOriginInputLayerID,
@@ -578,16 +584,17 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 definitionOrder: &candidateDefinitionOrder, definitions: &candidateDefinitions,
                 values: &candidateAuthoredValues)
         }
-        guard Set(candidateOrder).count == candidateOrder.count,
-              candidateLayers.keys.allSatisfy(candidateOrder.contains) else {
-            return .failure(.mutationOverflow("dynamic layer topology budget exceeded"))
+        // Value-only owner edits reuse the already admitted order.
+        if orderChanged || !hasUniqueAuthoredOrder {
+            let ids = Set(candidateOrder)
+            guard ids.count == candidateOrder.count,
+                  candidateLayers.keys.allSatisfy(ids.contains) else {
+                return .failure(.mutationOverflow("dynamic layer topology budget exceeded"))
+            }
         }
-        let dynamicTopologyChanged = Self.dynamicTopologyChanged(
-            currentOrder: order,
-            currentLayers: dynamicLayersByID,
-            candidateOrder: candidateOrder,
-            candidateLayers: candidateLayers
-        )
+        let dynamicTopologyChanged = publishingTopologyRevision && orderChanged
+            && Self.dynamicTopologyChanged(currentOrder: order, currentLayers: dynamicLayersByID,
+                candidateOrder: candidateOrder, candidateLayers: candidateLayers)
         order = candidateOrder
         dynamicLayersByID = candidateLayers
         modelGeometryByID = requiresRetirement
@@ -601,8 +608,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         authoredLayerValues = candidateAuthoredValues
         authoredDefinitionOrder = candidateDefinitionOrder
         authoredDefinitionsByTarget = candidateDefinitions
-        if publishingTopologyRevision,
-           dynamicTopologyChanged {
+        if dynamicTopologyChanged {
             topologyRevision &+= 1
         }
         return .success(.init(requiresRetirement: requiresRetirement))
@@ -623,34 +629,37 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     ) {
         if let projectedOrder { order = projectedOrder }
         guard requiresRetirement else { return }
-        var retiredDynamicIDs: Set<Int> = []
-        while true {
-            let newlyRetired = Set(creators.compactMap { dynamicID, creator -> Int? in
-                guard let creatorLayerID = layerID(for: creator, cameraOriginInputLayerID: cameraOriginInputLayerID),
-                      destroyedAuthoredLayerIDs.contains(creatorLayerID)
-                        || retiredDynamicIDs.contains(creatorLayerID)
-                        || (!authoredLayerIDs.contains(creatorLayerID) && layers[creatorLayerID] == nil)
-                else { return nil }
-                return dynamicID
-            }).subtracting(retiredDynamicIDs)
-            guard !newlyRetired.isEmpty else { break }
-            retiredDynamicIDs.formUnion(newlyRetired)
-            for layerID in newlyRetired {
-                layers.removeValue(forKey: layerID)
-                creators.removeValue(forKey: layerID)
+        var childrenByCreatorLayer: [Int: [Int]] = [:]
+        var retired = destroyedAuthoredLayerIDs
+        var queue: [Int] = []
+        for (id, creator) in creators {
+            guard let parent = layerID(for: creator, cameraOriginInputLayerID: cameraOriginInputLayerID) else { continue }
+            if destroyedAuthoredLayerIDs.contains(parent) || (!authoredLayerIDs.contains(parent) && layers[parent] == nil) {
+                if retired.insert(id).inserted { queue.append(id) }
+            } else {
+                childrenByCreatorLayer[parent, default: []].append(id)
             }
         }
-        let removedLayerIDs = destroyedAuthoredLayerIDs.union(retiredDynamicIDs)
-        guard !removedLayerIDs.isEmpty else { return }
-        order.removeAll { destroyedAuthoredLayerIDs.contains($0) || retiredDynamicIDs.contains($0) }
+        var index = 0
+        while index < queue.count {
+            let id = queue[index]
+            index += 1
+            layers.removeValue(forKey: id)
+            creators.removeValue(forKey: id)
+            for child in childrenByCreatorLayer[id, default: []] where retired.insert(child).inserted {
+                queue.append(child)
+            }
+        }
+        guard !retired.isEmpty else { return }
+        order.removeAll(where: retired.contains)
         definitionOrder.removeAll { target in
-            layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(removedLayerIDs.contains) ?? false
+            layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(retired.contains) ?? false
         }
         definitions = definitions.filter { target, _ in
-            !(layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(removedLayerIDs.contains) ?? false)
+            !(layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(retired.contains) ?? false)
         }
         values = values.filter { target, _ in
-            !(layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(removedLayerIDs.contains) ?? false)
+            !(layerID(for: target, cameraOriginInputLayerID: cameraOriginInputLayerID).map(retired.contains) ?? false)
         }
     }
 
@@ -808,12 +817,10 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 !externallyRejected.contains($0.ownerTarget)
             }
             let admission = preflightOwnerEffects(candidates, particleObservations: particleObservations)
-            let admittedOwners = Set(admission.admittedEffects.map(
-                \.ownerTarget
-            ))
-            var newlyRejected = rejectingExternally(
-                admission.admittedEffects, admission.layerPlan
-            ).intersection(admittedOwners)
+            var newlyRejected = rejectingExternally(admission.admittedEffects, admission.layerPlan)
+            if !newlyRejected.isEmpty {
+                newlyRejected.formIntersection(admission.admittedEffects.lazy.map(\.ownerTarget))
+            }
             if newlyRejected.isEmpty && !validateParticleTransitions(admission.layerPlan.particleTransitions) {
                 newlyRejected.formUnion(admission.admittedEffects.filter { !$0.particlePlaybackCommands.isEmpty }.map(\.ownerTarget))
             }

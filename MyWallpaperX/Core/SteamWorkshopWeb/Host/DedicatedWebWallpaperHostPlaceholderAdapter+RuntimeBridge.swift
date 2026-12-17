@@ -316,7 +316,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             if selection.usesFetchAll {
                 guard let snapshot = directorySnapshotsByProperty[propertyName],
                       snapshot.sourceDirectoryPath == candidateURL.path else { return nil }
-                resolvedURL = snapshot.filesByPath.keys.randomElement().map { URL(fileURLWithPath: $0) }
+                resolvedURL = snapshot.randomFilePath().map { URL(fileURLWithPath: $0) }
             } else {
                 scheduleRandomFileSnapshotRefresh(in: candidateURL, request: request)
                 resolvedURL = randomFilePoolsByDirectoryPath[candidateURL.path]?.paths.randomElement()

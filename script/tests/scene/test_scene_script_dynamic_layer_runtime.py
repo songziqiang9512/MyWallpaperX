@@ -45,9 +45,50 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        payload["soundHandleVolume"] = soundHandleVolume()\n'
     '        payload["imageAlignment"] = imageAlignment()\n'
     '        payload["scriptModel"] = scriptModelGeometry()\n'
+    '        payload["retirementWorklist"] = retirementWorklist()\n'
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])')
 HARNESS += r'''
 extension Harness {
+    static func retirementWorklist() -> [String: Bool] {
+        let layers: [SceneRenderDescriptor.Layer] = [11, 21].map {
+            .init(id: $0, visible: true, originXYZ: nil, scaleXYZ: nil, anglesXYZ: nil)
+        }
+        let descriptor = SceneRenderDescriptor(layers: layers, renderOrderLayerIDs: [11, 21])
+        let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [11, 21])
+        let peers = (1...64).map { id in
+            mutation(-id-128, fields: [.created], ownerTarget: .layer(layerID: 21, field: .origin))
+        }
+        let chain = (1...128).map { id in
+            mutation(-id, fields: [.created],
+                ownerTarget: .layer(layerID: id == 1 ? 11 : 1-id, field: .origin))
+        }
+        let born = succeeded(runtime.apply(chain + peers))
+        let initial = runtime.snapshot()
+        let allChanged = (0..<16).allSatisfy { i in
+            succeeded(runtime.apply([mutation(-3, text: "step \(i)", fields: [.text]),
+                                     mutation(21, dynamic: false, alpha: 0.3, fields: [.alpha])]))
+        }
+        let valueOnly = runtime.snapshot()
+        let retired = succeeded(runtime.apply([mutation(11, dynamic: false, kind: .destroy)]))
+        let current = runtime.snapshot()
+        let bad = SceneScriptDynamicLayerRuntime(
+            descriptor: .init(layers: layers, renderOrderLayerIDs: [11, 21, 11]),
+            authoredMutationLayerIDs: [11, 21])
+        let rejectsDuplicateOrder = !succeeded(bad.apply([mutation(21, dynamic: false, fields: [.visibility])]))
+        return [
+            "onlyBirthOrRetirementInvalidatesTopology": born && allChanged && retired
+                && valueOnly.topologyRevision == initial.topologyRevision
+                && current.topologyRevision == initial.topologyRevision + 1,
+            "entireCreatorChainRetiresAndPeerOrderSurvives": current.renderOrderLayerIDs == [21] + peers.map(\.layerID)
+                && current.dynamicLayers.map(\.id) == peers.map(\.layerID)
+                && !current.authoredLayerValues.keys.contains(.text(layerID: -128, field: .content)),
+            "valueOnlyAndRetiredSnapshotsDoNotRewriteEarlierFrames": initial.dynamicLayers.count == 192
+                && valueOnly.authoredLayerValues[.text(layerID: -3, field: .content)] == .string("step 15")
+                && current.authoredLayerValues[.layer(layerID: 21, field: .alpha)] == .scalar(0.3),
+            "invalidInitialOrderRemainsRejected": rejectsDuplicateOrder && bad.snapshot().authoredLayerValues.isEmpty,
+        ]
+    }
+
     static func scriptModelGeometry() -> [String: Bool] {
         let descriptor = SceneRenderDescriptor(layers: [], renderOrderLayerIDs: [])
         let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [])
@@ -810,6 +851,10 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
     def test_definition_revision_tracks_schema_changes_only(self) -> None:
         self.assertTrue(self.result["definitionRevisionBumped"])
         self.assertTrue(self.result["valueOnlyRevisionStable"])
+
+    def test_long_creator_chain_retires_without_touching_stable_peers(self) -> None:
+        failures = [key for key, ok in self.result["retirementWorklist"].items() if not ok]
+        self.assertEqual(failures, [])
 
     def test_topology_revision_tracks_dynamic_projection_only(self) -> None:
         self.assertTrue(self.result["styleBeforeCommit"])
