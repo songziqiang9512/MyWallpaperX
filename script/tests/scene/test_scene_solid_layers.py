@@ -353,7 +353,15 @@ enum SceneTextGeometry {
     }
 }
 
-enum SceneUserPropertyValue {}
+enum SceneUserPropertyValue {
+    case string(String), number(Double), bool(Bool)
+    static func parse(_ rawValue: Any?) -> SceneUserPropertyValue? {
+        if let value = rawValue as? String { return .string(value) }
+        if let value = rawValue as? NSNumber { return .number(value.doubleValue) }
+        if let value = rawValue as? Bool { return .bool(value) }
+        return nil
+    }
+}
 
 enum SceneUserPropertyKind {
     case sceneTexture

@@ -40,6 +40,11 @@ HARNESS = r'''
 import CryptoKit
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 private struct Output: Codable {
     let renamedPositive: Bool
     let unseenPositive: Bool

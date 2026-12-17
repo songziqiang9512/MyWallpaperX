@@ -22,7 +22,7 @@ struct SceneRenderDescriptor: Codable {
     var colorTargetFormat: ColorTargetFormat { .init() }
 
     struct Layer: Codable {
-        struct TextStyle: Codable { let screenAnchor: String? }
+        struct TextStyle: Codable { let screenAnchor: String?; var horizontalAlignment: String? = nil }
         let id: Int
         let name: String?
         let contentKind: String

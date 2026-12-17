@@ -42,6 +42,8 @@ nonisolated struct SceneDynamicSnapshot {
     subscript(_ target: SceneDynamicTarget) -> Resolved? { values[target] }
 }
 nonisolated struct SceneResolvedMaterialTemplate {
+    static let slotCounts = 8...10
+    static let samplerSlots = 0..<10
     struct SourceLighting { let pointCount: Int; let spotCount: Int }
     struct StaticUniformValue { let componentBitPatterns: [UInt64] }
 }

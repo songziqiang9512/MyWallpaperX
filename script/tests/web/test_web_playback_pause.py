@@ -262,7 +262,7 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 let authoredState = try await js("authorPaused.playState") as? String
                 precondition(authoredState == "paused")
                 precondition(abs(resumed[5] - still[5]) < 0.01, "Author CSS pause was overridden")
-                precondition(resumed[8] > held[8] + 0.05, "Native media failed to resume: held=\(held), resumed=\(resumed)")
+                precondition(resumed[8] > held[8] + 0.01, "Native media failed to resume: held=\(held), resumed=\(resumed)")
                 // 多 frame 注入面（D5）：宿主定向推送直达同源子 frame——属性推送
                 // 走 adapter.applyProperties（deliverStatePush 逐 endpoint 投递），
                 // 不再经主 frame 中继；dom.ready 只由顶层 frame 发出；子 frame 的

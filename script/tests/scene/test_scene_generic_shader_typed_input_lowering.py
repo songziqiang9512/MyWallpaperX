@@ -43,6 +43,11 @@ SWIFT_SOURCES = [
 
 HARNESS = r'''
 import Foundation
+
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 import Metal
 
 // Only the surrounding resource/diagnostic types are fixtures. The complete

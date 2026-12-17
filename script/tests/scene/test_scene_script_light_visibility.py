@@ -176,7 +176,7 @@ def lighting_fixture(work: Path) -> tuple[str, tuple[Path, ...]]:
     preamble = preamble.replace("struct SceneRenderDescriptor {",
             "struct SceneRenderDescriptor {\n    struct LightingDescriptor {" + lighting
             + "    var lighting: LightingDescriptor? = nil\n")
-    preamble = preamble.replace("struct TextStyle {", "struct TextStyle {\n        var limitWidth = false")
+    preamble = preamble.replace("struct TextStyle {", "struct TextStyle {\n        var limitWidth = false\n        var horizontalAlignment: String? = nil")
     preamble = preamble.replace("enum Kind {\n            case composition\n        }",
                                     "enum Kind: String { case composition, fullscreen }")
     preamble = preamble.replace("var spotLight: Int? = nil",

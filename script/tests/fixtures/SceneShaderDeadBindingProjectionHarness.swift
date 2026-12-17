@@ -1,6 +1,10 @@
 import Foundation
 import Metal
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 @main private enum DeadBindingProjectionHarness {
     static func main() throws {
         let arguments = CommandLine.arguments

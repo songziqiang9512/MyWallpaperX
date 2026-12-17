@@ -1,5 +1,9 @@
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 private func cacheRetentionInput(fragmentSource: String) ->
     SceneResolvedMaterialGenericShaderResolutionCache.Input
 {

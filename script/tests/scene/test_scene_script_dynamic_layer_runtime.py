@@ -156,7 +156,7 @@ extension Harness {
                 "alignmentAndScaleShareCommit": before[target] == nil && after[target] == .string("bottom")
                     && after[.layer(layerID: 10, field: .scale)] == .vector3(1, 3, 1),
                 "createdLiveAlignment": after[created] == .string("left"),
-                "textTargetRejected": after[rejected] == nil && admission.rejectedOwners.map(\.ownerTarget) == [peer],
+                "textTargetAccepted": after[rejected] == .string("bottom") && admission.rejectedOwners.isEmpty,
                 "valueChangeKeepsSchemaAndTopology": succeeded(update) && schema == runtime.authoredDefinitionRevision
                     && topology == runtime.topologyRevision]
     }

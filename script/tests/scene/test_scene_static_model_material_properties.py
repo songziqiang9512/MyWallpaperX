@@ -439,7 +439,7 @@ class SceneStaticModelMaterialPropertyTests(unittest.TestCase):
         support = STUBS.replace(swift_declaration(STUBS, "enum SceneShaderUserValueKind {"), "")
         support = support.replace(swift_declaration(support, "    struct ShaderValue {"), "")
         parser = "\nenum SceneDocumentLoader {\n" + "\n".join(swift_declaration(document, signature) for signature in [
-            "    nonisolated static func shaderValue(", "    nonisolated private static func scriptProperties(",
+            "    nonisolated static func shaderValue(",
             "    nonisolated private static func stringValue(",
             "    nonisolated private static func uniqueSorted(",
         ]) + "\n}\n"

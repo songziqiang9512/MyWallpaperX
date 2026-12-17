@@ -172,8 +172,8 @@ private func runOrdinaryCacheCases(
     prepared: Executor.PreparedGraph
 ) -> (
     failingCapabilities: Capabilities,
-    firstFailedVariant: Result<[UInt8], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>,
-    secondFailedVariant: Result<[UInt8], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>,
+    firstFailedVariant: Result<[UInt16], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>,
+    secondFailedVariant: Result<[UInt16], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>,
     results: [String: Bool]
 ) {
     guard let secondFrameBuffer = queue.makeCommandBuffer() else {
@@ -269,7 +269,7 @@ private func runOrdinaryCacheCases(
             && boundedCache.counters.capacityRejectionCount == 0
     }()
 
-    let failingCapabilities = capabilities(
+    let failingCapabilities: Capabilities = capabilities(
         ordinaryChain,
         catalog: catalog(
             for: ordinaryGraph,
@@ -286,11 +286,13 @@ private func runOrdinaryCacheCases(
         textureFormatSlots: SceneResolvedMaterialShaderSchema.textureFormatSlots(in: failingTemplate),
         maximumVariantCount: 1
     ) else { fatalError("failing cache rejected") }
-    let firstFailedVariant = failingVariantCache.precompileLaunchEnvelope(
+    let firstFailedVariant: Result<[UInt16], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure> =
+        failingVariantCache.precompileLaunchEnvelope(
         implicitFramebufferIdentity: input
     )
     let failedCountsAfterFirst = failingVariantCache.counters
-    let secondFailedVariant = failingVariantCache.precompileLaunchEnvelope(
+    let secondFailedVariant: Result<[UInt16], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure> =
+        failingVariantCache.precompileLaunchEnvelope(
         implicitFramebufferIdentity: input
     )
     let failedCountsAfterSecond = failingVariantCache.counters
@@ -322,9 +324,9 @@ private func runOrdinaryCacheCases(
             failedVariantRejectionIsCached,
     ]
     return (
-        failingCapabilities,
-        firstFailedVariant,
-        secondFailedVariant,
-        results
+        failingCapabilities: failingCapabilities,
+        firstFailedVariant: firstFailedVariant,
+        secondFailedVariant: secondFailedVariant,
+        results: results
     )
 }

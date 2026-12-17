@@ -823,13 +823,6 @@
       "path": "script/tests/scene/test_scene_wallpaper_async_launch.py",
       "scope": "SceneWallpaperAsyncLaunchTests.test_launch_availability_projection_preserves_fail_closed_fallback",
       "method": "assertIn",
-      "literal": "guard (0 ..< 8).contains(slot.index)",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_wallpaper_async_launch.py",
-      "scope": "SceneWallpaperAsyncLaunchTests.test_launch_availability_projection_preserves_fail_closed_fallback",
-      "method": "assertIn",
       "literal": "guard let readinessSlots = readinessComboSlotMask(template)",
       "count": 1
     },

@@ -32,6 +32,11 @@ SWIFT_SOURCES = [
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 private let vertex = """
 uniform mat4 g_ModelViewProjectionMatrix;
 attribute vec3 a_Position;

@@ -32,6 +32,11 @@ SWIFT_SOURCES.append(
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 @main
 private struct FloatArrayIndexHarness {
     static func main() throws {

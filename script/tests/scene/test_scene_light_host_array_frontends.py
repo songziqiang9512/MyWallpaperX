@@ -17,6 +17,10 @@ TOOLS = REPOSITORY_ROOT / "MyWallpaperX/Resources/SceneShaderCompilerTools"
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 @main enum LightArrayChecks {
     static func decoded(_ artifact: SceneGenericShaderProgramArtifact) -> Bool {
         artifact.makeProgram(expectedKey: "light-arrays",

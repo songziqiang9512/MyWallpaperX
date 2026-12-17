@@ -4,7 +4,7 @@ import simd
 
 struct SceneRenderDescriptor {
     struct Layer {
-        struct TextStyle { let screenAnchor: String? }
+        struct TextStyle { let screenAnchor: String?; var horizontalAlignment: String? = nil }
         var id: Int = 0
         var cameraPath: CameraPath? = nil
         var visible = true

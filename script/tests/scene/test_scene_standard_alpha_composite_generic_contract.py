@@ -31,6 +31,11 @@ FINALIZER_SOURCE = (
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 private struct AlphaOutput: Codable {
     let memberwiseAccepted: Bool
     let repeatedLocalsAccepted: Bool
