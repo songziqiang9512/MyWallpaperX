@@ -53,7 +53,10 @@ final class SteamWorkshopPreviewState {
     func reset() { image = nil }
 }
 struct PixabayDownloadedEntry { let id: Int }
-struct PixabayContent { var entries: [PixabayDownloadedEntry] = [] }
+struct PixabayContent {
+    var entries: [PixabayDownloadedEntry] = []
+    func entry(id: Int) -> PixabayDownloadedEntry? { entries.first { $0.id == id } }
+}
 final class PixabayService { var downloadedContent = PixabayContent() }
 enum PixabayDownloadedThumbnailStore {
     static var ids: [Int] = []

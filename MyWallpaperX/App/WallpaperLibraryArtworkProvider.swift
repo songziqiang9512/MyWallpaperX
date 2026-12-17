@@ -85,7 +85,7 @@ import AppKit
                 return { state.onChange = nil; state.reset() }
             case .pixabay:
                 guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)),
-                      let row = pixabay.downloadedContent.entries.first(where: { $0.id == id }) else { completion(nil); return {} }
+                      let row = pixabay.downloadedContent.entry(id: id) else { completion(nil); return {} }
                 let cancellation = ThumbnailCacheRequestCancellation()
                 PixabayDownloadedThumbnailStore.loadThumbnail(row, priority: .prefetch, cancellation: cancellation) { _, image in completion(image) }
                 return { cancellation.cancel() }

@@ -152,13 +152,12 @@ final class PixabayService: ObservableObject {
 
     private func publishDownloadedContent(_ entries: [PixabayDownloadedEntry], completedScan: Bool = false,
                                          status: WallpaperSourceScanStatus? = nil) {
-        let contentChanged = downloadedContent.entries != entries || (completedScan && downloadedContent.revision == 0)
-        let next = PixabayDownloadedContentSnapshot(
-            revision: contentChanged ? downloadedContent.revision &+ 1 : downloadedContent.revision,
-            entries: entries, status: status ?? downloadedContent.status)
-        if downloadedContent != next { downloadedContent = next }
-        let availableIDs = Set(entries.compactMap { $0.isAvailable ? $0.id : nil })
-        if downloadedIDs != availableIDs { downloadedIDs = availableIDs }
+        var next = downloadedContent
+        next.update(entries: entries, completedScan: completedScan, status: status)
+        if downloadedContent.revision != next.revision || downloadedContent.status != next.status {
+            downloadedContent = next
+        }
+        if downloadedIDs != next.availableIDs { downloadedIDs = next.availableIDs }
     }
 
     /// User-action fallback during the first async scan (and after external

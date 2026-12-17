@@ -426,6 +426,35 @@ BINDING_CHECKS = r'''
         url: folder.appendingPathComponent("bundled.png"), prepared: context, expectedReads: 0)
     try run("prepared-preset", key: "renamedMedia", kind: nil, raw: "images/alternate.png", expectedKind: .pathlikePreset,
         url: images.appendingPathComponent("alternate.png"), prepared: context, expectedReads: 0)
+    let liveDefinitions = (0..<120).map { index in
+        SteamWorkshopWebPropertyDefinition(key: "note\(index)", title: "Note", kind: .text,
+            runtimeType: "text", order: index, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .string("淡水 Lake"), options: [])
+    }
+    try Data("swap".utf8).write(to: images.appendingPathComponent("updated.png"))
+    let authoredPaths = ["images/alternate.png", "images/updated.png"]
+    for (index, path) in authoredPaths.enumerated() {
+        try Data("{\"preset\":{\"renamedMedia\":\"\(path)\",\"note0\":\"Current note \(index)\"}}".utf8).write(to: project, options: .atomic)
+        let expectedFile = folder.appendingPathComponent(path)
+        for overrides in [nil, ["note0": SteamWorkshopWebPropertyValue.string("Preview")]] {
+            optionReads.reset()
+            let json = service.effectiveWebPropertiesJSONString(for: record, definitions: liveDefinitions, valuesOverride: overrides)!
+            check(optionReads.urls == [project], "whole live property bag reads the authored shell only once")
+            let object = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: [String: Any]]
+            check(object.count == 121 && object["renamedMedia"]?["value"] as? String == expectedFile.path
+                && object["note0"]?["value"] as? String == (overrides?["note0"]?.stringValue ?? "Current note \(index)"),
+                "preserve authored resource, a later edit and ordinary overrides together")
+            optionReads.reset()
+            let grants = service.resolvedWebResourceGrants(for: record, definitions: liveDefinitions,
+                valuesOverride: overrides, effectiveRootURL: folder)
+            check(optionReads.urls == [project],
+                "whole live grant projection reads the authored shell only once")
+            check(grants.contains { $0.kind == .file && $0.url == expectedFile }
+                && !grants.contains { $0.allowsCanonicalURL(sibling) },
+                "only the actual current bundled target is granted")
+        }
+    }
     print("web-binding-projection:" + String(decoding: try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys]), as: UTF8.self))
     print("web-binding-reads:" + String(decoding: try JSONSerialization.data(withJSONObject: reads, options: [.sortedKeys]), as: UTF8.self))
     return rows

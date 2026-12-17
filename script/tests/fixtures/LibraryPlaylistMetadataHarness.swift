@@ -64,10 +64,57 @@ import SQLite3
               isPublishedLocally: true, isAvailable: true)
     }
 
+    static func coverReadScope(in root: URL) async throws -> [String: Bool] {
+        let url = root.appendingPathComponent("cover-read-scope.sqlite")
+        let store = UserCollectionsStore(url: url)
+        let epoch = try await store.snapshot().resetEpoch
+        let date = Date(timeIntervalSince1970: 352.125)
+        let keys = ["00000000-0000-0000-0000-00000000000A", "00000000-0000-0000-0000-00000000000B",
+                    "00000000-0000-0000-0000-00000000000D"]
+        let ids = keys.map { UUID(uuidString: $0)! }
+        let covers = ids.prefix(2).enumerated().map {
+            WallpaperPlaylistCoverAsset(id: $0.element, imageData: Data([UInt8($0.offset + 1)]), pixelWidth: 2, pixelHeight: 3)
+        }
+        let rows = (0..<12).map { i in
+            WallpaperPlaylist(name: "List \(i)", createdAt: date, sidebarRank: i,
+                customCoverAssetID: i == 3 ? nil : covers[i % 2].id)
+        }
+        let state = try await store.apply(rows.enumerated().map { index, row in
+            index < 2 ? .createPlaylistWithCover(row, covers[index]) : .createPlaylist(row)
+        }, expectedEpoch: epoch)
+        let read = try await store.playlistCoverAssets(ids: Set(ids.reversed()), expectedEpoch: epoch)
+        let none = try await store.playlistCoverAssets(ids: [], expectedEpoch: epoch)
+        var result = ["shared-cover-reads-retain-exact-metadata-and-sort-by-original-key": state.playlists == rows
+            && read == covers && none.isEmpty]
+        do {
+            _ = try await store.playlistCoverAssets(ids: [], expectedEpoch: ids[2])
+            result["empty-cover-request-still-validates-reset-epoch"] = false
+        } catch UserCollectionsError.staleResetEpoch { result["empty-cover-request-still-validates-reset-epoch"] = true }
+        // A held, prior snapshot must not trust an old existence result on the
+        // next transaction, even with this actor and exact same cover IDs.
+        _ = try sql(url, "DELETE FROM playlist_cover_assets WHERE id='\(keys[0])';")
+        do {
+            _ = try await store.snapshot()
+            result["cover-existence-is-never-reused-across-snapshots"] = false
+        } catch UserCollectionsError.invalidCoverAsset { result["cover-existence-is-never-reused-across-snapshots"] = true }
+        _ = try sql(url, "INSERT INTO playlist_cover_assets VALUES('\(keys[0])',X'01',2,3);")
+        let restored = try await store.snapshot()
+        result["valid-snapshot-can-reopen-after-prior-foreign-asset-reference-failure"] = restored == state
+        _ = try sql(url, "UPDATE playlist_cover_assets SET pixel_height=0 WHERE id='\(keys[1])';")
+        do {
+            _ = try await store.playlistCoverAssets(ids: Set(ids), expectedEpoch: epoch)
+            result["batch-never-hides-a-later-corrupt-cover"] = false
+        } catch UserCollectionsError.corruptData(let field) { result["batch-never-hides-a-later-corrupt-cover"] = field == "cover data" }
+        _ = try sql(url, "UPDATE playlist_cover_assets SET pixel_height=3 WHERE id='\(keys[1])';")
+        let again = try await store.playlistCoverAssets(ids: Set(ids), expectedEpoch: epoch)
+        result["new-cover-read-retries-cleanly-after-a-corrupt-row"] = again == covers
+        return result
+    }
+
     @MainActor static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let date = Date(timeIntervalSince1970: 100)
-        var checks: [String: Bool] = [:]
+        var checks = try await coverReadScope(in: root)
         let legacyURL = root.appendingPathComponent("legacy.sqlite")
         let legacyEpoch = UUID(), old = WallpaperPlaylist(name: "Legacy", createdAt: date,
             modifiedAt: date.addingTimeInterval(20), sidebarRank: 4)

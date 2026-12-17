@@ -96,11 +96,8 @@ import Combine
             steamPreviewURLs[reference] = .some(url)
             return url
         }
-        let pixabayEntries = pixabay.downloadedContent.entries
+        let pixabayContent = pixabay.downloadedContent
         let imageEntries = images.snapshot.records
-        lazy var pixabayIndices = Dictionary(pixabayEntries.indices.lazy.map {
-            (pixabayEntries[$0].id, $0)
-        }, uniquingKeysWith: { first, _ in first })
         lazy var imageIndices = Dictionary(imageEntries.indices.lazy.map {
             (imageEntries[$0].id, $0)
         }, uniquingKeysWith: { first, _ in first })
@@ -154,8 +151,7 @@ import Combine
             let reference = receipt.id.reference
             let localKey: String?
             let available: Bool
-            if reference.provider == .pixabay, let id = Int(reference.sourceID), let index = pixabayIndices[id] {
-                let record = pixabayEntries[index]
+            if reference.provider == .pixabay, let id = Int(reference.sourceID), let record = pixabayContent.entry(id: id) {
                 available = record.isAvailable; localKey = record.thumbnailSourceKey ?? record.localURL.absoluteString
             } else if let id = OnlineImageAssetID(reference: reference), let index = imageIndices[id] {
                 available = !images.snapshot.unavailable.contains(id)
@@ -212,7 +208,7 @@ import Combine
                 }
             case .cancel: if let attempt = UUID(uuidString: row.id.attemptID) { pixabay.cancelDownload(id: id, attemptID: attempt) }
             case .revealFile:
-                if let record = pixabay.downloadedContent.entries.first(where: { $0.id == id && $0.isAvailable }) {
+                if let record = pixabay.downloadedContent.entry(id: id, requiringAvailability: true) {
                     FinderRevealCoordinator.shared.reveal([record.localURL])
                 }
             default: break
@@ -302,7 +298,7 @@ import Combine
             return { cancellation.cancel() }
         }
         if reference.provider == .pixabay, let id = Int(reference.sourceID) {
-            if let entry = pixabay.downloadedContent.entries.first(where: { $0.id == id && $0.isAvailable }) {
+            if let entry = pixabay.downloadedContent.entry(id: id, requiringAvailability: true) {
                 let cancellation = ThumbnailCacheRequestCancellation()
                 PixabayDownloadedThumbnailStore.loadThumbnail(entry, request: request, priority: .visible, cancellation: cancellation) { _, image in receive(image) }
                 return { cancellation.cancel() }

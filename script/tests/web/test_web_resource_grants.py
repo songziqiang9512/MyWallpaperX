@@ -517,7 +517,9 @@ final class SteamWorkshopService {
     var definitions: [SteamWorkshopWebPropertyDefinition] = []
     func webPropertyDefinitions(for record: SteamWorkshopDownloadRecord) -> [SteamWorkshopWebPropertyDefinition] { definitions }
     static func webPresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] { record.presets }
-    func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] { record.presets }
+    func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
+    ) -> [String: SteamWorkshopWebPropertyValue] { presets() ?? record.presets }
     func webShellResourcePathLikeKeys(for record: SteamWorkshopDownloadRecord) -> Set<String> { Set(record.presets.keys.map { $0.lowercased() }) }
     static func normalizedWebColorRuntimeString(from raw: String) -> String? { nil }
     static func trimmedNonEmptyString(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }

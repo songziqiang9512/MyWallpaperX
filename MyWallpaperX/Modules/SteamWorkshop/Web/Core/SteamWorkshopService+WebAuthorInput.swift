@@ -144,14 +144,16 @@ extension SteamWorkshopService {
         }
         let candidateRoots: [Root]
         let pathlikePresetValues: [String: SteamWorkshopWebPropertyValue]
-        var pathlikeKeys: Set<String> { Set(pathlikePresetValues.keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }) }
+        var pathlikeKeys: Set<String> { Self.normalizedPathlikeKeys(pathlikePresetValues) }
+
+        static func normalizedPathlikeKeys(_ presets: [String: SteamWorkshopWebPropertyValue]) -> Set<String> {
+            Set(presets.keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        }
 
         nonisolated static func make(record: SteamWorkshopDownloadRecord,
             presets: [String: SteamWorkshopWebPropertyValue], roots: [Root]) -> Self {
-            Self(candidateRoots: roots, pathlikePresetValues: record.isDependencyBackedWeb ? presets.filter {
-                guard let path = $0.value.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return false }
-                return SteamWorkshopService.fallbackResourceSemantic(forKey: $0.key, rawPath: path) != nil
-            } : [:])
+            Self(candidateRoots: roots,
+                pathlikePresetValues: record.isDependencyBackedWeb ? SteamWorkshopService.webResourcePathLikePresetValues(presets) : [:])
         }
     }
 

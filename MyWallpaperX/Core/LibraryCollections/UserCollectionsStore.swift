@@ -27,7 +27,10 @@ actor UserCollectionsStore {
         try open()
         return try transaction("DEFERRED") {
             try requireEpoch(expectedEpoch)
-            return try ids.sorted { $0.uuidString < $1.uuidString }.compactMap { try readCoverAsset($0) }
+            var lookup: OpaquePointer?
+            defer { sqlite3_finalize(lookup) }
+            return try ids.map { (id: $0, key: $0.uuidString) }.sorted { $0.key < $1.key }
+                .compactMap { try readCoverAsset($0.id, key: $0.key, lookup: &lookup) }
         }
     }
 
@@ -605,21 +608,21 @@ actor UserCollectionsStore {
     private func readPlaylist(_ id: UUID) throws -> WallpaperPlaylist {
         var result: WallpaperPlaylist?
         try rows("SELECT id,name,created_at,modified_at,sidebar_rank,description_text,custom_cover_asset_id FROM playlists WHERE id=?", [.text(id.uuidString)]) {
-            result = try playlist($0)
+            result = try playlist($0, validatingCover: requireCoverAsset)
         }
         guard let result else { throw UserCollectionsError.missingPlaylist }
         return result
     }
 
-    private func playlist(_ statement: OpaquePointer) throws -> WallpaperPlaylist {
+    private func playlist(_ statement: OpaquePointer, validatingCover: (UUID) throws -> Void) throws -> WallpaperPlaylist {
         guard let id = UUID(uuidString: try text(statement, 0)) else { throw UserCollectionsError.corruptData("playlist UUID") }
         let description = sqlite3_column_type(statement, 5) == SQLITE_NULL ? nil : try text(statement, 5)
         var assetID: UUID?
         if sqlite3_column_type(statement, 6) != SQLITE_NULL {
             guard let value = UUID(uuidString: try text(statement, 6)) else { throw UserCollectionsError.corruptData("cover UUID") }
+            try validatingCover(value)
             assetID = value
         }
-        try requireCoverAsset(assetID)
         return WallpaperPlaylist(id: id, name: try text(statement, 1),
             createdAt: Date(timeIntervalSince1970: sqlite3_column_double(statement, 2)),
             modifiedAt: Date(timeIntervalSince1970: sqlite3_column_double(statement, 3)),
@@ -635,14 +638,21 @@ actor UserCollectionsStore {
     }
 
     private func requireCoverAsset(_ id: UUID?) throws {
-        if let id, try integer("SELECT COUNT(*) FROM playlist_cover_assets WHERE id=?", [.text(id.uuidString)]) != 1 {
-            throw UserCollectionsError.invalidCoverAsset
-        }
+        guard let id else { return }
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        try requireCoverAsset(id, lookup: &lookup)
     }
 
-    private func readCoverAsset(_ id: UUID) throws -> WallpaperPlaylistCoverAsset? {
+    private func requireCoverAsset(_ id: UUID, lookup: inout OpaquePointer?) throws {
+        let query = try reuse("SELECT COUNT(*) FROM playlist_cover_assets WHERE id=?", &lookup)
+        guard try integer(query, [.text(id.uuidString)]) == 1 else { throw UserCollectionsError.invalidCoverAsset }
+    }
+
+    private func readCoverAsset(_ id: UUID, key: String, lookup: inout OpaquePointer?) throws -> WallpaperPlaylistCoverAsset? {
         var result: WallpaperPlaylistCoverAsset?
-        try rows("SELECT image_data,pixel_width,pixel_height FROM playlist_cover_assets WHERE id=?", [.text(id.uuidString)]) { statement in
+        let query = try reuse("SELECT image_data,pixel_width,pixel_height FROM playlist_cover_assets WHERE id=?", &lookup)
+        try rows(query, [.text(key)]) { statement in
             let count = Int(sqlite3_column_bytes(statement, 0))
             let width = Int(sqlite3_column_int64(statement, 1)), height = Int(sqlite3_column_int64(statement, 2))
             guard WallpaperPlaylistCoverAsset.allowsCopy(encodedByteCount: count, pixelWidth: width, pixelHeight: height),
@@ -656,7 +666,9 @@ actor UserCollectionsStore {
 
     private func saveCoverAsset(_ asset: WallpaperPlaylistCoverAsset) throws {
         guard asset.isValidControlledCopy else { throw UserCollectionsError.invalidCoverAsset }
-        if let existing = try readCoverAsset(asset.id) {
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
+        if let existing = try readCoverAsset(asset.id, key: asset.id.uuidString, lookup: &lookup) {
             guard existing == asset else { throw UserCollectionsError.invalidCoverAsset }
             return
         }
@@ -686,9 +698,15 @@ actor UserCollectionsStore {
 
     private func readSnapshot() throws -> UserCollectionsSnapshot {
         guard let epoch = UUID(uuidString: try meta("reset_epoch") ?? "") else { throw UserCollectionsError.corruptData("reset epoch") }
-        var playlists: [WallpaperPlaylist] = []
-        try rows("SELECT id,name,created_at,modified_at,sidebar_rank,description_text,custom_cover_asset_id FROM playlists ORDER BY sidebar_rank,created_at,id") { statement in
-            playlists.append(try playlist(statement))
+        var playlists: [WallpaperPlaylist] = [], validatedCovers = Set<UUID>()
+        do {
+            var coverLookup: OpaquePointer?
+            defer { sqlite3_finalize(coverLookup) }
+            try rows("SELECT id,name,created_at,modified_at,sidebar_rank,description_text,custom_cover_asset_id FROM playlists ORDER BY sidebar_rank,created_at,id") { statement in
+                playlists.append(try playlist(statement) { id in
+                    if validatedCovers.insert(id).inserted { try requireCoverAsset(id, lookup: &coverLookup) }
+                })
+            }
         }
         var members: [WallpaperPlaylistMember] = []
         // Members arrive grouped by playlist. Only reuse an ID for an exact repeat of validated text.
@@ -883,8 +901,13 @@ actor UserCollectionsStore {
         return result
     }
     private func integer(_ sql: String, _ values: [Value] = []) throws -> Int64 {
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        return try integer(statement, values)
+    }
+    private func integer(_ statement: OpaquePointer, _ values: [Value]) throws -> Int64 {
         var result: Int64?
-        try rows(sql, values) { result = sqlite3_column_int64($0, 0) }
+        try rows(statement, values) { result = sqlite3_column_int64($0, 0) }
         guard let result else { throw UserCollectionsError.corruptData("missing integer") }
         return result
     }

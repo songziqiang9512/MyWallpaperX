@@ -150,6 +150,24 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
             && service.downloadedContent.status == .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
             && publications.last == service.downloadedContent
         let sourceRow = service.downloadedContent.entries.first { $0.id == 1 }!
+        var unavailable = sourceRow
+        unavailable.isAvailable = false
+        let duplicate = PixabayDownloadedContentSnapshot(revision: 1,
+            entries: [unavailable, sourceRow, unavailable], status: .initial)
+        checks["publishedLookupDistinguishesFirstOwnerFromFirstAvailableDuplicate"] =
+            duplicate.entry(id: sourceRow.id) == unavailable
+            && duplicate.entry(id: sourceRow.id, requiringAvailability: true) == sourceRow
+            && duplicate.availableIDs == [sourceRow.id]
+            && duplicate.entry(id: -1) == nil
+        var snapshot = duplicate
+        snapshot.update(entries: [unavailable], completedScan: false, status: nil)
+        let snapshotReady = WallpaperSourceScanStatus(phase: .ready(warnings: []), hasSuccessfulScan: true)
+        snapshot.update(entries: snapshot.entries, completedScan: true, status: snapshotReady)
+        checks["rewritingRowsRetiresOffsetsAndStatusOnlyKeepsTheNewPublication"] =
+            snapshot.revision == 2 && snapshot.status == snapshotReady
+            && snapshot.entry(id: sourceRow.id) == unavailable
+            && snapshot.entry(id: sourceRow.id, requiringAvailability: true) == nil
+            && snapshot.availableIDs.isEmpty && duplicate.entry(id: sourceRow.id, requiringAvailability: true) == sourceRow
         let explicitPublished = service.libraryContentItemForExplicitPlayback(id: 1)
         checks["explicit-action-reuses-source-metadata-and-never-infers-a-backing-alias"] = explicitPublished?.metadata.fileSizeBytes == Int64(sourceRow.fileSize)
             && explicitPublished?.metadata.createdAt == sourceRow.creationDate && explicitPublished?.aliases.isEmpty == true

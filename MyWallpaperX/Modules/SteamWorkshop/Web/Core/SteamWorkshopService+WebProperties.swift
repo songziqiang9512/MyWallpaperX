@@ -51,7 +51,7 @@ extension SteamWorkshopService {
     }
 
     func updateWebPropertyValue(_ value: SteamWorkshopWebPropertyValue, for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) {
-        let baselineValue = webPropertyBaselineValues(for: record, definitions: [definition])[definition.key] ?? definition.defaultValue
+        let baselineValue = Self.webPresetValues(for: record)[definition.key] ?? definition.defaultValue
         var overrides = webPropertyOverrides(for: record)
         if value == baselineValue {
             overrides.removeValue(forKey: definition.key)
