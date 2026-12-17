@@ -86,7 +86,7 @@ flowchart LR
 | 页面装配与能力路由 | `App/`显式装配；必要时按职责扩展现Composition，不继续往单文件堆分支 | service locator/插件注册平台 |
 | 用户关系与播放 | 原Workspace/Query/Commands/Store/Sequence | 远端全站扫描和认证 |
 
-浏览会话只拥有查询、页token、结果、失败和请求代次；Shell继续拥有当前页、缩放、滚动锚点和命令域。来源专用筛选/排序/搜索只在typed Query保存一份，工具栏读写该Query，不与Shell通用search再互相镜像。借用Grid处理远端值时，远端页面不进入本地Catalog，不启用本地下拉计数、拖入列表或删除文件。浏览容器实现原`ListThumbnailTintProviding`和网格可见/退出回调，沿原首内容轻染及模态输入边界，不另建滚动观察时钟。
+浏览会话只拥有查询、页token、结果、失败和请求代次；Shell继续拥有当前页、缩放、滚动锚点和命令域。来源专用筛选/排序/搜索只在typed Query保存一份，工具栏读写该Query，不与Shell通用search再互相镜像。借用Grid处理远端值时，远端页面不进入本地Catalog，不启用本地下拉计数、拖入列表或删除文件。浏览容器实现原`ListThumbnailTintProviding`和网格可见/退出回调，沿原首内容轻染及模态输入边界，不另建滚动观察时钟。 网格用有序结果数组持有作品和卡片，索引只保存位置；远端作品 ID 和本地发布引用字节完全一致时共用一份索引。详情、选中动作与菜单查询当前会话：只有索引仍对应同一份唯一结果时才能直接取位置。会话先于网格换页或出现重复引用时，仍以当前会话首个匹配作品为准。
 
 `OnlineImageLibrary` 统一管理两站的本地文件、下载任务和记录。它不导入SIL生成第二UUID/索引；本地图片卡可复用SIL现有路径缩略图provider，文件可用性仍归此publication owner。Pixabay视频、Steam获取和用户自己导入的图片继续归原owner。
 

@@ -156,7 +156,8 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Shared/Components/ActionMenuItem.swift', 'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',
             'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift', 'Core/OnlineImages/OnlineImageModels.swift',
             'Core/OnlineImages/OnlineImageContentProjection.swift']]
-        observed = [app, commands, recovery, fixture, *sources, CATALOG, Path(__file__),
+        browser = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
+        observed = [app, browser, commands, recovery, fixture, *sources, CATALOG, Path(__file__),
                     ROOT / 'script/tests/steam/test_steam_library_interactions.py',
                     ROOT / 'script/tests/ui/test_ui_library_algorithms.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
@@ -172,6 +173,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         template = fixture.read_text()
         self.assertEqual(template.count('// ACTUAL_IMAGE_MENU'), 1)
         for marker, body in {
+            '// ACTUAL_CURRENT_ARTWORK': declaration(browser.read_text(), '    func currentArtwork('),
             '// ACTUAL_LIBRARY_FAVORITE_STATE': declaration(commands.read_text(), 'nonisolated struct WallpaperLibraryFavoriteActionState'),
             '// ACTUAL_LIBRARY_CONTEXT_MENU': declaration(commands.read_text(), '    func contextMenu('),
             '// ACTUAL_LIBRARY_DOWNLOAD_RECOVERY': actual_recovery,
