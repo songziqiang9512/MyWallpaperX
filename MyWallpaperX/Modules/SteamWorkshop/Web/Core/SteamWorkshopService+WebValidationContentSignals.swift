@@ -60,42 +60,38 @@ extension SteamWorkshopService {
         return !pointerMarkers.contains { lowered.contains($0) }
     }
 
-    nonisolated static func webContentReferencesSchemeColorUserProperty(lowered: String) -> Bool {
-        let patterns = [
-            #"\.\s*schemecolor\b"#,
-            #"\[\s*['"]schemecolor['"]\s*\]"#
-        ]
+    private nonisolated static let schemeColorPropertyPatterns = [
+        #"\.\s*schemecolor\b"#,
+        #"\[\s*['"]schemecolor['"]\s*\]"#
+    ].map { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+
+    private nonisolated static let uncertainPropertyPatterns = [
+        #"\bproperties\s*\[\s*(?!['"])"#,
+        #"\bfor\s*\([^)]*\bin\s*properties\b"#,
+        #"\bfor\s*\([^)]*\bof\s*(?:object\.(?:keys|values|entries)\s*\(\s*)?properties\b"#
+    ].map { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+
+    private nonisolated static func anyWebPropertyMatch(in text: String, patterns: [NSRegularExpression?]) -> Bool {
+        let range = NSRange(location: 0, length: text.utf16.count)
         return patterns.contains { pattern in
-            guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-                return true
-            }
-            let range = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
-            return expression.firstMatch(in: lowered, options: [], range: range) != nil
+            // A compile failure retains the original conservative result.
+            guard let pattern else { return true }
+            return pattern.firstMatch(in: text, range: range) != nil
         }
     }
 
+    nonisolated static func webContentReferencesSchemeColorUserProperty(lowered: String) -> Bool {
+        anyWebPropertyMatch(in: lowered, patterns: schemeColorPropertyPatterns)
+    }
+
     nonisolated static func webContentHasUncertainUserPropertyUsage(lowered: String) -> Bool {
-        guard lowered.contains("applyuserproperties") else {
-            return false
-        }
+        guard lowered.contains("applyuserproperties") else { return false }
         if lowered.contains("object.keys(properties)")
             || lowered.contains("object.values(properties)")
             || lowered.contains("object.entries(properties)") {
             return true
         }
-
-        let patterns = [
-            #"\bproperties\s*\[\s*(?!['\"])"#,
-            #"\bfor\s*\([^)]*\bin\s*properties\b"#,
-            #"\bfor\s*\([^)]*\bof\s*(?:object\.(?:keys|values|entries)\s*\(\s*)?properties\b"#
-        ]
-        return patterns.contains { pattern in
-            guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-                return true
-            }
-            let range = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
-            return expression.firstMatch(in: lowered, options: [], range: range) != nil
-        }
+        return anyWebPropertyMatch(in: lowered, patterns: uncertainPropertyPatterns)
     }
 
     nonisolated static func webDisplayConditionRequiresFallback(_ condition: String?) -> Bool {

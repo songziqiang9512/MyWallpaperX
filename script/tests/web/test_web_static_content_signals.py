@@ -7,12 +7,124 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from script.tests.web.test_web_compat_parity import source_block
+
 
 ROOT = Path(__file__).resolve().parents[3]
 SIGNAL_SOURCE = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/WebStaticFileSignalScanner.swift"
 
 
+WEB = SIGNAL_SOURCE.parent
+
+
+def graph_source() -> str:
+    def read(name: str) -> str:
+        return (WEB / name).read_text()
+
+    facts = read("SteamWorkshopWebResolvedRuntimeModelTypes.swift")
+    signals = read("SteamWorkshopService+WebValidationContentSignals.swift")
+    graph = read("SteamWorkshopWebResolvedRuntimeDiagnostics.swift")
+    helpers = read("SteamWorkshopService+WebProjectSupport.swift")
+    # Reuse real summary, resolver and regex helpers; stub only the unrelated
+    # record and authored definition carriers.
+    return ("import Foundation\nstruct SteamWorkshopDownloadRecord {}\n"
+        "nonisolated struct SteamWorkshopWebPropertyDefinition { nonisolated enum Kind { case directory }; let kind: Kind; let directoryMode: String? }\n"
+        "enum WebAuthorFileReader { struct Observation { let content: String; let isTruncated: Bool; let containsServiceWorker: Bool } }\n"
+        + source_block(facts, "struct ResolvedWebStaticContentSummary")
+        + "\nstruct SteamWorkshopService {\n" + source_block(graph, "nonisolated func resolvedWebStaticContentSummary(")
+        + "\n" + source_block(helpers, "enum WebResourceReference")
+        + "\n" + helpers[helpers.index("    private nonisolated static let localResourceReferencePattern"):]
+        + "\n" + signals.replace("import Foundation\n", "", 1)
+             .replace(source_block(signals, "nonisolated static func webDisplayConditionRequiresFallback("), "")
+    )
+
+GRAPH_HARNESS = r'''
+import Foundation
+
+@main struct GraphCheck {
+    static func main() async throws {
+        let service = SteamWorkshopService()
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let page = root.appendingPathComponent("index.html"), script = root.appendingPathComponent("a.js")
+        let style = root.appendingPathComponent("b.css"), missed = root.appendingPathComponent("miss.js")
+        let contents = """
+        😀<SCRIPT src='a.js'></script><link href='b.css'>
+        <script src='miss.js?q=1'></script>
+        fetch('https://CDN.example.test/a.MJS'); fetch('http://127.0.0.1/data.json');
+        navigator.serviceWorker.register('worker'); WebAssembly.instantiateStreaming(fetch('shader.wasm'));
+        wallpaperPropertyListener.applyUserProperties = function(properties) { if (properties [active]) {} };
+        """
+        let data: [URL: String] = [page: contents + String(repeating: "<script src='a.js?dup=1'></script>", count: 300),
+                                  script: "let x = values.SchemeColor; /* src='index.html' */",
+                                  style: "body:hover{ background:url('textures/clip.webm'); }"]
+        let before = Set([page, script, style])
+        var seen: [String] = [], checked: [String] = [], observed: [String] = []
+        let summary = service.resolvedWebStaticContentSummary(for: .init(), entryURL: page, rootURL: root,
+            propertyDefinitions: [.init(kind: .directory, directoryMode: "FETCHALL"), .init(kind:.directory, directoryMode:"ondemand")],
+            read: { url in
+                seen.append(url.lastPathComponent)
+                return data[url].map { .init(content: $0, isTruncated: url == script, containsServiceWorker: false) }
+            },
+            exists: { url in checked.append(url.lastPathComponent); return before.contains(url) },
+            observeReference: { path, source, url in
+                observed.append("\(source.lastPathComponent):\(path):\(url?.lastPathComponent ?? "nil")")
+            })
+        precondition(seen == ["index.html", "a.js", "b.css"] && checked.count == 304)
+        precondition(checked.filter { $0 == "a.js" }.count == 301 && checked.contains(missed.lastPathComponent))
+        precondition(observed.count == checked.count && observed.first == "index.html:a.js:a.js")
+        precondition(summary.referencesSchemeColorUserProperty && summary.hasUncertainUserPropertyUsage
+            && summary.usesWebMResource && summary.usesHoverOnlyInteraction && summary.usesServiceWorkerRegistration
+            && summary.usesWASMStreaming && summary.hasTruncatedStaticAnalysis
+            && summary.hasFetchAllDirectoryProperty && summary.hasOnDemandDirectoryProperty)
+        precondition(summary.externalDependencyHosts == ["127.0.0.1", "cdn.example.test"]
+            && summary.localhostDependencyHosts == ["127.0.0.1"]
+            && summary.remoteScriptDependencyHosts == ["cdn.example.test"])
+        let supplied: [(String,Bool,Bool)] = [
+            ("emoji📷.schemecolor",true,false),
+            ("['schemecolor']",true,false),
+            ("applyuserproperties = p => properties[I]",false,true),
+            ("applyuserproperties = p => {...object.keys(properties)}",false,true),
+            ("x [\"schemecolor\"] rest applyuserproperties for (let x in properties) {}",true,true),
+            ("other.schemecolored",false,false),
+            ("p.schemecoloré",false,false),
+            ("\u{FEFF}applyuserproperties = () => 0\r\n x.\tSCHEMECOLOR",true,false)
+        ]
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 { group.addTask {
+                for (input,expectedColor,expectedUncertain) in supplied {
+                    let lowered = input.lowercased()
+                    precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: lowered) == expectedColor, input)
+                    precondition(SteamWorkshopService.webContentHasUncertainUserPropertyUsage(lowered: lowered) == expectedUncertain, input)
+                }
+            } }
+        }
+        print("author-graph-receipt-pass")
+    }
+}
+'''
+
+
 class WebStaticContentSignalTests(unittest.TestCase):
+    def test_author_summary_keeps_each_reference_but_reads_each_dependency_once(self):
+        compiler = shutil.which("swiftc")
+        if compiler is None:
+            self.skipTest("swiftc is unavailable")
+        with tempfile.TemporaryDirectory(prefix="mwx-web-graph-") as raw:
+            folder = Path(raw)
+            harness = folder / "Graph.swift"
+            sources = folder / "Production.swift"
+            harness.write_text(GRAPH_HARNESS, encoding="utf-8")
+            sources.write_text(graph_source(), encoding="utf-8")
+            executable = folder / "graph"
+            built = subprocess.run([compiler, "-swift-version", "6", "-strict-concurrency=complete",
+                "-default-isolation", "MainActor", "-parse-as-library", str(harness),
+                str(sources), str(SIGNAL_SOURCE), "-o", str(executable)],
+                capture_output=True, text=True, timeout=90)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            result = subprocess.run([str(executable)], cwd=folder, capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("author-graph-receipt-pass", result.stdout)
+
     def test_truncated_files_receive_bounded_service_worker_scan(self) -> None:
         swiftc = shutil.which("swiftc")
         if swiftc is None:

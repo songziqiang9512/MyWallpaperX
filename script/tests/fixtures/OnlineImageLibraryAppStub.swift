@@ -1,6 +1,18 @@
 import Combine
 import Foundation
 
+extension OnlineImageLocalSnapshot {
+    init(records: [OnlineImageLocalRecord], unavailable: Set<OnlineImageAssetID> = [],
+         sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:], revision: UInt64 = 0) {
+        self.init(unavailable: unavailable, sourceStatuses: sourceStatuses, revision: revision)
+        setRecordsForFixture(records)
+    }
+
+    mutating func setRecordsForFixture(_ values: [OnlineImageLocalRecord]) {
+        for source in OnlineImageSource.allCases { replaceRecords(values.filter { $0.id.source == source }, in: source) }
+    }
+}
+
 /// Request facts only; the controlled cache leaf never performs network I/O.
 nonisolated struct OnlineImageFixtureThumbnailRequest: Sendable {
     let url: URL
@@ -21,6 +33,7 @@ nonisolated struct OnlineImageFixtureThumbnailRequest: Sendable {
     var captureApplyIntent: (() -> (() -> Bool))?
     var isFileInUse: ((String) -> Bool)?
     var preparedSources = Set<OnlineImageSource>()
+    var catalogProjections: [OnlineImageAssetID] = []
     var refreshes = 0
     var retries: [WallpaperReference] = []
     var deletions: [WallpaperReference] = []
@@ -79,7 +92,10 @@ nonisolated struct OnlineImageFixtureThumbnailRequest: Sendable {
         snapshot.records.first { $0.assetID.reference == reference }
     }
     func localURL(for record: OnlineImageLocalRecord) -> URL? { root.appendingPathComponent(record.relativePath) }
-    func catalogPath(for record: OnlineImageLocalRecord) -> String? { localURL(for: record)?.path }
+    func catalogPath(for record: OnlineImageLocalRecord) -> String? {
+        catalogProjections.append(record.id)
+        return localURL(for: record)?.path
+    }
     func localBrowserContent(for artwork: OnlineImageArtwork) -> WallpaperContentItem? {
         content(for: artwork.firstAssetID.reference)
     }

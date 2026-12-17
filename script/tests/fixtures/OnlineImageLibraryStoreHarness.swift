@@ -113,6 +113,13 @@ nonisolated private struct SourceImageIndex: Encodable {
                 && firstPixiv.sourceStatuses[.pixiv] == .initial,
             "manifest-merge-keeps-source-order-and-inside-source-order": joint.records == wall + pix
                 && joint.revision == firstPixiv.revision + 1 && firstPixiv.records == pix,
+            "manifest-retains-the-other-source-and-indexes-each-ready-row": firstPixiv.recordSets[.pixiv] === joint.recordSets[.pixiv]
+                && joint.recordSets[.wallhaven]?[wall[1].id] == wall[1] && joint.recordSets[.pixiv]?[pix[0].id] == pix[0],
+            "scan-and-failure-reuse-the-same-records-despite-status-and-availability-changes":
+                OnlineImageSource.allCases.allSatisfy { source in
+                    joint.recordSets[source] === unavailable.recordSets[source]
+                        && unavailable.recordSets[source] === afterFailure.recordSets[source]
+                },
             "manifest-locator-creates-the-original-file-url-for-real-consumers": projected == expectedURLs,
             "catalog-path-matches-real-url-text-for-present-directory-and-missing-media": samePaths,
             "manifest-background-scan-keeps-earlier-receipt-and-marks-missing-on-its-own": unavailable.unavailable == Set(wall.map(\.id))

@@ -510,6 +510,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeRiskFlags.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation*.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/WebStaticFileSignalScanner.swift",
+        "script/tests/web/test_web_static_content_signals.py",
         "script/tests/web/test_web_author_reference_order.py",
         "script/tests/web/test_web_author_dependency_receipts.py",
         "script/tests/web/test_web_launch_profile.py",

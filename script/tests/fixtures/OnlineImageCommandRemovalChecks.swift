@@ -137,9 +137,9 @@
     }
     let onlineView = workspace(.init(downloads: [imageRow], revision: 700), .downloads), onlineCommands = RemovalCommands(onlineView)
     let library = OnlineImageLibrary.shared
-    library.snapshot.records = [.init(assetID: .init(source: .pixiv, artworkID: "42", pageIndex: 2), title: "Online image",
+    library.snapshot.setRecordsForFixture([.init(assetID: .init(source: .pixiv, artworkID: "42", pageIndex: 2), title: "Online image",
         sourceURL: URL(string: "https://example.invalid/42")!, author: nil, authorID: nil, tags: [], relativePath: imageURL.lastPathComponent,
-        pixelWidth: 1, pixelHeight: 1, fileSizeBytes: 1, firstDownloadedAt: Date(), revision: imageRevision)]
+        pixelWidth: 1, pixelHeight: 1, fileSizeBytes: 1, firstDownloadedAt: Date(), revision: imageRevision)])
     onlineView.presentation.setSelection([imageRef], focused: imageRef)
     controller.recordSuccessfulUse(imageRef, locator: imageRow.locator, sequence: 900)
     _ = await wait { controller.snapshot.recent.contains { $0.reference == imageRef } }

@@ -31,14 +31,14 @@ extension SceneDesktopWallpaperSession.Surface {
         spriteTimes: [Int: Float],
         layerTopology: SceneScriptLayerTopologySnapshot,
         materialFunctionMutations: [SceneScriptMaterialFunctionMutation] = [],
-        puppetBoneMutations: [SceneScriptPuppetBoneMutation] = [],
+        puppetBoneMutationsByLayer: [Int: [SceneScriptPuppetBoneMutation]] = [:],
         mediaThumbnail: SceneMediaThumbnailTextureStore.Snapshot,
         mediaInputGeneration: UInt64,
         audioSpectrum: SceneAudioSpectrumSnapshot = .silent,
         performanceTelemetry: SceneFramePerformanceTelemetry? = nil
     ) {
-        for playback in puppetPlaybackStates.values {
-            playback.apply(scriptBoneMutations: puppetBoneMutations)
+        for (id, mutations) in puppetBoneMutationsByLayer {
+            puppetPlaybackStates[id]?.apply(scriptBoneMutations: mutations)
         }
         let cameraProperty = dynamicValues.cameraPropertyProjection()
         let parallaxDelay = cameraProperty.parallaxDelay

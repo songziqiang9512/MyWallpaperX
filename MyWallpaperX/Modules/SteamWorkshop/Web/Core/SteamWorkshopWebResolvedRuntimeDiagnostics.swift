@@ -49,7 +49,7 @@ extension SteamWorkshopService {
         exists: ((URL) -> Bool)? = nil,
         observeReference: ((String, URL, URL?) -> Void)? = nil
     ) -> ResolvedWebStaticContentSummary {
-        var scannedFiles = Set<URL>()
+        var scheduledFiles: Set<URL> = [entryURL]
         var pendingFiles: ArraySlice<URL> = [entryURL]
         var externalDependencyURLs = Set<String>()
         var usesWebMResource = false
@@ -74,7 +74,6 @@ extension SteamWorkshopService {
         }
 
         while let fileURL = pendingFiles.popFirst() {
-            guard scannedFiles.insert(fileURL).inserted else { continue }
             guard !Task.isCancelled else { break }
             let observation: WebAuthorFileReader.Observation?
             if let read { observation = read(fileURL) }
@@ -160,7 +159,9 @@ extension SteamWorkshopService {
                     if ["html", "htm", "css", "js", "json"].contains(ext),
                        Self.shouldScanWebDependencyFile(named: resolvedURL.lastPathComponent) {
                         if exists?(resolvedURL) ?? FileManager.default.fileExists(atPath: resolvedURL.path) {
-                            pendingFiles.append(resolvedURL)
+                            // Keep the per-reference existence receipt above. Only
+                            // the actual BFS read is shared by equal resolved URLs.
+                            if scheduledFiles.insert(resolvedURL).inserted { pendingFiles.append(resolvedURL) }
                         } else {
                             hasUncertainUserPropertyUsage = true
                         }
@@ -171,21 +172,16 @@ extension SteamWorkshopService {
             }
         }
 
-        let parsedURLs = externalDependencyURLs.compactMap { URL(string: $0) }
-        let hosts = Set(parsedURLs.compactMap { $0.host?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        var hosts = Set<String>()
+        var remoteScriptHosts = Set<String>()
+        for candidate in externalDependencyURLs {
+            guard let url = URL(string: candidate),
+                  let host = url.host?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { continue }
+            hosts.insert(host)
+            let path = url.path.lowercased()
+            if path.hasSuffix(".js") || path.hasSuffix(".mjs") { remoteScriptHosts.insert(host) }
+        }
         let localhostHosts = hosts.filter { $0 == "localhost" || $0 == "127.0.0.1" || $0 == "::1" }
-        let remoteScriptHosts = Set(
-            parsedURLs.compactMap { url -> String? in
-                guard let host = url.host?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-                    return nil
-                }
-                let path = url.path.lowercased()
-                if path.hasSuffix(".js") || path.hasSuffix(".mjs") {
-                    return host
-                }
-                return nil
-            }
-        )
         if usesDynamicImport || remoteScriptHosts.isEmpty == false {
             hasUncertainUserPropertyUsage = true
         }

@@ -824,7 +824,7 @@ extension SceneDesktopWallpaperSession {
         }
 #endif
         let animationMutations = SceneScriptAnimationHandleBridge.orderedMutations(in: admittedOwnerEffects)
-        let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutations(in: admittedOwnerEffects)
+        let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in: admittedOwnerEffects)
         let mediaPlaybackCommands = SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: admittedOwnerEffects)
         let textureAnimationCommands = admittedOwnerEffects.flatMap(
             \.textureAnimationCommands
@@ -932,7 +932,7 @@ extension SceneDesktopWallpaperSession {
                 spriteTimes: spriteTimes,
                 layerTopology: layerTopology,
                 materialFunctionMutations: materialFunctionMutations,
-                puppetBoneMutations: puppetBoneMutations,
+                puppetBoneMutationsByLayer: puppetBoneMutations,
                 mediaThumbnail: mediaThumbnailSnapshot,
                 mediaInputGeneration: mediaInput.generation,
                 audioSpectrum: audioSpectrum,

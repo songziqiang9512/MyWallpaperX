@@ -438,12 +438,13 @@ nonisolated final class ScenePuppetPlaybackState {
                 translationMotions[mutation.boneIndex] = motion
             case let .matrix(source):
                 guard source.count == 16 else { continue }
-                let values = source.map(Float.init)
-                guard values.allSatisfy(\.isFinite) else { continue }
-                let columns = stride(from: 0, to: 16, by: 4).map { offset in
-                    SIMD4<Float>(values[offset], values[offset + 1], values[offset + 2], values[offset + 3])
+                func column(_ i: Int) -> SIMD4<Float> {
+                    SIMD4(Float(source[i]), Float(source[i + 1]), Float(source[i + 2]), Float(source[i + 3]))
                 }
-                let matrix = simd_float4x4(columns: (columns[0], columns[1], columns[2], columns[3]))
+                let c0 = column(0), c1 = column(4), c2 = column(8), c3 = column(12)
+                let finite: (SIMD4<Float>) -> Bool = { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }
+                guard finite(c0), finite(c1), finite(c2), finite(c3) else { continue }
+                let matrix = simd_float4x4(columns: (c0, c1, c2, c3))
                 renderBoneOverrides[mutation.boneIndex] = matrix
                 if evaluator.rig.bones[mutation.boneIndex].translationPhysics != nil {
                     let origin = SIMD3(matrix.columns.3.x, matrix.columns.3.y, matrix.columns.3.z)

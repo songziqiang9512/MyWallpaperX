@@ -41,9 +41,7 @@ actor OnlineImageLibraryStore {
 
     nonisolated private let root: URL
     private var manifests: [OnlineImageSource: Manifest] = [:]
-    private var unavailable = Set<OnlineImageAssetID>()
-    private var sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:]
-    private var snapshotRevision: UInt64 = 0
+    private var snapshot = OnlineImageLocalSnapshot()
 
     init(root: URL) {
         self.root = Self.resolvingExistingAncestor(of: root).url
@@ -55,18 +53,20 @@ actor OnlineImageLibraryStore {
     func load(_ sources: Set<OnlineImageSource> = Set(OnlineImageSource.allCases)) throws -> OnlineImageLocalSnapshot {
         for source in OnlineImageSource.allCases where sources.contains(source) {
             let url = try indexURL(source)
-            manifests[source] = try readManifest(url, source: source) ?? Manifest()
-            sourceStatuses[source] = .init(phase: .loading,
-                hasSuccessfulScan: sourceStatuses[source]?.hasSuccessfulScan == true)
+            let manifest = try readManifest(url, source: source) ?? Manifest()
+            manifests[source] = manifest
+            snapshot.replaceRecords(manifest.records, in: source)
+            snapshot.sourceStatuses[source] = .init(phase: .loading,
+                hasSuccessfulScan: snapshot.sourceStatuses[source]?.hasSuccessfulScan == true)
         }
-        snapshotRevision &+= 1
+        snapshot.revision &+= 1
         return snapshot
     }
 
     func scan(_ source: OnlineImageSource) throws -> OnlineImageLocalSnapshot {
         try ensureLoaded(source)
         var next = manifests[source]!
-        var missing = unavailable.filter { $0.source != source }
+        var missing = snapshot.unavailable.filter { $0.source != source }
         for record in next.records {
             if try containedURL(relativePath: record.relativePath).leafAttributes?[.type] as? FileAttributeType != .typeRegular {
                 missing.insert(record.id)
@@ -100,15 +100,15 @@ actor OnlineImageLibraryStore {
                 revision: UUID()))
         }
         if next.records != manifests[source]!.records { return try commit(next, source: source, unavailable: missing) }
-        unavailable = missing
-        sourceStatuses[source] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
-        snapshotRevision &+= 1
+        snapshot.unavailable = missing
+        snapshot.sourceStatuses[source] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+        snapshot.revision &+= 1
         return snapshot
     }
 
     func failed(_ source: OnlineImageSource, message: String) -> OnlineImageLocalSnapshot {
-        sourceStatuses[source] = .init(phase: .failed(message: message),
-            hasSuccessfulScan: sourceStatuses[source]?.hasSuccessfulScan == true)
+        snapshot.sourceStatuses[source] = .init(phase: .failed(message: message),
+            hasSuccessfulScan: snapshot.sourceStatuses[source]?.hasSuccessfulScan == true)
         return snapshot
     }
 
@@ -144,7 +144,7 @@ actor OnlineImageLibraryStore {
                 next.records[oldIndex] = record
                 if let old { next.retiredPaths.append(old.relativePath) }
             } else { next.records.append(record) }
-            return try commit(next, source: asset.id.source, unavailable: unavailable.subtracting([asset.id]))
+            return try commit(next, source: asset.id.source, unavailable: snapshot.unavailable.subtracting([asset.id]))
         } catch {
             // This UUID belongs only to this uncommitted attempt. Old records,
             // old revisions and service-owned staging are never cleaned here.
@@ -161,7 +161,7 @@ actor OnlineImageLibraryStore {
         guard let index = next.records.firstIndex(where: { $0.assetID == id }),
               next.records[index].revision == expectedRevision else { throw StoreError.changedRecord }
         next.records.remove(at: index)
-        return try commit(next, source: id.source, unavailable: unavailable.subtracting([id]))
+        return try commit(next, source: id.source, unavailable: snapshot.unavailable.subtracting([id]))
     }
 
     /// Locator projection does no filesystem work. Disk consumption performs
@@ -192,15 +192,11 @@ actor OnlineImageLibraryStore {
         try FileManager.default.createDirectory(at: manifestURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: manifestURL, options: .atomic)
         manifests[source] = next
-        unavailable = nextUnavailable
-        sourceStatuses[source] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
-        snapshotRevision &+= 1
+        snapshot.replaceRecords(next.records, in: source)
+        snapshot.unavailable = nextUnavailable
+        snapshot.sourceStatuses[source] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+        snapshot.revision &+= 1
         return snapshot
-    }
-
-    private var snapshot: OnlineImageLocalSnapshot {
-        return .init(records: OnlineImageSource.allCases.flatMap { manifests[$0]?.records ?? [] },
-            unavailable: unavailable, sourceStatuses: sourceStatuses, revision: snapshotRevision)
     }
 
     private func indexURL(_ source: OnlineImageSource) throws -> URL {
