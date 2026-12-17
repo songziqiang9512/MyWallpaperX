@@ -102,6 +102,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     struct Surface { let schemeHandler: WebWallpaperLocalSchemeHandler }
     var surfaces: [Int: Surface] = [:]
     var views: [WKWebView] = []
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     let directorySyncQueue = DispatchQueue(label: "resource-grant-directory-test")
@@ -398,7 +399,7 @@ enum WebWallpaperHostSupport {
         let unauthorized = host.computeFetchAllDirectorySyncResult(
             using: DedicatedWebWallpaperHostPlaceholderAdapter.ResourceProperties(json).fetchAll,
             previousSnapshots: [:], rootURL: root, grants: [])
-        check(unauthorized.watchedDirectoriesByProperty.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
+        check(unauthorized.watchedDirectoryPaths.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
         check(host.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == nil, "cleared random producer")
         host.pollFetchAllDirectoryProperties()
         let oldRequestEvent = host.deferredDirectorySyncWorkItem!
@@ -644,9 +645,9 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
             "struct FetchAllDirectoryNotification", "struct FetchAllDirectoryAccessNotification",
             "struct DirectoryAccessErrorKey", "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
         members += [source_block(directory, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
-        members += [source_block(types, "var currentRequest:")]
+        members += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
         members += [method(directory, name) for name in (
-            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func invalidateFetchAllDirectorySync(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(",
             "func stopDirectoryWatchTimer(", "func reconfigureDirectoryWatchers(")]

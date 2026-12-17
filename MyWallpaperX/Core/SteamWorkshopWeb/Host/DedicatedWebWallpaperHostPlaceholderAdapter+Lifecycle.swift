@@ -54,8 +54,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         readyScreenIDs.removeAll()
         directorySnapshotsByProperty.removeAll()
         directoryAccessErrorsByProperty.removeAll()
-        deferredDirectorySyncWorkItem?.cancel()
-        deferredDirectorySyncWorkItem = nil
+        invalidateFetchAllDirectorySync()
         stopAllDirectoryWatchers()
         stopDirectoryWatchTimer()
         eventHandler?(.accepted(requestID: request.id))

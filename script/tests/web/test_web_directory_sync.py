@@ -1,6 +1,7 @@
 """Directory snapshots and shared real filesystem watcher lifetimes; no App."""
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,9 @@ HOST = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
 
 HARNESS = r'''
 import Foundation
+#if os(macOS)
 import Darwin
+#endif
 // RESOURCE TYPES
 typealias CGDirectDisplayID = UInt32
 enum WallpaperEngine {
@@ -29,6 +32,7 @@ final class Host {
     enum Phase { case ready, launching }
     var phase = Phase.ready
     var enumerationCount = 0
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     let directorySyncQueue = DispatchQueue(label: "web-directory-sync-test")
@@ -64,6 +68,59 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(condition(), "directory lifecycle \(phase) did not settle")
     }
 
+    // Put an actual serial-queue barrier after the first scan so its publication
+    // must reach the page before the coalesced pass is allowed to read the disk.
+    static func slowScanAndChurn(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let requestID = UUID()
+        let folder = root.appendingPathComponent("slow")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let first = folder.appendingPathComponent("before.png"), next = folder.appendingPathComponent("after.png")
+        try Data([1]).write(to: first)
+        let bag = ["slides": ["type": "directory", "mode": "fetchall", "value": folder.path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        func install(_ revision: UInt64) {
+            host.currentRequest = .init(id: requestID, rootURL: root, propertiesJSON: json,
+                                        resourceGrants: [], resourceRevision: revision)
+            host.syncFetchAllDirectoryProperties()
+        }
+        let firstGate = DispatchSemaphore(value: 0), nextGate = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { firstGate.wait() }
+        install(1)
+        host.directorySyncQueue.async { nextGate.wait() }
+        host.pollFetchAllDirectoryProperties()
+        let firstEvent = host.deferredDirectorySyncWorkItem!
+        for _ in 0..<96 { host.pollFetchAllDirectoryProperties() }
+        check(firstEvent === host.deferredDirectorySyncWorkItem, "continuous churn cannot postpone the first deadline")
+        firstEvent.perform()
+        firstEvent.cancel()
+        for _ in 0..<96 { host.syncFetchAllDirectoryProperties() }
+        firstGate.signal()
+        spin("publish first result while follow-up is blocked") {
+            host.changes.first?.addedOrChangedFiles == [first.path]
+        }
+        try fm.removeItem(at: first)
+        try Data([2]).write(to: next)
+        nextGate.signal()
+        spin("publish follow-up diff") { host.changes.contains { $0.addedOrChangedFiles == [next.path] && $0.removedFiles == [first.path] } }
+        check(host.enumerationCount == 2 && host.changes.count == 2, "a burst costs two scans and two real deltas")
+        let stale = folder.appendingPathComponent("stale.png")
+        try Data([3]).write(to: stale)
+        let cutoverGate = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { cutoverGate.wait() }
+        host.syncFetchAllDirectoryProperties()
+        for revision in 2...42 { install(UInt64(revision)) }
+        // Final revision deselects the directory. No superseded revision may publish.
+        host.currentRequest = .init(id: requestID, rootURL: root, propertiesJSON: "{}", resourceGrants: [], resourceRevision: 43)
+        host.syncFetchAllDirectoryProperties()
+        cutoverGate.signal()
+        spin("latest authority after repeated cutover") { host.directorySnapshotsByProperty.isEmpty }
+        check(!host.changes.contains { $0.addedOrChangedFiles.contains(stale.path) } && host.directoryWatchTimer == nil,
+              "retired filesystem results do not publish or restart polling")
+        host.currentRequest = nil
+    }
+
+#if os(macOS)
     static func directoryFDs(_ directory: URL) -> Set<Int32> {
         let expected = directory.resolvingSymlinksInPath().standardizedFileURL.path
         var descriptors = Set<Int32>()
@@ -178,6 +235,8 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(directoryFDs(other).isEmpty && host.directoryWatchTimer == nil, "request teardown closes the final watcher")
     }
 
+#endif
+
     static func main() throws {
         let host = Host()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
@@ -196,7 +255,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             check(status.snapshot.filesByPath.isEmpty, "empty path must not expose cwd")
             let result = try scan(payload(path, key: "renamed\(index)"))
             check(result.snapshotsByProperty.values.allSatisfy { $0.filesByPath.isEmpty }, "empty snapshot")
-            check(result.watchedDirectoriesByProperty.isEmpty && !result.hasFetchAllDirectory, "no empty-directory polling")
+            check(result.watchedDirectoryPaths.isEmpty && !result.hasFetchAllDirectory, "no empty-directory polling")
             check(result.changeNotifications.isEmpty, "no spurious files")
         }
         let directory = cwd.appendingPathComponent("selected directory")
@@ -205,13 +264,13 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         try Data([1]).write(to: file)
         let json = try payload(directory.path)
         let initial = scan(json)
-        check(initial.hasFetchAllDirectory && initial.watchedDirectoriesByProperty.count == 1, "selected directory watched")
+        check(initial.hasFetchAllDirectory && initial.watchedDirectoryPaths.count == 1, "selected directory watched")
         check(initial.changeNotifications.first?.addedOrChangedFiles == [file.path], "initial contents")
         check(initial.snapshotsByProperty["slides"]?.sourceDirectoryPath == directory.path, "snapshot records its canonical source")
         for invalid in ["{", "[]", "{}", #"{"slides":{"type":"directory","mode":"fetchall","value":42}}"#] {
             let lost = scan(invalid, previous: initial.snapshotsByProperty)
             check(lost.changeNotifications.first?.removedFiles == [file.path], "invalid selection retires prior files")
-            check(!lost.hasFetchAllDirectory && lost.watchedDirectoriesByProperty.isEmpty, "invalid bag cannot keep watchers")
+            check(!lost.hasFetchAllDirectory && lost.watchedDirectoryPaths.isEmpty, "invalid bag cannot keep watchers")
         }
         let aliasForSharedScan = cwd.appendingPathComponent("shared-alias")
         try FileManager.default.createSymbolicLink(at: aliasForSharedScan, withDestinationURL: directory)
@@ -230,14 +289,17 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
         let aliasResult = try scan(payload(alias.path), previous: initial.snapshotsByProperty)
         check(aliasResult.changeNotifications.isEmpty, "legal alias uses same canonical file identity without duplicate notifications")
-        check(aliasResult.watchedDirectoriesByProperty == initial.watchedDirectoriesByProperty, "alias preserves watcher identity")
+        check(aliasResult.watchedDirectoryPaths == initial.watchedDirectoryPaths, "alias preserves watcher identity")
         let cleared = try scan(payload(""), previous: initial.snapshotsByProperty)
         check(cleared.changeNotifications.first?.removedFiles == [file.path], "clearing removes prior contents")
         check(cleared.changeNotifications.first?.addedOrChangedFiles.isEmpty == true, "clearing never adds cwd")
-        check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoriesByProperty.isEmpty, "clearing stops polling")
+        check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoryPaths.isEmpty, "clearing stops polling")
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
-        check(missing.hasFetchAllDirectory && missing.watchedDirectoriesByProperty.isEmpty, "missing explicit directory retains retry")
+        check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
+        try slowScanAndChurn(cwd)
+#if os(macOS)
         try watcherLifecycle(host, root: cwd, directory: directory, alias: aliasForSharedScan)
+#endif
         print("web-directory-sync-pass")
     }
 }
@@ -344,16 +406,24 @@ assert.deepEqual(seen.splice(0), ['']);
             "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification", "DirectoryAccessErrorKey",
             "FetchAllDirectorySyncResult")]
         declarations += [source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
-        declarations += [source_block(types, "class DirectoryWatcher"), source_block(types, "var currentRequest:")]
+        declarations += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
         declarations += [line.strip() for line in types.splitlines() if "static let directorySyncDebounceInterval:" in line]
         declarations += [method(source, signature) for signature in (
-            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func invalidateFetchAllDirectorySync(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(", "func stopDirectoryWatchTimer(",
             "func reconfigureDirectoryWatchers(")]
         declarations += [method(watchers, signature) for signature in (
-            "func startDirectoryWatcher(", "func stopDirectoryWatcher(",
             "func stopAllDirectoryWatchers(", "func pollFetchAllDirectoryProperties(")]
+        if sys.platform == "darwin":
+            declarations += [source_block(types, "class DirectoryWatcher"),
+                             method(watchers, "func startDirectoryWatcher("), method(watchers, "func stopDirectoryWatcher(")]
+        else:
+            # Linux exercises the real scheduler, file enumeration and publication,
+            # not Darwin file-descriptor notification. macOS above uses real watchers.
+            declarations += ["final class DirectoryWatcher {}",
+                             "func startDirectoryWatcher(at path: String) { directoryWatchersByDirectory[path] = DirectoryWatcher() }",
+                             "func stopDirectoryWatcher(at path: String) { directoryWatchersByDirectory[path] = nil }"]
         # Count the real enumeration boundary; product code keeps no counter.
         declarations = [value.replace("        guard let enumerator = FileManager.default.enumerator(",
                                       "        enumerationCount += 1\n        guard let enumerator = FileManager.default.enumerator(")
@@ -361,7 +431,8 @@ assert.deepEqual(seen.splice(0), ['']);
         with tempfile.TemporaryDirectory(prefix="mwx-web-directory-sync-") as temporary:
             root = Path(temporary)
             (root / "Harness.swift").write_text(HARNESS.replace("// PRODUCT", "\n".join(declarations)).replace("// RESOURCE TYPES", resource_types))
-            compile_result = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(root / "Harness.swift"),
+            compiler = ["xcrun", "swiftc"] if sys.platform == "darwin" else ["swiftc"]
+            compile_result = subprocess.run([*compiler, "-parse-as-library", str(root / "Harness.swift"),
                 "-o", str(root / "harness")], capture_output=True, text=True, timeout=60)
             self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
             run = subprocess.run([str(root / "harness")], cwd=root, capture_output=True, text=True, timeout=30)

@@ -1241,13 +1241,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c8fb6df954a57250259d59db0d53996f43ec8f656697d95d04110d7f77787985",
+        "sourceSHA256": "58c11457f869731466d9c4605928235ca0f3320af17c13b2b63993f36abf8f0e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 面板、全量及单项属性载荷的条件输入、选项筛选与当前标签来源，以及宿主资源属性复用与失效。",
-        "limitations": "仅复核本次条件投影和资源声明合同与链接，不代表实际 AppKit、WebKit 或全部作品验收。"
+        "scope": "核对 fetchall 目录同步、资源换代和多属性共享 watcher 的合同；目录事件不撤销同代结果。",
+        "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },
     {

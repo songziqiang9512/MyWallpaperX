@@ -196,8 +196,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         resetTransientMouseCaptureState()
         stopGlobalMouseForwarding()
         endHostActivity()
-        deferredDirectorySyncWorkItem?.cancel()
-        deferredDirectorySyncWorkItem = nil
+        invalidateFetchAllDirectorySync()
         stopAllDirectoryWatchers()
         stopDirectoryWatchTimer()
         directoryAccessErrorsByProperty.removeAll()

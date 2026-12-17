@@ -495,8 +495,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
 
     struct FetchAllDirectorySyncResult {
-        let seenPropertyNames: Set<String>
-        let watchedDirectoriesByProperty: [String: String]
+        let watchedDirectoryPaths: Set<String>
         let snapshotsByProperty: [String: DirectorySnapshot]
         let accessNotifications: [FetchAllDirectoryAccessNotification]
         let changeNotifications: [FetchAllDirectoryNotification]
@@ -549,9 +548,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
                     || oldValue?.resourceRevision != currentRequest?.resourceRevision else { return }
             directoryResourceCancellation.cancel()
             directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
-            directorySyncRequestID &+= 1
-            deferredDirectorySyncWorkItem?.cancel()
-            deferredDirectorySyncWorkItem = nil
+            invalidateFetchAllDirectorySync()
             randomFileEnumeratingDirectoryPaths.removeAll()
             if oldValue?.id != currentRequest?.id || oldValue?.resourceGrants != currentRequest?.resourceGrants {
                 stopAllDirectoryWatchers()
@@ -597,6 +594,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     let directorySyncQueue = DispatchQueue(label: "com.songziqiang.MyWallpaperX.web-directory-sync", qos: .utility)
+    enum DirectoryScanState { case idle, scanning, scanAgain }
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     var deferredDirectorySyncWorkItem: DispatchWorkItem?
