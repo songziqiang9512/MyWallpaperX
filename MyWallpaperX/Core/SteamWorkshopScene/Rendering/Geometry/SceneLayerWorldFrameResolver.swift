@@ -36,20 +36,25 @@ nonisolated enum SceneLayerWorldFrameResolver {
         byID: [Int: SceneRenderDescriptor.Layer],
         sceneOrthoHeight: Float?,
         transformOverrides: [Int: TransformOverride],
+        staticFrames: [Int: simd_float4x4] = [:],
         puppetAttachmentFrames: ScenePuppetAttachmentFrameSnapshot = .empty,
         prepareLayerAttachments: ((SceneRenderDescriptor.Layer, [Int: simd_float4x4]) -> [String: simd_float4x4]?)? = nil
     ) -> [Int: simd_float4x4] {
+        // The caller's authored frames must belong to the same hierarchy. A
+        // preparation callback instead consumes the actual publication prefix.
+        let reusesStatic = prepareLayerAttachments == nil && !staticFrames.isEmpty
         var cache: [Int: simd_float4x4] = [:]
         cache.reserveCapacity(layers.count)
         var ancestors = Set<Int>()
         var attachments = puppetAttachmentFrames.framesByParentLayerID
 
-        func attachmentFrame(_ layer: SceneRenderDescriptor.Layer) -> simd_float4x4? {
-            if let parentID = layer.parentID,
-               let name = layer.attachmentName,
-               let current = attachments[parentID]?[name], isFinite(current) {
-                return current
-            }
+        func liveAttachment(_ layer: SceneRenderDescriptor.Layer) -> simd_float4x4? {
+            guard let parentID = layer.parentID, let name = layer.attachmentName,
+                  let current = attachments[parentID]?[name], isFinite(current) else { return nil }
+            return current
+        }
+
+        func bindAttachment(_ layer: SceneRenderDescriptor.Layer) -> simd_float4x4? {
             guard let values = layer.parentAttachmentBindFrame,
                   values.count == 16,
                   values.allSatisfy(\.isFinite) else {
@@ -64,42 +69,59 @@ nonisolated enum SceneLayerWorldFrameResolver {
         }
 
         func isFinite(_ matrix: simd_float4x4) -> Bool {
-            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-                .allSatisfy { column in
-                    column.x.isFinite && column.y.isFinite
-                        && column.z.isFinite && column.w.isFinite
-                }
+            func finite(_ column: SIMD4<Float>) -> Bool {
+                column.x.isFinite && column.y.isFinite && column.z.isFinite && column.w.isFinite
+            }
+            return finite(matrix.columns.0) && finite(matrix.columns.1)
+                && finite(matrix.columns.2) && finite(matrix.columns.3)
         }
 
         // Reuse one scratch path, then publish parent before child in
         // authored traversal order without recursion or copied ancestor sets.
         var pending: [SceneRenderDescriptor.Layer] = []
+        var rebuilt: Set<Int> = []
         for layer in layers {
             guard cache[layer.id] == nil else { continue }
             var current = layer
             var parentWorld: simd_float4x4?
+            var rebuildChain = false
             while true {
                 pending.append(current)
-                guard let parentID = current.parentID, !ancestors.contains(parentID),
-                      let parent = byID[parentID] else { break }
+                guard let parentID = current.parentID, let parent = byID[parentID] else { break }
+                if ancestors.contains(parentID) {
+                    rebuildChain = true
+                    break
+                }
                 if let prepared = cache[parent.id] {
                     parentWorld = prepared
+                    rebuildChain = reusesStatic && rebuilt.contains(parent.id)
                     break
                 }
                 ancestors.insert(current.id)
                 current = parent
             }
             while let entry = pending.popLast() {
-                let local = localFrame(entry, sceneOrthoHeight: sceneOrthoHeight, transform: transformOverrides[entry.id])
+                let transform = transformOverrides[entry.id]
+                let live = parentWorld == nil ? nil : liveAttachment(entry)
                 let world: simd_float4x4
-                if let parentWorld {
-                    world = if let attachment = attachmentFrame(entry) {
-                        parentWorld * attachment * local
-                    } else {
-                        parentWorld * local
-                    }
+                if reusesStatic, !rebuildChain, transform == nil, live == nil,
+                   let prepared = staticFrames[entry.id] {
+                    world = prepared
                 } else {
-                    world = local
+                    let local = localFrame(entry, sceneOrthoHeight: sceneOrthoHeight, transform: transform)
+                    if let parentWorld {
+                        world = if let attachment = live ?? bindAttachment(entry) {
+                            parentWorld * attachment * local
+                        } else {
+                            parentWorld * local
+                        }
+                    } else {
+                        world = local
+                    }
+                    if reusesStatic {
+                        rebuilt.insert(entry.id)
+                        rebuildChain = true
+                    }
                 }
                 cache[entry.id] = world
                 if let current = prepareLayerAttachments?(entry, cache) {

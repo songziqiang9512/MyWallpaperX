@@ -146,7 +146,7 @@ effect instance 的数值常量在同一 layer/effect 内一次收集，再按�
 
 每阶段的 descriptor、layer map、world frames 来自原 FrameWorldProjection；cursor、Puppet 与 emission 复用同阶段数据。camera factory 消费当前成员与 render order；不再从 base descriptor 选已销毁相机。隐藏不等于销毁，parent 变换保持；当前 winner 缺 world/FOV 时回 general，不跳到任意邻 camera。
 
-原 WorldFrameResolver 逐条收集尚未决议的父链，复用临时路径，再按原顺序从父到子发布。循环仍按原作者遍历顺序截断；缺父回本地矩阵，骨骼挂点在原父层发布点计算，保留 live／bind 回退及乘法顺序。没有新增帧缓存或拓扑 owner。
+原 WorldFrameResolver 逐条收集尚未决议的父链，再按原顺序从父到子发布。同拓扑、无挂点准备回调且当前变换集中在不超过一半层时复用不受当前 typed 变换、已发布骨挂点或祖先变动影响的作者静态矩阵；动态子树仍按原次序重算。循环仍按原作者遍历顺序截断并按原路径计算；缺父回本地矩阵，骨骼挂点在原父层发布点计算，保留 live／bind 回退及乘法顺序。有挂点准备回调的阶段完整发布本帧矩阵，回调看到的已完成前缀不变。不新增帧缓存或拓扑 owner。
 
 Default2D origin/zoom 的真实作者来源可能不同，不能用同一个 layer ID 代替两条输入。native perspective 与普通2D、camera parallax、depth parallax 各有自己的空间语义，不统一改成屏幕像素偏移。
 

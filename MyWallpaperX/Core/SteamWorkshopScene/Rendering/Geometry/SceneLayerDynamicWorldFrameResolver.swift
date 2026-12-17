@@ -46,11 +46,14 @@ nonisolated enum SceneLayerDynamicWorldFrameResolver {
             }
             return result
         }
+        // With writers on most layers, a reuse lookup costs more than it saves.
+        let reusesStatic = overrides.count <= descriptor.layers.count / 2
         return SceneLayerWorldFrameResolver.compute(
             layers: descriptor.layers,
             byID: byID,
             sceneOrthoHeight: descriptor.camera.orthoHeight,
             transformOverrides: overrides,
+            staticFrames: reusesStatic ? staticFrames : [:],
             puppetAttachmentFrames: puppetAttachmentFrames,
             prepareLayerAttachments: prepareLayerAttachments
         )
