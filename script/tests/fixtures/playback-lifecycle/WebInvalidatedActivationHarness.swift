@@ -14,7 +14,6 @@ final class WKSnapshotConfiguration { var rect=CGRect.zero; var afterScreenUpdat
     let bounds=CGRect(x:0,y:0,width:10,height:10)
     var pending: [((Int?,Error?)->Void)] = []
     var volumeCommands: [String] = []
-    var generalVolumes: [Float] = []
     let endpoint = FrameEndpoint()
     func takeSnapshot(with config:WKSnapshotConfiguration, completion: @escaping (Int?,Error?)->Void) {
         precondition(config.afterScreenUpdates)
@@ -48,12 +47,16 @@ struct WebDaemonLaunch: Codable {
     let state: WallpaperEngine.WebWallpaperRuntimeState
     func request(id: UUID) -> UUID { id }
 }
+enum WebWallpaperHostSupport {
+    static func javaScriptQuotedString(_ value: String) -> String { "\"" + value + "\"" }
+}
 struct WebDaemonMediaSnapshot: Codable {
     func resolve(previous: Int?) -> Int? { previous }
 }
 @MainActor final class FrameEndpoint {
-    private var sequence: UInt64 = 0
-    func advancePushSequence() -> UInt64 { sequence &+= 1; return sequence }
+    let documentNonce = "current-test-document"
+    private var sequence: Int64 = 0
+    func advancePushSequence() -> Int64 { sequence &+= 1; return sequence }
 }
 @MainActor final class Host {
     enum Phase { case ready, launching }
@@ -101,8 +104,15 @@ struct WebDaemonMediaSnapshot: Codable {
     func deliverStatePush(to view: WebView, _ script: (FrameEndpoint) -> String) {
         view.volumeCommands.append(script(view.endpoint))
     }
-    func sequencedPushScript(_ body: String, sequence: UInt64) -> String { body }
-    func applyGeneralProperties(to view: WebView) { view.generalVolumes.append(effectiveVolume) }
+    // The outer reply wrapper is extracted from production. This leaf
+    // represents only the window's screen-dependent general-property data.
+    // PRODUCTION_SEQUENCED_PUSH
+    func generalPropertiesPushBody(for view: WebView) -> String {
+        "window.__myWallpaperReceiveGeneralProperties({volume:\(effectiveVolume)});"
+    }
+    func applyGeneralProperties(to view: WebView) {
+        view.volumeCommands.append(generalPropertiesPushBody(for: view))
+    }
     // PRODUCTION_HOST_ACTIVITY
     // PRODUCTION_APPLY_VOLUME
     func awaitNativeMediaPolicy(completion: @escaping (Bool) -> Void) {
@@ -288,7 +298,11 @@ enum Event {
         func hasSuffix(_ child: Child, _ volumes: [Float]) -> Bool {
             child.host.surfaces.values.allSatisfy { surface in
                 let actual = surface.webView.volumeCommands.suffix(volumes.count)
-                return actual.count == volumes.count && zip(actual, commands(volumes)).allSatisfy { $0.contains($1) }
+                return actual.count == volumes.count && zip(actual, commands(volumes)).allSatisfy { script, volume in
+                    guard let v = script.range(of: volume),
+                          let g = script.range(of: "window.__myWallpaperReceiveGeneralProperties") else { return false }
+                    return v.lowerBound < g.lowerBound && script.contains(surface.webView.endpoint.documentNonce)
+                }
             }
         }
         precondition(child.host.currentVolume == 0 && hasSuffix(child, [0, 0.375, 0])
@@ -299,7 +313,7 @@ enum Event {
         child.deliver(.finalize(id)); child.deliver(.finalize(id))
         let confirmed = child.events.filter { if case .activationConfirmed = $0 { return true }; return false }
         precondition(confirmed.count == 1 && child.finalized && child.host.currentVolume == 0
-                     && anyView(child).generalVolumes.last == 0 && hasSuffix(child, [0, 0.375, 0]))
+                     && hasSuffix(child, [0, 0.375, 0]))
         print("typed activation volume 0 -> 0.375 -> 0 reaches both outputs before confirmation and remains mute")
 
         let revoked = Child()

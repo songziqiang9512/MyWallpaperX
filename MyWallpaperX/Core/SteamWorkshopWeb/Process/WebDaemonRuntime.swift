@@ -116,13 +116,11 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         let inbox = inbox
         let expected = requestID
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var frames = DaemonNewlineFrameBuffer()
+            var input = WebDaemonInput<WebDaemonCommand>()
             WebDaemonPipeReader.read(from: .standardInput) { chunk in
-                for frame in frames.append(chunk) {
-                    guard frame.count <= WebDaemonProtocol.maximumFrameBytes,
-                          let value = try? JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: frame),
-                          value.version == WebDaemonProtocol.version, value.requestID == expected,
-                          inbox.submit(value.payload, byteCount: frame.count, latest: value.payload.isLatestValue, schedule: {
+                for frame in input.append(chunk) {
+                    guard let command = input.decode(frame, for: expected),
+                          inbox.submit(command, byteCount: frame.count, latest: command.isLatestValue, schedule: {
                               RunLoop.main.perform(inModes: [.common]) { [weak self] in
                                   MainActor.assumeIsolated { self?.drainInbox() }
                               }
@@ -130,7 +128,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
                         return false
                     }
                 }
-                return frames.pendingByteCount <= WebDaemonProtocol.maximumFrameBytes
+                return !input.pendingExceedsLimit
             }
             DaemonParentLifetime.shared.requestShutdown()
         }

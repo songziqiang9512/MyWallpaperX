@@ -11,99 +11,99 @@ nonisolated enum SceneOrdinaryVideoFrameReadiness: Equatable {
 }
 
 nonisolated struct SceneBaseImageTextureSnapshot {
-    let textures: [Int: MTLTexture]
-    let geometryProducts: [Int: SceneGeometryProduct]
-    let explicitLayerSources: [Int: SceneTextureProviderPublication]
-    let spriteFrames: [Int: SceneBaseImageTextureSample]
-    private let layerSourcePublications: [Int: SceneLayerSourcePublication]
-    private let candidates: [Int: SceneTextureCandidate]
-    private let pendingLayerSourceIDs: Set<Int>
-    let initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]?
+    private(set) var textures: [Int: MTLTexture]
+    private(set) var geometryProducts: [Int: SceneGeometryProduct]
+    private(set) var explicitLayerSources: [Int: SceneTextureProviderPublication]
+    private(set) var spriteFrames: [Int: SceneBaseImageTextureSample]
+    private var layerSourcePublications: [Int: SceneLayerSourcePublication] = [:]
+    private var candidates: [Int: SceneTextureCandidate]
+    private var pendingLayerSourceIDs: Set<Int>
+    private(set) var initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]?
 
-    init(
-        textures: [Int: MTLTexture],
-        geometryProducts: [Int: SceneGeometryProduct] = [:],
-        explicitLayerSources: [Int: SceneTextureProviderPublication] = [:],
-        layerSourcePublications: [Int: SceneLayerSourcePublication] = [:],
-        candidates: [Int: SceneTextureCandidate],
-        spriteFrames: [Int: SceneBaseImageTextureSample] = [:],
-        pendingLayerSourceIDs: Set<Int> = [],
-        initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]? = nil
+    fileprivate init(
+        base: SceneBaseImageTextureStore,
+        replacementTextures: [Int: MTLTexture],
+        explicitLayerSources: [Int: SceneTextureProviderPublication],
+        layerSourcePublications: [Int: SceneLayerSourcePublication],
+        spriteFrames: [Int: SceneBaseImageTextureSample],
+        pendingLayerSourceIDs: Set<Int>,
+        initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]?
     ) {
-        var validatedTextures = textures
-        var validatedExplicitLayerSources: [Int: SceneTextureProviderPublication] = [:]
-        var validatedLayerSources: [Int: SceneLayerSourcePublication] = [:]
-        let atomicLayerIDs = Set(layerSourcePublications.keys)
-        for (layerID, publication) in explicitLayerSources
-            where !atomicLayerIDs.contains(layerID)
-        {
-            guard let texture = textures[layerID],
-                  texture === publication.texture,
-                  publication.requestIdentity == .layerSource(layerID),
-                  SceneLayerSourcePublication.supportsDirectTextureLane(
-                      layerID: layerID,
-                      publication: publication
-                  )
-            else {
-                validatedTextures[layerID] = nil
-                continue
-            }
-            // Existing direct-video publications intentionally carry
-            // unresolved color metadata. Preserve their texture lane; typed
-            // registry/material lookup remains incomplete for that metadata.
-            validatedExplicitLayerSources[layerID] = publication
-        }
-        for (layerID, layerSource) in layerSourcePublications {
-            guard let texture = textures[layerID],
-                  layerSource.isComplete(layerID: layerID, matching: texture)
-            else {
-                validatedTextures[layerID] = nil
-                validatedExplicitLayerSources[layerID] = nil
-                continue
-            }
-            validatedLayerSources[layerID] = layerSource
-            validatedExplicitLayerSources[layerID] = layerSource.publication
-        }
-        self.textures = validatedTextures
-        self.geometryProducts = geometryProducts
-        self.explicitLayerSources = validatedExplicitLayerSources
-        self.layerSourcePublications = validatedLayerSources
-        var validatedCandidates = candidates.filter { layerID, candidate in
-            validatedTextures[layerID] === candidate.texture
-        }
-        for (layerID, layerSource) in validatedLayerSources {
-            validatedCandidates[layerID] = layerSource.publication.candidate
-        }
-        self.candidates = validatedCandidates
+        textures = base.textures
+        geometryProducts = base.geometryProducts
+        self.explicitLayerSources = base.publications
+        candidates = base.candidates
         self.spriteFrames = spriteFrames
-        self.pendingLayerSourceIDs = pendingLayerSourceIDs.subtracting(
-            validatedLayerSources.keys
-        )
-        self.initialVideoReadiness = initialVideoReadiness.map { observations in
-            observations.reduce(into: [:]) { result, entry in
-                result[entry.key] = entry.value == .ready && validatedTextures[entry.key] == nil
-                    ? .pending : entry.value
+        self.pendingLayerSourceIDs = pendingLayerSourceIDs
+        self.initialVideoReadiness = initialVideoReadiness
+
+        // Installed candidate/texture pairs remain immutable. Validate only
+        // the sources that joined or replaced them for this draw attempt.
+        for (id, texture) in replacementTextures where textures[id] !== texture {
+            textures[id] = texture
+            self.explicitLayerSources[id] = nil
+            candidates[id] = nil
+        }
+        for id in base.rejectedDirectLayerIDs
+            where explicitLayerSources[id] == nil && layerSourcePublications[id] == nil
+                && base[id] === textures[id] {
+            reject(layerID: id)
+        }
+        for (id, publication) in explicitLayerSources {
+            if layerSourcePublications[id] != nil {
+                self.explicitLayerSources[id] = nil
+                continue
             }
+            if let texture = textures[id], texture === publication.texture,
+               SceneLayerSourcePublication.supportsDirectTextureLane(layerID: id, publication: publication) {
+                // Legacy direct video may not have usable typed color metadata.
+                self.explicitLayerSources[id] = publication
+            } else {
+                reject(layerID: id)
+            }
+        }
+        installLayerSources(layerSourcePublications)
+        reconcileVideoReadiness()
+    }
+
+    private mutating func reject(layerID: Int) {
+        textures[layerID] = nil
+        explicitLayerSources[layerID] = nil
+        layerSourcePublications[layerID] = nil
+        candidates[layerID] = nil
+    }
+
+    private mutating func installLayerSources(_ sources: [Int: SceneLayerSourcePublication]) {
+        for (id, source) in sources {
+            guard let texture = textures[id], source.isComplete(layerID: id, matching: texture) else {
+                reject(layerID: id)
+                continue
+            }
+            layerSourcePublications[id] = source
+            explicitLayerSources[id] = source.publication
+            candidates[id] = source.publication.candidate
+            pendingLayerSourceIDs.remove(id)
         }
     }
 
-    func replacingLayerSources(
-        _ sources: [Int: SceneLayerSourcePublication]
-    ) -> Self {
-        guard !sources.isEmpty else { return self }
-        var replacedTextures = textures
-        var replacedPublications = layerSourcePublications
-        for (layerID, source) in sources {
-            replacedTextures[layerID] = source.texture
-            replacedPublications[layerID] = source
+    private mutating func reconcileVideoReadiness() {
+        guard let readiness = initialVideoReadiness else { return }
+        for (id, value) in readiness where value == .ready && textures[id] == nil {
+            initialVideoReadiness?[id] = .pending
         }
-        return .init(textures: replacedTextures,
-            geometryProducts: geometryProducts.filter { sources[$0.key] == nil },
-            explicitLayerSources: explicitLayerSources,
-            layerSourcePublications: replacedPublications, candidates: candidates,
-            spriteFrames: spriteFrames.filter { sources[$0.key] == nil },
-            pendingLayerSourceIDs: pendingLayerSourceIDs,
-            initialVideoReadiness: initialVideoReadiness)
+    }
+
+    func replacingLayerSources(_ sources: [Int: SceneLayerSourcePublication]) -> Self {
+        guard !sources.isEmpty else { return self }
+        var result = self
+        for (id, source) in sources {
+            result.textures[id] = source.texture
+            result.geometryProducts[id] = nil
+            result.spriteFrames[id] = nil
+        }
+        result.installLayerSources(sources)
+        result.reconcileVideoReadiness()
+        return result
     }
 
     subscript(layerID: Int) -> MTLTexture? {
@@ -184,6 +184,7 @@ nonisolated struct SceneBaseImageTextureStore {
     private(set) var geometryProducts: [Int: SceneGeometryProduct] = [:]
     private(set) var candidates: [Int: SceneTextureCandidate] = [:]
     private(set) var publications: [Int: SceneTextureProviderPublication] = [:]
+    fileprivate private(set) var rejectedDirectLayerIDs: Set<Int> = []
     private(set) var unavailableOrdinaryVideoLayerIDs: Set<Int> = []
     private var contentGeneration: UInt64 = 0
 
@@ -193,6 +194,7 @@ nonisolated struct SceneBaseImageTextureStore {
             textures[layerID] = newValue
             candidates[layerID] = nil
             publications[layerID] = nil
+            rejectedDirectLayerIDs.remove(layerID)
             geometryProducts[layerID] = nil
             unavailableOrdinaryVideoLayerIDs.remove(layerID)
         }
@@ -210,12 +212,16 @@ nonisolated struct SceneBaseImageTextureStore {
         }
         candidates[layerID] = matchingCandidate
         contentGeneration &+= 1
-        publications[layerID] = matchingCandidate.flatMap {
-            Self.publication(
-                for: $0,
-                layerID: layerID,
-                contentGeneration: contentGeneration
-            )
+        publications[layerID] = nil
+        rejectedDirectLayerIDs.remove(layerID)
+        if let matchingCandidate {
+            let publication = SceneTextureProviderPublication(requestIdentity: .layerSource(layerID),
+                candidate: matchingCandidate, contentGeneration: contentGeneration)
+            if SceneLayerSourcePublication.supportsDirectTextureLane(layerID: layerID, publication: publication) {
+                publications[layerID] = publication
+            } else {
+                rejectedDirectLayerIDs.insert(layerID)
+            }
         }
         geometryProducts[layerID] = nil
     }
@@ -246,48 +252,21 @@ nonisolated struct SceneBaseImageTextureStore {
             $0.texture === samplingAtlas ? $0 : nil
         }
         publications[layerID] = nil
+        rejectedDirectLayerIDs.remove(layerID)
     }
 
     func snapshot(
-        textures: [Int: MTLTexture],
+        replacementTextures: [Int: MTLTexture] = [:],
         explicitLayerSources: [Int: SceneTextureProviderPublication] = [:],
         layerSourcePublications: [Int: SceneLayerSourcePublication] = [:],
         spriteFrames: [Int: SceneBaseImageTextureSample] = [:],
         pendingLayerSourceIDs: Set<Int> = [],
         initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]? = nil
     ) -> SceneBaseImageTextureSnapshot {
-        var combinedPublications = publications.filter { layerID, publication in
-            textures[layerID] === publication.texture
-        }
-        combinedPublications.merge(explicitLayerSources) { _, replacement in
-            replacement
-        }
-        var combinedLayerSources: [Int: SceneLayerSourcePublication] = [:]
-        combinedLayerSources.merge(layerSourcePublications) { _, replacement in
-            replacement
-        }
-        return SceneBaseImageTextureSnapshot(
-            textures: textures,
-            geometryProducts: geometryProducts.filter { textures[$0.key] != nil },
-            explicitLayerSources: combinedPublications,
-            layerSourcePublications: combinedLayerSources,
-            candidates: candidates,
-            spriteFrames: spriteFrames,
-            pendingLayerSourceIDs: pendingLayerSourceIDs,
-            initialVideoReadiness: initialVideoReadiness
-        )
-    }
-
-    private static func publication(
-        for candidate: SceneTextureCandidate,
-        layerID: Int,
-        contentGeneration: UInt64
-    ) -> SceneTextureProviderPublication? {
-        return SceneTextureProviderPublication(
-            requestIdentity: .layerSource(layerID),
-            candidate: candidate,
-            contentGeneration: contentGeneration
-        )
+        SceneBaseImageTextureSnapshot(base: self, replacementTextures: replacementTextures,
+            explicitLayerSources: explicitLayerSources, layerSourcePublications: layerSourcePublications,
+            spriteFrames: spriteFrames, pendingLayerSourceIDs: pendingLayerSourceIDs,
+            initialVideoReadiness: initialVideoReadiness)
     }
 }
 

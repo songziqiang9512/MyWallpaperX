@@ -1,6 +1,7 @@
 """Shared daemon newline framing preserves split/coalesced pipe payloads."""
 
 from pathlib import Path
+from script.tests.web.test_web_compat_parity import source_block
 import json
 import subprocess
 import tempfile
@@ -13,6 +14,11 @@ PROJECT = ROOT / "MyWallpaperX.xcodeproj/project.pbxproj"
 
 HARNESS = r'''
 import Foundation
+
+enum ExampleEvent: Codable {
+    case hello
+    case outputActivityChanged(UUID, Bool)
+}
 
 struct Message: Codable, Equatable {
     let value: Int
@@ -84,6 +90,36 @@ struct Message: Codable, Equatable {
         let decoded = try JSONSerialization.jsonObject(with: Data(object.dropLast())) as? [String: Int]
         precondition(decoded == ["value": 5])
 
+        let id = UUID()
+        var prepared = WebDaemonInput<ExampleEvent>()
+        let hello = try DaemonNewlineJSON.encode(WebDaemonEnvelope(requestID: id, payload: ExampleEvent.hello))
+        let receipt = try DaemonNewlineJSON.encode(WebDaemonEnvelope(
+            requestID: id, payload: ExampleEvent.outputActivityChanged(id, true)))
+        let split = receipt.count / 2
+        precondition(prepared.append(hello.prefix(9)).isEmpty)
+        let early = prepared.append(hello.dropFirst(9) + receipt.prefix(split))
+        precondition(early.count == 1)
+        guard case .hello? = prepared.decode(early[0], for: id) else { fatalError("prepared hello lost") }
+        var adopted = prepared
+        let frames = adopted.append(receipt.dropFirst(split))
+        precondition(frames.count == 1 && !adopted.pendingExceedsLimit)
+        guard case let .outputActivityChanged(receivedID, active)? = adopted.decode(frames[0], for: id) else {
+            fatalError("the adopted stream must keep its earlier partial frame")
+        }
+        precondition(receivedID == id && active && prepared.append(receipt.dropFirst(split)) == frames)
+        let invalidVersion = Data(#"{"version":0,"requestID":"\#(id.uuidString)","payload":{"hello":{}}}"#.utf8)
+        precondition(adopted.decode(invalidVersion, for: id) == nil)
+        precondition(adopted.decode(frames[0], for: UUID()) == nil)
+        precondition(adopted.decode(Data("{".utf8), for: id) == nil)
+        guard case .hello? = adopted.decode(early[0], for: id) else { fatalError("a rejected decode poisoned later frames") }
+        let validEvent = Data(hello.dropLast())
+        let exactLimit = validEvent + Data(repeating: 0x20, count: WebDaemonProtocol.maximumFrameBytes - validEvent.count)
+        guard case .hello? = adopted.decode(exactLimit, for: id) else { fatalError("exact byte limit stays admitted") }
+        precondition(adopted.append(exactLimit).isEmpty && !adopted.pendingExceedsLimit)
+        precondition(adopted.append(Data([0x20])).isEmpty && adopted.pendingExceedsLimit)
+        let oversized = adopted.append(Data([0x0a]))
+        precondition(oversized.count == 1 && adopted.decode(oversized[0], for: id) == nil && !adopted.pendingExceedsLimit)
+
         print("daemon-line-framing-pass")
     }
 }
@@ -96,7 +132,11 @@ class DaemonLineFramingTests(unittest.TestCase):
             root = Path(directory)
             harness = root / "Harness.swift"
             binary = root / "harness"
-            harness.write_text(HARNESS, encoding="utf-8")
+            path = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonProtocol.swift"
+            protocol = path.read_text()
+            source = "\n".join(source_block(protocol, name) for name in (
+                "enum WebDaemonProtocol", "struct WebDaemonEnvelope", "struct WebDaemonInput"))
+            harness.write_text(HARNESS + source, encoding="utf-8")
             compiled = subprocess.run(
                 [
                     "xcrun", "swiftc", "-parse-as-library",

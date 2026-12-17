@@ -15,7 +15,7 @@
 
 ## 所有权与协议
 
-`主 App 请求/设置/共享音频与媒体服务 → WebDaemonHostAdapter → 有界 NDJSON → WebDaemonRuntime → 既有 DedicatedWebWallpaperHostPlaceholderAdapter → 每屏 WKWebView`。
+`主 App 请求/设置/共享音频与媒体服务 → WebDaemonHostAdapter → 有界 NDJSON → WebDaemonRuntime → 既有 DedicatedWebWallpaperHostPlaceholderAdapter → 每屏 WKWebView`。 两端的串行输入流分别持有行缓冲和 JSON 解码器；采用空预备宿主时保留已接收的半行。限长、协议版本、请求 UUID 和有序投递沿用原检查。
 
 - Web 产品进程与空宿主采用 `.prohibited` 激活策略，与 Video 后台入口一致，不能取得前台焦点；桌面 surface 在 AppKit 启动后按 IPC 创建、以非 key 窗口显示。只有显式 DEBUG evidence 窗口允许 `.accessory`，便于独立画面取证。
 - 主 App 不再创建生产 WebView。沿用同一可执行文件的独立 `--mwx-web-daemon` 入口，在产品装配前进入禁止激活的后台 AppKit run loop；普通 XPC service 不持有桌面窗口。

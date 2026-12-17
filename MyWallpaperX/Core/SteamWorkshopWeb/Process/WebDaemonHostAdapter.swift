@@ -35,7 +35,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         let transport: DaemonProcessTransport
         let mediaConsumer = UUID()
         var state: WallpaperEngine.WebWallpaperRuntimeState
-        var frames = DaemonNewlineFrameBuffer()
+        var input = WebDaemonInput<WebDaemonEvent>()
         var usage: Set<UUID> = []
         var hello = false
         var preparationGeneration: UInt64?
@@ -126,7 +126,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     final class PreparedProcess {
         let requestID: UUID
         let transport: DaemonProcessTransport
-        var frames = DaemonNewlineFrameBuffer()
+        var input = WebDaemonInput<WebDaemonEvent>()
         var hello = false
 #if DEBUG
         var startupHelloReceivedAt: TimeInterval?
@@ -208,11 +208,8 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         preparedProcess = prepared
         transport.onOutput = { [weak self, weak prepared] data in
             guard let self, let prepared, self.preparedProcess === prepared else { return }
-            for frame in prepared.frames.append(data) {
-                guard frame.count <= WebDaemonProtocol.maximumFrameBytes,
-                      let envelope = try? JSONDecoder().decode(WebDaemonEnvelope<WebDaemonEvent>.self, from: frame),
-                      envelope.version == WebDaemonProtocol.version, envelope.requestID == requestID,
-                      case .hello = envelope.payload, !prepared.hello else {
+            for frame in prepared.input.append(data) {
+                guard case .hello? = prepared.input.decode(frame, for: requestID), !prepared.hello else {
                     self.cancelPreparedProcess(requestID: requestID); return
                 }
                 prepared.hello = true
@@ -222,7 +219,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
                 }
 #endif
             }
-            if prepared.frames.pendingByteCount > WebDaemonProtocol.maximumFrameBytes {
+            if prepared.input.pendingExceedsLimit {
                 self.cancelPreparedProcess(requestID: requestID)
             }
         }
@@ -372,7 +369,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         }
         let session = Session(request: request, state: state, transport: transport,
             recoveryAttempt: recoveryAttempt, ticket: ticket)
-        if reusable, let prepared { session.frames = prepared.frames }
+        if reusable, let prepared { session.input = prepared.input }
 #if DEBUG
         if reusable { session.startupTiming?.helloReceivedAt = prepared?.startupHelloReceivedAt }
 #endif
@@ -511,16 +508,13 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         guard !session.isRetiring,
               active === session || candidate === session || standby[ObjectIdentifier(session)] != nil
                 || cancelling[ObjectIdentifier(session)] != nil else { return }
-        for frame in session.frames.append(data) {
-            guard frame.count <= WebDaemonProtocol.maximumFrameBytes,
-                  let envelope = try? JSONDecoder().decode(WebDaemonEnvelope<WebDaemonEvent>.self, from: frame),
-                  envelope.version == WebDaemonProtocol.version,
-                  envelope.requestID == session.request.id else {
+        for frame in session.input.append(data) {
+            guard let event = session.input.decode(frame, for: session.request.id) else {
                 fail(session, message: String(localized: "The Web host returned invalid protocol data")); return
             }
-            receive(envelope.payload, from: session)
+            receive(event, from: session)
         }
-        if session.frames.pendingByteCount > WebDaemonProtocol.maximumFrameBytes {
+        if session.input.pendingExceedsLimit {
             fail(session, message: String(localized: "Web host protocol data exceeds the limit"))
         }
     }

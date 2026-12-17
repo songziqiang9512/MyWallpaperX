@@ -18,6 +18,24 @@ nonisolated struct WebDaemonEnvelope<Payload: Codable>: Codable {
     }
 }
 
+/// One input stream, including a partially received line when a prewarmed
+/// helper is adopted. The decoder is owned by that stream's serial reader.
+nonisolated struct WebDaemonInput<Payload: Codable> {
+    private var frames = DaemonNewlineFrameBuffer()
+    private let decoder = JSONDecoder()
+
+    var pendingExceedsLimit: Bool { frames.pendingByteCount > WebDaemonProtocol.maximumFrameBytes }
+
+    mutating func append(_ chunk: Data) -> [Data] { frames.append(chunk) }
+
+    func decode(_ frame: Data, for requestID: UUID) -> Payload? {
+        guard frame.count <= WebDaemonProtocol.maximumFrameBytes,
+              let message = try? decoder.decode(WebDaemonEnvelope<Payload>.self, from: frame),
+              message.version == WebDaemonProtocol.version, message.requestID == requestID else { return nil }
+        return message.payload
+    }
+}
+
 /// Ownership tokens stay in the parent; only immutable execution input crosses IPC.
 nonisolated struct WebDaemonLaunch: Codable {
     let entryURL: URL

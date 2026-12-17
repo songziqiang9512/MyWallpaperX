@@ -149,6 +149,8 @@ General基准与CameraTransforms相对倍率共用此值求解顺序但保独立
 
 PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state identity；帧只附当前资源、值和设备/附件事实。HostUniformSchema 做准备分类，UniformEncoder 编码已分类输入。图 TextureIdentity 自带 layer-source 与 input-role 值语义，准备和实际 target/transition 共用。
 
+普通底图 Store 在安装时确认其同层直接发布资格；未改变的已安装资源随帧读取同一份值。帧只处理实际覆盖的动态图像、文字、视频及 source material；原子发布仍须与本批纹理和图层匹配，不把未完整视频发布伪装成 typed ready。被拒绝的替换不得借原候选复活；原 snapshot、Geometry/Sprite 路由和 GPU 生命周期不改。
+
 终端 Compositor 从原 DrawRequest 取得尚未被 Program 消费的依赖，不另传同一依赖的单数投影。正常绘制与延后复用共用最终合成；延后复用沿原 ticket 记账已消费的输入，即使当前 request 的依赖向量为空。
 
 原 `SceneMainPassEncoder` 保首次附件操作（clear 或 load）。首个 encoder 成功创建后，读取前景前先关闭实际写入的 encoder，封口也只关闭当前 encoder。两处都复用已存储的同一附件，不创建空 load/store pass。首次附件操作失败仍交原失败链；保深度 store、组背景、已填历史颜色与后续真实 draw。验证主合成 pass 数和实际颜色等价，再用同条件呈现与 GPU 帧时判断收益。

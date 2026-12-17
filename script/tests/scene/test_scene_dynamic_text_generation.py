@@ -226,11 +226,12 @@ struct SceneBaseImageTextureStore {
     let textures: [Int: MTLTexture] = [:]
     let unavailableOrdinaryVideoLayerIDs: Set<Int> = []
     subscript(layerID: Int) -> MTLTexture? { textures[layerID] }
-    func snapshot(textures: [Int: MTLTexture], explicitLayerSources: [Int: SceneTextureProviderPublication],
+    func snapshot(replacementTextures: [Int: MTLTexture], explicitLayerSources: [Int: SceneTextureProviderPublication],
         layerSourcePublications: [Int: SceneLayerSourcePublication],
         spriteFrames: [Int: SceneBaseImageTextureSample], pendingLayerSourceIDs: Set<Int>,
         initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]?) -> SceneBaseImageTextureSnapshot {
-        .init(textures: textures, layerSourcePublications: layerSourcePublications)
+        .init(textures: textures.merging(replacementTextures) { _, next in next },
+            layerSourcePublications: layerSourcePublications)
     }
 }
 final class SceneVideoTextureSource {
