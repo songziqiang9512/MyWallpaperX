@@ -270,6 +270,25 @@ nonisolated struct PersonalSettingsSourcePatch: Codable, Equatable, Sendable {
     let before: PersonalSettingsLocalSource?
     let target: PersonalSettingsLocalSource
 
+    /// One synchronous source-owner application; never carries file facts across a retry.
+    nonisolated struct AppendPaths {
+        private var known = Set<String>()
+        private var scanned = 0
+
+        mutating func check(_ path: String, count: Int, pathAt: (Int) -> String,
+                            normalize: (String) -> String) throws {
+            // Resolve the incoming path once, including an empty-library append.
+            let candidate = normalize(path)
+            if known.contains(candidate) { throw PersonalSettingsError.sourceChanged }
+            while scanned < count {
+                let existing = normalize(pathAt(scanned))
+                if existing == candidate { throw PersonalSettingsError.sourceChanged }
+                known.insert(existing)
+                scanned += 1
+            }
+        }
+    }
+
     /// One owner, one application. Source IDs and offsets are stable: patches
     /// can only edit metadata or append. Never reuse this for path validation.
     nonisolated struct RowLookup {

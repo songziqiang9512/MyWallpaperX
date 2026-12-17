@@ -60,30 +60,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         )
     }
 
-    func notifyFetchAllDirectoryChanges(
-        propertyName: String,
-        addedOrChangedFiles: [String],
-        removedFiles: [String],
-        webView: WKWebView
-    ) {
-        let escapedPropertyName = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
-        let addedJSON = WebWallpaperHostSupport.javaScriptArrayLiteral(from: addedOrChangedFiles)
-        let removedJSON = WebWallpaperHostSupport.javaScriptArrayLiteral(from: removedFiles)
-        // D5：目录变更逐已注册 endpoint 定向投递（跨源子 frame 同样可达），
-        // 不再依赖主 frame 的同源中继。
+    func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) {
         deliverStatePush(to: webView) { endpoint in
-            """
-            (() => {
-              const sequence = \(endpoint.advancePushSequence());
-              if (typeof window.__mwxHostPushSequence === 'number' && sequence <= window.__mwxHostPushSequence) return;
-              window.__mwxHostPushSequence = sequence;
-              window.__myWallpaperNotifyDirectoryFilesChanged(
-                \(escapedPropertyName),
-                \(addedJSON),
-                \(removedJSON)
-              );
-            })();
-            """
+            sequencedPushScript(body, sequence: endpoint.advancePushSequence())
         }
     }
 
@@ -101,18 +80,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let nextError = trimmedError.isEmpty ? nil : trimmedError
         guard previousError != nextError else { return }
         directoryAccessErrorsByProperty[dedupKey] = nextError
-        let escapedPropertyName = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
-        let escapedError = WebWallpaperHostSupport.javaScriptQuotedString(nextError ?? "")
-        // D5：目录访问状态迁移逐 endpoint 定向投递。
+        let property = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
+        let error = WebWallpaperHostSupport.javaScriptQuotedString(nextError ?? "")
         deliverStatePush(to: webView) { endpoint in
-            """
-            (() => {
-              const sequence = \(endpoint.advancePushSequence());
-              if (typeof window.__mwxHostPushSequence === 'number' && sequence <= window.__mwxHostPushSequence) return;
-              window.__mwxHostPushSequence = sequence;
-              window.__myWallpaperNotifyDirectoryAccessError(\(escapedPropertyName), \(escapedError));
-            })();
-            """
+            sequencedPushScript("window.__myWallpaperNotifyDirectoryAccessError(\(property), \(error));",
+                                sequence: endpoint.advancePushSequence())
         }
     }
 }

@@ -121,7 +121,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var randomFilePreparations = 0
     func forEachWebView(_ body: (WKWebView) -> Void) { for view in views { body(view) } }
     func applyProperties(_ value: String, to view: WKWebView) {}
-    func notifyFetchAllDirectoryChanges(propertyName: String, addedOrChangedFiles: [String], removedFiles: [String], webView: WKWebView) { published += 1 }
+    func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) { published += 1 }
     func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: WKWebView) {}
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         switch command {
@@ -640,7 +640,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
         ipc_types = "\n".join(source_block(ipc, name) for name in (
             "enum WebDaemonProtocol", "struct WebDaemonEnvelope", "struct WebDaemonLaunch"))
         members = [source_block(types, name) for name in (
-            "struct DirectorySnapshot", "struct RandomFilePool", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
+            "class DirectorySnapshot", "struct RandomFilePool", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
             "struct FetchAllDirectoryNotification", "struct FetchAllDirectoryAccessNotification",
             "struct DirectoryAccessErrorKey", "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
         members += [source_block(directory, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]

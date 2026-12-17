@@ -229,6 +229,7 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             }
             let ordered = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [:], context: sparse)
             scanChecks["localVideosNewestFirst"] = ordered.map(\.id) == ["video:fresh", "video:owned", "video:old"]
+            scanChecks.merge(try managedMetadataScanChecks(in: root)) { _, value in value }
             let fileRoot = scanContext(root.appendingPathComponent("file-library"))
             try Data("file, not directory".utf8).write(to: fileRoot.libraryRoot)
             do {
@@ -577,4 +578,61 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         print(String(data: try JSONSerialization.data(withJSONObject: ["phase": mode, "checks": checks,
             "workChecks": workChecks, "records": records, "resolverCalls": observations], options: [.sortedKeys]), encoding: .utf8)!)
     }
+    private static func managedMetadataScanChecks(in root: URL) throws -> [String: Bool] {
+        typealias Transaction = SteamWorkshopLibraryTransaction
+        let fm = FileManager.default
+        let library = root.appendingPathComponent("typed-metadata-scan", isDirectory: true)
+        let index = library.appendingPathComponent(Transaction.metadataName, isDirectory: true)
+        try fm.createDirectory(at: index, withIntermediateDirectories: true)
+        let now = Date(timeIntervalSince1970: 5)
+        let generation = "11111111-1111-4111-8111-111111111111"
+        func write(_ filenameID: String, contentID: String, removed: Bool = false,
+                   writesCommit: Bool = false, legacyRemoved: Bool? = nil) throws {
+            let commit = SteamWorkshopLibraryCommit(version: 3, workshopId: contentID, jobId: "job",
+                attempt: 1, directoryName: contentID, manifestId: "test", contentDigest: String(repeating: "a", count: 64),
+                contentType: "web", entryPath: nil, committedAt: now, removed: removed, generation: generation)
+            let item = SteamWorkshopBrowserItem.placeholder(id: contentID, title: "Test " + contentID,
+                detailURL: library, categoryText: nil)
+            let value = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: now, item: item, sourceVideoRelativePath: nil,
+                previewRelativePath: nil, exportedVideoURL: nil, legacyFolderURL: try Transaction.contentURL(for: commit, libraryRoot: library),
+                legacyRemoved: legacyRemoved, commit: writesCommit ? commit : nil)
+            try JSONEncoder().encode(value).write(to: index.appendingPathComponent(filenameID + ".json"))
+        }
+        try write("810001", contentID: "810001", writesCommit: true)
+        try write("810002", contentID: "810002", removed: true, writesCommit: true)
+        try write("810003", contentID: "810003", legacyRemoved: true)
+        try write("810004", contentID: "810004")
+        try write("810005", contentID: "820005", writesCommit: true)
+        let bad = index.appendingPathComponent("810006.json")
+        try Data("not JSON".utf8).write(to: bad)
+        let outside = root.appendingPathComponent("no-follow-metadata.json")
+        try Data("not authorized".utf8).write(to: outside)
+        let symlink = index.appendingPathComponent("810007.json")
+        try fm.createSymbolicLink(at: symlink, withDestinationURL: outside)
+        func scan(_ complete: Bool, _ id: String? = nil, includeLegacy: Bool = false) throws
+            -> [String: SteamWorkshopDownloadMetadataSnapshot] {
+            try SteamWorkshopService.scanManagedDownloadSnapshots(requireComplete: complete, matchingItemID: id,
+                includeLegacy: includeLegacy, libraryRoot: library)
+        }
+        func failure(_ complete: Bool, _ id: String? = nil) -> String? {
+            do { _ = try scan(complete, id); return nil }
+            catch { return error.localizedDescription }
+        }
+        let ordinary = try scan(false), wholeError = failure(true), linkError = failure(true, "810007")
+        try fm.removeItem(at: symlink)
+        let decoding = failure(true, "810006"), mixed = failure(true)
+        try fm.removeItem(at: bad)
+        let invalidIdentity = failure(true, "810005"), identityOnly = failure(true)
+        return [
+            "scannerRetainsBothKindsOfTombstone": Set(ordinary.keys) == ["810001", "810002", "810003"]
+                && ordinary["810002"]?.commit?.removed == true && ordinary["810003"]?.legacyRemoved == true,
+            "legacyReadRequiresCallerOptIn": try scan(true, "810004").isEmpty && scan(true, "810004", includeLegacy: true).count == 1,
+            "selectedMetadataIgnoresBadNeighbors": try scan(true, "810001").count == 1 && scan(true, "810099").isEmpty,
+            "wholeStrictMetadataChecksDescriptorBeforeDTO": wholeError != nil && wholeError == linkError
+                && decoding != nil && mixed == decoding && decoding != linkError,
+            "strictMetadataKeepsIdentityErrorWhenNoDecodeFailure": invalidIdentity != nil && invalidIdentity == identityOnly
+                && invalidIdentity != decoding && invalidIdentity != linkError
+        ]
+    }
+
 }

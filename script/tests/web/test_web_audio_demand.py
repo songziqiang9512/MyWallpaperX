@@ -90,14 +90,7 @@ extension WKWebView {
         sent.append(.init(script: script, frame: WKFrameInfo(-1), finish: { _ in }))
     }
 }
-enum WebWallpaperHostSupport {
-    static func javaScriptQuotedString(_ value: String) -> String {
-        String(data: try! JSONEncoder().encode(value), encoding: .utf8)!
-    }
-    static func javaScriptArrayLiteral(from values: [String]) -> String {
-        String(data: try! JSONEncoder().encode(values), encoding: .utf8)!
-    }
-}
+
 '''
 CHECKS = r'''
 @main struct EndpointAudioChecks {
@@ -319,6 +312,7 @@ CHECKS = r'''
             .init(propertyName: "blocked", screenID: 1): "permission denied",
             .init(propertyName: "other-display-only", screenID: 2): "unrelated error"
         ]
+        let formatsBeforeDirectory = WebWallpaperHostSupport.arrayFormattingCount
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-directory-child", frameInfo: WKFrameInfo(25), webView: snapshotView)
         let directorySnapshot = snapshotView.sent.last!
         expect(directorySnapshot.frame.id == 25, "late child receives its own current resource snapshot")
@@ -340,11 +334,28 @@ CHECKS = r'''
         snapshotAdapter.frameEndpointRegistry.revoke(token: beforePageHide.token, in: snapshotView) // pagehide
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
         expect(snapshotView.sent.count == initial + 3, "re-registration must not add a separate directory evaluation")
+        expect(WebWallpaperHostSupport.arrayFormattingCount == formatsBeforeDirectory + 1,
+               "the unchanged selected directory produces one sorted array for child, main and returned documents")
         let returned = snapshotAdapter.frameEndpointRegistry.endpoints(in: snapshotView)
             .first { $0.documentNonce == "late-main" }!
         let firstNew = snapshotAdapter.sequencedPushScript("window.control = 'current';", sequence: returned.advancePushSequence())
         print("new-control=" + String(data: try! JSONEncoder().encode(firstNew), encoding: .utf8)!)
         print("main-directory=" + String(data: try! JSONEncoder().encode(snapshotView.sent[initial...].map(\.script)), encoding: .utf8)!)
+        let directoryDelta = Adapter.FetchAllDirectoryNotification(propertyName: "slides",
+            addedOrChangedFiles: ["/a/b.jpg", "/a/彩📷\".png"], removedFiles: ["/a/photo.jpg"])
+        var directoryPushes: [[String]] = []
+        for view in [snapshotView, otherSnapshotView] {
+            let count = view.sent.count
+            // No surfaces or targets are admitted by the receipt itself.
+            snapshotAdapter.notifyFetchAllDirectoryChanges(directoryDelta.scriptBody, webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: " offline ", webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: "offline", webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: nil, webView: view)
+            let target = view === snapshotView ? 21 : 24
+            directoryPushes.append(view.sent.dropFirst(count).filter { $0.frame.id == target }.map(\.script))
+        }
+        expect(directoryPushes.allSatisfy { $0.count == 3 }, "each screen gets a delta and its own two access transitions")
+        print("directory-delta=" + String(data: try! JSONEncoder().encode(directoryPushes), encoding: .utf8)!)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a/new-selection"}}"#
         let lateReplacement = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "late-directory-replacement", frameInfo: WKFrameInfo(26), in: snapshotView)!
         snapshotAdapter.applyCompatibilitySnapshot(to: lateReplacement, webView: snapshotView)
@@ -603,6 +614,15 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         methods += "\n" + method(runtime, "func applyVolume(")
         directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         methods += "\n" + method(directory, "func currentResourceProperties(")
+        watchers = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift").read_text()
+        methods += "\n" + "\n".join(method(watchers, marker) for marker in (
+            "func notifyFetchAllDirectoryChanges(", "func notifyFetchAllDirectoryAccessState("))
+        support_source = (HOST.parent / "Support/WebWallpaperHostSupport.swift").read_text()
+        # Count array encoding calls at the bridge without replacing its implementation.
+        support = support_source.replace("enum WebWallpaperHostSupport {",
+            "enum WebWallpaperHostSupport {\n    @MainActor static var arrayFormattingCount = 0", 1)
+        support = support.replace("    static func javaScriptArrayLiteral(from strings: [String]) -> String {",
+            "    @MainActor static func javaScriptArrayLiteral(from strings: [String]) -> String {\n        arrayFormattingCount += 1", 1)
         goodbye = lifecycle.split('            case "goodbye":', 1)[1].split('            case "hello", nil:', 1)[0]
         methods += '\nfunc goodbye(_ body: [String: Any], nonce: String, webView: WKWebView) {\n' + goodbye + '\n}\n'
         methods += method(navigation, "func webView(_ webView: WKWebView, didStartProvisionalNavigation")
@@ -610,7 +630,12 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         base = DELIVERY_HARNESS.split("@main struct SpectrumDeliveryChecks", 1)[0]
         base = base.replace("    func refreshAudioSpectrumDemand() {}\n", "")
         base = base.replace("    let id: Int\n", "    let id: Int\n    var isMainFrame = false\n")
-        directory_types = "\n".join(source_block(types, marker) for marker in ["struct DirectorySnapshot", "struct FetchAllDirectoryProperty"])
+        directory_types = "\n".join(source_block(types, marker) for marker in [
+            "class DirectorySnapshot", "struct FetchAllDirectoryProperty", "struct FetchAllDirectoryNotification"])
+        # The real code can encode on the worker. This harness's format counter
+        # belongs to the controlled main actor, so keep its one initializer there.
+        directory_types = directory_types.replace("nonisolated struct FetchAllDirectoryNotification",
+                                                  "@MainActor struct FetchAllDirectoryNotification")
         directory_types += "\n" + source_block(directory, "struct ResourceProperties")
         state = ADAPTER_STATE.replace("// DIRECTORY TYPES", directory_types)
         base = base.replace("    let frameEndpointRegistry", state + "\n    let frameEndpointRegistry")
@@ -622,7 +647,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         audio = audio.replace("final class WebAudioDemandMessageHandler", "@MainActor final class WebAudioDemandMessageHandler")
         with tempfile.TemporaryDirectory(prefix="mwx-web-audio-demand-") as temporary:
             source, binary = Path(temporary) / "Harness.swift", Path(temporary) / "harness"
-            source.write_text(base + audio + CHECKS)
+            source.write_text(base + support + audio + CHECKS)
             compiled = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(source), "-o", str(binary)],
                                       capture_output=True, text=True, timeout=90)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
@@ -682,6 +707,17 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                              [{"type": "files", "name": "slides", "files": ["/a/next.jpg", "/a/photo.jpg"]}])
             self.assertEqual([e["detail"] for e in current["events"] if e["type"] == "wallpaper-directory-access-error"],
                              [{"propertyName": "blocked", "errorMessage": "permission denied"}])
+            frozen_delta = json.loads(next(line.removeprefix("directory-delta=") for line in result.stdout.splitlines()
+                                            if line.startswith("directory-delta=")))
+            self.assertEqual(len(frozen_delta), 2)
+            for pushes in frozen_delta:
+                calls = ("const calls=[]; const window={__myWallpaperNotifyDirectoryFilesChanged:"
+                         "(...args)=>calls.push(args),__myWallpaperNotifyDirectoryAccessError:(...args)=>calls.push(args)};")
+                code = calls + "\n".join(pushes) + "\n".join(pushes) + "\nconsole.log(JSON.stringify(calls));"
+                run_delta = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=15)
+                self.assertEqual(run_delta.returncode, 0, run_delta.stderr)
+                self.assertEqual(json.loads(run_delta.stdout),
+                    [["slides", ["/a/b.jpg", '/a/彩📷".png'], ["/a/photo.jpg"]], ["slides", "offline"], ["slides", ""]])
             main_scripts = json.loads(next(line.removeprefix("main-directory=") for line in result.stdout.splitlines()
                                            if line.startswith("main-directory=")))
             for nonce in ("late-main", "different-document"):

@@ -465,13 +465,22 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let generation: UInt64
     }
 
-    struct DirectorySnapshot {
+    nonisolated final class DirectorySnapshot: Sendable {
         let sourceDirectoryPath: String?
         let filesByPath: [String: TimeInterval]
+        @MainActor private var preparedFiles: String?
 
         init(sourceDirectoryPath: String? = nil, filesByPath: [String: TimeInterval]) {
             self.sourceDirectoryPath = sourceDirectoryPath
             self.filesByPath = filesByPath
+        }
+
+        // Read by document replay only; scans/random pools never pay to format it.
+        @MainActor func replayFileArray() -> String {
+            if let preparedFiles { return preparedFiles }
+            let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: filesByPath.keys.sorted())
+            preparedFiles = files
+            return files
         }
     }
 
@@ -491,10 +500,18 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let path: String
     }
 
-    struct FetchAllDirectoryNotification {
+    // Prepare the potentially large body on the scan queue, not once per display.
+    nonisolated struct FetchAllDirectoryNotification: Sendable {
         let propertyName: String
-        let addedOrChangedFiles: [String]
-        let removedFiles: [String]
+        let scriptBody: String
+
+        init(propertyName: String, addedOrChangedFiles: [String], removedFiles: [String]) {
+            self.propertyName = propertyName
+            let property = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
+            let added = WebWallpaperHostSupport.javaScriptArrayLiteral(from: addedOrChangedFiles)
+            let removed = WebWallpaperHostSupport.javaScriptArrayLiteral(from: removedFiles)
+            scriptBody = "window.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(added), \(removed));"
+        }
     }
 
     struct FetchAllDirectoryAccessNotification {

@@ -95,7 +95,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                   let snapshot = directorySnapshotsByProperty[directory.name],
                   snapshot.sourceDirectoryPath == current.path else { continue }
             let property = WebWallpaperHostSupport.javaScriptQuotedString(directory.name)
-            let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: snapshot.filesByPath.keys.sorted())
+            let files = snapshot.replayFileArray()
             script += "\nwindow.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(files), []);"
         }
         let currentPropertyNames = Set(directoryProperties.map(\.name))

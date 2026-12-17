@@ -234,6 +234,51 @@ extension PersonalSettingsImportHarness {
             && videosOnDisk == manager.videoLibrary.wallpapers
         checks["BulkImageSourcesRetainByteIdentityAndObserveAppends"] = imagesOnDisk.suffix(expected.count).map(\.title) == expected
             && imagesOnDisk == images.wallpapers
+        checks.merge(try checkProfileAppendPaths(root: root, manager: manager, images: images, date: date)) { _, latest in latest }
+        return checks
+    }
+
+    @MainActor static func checkProfileAppendPaths(root: URL, manager: WallpaperManager, images: SILService, date: Date) throws -> [String: Bool] {
+        let media = root.appendingPathComponent("append-paths", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let actual = media.appendingPathComponent("same file")
+        let alias = media.appendingPathComponent("alias")
+        try Data([1]).write(to: actual)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: actual)
+        var checks: [String: Bool] = [:]
+        let writes = PersonalSettingsSourceWrites.shared
+        for provider in [WallpaperProvider.videoLibrary, .staticImageLibrary] {
+            let beforeVideos = manager.videoLibrary.wallpapers, beforeImages = images.wallpapers
+            writes.reset()
+            func apply(_ patches: [PersonalSettingsSourcePatch]) throws {
+                if provider == .videoLibrary { try manager.applyPersonalSettingsSources(patches) }
+                else { try images.applyPersonalSettingsSources(patches, at: date) }
+            }
+            let a = source("path-conflict-first", actual.path, "first append", provider)
+            let b = source("path-conflict-alias", alias.path, "alias append", provider)
+            let first = PersonalSettingsSourcePatch(before: nil, target: a)
+            let collision = PersonalSettingsSourcePatch(before: nil, target: b)
+            do {
+                try apply([first, collision])
+                checks["AppendAliasRejectsWholeBatch-\(provider.rawValue)"] = false
+            } catch PersonalSettingsError.sourceChanged {
+                checks["AppendAliasRejectsWholeBatch-\(provider.rawValue)"] =
+                    writes.counts == (0, 0) && manager.videoLibrary.wallpapers == beforeVideos && images.wallpapers == beforeImages
+            }
+            // A fresh command must discover the alias's current target; neither
+            // the preceding rejection nor the other provider authorizes a path.
+            let target = media.appendingPathComponent("other \(provider.rawValue)")
+            try Data([2]).write(to: target)
+            try FileManager.default.removeItem(at: alias)
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: target)
+            try apply([first, collision])
+            let values = provider == .videoLibrary ? manager.personalSettingsSources : images.personalSettingsSources
+            checks["FreshAppendProbeKeepsProviderAndRawPaths-\(provider.rawValue)"] =
+                Array(values.suffix(2).map(\.path)) == [actual.path, alias.path]
+                && writes.counts == (provider == .videoLibrary ? (1, 0) : (0, 1))
+            try FileManager.default.removeItem(at: alias)
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: actual)
+        }
         return checks
     }
 }

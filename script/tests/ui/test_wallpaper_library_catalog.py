@@ -82,7 +82,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             access = (owner / "SteamWorkshopService+DownloadAccessors.swift").read_text()
             validation = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift"
             read = declaration(sync, "    nonisolated static func scanManagedDownloadSnapshots(")
-            marker = "        for (itemID, data) in entries {"
+            marker = "                                                matchingItemID: matchingItemID) { itemID, data in"
             self.assertEqual(read.count(marker), 1)
             read = read.replace(marker, marker + '\n            LegacyDiscoveryObservation.shared.entered("metadata-decode", directory: libraryRoot, preferred: itemID)', 1)
             members = [declaration(sync, "    func loadManagedDownloadSnapshots("),

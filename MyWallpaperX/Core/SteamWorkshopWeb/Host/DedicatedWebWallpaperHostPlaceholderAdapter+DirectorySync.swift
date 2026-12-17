@@ -206,12 +206,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
         forEachWebView { webView in
             for notification in result.changeNotifications {
-                notifyFetchAllDirectoryChanges(
-                    propertyName: notification.propertyName,
-                    addedOrChangedFiles: notification.addedOrChangedFiles,
-                    removedFiles: notification.removedFiles,
-                    webView: webView
-                )
+                notifyFetchAllDirectoryChanges(notification.scriptBody, webView: webView)
             }
             for notification in result.accessNotifications {
                 notifyFetchAllDirectoryAccessState(

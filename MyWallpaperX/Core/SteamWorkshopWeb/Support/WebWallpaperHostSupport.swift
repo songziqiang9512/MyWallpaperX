@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum WebWallpaperHostSupport {
+nonisolated enum WebWallpaperHostSupport {
     static let localScheme = "mwx-local"
 
     static func makeLocalSchemeEntryURL(entryURL: URL, rootURL: URL) -> URL {

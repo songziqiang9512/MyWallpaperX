@@ -18,7 +18,6 @@ import Foundation
 import Darwin
 #endif
 // RESOURCE TYPES
-enum WebWallpaperHostSupport { static let localScheme = "mwx-local" }
 typealias CGDirectDisplayID = UInt32
 enum WallpaperEngine {
     struct WebWallpaperLaunchRequest {
@@ -43,20 +42,39 @@ final class Host {
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     var randomFileEnumeratingDirectoryPaths = Set<String>()
-    var changes: [FetchAllDirectoryNotification] = []
     var access: [FetchAllDirectoryAccessNotification] = []
     var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     static let randomFileSnapshotRefreshInterval: TimeInterval = 10
     func forEachWebView(_ body: (Int) -> Void) { body(0) }
-    func notifyFetchAllDirectoryChanges(propertyName: String, addedOrChangedFiles: [String],
-                                       removedFiles: [String], webView: Int) {
-        changes.append(.init(propertyName: propertyName, addedOrChangedFiles: addedOrChangedFiles,
-                             removedFiles: removedFiles))
-    }
+    func notifyFetchAllDirectoryChanges(_ body: String, webView: Int) { delivered.append(body) }
+    var delivered: [String] = []
+    var changes: [ChangeReceipt] { delivered.map(ChangeReceipt.init) }
     func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: Int) {
         access.append(.init(propertyName: propertyName, errorMessage: errorMessage))
     }
 // PRODUCT
+}
+// Production now sends one fixed JavaScript body per change. Decode its
+// complete argument list to keep the original checks on the actual callback.
+struct ChangeReceipt {
+    let propertyName: String
+    let addedOrChangedFiles: [String]
+    let removedFiles: [String]
+
+    init(_ body: String) {
+        let prefix = "window.__myWallpaperNotifyDirectoryFilesChanged("
+        check(body.hasPrefix(prefix) && body.hasSuffix(");"), "directory callback shape")
+        let values = try! JSONSerialization.jsonObject(
+            with: Data(("[" + body.dropFirst(prefix.count).dropLast(2) + "]").utf8)
+        ) as! [Any]
+        propertyName = values[0] as! String
+        addedOrChangedFiles = values[1] as! [String]
+        removedFiles = values[2] as! [String]
+    }
+}
+extension Host.FetchAllDirectoryNotification {
+    var addedOrChangedFiles: [String] { ChangeReceipt(scriptBody).addedOrChangedFiles }
+    var removedFiles: [String] { ChangeReceipt(scriptBody).removedFiles }
 }
 func check(_ value: @autoclosure () -> Bool, _ message: String) {
     if !value() { fatalError(message) }
@@ -340,9 +358,14 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(shared.snapshotsByProperty.values.allSatisfy { $0.sourceDirectoryPath == directory.path && $0.filesByPath.count == 1 && $0.filesByPath[file.path] != nil }, "shared value keeps source and files")
         let unchanged = scan(json, previous: initial.snapshotsByProperty)
         check(unchanged.changeNotifications.isEmpty, "unchanged directory sends no duplicate list")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: file.path)
+        let modified = scan(json, previous: unchanged.snapshotsByProperty)
+        check(modified.snapshotsByProperty["slides"] !== initial.snapshotsByProperty["slides"]
+              && modified.changeNotifications.first?.addedOrChangedFiles == [file.path],
+              "metadata changes replace the snapshot and still report that file")
         let alias = cwd.appendingPathComponent("selected-alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
-        let aliasResult = try scan(payload(alias.path), previous: initial.snapshotsByProperty)
+        let aliasResult = try scan(payload(alias.path), previous: modified.snapshotsByProperty)
         check(aliasResult.changeNotifications.isEmpty, "legal alias uses same canonical file identity without duplicate notifications")
         check(aliasResult.watchedDirectoryPaths == initial.watchedDirectoryPaths, "alias preserves watcher identity")
         let cleared = try scan(payload(""), previous: initial.snapshotsByProperty)
@@ -459,10 +482,10 @@ assert.deepEqual(seen.splice(0), ['']);
         handler = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift").read_text()
         resource_types += "\nenum WebWallpaperLocalSchemeHandler {\n" + source_block(handler, "class RequestCancellation") + "\n}"
         declarations = [source_block(types, "struct " + name) for name in (
-            "DirectorySnapshot", "RandomFilePool", "DirectorySyncStatus", "FetchAllDirectoryProperty",
+            "RandomFilePool", "DirectorySyncStatus", "FetchAllDirectoryProperty",
             "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification", "DirectoryAccessErrorKey",
             "FetchAllDirectorySyncResult")]
-        declarations += [source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
+        declarations += [source_block(types, "class DirectorySnapshot"), source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
         declarations += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
         declarations += [method(runtime, name) for name in (
             "func resolveRandomFilePath(", "func refreshRandomFileSnapshots(", "func resetRandomFileSnapshots(",
@@ -492,7 +515,8 @@ assert.deepEqual(seen.splice(0), ['']);
             root = Path(temporary)
             (root / "Harness.swift").write_text(HARNESS.replace("// PRODUCT", "\n".join(declarations)).replace("// RESOURCE TYPES", resource_types))
             compiler = ["xcrun", "swiftc"] if sys.platform == "darwin" else ["swiftc"]
-            compile_result = subprocess.run([*compiler, "-parse-as-library", str(root / "Harness.swift"),
+            support = HOST.parent / "Support/WebWallpaperHostSupport.swift"
+            compile_result = subprocess.run([*compiler, "-parse-as-library", str(root / "Harness.swift"), str(support),
                 "-o", str(root / "harness")], capture_output=True, text=True, timeout=60)
             self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
             run = subprocess.run([str(root / "harness")], cwd=root, capture_output=True, text=True, timeout=30)
