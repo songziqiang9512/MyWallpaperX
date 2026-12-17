@@ -958,6 +958,7 @@ class SceneParticleRuntimeTests(
         self.assertTrue(result["noTranslucentRemap"])
         self.assertTrue(result["stableTranslucentTies"])
         self.assertTrue(result["localTranslucentRemap"])
+        self.assertTrue(result["incomparableDepthKeepsOriginalSort"])
 
 
     def test_delayed_child_emitters_survive_until_their_actual_emission_finishes(self) -> None:

@@ -136,7 +136,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
         particles: [SceneParticleStepParticle],
         layerAlpha: Float
     ) -> [SceneParticleGPUInstance] {
-        let (validParticles, liveIDs) = update(by: frameDelta, particles: particles)
+        let validParticles = update(by: frameDelta, particles: particles)
         let safeLayerAlpha = layerAlpha.isFinite ? min(max(layerAlpha, 0), 1) : 0
         var result: [SceneParticleGPUInstance] = []
         result.reserveCapacity(validParticles.count + retiredIDs.count)
@@ -146,7 +146,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
             appendInstances(for: track, layerAlpha: safeLayerAlpha, nodes: &nodes, result: &result)
         }
         // Keep the authored retention and retirement draw order.
-        for id in retiredIDs where !liveIDs.contains(id) {
+        for id in retiredIDs {
             guard let track = tracks[id] else { continue }
             appendInstances(for: track, layerAlpha: safeLayerAlpha, nodes: &nodes, result: &result)
         }
@@ -163,7 +163,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
     private mutating func update(
         by frameDelta: TimeInterval,
         particles: [SceneParticleStepParticle]
-    ) -> ([SceneParticleStepParticle], Set<UInt64>) {
+    ) -> [SceneParticleStepParticle] {
         let delta = frameDelta.isFinite ? max(frameDelta, 0) : 0
         elapsed += delta
         var validParticles = particles
@@ -179,19 +179,17 @@ nonisolated struct SceneParticleRopeTrailHistory {
         // retired id that is live again this frame rejoins the appending path
         // and emits exactly once, instead of staying in the retired queue and
         // being double-emitted until the particle dies again.
-        var stillRetiredIDs: [UInt64] = []
-        stillRetiredIDs.reserveCapacity(retiredIDs.count)
-        for id in retiredIDs {
-            guard liveIDs.contains(id) else {
-                stillRetiredIDs.append(id)
-                continue
-            }
-            if var track = tracks[id] {
-                track.isRetired = false
-                tracks[id] = track
+        var kept = 0
+        for index in retiredIDs.indices {
+            let id = retiredIDs[index]
+            if liveIDs.contains(id) {
+                tracks[id]?.isRetired = false
+            } else {
+                if kept != index { retiredIDs[kept] = id }
+                kept += 1
             }
         }
-        retiredIDs = stillRetiredIDs
+        retiredIDs.removeLast(retiredIDs.count - kept)
         // Death is a simulation result, so retirement is derived from the same
         // live-id set on every update: a rolled-back frame that revives the
         // particle restores this whole history value and the track resumes
@@ -217,14 +215,14 @@ nonisolated struct SceneParticleRopeTrailHistory {
         for id in retiredIDs.prefix(expired) { tracks.removeValue(forKey: id) }
         retiredIDs.removeFirst(expired)
 
+        let cutoff = elapsed - plan.length
+        let maximumSamples = plan.renderSegmentCount * 4 + 4
+        let sampleInterval = historySampleInterval
         for particle in validParticles {
             let sample = TimedSample(time: elapsed, position: particle.position)
-            if var track = tracks[particle.id] {
-                commit(sample, to: &track)
-                track.current = sample
-                track.appearance = particle
-                prune(&track)
-                tracks[particle.id] = track
+            if let index = tracks.index(forKey: particle.id) {
+                Self.updateTrack(&tracks.values[index], sample: sample, appearance: particle,
+                                 sampleInterval: sampleInterval, cutoff: cutoff, maximumSamples: maximumSamples)
             } else {
                 tracks[particle.id] = Track(committed: [sample], current: sample, appearance: particle)
             }
@@ -241,29 +239,29 @@ nonisolated struct SceneParticleRopeTrailHistory {
         let evictionCount = min(retiredIDs.count, max(0, tracks.count - plan.maximumTotalTrackCount))
         for id in retiredIDs.prefix(evictionCount) { tracks.removeValue(forKey: id) }
         retiredIDs.removeFirst(evictionCount)
-        return (validParticles, liveIDs)
+        return validParticles
     }
 
-    private func commit(_ sample: TimedSample, to track: inout Track) {
-        guard let latest = track.committed.last else {
+    private static func updateTrack(
+        _ track: inout Track, sample: TimedSample, appearance: SceneParticleStepParticle,
+        sampleInterval: TimeInterval, cutoff: TimeInterval, maximumSamples: Int
+    ) {
+        if let latest = track.committed.last {
+            if sample.time - latest.time >= sampleInterval {
+                track.committed.append(sample)
+            } else if sample.time == latest.time {
+                track.committed[track.committed.count - 1] = sample
+            }
+        } else {
             track.committed = [sample]
-            return
         }
-        if sample.time - latest.time >= historySampleInterval {
-            track.committed.append(sample)
-        } else if sample.time == latest.time {
-            track.committed[track.committed.count - 1] = sample
-        }
-    }
-
-    private func prune(_ track: inout Track) {
-        let cutoff = elapsed - plan.length
+        track.current = sample
+        track.appearance = appearance
         var keep = 0
         while keep + 2 < track.committed.count,
               track.committed[keep + 1].time < cutoff {
             keep += 1
         }
-        let maximumSamples = plan.renderSegmentCount * 4 + 4
         track.committed.removeFirst(max(keep, track.committed.count - maximumSamples))
     }
 
@@ -275,6 +273,8 @@ nonisolated struct SceneParticleRopeTrailHistory {
         for track: Track, layerAlpha: Float,
         nodes: inout [TimedSample], result: inout [SceneParticleGPUInstance]
     ) {
+        let size = track.appearance.size
+        guard size.isFinite, size > 0.0001 else { return }
         let committed = track.committed
         guard let first = committed.first, let last = committed.last else { return }
         let newestIsCommitted = last.time == track.current.time
@@ -321,52 +321,43 @@ nonisolated struct SceneParticleRopeTrailHistory {
         // trail. The retention window can exceed the particle's entire life.
         let textureDuration = track.current.time - nodes[nodes.count - 1].time
 
+        // The live appearance applies to the entire path; authored fade is separate.
+        let opacity = track.appearance.alpha * layerAlpha
+        let color = simd_max(track.appearance.color, SIMD3(repeating: 0))
+        let endpointSizes = SIMD2(repeating: size)
+        var headU = Self.normalizedTrailPosition(
+            sampleTime: nodes[0].time, elapsed: elapsed, length: textureDuration
+        )
         for index in 0..<(nodes.count - 1) {
             let newer = nodes[index]
             let older = nodes[index + 1]
+            let tailU = Self.normalizedTrailPosition(
+                sampleTime: older.time, elapsed: elapsed, length: textureDuration
+            )
+            defer { headU = tailU }
             let displacement = newer.position - older.position
             let segmentLength = simd_length(displacement)
-            // Path history must not turn a lifetime opacity/size animation
-            // into a second, unrequested fade along the ribbon. The current
-            // particle owns appearance; renderer fade is applied separately.
-            let size = track.appearance.size
-            guard segmentLength.isFinite, segmentLength > 0.0001,
-                  size.isFinite, size > 0.0001 else {
-                continue
-            }
+            guard segmentLength.isFinite, segmentLength > 0.0001 else { continue }
 
-            let newerU = Self.normalizedTrailPosition(
-                sampleTime: newer.time,
-                elapsed: elapsed,
-                length: textureDuration
-            )
-            let olderU = Self.normalizedTrailPosition(
-                sampleTime: older.time,
-                elapsed: elapsed,
-                length: textureDuration
-            )
             let alphaFade = plan.fadesAlpha ? Self.normalizedTrailPosition(
                 sampleTime: (newer.time + older.time) * 0.5,
                 elapsed: elapsed,
                 length: plan.length
             ) : 1
-            let alpha = max(track.appearance.alpha * layerAlpha * alphaFade, 0)
+            let alpha = max(opacity * alphaFade, 0)
             let frame = SceneParticleFrameTransform.identity.verticalTrailSlice(
-                tailPosition: olderU,
-                headPosition: newerU
+                tailPosition: tailU,
+                headPosition: headU
             )
             result.append(SceneParticleGPUInstance(
                 position: (newer.position + older.position) * 0.5,
                 size: size,
                 rotation: .zero,
-                color: simd_max(
-                    track.appearance.color,
-                    SIMD3(repeating: 0)
-                ),
+                color: color,
                 alpha: alpha,
                 velocity: displacement,
                 trailStretch: segmentLength / size,
-                trailUVRange: SIMD2(olderU, newerU),
+                trailUVRange: SIMD2(tailU, headU),
                 usesTrailDisplacement: true,
                 trailHeadDirection: index > 0
                     ? nodes[index - 1].position - newer.position
@@ -374,7 +365,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
                 trailTailDirection: index + 2 < nodes.count
                     ? older.position - nodes[index + 2].position
                     : displacement,
-                trailEndpointSizes: SIMD2(repeating: size),
+                trailEndpointSizes: endpointSizes,
                 currentFrame: frame
             ))
         }

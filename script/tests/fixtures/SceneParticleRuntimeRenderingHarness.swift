@@ -124,10 +124,22 @@ extension Harness {
         for index in rows.indices { rows[index].positionAndSize.z = Float(index) }
         rows.swapAt(127, 128)
         let local = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
+        rows[0].positionAndSize.z = -.infinity
+        rows[255].positionAndSize.z = .infinity
+        rows[128].positionAndSize.z = .nan
+        let nonComparable = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
+        let referenceOrder = rows.indices.sorted { lhs, rhs in
+            let a = rows[lhs].positionAndSize.z
+            let b = rows[rhs].positionAndSize.z
+            return a == b ? lhs < rhs : a < b
+        }
+        var restored = Array(rows.indices)
+        if let nonComparable { restored.replaceSubrange(nonComparable.indices, with: nonComparable) }
         return [
             "noTranslucentRemap": flat == nil && ordered == nil && small == nil,
             "stableTranslucentTies": moved?.elementsEqual([255] + Array(0..<255)) == true,
             "localTranslucentRemap": local?.indices == 127..<129 && local?.elementsEqual([128, 127]) == true,
+            "incomparableDepthKeepsOriginalSort": restored == referenceOrder,
             "withinBudgetAccepted": accepts(
                 SceneParticleRopeTrailPlan.maximumSegmentInstanceCount
             ),

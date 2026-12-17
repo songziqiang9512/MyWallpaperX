@@ -133,7 +133,17 @@ extension Harness {
         let expiry = history.advance(by: 1, particles: [sample(2, 9, 1)], layerAlpha: 1)
         history = frozen
         let restored = history.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
+        let dead = history.advance(by: 0, particles: [head[1]], layerAlpha: 1)
+        let retiredCount = history.retiredTrackCount
+        let revived = history.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
+        var untouched = frozen
+        let replayed = untouched.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
         return [
+            "retiredQueueAndSnapshotRemainIndependent": retiredCount == 1
+                && dead.map { $0.positionAndSize.y } == [1, 1, 0, 0]
+                && history.retiredTrackCount == 0 && untouched.retiredTrackCount == 0
+                && revived.map(\.positionAndSize) == restored.map(\.positionAndSize)
+                && replayed.map(\.frame0B) == restored.map(\.frame0B),
             "virtualEndpointAndInterpolatedTail": first.map { $0.positionAndSize.x } == [3.5, 1.25, 3, 0.75],
             "trimBeforeMergingStationaryNodes": first.map { $0.positionAndSize.y } == [0, 0, 1, 1]
                 && first.map { $0.frame0B.z } == [0.625, 0, 0.625, 0],

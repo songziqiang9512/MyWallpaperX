@@ -699,7 +699,6 @@ nonisolated final class SceneParticleRuntime {
 #endif
                 births = root.simulator.consumeBirthEvents()
                 deaths = root.simulator.consumeDeathEvents()
-                layers[index].rootRender = root
             }
             if let childRuntime = layers[index].childRuntime {
                 let parentParticles = layers[index].rootRender?.simulator.particles.liveParticles ?? []
@@ -743,9 +742,12 @@ nonisolated final class SceneParticleRuntime {
                 }
 #endif
             }
-            guard isVisible, var root = layers[index].rootRender else { continue }
-            let referenceWorldFrame = root.simulator.rootWorldTranslation?.referenceWorldFrame
-            root.rebuildInstances(worldFrame: referenceWorldFrame ?? layerWorldFrames[layerID])
+            guard isVisible, let simulator = layers[index].rootRender?.simulator else { continue }
+            let referenceWorldFrame = simulator.rootWorldTranslation?.referenceWorldFrame
+            layers[index].rootRender?.rebuildInstances(
+                worldFrame: referenceWorldFrame ?? layerWorldFrames[layerID]
+            )
+            guard let root = layers[index].rootRender else { continue }
             for output in root.outputs {
                 batches.append(output.renderer.drawBatch(
                     layerID: layerID, particlePath: layers[index].particlePath,
@@ -754,7 +756,6 @@ nonisolated final class SceneParticleRuntime {
                     sizeIsWorldSpace: root.definition.flags.isWorldSpace
                 ))
             }
-            layers[index].rootRender = root
         }
         return batches
     }

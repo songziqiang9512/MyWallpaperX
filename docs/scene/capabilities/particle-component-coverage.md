@@ -327,8 +327,10 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 
 [RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
 
-RopeTrail 每次历史更新只从校验通过的粒子生成一份活动 ID 集，最终绘制复用该集合判断退役轨迹；活粒子仍按原输入顺序绘制。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
-每次 RopeTrail 准备共用一份局部节点并直接写出实例批，不复制每轨历史。末点仍按同一时间边界插值，原采样间隔、裁剪保留点、静止段合并和退休顺序不变，过期前缀一次移除。
+RopeTrail 从校验通过的粒子生成一份活动 ID 集；活粒子按输入顺序绘制，退役段直接沿已移除复活 ID 的原队列绘制。原字典原位更新已有轨迹；帧快照仍通过值语义隔离历史。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
+每次 RopeTrail 准备共用一份局部节点并直接写出实例批；同轨只转换一次外观，相接两段共用同一 UV 端点。末点仍按同一时间边界插值，原采样间隔、裁剪保留点、静止段合并和退休顺序不变，过期前缀一次移除。
+
+根 Sprite/SpriteTrail 透叠的局部 Z 顺序在达到现有门槛时先检查；已按非降序排列的实例不建立排序索引，逆序和不可比较深度沿原稳定排序及局部重排。
 
 原Metal上传key扩展为layer、child-template与renderer ordinal，避免prepare多batch时覆写同一可变buffer/count；不按kind合并重复组件，不新增GPU owner、缓存或compositor。原command completion、cancel、在途slot和按layer退休释放承接所有ordinal。root与child已有Sprite/SpriteTrail/Rope消费者一并退出scalar选择；未实现的几何/纹理/child组合仍只在其真实消费处失败，不新增组件数量或名称许可。
 
