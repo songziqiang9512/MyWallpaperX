@@ -551,31 +551,21 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 )
             }
             cursor += 8
-            var transforms: [SceneMdlPuppetAnimation.Transform] = []
-            transforms.reserveCapacity(sampleCount)
-            for frameIndex in 0 ..< sampleCount {
-                let transformOffset = cursor + frameIndex * transformByteCount
-                var values: [Float] = []
-                values.reserveCapacity(9)
-                for component in 0 ..< 9 {
-                    let value = readFloat(data, at: transformOffset + component * 4)
-                    guard value.isFinite, abs(value) <= maxAbsoluteTransformValue else {
+            tracks.append(try data.withUnsafeBytes { bytes in
+                try (0..<sampleCount).map { frameIndex in
+                    let offset = cursor + frameIndex * transformByteCount
+                    let translation = vector3(bytes, at: offset)
+                    let rotation = vector3(bytes, at: offset + 12)
+                    let scale = vector3(bytes, at: offset + 24)
+                    guard admissible(translation), admissible(rotation), admissible(scale) else {
                         throw SceneMdlPuppetAnimationReadError.invalidTransform(
-                            animationID: animationID,
-                            boneIndex: boneIndex,
-                            frameIndex: frameIndex
+                            animationID: animationID, boneIndex: boneIndex, frameIndex: frameIndex
                         )
                     }
-                    values.append(value)
+                    return .init(translation: translation, rotation: rotation, scale: scale)
                 }
-                transforms.append(.init(
-                    translation: SIMD3(values[0], values[1], values[2]),
-                    rotation: SIMD3(values[3], values[4], values[5]),
-                    scale: SIMD3(values[6], values[7], values[8])
-                ))
-            }
+            })
             cursor += expectedBytes
-            tracks.append(transforms)
             states.append(state)
         }
         return (tracks, states)
@@ -692,14 +682,14 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             guard cursor + 25 <= bound else {
                 throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
             }
-            let values = (0 ..< 6).map { readFloat(data, at: cursor + $0 * 4) }
-            guard values.allSatisfy({ $0.isFinite && abs($0) <= maxAbsoluteTransformValue }),
-                  (0 ..< 3).allSatisfy({ values[$0] <= values[$0 + 3] }),
+            let (minimum, maximum) = data.withUnsafeBytes {
+                (vector3($0, at: cursor), vector3($0, at: cursor + 12))
+            }
+            guard admissible(minimum), admissible(maximum), all(minimum .<= maximum),
                   data[cursor + 24] <= 1 else {
                 throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
             }
-            bounds = .init(minimum: SIMD3(values[0], values[1], values[2]),
-                maximum: SIMD3(values[3], values[4], values[5]))
+            bounds = .init(minimum: minimum, maximum: maximum)
             hasPostBoundsScalarTrack = data[cursor + 24] == 1
             cursor += 25
             if hasPostBoundsScalarTrack {
@@ -895,17 +885,16 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
             }
             cursor += 8
-            var values: [Float] = []
-            values.reserveCapacity(sampleCount)
-            for frameIndex in 0 ..< sampleCount {
-                let value = readFloat(data, at: cursor + frameIndex * 4)
-                guard value.isFinite, value >= 0, value <= 1.0001 else {
-                    throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
+            tracks.append(try data.withUnsafeBytes { bytes in
+                try (0..<sampleCount).map { frameIndex in
+                    let value = float32(bytes, at: cursor + frameIndex * 4)
+                    guard value >= 0, value <= 1.0001 else {
+                        throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
+                    }
+                    return value
                 }
-                values.append(value)
-            }
+            })
             cursor += expectedBytes
-            tracks.append(values)
         }
         return tracks
     }
@@ -945,6 +934,21 @@ nonisolated enum SceneMdlPuppetAnimationReader {
     private static func matches(_ marker: Data, in data: Data, at offset: Int) -> Bool {
         guard offset >= 0, offset + marker.count <= data.count else { return false }
         return data[offset ..< (offset + marker.count)].elementsEqual(marker)
+    }
+
+    // Callers bound each packed record before borrowing. SIMD3 has a padded
+    // fourth lane in memory; an authored xyz is exactly three little-endian words.
+    private static func vector3(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> SIMD3<Float> {
+        SIMD3(float32(bytes, at: offset), float32(bytes, at: offset + 4), float32(bytes, at: offset + 8))
+    }
+
+    private static func float32(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> Float {
+        let word = bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+        return Float(bitPattern: UInt32(littleEndian: word))
+    }
+
+    private static func admissible(_ vector: SIMD3<Float>) -> Bool {
+        all(vector .>= -maxAbsoluteTransformValue) && all(vector .<= maxAbsoluteTransformValue)
     }
 
     private static func readUInt32(_ data: Data, at offset: Int) -> UInt32 {

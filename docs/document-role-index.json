@@ -991,13 +991,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "617f0d8f56944f7509fd8867134cd009c9f10d0834882cb2ca43a8441cb68c45",
+        "sourceSHA256": "f4937bb337aa08d08e3f3822e6711ceee3be475079921b59b166a05e04f5f463",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对分层 Puppet 的首个骨骼替换片段、作者叠加顺序及失败边界。",
-        "limitations": "Linux 逻辑及真实 evaluator 夹具用同一 SIMD 适配；未验证 Mac SIMD、GPU、实呈或兼容性新结论。"
+        "scope": "核对 MDLA 位姿、逐骨 alpha 和包围盒的解析边界及最终样本。",
+        "limitations": "Linux 夹具和解析器差分；未在 macOS 验证真实作品的首帧、画面或 GPU。"
       }
     },
     {
