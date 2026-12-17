@@ -436,7 +436,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
             func source(stage: String, value: ParsedStage) -> String {
                 let samplerLines = samplers.sorted(by: { $0.value < $1.value }).compactMap {
                     SceneGenericShaderSourceNormalizer.maskedContainsWord($0.key, in: value.body)
-                        ? "layout(set = 0, binding = \($0.value)) uniform sampler2D \($0.key);"
+                        ? "layout(set = \($0.value >= 8 ? 1 : 0), binding = \($0.value)) uniform sampler2D \($0.key);"
                         : nil
                 }
                 var interface = varyingOrder.compactMap { name -> String? in

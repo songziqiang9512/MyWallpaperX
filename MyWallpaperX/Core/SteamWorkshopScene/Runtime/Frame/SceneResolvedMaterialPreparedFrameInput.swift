@@ -9,6 +9,7 @@ nonisolated struct SceneResolvedMaterialPreparedUniformSchema: Hashable {
     /// a typed color editor. It is not a general clamp policy; owner
     /// transfers may require it to preserve an incumbent's runtime contract.
     let authoredRange: ClosedRange<Double>?
+    var linkedComponents = false
 }
 
 /// Immutable identity of one admitted material node.

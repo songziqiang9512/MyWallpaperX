@@ -54,11 +54,11 @@ nonisolated enum SceneResolvedMaterialUniformProjection {
                 directRange = schema.authoredRange
             }
             if declaration.authoredFallback != nil,
-               isIsotropicFloat2Consumer(schema: schema, field: field) {
+               schema.linkedComponents || isIsotropicFloat2Consumer(schema: schema, field: field) {
                 let components = fallback.componentBitPatterns.map { Double(bitPattern: $0) }
                 splatsScalarToFloat2 = components.allSatisfy(\.isFinite)
                     && (components.count == 1
-                        || (components.count == 2 && components[0] == components[1]))
+                        || (components.count == 2 && (schema.linkedComponents || components[0] == components[1])))
             }
         }
         return .init(

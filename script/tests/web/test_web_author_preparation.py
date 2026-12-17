@@ -212,7 +212,7 @@ CHECKS = r'''
         var ownWithoutHost = record
         ownWithoutHost.explicitDependencyID = "host-id"
         ownWithoutHost.dependencyStatus = .missing("host-id")
-        check(service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredWebDependencyID == nil,
+        check(service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredDependencyID == nil,
             "declared missing dependency leaves an own entry playable")
         let ownPreparation = await service.prepareWebPlaybackContext(for: ownWithoutHost)
         check(ownPreparation?.context.effectiveEntryURL == ownWithoutHost.entryURL
@@ -220,7 +220,7 @@ CHECKS = r'''
             && ownPreparation?.descriptor.sourceKind == .ownProject,
             "a deletion unrelated to the own entry cannot revoke its prepared projection")
         ownWithoutHost.entryURL = nil
-        check(!service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredWebDependencyID == "host-id",
+        check(!service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredDependencyID == "host-id",
             "a shell with no entry remains dependent on the missing host")
         service.removingDownloadIDs = []
 
@@ -488,7 +488,7 @@ def harness_source() -> str:
     record = (WEB / 'SteamWorkshopDownloadRecord+Web.swift').read_text()
     access = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
     pieces += ['nonisolated extension SteamWorkshopDownloadRecord {\n' + '\n'.join(
-        method(record, name) for name in ('var requiredWebDependencyID:', 'var isDependencyBackedWeb:')) + '\n}']
+        [method((CORE / 'SteamWorkshopModels.swift').read_text(), 'var requiredDependencyID:'), method(record, 'var isDependencyBackedWeb:')]) + '\n}']
     pieces += ['extension SteamWorkshopService {\n' + method(front, 'func webLaunchEntryIsValid(') + '\n' + method(access, 'func canLaunchDownloadRecord(') + '\n' + method(access, 'func cachedCanLaunchDownloadRecord(') + '\n}']
     visible_options = method(props, 'nonisolated func visibleWebPropertyOptions(')
     assert visible_options.count('        definition.options.filter') == 1

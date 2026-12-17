@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct SceneResolvedMaterialVariantKey: Hashable {
-    let readinessMask: UInt8
+    let readinessMask: UInt16
     let textureFormats: [SceneShaderTextureFormat?]
     /// Only slots whose authored candidate chain can select more than one
     /// proven texture representation participate here. Static slots retain
@@ -10,18 +10,15 @@ nonisolated struct SceneResolvedMaterialVariantKey: Hashable {
     let selectedTexturePurposes: [SceneTextureLoadPurpose?]
 
     init?(
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         textureFormats: [SceneShaderTextureFormat?],
-        selectedTexturePurposes: [SceneTextureLoadPurpose?] = Array(
-            repeating: nil,
-            count: 8
-        )
+        selectedTexturePurposes: [SceneTextureLoadPurpose?]? = nil
     ) {
-        guard textureFormats.count == 8,
-              selectedTexturePurposes.count == 8 else { return nil }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFormats.count),
+              selectedTexturePurposes == nil || selectedTexturePurposes?.count == textureFormats.count else { return nil }
         self.readinessMask = readinessMask
         self.textureFormats = textureFormats
-        self.selectedTexturePurposes = selectedTexturePurposes
+        self.selectedTexturePurposes = selectedTexturePurposes ?? Array(repeating: nil, count: textureFormats.count)
     }
 
     var resolvedTextureFormats: [Int: SceneShaderTextureFormat] {
@@ -93,7 +90,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     /// Alpha-only reads preserve the signal's storage semantics without
     /// claiming that this reader produces or modifies the feedback signal.
     func provesAlphaOnlySampling(slot: Int) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard snapshot.allEntriesReady, !snapshot.variants.isEmpty else { return false }
         return snapshot.variants.allSatisfy { variant in
@@ -114,7 +111,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         _ transfer: SceneShaderColorTransfer,
         requiredSlots: Set<Int>
     ) -> Bool {
-        guard requiredSlots.allSatisfy({ (0 ..< 8).contains($0) }) else {
+        guard requiredSlots.allSatisfy({ SceneResolvedMaterialTemplate.samplerSlots.contains($0) }) else {
             return false
         }
         let snapshot = launchEnvelopeCapabilitySnapshot()
@@ -196,10 +193,10 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     }
 
     nonisolated struct LaunchReadinessProjection {
-        let requiredMask: UInt8
-        let optionalMask: UInt8
+        let requiredMask: UInt16
+        let optionalMask: UInt16
 
-        func mask(optionalAvailability: UInt8) -> UInt8 {
+        func mask(optionalAvailability: UInt16) -> UInt16 {
             requiredMask | (optionalMask & optionalAvailability)
         }
     }
@@ -219,7 +216,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     static func launchSelectedTexturePurposeProfiles(
         template: Template,
         samplers: [Int: SceneResolvedMaterialShaderSchema.Sampler],
-        readinessMask: UInt8
+        readinessMask: UInt16
     ) throws -> [[SceneTextureLoadPurpose?]] {
         let facts = SceneResolvedMaterialVariantCache.mixedProviderSlotFacts(
             in: template,
@@ -232,11 +229,11 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         )
         var profiles = [Array<SceneTextureLoadPurpose?>(
             repeating: nil,
-            count: 8
+            count: template.textureSlots.count
         )]
         // An absent conditional input has no representation to select. Its
         // inactive Program must use the same nil purpose key as frame selection.
-        for slot in purposeSlots.sorted() where readinessMask & (1 << UInt8(slot)) != 0 {
+        for slot in purposeSlots.sorted() where readinessMask & (1 << slot) != 0 {
             var expanded: [[SceneTextureLoadPurpose?]] = []
             for profile in profiles {
                 for purpose in [
@@ -410,8 +407,8 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         ] = [:]
     ) -> Result<LaunchReadinessProjection, Failure> {
         do {
-            guard template.textureSlots.count == 8,
-                  samplers.keys.allSatisfy((0 ..< 8).contains)
+            guard SceneResolvedMaterialTemplate.slotCounts.contains(template.textureSlots.count),
+                  samplers.keys.allSatisfy(template.textureSlots.indices.contains)
             else {
                 throw failure(.identityInvariant, phase: .invariant)
             }
@@ -436,10 +433,10 @@ nonisolated extension SceneResolvedMaterialVariantCache {
                 }
                 graphFacts[slot] = fact
             }
-            var required: UInt8 = 0
-            var optional: UInt8 = 0
-            for index in 0 ..< 8 {
-                let bit = UInt8(1) << UInt8(index)
+            var required: UInt16 = 0
+            var optional: UInt16 = 0
+            for index in template.textureSlots.indices {
+                let bit = UInt16(1) << index
                 let sampler = samplers[index]
                 var reachesFallback = true
                 var hasOptionalSource = false
@@ -548,7 +545,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     static func launchTextureFormatProfiles(
         template: Template,
         samplers: [Int: SceneResolvedMaterialShaderSchema.Sampler],
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         formatSlots: Set<Int>,
         implicitFramebufferIdentity: Graph.TextureIdentity? = nil,
         graphTextureFormatFacts: [
@@ -558,8 +555,8 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         assetStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState],
         systemProviderStates: [SceneSystemProviderTextureIdentity: SceneTextureProviderState] = [:]
     ) -> Result<[[SceneShaderTextureFormat?]], Failure> {
-        guard template.textureSlots.count == 8,
-              formatSlots.allSatisfy((0 ..< 8).contains)
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(template.textureSlots.count),
+              formatSlots.allSatisfy(template.textureSlots.indices.contains)
         else {
             return .failure(failure(
                 .identityInvariant,
@@ -568,10 +565,10 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         }
         var profiles = [[SceneShaderTextureFormat?](
             repeating: nil,
-            count: 8
+            count: template.textureSlots.count
         )]
         for slot in formatSlots.sorted() {
-            let isReady = readinessMask & (UInt8(1) << UInt8(slot)) != 0
+            let isReady = readinessMask & (UInt16(1) << slot) != 0
             let options: [SceneShaderTextureFormat?]
             if !isReady {
                 options = [nil]

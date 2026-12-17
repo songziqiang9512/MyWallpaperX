@@ -666,7 +666,8 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             apply(operatorIndex: operatorIndex, duration: duration, timing: timing, rate: rate,
                   existingParticleIDUpperBound: existingParticleIDUpperBound,
                   controlPointParticleSpace: controlPointParticleSpace,
-                  collisionBoundsFrame: collisionBoundsFrame, movesBeforeDrag: updatesByFrame)
+                  collisionBoundsFrame: collisionBoundsFrame, recordsTrail: stepSnapshotRecorder != nil,
+                  movesBeforeDrag: updatesByFrame)
         }
         if !updatesByFrame { retireExpiredParticles(advancingAgeBy: 0) }
         simulationTime += duration

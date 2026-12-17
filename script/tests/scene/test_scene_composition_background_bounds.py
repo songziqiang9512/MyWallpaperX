@@ -35,7 +35,8 @@ enum BackgroundLocalPlannerProbe {
                    ortho: Bool = true, canvas: Bool = true, perspective: Bool = false,
                    passthrough: Bool = false, childKind: String = "solid",
                    dependencies: [Int] = [], admitted: Bool = false,
-                   admittedChild: Bool = false,
+                   admittedChild: Bool = false, card: SceneRenderDescriptor.EffectDescriptor? = nil,
+                   admittedCard: Bool = false,
                    nested: Bool = false, nestedBackground: Bool = false,
                    nestedPassthrough: Bool = false, sized: Bool = false) -> [String: Any] {
             var utility = SceneUtilityLayer(kind: .composition)
@@ -44,7 +45,7 @@ enum BackgroundLocalPlannerProbe {
             var root = SceneRenderDescriptor.Layer(parentID: nested ? 900 : nil,
                 id: rootID, contentKind: "composition",
                 utilityLayer: utility, dependencyLayerIDs: dependencies,
-                childLayerIDs: [childID], visible: true, effects: effects)
+                childLayerIDs: card == nil ? [childID] : [42, childID], visible: true, effects: effects)
             root.usesPerspective = perspective
             if sized { root.renderSizeWH = [144, 88] }
             var childUtility: SceneUtilityLayer?
@@ -64,6 +65,13 @@ enum BackgroundLocalPlannerProbe {
             // Array order is deliberately different from the authored order.
             var layers = [child, root]
             var order = [rootID, childID]
+            if let card {
+                var leaf = SceneRenderDescriptor.Layer(parentID: rootID, id: 42, contentKind: "composition",
+                    utilityLayer: utility, dependencyLayerIDs: [], childLayerIDs: [], visible: true, effects: [card])
+                leaf.renderSizeWH = [220, 120]
+                layers.append(leaf)
+                order.insert(42, at: 1)
+            }
             if populatedChildUtility {
                 layers.append(SceneRenderDescriptor.Layer(parentID: childID,
                     id: childID + 100, contentKind: "solid", utilityLayer: nil,
@@ -88,7 +96,7 @@ enum BackgroundLocalPlannerProbe {
             descriptor.camera.orthoHeight = canvas ? 256 : nil
             let admittedIDs = (admitted ? [rootID] : []) + (admittedChild ? [childID] : [])
             let plans = SceneUtilityLayerRuntimePlanner.plans(in: descriptor,
-                resolvedMaterialLayerIDs: Set(admittedIDs))
+                resolvedMaterialLayerIDs: Set(admittedIDs + (admittedCard ? [42] : [])))
             let execution = SceneUtilityLayerRuntimePlanner.execution(in: descriptor, plans: plans)
             let plan = plans[rootID]!
             var fact: [String: Any] = ["root": rootID, "child": childID,
@@ -133,6 +141,9 @@ enum BackgroundLocalPlannerProbe {
             "nested-background-unprepared-child": probe(childEffects: [visible],
                 nestedBackground: true, sized: true),
             "nested-background-no-child-program": probe(nestedBackground: true, sized: true),
+            "nested-and-card": probe(710, 217, card: visible, admittedCard: true,
+                nestedBackground: true, sized: true),
+            "nested-and-missing-card": probe(710, 217, card: visible, nestedBackground: true, sized: true),
             "background-effect-nested-passthrough": probe(effects: [visible], admitted: true,
                 nestedPassthrough: true),
             "transparent-effect-nested-passthrough": probe(copy: false, effects: [visible],
@@ -190,36 +201,16 @@ class SceneCompositionBackgroundPlannerTests(unittest.TestCase):
         result = subprocess.run([str(binary)], check=True, capture_output=True, text=True)
         cls.facts = json.loads(result.stdout)
 
-    def test_background_no_effect_source_is_captured_without_a_material_program(self):
-        for name, root, child, copies in (("background", 20, 21, True),
-                                         ("renamed", 709, 218, True),
-                                         ("transparent", 20, 21, False),
-                                         ("child-effect", 20, 21, True)):
-            with self.subTest(case=name):
-                self.assertEqual(self.facts[name], {
-                    "root": root, "child": child, "disposition": "capture", "local": True,
-                    "captureRoots": [root], "localRoots": [root],
-                    "backgroundRoots": [root] if copies else [], "members": [child],
-                    "childOwner": root, "order": [child, root]})
-
-    def test_ordinary_root_effect_seeds_keep_the_admitted_local_source(self):
-        # The unprepared hidden case has no admitted material Program. Capture
-        # proves only its source route; the App spatial cases below prove FX.
-        for name in ("hidden-authored-effect", "visible-authored-effect",
-                     "unprepared-hidden-effect"):
-            with self.subTest(case=name):
-                value = self.facts[name]
-                self.assertEqual(value["disposition"], "capture", value)
-                self.assertTrue(value["local"], value)
-                self.assertEqual(value["localRoots"], [20], value)
-                self.assertEqual(value["captureRoots"], [20], value)
-                self.assertEqual(value["backgroundRoots"], [20], value)
-                self.assertEqual(value["members"], [21], value)
-                self.assertEqual(value["childOwner"], 20, value)
-
-    def test_top_level_passthrough_plans_keep_one_local_source_for_all_effect_seeds(self):
-        # admitted is a planner input, not a fabricated compile/Program result.
+    def test_local_source_is_stable_across_effect_seeds_and_passthrough(self):
+        # Program admission is a planner input. The spatial cases exercise the effects.
         for name, root, child, copies in (
+                ("background", 20, 21, True),
+                ("renamed", 709, 218, True),
+                ("transparent", 20, 21, False),
+                ("child-effect", 20, 21, True),
+                ("hidden-authored-effect", 20, 21, True),
+                ("visible-authored-effect", 20, 21, True),
+                ("unprepared-hidden-effect", 20, 21, True),
                 ("passthrough-no-effect", 20, 21, True),
                 ("passthrough-renamed", 709, 218, False),
                 ("passthrough-hidden-effect", 20, 21, True),
@@ -265,12 +256,18 @@ class SceneCompositionBackgroundPlannerTests(unittest.TestCase):
         self.assertEqual(value["replayRoots"], [], value)
         self.assertEqual(value["childBackground"], "none", value)
 
-    def test_nested_copy_without_child_program_keeps_the_legacy_cut(self):
+    def test_nested_copy_without_effects_replays_its_members_from_scene_prefix(self):
         value = self.facts["nested-background-no-child-program"]
-        self.assertFalse(value["local"], value)
-        self.assertEqual(value["captureRoots"], [21], value)
-        self.assertEqual(value["replayRoots"], [], value)
-        self.assertEqual(value["childBackground"], "enclosing", value)
+        self.assertTrue(value["local"], value)
+        self.assertEqual(value["captureRoots"], [20, 21], value)
+        self.assertEqual(value["replayRoots"], [20], value)
+        self.assertEqual(value["childBackground"], "scenePrefix", value)
+
+    def test_prepared_effect_card_does_not_leak_into_a_sibling_group(self):
+        value = self.facts["nested-and-card"]
+        self.assertEqual(value["order"], [42, 317, 217, 710])
+        self.assertEqual(value["childBackground"], "scenePrefix")
+        self.assertEqual(self.facts["nested-and-missing-card"]["childBackground"], "enclosing")
 
     def test_sized_top_level_perspective_has_a_local_replay_source(self):
         value = self.facts["perspective"]

@@ -689,12 +689,15 @@ nonisolated extension SceneMetalRenderer {
                     configuration: parallaxConfiguration,
                     referenceWorldFrame: layerBatches.first?.draw.referenceWorldFrame
                 )
+                let groupFrame = frameProjection.utilityExecution.memberRootsByLayerID[layer.id]
+                    .flatMap { frameWorldFrames[$0] }
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
                 if let depthLease = particlePipeline.drawBatches(
                     layerBatches,
                     model: model,
                     cameraFrame: cameraFrame,
                     layerUsesPerspective: usesPerspective,
+                    groupFrame: groupFrame,
                     viewportSize: SIMD2(
                         Float(viewportSize.width),
                         Float(viewportSize.height)

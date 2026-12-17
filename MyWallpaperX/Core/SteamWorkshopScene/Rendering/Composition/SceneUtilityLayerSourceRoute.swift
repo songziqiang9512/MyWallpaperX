@@ -15,7 +15,7 @@ nonisolated enum SceneUtilityLayerSourceRoute {
         let orderedCompositionSubtreeLayerIDs: [Int]
         var usesIsolatedGroupTarget: Bool = false
         var usesAuthoredLocalSource: Bool = false
-        // nil keeps the legacy route. Each nested source needs its own Program.
+        // nil keeps the legacy route. Only active effects require a Program.
         var nestedReplayLayerIDs: Set<Int>? = nil
 
         var allowsPerspectiveReplay: Bool { nestedReplayLayerIDs != nil }
@@ -214,7 +214,9 @@ nonisolated enum SceneUtilityLayerSourceRoute {
                 if child.parentID == layer.id,
                    !childUtility.copyBackground || utility.copyBackground,
                    supportsLocalCompositionReplay(child, utility: childUtility) {
-                    replayGroupIDs?.insert(childID)
+                    if child.effects.contains(where: { $0.visible != false }) {
+                        replayGroupIDs?.insert(childID)
+                    }
                 } else {
                     replayGroupIDs = nil
                 }
@@ -235,7 +237,7 @@ nonisolated enum SceneUtilityLayerSourceRoute {
         utility: SceneUtilityLayer
     ) -> Bool {
         guard utility.kind == .composition && !utility.passthrough
-            && utility.framebufferSource == nil && !layer.childLayerIDs.isEmpty
+            && utility.framebufferSource == nil
             && layer.dependencyLayerIDs.isEmpty && layer.authoredDependencies.isEmpty,
               let size = layer.renderSizeWH, size.count == 2 else { return false }
         return size.allSatisfy { $0.isFinite && $0 > 0 }

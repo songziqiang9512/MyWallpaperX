@@ -45,6 +45,7 @@ enum SceneTextureLoadOutcome {
     case loaded(MTLTexture), decodeFailed(String), textureAllocationFailed(width: Int, height: Int)
 }
 struct SteamWorkshopDownloadRecord {
+    var scenePresetHost: (id: String, folder: URL)? = nil
     enum ContentType { case scene, video }
     let id: String; let contentType: ContentType; let folderURL: URL; let title: String
 }
@@ -56,6 +57,12 @@ extension Notification.Name {
     static let steamWorkshopSceneReadyToRender = Self("own-selection-probe-request")
 }
 @MainActor final class SteamWorkshopService {
+    nonisolated static func loadWebProjectRootStatic(for record: SteamWorkshopDownloadRecord) -> [String:Any]? {
+        loadWebProjectRootStatic(projectFileURL:record.folderURL.appendingPathComponent("project.json"))
+    }
+    nonisolated static func loadWebProjectRootStatic(projectFileURL: URL) -> [String:Any]? {
+        try? JSONSerialization.jsonObject(with: Data(contentsOf:projectFileURL)) as? [String:Any]
+    }
     let suiteName = "com.songziqiang.MyWallpaperX.Debug.SelectionTest." + UUID().uuidString
     let defaults: UserDefaults
     let objectWillChange = ObservableObjectPublisher()
@@ -139,6 +146,19 @@ extension Notification.Name {
             allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil,
             defaultValue: .string(""), options: []
         )
+        let shell = root.appendingPathComponent("preset")
+        let host = root.appendingPathComponent("host")
+        for dir in [shell, host] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        try Data(#"{"general":{"properties":{"cover":{"type":"scenetexture"},"outside":{"type":"scenetexture"},"speed":{"type":"slider"}}}}"#.utf8)
+            .write(to: host.appendingPathComponent("project.json"))
+        try Data(#"{"preset":{"cover":"item.png","outside":"../host/project.json","speed":2,"removed":1}}"#.utf8)
+            .write(to: shell.appendingPathComponent("project.json"))
+        try Data([1]).write(to: shell.appendingPathComponent("item.png"))
+        let preset = SteamWorkshopScenePreset(record: .init(scenePresetHost: ("base", host),
+            id: "shell", contentType: .scene, folderURL: shell, title: "test"))
+        precondition(preset.values.count == 2 && preset.textures.keys.sorted() == ["cover"])
+        precondition(preset.applying(to: .init(definitions: [definition])).definitions.first?.defaultValue
+            == preset.values["cover"])
         let bookmarkKey = "SteamWorkshop.scenePropertyBookmarks.own.cover"
         let spy = RequestSpy()
         let observer = NotificationCenter.default.addObserver(
@@ -477,6 +497,7 @@ enum SceneFrameTextureIdentity: Hashable {
     case materialUserProperty(SceneUserPropertyTextureIdentity)
 }
 struct SteamWorkshopDownloadRecord {
+    var scenePresetHost: (id: String, folder: URL)? = nil
     enum ContentType { case scene, video }
     let id: String
     let contentType: ContentType
@@ -634,7 +655,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
 
     def test_uniform_layer_scale_is_live_for_the_shared_world_frame(self) -> None:
         support = method_body(self.service, "func supportsScenePropertyTarget(")
-        self.assertTrue("case let .layerScale(layerID), let .scriptedLayerTransform(layerID, _):" in support)
+        self.assertIn(".layerScale(layerID)", support)
         self.assertIn(
             "renderDescriptor.layers.contains { $0.id == layerID }",
             support,
@@ -808,7 +829,7 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
             REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
             SCENE_ROOT / "Format/SceneWebMContainer.swift",
             REPOSITORY_ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift",
-            TEXTURE_SOURCE, PLAYBACK_SOURCE, harness,
+            TEXTURE_SOURCE, PLAYBACK_SOURCE, PLAYBACK_SOURCE.with_name("SteamWorkshopSceneService+ScenePreset.swift"), harness,
         ]
         binary = cls.work / "selection"
         delegate_arguments = compile_segment_delegate(cls.work)

@@ -258,7 +258,7 @@ Sphere沿原DefinitionParser一次准备显式local origin、radius及bouncefact
 - <a id="cp-instance-speed"></a> Control Point Force 沿点与粒子的径向施力，正吸引、负排斥，强度随距离递减至零。每次算子从原实例速度入口取一次倍率乘入冲量，禁用速度覆盖的位由同一入口解析。General 世界根的指针力用当前完整世界基底量测距离，以原局部相对向量累加冲量。局部、非指针与子系统各用实际距离空间。原点供货、约四分之三的加速度倍率、生命周期权重和 Movement 顺序各有原职责。Wallpaper Engine 2.8.0.42 的零初速五臂同窗冻结实验，在两龄测到实例速度 .3 的相对位移 .2999/.3001、.2 为 .1988/.2010，.2 加禁用位与 1 一致。对照限定局部控制点的速度倍率，绝对时步、强度及漩涡全帧另行验证。证据归 `.artifacts/mwx-vortex-cp-speed-RFxtZkz8/official-result.json`。
 
   本机签名 Debug `ebf9f746…8c0f` 在同色卡早龄实际读出 .3002/.2011，禁用位的比值为 .9999，旧版两臂均接近 1。原包 3219398263 同为 960×623，在暗圆内区的 24,000 个像素中，本机最大通道大于 64 的像素由 235 降到 0，官版宽窗取到 2。官版及修正后均无穿过该区域的亮线。原包画幅一致，随机种子与相位未锁。独立 3742497499 的控制点相邻原包正常出画，原始身份、PNG 和像素域归同一证据目录。
-- 线性 Movement 把作者 drag 消费为每秒速度半衰次数，步内速度保留量为 `2^(-drag × dt)`。沿原 gravity 输入与当前空间变换，按同一步内的保留量积分重力，再交原位置、Vortex 与数值接纳链。零 drag 仍作整步重力积分，负值保有符号增长。因子每次 operator 求一次，替换原逐粒子线性阻尼；Angular Movement 沿其独立合同。固定客户端同龄及正负初速对照支持此项目模型，精确时步顺序和大 drag 偏差仍待资格。
+- 线性 Movement 把作者 drag 消费为每秒速度半衰次数，步内速度保留量为 `2^(-drag × dt)`。沿原 gravity 输入与当前空间变换，按同一步内的保留量积分重力，再交原位置、Vortex 与数值接纳链。固定步记录轨迹时，位置先计入上一步留下的冲量和本步重力，再把衰减后的速度传给下一步，避免强阻尼抹去整段位移。零 drag 仍作整步重力积分，负值保有符号增长。因子每次 operator 求一次，替换原逐粒子线性阻尼；Angular Movement 沿其独立合同。固定客户端同龄及正负初速对照支持此项目模型，精确时步顺序和大 drag 偏差仍待资格。
 
 源码：[Remap](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRemapValue.swift)、[Vortex](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleVortex.swift)、[Plane Collision](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCollisionPlane.swift)、[Sphere Plan](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCollisionSphere.swift)、[碰撞消费](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+Collision.swift)。
 
@@ -338,7 +338,7 @@ RopeTrail 从校验通过的粒子生成一份活动 ID 集；活粒子按输入
 
 验收比较真实Runtime中完整renderer数组与各单组件对照的模拟状态/RNG及每输出instances，含改名、重复kind、坏组件/健康peer、不同历史策略、死亡排空、rollback/stop与child事件。生产Metal核同root/template多个ordinal的可区分像素和原completion释放；原作者核每个活动输出的材质/normal/背景、main/GPU及实际画面，另保单renderer独立邻例。加载层数、batch数或非黑不能代替像素贡献；若组合视觉仍不可分，记录边界，不改作者rate/alpha、叠加顺序或几何参数拟合。
 
-composition 成员使用 nearest group 的原 MainPass；canonical camera/viewport 保留几何和 Trail 度量，最终 XY 与 REFRACT 位移才转换到目标。两行 raster uniform 位于原字段之后（CPU/MSL stride304），Z/W 保原相机深度；depth 与背景快照消费真实 attachment。没有逐粒子 CPU 转换、第二相机或按效果名准入。完整职责和仿射输入合同见[组合层栅格](effect-execution-coverage.md#particle-subtree-raster)。
+composition 成员使用 nearest group 的原 MainPass。正交画布里启用透视的局部粒子有作者画布尺寸时，以组枢轴为消失点，世界尺寸和原生透视沿原视图。正交画布上显式透视的局部 RopeTrail 以两轴缩放的几何平均值计算等面积宽度。位移条带用视平面基求横向像素尺度，避免图层倾角放大宽度。canonical camera/viewport 保留几何和 Trail 度量，最终 XY 与 REFRACT 位移才转换到目标。两行 raster uniform 位于原字段之后（CPU/MSL stride304），Z/W 保原相机深度；depth 与背景快照消费真实 attachment。没有逐粒子 CPU 转换、第二相机或按效果名准入。完整职责和仿射输入合同见[组合层栅格](effect-execution-coverage.md#particle-subtree-raster)。
 
 CPU batch 不持可写 instance buffer。原 ParticleMetalPipeline 按 root/child-template/renderer-ordinal key 拥有上传 slot，形成 frame-local PreparedBatch；prepare/upload/draw/arm/cancel 由同一 GPU owner 管理。在途 buffer 与 depth/refraction pin 随真实 command 终态释放。
 

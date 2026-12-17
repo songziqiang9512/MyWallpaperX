@@ -7,6 +7,7 @@ nonisolated extension SceneParticleMetalPipeline {
         model: simd_float4x4,
         cameraFrame: SceneParticleCameraFrame,
         layerUsesPerspective: Bool = false,
+        groupFrame: simd_float4x4? = nil,
         viewportSize: SIMD2<Float>,
         ambient: SIMD3<Float>? = nil,
         hdrEnabled: Bool = false,
@@ -125,7 +126,7 @@ nonisolated extension SceneParticleMetalPipeline {
                 viewportSize: viewportSize,
                 sizeIsWorldSpace: batch.sizeIsWorldSpace,
                 usesPerspectiveTrailEye: batch.usesPerspectiveTrailEye,
-                spriteYScale: batch.spriteYScale
+                spriteYScale: batch.spriteYScale, groupFrame: groupFrame
             )
             if sharedDepth != nil {
                 uniforms.viewProjection = cameraFrame.reverseDepthPerspectiveViewProjection

@@ -399,7 +399,7 @@ nonisolated struct SceneShaderVariantEnvironment: Codable, Equatable, Sendable {
         for resolution in resolutions {
             try validate(resolution.binding)
             let slots = Array(Set(resolution.validatedTextureSlots)).sorted()
-            guard slots.allSatisfy({ (0 ... 7).contains($0) }) else {
+            guard slots.allSatisfy({ (0 ..< 10).contains($0) }) else {
                 throw SceneShaderVariantFailure(
                     code: .invalidValue,
                     identifier: resolution.binding.name,

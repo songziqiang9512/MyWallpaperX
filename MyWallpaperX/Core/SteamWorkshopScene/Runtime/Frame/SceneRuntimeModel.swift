@@ -290,7 +290,8 @@ nonisolated struct SceneRuntimeModelBuilder {
                 diagnostics: sceneBindings.diagnostics
             ),
             catalog: project.userProperties,
-            cameraInputLayerID: renderDescriptor.camera.default2DInputLayerID
+            cameraInputLayerID: renderDescriptor.camera.default2DInputLayerID,
+            linkedSlider: assetCatalog.isLinkedSlider
         )
         // Script-owned effect-visibility targets (the batch-B producer
         // channel): these effects are activation-gated executable stages.
@@ -329,5 +330,21 @@ nonisolated struct SceneRuntimeModelBuilder {
         model.capabilityProfile = capabilityProfile
 #endif
         return model
+    }
+}
+
+nonisolated private extension SceneAssetCatalog {
+    func isLinkedSlider(effectPath: String, pass: Int, name: String) -> Bool {
+        guard let effect = effectDefinitions.first(where: { $0.relativePath == effectPath }),
+              effect.passes.indices.contains(pass), let path = effect.passes[pass].materialPath,
+              let shader = materials.first(where: { $0.relativePath == path })?.passes.first?.shader,
+              let contract = shaderContracts.first(where: { $0.identity == shader }) else { return false }
+        return contract.stages.contains { stage in
+            stage.annotations.contains { annotation in
+                guard case let .object(values) = annotation.variantValue,
+                      values["linked"] == .bool(true), values["material"] == .string(name) else { return false }
+                return stage.declarations.contains { $0.line == annotation.line && $0.type == "vec2" }
+            }
+        }
     }
 }

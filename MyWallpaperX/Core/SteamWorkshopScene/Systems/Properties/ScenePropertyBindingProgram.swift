@@ -434,7 +434,8 @@ nonisolated struct ScenePropertyBindingCompiler {
     nonisolated func compile(
         report: SceneUserPropertyBindingReport,
         catalog: SceneUserPropertyCatalog,
-        cameraInputLayerID: Int? = nil
+        cameraInputLayerID: Int? = nil,
+        linkedSlider: (String, Int, String) -> Bool = { _, _, _ in false }
     ) -> ScenePropertyBindingCompilation {
         var diagnostics = report.diagnostics.compactMap(Self.inputDiagnostic)
         var rebuildRequiredKeys = Set(report.diagnostics.compactMap(\.propertyKey))
@@ -579,6 +580,13 @@ nonisolated struct ScenePropertyBindingCompiler {
                 // The VM input retains its independently typed authored fallback.
                 let inputFallback: SceneUserPropertyValue
                 switch (binding.target, propertyKind, fallback) {
+                case let (.shaderValue(_, _, index, name, path?), .slider, .string(pair))
+                    where Self.scalarShaderFallback(pair) == nil
+                        && (try? ScenePropertyBindingProgram.parseNumericVector(pair, componentCount: 2).get()) != nil
+                        && linkedSlider(path, index, name):
+                    // A linked two-component editor can retain different authored
+                    // endpoints. The slider's seed comes from the project.
+                    inputFallback = propertyDefinitions.first?.defaultValue ?? fallback
                 case (.scriptProperty, .color, .number), (.scriptProperty, .slider, .bool):
                     inputFallback = propertyDefinitions.first?.defaultValue ?? fallback
                 default:

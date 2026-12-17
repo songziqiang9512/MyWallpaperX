@@ -174,8 +174,7 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         )
         guard var lights else { return .miss(.lightPackingRejected) }
         lights.sceneViewProjection = sceneViewProjection
-        lights.material.w = reflection != nil && profile.usesScreenTangentReflection && !usesPerspective
-            && !renderDescriptor.hdrEnabled ? 1 : 0
+        lights.material.w = reflection != nil && profile.usesScreenTangentReflection ? 1 : 0
         lights.reflection = SIMD4(reflection?.x ?? 0,
             reflection?.y ?? 4, 0, profile.lightingEnabled ? 1 : 0)
         if !profile.lightingEnabled {

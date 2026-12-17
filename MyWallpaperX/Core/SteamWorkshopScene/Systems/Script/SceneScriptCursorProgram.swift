@@ -551,6 +551,12 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                 && (sample.pointerPosition != previousPointerPosition || changedSurface)
             let hasInput = !previousHits.isEmpty || !sample.hits.isEmpty || !capturedHits.isEmpty
             let candidates = hasInput ? bindings : []
+            // Hover stays shared. Only the foremost draggable layer acquires a drag,
+            // including all of its owners until release outside its hit rectangle.
+            let dragLayer = pressed ? candidates.last {
+                sample.hits[$0.layerID] != nil && $0.events.contains(.down)
+                    && $0.events.contains(.move) && !disabledTargets.contains($0.ownerTarget)
+            }?.layerID : nil
             for binding in candidates where !disabledTargets.contains(binding.ownerTarget) {
                 // Retiring a layer disables every binding on it. Read this active
                 // binding's hit directly; filter retained hits after budget failures.
@@ -578,7 +584,11 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                         currentHit: true
                     )
                 }
-                if pressed, let hit = currentHit {
+                if pressed, let hit = currentHit,
+                   dragLayer == nil || dragLayer == binding.layerID
+                    || bindingsByLayer[binding.layerID]?.contains(where: {
+                        $0.events.contains(.down) && $0.events.contains(.move)
+                    }) != true {
                     record(
                         .down, binding: binding, hit: hit,
                         callbackFrame: callbackFrame,

@@ -473,7 +473,9 @@ private func detachedLifetimeChecks() throws -> [String: Bool] {
         let initialString = c.stringProgram.evaluate(inputs: [victimText: .string("ready")], frame: frame(0))
         out["initialized"] = initialStandalone.failures.isEmpty && initialCursor.failures.isEmpty && initialVector.failures.isEmpty
             && initialScalar.failures.isEmpty && initialString.failures.isEmpty
-            && initialVector.values[victimOrigin] == .vector3(100, 50, 0)
+            && initialVector.layerMutations.contains {
+                $0.layerID == 20 && $0.fields.contains(.origin) && $0.origin == SIMD3(100, 50, 0)
+            }
         finish(c)
         standalone.finalizeLayerMutations(committing: true)
         let standaloneEdges = standalone.edgeStateSnapshot()

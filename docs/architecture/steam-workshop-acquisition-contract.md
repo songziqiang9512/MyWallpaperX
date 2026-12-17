@@ -98,7 +98,12 @@ helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/
 v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`，内容放在 `Video|Web|Scene|Other/<WorkshopID>`。已知目录分类取有界读取的作者元数据，缺失、超预算、不可解析或未知类型归 Other。准备阶段只保存安全可定位的已有入口提示。发布后按 commit 与目录标记识别已保存的作品，解析、入口和依赖由消费者处理。已保存而不可播放的版本仍列入下载，可重开、显示文件夹、更新和移除。失败沿原 journal 回滚，旧代在关联或播放持有时沿原租约保护。首次入库时间和后台目录统计沿原链。
 
 <a id="storage-class-and-playback"></a>
-播放按实际作品类型选择引擎，原存储类包括 Other。Scene 编目与运行时共用入口正规化、缺省 `scene.json` 和按声明派生包名。当前工程类型不可识别时，发布记录中的 Scene 类型阻止附带媒体取得播放资格。有 `project.json` 但编目未能读取工程时，可根据发布入口提示或默认入口识别 Scene，运行时仍读取当前入口。Scene 自身须有对应的 loose 入口或包才提供播放动作。缺入口的已发布作品保留原存储与下载操作，目录中可供 Web 壳使用的 HTML 继续作为依赖入口。已发布 Scene 的列表与点击复用编目结果，沿当前路径、marker 和 generation 获取租约，由运行时读取实际工程及 loose 或 pkg。首扫期间仅缓存旧快照延迟播放，新发布的单条可立即请求运行时。真实读取失败保留前任。分类预算只用于轻量编目与选目录，跨目录更新和旧代回收依原事务。
+播放按实际作品类型选择引擎，原存储类包括 Other。Scene 编目与运行时共用入口正规化、缺省 `scene.json` 和按声明派生包名。当前工程类型不可识别时，发布记录中的 Scene 类型阻止附带媒体取得播放资格。有 `project.json` 但编目未能读取工程时，可根据发布入口提示或默认入口识别 Scene，运行时仍读取当前入口。独立 Scene 须有对应的 loose 入口或包才提供播放动作。缺入口的已发布作品保留原存储与下载操作，目录中可供 Web 壳使用的 HTML 继续作为依赖入口。已发布 Scene 的列表与点击复用编目结果，沿当前路径、marker 和 generation 获取租约，由运行时读取实际工程及 loose 或 pkg。首扫期间仅缓存旧快照延迟播放，新发布的单条可立即请求运行时。真实读取失败保留前任。分类预算只用于轻量编目与选目录，跨目录更新和旧代回收依原事务。
+
+<a id="workshop-presets"></a>
+**依赖预设**　目录按同一条 dependency 边解析实际入口。保留直接可用的作者入口。缺少入口且含 preset 字典的作品以直接宿主选择 Scene 或 Web，目录位置不决定类型。宿主缺失时保留已下载项，详情和播放给出同一依赖 ID 及下载动作，用户选择下载后沿原队列刷新。宿主未就绪、循环或多层 Scene 预设不发布虚构的播放入口。
+
+选择、用户覆盖和脚本存储归预设 ID，基础工程、资源与属性定义归宿主。Scene 检查和播放共用准入，当前两份托管版本一起持有至最后一次读取结束。两端顺序均为宿主默认值、预设、用户编辑，重置回预设。只为宿主声明的纹理键传递预设目录内的具体文件，缺失或越界保留原图。Web 保留已有页面授权。验收覆盖切换、缺失后补下、独立入口、编辑重置和目录外路径，不复制或改写基础工程。
 
 有实际视频的作者声明 Video 优先于 Web 预设的属性及依赖推断，播放只消费该视频及具体版本树。Web 共享资料库已选的 HTML，自带有效入口即使声明了缺席宿主也可播放。无入口的 Web 壳从卡片和键盘进入原详情依赖动作，本体更新入口保留。实际消费的宿主维持原资源解析和租约。签名 Debug 实呈带缺失声明的 1103493745／3820547169 隔离变体及原壳 2675660496＋原宿主；缺宿主反例显示下载依赖。证据归 `.artifacts/workshop-direct-entries-20261204/manifest.json`。
 
@@ -113,7 +118,7 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 
 v2 仍是当前准备事务与退休 generation 的身份格式，不是可随意删除的旧缓存；v1/v2 ready 迁移和目录复制链已退出。普通目录仍沿当前中央 metadata/无 commit 发现链读取，不因缺少 managed marker 排除正常内容。工坊本地 Video 入口仍优先原声明路径、再找同名文件；无声明命中时按文件大小、层级与自然路径次序选取。只在已有候选中择优，不全量排序，也不缓存上一轮文件大小。保留命名空间即使 marker 损坏也从 legacy discovery 排除，避免第二 ready。旧 generation 先改名为同类型隐藏退役目录，再交既有回收器，不在主线程递归清理。
 
-播放/导入消费持有具体 storage identity 的租约，依赖 Web 同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。回收保留集从同一次完整的描述符索引读逐项提取代际，不保留整表原始字节或详情。全部读取、格式和身份通过后才开始回收；目录显示准入与孤儿索引另按原规则处理。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。
+播放/导入消费持有具体 storage identity 的租约，依赖预设同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。回收保留集从同一次完整的描述符索引读逐项提取代际，不保留整表原始字节或详情。全部读取、格式和身份通过后才开始回收；目录显示准入与孤儿索引另按原规则处理。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。
 
 ## 6. 旧路退出与后续维护
 

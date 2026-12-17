@@ -34,7 +34,7 @@ nonisolated enum SceneResolvedMaterialTextureSelection {
             Int: SceneResolvedMaterialGraphInputSourceSlotFact
         ]
     ) throws -> [Entry] {
-        var result = Array(repeating: Entry.absent, count: 8)
+        var result = Array(repeating: Entry.absent, count: textureSlots.count)
         for slot in textureSlots.compactMap({ $0 })
         where !restrictToSamplerSlots || samplers[slot.index] != nil {
             let sampler = samplers[slot.index]

@@ -63,7 +63,7 @@ Utility 在原触发点执行一次。帧预检只为同一捕获计划中的 ut
 
 原 Frame 排序输出同一顺序给必需深度前缀、命名准备和实际编码。验证排序开关及独立实体前移后的真实采样和终图音条、保留其它背景截点和非写深度模型，并以本机原作者与已冻结官版见证裁定。较近实体对 Composition 终端的遮挡规则另需画面对照。
 
-具备实际正交画布和局部尺寸的顶层分组 composition 可接收作者透视值。首屏材质准备后的 SourceRoute 由 LaunchFrameSchema 共享给 Script 和 RuntimePlanner。子组范围限直接成员、各有已准备 Program 的 composition。含复制背景的内组要求外组复制开启。保留 native-camera、有成员 passthrough 和无内组 Program 的原路径。
+具备实际正交画布和局部尺寸的顶层分组 composition 可接收作者透视值。首屏材质准备后的 SourceRoute 由 LaunchFrameSchema 共享给 Script 和 RuntimePlanner。直接子组的可见特效须有已准备的 Program。无特效的有成员子组复用局部回绘，有自身 Program 的空成员卡片仍在外组内取样。两者并存时，前者读取进入外组前的背景，避免叠入先画出的同级特效。含复制背景的内组要求外组复制开启。保留 native-camera、有成员 passthrough 和缺少所需 Program 的原路径。
 
 - 原 CameraFrame 以平面 VP 构建局部源逆映射，保各组 world TRS 与 extent。子图、内组 Program 和 tail 写最近的组 attachment。外组在作者位置用 output VP 回绘一次，无 FX 的根用既有局部回绘。
 - 内组复制读进入外组前的场景前缀。原组顺序使该前缀在外根回绘前仍由主目标持有，复用原局部采样。显式 false 保透明初始化。准备结果选择读附件，最近的组附件继续负责写入。

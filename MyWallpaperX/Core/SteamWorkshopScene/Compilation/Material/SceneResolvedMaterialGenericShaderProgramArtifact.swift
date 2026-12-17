@@ -188,7 +188,7 @@ nonisolated struct SceneGenericShaderProgramArtifact: Codable {
         let bindings = raw.textureBindings.compactMap { binding ->
             SceneAuthoredShaderProgram.TextureBinding? in
             guard binding.name == "g_Texture\(binding.slot)",
-                  (0 ..< 8).contains(binding.slot),
+                  SceneResolvedMaterialTemplate.samplerSlots.contains(binding.slot),
                   let channelUse = SceneAuthoredShaderProgram.TextureBinding.ChannelUse(
                       rawValue: binding.channelUse
                   ) else { return nil }
@@ -221,7 +221,7 @@ nonisolated struct SceneGenericShaderProgramArtifact: Codable {
             colorTransfer = .passthrough(textureSlot: slot)
         case let ("interpolated-color", nil, slots?):
             guard slots.count >= 2,
-                  slots.count <= 8,
+                  slots.count <= SceneResolvedMaterialTemplate.samplerSlots.count,
                   slots == slots.sorted(),
                   Set(slots).count == slots.count,
                   slots.allSatisfy({ slot in
@@ -285,7 +285,7 @@ nonisolated struct SceneGenericShaderProgramArtifact: Codable {
             guard outputSemantics == .color,
                   slots == slots.sorted(),
                   Set(slots).count == slots.count,
-                  slots.allSatisfy({ (0 ..< 8).contains($0) }) else { return nil }
+                  slots.allSatisfy({ SceneResolvedMaterialTemplate.samplerSlots.contains($0) }) else { return nil }
             colorTransfer = .defaultStraightColorBoundary(textureSlots: slots)
         default:
             return nil

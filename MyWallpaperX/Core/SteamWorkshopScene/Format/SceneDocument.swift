@@ -299,7 +299,7 @@ nonisolated struct SceneDocumentLoader {
             // Only omission receives the bounded 2D default. Explicit invalid
             // declarations keep their local fallback; raw configuration stays authored.
             parallaxDepth: authoredRoot.keys.contains("parallaxDepth")
-                ? stringValue(root["parallaxDepth"]) : missingParallaxDepth,
+                ? parallaxDepthValue(root["parallaxDepth"]) : missingParallaxDepth,
             disablesParallaxPropagation: visibleValue(root["disablepropagation"]) ?? false,
             usesPerspective: root["perspective"] as? Bool,
             text: text,
@@ -377,6 +377,14 @@ nonisolated struct SceneDocumentLoader {
             return doubleValue(keyed["value"])
         }
         return nil
+    }
+
+    nonisolated private static func parallaxDepthValue(_ value: Any?) -> String? {
+        if let binding = value as? [String: Any], binding["user"] is String,
+           case let .number(depth)? = SceneUserPropertyValue.parse(binding["value"]), depth.isFinite {
+            return "\(depth) \(depth)"
+        }
+        return stringValue(value)
     }
 
     nonisolated private static func stringValue(_ value: Any?) -> String? {
@@ -462,7 +470,7 @@ nonisolated struct SceneDocumentLoader {
                 timeline: timeline.animation,
                 timelineDiagnostics: timeline.diagnostics.map(\.token),
                 scriptSource: keyed["script"] as? String,
-                scriptProperties: scriptProperties(keyed["scriptproperties"]),
+                scriptProperties: keyed["scriptproperties"].flatMap(SceneJSONValue.scriptProperties),
                 bindingKeys: uniqueSorted(Array(keyed.keys))
             )
         }
@@ -473,20 +481,6 @@ nonisolated struct SceneDocumentLoader {
             userBinding: nil,
             components: projection.components
         )
-    }
-
-    nonisolated private static func scriptProperties(
-        _ value: Any?
-    ) -> [String: SceneJSONValue]? {
-        guard let object = value as? [String: Any] else { return nil }
-        var result: [String: SceneJSONValue] = [:]
-        for (key, value) in object {
-            guard let parsed = SceneJSONValue(jsonObject: value) else {
-                return nil
-            }
-            result[key] = parsed
-        }
-        return result
     }
 
     nonisolated private static func normalizedPath(_ path: String?) -> String? {

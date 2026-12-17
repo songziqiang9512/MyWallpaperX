@@ -216,7 +216,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         implicitFramebufferIdentity:
             SceneAuthoredEffectRenderPlan.TextureIdentity?,
         bindsImageLayerColor: Bool = false,
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         resolvedTextureFormats: [Int: SceneShaderTextureFormat],
         outputIsRGBA8Unorm: Bool
     ) -> String? {

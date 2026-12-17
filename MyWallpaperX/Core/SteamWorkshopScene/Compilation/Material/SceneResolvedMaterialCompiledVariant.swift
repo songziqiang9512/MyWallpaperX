@@ -76,7 +76,7 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
 
     }
 
-    let readinessMask: UInt8
+    let readinessMask: UInt16
     let textureFormats: [SceneShaderTextureFormat?]
     let preparedAssembly: SceneResolvedMaterialProgram.PreparedAssembly
     var preparedShader: SceneShaderPreparedProgram { preparedAssembly.preparedShader }
@@ -132,7 +132,7 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
     let preservesGraphInputAlpha: Bool
 
     init(
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         textureFormats: [SceneShaderTextureFormat?],
         preparedAssembly: SceneResolvedMaterialProgram.PreparedAssembly,
         resolvedIntegerCombos: [String: Int],

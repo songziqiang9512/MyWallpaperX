@@ -264,7 +264,10 @@ extension WallpaperManager {
         switchDeadline?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.switchFailed(ticket, reason: String(localized: "Preparing or showing the wallpaper timed out; the original wallpaper was kept")) }
         switchDeadline = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 40, execute: work)
+        // Scene cold starts prepare materials and particle history before the
+        // separate first-frame deadline begins. Keep other runtimes unchanged.
+        let seconds: TimeInterval = ticket.runtime == .scene ? 90 : 40
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     func runSwitchEffects(_ effects: [PlaybackSwitchTransaction.Effect]) {

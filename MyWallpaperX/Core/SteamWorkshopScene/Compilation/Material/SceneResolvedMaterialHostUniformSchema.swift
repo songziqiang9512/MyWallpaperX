@@ -135,7 +135,7 @@ nonisolated enum SceneResolvedMaterialHostUniformSchema {
     private static func textureSlotPrefix(_ name: String) -> Int? {
         guard name.hasPrefix("g_Texture"),
               let slot = Int(name.dropFirst("g_Texture".count).prefix(1)),
-              (0 ..< 8).contains(slot) else { return nil }
+              SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return nil }
         return slot
     }
 

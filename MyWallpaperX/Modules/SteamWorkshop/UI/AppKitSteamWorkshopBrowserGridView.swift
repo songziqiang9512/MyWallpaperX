@@ -662,7 +662,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             return (String(localized: "Retry Download"), download)
         }
         if let record = service.downloadRecord(for: id) {
-            if record.requiredWebDependencyID != nil {
+            if record.requiredDependencyID != nil {
                 return (String(localized: "Open Details"), { [weak self] in self?.service.presentItemDetail(item) })
             }
             if let organization {

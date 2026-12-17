@@ -56,7 +56,7 @@ nonisolated struct SceneTextureAnimationScriptDefinition: Codable, Equatable, Se
         root.keys.sorted().compactMap { host in
             guard let wrapper = root[host] as? [String: Any],
                   let source = wrapper["script"] as? String,
-                  let properties = parseProperties(wrapper["scriptproperties"]) else {
+                  let properties = SceneJSONValue.scriptProperties(wrapper["scriptproperties"]) else {
                 return nil
             }
             return SceneTextureAnimationScriptDefinition(
@@ -70,19 +70,6 @@ nonisolated struct SceneTextureAnimationScriptDefinition: Codable, Equatable, Se
         }
     }
 
-    nonisolated private static func parseProperties(
-        _ rawValue: Any?
-    ) -> [String: SceneJSONValue]? {
-        guard let rawValue else { return [:] }
-        guard let object = rawValue as? [String: Any] else { return nil }
-
-        var properties: [String: SceneJSONValue] = [:]
-        for (key, value) in object {
-            guard let parsed = SceneJSONValue(jsonObject: value) else { return nil }
-            properties[key] = parsed
-        }
-        return properties
-    }
 }
 
 /// 作者挂在 layer 顶层属性上的 SceneScript 声明。
@@ -101,7 +88,7 @@ nonisolated struct SceneScriptBindingDefinition: Codable, Equatable, Sendable {
             guard let wrapper = root[host] as? [String: Any],
                   !wrapper.keys.contains("user"),
                   let source = wrapper["script"] as? String,
-                  let properties = parseProperties(wrapper["scriptproperties"]) else {
+                  let properties = SceneJSONValue.scriptProperties(wrapper["scriptproperties"]) else {
                 return nil
             }
             return SceneScriptBindingDefinition(
@@ -113,19 +100,6 @@ nonisolated struct SceneScriptBindingDefinition: Codable, Equatable, Sendable {
         }
     }
 
-    nonisolated private static func parseProperties(
-        _ rawValue: Any?
-    ) -> [String: SceneJSONValue]? {
-        guard let rawValue else { return [:] }
-        guard let object = rawValue as? [String: Any] else { return nil }
-
-        var properties: [String: SceneJSONValue] = [:]
-        for (key, value) in object {
-            guard let parsed = SceneJSONValue(jsonObject: value) else { return nil }
-            properties[key] = parsed
-        }
-        return properties
-    }
 }
 
 /// Property-bound SceneScript 的文档级无损 IR。
@@ -459,7 +433,7 @@ nonisolated enum SceneScriptBindingIRParser {
             diagnostics.append(.init(code: .invalidSource, targetPath: path))
             return
         }
-        guard let properties = parseProperties(wrapper["scriptproperties"]) else {
+        guard let properties = SceneJSONValue.scriptProperties(wrapper["scriptproperties"]) else {
             diagnostics.append(.init(code: .invalidProperties, targetPath: path))
             return
         }
@@ -488,16 +462,4 @@ nonisolated enum SceneScriptBindingIRParser {
         ))
     }
 
-    private nonisolated static func parseProperties(
-        _ rawValue: Any?
-    ) -> [String: SceneJSONValue]? {
-        guard let rawValue else { return [:] }
-        guard let object = rawValue as? [String: Any] else { return nil }
-        var properties: [String: SceneJSONValue] = [:]
-        for (key, value) in object {
-            guard let parsed = SceneJSONValue(jsonObject: value) else { return nil }
-            properties[key] = parsed
-        }
-        return properties
-    }
 }

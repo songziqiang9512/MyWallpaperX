@@ -370,7 +370,7 @@ extension SteamWorkshopService {
         ).union(baseMaterialProviders.userPropertyDemands.map(\.propertyKey))
             .union(effectTextureKeys)
             .union(modelTextureKeys)
-        let catalog = project.userProperties
+        let catalog = SteamWorkshopScenePreset(record: record).applying(to: project.userProperties)
         let sourceIdentity: ScenePreparedCallbackPropertyReachability.Source?
         if let projectWitness = project.sourceWitness, let sceneWitness = document.sourceWitness {
             sourceIdentity = .init(rootPath: project.rootURL.resolvingSymlinksInPath().standardizedFileURL.path,

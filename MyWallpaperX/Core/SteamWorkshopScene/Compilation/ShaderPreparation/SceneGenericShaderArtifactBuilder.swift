@@ -517,7 +517,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
         var names: [Int: String] = [:]
         for reflection in reflections {
             for texture in reflection.textures ?? [] {
-                guard (0 ..< 8).contains(texture.binding),
+                guard (0 ..< 10).contains(texture.binding),
                       texture.name == "g_Texture\(texture.binding)",
                       names[texture.binding].map({ $0 == texture.name }) ?? true else {
                     throw Failure.texture

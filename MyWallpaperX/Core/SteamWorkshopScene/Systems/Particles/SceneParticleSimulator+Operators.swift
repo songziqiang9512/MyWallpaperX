@@ -7,7 +7,7 @@ nonisolated extension SceneParticleSimulator {
         existingParticleIDUpperBound: UInt64 = .max,
         controlPointParticleSpace: SceneParticleControlPointParticleSpace? = nil,
         collisionBoundsFrame: SceneParticleCollisionBoundsFrame? = nil,
-        movesBeforeDrag: Bool = false
+        recordsTrail: Bool = false, movesBeforeDrag: Bool = false
     ) {
 #if DEBUG
         let observesParticles = componentObservation != nil && !particles.isEmpty
@@ -66,7 +66,9 @@ nonisolated extension SceneParticleSimulator {
                     } else {
                         integrated = retentionOverflowed && initialVelocity == .zero
                             ? gravityImpulse : initialVelocity * retention + gravityImpulse
-                        velocityForPosition = integrated
+                        // Trail histories sample the travelled segment. Damping the
+                        // previous impulse first can erase its entire displacement.
+                        velocityForPosition = recordsTrail ? initialVelocity + gravityImpulse : integrated
                     }
                     let position: SIMD3<Double>
                     let velocity: SIMD3<Double>

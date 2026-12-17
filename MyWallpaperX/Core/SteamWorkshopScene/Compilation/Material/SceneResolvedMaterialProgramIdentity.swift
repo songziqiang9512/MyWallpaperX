@@ -489,10 +489,10 @@ nonisolated enum SceneResolvedMaterialProgramIdentity {
         textureSlots: [Program.TextureSlot?],
         activeTextureSlots: Set<Int>
     ) -> Template.GraphRole? {
-        guard textureSlots.count == 8 else { return nil }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureSlots.count) else { return nil }
         var allBindings: [Int: Template.GraphBindingRole] = [:]
         for binding in role.bindings {
-            guard (0 ..< 8).contains(binding.slot),
+            guard SceneResolvedMaterialTemplate.samplerSlots.contains(binding.slot),
                   allBindings.updateValue(binding, forKey: binding.slot) == nil else {
                 return nil
             }

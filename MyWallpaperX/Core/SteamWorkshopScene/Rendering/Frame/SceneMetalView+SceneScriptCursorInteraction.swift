@@ -289,9 +289,12 @@ extension SceneMetalView {
                 localPosition: authoredLocal
             )
             projections[ownerLayerID] = hit
-            if pointer.isInside,
-               local.x >= -0.5, local.x <= 0.5,
-               local.y >= -0.5, local.y <= 0.5 {
+            // Capture keeps its unbounded projection above, including outside
+            // the deformed mesh. Only fresh hits use the displayed pose.
+            let mesh = imageTextures.geometryProducts[ownerLayerID]
+            if pointer.isInside, SceneLayerCursorGeometry.contains(
+                local, meshSize: mesh?.authoredSize, bounds: mesh?.backgroundBounds?()
+            ) {
                 hits[ownerLayerID] = hit
             }
         }

@@ -199,17 +199,24 @@ nonisolated extension ScenePreparedDeviceResources {
         if variants.allSatisfy({ $0.activeSamplers[0] == nil }) {
             return .baseImage
         }
-        guard let reference = template.textureSlots.first??.candidates.last?.reference,
-              case let .asset(path) = reference else { reject("source-domain-unavailable"); return nil }
-        let purposes = variants.compactMap { variant in
-            variant.activeSamplers[0].flatMap {
-                SceneResolvedMaterialShaderSchema.purpose(for: reference, sampler: $0)
+        guard let slot = template.textureSlots.first ?? nil else {
+            reject("source-domain-unavailable"); return nil
+        }
+        var identities: [SceneFrameTextureIdentity] = []
+        for candidate in slot.candidates.reversed() {
+            let reference = candidate.reference
+            let purposes = variants.compactMap { variant in
+                variant.activeSamplers[0].flatMap {
+                    SceneResolvedMaterialShaderSchema.purpose(for: reference, sampler: $0)
+                }
             }
+            guard purposes.count == variants.count, let purpose = purposes.first,
+                  purposes.allSatisfy({ $0 == purpose }),
+                  let identity = try? SceneResolvedMaterialTextureResolver.runtimeIdentity(reference, purpose: purpose)
+            else { reject("source-domain-variant-dependent"); return nil }
+            identities.append(identity)
         }
-        guard purposes.count == variants.count, Set(purposes).count == 1, let purpose = purposes.first else {
-            reject("source-domain-variant-dependent"); return nil
-        }
-        return .sampledAsset(.init(path: path, purpose: purpose))
+        return .sampled(identities)
     }
 }
 

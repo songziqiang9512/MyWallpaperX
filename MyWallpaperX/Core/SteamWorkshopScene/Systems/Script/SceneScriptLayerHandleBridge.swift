@@ -766,7 +766,6 @@ nonisolated extension SceneScriptQuickJSDomain {
                             && $0 != layerID
                             && layerIDs.contains(Int($0))
                     } ?? true
-                    && (layer.name?.utf8.count ?? 0) <= 256
                     && !(layer.name?.contains("\0") ?? false)
                     && layer.effects.count <= 1024
                     && layer.effects.allSatisfy { ($0.name?.utf8.count ?? 0) <= 256 && !($0.name?.contains("\0") ?? false) }
@@ -879,8 +878,8 @@ nonisolated extension SceneScriptQuickJSDomain {
                     handle,
                     UInt32(index),
                     Self.layerCapabilities(layer),
-                    layer.isImageRenderable ? SceneScriptLayerMutation.imageAlignmentCode(
-                        for: layer.imageAlignment?.lowercased() ?? "center"
+                    layer.isImageRenderable || layer.textStyle != nil ? SceneScriptLayerMutation.imageAlignmentCode(
+                        for: (layer.textStyle?.horizontalAlignment ?? layer.imageAlignment)?.lowercased() ?? "center"
                     ) : 0,
                     &diagnostic,
                     diagnostic.count

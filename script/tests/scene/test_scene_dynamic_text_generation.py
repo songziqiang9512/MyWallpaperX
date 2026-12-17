@@ -148,7 +148,11 @@ enum SceneTextDescriptor {
 }
 enum SceneDynamicTextField: Hashable { case content, font, pointSize, color, maxWidth }
 enum SceneDynamicValue { case string(String), scalar(Double), vector3(Double,Double,Double) }
-enum SceneDynamicTarget: Hashable { case text(layerID: Int,field: SceneDynamicTextField) }
+enum SceneDynamicTarget: Hashable {
+    enum LayerField: Hashable { case imageAlignment }
+    case text(layerID: Int,field: SceneDynamicTextField)
+    case layer(layerID: Int, field: LayerField)
+}
 struct SceneDynamicSnapshot {
     struct Entry { let value: SceneDynamicValue }
     let values: [SceneDynamicTarget: Entry]
@@ -160,6 +164,7 @@ struct SceneRenderDescriptor {
         let pointSize: Float = 8
         let colorRGB: [Float] = [1,1,1]
         let maxWidth: Float = 100
+        let horizontalAlignment = "center"
         let limitWidth = true
     }
     struct Layer {
@@ -291,7 +296,7 @@ enum SceneTextTextureLoader {
     struct RasterizedTexture { let texture: MTLTexture; let renderSizeWH: [Float]; let centerOffsetY: Float; var rasterOffsetY: Float = 0; var sourceFont: String? = nil }
     static var producer: ControlledRasterProducer!
     static func makeDynamicTexture(for layer: SceneRenderDescriptor.Layer,content: String,
-        fontPath: String?,pointSize: Float,colorRGB: [Float],maxWidth: Float,
+        fontPath: String?,pointSize: Float,colorRGB: [Float],maxWidth: Float, horizontalAlignment: String?,
         resourceView: SceneResourceView?,preparedFont: String? = nil,device: MTLDevice,
         checkCancellation: (() throws -> Void)? = nil) throws -> RasterizedTexture? {
         try checkCancellation?()
@@ -573,7 +578,7 @@ enum SceneTextTextureLoader {
     struct RasterizedTexture { let texture: MTLTexture; let renderSizeWH: [Float]; let centerOffsetY: Float; var rasterOffsetY: Float = 0; var sourceFont: String? = nil }
     static let work = ControlledFontWork()
     static func makeDynamicTexture(for layer: SceneRenderDescriptor.Layer, content: String,
-        fontPath: String?, pointSize: Float, colorRGB: [Float], maxWidth: Float,
+        fontPath: String?, pointSize: Float, colorRGB: [Float], maxWidth: Float, horizontalAlignment: String?,
         resourceView: SceneResourceView?, preparedFont: String? = nil, device: MTLDevice,
         checkCancellation: (() throws -> Void)? = nil) throws -> RasterizedTexture? {
         try checkCancellation?()

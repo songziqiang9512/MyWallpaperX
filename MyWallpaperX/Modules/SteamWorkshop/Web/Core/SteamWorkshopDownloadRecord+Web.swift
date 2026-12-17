@@ -44,10 +44,4 @@ nonisolated extension SteamWorkshopDownloadRecord {
         if case .missing = dependencyStatus { return entryHTMLURL == nil }
         return true
     }
-
-    var requiredWebDependencyID: String? {
-        guard contentType == .web, entryHTMLURL == nil,
-              case let .missing(id) = dependencyStatus else { return nil }
-        return id
-    }
 }

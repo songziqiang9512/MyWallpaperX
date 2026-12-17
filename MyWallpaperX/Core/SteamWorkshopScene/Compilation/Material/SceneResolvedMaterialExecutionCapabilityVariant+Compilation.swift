@@ -15,7 +15,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         onBoundedFrontendCompilation: () -> Void
     ) throws -> Variant {
         let readinessMask = variantKey.readinessMask
-        let readiness = Dictionary(uniqueKeysWithValues: (0 ..< 8).map {
+        let readiness = Dictionary(uniqueKeysWithValues: template.textureSlots.indices.map {
             ($0, readinessMask & (1 << UInt8($0)) != 0)
         })
 #if DEBUG

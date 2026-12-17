@@ -87,7 +87,7 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                 result[slot] = sampler.withSourceProvenPurpose(.preservedChannels)
                 continue
             }
-            guard permitsSourceStraightColorProjection(sampler),
+            if permitsSourceStraightColorProjection(sampler),
                   (sampler.channelUse == .wholeVector && colorGraphSlots.contains(slot))
                     || rgbGraphSlots.contains(slot)
                     || slot == tintSlot
@@ -97,8 +97,13 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                           samplerName: sampler.name,
                           vertex: vertex,
                           fragment: fragment
-                      ) else { continue }
-            result[slot] = sampler.withSourceProvenPurpose(.straightAlbedo)
+                      ) {
+                result[slot] = sampler.withSourceProvenPurpose(.straightAlbedo)
+            } else if bindsImageLayerColor, sampler.defaultTexture == nil,
+               sampler.formatKey == nil, sampler.readinessCombo == nil,
+               permitsSourceChannelProjection(sampler) {
+                result[slot] = sampler.withSourceProvenPurpose(slot == 0 ? .straightAlbedo : .preservedChannels)
+            }
         }
         return result
     }
@@ -154,7 +159,7 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
         template: Template,
         samplers: [Int: Sampler]
     ) -> Set<Int> {
-        guard template.textureSlots.count == 8,
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(template.textureSlots.count),
               template.graphRole.bindings.isEmpty,
               template.textureSlots[0] == nil,
               let sampler = samplers[0],

@@ -155,6 +155,9 @@ nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
 /// Static authored facts. Runtime texture metadata, readiness, purpose and
 /// concrete dynamic values enter only while finalizing one immutable Program.
 nonisolated struct SceneResolvedMaterialTemplate {
+    static let slotCounts = 8...10
+    static let samplerSlots = 0..<slotCounts.upperBound
+
     typealias Graph = SceneAuthoredEffectRenderPlan
 
     nonisolated struct EffectContext: Hashable {
@@ -351,7 +354,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         shaderContract: SceneShaderContract,
         diagnosticProvenance: DiagnosticProvenance
     ) -> Self? {
-        guard textureSlots.count == 8,
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureSlots.count),
               textureSlots.enumerated().allSatisfy({ index, slot in
                   slot.map { $0.index == index && !$0.candidates.isEmpty } ?? true
               }),
@@ -361,7 +364,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
               inheritedInactiveCombos.isDisjoint(with: combos.map(\.name)),
               Set(uniformDeclarations.map(\.name)).count == uniformDeclarations.count,
               uniformDeclarations.allSatisfy({ !$0.name.isEmpty }),
-              graphRole.bindings.allSatisfy({ (0 ..< 8).contains($0.slot) }),
+              graphRole.bindings.allSatisfy({ textureSlots.indices.contains($0.slot) }),
               Set(graphRole.bindings.map(\.slot)).count == graphRole.bindings.count
         else { return nil }
         return Self(

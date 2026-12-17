@@ -324,7 +324,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 }
                 if mutation.fields.contains(.imageAlignment) {
                     let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: .imageAlignment)
-                    guard authoredLayer.isImageRenderable, let alignment = mutation.imageAlignment,
+                    guard authoredLayer.isImageRenderable || authoredLayer.textStyle != nil, let alignment = mutation.imageAlignment,
                           authoredTargets.insert(target).inserted else {
                         return .failure(.invalidArgument("invalid authored image alignment target"))
                     }

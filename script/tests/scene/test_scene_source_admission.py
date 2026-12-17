@@ -48,6 +48,11 @@ import QuartzCore
 ''' + method(command, 'nonisolated struct ScenePlaybackPresentation:') + r'''
 protocol PlaybackResourceLifetime:AnyObject {}
 final class Lease:PlaybackResourceLifetime {}
+struct SteamWorkshopScenePreset {
+    init(record: SteamWorkshopDownloadRecord) {}
+    let values: [String:SceneUserPropertyValue] = [:]
+    let textures: [String:ScenePlaybackTextureReference] = [:]
+}
 struct SceneUserPropertyValue {}
 struct ScenePlaybackTextureReference {}
 struct ScenePlaybackShortcutConfiguration {static let empty=Self()}
@@ -183,7 +188,7 @@ enum StoredSelection {case scene(String?)}
         text = r'''
 import Foundation
 struct SteamWorkshopDownloadRecord {
-    let id:String;let folderURL:URL;var dependencyItemID:String?=nil
+    let id:String;let folderURL:URL;var dependencyItemID:String?=nil;var scenePresetHost:(id:String,folder:URL)?=nil
 }
 struct SteamWorkshopDownloadMetadataSnapshot:Codable {
     struct Item:Codable {let id:String}
@@ -281,6 +286,15 @@ struct SteamWorkshopDownloadMetadataSnapshot:Codable {
             item:.init(id:"456"),commit:other,legacyFolderURL:otherFolder))
         try T.publish(metadata:otherMetadata,itemID:"456",libraryRoot:root)
         let otherSelection=SteamWorkshopDownloadRecord(id:"456",folderURL:otherFolder)
+        var preset=otherSelection
+        preset.scenePresetHost=("123",folder)
+        let selected=try service.sceneSourceAdmission(for:preset)
+        checks["presetLeasesBothVersions"]=selected.source.managed?.storageIdentity == T.storageIdentity(for:a)
+            && service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities()
+                .isSuperset(of:[T.storageIdentity(for:a)!,T.storageIdentity(for:other)!])
+        service.removingDownloadIDs=["123"]
+        checks["presetCannotBorrowRemovingHost"]=(try? service.sceneSourceAdmission(for:preset)) == nil
+        service.removingDownloadIDs=[]
         let otherSource=try service.sceneSourceAdmission(for:otherSelection)
         checks["classifiedOtherUsesItsPublishedIdentityAndLease"]=otherSource.source.rootURL.path == otherFolder.path
             && otherSource.source.managed?.storageIdentity == T.storageIdentity(for:other)
@@ -290,7 +304,7 @@ struct SteamWorkshopDownloadMetadataSnapshot:Codable {
 }
 '''
         sources = list(dict.fromkeys([*SOURCES, SOURCE]))
-        self.assertEqual(len(compile_run(self, text, sources)), 18)
+        self.assertEqual(len(compile_run(self, text, sources)), 20)
 
     def test_real_client_generation_matching_hello_and_wire(self):
         client = (IPC / 'SceneDaemonClient.swift').read_text()

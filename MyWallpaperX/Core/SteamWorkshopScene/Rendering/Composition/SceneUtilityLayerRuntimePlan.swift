@@ -432,9 +432,12 @@ nonisolated final class SceneCompositionGroupFrameRuntime {
             .rasterModelViewProjection(worldMVP) ?? worldMVP
     }
 
+    func enclosingTarget(forLayerID layerID: Int) -> MTLTexture? {
+        memberRootsByLayerID[layerID].flatMap { texturesByRootID[$0] }
+    }
+
     func enclosingTargetSize(forLayerID layerID: Int) -> CGSize {
-        memberRootsByLayerID[layerID]
-            .flatMap { texturesByRootID[$0] }
+        enclosingTarget(forLayerID: layerID)
             .map { CGSize(width: $0.width, height: $0.height) } ?? viewportSize
     }
 

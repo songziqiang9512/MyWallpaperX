@@ -81,7 +81,7 @@ enum LayerProperty {
     LAYER_VISIBLE,
     LAYER_SOLID,
     LAYER_PERSPECTIVE,
-    LAYER_IMAGE_ALIGNMENT,
+    LAYER_IMAGE_ALIGNMENT, LAYER_HORIZONTAL_ALIGNMENT,
     LAYER_ALPHA,
     LAYER_VOLUME,
     LAYER_COLOR,
@@ -398,6 +398,7 @@ struct MWXSceneQuickJSDomain {
     JSContext *context;
     JSValue vec2_constructor;
     JSValue vec3_constructor;
+    JSAtom initial_layer_source;
     JSValue mat4_constructor;
     JSValue deep_freeze;
     JSValue script_property_assigner;

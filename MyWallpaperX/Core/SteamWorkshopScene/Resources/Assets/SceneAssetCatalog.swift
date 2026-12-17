@@ -477,27 +477,13 @@ nonisolated struct SceneAssetCatalogLoader {
                 ),
                 components: projection?.components,
                 scriptSource: keyed["script"] as? String,
-                scriptProperties: scriptProperties(keyed["scriptproperties"]),
+                scriptProperties: keyed["scriptproperties"].flatMap(SceneJSONValue.scriptProperties),
                 bindingKeys: SceneAssetCatalog.uniqueSorted(Array(keyed.keys))
             )
         }
         let projection = SceneDocument.ShaderValue.projection(from: value)
         return SceneDocument.ShaderValue(rawValue: projection.rawValue, valueKind: projection.valueKind,
                                          userBinding: nil, components: projection.components)
-    }
-
-    nonisolated private func scriptProperties(
-        _ value: Any?
-    ) -> [String: SceneJSONValue]? {
-        guard let object = value as? [String: Any] else { return nil }
-        var result: [String: SceneJSONValue] = [:]
-        for (key, value) in object {
-            guard let parsed = SceneJSONValue(jsonObject: value) else {
-                return nil
-            }
-            result[key] = parsed
-        }
-        return result
     }
 
     nonisolated private func loadJSON(

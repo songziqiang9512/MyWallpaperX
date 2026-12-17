@@ -541,7 +541,7 @@ nonisolated enum SceneAuthoredShaderFrontend {
                           let slot = SceneShaderSourceTextFacts.textureSlot(declaration.name) else {
                         diagnostics.append(.init(
                             code: .unsupportedSampler,
-                            message: "Only g_Texture0 through g_Texture7 sampler2D uniforms are supported.",
+                            message: "Only g_Texture0 through g_Texture9 sampler2D uniforms are supported.",
                             stage: unit.stage,
                             line: declaration.line,
                             column: nil

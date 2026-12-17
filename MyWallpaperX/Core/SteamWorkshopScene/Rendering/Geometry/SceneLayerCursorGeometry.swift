@@ -59,6 +59,15 @@ nonisolated enum SceneLayerCursorGeometry {
         )
     }
 
+    static func contains(_ local: SIMD3<Float>, meshSize: SIMD2<Float>?, bounds: SIMD4<Float>?) -> Bool {
+        if let meshSize, let bounds {
+            let point = SIMD2(local.x, local.y) * meshSize
+            return point.x >= bounds.x && point.x <= bounds.z
+                && point.y >= bounds.y && point.y <= bounds.w
+        }
+        return abs(local.x) <= 0.5 && abs(local.y) <= 0.5
+    }
+
     static func layerUV(
         mouseNormalized: SIMD2<Float>,
         modelViewProjection: simd_float4x4

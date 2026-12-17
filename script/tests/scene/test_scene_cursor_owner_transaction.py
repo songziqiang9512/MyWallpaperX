@@ -11,16 +11,19 @@ CURSOR_HARNESS_COMMON = r'''
 @main enum Harness {
     static let frame = SceneScriptFrameInput(timing:.init(wallDate:Date(timeIntervalSince1970:0),simulationFrameTime:0.016,sceneTime:1))
     static func target(_ field: SceneDynamicLayerField = .origin, _ id: Int = 1) -> SceneDynamicTarget { .layer(layerID:id,field:field) }
-    static func make(_ sources: [(SceneDynamicLayerField,String)], borrowed: Bool = false) throws -> (SceneScriptCursorProgram,[SceneScriptValueOwner]) {
+    static func make(_ sources: [(SceneDynamicLayerField,String)], borrowed: Bool = false, separateLayers: Bool = false) throws -> (SceneScriptCursorProgram,[SceneScriptValueOwner]) {
         let d = try SceneScriptQuickJSDomain()
-        try d.configureLayerCatalog(.init(layers:[.init(id:1,layerIndex:0,name:"cursor",visible:true,
-            originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[])]))
+        try d.configureLayerCatalog(.init(layers:(0..<(separateLayers ? sources.count : 1)).map { index in
+            .init(id:index+1,layerIndex:index,name:index == 0 ? "cursor" : "peer",visible:true,
+                  originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[])
+        }))
         var bindings:[SceneScriptCursorBinding] = [];var owners:[SceneScriptValueOwner] = []
         for (i,item) in sources.enumerated() {
-            let o = try SceneScriptValueOwner(domain:d,source:item.1,target:target(item.0),effectNames:[],
+            let id = separateLayers ? i+1 : 1
+            let o = try SceneScriptValueOwner(domain:d,source:item.1,target:target(item.0,id),effectNames:[],
                 allowsStatefulLayerSideEffects:true,generation:1,budget:.default)
             owners.append(o)
-            bindings.append(.init(layerID:1,authoredOrdinal:i,owner:o,events:o.exportedCursorEvents,
+            bindings.append(.init(layerID:id,authoredOrdinal:i,owner:o,events:o.exportedCursorEvents,
                 ownsOwner:!borrowed,scriptProperties:[:],ownerSeedValue:.vector3(0,0,0)))
         }
         return (.init(bindings:bindings,generation:1),owners)
@@ -416,6 +419,24 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
     }
     static func main() throws {
         var out:[String:Any] = [:]
+        let drag = """
+            let held=false;
+            export function cursorDown(){ held=true; }
+            export function cursorMove(e){ if(held) thisLayer.origin=e.worldPosition; }
+            export function cursorUp(){ held=false; }
+            """
+        let (overlap,_) = try make([(.origin,drag),(.origin,drag)],separateLayers:true)
+        let inputs = [(1.0,false),(1.0,true),(2.0,true),(2.0,false)].map { x, down in
+            let base = sample(x,down)
+            var hits = base.hits
+            hits[2] = .init(layerID:2,worldPosition:.init(x*10,0,0),localPosition:.init(x,0,0))
+            return SceneScriptCursorFrameSample(hits:hits,ownerProjections:hits,pointerPosition:base.pointerPosition,
+                primaryButtonIsDown:down,surface:base.surface)
+        }
+        let dragged = dispatch(overlap,inputs)
+        precondition(dragged.failures.isEmpty && values(dragged).isEmpty)
+        precondition(dragged.ownerEffects.contains { $0.ownerTarget == target(.origin,2) && !$0.layerMutations.isEmpty })
+        overlap.finalizeLayerMutations(committing:true)
         out["primaryButton"] = try primaryButtonCases()
         out["puppetCursor"] = try puppetCursorCases()
         out["puppetRegistrationDeltas"] = try puppetRegistrationDeltas()
@@ -456,7 +477,9 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         let (surface,_) = try make([(.origin,"""
             let n=0;
             function check(e,down){
-                if(e.localPosition.x!==10 || e.worldPosition.x!==100 || input.cursorWorldPosition.x!==10000 || input.cursorWorldPosition.z!==-9000 ||
+                const worldCopy = input.cursorWorldPosition;
+                worldCopy.z = 0;
+                if(worldCopy.z!==0 || e.localPosition.x!==10 || e.worldPosition.x!==100 || input.cursorWorldPosition.x!==10000 || input.cursorWorldPosition.z!==-9000 ||
                    input.cursorScreenPosition.x!==10 || input.cursorLeftDown!==down)throw new Error('input changed');
                 thisLayer.origin=new Vec3(++n,engine.runtime,0);
             }

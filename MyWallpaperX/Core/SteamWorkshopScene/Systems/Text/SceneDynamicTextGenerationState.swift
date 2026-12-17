@@ -6,6 +6,7 @@ nonisolated struct SceneDynamicTextSignature: Equatable, Sendable {
     let pointSize: Float
     let colorRGB: [Float]
     let maxWidth: Float
+    var horizontalAlignment: String? = nil
 }
 
 nonisolated final class SceneDynamicTextGenerationState {

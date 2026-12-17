@@ -145,6 +145,10 @@ class SceneParticleCameraFrameTests(unittest.TestCase):
         for key in ['materialViewOrthoParallel','materialViewPerspectiveEye','materialViewPanInvariant']:
             self.assertTrue(self.result[key],key)
 
+    def test_anisotropic_canvas_perspective_ribbon_uses_area_scale(self):
+        for actual, expected in zip(self.result["ribbonWidths"], [1, 2, 2, 2], strict=True):
+            self.assertAlmostEqual(actual, expected, places=5)
+
     def test_canvas_trail_width_uses_fixed_shader_eye(self):
         for index, eye in enumerate(self.result["canvasTrailWidthEyes"]):
             with self.subTest(canvas=index):

@@ -274,6 +274,11 @@ enum Harness {
             "replaySize": [replay.pixelSize.width, replay.pixelSize.height],
             "replayCorners": replayCorners,
             "replayCursorPoints": cursorPoints,
+            "cursorHits": [SIMD3<Float>(-0.2, 0.1, 0), SIMD3(-0.2, -0.4, 0), SIMD3(0.6, 0, 0)]
+                .flatMap { point in [
+                    SceneLayerCursorGeometry.contains(point, meshSize: SIMD2(600, 300), bounds: SIMD4(-140, 0, -90, 50)),
+                    SceneLayerCursorGeometry.contains(point, meshSize: nil, bounds: nil)
+                ] },
             "fullscreenOrigin": vector(fullscreen.sourceUV.origin),
             "fullscreenAxes": [
                 fullscreen.sourceUV.xAxis.x, fullscreen.sourceUV.xAxis.y,
@@ -771,6 +776,9 @@ class SceneCaptureGeometryTests(unittest.TestCase):
                 self.assertAlmostEqual(value, wanted, places=6)
         corners = self.result["replayCorners"]
         self.assertGreater(abs(corners[0][1] + corners[2][1] - corners[1][1] - corners[3][1]), 0.5)
+
+    def test_puppet_hit_uses_pose_in_authored_pixels_instead_of_transparent_margins(self) -> None:
+        self.assertEqual(self.result["cursorHits"], [True, True, False, True, False, False])
 
     def test_cursor_inverts_output_instead_of_flat_capture(self) -> None:
         for actual, expected in zip(self.result["replayCursorPoints"],

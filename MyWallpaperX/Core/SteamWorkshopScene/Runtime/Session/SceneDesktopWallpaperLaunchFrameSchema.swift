@@ -129,6 +129,11 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 case let .text(layerID, field):
                     textFields[layerID, default: []].insert(field)
                     runtimeFieldLayerIDs.insert(layerID)
+                case let .layer(layerID, .imageAlignment):
+                    // The text store filters out image layers. Reflow even static
+                    // text when a script changes its horizontal alignment.
+                    textFields[layerID, default: []].insert(.content)
+                    runtimeFieldLayerIDs.insert(layerID)
                 case let .layer(layerID, _), let .effectVisibility(layerID, _):
                     runtimeFieldLayerIDs.insert(layerID)
                 case .scene, .camera, .effectConstant,

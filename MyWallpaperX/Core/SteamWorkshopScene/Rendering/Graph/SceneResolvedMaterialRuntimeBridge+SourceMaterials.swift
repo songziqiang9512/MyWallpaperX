@@ -45,14 +45,14 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             -> Result<SceneResolvedMaterialProgram, SceneResolvedMaterialFailure>
         let pixelFormat: MTLPixelFormat
         nonisolated enum OutputDomain: Equatable {
-            case sampledAsset(SceneAssetTextureIdentity)
+            case sampled([SceneFrameTextureIdentity])
             case baseImage
             case capturedMain
 
-            func matchesSampledSource(_ program: SceneResolvedMaterialProgram) -> Bool {
+            func matchesSampledSource(_ program: SceneResolvedMaterialProgram, selected: SceneFrameTextureIdentity?) -> Bool {
                 switch self {
-                case let .sampledAsset(identity):
-                    program.textureSlots.first??.registryIdentity == .asset(identity)
+                case .sampled:
+                    selected != nil && program.textureSlots.first??.registryIdentity == selected
                 case .baseImage:
                     (program.textureSlots.first ?? nil) == nil
                 case .capturedMain:
@@ -121,6 +121,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             let layerIDs: [Int]
             let material: PreparedSourceMaterial
             let sourceCandidate: SceneTextureCandidate
+            let selected: SceneFrameTextureIdentity?
             let sourceUV: SceneTextureUVTransform
             let target: SceneOffscreenTexturePool.PinnedTexture
             let earlyCharge: Int
@@ -136,10 +137,18 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             }
             guard !layerIDs.isEmpty else { return nil }
             let sourceCandidate: SceneTextureCandidate?
+            var selected: SceneFrameTextureIdentity?
             switch material.outputDomain {
-            case let .sampledAsset(identity):
-                sourceCandidate = frame.textureRegistrySnapshot.resource(for: .asset(identity))?
-                    .publication.candidate
+            case let .sampled(identities):
+                var candidate: SceneTextureCandidate?
+                for identity in identities {
+                    if let resource = frame.textureRegistrySnapshot.resource(for: identity) {
+                        selected = identity
+                        candidate = resource.publication.candidate
+                        break
+                    }
+                }
+                sourceCandidate = candidate
             case .baseImage:
                 sourceCandidate = imageTextures[layerID].flatMap {
                     imageTextures.candidate(for: layerID, matching: $0)
@@ -162,7 +171,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             guard let target = pool.reserveSourceMaterial(layerID: layerID,
                 width: width, height: height, commandBuffer: commandBuffer) else { return nil }
             return .init(layerID: layerID, layerIDs: layerIDs, material: material,
-                         sourceCandidate: sourceCandidate, sourceUV: sourceUV, target: target, earlyCharge: charge)
+                         sourceCandidate: sourceCandidate, selected: selected, sourceUV: sourceUV, target: target, earlyCharge: charge)
         }
         func encodeSource(_ draw: SourceDraw, frame: SceneResolvedMaterialFrameSnapshot) {
             let layerID = draw.layerID
@@ -186,7 +195,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
 #endif
             }
             guard case let .success(program) = finalized,
-                  material.outputDomain.matchesSampledSource(program),
+                  material.outputDomain.matchesSampledSource(program, selected: draw.selected),
                   let pass = encoder.prepare(program: program, target: target.texture),
                   pass.storedContent == .color(.resolved(.premultipliedAlpha))
                     || pass.storedContent == .color(.resolved(.straightAlpha))

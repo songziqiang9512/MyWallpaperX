@@ -41,7 +41,7 @@ import AppKit
 
 struct SteamWorkshopBrowserItem { let id: String }
 // GRID_ROWS
-struct SteamWorkshopDownloadRecord { let id: String; var requiredWebDependencyID: String? = nil }
+struct SteamWorkshopDownloadRecord { let id: String; var requiredDependencyID: String? = nil }
 enum TestProgressPhase { case transferring, saving, failed }
 struct TestProgress { let phase: TestProgressPhase }
 @MainActor final class TestProgressStore {
@@ -190,13 +190,13 @@ enum AppKitSteamWorkshopBrowserItem {
         grid.service.records["second"] = .init(id: "second")
         precondition(grid.performSelectedPrimaryAction() && grid.applied == ["second"],
             "the same selected primary applies its published local record")
-        grid.service.records["second"]?.requiredWebDependencyID = "host"
+        grid.service.records["second"]?.requiredDependencyID = "host"
         precondition(grid.selectedPrimaryAction?.title == String(localized: "Open Details"),
             "the native menu should offer details for the item requiring a Web host")
         precondition(grid.performSelectedPrimaryAction() && grid.performSelectedPrimaryAction()
             && grid.service.presentations == ["second", "second"] && grid.service.detail == "second" && grid.applied == ["second"],
             "repeated Web dependency commands keep the requested details open")
-        grid.service.records["second"]?.requiredWebDependencyID = nil
+        grid.service.records["second"]?.requiredDependencyID = nil
         grid.makeOrganization = { [weak grid] item in
             .init(isPlaying: true, onPrimary: { grid?.stopped.append(item.id) })
         }

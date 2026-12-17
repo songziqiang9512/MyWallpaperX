@@ -72,7 +72,7 @@ extension SteamWorkshopService {
                 if let bookmark = reference?.bookmarkData { self.defaults.set(bookmark, forKey: bookmarkKey) }
                 else { self.defaults.removeObject(forKey: bookmarkKey) }
                 var overrides = self.scenePropertyOverrides(for: record)
-                if value == defaultValue { overrides.removeValue(forKey: key) }
+                if url == nil || value == defaultValue { overrides.removeValue(forKey: key) }
                 else { overrides[key] = value }
                 self.saveScenePropertyOverrides(overrides, for: record)
                 self.objectWillChange.send()
@@ -92,7 +92,7 @@ extension SteamWorkshopService {
                 commit(.superseded)
             } else { commit(.applied) }
         }
-        guard let url else { finish(nil); return }
+        guard let url else { finish(SteamWorkshopScenePreset(record: record).textures[key]); return }
         Self.prepareSceneTextureReference(url, validateImage: !usesRuntime, completion: finish)
     }
 
@@ -206,7 +206,7 @@ extension SteamWorkshopService {
     ) -> URL? {
         let bookmarkKey = sceneTexturePropertyBookmarkKey(forKey: key, record: record)
         guard let resolvedURL = resolvedSceneTextureBookmarkURL(forBookmarkKey: bookmarkKey) else {
-            return nil
+            return SteamWorkshopScenePreset(record: record).textures[key]?.url
         }
         let openedScope = resolvedURL.startAccessingSecurityScopedResource()
         defer { if openedScope { resolvedURL.stopAccessingSecurityScopedResource() } }

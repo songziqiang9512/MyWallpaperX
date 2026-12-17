@@ -99,7 +99,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
         textureFacts: [ColorTextureFact?],
         colorBoundary: SceneShaderColorBoundary? = nil
     ) -> Bool {
-        guard textureFacts.count == 8 else { return false }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFacts.count) else { return false }
         return colorSlots.allSatisfy { slot in
             guard let representation = representation(
                 slot: slot,
@@ -156,7 +156,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
             return hasResolvedColorSampleContract(colorSlots: colorSlots,
                 textureFacts: textureFacts, colorBoundary: boundary)
         }
-        guard textureFacts.count == 8 else { return false }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFacts.count) else { return false }
         return colorSlots.allSatisfy { slot in
             representation(slot: slot, textureFacts: textureFacts) == .opaque
         }
@@ -182,7 +182,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
         premultipliedColorInputSlots: Set<Int> = [],
         colorBoundary: SceneShaderColorBoundary? = nil
     ) -> Bool {
-        guard textureFacts.count == 8,
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFacts.count),
               (colorBoundary != nil || premultipliedColorInputSlots.isSubset(
                   of: contract.generatedOpaqueColorSlots
               )), contract.generatedOpaqueColorSlots.allSatisfy({ slot in
@@ -245,8 +245,8 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
         textureFacts: [ColorTextureFact?],
         colorBoundary: SceneShaderColorBoundary? = nil
     ) -> Bool {
-        guard textureFacts.count == 8,
-              (0 ..< 8).contains(contract.sourceSlot),
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFacts.count),
+              textureFacts.indices.contains(contract.sourceSlot),
               !contract.dataSlots.isEmpty,
               !contract.dataSlots.contains(contract.sourceSlot),
               let source = representation(
@@ -294,7 +294,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
         premultipliedColorInputSlots: Set<Int> = [],
         colorBoundary: SceneShaderColorBoundary? = nil
     ) -> ColorProjection? {
-        guard textureFacts.count == 8 else { return nil }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(textureFacts.count) else { return nil }
         if let boundary = colorBoundary {
             if let contract = conditionalGeneratedRGBInputContract {
                 guard hasResolvedConditionalGeneratedRGBInputContract(
