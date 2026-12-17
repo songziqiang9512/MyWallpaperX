@@ -5146,12 +5146,14 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler+Resolve.swift",
         "script/tests/web/test_web_range_streaming.py",
+        "script/tests/web/test_web_response_validators.py",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler+IO.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLoopbackServer+Connection.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLoopbackServer.swift"
       ],
       "modules": [
         "test_web_range_streaming",
+        "test_web_response_validators",
         "test_web_resource_grants",
         "test_web_response_transformer"
       ]

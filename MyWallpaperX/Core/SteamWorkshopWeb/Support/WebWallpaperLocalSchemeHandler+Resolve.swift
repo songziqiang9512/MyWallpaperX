@@ -7,24 +7,36 @@ import Foundation
 import Darwin
 import Dispatch
 
-/// resolve 及其派生数据：受控读取判定、resolve 缓存、由 size+mtime 派生的
-/// 响应验证器（ETag/Last-Modified/条件请求）。
+/// 本地路径解析、缓存以及 HTTP 验证器。授权与验证器无关。
 extension WebWallpaperLocalSchemeHandler {
-    /// 交付时刻的现取 stat：声明长度与 ETag/Last-Modified 都基于它，
-    /// 缓存里不带 size/mtime（缓存过期不得变成错误长度或陈旧验证器）。
+    /// HEAD/304 的路径 stat 与正文 FD 的 fstat 共用同一版本模型。
     struct FileStat {
         let fileSize: Int64
-        let modificationDate: Date?
+        let modifiedSeconds: Int
+        let entityTag: String
+
+        init(_ facts: stat) {
+            fileSize = Int64(facts.st_size)
+            modifiedSeconds = facts.st_mtimespec.tv_sec
+            var fingerprint = Hasher()
+            fingerprint.combine(facts.st_dev)
+            fingerprint.combine(facts.st_ino)
+            fingerprint.combine(fileSize)
+            fingerprint.combine(modifiedSeconds)
+            fingerprint.combine(facts.st_mtimespec.tv_nsec)
+            fingerprint.combine(facts.st_ctimespec.tv_sec)
+            fingerprint.combine(facts.st_ctimespec.tv_nsec)
+            // Do not reveal raw filesystem identity in HTTP headers.
+            // A new process may cold-miss an otherwise unchanged resource.
+            entityTag = "\"mwx2-\(String(UInt(bitPattern: fingerprint.finalize()), radix: 16))\""
+        }
     }
 
     static func fileStat(for fileURL: URL) -> FileStat? {
-        var currentURL = fileURL
-        currentURL.removeAllCachedResourceValues()
-        guard let values = try? currentURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-              let fileSize = values.fileSize else {
-            return nil
-        }
-        return FileStat(fileSize: Int64(fileSize), modificationDate: values.contentModificationDate)
+        var facts = stat()
+        guard stat(fileURL.path, &facts) == 0, facts.st_size >= 0,
+              facts.st_mode & S_IFMT == S_IFREG else { return nil }
+        return FileStat(facts)
     }
 
     /// A short-lived location candidate, never current size or permission to read.
@@ -38,7 +50,7 @@ extension WebWallpaperLocalSchemeHandler {
         }
     }
 
-    /// 响应验证器：由 size+mtime 派生，供 ETag/Last-Modified 与条件请求复用。
+    /// ETag 用精确文件版本；Last-Modified 保持 HTTP 日期的秒分辨率。
     struct ResponseValidators {
         let entityTag: String
         var lastModified: String? {
@@ -315,15 +327,8 @@ extension WebWallpaperLocalSchemeHandler {
     }
 
     static func responseValidators(for stat: FileStat) -> ResponseValidators {
-        ResponseValidators(
-            entityTag: entityTag(fileSize: stat.fileSize, modificationDate: stat.modificationDate),
-            modificationDate: stat.modificationDate
-        )
-    }
-
-    static func entityTag(fileSize: Int64, modificationDate: Date?) -> String {
-        guard let modificationDate else { return "\"\(fileSize)\"" }
-        return "\"\(fileSize)-\(Int64(modificationDate.timeIntervalSince1970))\""
+        ResponseValidators(entityTag: stat.entityTag,
+            modificationDate: Date(timeIntervalSince1970: TimeInterval(stat.modifiedSeconds)))
     }
 
     /// `If-None-Match` 优先于 `If-Modified-Since`（RFC 9110 §13.1.3）。

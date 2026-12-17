@@ -126,6 +126,18 @@ func animationEventReport() throws -> [String: Any] {
     _ = step(acrossBoundary, 0, 1.25)
     output["wrapOrder"] = events(step(acrossBoundary, 1, 2.75))
 
+    let marks = [event("trailing", 3)]
+        + (0..<30).map { event("middle-\($0)", 2) }
+        + [event("first-early", 1), event("second-early", 1)]
+    let indexed = try eventRuntime(selection(layer(binding: nil), animation(events: marks)))
+    _ = step(indexed, 0, 1.25)
+    let indexedWrap = step(indexed, 1, 2.5)
+    let indexedMiddle = step(indexed, 2, 3)
+    output["denseUnordered"] = [
+        "wrap": events(indexedWrap), "middle": events(indexedMiddle),
+        "failure": indexedWrap.eventFailures.count + indexedMiddle.eventFailures.count,
+    ]
+
     let controlled = try eventRuntime(definition)
     _ = step(controlled, 0, 0)
     let id = controlled.snapshots()[0].identity

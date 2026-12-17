@@ -122,6 +122,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
     nonisolated private struct Member {
         let clip: ClipDefinition
         var state: ClipState
+        let eventOrdinals: [Int]
     }
 
     nonisolated private struct LayerState {
@@ -181,9 +182,13 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         }
         definitions[layerID] = definition
         states[layerID] = LayerState(members: clips.map { clip in
-            Member(clip: clip, state: ClipState(rate: clip.layer.rate ?? 1,
+            let failure = Self.eventDefinitionFailure(clip)
+            let events = clip.animation.events
+            let ordinals = failure == nil && events.count >= 32
+                ? events.indices.sorted { events[$0].frame < events[$1].frame } : []
+            return Member(clip: clip, state: ClipState(rate: clip.layer.rate ?? 1,
                 blend: clip.layer.blend ?? 1, visible: clip.layer.visible == true,
-                eventFailure: Self.eventDefinitionFailure(clip)))
+                eventFailure: failure), eventOrdinals: ordinals)
         }, selection: selection)
         return .success(())
     }
@@ -228,11 +233,13 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
             guard layers[layerID] == nil else { continue }
             var local = states[layerID]!
             var samples: [ScenePuppetAnimationEvaluator.FrameSample?] = []
+            var blends: [Double] = []
             var crossings: [EventCrossing] = []
             var eventSources: Set<Int> = []
             var eventBatchOverflowed = false
             var retired: [Int] = []
             samples.reserveCapacity(local.members.count)
+            blends.reserveCapacity(local.members.count)
             for index in local.members.indices {
                 let clip = local.members[index].clip
                 var state = local.members[index].state
@@ -278,7 +285,8 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                     if case .authored = clip.identity.instance, state.explicitFrame == nil {
                         Self.recordEnded(clip: clip, previousPhase: previousPhase, state: &state)
                         switch Self.eventCrossings(clip: clip, clipIndex: index,
-                            previousPhase: previousPhase, state: state) {
+                            previousPhase: previousPhase, state: state,
+                            ordinals: local.members[index].eventOrdinals) {
                         case let .success(events):
                             if !events.isEmpty {
                                 eventSources.insert(index)
@@ -302,6 +310,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                 local.members[index].state = state
                 let sample = Self.sample(clip: clip, state: state)
                 samples.append(state.visible ? sample : nil)
+                blends.append(state.blend)
                 animationSnapshots.append(Self.snapshot(clip: clip, state: state, sample: sample))
             }
             if eventBatchOverflowed {
@@ -332,7 +341,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                 local.membershipRevision = frameIndex
             }
             states[layerID] = local
-            layers[layerID] = LayerFrame(samples: samples, blends: local.members.map(\.state.blend),
+            layers[layerID] = LayerFrame(samples: samples, blends: blends,
                 selection: local.selection, membershipRevision: local.membershipRevision)
         }
         let frame = FrameSnapshot(frameIndex: frameIndex, sceneTime: currentSceneTime, layers: layers,
@@ -484,7 +493,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                     blendTime: nil, rate: 1, visible: true, visibilityBinding: nil)
                 let clip = ClipDefinition(identity: command.identity, layer: configuration, animation: animation)
                 layer.members.append(Member(clip: clip,
-                    state: ClipState(playbackTime: 0, rate: 1, blend: 1, visible: true)))
+                    state: ClipState(playbackTime: 0, rate: 1, blend: 1, visible: true), eventOrdinals: []))
                 guard Self.acceptsComposition(layer.members) else {
                     return .failure(.invalidControlTarget(command.identity))
                 }
@@ -624,9 +633,10 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
     }
 
     private static func eventCrossings(
-        clip: ClipDefinition, clipIndex: Int, previousPhase: Double, state: ClipState
+        clip: ClipDefinition, clipIndex: Int, previousPhase: Double, state: ClipState, ordinals: [Int]
     ) -> Result<[EventCrossing], ScenePuppetAnimationEventFailure> {
-        guard !clip.animation.events.isEmpty else { return .success([]) }
+        let events = clip.animation.events
+        guard !events.isEmpty else { return .success([]) }
         if let failure = state.eventFailure { return .failure(failure) }
         let current = state.phase(clip)
         guard previousPhase.isFinite, current.isFinite else { return .failure(.nonFinitePhase) }
@@ -637,14 +647,33 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         let lastLoop = floor(current / count)
         guard lastLoop - firstLoop <= 1 else { return .failure(.multipleLoopsCrossed) }
         var crossings: [EventCrossing] = []
-        for (index, event) in clip.animation.events.enumerated() {
-            for loop in firstLoop == lastLoop ? [firstLoop] : [firstLoop, lastLoop] {
-                let phase = loop * count + Double(event.frame)
-                guard phase > previous, phase <= current else { continue }
-                guard crossings.count < eventBudget else { return .failure(.eventBudgetExceeded) }
-                crossings.append(.init(clipIndex: clipIndex, eventIndex: index,
-                    fraction: (phase - previous) / (current - previous)))
+        // Compare original rounded phases even in binary search. Subtracting
+        // the loop base from the bound can change exact endpoint membership.
+        func upperBound(base: Double, after limit: Double, from start: Int) -> Int {
+            var first = start, end = ordinals.count
+            while first < end {
+                let middle = first + (end - first) / 2
+                if base + Double(events[ordinals[middle]].frame) <= limit { first = middle + 1 }
+                else { end = middle }
             }
+            return first
+        }
+        func collect(in loop: Double) -> Bool {
+            let base = loop * count
+            let first = upperBound(base: base, after: previous, from: 0)
+            let end = ordinals.isEmpty ? events.count : upperBound(base: base, after: current, from: first)
+            for slot in first..<end {
+                let index = ordinals.isEmpty ? slot : ordinals[slot]
+                let value = base + Double(events[index].frame)
+                if ordinals.isEmpty && !(value > previous && value <= current) { continue }
+                guard crossings.count < eventBudget else { return false }
+                crossings.append(.init(clipIndex: clipIndex, eventIndex: index,
+                    fraction: (value - previous) / (current - previous)))
+            }
+            return true
+        }
+        guard collect(in: firstLoop), firstLoop == lastLoop || collect(in: lastLoop) else {
+            return .failure(.eventBudgetExceeded)
         }
         guard UInt64(crossings.count) <= UInt64.max - state.eventSequence else {
             return .failure(.sequenceOverflow)

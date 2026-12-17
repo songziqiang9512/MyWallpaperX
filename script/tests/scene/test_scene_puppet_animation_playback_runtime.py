@@ -60,6 +60,15 @@ class PuppetAnimationPlaybackRuntimeTests(unittest.TestCase):
         self.assertEqual([event["sequence"] for event in result["ordering"]], [1, 1, 2, 2])
         self.assertEqual([event["name"] for event in result["wrapOrder"]], ["late", "renamed-early"])
 
+    def test_dense_unordered_event_records_cross_one_wrap_and_keep_original_ties(self) -> None:
+        result = self.result["animationEvents"]["denseUnordered"]
+        self.assertEqual([event["name"] for event in result["wrap"]],
+                         ["trailing", "first-early", "second-early"])
+        self.assertEqual([event["name"] for event in result["middle"]],
+                         [f"middle-{i}" for i in range(30)])
+        self.assertEqual([event["sequence"] for event in result["middle"]], list(range(4, 34)))
+        self.assertEqual(result["failure"], 0)
+
     def test_controls_hidden_and_stationary_cadences_never_synthesize_seek_events(self) -> None:
         result = self.result["animationEvents"]
         self.assertTrue(result["controls"]["quiet"])
