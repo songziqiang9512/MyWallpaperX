@@ -319,22 +319,25 @@ nonisolated struct SceneAuthoredShaderUniformLayout: Codable, Equatable, Hashabl
 
     /// Shared publication check for reflected artifacts and optional replay.
     /// Validate an array's bound before computing its storage size.
-    var isValid: Bool {
-        guard (0 ... Self.maximumByteSize).contains(byteSize),
-              byteSize.isMultiple(of: 16),
+    var isValid: Bool { validate(requiresProgramOrder: false) }
+
+    /// Assembly additionally preserves preparation order and its stricter
+    /// name/array ABI. Generic reflection still accepts physically unordered fields.
+    func validate(requiresProgramOrder: Bool) -> Bool {
+        guard (0 ... Self.maximumByteSize).contains(byteSize), byteSize.isMultiple(of: 16),
               Set(fields.map(\.name)).count == fields.count else { return false }
-        var occupied = Set<Int>()
-        for field in fields {
+        let physicalFields = requiresProgramOrder ? fields : fields.sorted { $0.offset < $1.offset }
+        var end = 0
+        for field in physicalFields {
+            if requiresProgramOrder && field.name.isEmpty { return false }
             if let count = field.arrayCount {
-                guard count > 0, count <= byteSize / field.type.byteSize else { return false }
+                guard count > 0, count <= byteSize / field.type.byteSize,
+                      !requiresProgramOrder || count <= 64 else { return false }
             }
-            guard field.offset >= 0, field.offset <= byteSize,
+            guard field.offset >= end, field.offset <= byteSize,
                   field.storageByteSize <= byteSize - field.offset,
-                  field.offset.isMultiple(of: field.type.alignment),
-                  field.storageByteSize > 0 else { return false }
-            let range = field.offset ..< (field.offset + field.storageByteSize)
-            guard range.allSatisfy({ !occupied.contains($0) }) else { return false }
-            occupied.formUnion(range)
+                  field.offset.isMultiple(of: field.type.alignment) else { return false }
+            end = field.offset + field.storageByteSize
         }
         return true
     }

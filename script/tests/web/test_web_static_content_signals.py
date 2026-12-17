@@ -67,6 +67,32 @@ class WebStaticContentSignalTests(unittest.TestCase):
                 WebStaticFileSignalScanner.containsServiceWorkerRegistration(in: oversized) == false,
                 "generated files above the scan budget must not delay cold startup"
             )
+            let markers = ["serviceWORKER.Register", "NAVIgator.ServiceWORKER"]
+            for marker in markers {
+                for delta in -marker.utf8.count...2 {
+                    let start = 65_536 + delta
+                    var input = Data(repeating: 0xFF, count: 65_536 * 2)
+                    input.replaceSubrange(start..<(start + marker.utf8.count), with: marker.utf8)
+                    try input.write(to: boundary)
+                    expect(WebStaticFileSignalScanner.containsServiceWorkerRegistration(in: boundary),
+                           "file marker across boundary: \(marker) @ \(delta)")
+                    expect(WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: input),
+                           "buffer marker across boundary: \(marker) @ \(delta)")
+                }
+                expect(WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: Data(marker.utf8)),
+                       "last legal start stays visible")
+                expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: Data(marker.utf8.dropLast())),
+                       "partial marker is not affirmative")
+            }
+            let ending = markers[0].utf8
+            var fixture = Data(repeating: 0xFF, count: 1024 * 1024)
+            fixture.replaceSubrange((fixture.count - ending.count)..<fixture.count, with: ending)
+            expect(WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: fixture), "inclusive cap")
+            fixture.append(0)
+            expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: fixture), "hard scan cap")
+            expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(
+                       data: Data("serviceworker,register navigator-serviceworker".utf8)),
+                   "ASCII fold must not normalize punctuation")
             print("Web static content signal tests passed")
             '''
         )

@@ -16,6 +16,37 @@ ENCODER = SCENE / "Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift"
 HARNESS = r'''
 import Foundation
 
+enum SceneShaderContract { enum StageKind: String, Codable, Hashable, Sendable { case vertex, fragment } }
+enum Program {
+    struct ResolvedUniform { let encodedValue: Data; let resolvedSource: Int? }
+    struct ExactDynamicUniformIdentity {
+        let target: Int, declaredSource: Int, resolvedSource: Int, scriptAttachments: [Int]
+    }
+    struct Binding {
+        enum Source { case fixed, dynamic(Projection) }
+        let field: SceneAuthoredShaderUniformLayout.Field
+        let source: Source
+    }
+    struct Projection {
+        struct Declaration { let target: Int; let scriptAttachments: [Int] }
+        let declaration: Declaration
+        let contributor: Int
+        init(_ target: Int, _ contributor: Int, _ scripts: [Int]) {
+            declaration = .init(target: target, scriptAttachments: scripts)
+            self.contributor = contributor
+        }
+    }
+    struct PreparedAssembly {
+        struct Frontend { let uniformLayout: SceneAuthoredShaderUniformLayout }
+        let preparedUniformBindings: [Binding]
+        let frontendProgram: Frontend
+        init(_ bindings: [Binding], layout: SceneAuthoredShaderUniformLayout) {
+            preparedUniformBindings = bindings
+            frontendProgram = .init(uniformLayout: layout)
+        }
+    }
+}
+
 @main enum Test {
     static func main() {
         let negativeZero = -0.0
@@ -61,6 +92,55 @@ import Foundation
         precondition(words(Encoder.encodeScalar(-0.0, type: .float)) == [0x80000000])
         precondition(Encoder.encodeScalar(.infinity, type: .float) == nil)
         precondition(Encoder.encodeScalar(1, type: .float2) == nil)
+        layoutAndAssembly()
+    }
+
+    static func layoutAndAssembly() {
+        typealias Layout = SceneAuthoredShaderUniformLayout
+        let left = Layout.Field(name: "left", type: .float, offset: 0)
+        let center = Layout.Field(name: "center", type: .float2, offset: 8)
+        let right = Layout.Field(name: "right", type: .int3, offset: 16)
+        let layout = Layout(fields: [left, center, right], byteSize: 48)
+        precondition(layout.isValid && layout.validate(requiresProgramOrder: true))
+        let reversed = Layout(fields: [right, left, center], byteSize: 48)
+        precondition(reversed.isValid && !reversed.validate(requiresProgramOrder: true))
+        let unnamed = Layout(fields: [.init(name: "", type: .float, offset: 0)], byteSize: 16)
+        precondition(unnamed.isValid && !unnamed.validate(requiresProgramOrder: true))
+        let big = Layout(fields: [.init(name: "big", type: .float, arrayCount: 65, offset: 0)], byteSize: 272)
+        precondition(big.isValid && !big.validate(requiresProgramOrder: true))
+        for invalid in [
+            Layout(fields: [left, .init(name: "samePosition", type: .float, offset: 0)], byteSize: 16),
+            Layout(fields: [left, .init(name: "left", type: .float, offset: 4)], byteSize: 16),
+            Layout(fields: [.init(name: "crazy", type: .float4x4, arrayCount: Int.max, offset: 0)], byteSize: 16),
+            Layout(fields: [.init(name: "offEnd", type: .float2, offset: 16)], byteSize: 16),
+            Layout(fields: [.init(name: "misaligned", type: .float2, offset: 4)], byteSize: 16),
+        ] {
+            precondition(!invalid.isValid && !invalid.validate(requiresProgramOrder: true))
+        }
+        let plan = Program.PreparedAssembly([
+            .init(field: left, source: .fixed),
+            .init(field: center, source: .dynamic(.init(7, 3, [11]))),
+            .init(field: right, source: .fixed),
+        ], layout: layout)
+        let packed: [Program.ResolvedUniform] = [
+            .init(encodedValue: Encoder.encodeScalar(-0.0, type: .float)!, resolvedSource: nil),
+            .init(encodedValue: Encoder.encodeComponents([0.5, 2], as: .float2)!, resolvedSource: 9),
+            .init(encodedValue: Encoder.encodeComponents([-1, 2, 3], as: .int3)!, resolvedSource: nil),
+        ]
+        let result = Encoder.resolveUniforms(packed, prepared: plan)!
+        precondition(words(result.bytes) == [0x80000000, 0, 0x3f000000, 0x40000000,
+                                            0xffffffff, 2, 3, 0, 0, 0, 0, 0])
+        precondition(result.dynamic.count == 1 && result.dynamic[0].target == 7
+                     && result.dynamic[0].declaredSource == 3 && result.dynamic[0].resolvedSource == 9
+                     && result.dynamic[0].scriptAttachments == [11])
+        precondition(Encoder.resolveUniforms(Array(packed.dropLast()), prepared: plan) == nil)
+        var malformed = packed
+        malformed[1] = .init(encodedValue: packed[1].encodedValue, resolvedSource: nil)
+        precondition(Encoder.resolveUniforms(malformed, prepared: plan) == nil)
+        malformed[1] = .init(encodedValue: Data(count: 7), resolvedSource: 9)
+        precondition(Encoder.resolveUniforms(malformed, prepared: plan) == nil)
+        let empty = Program.PreparedAssembly([], layout: Layout(fields: [], byteSize: 0))
+        precondition(Encoder.resolveUniforms([], prepared: empty)?.bytes == Data())
     }
 
     static func words(_ data: Data?) -> [UInt32] {
@@ -85,6 +165,7 @@ class SceneMaterialUniformPackingTests(unittest.TestCase):
         encoder = ENCODER.read_text()
         declarations = [
             swift_declaration(frontend, "nonisolated enum SceneAuthoredShaderValueType:"),
+            swift_declaration(frontend, "nonisolated struct SceneAuthoredShaderUniformLayout:"),
             swift_declaration(inputs, "nonisolated struct SceneAuthoredShaderAudioSpectrumInputs:"),
         ]
         # Copy the actual CPU ABI methods (not the other hosts' Metal dependencies).
@@ -97,6 +178,11 @@ class SceneMaterialUniformPackingTests(unittest.TestCase):
                 "    private static func packed<T>(",
                 "    private static func componentCount(",
             )
+        ]
+        derivation = (SCENE / "Compilation/Material/SceneResolvedMaterialProgram+Derivation.swift").read_text()
+        methods += [
+            swift_declaration(derivation, "    nonisolated private struct UniformProjection").replace("private struct", "struct", 1),
+            swift_declaration(derivation, "    private static func resolveUniforms(").replace("private static func", "static func", 1),
         ]
         with tempfile.TemporaryDirectory(prefix="mwx-uniform-packing-") as directory:
             source = Path(directory) / "Fixture.swift"
