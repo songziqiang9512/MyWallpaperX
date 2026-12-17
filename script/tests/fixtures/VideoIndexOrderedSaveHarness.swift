@@ -571,6 +571,26 @@ nonisolated enum WallpaperPlaybackSequence {
                 return manager.normalizedPath(path)
             }
             checks["startupJournalStopsAtFirstMatchingAlias"] = recovered == [changed, second] && resolved == [first.path]
+            var batched = WallpaperIndexStartupChanges()
+            let witness = record("later", path: root + "/later.mp4")
+            let added = record("added", path: root + "/added.mp4")
+            var refreshed = witness
+            refreshed.staticFramePath = "new-frame.png"
+            let loading = VideoLibraryIndex(defaults: manager.defaults)
+            loading.recordInitialIndexChanges(from: [first, witness], to: [refreshed, added])
+            batched = loading.initialIndexChanges
+            let before = try JSONEncoder().encode(batched)
+            batched.steps.append(.clearPreviews)
+            loading.initialIndexChanges = batched
+            loading.recordInitialIndexChanges(from: [refreshed, added], to: [refreshed, added])
+            let encoded = try JSONEncoder().encode(loading.initialIndexChanges)
+            let decoded = try JSONDecoder().decode(WallpaperIndexStartupChanges.self, from: encoded)
+            if case .changes(let tail)? = try JSONDecoder().decode(WallpaperIndexStartupChanges.self, from: before).steps.last {
+                checks["startupVisibleBulkPublicationKeepsRemovalAndEditOrder"] = tail.order == [first.path, witness.path, added.path]
+            }
+            checks["emptyPublicationDoesNotAddABatchAcrossGlobalStep"] =
+                decoded.steps.count == 2 && decoded.removedPaths == [first.path]
+                && decoded.merged(with: [first, witness], normalize: manager.normalizedPath) == [witness, added]
             var global = WallpaperIndexStartupChanges()
             global.steps = [.clearPreviews]
             var preview = first

@@ -219,6 +219,8 @@ RenderDescriptor 提名声明 passthrough、单一 source pass 和 typed framebu
 
 验证沿原角色解析门和 native-world App：无依赖、只声明早层、只声明晚层及资源改名保持 source/effect/父变换/深度像素和健康 peer；错用 named 资源保自身输入语义。独立 Metal 门向真实主纹理写非满 alpha 的 PMA，核 source 输出、effect 及错帧/错消费者/错纹理；保数据反例和独立真实作者。热显隐沿各自现役入口。
 
+目标租借在自身不可变资源表内投影作者 FBO 和物理 token 描述一次。普通帧直接借用该投影，发布按 token 找描述，不反复扫全表。只有 complete plan、物理分配代次和资源映射均与上一已验状态相同，才跳过静态分配复核；新代次、坏绑定、history rehydrate 与 GPU 纹理核对仍走原局部失败边界。
+
 <a id="shared-source-image-scroll"></a>
 ### 共享图片源材质的滚动与作者值
 

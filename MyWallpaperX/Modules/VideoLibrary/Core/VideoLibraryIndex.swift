@@ -127,17 +127,19 @@ import Foundation
         let newPaths = new.map { normalizedPath($0.path) }
         let retained = Set(newPaths)
         var previous: [String: Int] = [:]
-        for (index, path) in oldPaths.enumerated() {
-            if !retained.contains(path) {
-                initialIndexChanges.record(path: path, old: old[index], new: nil)
-            } else if previous[path] == nil {
-                previous[path] = index
+        initialIndexChanges.recordBatch { batch in
+            for (index, path) in oldPaths.enumerated() {
+                if !retained.contains(path) {
+                    batch.record(path: path, old: old[index], new: nil)
+                } else if previous[path] == nil {
+                    previous[path] = index
+                }
             }
-        }
-        for (index, path) in newPaths.enumerated() {
-            let existing = previous[path].map { old[$0] }
-            if existing != new[index] {
-                initialIndexChanges.record(path: path, old: existing, new: new[index])
+            for (index, path) in newPaths.enumerated() {
+                let existing = previous[path].map { old[$0] }
+                if existing != new[index] {
+                    batch.record(path: path, old: existing, new: new[index])
+                }
             }
         }
     }

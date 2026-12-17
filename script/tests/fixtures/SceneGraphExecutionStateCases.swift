@@ -630,7 +630,7 @@ extension Harness {
             token: swapped[q1]!.token, descriptor: historyAllocation.resources[q1]!.descriptor,
             contentGeneration: swapped[q1]!.contentGeneration
         )
-        let preparedChecks: [String: Bool] = [
+        var preparedChecks: [String: Bool] = [
             "valid-permutation": State.mappingIsPermutation(swapped, of: swapAllocation.resources),
             "duplicate-token": !State.mappingIsPermutation(duplicateMapping, of: swapAllocation.resources),
             "alias-in-source": !State.mappingIsPermutation(swapped, of: aliasAllocation.resources),
@@ -699,6 +699,13 @@ extension Harness {
                 previous: preparedHistory1.nextState,
                 historyRehydration: [oldSelected.token: wrongTarget])) == "historyRehydrationMismatch",
         ]
+
+        preparedChecks.merge(warmAllocationChecks(
+            staticHistory: staticHistory, initial: preparedHistory1, allocation: historyAllocation,
+            graph: historyGraph, plan: historyPlan, pair: historyPair,
+            repeatGraph: repeatHistoryGraph, repeatPlan: repeatHistoryPlan, repeatPair: repeatHistoryPair,
+            firstIdentity: q1, secondIdentity: q2, rawPrevious: history1.nextState
+        )) { first, _ in first }
 
         // Copy-back split: the first material reads the pinned previous
         // generation, the author copy restores the current allocation, and a

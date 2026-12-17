@@ -362,9 +362,14 @@ nonisolated struct SceneGraphExecutionState: Equatable {
             operations = preparedExecution.operations
             signatures = preparedExecution.signatures
             historyClosure = preparedExecution.historyClosureIdentities
-            switch validateAllocation(allocation, expected: preparedExecution.expectedAllocation) {
-            case let .failure(failure): return .failure(failure)
-            case .success: break
+            // A matching complete plan and immutable resource map were
+            // already admitted. New or changed maps keep the full fail order.
+            if reparsed || allocationChanged
+                || previous.planSignature != signatures?.complete
+                || signatures == nil || previous.authoredResources != allocation.resources {
+                if case let .failure(failure) = validateAllocation(
+                    allocation, expected: preparedExecution.expectedAllocation
+                ) { return .failure(failure) }
             }
         } else if reusesStaticPlan {
             guard let cachedOperations = previous.compiledOperations,
