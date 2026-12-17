@@ -337,10 +337,6 @@ nonisolated enum SceneResolvedMaterialProgramFinalizer {
                 )
             }
         }
-        if template.bindsImageLayerColor,
-           !prepared.contains(where: { $0.source == .host(.sourceDrawColor4) }) {
-            throw failure(.uniform, .activeUniformSchemaMissing, details: ["g_Color4"])
-        }
         return prepared
     }
 
@@ -599,7 +595,7 @@ nonisolated enum SceneResolvedMaterialProgramFinalizer {
               schema.materialKeys == [field.name],
               let slot = Int(field.name.dropFirst("g_Texture".count)
                   .dropLast("Resolution".count)),
-              (0 ..< 8).contains(slot),
+              SceneResolvedMaterialTemplate.samplerSlots.contains(slot),
               !activeTextureSlots.contains(slot),
               template.textureSlots.indices.contains(slot),
               let templateSlot = template.textureSlots[slot],

@@ -367,7 +367,8 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
         viewportSize: SIMD2<Float>,
         sizeIsWorldSpace: Bool,
         usesPerspectiveTrailEye: Bool = false,
-        spriteYScale: Float = 1
+        spriteYScale: Float = 1,
+        groupFrame: simd_float4x4? = nil
     ) -> SceneParticleLayerUniforms {
         let nativeSprite = defaultsToPerspective && usesSceneCamera
             && (orientation == .screen || orientation == .worldScreen)
@@ -379,7 +380,7 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
         // The incoming particle model includes the canvas Y conversion.
         // Native geometry is authored Y-up, so remove that conversion
         // before both its center and its local billboard axes consume it.
-        let model = nativeCoordinates
+        var model = nativeCoordinates
             ? layerModel * SceneMatrix.scale(SIMD3(1, -1, 1)) : layerModel
         let selectedPerspective = usesPerspective || nativeCoordinates
         // The orthographic projection is canvas-aligned even when the scene
@@ -388,8 +389,19 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
         let viewBasis = selectedPerspective
             ? basis(for: .screen, nativeSpriteCoordinates: nativeCoordinates)
             : orthographicViewBasis
+        var projection = viewProjection(usesPerspective: selectedPerspective)
+        if let groupFrame, usesPerspective, !defaultsToPerspective, hasAuthoredCanvasExtent, !sizeIsWorldSpace {
+            // Local perspective emitters use canvas coordinates inside their
+            // composition. Keep the vanishing point on its pivot as it moves.
+            let halfCanvas = SIMD4(canvasShaderEyePosition.x, -canvasShaderEyePosition.y, 0, 0)
+            let offset = SIMD4(groupFrame.columns.3.x - perspectiveEyePosition.x,
+                               groupFrame.columns.3.y - perspectiveEyePosition.y, 0, 0)
+            model.columns.3 -= groupFrame * halfCanvas + offset
+            let clip = orthographicViewProjection * offset
+            projection = SceneMatrix.translation(SIMD3(clip.x, clip.y, 0)) * projection
+        }
         var uniforms = SceneParticleLayerUniforms(
-            viewProjection: viewProjection(usesPerspective: selectedPerspective),
+            viewProjection: projection,
             layerModel: model,
             basis: basis(for: orientation, layerModel: model,
                          orientationAxis: orientationAxis ?? SIMD3(0, 0, 1),
@@ -399,6 +411,12 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
             sizeIsWorldSpace: sizeIsWorldSpace,
             viewBasis: viewBasis
         )
+        if inheritsNativeSceneCamera && usesPerspective && !defaultsToPerspective && !sizeIsWorldSpace {
+            // Perspective history ribbons billboard their cross-section. Use
+            // the area-equivalent scale rather than stretching both axes by X.
+            let scale = uniforms.particleSizeScale
+            uniforms.particleSizeScale.x = sqrt(scale.x * scale.y)
+        }
         if usesPerspectiveTrailEye {
             let widthEye = hasAuthoredCanvasExtent ? canvasShaderEyePosition : perspectiveEyePosition
             let eye = simd_inverse(model) * SIMD4(widthEye, 1)

@@ -273,7 +273,7 @@ nonisolated extension SceneShaderVariantResolver {
               declaration.type.caseInsensitiveCompare("sampler2D") == .orderedSame,
               declaration.name.hasPrefix("g_Texture"),
               let slot = Int(declaration.name.dropFirst("g_Texture".count)),
-              (0 ... 7).contains(slot) else { return nil }
+              (0 ..< 10).contains(slot) else { return nil }
         return slot
     }
 }

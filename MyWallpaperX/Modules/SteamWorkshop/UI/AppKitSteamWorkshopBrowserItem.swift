@@ -638,7 +638,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         }
         if let downloadRecord,
            downloadRecord.status == .ready,
-           downloadRecord.requiredWebDependencyID != nil {
+           downloadRecord.requiredDependencyID != nil {
             return .dependencyDetails
         }
         if isDownloaded {

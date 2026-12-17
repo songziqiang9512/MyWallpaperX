@@ -126,7 +126,9 @@ nonisolated enum SceneAuthoredMaterialResolver {
             return .init(node: nil, issues: ["Material shader path is missing."])
         }
 
-        var slots = Array<SceneResolvedMaterialNode.TextureSlot?>(repeating: nil, count: 8)
+        let width = min(10, max(8, material.textureSlots.count, material.userTextureInputs.count,
+                                instance.textureSlots.count, instance.userTextureInputs.count))
+        var slots = Array<SceneResolvedMaterialNode.TextureSlot?>(repeating: nil, count: width)
         mergeAssets(
             material.textureSlots,
             provenance: .material,
@@ -200,7 +202,7 @@ nonisolated enum SceneAuthoredMaterialResolver {
     ) {
         for (index, value) in authored.enumerated() where value != nil {
             guard slots.indices.contains(index), let value else {
-                issues.append("Texture slot \(index) is outside g_Texture0...7.")
+                issues.append("Texture slot \(index) is outside g_Texture0...9.")
                 continue
             }
             append(
@@ -219,7 +221,7 @@ nonisolated enum SceneAuthoredMaterialResolver {
     ) {
         for (index, value) in authored.enumerated() where value != nil {
             guard slots.indices.contains(index), let value else {
-                issues.append("User texture slot \(index) is outside g_Texture0...7.")
+                issues.append("User texture slot \(index) is outside g_Texture0...9.")
                 continue
             }
             append(

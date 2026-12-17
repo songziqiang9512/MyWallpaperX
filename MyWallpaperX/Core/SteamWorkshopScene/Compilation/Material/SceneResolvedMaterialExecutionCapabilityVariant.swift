@@ -125,7 +125,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
 #endif
 
     func compiledChannelUses(for slot: Int) -> [ChannelUse]? {
-        guard (0 ..< 8).contains(slot) else { return nil }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return nil }
         lock.lock()
         defer { lock.unlock() }
         return cachedLaunchEnvelopeKeys.compactMap { key in
@@ -291,7 +291,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
         graphTextureContentFacts: [Graph.TextureIdentity: SceneTextureContent] = [:],
         assetStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState] = [:],
         systemProviderStates: [SceneSystemProviderTextureIdentity: SceneTextureProviderState] = [:]
-    ) -> Result<[UInt8], LaunchEnvelopeFailure> {
+    ) -> Result<[UInt16], LaunchEnvelopeFailure> {
         lock.lock()
         defer { lock.unlock() }
         if let cachedOutputStorage, cachedOutputStorage != outputStorage {
@@ -329,7 +329,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
         cachedOutputIsRGBA8Unorm = outputIsRGBA8Unorm
         cachedGraphTextureFormatFacts = graphTextureFormatFacts
         cachedGraphTextureContentFacts = graphTextureContentFacts
-        var reached = Set<UInt8>()
+        var reached = Set<UInt16>()
         var admittedKeys = Set<SceneResolvedMaterialVariantKey>()
         var reachableSamplers: [
             Int: Set<SceneResolvedMaterialShaderSchema.Sampler>
@@ -350,7 +350,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
             var graphInputFacts: [
                 Int: SceneResolvedMaterialGraphInputSourceSlotFact
             ] = [:]
-            var seen = Set<UInt8>()
+            var seen = Set<UInt16>()
             var stable = false
             for _ in 0 ..< Self.maximumReadinessPasses {
                 let projection: LaunchReadinessProjection
@@ -498,11 +498,11 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
                         if failure.phase == .texture,
                            failure.code == .textureBindingInvalid,
                            let slot = failure.slot,
-                           (0 ..< 8).contains(slot),
+                           SceneResolvedMaterialTemplate.samplerSlots.contains(slot),
                            nextProjection.requiredMask
-                            & (UInt8(1) << UInt8(slot)) == 0,
+                            & (UInt16(1) << slot) == 0,
                            nextProjection.optionalMask
-                            & (UInt8(1) << UInt8(slot)) != 0 {
+                            & (UInt16(1) << slot) != 0 {
                             stable = true
                             break
                         }
@@ -690,7 +690,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
         resolved: SceneResolvedMaterialVariantKey,
         activeSamplerSlots: Set<Int>
     ) -> String {
-        let differingFormats = (0 ..< 8).compactMap { slot -> String? in
+        let differingFormats = expected.textureFormats.indices.compactMap { slot -> String? in
             guard expected.textureFormats[slot] != resolved.textureFormats[slot] else {
                 return nil
             }
@@ -698,10 +698,10 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
             let rhs = resolved.textureFormats[slot].map { String($0.rawValue) } ?? "nil"
             return "s\(slot)-\(lhs)-\(rhs)"
         }.joined(separator: "_")
-        let activeMask = activeSamplerSlots.reduce(UInt8(0)) { partial, slot in
-            partial | (UInt8(1) << UInt8(slot))
+        let activeMask = activeSamplerSlots.reduce(UInt16(0)) { partial, slot in
+            partial | (UInt16(1) << slot)
         }
-        let differingPurposes = (0 ..< 8).compactMap { slot -> String? in
+        let differingPurposes = expected.textureFormats.indices.compactMap { slot -> String? in
             guard expected.selectedTexturePurposes[slot]
                     != resolved.selectedTexturePurposes[slot] else { return nil }
             return "s\(slot)-\(String(describing: expected.selectedTexturePurposes[slot]))"

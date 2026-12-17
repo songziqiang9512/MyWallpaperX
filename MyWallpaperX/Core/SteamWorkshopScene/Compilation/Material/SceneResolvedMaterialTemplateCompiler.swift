@@ -33,7 +33,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
             let context = (node: node, scope: graphScope)
             try validateShader(material.shaderPath, contract: shaderContract)
             let textures = try textureSlots(
-                material.textureSlots,
+                material.textureSlots, shader: shaderContract,
                 layerID: context.node.effect.layerID,
                 context: context,
                 omitUnassignedSystemTexture: omitUnassignedSystemTexture
@@ -102,7 +102,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
                 throw Failure(phase: .invariant, code: .identityInvariant)
             }
             try validateShader(material.shaderPath, contract: shaderContract)
-            let textures = try textureSlots(material.textureSlots, layerID: layerID)
+            let textures = try textureSlots(material.textureSlots, shader: shaderContract, layerID: layerID)
             let uniforms = try uniformDeclarations(
                 material,
                 target: {
@@ -220,13 +220,20 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
         diagnostics: [Template.DiagnosticProvenance.TextureSource]
     )
     private static func textureSlots(
-        _ authored: [SceneResolvedMaterialNode.TextureSlot?], layerID: Int,
+        _ authored: [SceneResolvedMaterialNode.TextureSlot?], shader: SceneShaderContract, layerID: Int,
         context: GraphContext? = nil,
         omitUnassignedSystemTexture: (Int, String) -> Bool = { _, _ in false }
     ) throws -> TextureProjection {
-        guard authored.count == 8
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(authored.count)
         else { throw Failure(phase: .texture, code: .textureSlotsInvalid) }
-        var slots = Array<Template.TextureSlot?>(repeating: nil, count: 8)
+        // A high sampler may use only a shader default with no material entry.
+        let width = (authored.count..<Template.slotCounts.upperBound).last { slot in
+            let name = "g_Texture\(slot)"
+            return shader.stages.contains { stage in
+                stage.declarations.contains { $0.kind == .uniform && $0.name == name }
+            }
+        }.map { $0 + 1 } ?? authored.count
+        var slots = Array<Template.TextureSlot?>(repeating: nil, count: width)
         var diagnostics: [Template.DiagnosticProvenance.TextureSource] = []
         for (index, slot) in authored.enumerated() {
             guard let slot else { continue }

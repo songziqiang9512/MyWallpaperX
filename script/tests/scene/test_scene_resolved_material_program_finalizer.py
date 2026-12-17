@@ -623,7 +623,7 @@ class SceneResolvedMaterialProgramFinalizerTests(unittest.TestCase):
                 "rgbMask": "preserved-channels",
                 "rgbMaskNamedTarget": "premultiplied-color",
                 "flowMask": "flow",
-                "normal": "schema-invalid",
+                "normal": "normal",
                 "depth": "depth",
                 "depthR8": "depth",
                 "depthWrongFormat": "schema-invalid",

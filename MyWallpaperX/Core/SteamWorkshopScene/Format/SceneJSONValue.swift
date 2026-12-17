@@ -126,3 +126,24 @@ nonisolated indirect enum SceneJSONValue: Codable, Equatable, Sendable {
         }
     }
 }
+
+nonisolated extension SceneJSONValue {
+    static func scriptProperties(_ raw: Any?) -> [String: SceneJSONValue]? {
+        guard let raw else { return [:] }
+        var properties: [String: SceneJSONValue] = [:]
+        if let dictionary = raw as? [String: Any] {
+            for (key, value) in dictionary {
+                guard let parsed = SceneJSONValue(jsonObject: value) else { return nil }
+                properties[key] = parsed
+            }
+        } else if let entries = raw as? [[String: Any]] {
+            // Legacy editors stored ordered controls with their display metadata.
+            for entry in entries {
+                guard let key = entry["key"] as? String, let value = entry["value"],
+                      let parsed = SceneJSONValue(jsonObject: value) else { return nil }
+                properties[key] = parsed
+            }
+        } else { return nil }
+        return properties
+    }
+}

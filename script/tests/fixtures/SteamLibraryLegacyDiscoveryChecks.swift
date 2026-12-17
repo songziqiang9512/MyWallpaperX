@@ -574,6 +574,22 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         workChecks["transitiveEdgesDoNotProjectIntermediateRows"] = [directory("49042"), directory(hostID)].allSatisfy {
             count("transitive-shell", "Preview", at: $0) == 0 && count("transitive-shell", "Statistics", at: $0) == 0
         } && count("transitive-shell", "Statistics") == 1
+        if !changed {
+            for host in [packageID, "49999"] {
+                let path = "library/Other/92929"
+                try json(path + "/project.json", ["preset": ["speed": 2], "dependency": host])
+                let preset = SteamWorkshopService.scanBuildInstalledRecord(
+                    at: web.deletingLastPathComponent().appendingPathComponent("Other/92929"),
+                    resolvingIDs: [], managedSnapshots: [:], context: context)
+                if host == packageID {
+                    precondition(preset?.scenePresetHost?.id == host && preset?.id == "92929")
+                    precondition(samePath(preset?.scenePresetHost?.folder, directory(host)))
+                } else {
+                    precondition(preset?.requiredDependencyID == host && preset?.scenePresetHost == nil)
+                }
+            }
+            try fm.removeItem(at: web.deletingLastPathComponent().appendingPathComponent("Other/92929"))
+        }
         print(String(data: try JSONSerialization.data(withJSONObject: ["phase": mode, "checks": checks,
             "workChecks": workChecks, "records": records, "resolverCalls": observations], options: [.sortedKeys]), encoding: .utf8)!)
     }

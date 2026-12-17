@@ -22,7 +22,7 @@ struct SceneRenderDescriptor {
         }
         let file: String; let visible: Bool?; let passes: [PassDescriptor]
     }
-    struct ModelMaterialLink { let modelPath: String; let materialPath: String }
+    struct ModelMaterialLink { let modelPath: String; let materialPath: String? }
     struct MaterialPass { let materialPath: String; let texturePaths: [String] }
     var modelMaterialLinks: [ModelMaterialLink] = []
     var materialPasses: [MaterialPass] = []

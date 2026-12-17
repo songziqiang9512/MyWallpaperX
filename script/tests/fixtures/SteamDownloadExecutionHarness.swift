@@ -13,7 +13,7 @@ struct SteamWorkshopDownloadRecord: Codable, Equatable {
     var createdAt: Date? = nil
     var intentAccountSteamID: String? = nil
     var isStartupSnapshot: Bool? = nil
-    var requiredWebDependencyID: String? = nil
+    var requiredDependencyID: String? = nil
     var updatedAt: Date = .distantPast
     var sizeBytes: Int64? = nil
     var publishedRevision: String? = nil

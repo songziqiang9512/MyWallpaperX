@@ -496,10 +496,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                     result[layer.id] = reject("framebuffer-shape-unsupported"); continue
                 }
             }
-            // The existing slot-0 provider owner must not replace a completed
-            // shader source. Admit those producers only with a full-slot plan.
             guard instances[layer.id] == nil, layer.staticBaseTexturePath == nil,
-                  pass.userTextureInputs.allSatisfy({ $0 == nil }),
                   pass.constantShaderValues.allSatisfy({ name, value in
                       sourceUniformIsAdmitted(name: name, value: value, proof: proof,
                           sceneScriptTargets: sceneScriptTargets, userPropertyProducers: userPropertyProducers)
@@ -556,6 +553,9 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                             return consumerLayerID == layer.id
                         }
                         if case .asset = candidate.reference { return true }
+                        if case let .userProperty(property) = candidate.reference {
+                            return descriptor.texturePropertyKeys.contains(property.key)
+                        }
                         return slot.index != 0 && candidate.reference == .provider(.sceneEnvironment)
                     }
                 }) else {
@@ -810,7 +810,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                     template: template, sampler: $0, slot: slot) != nil
             } == true
         }
-        for slotIndex in 0 ..< 8 {
+        for slotIndex in template.textureSlots.indices {
             let projection = demandProjection(
                 for: template.textureSlots[slotIndex]
             )

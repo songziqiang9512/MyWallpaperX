@@ -277,7 +277,9 @@ static JSValue layer_get(
                 record->angles
             ) : record->angles
         );
+    case LAYER_HORIZONTAL_ALIGNMENT:
     case LAYER_IMAGE_ALIGNMENT: {
+        if ((magic == LAYER_HORIZONTAL_ALIGNMENT) != record->text_mutable) return JS_UNDEFINED;
         uint32_t value = record->image_alignment;
         const uint32_t field = MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT;
         if (authored_mutation != NULL && (authored_mutation->fields & field))
@@ -467,7 +469,9 @@ static JSValue layer_set(
         memcpy(record->angles, value, sizeof(value));
         break;
     }
+    case LAYER_HORIZONTAL_ALIGNMENT:
     case LAYER_IMAGE_ALIGNMENT: {
+        if ((magic == LAYER_HORIZONTAL_ALIGNMENT) != record->text_mutable) return JS_UNDEFINED;
         if (record->image_alignment == 0) return JS_UNDEFINED;
         const uint32_t value = (uint32_t)JS_VALUE_GET_INT(argv[0]);
         if (authored_target) {
@@ -740,11 +744,13 @@ static JSValue set_image_alignment(JSContext *context, JSValueConst receiver, in
             break;
         }
     }
+    if (magic == LAYER_HORIZONTAL_ALIGNMENT && code != MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_LEFT &&
+        code != MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_RIGHT) code = MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_CENTER;
     JSValue value = JS_NewUint32(context, code);
     return layer_set(context, receiver, 1, &value, magic, NULL);
 }
 
-bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSValue prototype) {
+static bool install_alignment(JSContext *context, JSValue prototype, const char *key, int field) {
     enum { name_count = sizeof(image_alignment_names) / sizeof(image_alignment_names[0]) };
     JSValue names[name_count];
     names[0] = JS_UNDEFINED;
@@ -755,16 +761,16 @@ bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSVa
     }
     JSValue getter = JS_EXCEPTION, setter = JS_EXCEPTION;
     if (index == name_count) {
-        getter = JS_NewCFunctionData(context, get_image_alignment, 0, LAYER_IMAGE_ALIGNMENT, name_count, names);
+        getter = JS_NewCFunctionData(context, get_image_alignment, 0, field, name_count, names);
         if (!JS_IsException(getter))
-            setter = JS_NewCFunctionData(context, set_image_alignment, 1, LAYER_IMAGE_ALIGNMENT, name_count, names);
+            setter = JS_NewCFunctionData(context, set_image_alignment, 1, field, name_count, names);
     }
     for (int name = 1; name < index; ++name) JS_FreeValue(context, names[name]);
     if (JS_IsException(setter)) {
         JS_FreeValue(context, getter);
         return false;
     }
-    JSAtom atom = JS_NewAtom(context, "alignment");
+    JSAtom atom = JS_NewAtom(context, key);
     if (atom == JS_ATOM_NULL) {
         JS_FreeValue(context, getter);
         JS_FreeValue(context, setter);
@@ -773,6 +779,11 @@ bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSVa
     const int result = JS_DefinePropertyGetSet(context, prototype, atom, getter, setter, 0);
     JS_FreeAtom(context, atom);
     return result >= 0;
+}
+
+bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSValue prototype) {
+    return install_alignment(context, prototype, "alignment", LAYER_IMAGE_ALIGNMENT) &&
+           install_alignment(context, prototype, "horizontalalign", LAYER_HORIZONTAL_ALIGNMENT);
 }
 
 bool mwx_scene_quickjs_layer_define_property(

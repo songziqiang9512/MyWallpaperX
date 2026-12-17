@@ -90,6 +90,11 @@ nonisolated extension SceneShaderPreprocessor.State {
                 throw unresolvedEnvironment(name, requirement, node.virtualPath, line)
             }
             if let selected = selectedDefinitions[name] {
+                // An explicit material combo overrides the author's inline numeric default.
+                if case .integer = value, case .defined(.integer) = selected,
+                   environment.comboResolutions.contains(where: {
+                       $0.binding.name == name && $0.schemaDeclared && $0.provenance == .explicitResolvedMaterial
+                   }) { return }
                 guard selected == .defined(value) else {
                     throw failure(.conflictingMacro, "Selected macro '\(name)' cannot be redefined by source.", node.virtualPath, line)
                 }

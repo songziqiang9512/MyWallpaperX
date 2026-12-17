@@ -134,8 +134,9 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
             // resource caps, padding and authored FBO scales do not define it.
             return encodeScalar(1, type: type)
         case .premultipliedColorInputMask:
-            guard type == .uint, slots.count == 8 else { return nil }
-            let mask = slots.enumerated().reduce(UInt32(0)) { mask, entry in
+            guard type == .uint, SceneResolvedMaterialTemplate.slotCounts.contains(slots.count) else { return nil }
+            // The shader color boundary uses two eight-bit fields. Extra samplers are data inputs.
+            let mask = slots.prefix(8).enumerated().reduce(UInt32(0)) { mask, entry in
                 switch entry.element?.resource.publication.candidate.content {
                 case .color(.resolved(.premultipliedAlpha)):
                     return mask | (UInt32(1) << UInt32(entry.offset))

@@ -8,7 +8,7 @@ extension SteamWorkshopService {
 
     func requestMissingDependencyDownload(for record: SteamWorkshopDownloadRecord) {
         guard record.isStartupSnapshot != true || hasCompletedInstalledLibraryLoad,
-              let rawItemID = record.requiredWebDependencyID else { return }
+              let rawItemID = record.requiredDependencyID else { return }
 
         let itemID = rawItemID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isValidWorkshopItemID(itemID), itemID != record.id else {

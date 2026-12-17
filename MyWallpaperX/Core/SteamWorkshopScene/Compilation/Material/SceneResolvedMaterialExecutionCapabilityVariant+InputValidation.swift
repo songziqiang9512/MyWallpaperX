@@ -60,7 +60,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
                     slot: binding.slot
                 )
             }
-            guard (0 ..< 8).contains(binding.slot) else {
+            guard SceneResolvedMaterialTemplate.samplerSlots.contains(binding.slot) else {
                 throw failure(
                     .samplerBindingIdentityMismatch,
                     phase: .invariant,

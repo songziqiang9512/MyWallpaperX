@@ -31,7 +31,7 @@ extension SteamWorkshopService {
         if record.contentType == .scene {
             return requestSceneRender(record, libraryPending: libraryPending)
         }
-        if let itemID = record.requiredWebDependencyID {
+        if let itemID = record.requiredDependencyID {
             clearLaunchPending(matching: record.id)
             let alert = makeAppAlert(
                 title: String(localized: "Missing Dependencies"),

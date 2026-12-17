@@ -40,6 +40,7 @@ private nonisolated struct SteamWorkshopInstalledRecordPreparation {
     let contentType: SteamWorkshopDownloadContentType
     let dependencyItemID: String?
     let dependencyStatus: SteamWorkshopWebDependencyStatus
+    let usesSceneHost: Bool
 }
 
 extension SteamWorkshopService {
@@ -419,11 +420,6 @@ extension SteamWorkshopService {
             return .web
         }
         if htmlExists,
-           videoExists,
-           hasWebProperties {
-            return .web
-        }
-        if htmlExists,
            normalizedProjectType == nil || normalizedProjectType?.isEmpty == true,
            videoExists == false {
             return .web
@@ -557,14 +553,6 @@ extension SteamWorkshopService {
             FileManager.default.fileExists(atPath: entry.path) ? entry : nil
         }
         let dependencyHostFolderURL = dependency?.folderURL.resolvingSymlinksInPath().standardizedFileURL
-        let dependencyStatus: SteamWorkshopWebDependencyStatus = {
-            guard let dependencyItemID else { return .none }
-            if dependencyEntryHTMLURL != nil {
-                return .available(itemID: dependencyItemID)
-            }
-            return .missing(itemID: dependencyItemID)
-        }()
-
         let entryHTMLURL = directEntryHTMLURL ?? dependencyEntryHTMLURL
         let resolvedWebRootURL: URL? = {
             if directEntryHTMLURL != nil,
@@ -607,7 +595,18 @@ extension SteamWorkshopService {
             sceneEntry: sceneEntry, videoURL: effectiveVideoURL, htmlURL: entryHTMLURL,
             hasDependency: dependencyItemID != nil)
         guard localType != nil || (metadata?.commit != nil && resolvedLegacyDirectory != nil) else { return nil }
-        let contentType = localType ?? .unknown
+        let preset = resolvedProject?.hasPreset == true && dependencyItemID != nil
+            && localType != .scene && directEntryHTMLURL == nil && effectiveVideoURL == nil
+        let usesSceneHost = preset && dependency?.contentType == .scene && dependency?.usesSceneHost == false
+        let contentType = usesSceneHost ? .scene : localType ?? .unknown
+        let dependencyStatus: SteamWorkshopWebDependencyStatus
+        if let dependencyItemID, usesSceneHost || dependencyEntryHTMLURL != nil {
+            dependencyStatus = .available(itemID: dependencyItemID)
+        } else if let dependencyItemID, preset || contentType == .web {
+            dependencyStatus = .missing(itemID: dependencyItemID)
+        } else {
+            dependencyStatus = .none
+        }
         // An incomplete Scene can still host a Web dependency. Its incidental video must not become a playable fallback.
         let keepsVideo = declaredType != .scene || contentType == .scene
 
@@ -617,9 +616,9 @@ extension SteamWorkshopService {
             folderURL: resolvedLegacyDirectory ?? effectiveVideoURL?.deletingLastPathComponent() ?? context.fallbackLibraryRoot,
             sourceVideoURL: keepsVideo ? sourceVideoURL : nil, exportedVideoURL: keepsVideo ? exportedVideoURL : nil,
             ownEntryHTMLURL: directEntryHTMLURL, dependencyHostEntryHTMLURL: dependencyEntryHTMLURL,
-            dependencyHostFolderURL: dependencyHostFolderURL, entryHTMLURL: entryHTMLURL,
+            dependencyHostFolderURL: usesSceneHost || contentType == .web ? dependencyHostFolderURL : nil, entryHTMLURL: entryHTMLURL,
             resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: contentType,
-            dependencyItemID: dependencyItemID, dependencyStatus: dependencyStatus
+            dependencyItemID: dependencyItemID, dependencyStatus: dependencyStatus, usesSceneHost: usesSceneHost
         )
     }
 

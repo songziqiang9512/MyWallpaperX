@@ -102,7 +102,7 @@ nonisolated enum SceneResolvedMaterialShaderSchema {
         textureFormats: [Int: SceneShaderTextureFormat] = [:],
         seedSamplers: [Int: Sampler]? = nil
     ) throws -> [Int: Sampler] {
-        let readiness = Dictionary(uniqueKeysWithValues: (0 ..< 8).map {
+        let readiness = Dictionary(uniqueKeysWithValues: template.textureSlots.indices.map {
             ($0, false)
         })
         switch SceneAuthoredShaderPreparation.prepareShaderStages(
@@ -728,7 +728,8 @@ nonisolated enum SceneResolvedMaterialShaderSchema {
                 name: field.name,
                 materialKeys: [name] + (material.map { [$0] } ?? []),
                 defaultValue: fallback,
-                authoredRange: authoredRange
+                authoredRange: authoredRange,
+                linkedComponents: field.type == .float2 && objects.contains { $0["linked"] == .bool(true) }
             )
         } catch {
             throw Issue.uniform(name)

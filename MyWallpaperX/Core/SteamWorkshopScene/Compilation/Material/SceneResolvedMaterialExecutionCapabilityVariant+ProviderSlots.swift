@@ -208,7 +208,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         in samplers: [Int: SceneResolvedMaterialShaderSchema.Sampler],
         template: Template,
         inputIdentity: Graph.TextureIdentity?,
-        readinessMask: UInt8
+        readinessMask: UInt16
     ) -> (slot: Int, name: String)? {
         for (slot, sampler) in samplers.sorted(by: { $0.key < $1.key }) {
             guard case let .internalTarget(name)? = sampler.defaultTexture else {
@@ -217,7 +217,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
             // launchReadinessProjection derives this bit from the authored
             // candidate chain. Frame selection revalidates the selected
             // publication before binding; an idle default grants no resource.
-            if readinessMask & (UInt8(1) << UInt8(slot)) != 0,
+            if readinessMask & (UInt16(1) << slot) != 0,
                template.textureSlots[slot]?.candidates.isEmpty == false { continue }
             guard SceneResolvedMaterialShaderSchema.renderTargetDefault(
                 template: template, sampler: sampler, slot: slot,

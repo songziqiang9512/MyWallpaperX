@@ -367,6 +367,7 @@ extension SceneDesktopWallpaperSession {
                 preparePuppet: { layer, pose, atlas in
                     surface.instantiatePuppetGeometry(for: layer, pose: pose,
                         atlasTexture: atlas, preparedResources: launchContext.preparedDeviceResources,
+                        tracksCursorBounds: launchContext.sceneScriptCursorProgram.ownerLayerIDs.contains(layer.id),
                         playbackRuntime: launchContext.puppetAnimationPlaybackRuntime)
                 },
                 textLoadMessages: textLoadMessages,

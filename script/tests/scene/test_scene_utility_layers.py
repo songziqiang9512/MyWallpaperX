@@ -738,13 +738,13 @@ class SceneUtilityLayerTests(unittest.TestCase):
             "shared MaterialProgram demands must drive resource loading",
         )
         self.assertIn(
-            ".union(baseMaterialProviderBindings.userPropertyDemands)",
-            launch,
+            ".union(bindings.userPropertyDemands)",
+            HOST_LAUNCH_SOURCE.with_name("SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(),
             "both MaterialProgram demand owners must feed resource loading",
         )
         self.assertIn(
-            "requestedIdentities: userTextureDemands",
-            launch,
+            "requestedIdentities: demands",
+            HOST_LAUNCH_SOURCE.with_name("SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(),
             "aggregated demands must reach the user texture loader request",
         )
         self.assertIn(

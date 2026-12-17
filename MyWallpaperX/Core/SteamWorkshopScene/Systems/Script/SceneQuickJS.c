@@ -88,7 +88,7 @@ static JSValue new_vec3_snapshot(
     for (size_t index = 0; index < 3; ++index) {
         JS_FreeValue(context, arguments[index]);
     }
-    return freeze_snapshot_value(domain, value);
+    return value;
 }
 
 static JSValue scene_input_getter(
@@ -1263,6 +1263,7 @@ void mwx_scene_quickjs_domain_destroy(MWXSceneQuickJSDomain *domain) {
     domain->asset_path_normalizer = NULL;
     if (domain->context != NULL) {
         JS_FreeValue(domain->context, domain->vec2_constructor);
+        JS_FreeAtom(domain->context, domain->initial_layer_source);
         JS_FreeValue(domain->context, domain->vec3_constructor);
         JS_FreeValue(domain->context, domain->mat4_constructor);
         JS_FreeValue(domain->context, domain->deep_freeze);

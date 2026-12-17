@@ -52,7 +52,7 @@ nonisolated extension SceneResolvedMaterialProgram {
                 guard seen.insert(slot).inserted else {
                     throw Failure(phase: .invariant, code: .samplerBindingDuplicateSlot, slot: slot)
                 }
-                guard (0 ..< 8).contains(slot) else {
+                guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else {
                     throw Failure(phase: .invariant, code: .samplerBindingIdentityMismatch,
                                   slot: slot, details: ["slot-out-of-range"])
                 }
@@ -89,7 +89,7 @@ nonisolated extension SceneResolvedMaterialProgram {
                              source: source)
             }
             var bindings = Array<SceneAuthoredShaderProgram.TextureBinding?>(
-                repeating: nil, count: 8
+                repeating: nil, count: SceneResolvedMaterialTemplate.samplerSlots.count
             )
             for binding in frontend.textureBindings { bindings[binding.slot] = binding }
             self.preparedShader = preparedShader
@@ -357,7 +357,7 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
         _ slots: [Program.TextureSlot?],
         prepared: Program.PreparedAssembly
     ) -> TextureProjection? {
-        guard slots.count == 8 else { return nil }
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(slots.count) else { return nil }
         let activeSlots = prepared.activeTextureSlots
         guard slots.enumerated().compactMap({ index, slot in
                   slot == nil ? nil : index
@@ -367,11 +367,11 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
 
         var semantic = Array<Program.TextureSemanticIdentity?>(
             repeating: nil,
-            count: 8
+            count: slots.count
         )
         var exact = Array<Program.ExactTextureIdentity?>(
             repeating: nil,
-            count: 8
+            count: slots.count
         )
         var deviceRegistryID: UInt64?
         for index in activeSlots {

@@ -65,6 +65,7 @@ extension SceneDesktopWallpaperSession.Surface {
         pose: ScenePuppetLayerLoad.PreparedPose,
         atlasTexture: MTLTexture,
         preparedResources: ScenePreparedDeviceResources,
+        tracksCursorBounds: Bool = false,
         playbackRuntime: ScenePuppetAnimationPlaybackRuntime
     ) -> ScenePuppetMeshGeometry.Outcome {
         let asset: ScenePuppetLayerLoad.PreparedAsset
@@ -115,7 +116,7 @@ extension SceneDesktopWallpaperSession.Surface {
         let size = layer.renderSizeWH ?? []
         let width = size.first ?? 0
         let height = size.count > 1 ? size[1] : 0
-        let tracksBackgroundBounds = (layer.colorBlendMode ?? 0) != 0
+        let tracksBackgroundBounds = tracksCursorBounds || (layer.colorBlendMode ?? 0) != 0
         if let (selection, evaluator, kind) = evaluated {
             switch ScenePuppetMeshGeometry.prepare(layerID: layer.id, mesh: asset.mesh,
                 atlasTexture: atlasTexture, layerWidth: width, layerHeight: height,

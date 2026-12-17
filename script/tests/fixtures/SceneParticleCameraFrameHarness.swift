@@ -499,6 +499,12 @@ enum Harness {
         let result: [String: Any] = [
             "presentationAdjustment": presentationAdjustmentChecks(camera: camera, nativeCamera: nativeCamera),
             "canvasTrailWidthEyes": [frame, authoredFOVFrame, dynamicFrame].map(trailWidthEye),
+            "ribbonWidths": [
+                ropeUniforms(frame, inheritedLayer, flag: true),
+                ropeUniforms(frame, inheritedLayer),
+                ropeUniforms(frame, inheritedLayer, flag: true, eligible: false),
+                ropeUniforms(nativeFrame, inheritedLayer, flag: true)
+            ].map { $0.particleSizeScale.x },
             "fallbackTrailWidthEyes": [nativePolicy, missingNativeFOV, partialCanvas].map {
                 ["width": trailWidthEye($0), "projection": vector3($0.perspectiveEyePosition)]
             },

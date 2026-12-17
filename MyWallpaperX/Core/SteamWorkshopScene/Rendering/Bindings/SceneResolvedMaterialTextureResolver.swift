@@ -91,8 +91,8 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
         textureSelectionFacts: SceneResolvedMaterialCompiledVariant.TextureSelectionFacts,
         graphInputSourceSlotFacts: [Int: SceneResolvedMaterialGraphInputSourceSlotFact]
     ) throws -> (key: SceneResolvedMaterialVariantKey, selections: [Selection]) {
-        guard formatSlots.allSatisfy((0 ..< 8).contains),
-              channelUses.keys.allSatisfy((0 ..< 8).contains) else {
+        guard formatSlots.allSatisfy(authoredTextureSlots.indices.contains),
+              channelUses.keys.allSatisfy(authoredTextureSlots.indices.contains) else {
             throw failure(.textureVariantKeyIdentityInvariant, phase: .invariant)
         }
         let selections = try SceneResolvedMaterialTextureSelection.resolve(
@@ -106,11 +106,11 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
             textureSelectionFacts: textureSelectionFacts,
             graphInputSourceSlotFacts: graphInputSourceSlotFacts
         )
-        var mask: UInt8 = 0
-        var formats = Array<SceneShaderTextureFormat?>(repeating: nil, count: 8)
+        var mask: UInt16 = 0
+        var formats = Array<SceneShaderTextureFormat?>(repeating: nil, count: authoredTextureSlots.count)
         var selectedPurposes = Array<SceneTextureLoadPurpose?>(
             repeating: nil,
-            count: 8
+            count: authoredTextureSlots.count
         )
         let regularNamedPurposeSlots = textureSelectionFacts.regularNamedProviderPurposeSlots
         for (slot, selection) in selections.enumerated() {
@@ -163,7 +163,7 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
                     selectionProvenance: provenance,
                     sampler: samplers[slot]
                 ) {
-                    mask |= UInt8(1) << UInt8(slot)
+                    mask |= UInt16(1) << slot
                 }
                 if formatSlots.contains(slot) {
                     formats[slot] = try textureFormatFact(
@@ -264,7 +264,7 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
         variant: SceneResolvedMaterialCompiledVariant,
         selections: [Selection]
     ) throws -> [Program.TextureSlot?] {
-        var result = Array<Program.TextureSlot?>(repeating: nil, count: 8)
+        var result = Array<Program.TextureSlot?>(repeating: nil, count: selections.count)
         for binding in variant.frontendProgram.textureBindings {
             guard case let .reference(
                 reference,

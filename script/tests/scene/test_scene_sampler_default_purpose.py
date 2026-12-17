@@ -100,7 +100,7 @@ nonisolated struct SceneResolvedMaterialNode {
 nonisolated struct SceneRenderDescriptor {
     struct Layer { let imagePath: String?
         var staticBaseTexturePath: String? = nil }
-    struct ModelMaterialLink { let modelPath: String; let materialPath: String }
+    struct ModelMaterialLink { let modelPath: String; let materialPath: String? }
     struct MaterialPass { let materialPath: String; let texturePaths: [String] }
     let modelMaterialLinks: [ModelMaterialLink]
     let materialPasses: [MaterialPass]

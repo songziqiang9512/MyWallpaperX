@@ -88,6 +88,17 @@ static JSValue get_initial_layer_config(
     int deleted = JS_DeleteProperty(context, configuration, id, 0);
     JS_FreeAtom(context, id);
     if (deleted < 0) { JS_FreeValue(context, configuration); return JS_EXCEPTION; }
+    MWXSceneQuickJSDomain *domain = owner->domain;
+    if (!domain->initial_layer_source) {
+        JSValue symbol = JS_NewPrivateSymbol(context, "layerSource");
+        if (!JS_IsException(symbol)) domain->initial_layer_source = JS_ValueToAtom(context, symbol);
+        JS_FreeValue(context, symbol);
+    }
+    if (!domain->initial_layer_source || JS_DefinePropertyValue(context, configuration,
+            domain->initial_layer_source, JS_NewUint32(context, (uint32_t)(record - domain->layers)), 0) < 0) {
+        JS_FreeValue(context, configuration);
+        return JS_EXCEPTION;
+    }
     return configuration;
 }
 
@@ -354,6 +365,34 @@ static void cancel_created_layer(
     record->dirty = false;
     record->dirty_owner_identity = 0;
     record->dirty_fields = 0;
+}
+
+static JSValue move_layer(JSContext *context, MWXSceneQuickJSOwner *owner,
+                          MWXSceneQuickJSLayerRecord *target, int32_t order_value) {
+    int32_t count = mwx_scene_quickjs_layer_active_count(owner->domain);
+    int32_t desired = order_value >= count ? count - 1 : order_value;
+    int32_t old = target->order_index;
+    if (desired == old) return JS_UNDEFINED;
+    const uint32_t target_index =
+        (uint32_t)(target - owner->domain->layers);
+    // One topology journal preserves callback order across owners and rolls
+    // rejected owners back without claiming the target's property dirty slot.
+    if (!mwx_scene_quickjs_layer_append_dynamic_layer_topology_operation(
+            owner, MWX_SCENE_QUICKJS_DYNAMIC_LAYER_SORT,
+            target_index, desired))
+        return JS_ThrowInternalError(
+            context, "dynamic layer topology operation journal exceeded"
+        );
+    for (uint32_t i = 0; i < owner->domain->layer_count; ++i) {
+        MWXSceneQuickJSLayerRecord *record = &owner->domain->layers[i];
+        if (!record->configured || record->destroyed || record == target) continue;
+        if (desired < old && record->order_index >= desired && record->order_index < old)
+            record->order_index += 1;
+        else if (desired > old && record->order_index > old && record->order_index <= desired)
+            record->order_index -= 1;
+    }
+    target->order_index = desired;
+    return JS_NewBool(context, true);
 }
 
 static JSValue create_layer(
@@ -623,6 +662,32 @@ static JSValue create_layer(
         if (text_template_identity) owner->text_clone_failed = true;
         cancel_created_layer(owner, record, creation_operation);
     }
+    if (asset_path && !JS_IsException(handle) && domain->initial_layer_source && JS_IsObject(argv[0]) && !JS_IsProxy(argv[0])) {
+        JSPropertyDescriptor property;
+        int found = JS_GetOwnProperty(context, &property, argv[0], domain->initial_layer_source);
+        if (found > 0) {
+            uint32_t i = JS_VALUE_GET_INT(property.value);
+            JS_FreeValue(context, property.value);
+            MWXSceneQuickJSLayerRecord *source = &domain->layers[i];
+            MWXSceneQuickJSAuthoredLayerMutationRecord *pending =
+                mwx_scene_quickjs_authored_mutation_for_layer(owner, i);
+            if (source->destroyed || (pending && pending->destroyed)) {
+                // After removal the original rank may be stale. Anchor before
+                // the next surviving authored layer in the prepared order.
+                while (++i < domain->authored_layer_count) {
+                    pending = mwx_scene_quickjs_authored_mutation_for_layer(owner, i);
+                    if (!domain->layers[i].destroyed && !(pending && pending->destroyed)) break;
+                }
+                if (i < domain->authored_layer_count)
+                    found = JS_IsException(move_layer(context, owner, record, domain->layers[i].order_index)) ? -1 : 1;
+            }
+        }
+        if (found < 0) {
+            JS_FreeValue(context, handle);
+            cancel_created_layer(owner, record, creation_operation);
+            return JS_EXCEPTION;
+        }
+    }
     return handle;
 }
 
@@ -700,30 +765,7 @@ static JSValue sort_layer(
         return JS_ThrowTypeError(context, "sortLayer target is stale");
     if (target->dynamic && !mwx_scene_quickjs_layer_owns_dynamic_target(owner, target))
         return JS_ThrowTypeError(context, "sortLayer target is not an owned dynamic layer");
-    int32_t count = mwx_scene_quickjs_layer_active_count(owner->domain);
-    int32_t desired = (int32_t)order_value >= count ? count - 1 : (int32_t)order_value;
-    int32_t old = target->order_index;
-    if (desired == old) return JS_UNDEFINED;
-    const uint32_t target_index =
-        (uint32_t)(target - owner->domain->layers);
-    // One topology journal preserves callback order across owners and rolls
-    // rejected owners back without claiming the target's property dirty slot.
-    if (!mwx_scene_quickjs_layer_append_dynamic_layer_topology_operation(
-            owner, MWX_SCENE_QUICKJS_DYNAMIC_LAYER_SORT,
-            target_index, desired))
-        return JS_ThrowInternalError(
-            context, "dynamic layer topology operation journal exceeded"
-        );
-    for (uint32_t i = 0; i < owner->domain->layer_count; ++i) {
-        MWXSceneQuickJSLayerRecord *record = &owner->domain->layers[i];
-        if (!record->configured || record->destroyed || record == target) continue;
-        if (desired < old && record->order_index >= desired && record->order_index < old)
-            record->order_index += 1;
-        else if (desired > old && record->order_index > old && record->order_index <= desired)
-            record->order_index -= 1;
-    }
-    target->order_index = desired;
-    return JS_NewBool(context, true);
+    return move_layer(context, owner, target, (int32_t)order_value);
 }
 
 static JSValue destroy_layer(

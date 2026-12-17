@@ -187,7 +187,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     /// proves this exact renderer-owned source. Pair/history topology remains
     /// GraphExecutor's independent prerequisite for previous-current fallback.
     func provesEffectLocalSceneEnvironmentTextureFailure(slot: Int) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard snapshot.hasCachedReachability, snapshot.allEntriesReady,
               snapshot.inputIdentity != nil, !snapshot.variants.isEmpty,
@@ -247,7 +247,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     /// complete launch envelope proves either the exact mixed optional/named
     /// slot or the readiness-driven, non-graph color-blend opacity mask.
     func provesEffectLocalOptionalTextureFailure(slot: Int) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         if provesEffectLocalUserPropertyTextureFailure(slot: slot) {
             return true
         }
@@ -299,7 +299,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     /// the exact highest-precedence system request. GraphExecutor separately
     /// proves the previous-current pair topology before granting passthrough.
     func provesEffectLocalSystemProviderTextureFailure(slot: Int) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard snapshot.hasCachedReachability,
               snapshot.inputIdentity != nil,
@@ -368,7 +368,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     /// property/named envelope may turn its pending or unavailable state into
     /// an effect-local previous-current fallback.
     func provesEffectLocalUserPropertyTextureFailure(slot: Int) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard let declaration = snapshot.template.textureSlots[slot],
               let selected = declaration.candidates.last,
@@ -390,7 +390,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         optionalInput expectedInput:
             SceneResolvedMaterialCompiledVariant.MixedProviderSlot.OptionalInput? = nil
     ) -> Bool {
-        guard (0 ..< 8).contains(slot) else { return false }
+        guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard snapshot.hasCachedReachability,
               let inputIdentity = snapshot.inputIdentity,

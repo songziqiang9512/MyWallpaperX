@@ -4,7 +4,7 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
     nonisolated private struct ReachabilityVariantKey: Hashable {
-        let readinessMask: UInt8
+        let readinessMask: UInt16
         let textureFormats: [SceneShaderTextureFormat?]
     }
 
@@ -24,17 +24,17 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
         guard !profiles.isEmpty else { throw Issue.sampler("texture-format-envelope") }
         var cache: [ReachabilityVariantKey: [Int: Sampler]] = [:]
         func samplers(
-            for mask: UInt8,
+            for mask: UInt16,
             textureFormats: [Int: SceneShaderTextureFormat]
         ) throws -> [Int: Sampler] {
-            let formatSlots = (0 ..< 8).map { textureFormats[$0] }
+            let formatSlots = template.textureSlots.indices.map { textureFormats[$0] }
             let key = ReachabilityVariantKey(
                 readinessMask: mask,
                 textureFormats: formatSlots
             )
             if let cached = cache[key] { return cached }
-            let readiness = Dictionary(uniqueKeysWithValues: (0 ..< 8).map {
-                ($0, mask & (UInt8(1) << UInt8($0)) != 0)
+            let readiness = Dictionary(uniqueKeysWithValues: template.textureSlots.indices.map {
+                ($0, mask & (UInt16(1) << $0) != 0)
             })
             let prepared: SceneShaderPreparedProgram
             switch SceneAuthoredShaderPreparation.prepareShaderStages(
@@ -73,9 +73,9 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
         var reachable: [Int: Set<Sampler>] = [:]
         for availability in launchAvailabilityMasks(template, seedSamplers: bootstrap) {
             var active = bootstrap
-            var seen: Set<UInt8> = []
+            var seen: Set<UInt16> = []
             var stable = false
-            for _ in 0 ..< 8 {
+            for _ in template.textureSlots.indices {
                 let mask = try readinessMask(
                     template,
                     samplers: active,
@@ -173,9 +173,9 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     /// historical optional envelope instead of inventing combo facts.
     nonisolated static func readinessComboSlotMask(
         _ template: Template
-    ) -> UInt8? {
+    ) -> UInt16? {
         guard let graph = template.shaderContract.sourceGraph else { return nil }
-        var readinessSlots: UInt8 = 0
+        var readinessSlots: UInt16 = 0
         for node in graph.nodes {
             let parsed = SceneShaderContractSourceParser().parse(
                 node.source,
@@ -190,8 +190,8 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
             guard let schemas = try? SceneShaderVariantResolver.schemas(in: source)
             else { return nil }
             for slot in schemas.compactMap(\.samplerSlot) {
-                guard (0 ..< 8).contains(slot) else { return nil }
-                readinessSlots |= UInt8(1) << UInt8(slot)
+                guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return nil }
+                readinessSlots |= UInt16(1) << slot
             }
         }
         return readinessSlots
@@ -200,7 +200,7 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     /// Enumerates only the optional-availability combinations that can affect
     /// a prepared shader. Callers that build launch envelopes must use the
     /// same projection as sampler reachability; otherwise each template pays
-    /// the fixed-point cost for all 256 masks even when its graph exposes no
+    /// the fixed-point cost for every possible mask even when its graph exposes no
     /// readiness slots. When metadata cannot be projected safely, retain the
     /// exhaustive set so malformed contracts keep their historical rejection
     /// behavior. A caller that already resolved the unconditional seed for
@@ -209,18 +209,18 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     nonisolated static func launchAvailabilityMasks(
         _ template: Template,
         seedSamplers: [Int: Sampler]? = nil
-    ) -> [UInt8] {
+    ) -> [UInt16] {
         guard let readinessSlots = readinessComboSlotMask(template) else {
-            return Array(UInt8.min ... UInt8.max)
+            return Array(0 ... UInt16((1 << template.textureSlots.count) - 1))
         }
-        var optionalCandidateSlots: UInt8 = 0
+        var optionalCandidateSlots: UInt16 = 0
         for slot in template.textureSlots.compactMap({ $0 })
             where !slot.candidates.isEmpty
         {
-            guard (0 ..< 8).contains(slot.index) else {
-                return Array(UInt8.min ... UInt8.max)
+            guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot.index) else {
+                return Array(0 ... UInt16((1 << template.textureSlots.count) - 1))
             }
-            optionalCandidateSlots |= UInt8(1) << UInt8(slot.index)
+            optionalCandidateSlots |= UInt16(1) << slot.index
         }
         let relevantSlots = readinessSlots & optionalCandidateSlots
         guard let graph = template.shaderContract.sourceGraph,
@@ -228,22 +228,22 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
               let schemas = try? SceneShaderVariantSchemaSeed.unconditional(
                   contract: template.shaderContract, graph: graph
               ).flatMap(SceneShaderVariantResolver.schemas(in:)) else {
-            return Array(UInt8.min ... UInt8.max)
+            return Array(0 ... UInt16((1 << template.textureSlots.count) - 1))
         }
         let graphBoundSlots = Set(template.graphRole.bindings.map(\.slot))
         let sharedPresenceMasks = Dictionary(
             grouping: schemas.filter { $0.samplerSlot != nil }, by: \.combo
-        ).values.compactMap { group -> UInt8? in
+        ).values.compactMap { group -> UInt16? in
             // Only coactive presence facts can constrain each other. Editor
             // requirements do not make these slots runtime alternatives.
             let slots = Set(group.compactMap(\.samplerSlot))
             guard slots.count > 1 else { return nil }
-            var mask: UInt8 = 0
+            var mask: UInt16 = 0
             for index in slots {
                 // Availability represents readiness only for authored optional
                 // sources. Graph/provider bindings and framebuffer aliases can
                 // be required independently of this hypothetical bit.
-                guard (0 ..< 8).contains(index),
+                guard SceneResolvedMaterialTemplate.samplerSlots.contains(index),
                       let sampler = samplers[index],
                       !usesGraphInputMaterialAlias(sampler),
                       !graphBoundSlots.contains(index),
@@ -255,12 +255,11 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                           case .provider, .graph: false
                           }
                       }) else { return nil }
-                mask |= UInt8(1) << UInt8(index)
+                mask |= UInt16(1) << index
             }
             return mask
         }
-        return (UInt16(UInt8.min) ... UInt16(UInt8.max)).compactMap {
-            let availability = UInt8($0)
+        return (0 ... relevantSlots).compactMap { availability in
             guard availability & ~relevantSlots == 0,
                   sharedPresenceMasks.allSatisfy({ group in
                       let selected = availability & group
@@ -273,18 +272,18 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     private nonisolated static func readinessMask(
         _ template: Template,
         samplers: [Int: Sampler],
-        availability: UInt8,
+        availability: UInt16,
         implicitFramebufferIdentity: Graph.TextureIdentity?
-    ) throws -> UInt8 {
-        guard template.textureSlots.count == 8,
-              samplers.keys.allSatisfy((0 ..< 8).contains)
+    ) throws -> UInt16 {
+        guard SceneResolvedMaterialTemplate.slotCounts.contains(template.textureSlots.count),
+              samplers.keys.allSatisfy(template.textureSlots.indices.contains)
         else {
             throw Issue.sampler("readiness-schema")
         }
-        var required: UInt8 = 0
-        var optional: UInt8 = 0
-        for index in 0 ..< 8 {
-            let bit = UInt8(1) << UInt8(index)
+        var required: UInt16 = 0
+        var optional: UInt16 = 0
+        for index in template.textureSlots.indices {
+            let bit = UInt16(1) << index
             let sampler = samplers[index]
             var reachesDefault = true
             var hasOptionalSource = false
@@ -335,7 +334,7 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
             guard implicitFramebufferIdentity != nil else {
                 throw Issue.sampler("implicit-framebuffer")
             }
-            required |= UInt8(1) << UInt8(slot)
+            required |= UInt16(1) << slot
         }
         return required | (optional & availability)
     }

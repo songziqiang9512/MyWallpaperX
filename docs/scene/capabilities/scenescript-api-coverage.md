@@ -23,7 +23,7 @@ SceneScript 是 property-bound ECMAScript：脚本附着于一个有类型的属
 <a id="cursor-primary-button"></a>
 ### Cursor 的主键编号
 
-Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事件转换到屏幕坐标，无窗口的事件已携带屏幕坐标。实时鼠标位置用于原 Surface 轮询。下游沿现有 world/local、命中和 capture 消费 primary 左键的移动、按下、释放和 click。C cursor 参数在同一 frozen 对象内提供数值 `button=0`，up/click 后仍是0，按下状态继续归 `input.cursorLeftDown`。当前入口覆盖 primary，secondary 未接入。
+Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事件转换到屏幕坐标，无窗口的事件已携带屏幕坐标。实时鼠标位置用于原 Surface 轮询。带有指针事件的 Puppet 用当前姿态的网格包围盒判断起点，排除画布透明留白。捕获后仍提供框外的 world/local 坐标直至释放。C cursor 参数在同一 frozen 对象内提供数值 `button=0`，up/click 后仍是0，按下状态继续归 `input.cursorLeftDown`。当前入口覆盖 primary，secondary 未接入。
 
 有原生监视器时，原 FIFO 中的主键按下和释放决定 cursor 回调的按钮状态，移动和帧末样本沿已消费的状态投影。轮询仍供应当前位置、普通脚本输入和渲染。无监视器时保留原轮询入口，Debug 显式输入继续沿原 FIFO。切换监视器来源时取消旧 capture，退出时丢弃未分派输入。队列溢出沿原无回调同步；以上均保已识别待重试的回调。窗口和 Surface 路由、快捷方式凭据与事务继续由原 owner 持有。
 

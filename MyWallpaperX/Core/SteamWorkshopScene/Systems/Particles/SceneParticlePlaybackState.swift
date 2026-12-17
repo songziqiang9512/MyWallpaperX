@@ -410,7 +410,12 @@ nonisolated final class SceneParticlePlaybackState {
 #if DEBUG
     func loadReportLines(descriptor: SceneRenderDescriptor) -> [String] {
         let particleLayers = descriptor.layers.filter { $0.contentKind == "particle" }
-        let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
+        var visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
+        // Admission is checked against the same effective visibility as advance.
+        for layer in runtime.layers {
+            if layer.wasVisible == false { visibleIDs.remove(layer.layerID) }
+            if layer.wasVisible == true { visibleIDs.insert(layer.layerID) }
+        }
         let visibleLayers = particleLayers.filter { visibleIDs.contains($0.id) }
         let renderableLayers = visibleLayers.filter {
             $0.particleInstanceOverride?.alpha?.isStaticZeroScalar != true

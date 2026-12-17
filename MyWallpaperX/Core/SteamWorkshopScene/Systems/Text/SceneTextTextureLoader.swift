@@ -103,6 +103,7 @@ nonisolated enum SceneTextTextureLoader {
         pointSize: Float,
         colorRGB: [Float],
         maxWidth: Float? = nil,
+        horizontalAlignment: String? = nil,
         resourceView: SceneResourceView?,
         preparedFont: SceneTextFontResolver.Resolution? = nil,
         device: MTLDevice,
@@ -115,6 +116,7 @@ nonisolated enum SceneTextTextureLoader {
             pointSize: pointSize,
             colorRGB: colorRGB,
             maxWidth: maxWidth,
+            horizontalAlignment: horizontalAlignment,
             resourceView: resourceView,
             preparedFont: preparedFont,
             device: device,
@@ -132,6 +134,7 @@ nonisolated enum SceneTextTextureLoader {
         pointSize: Float? = nil,
         colorRGB: [Float]? = nil,
         maxWidth: Float? = nil,
+        horizontalAlignment: String? = nil,
         resourceView: SceneResourceView?,
         preparedFont: SceneTextFontResolver.Resolution? = nil,
         device: MTLDevice,
@@ -143,7 +146,8 @@ nonisolated enum SceneTextTextureLoader {
             fontPath: fontPath,
             pointSize: pointSize,
             colorRGB: colorRGB,
-            maxWidth: maxWidth
+            maxWidth: maxWidth,
+            horizontalAlignment: horizontalAlignment
         )
         let sourceFont = try SceneTextFontResolver.resolve(
             path: style.fontPath,

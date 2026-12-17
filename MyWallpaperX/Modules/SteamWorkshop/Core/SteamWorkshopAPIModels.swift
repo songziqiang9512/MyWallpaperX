@@ -60,6 +60,7 @@ nonisolated struct SteamWorkshopProject: Decodable {
     let type: String?
     let dependency: String?
     let general: SteamWorkshopProjectGeneral?
+    let hasPreset: Bool
     let presetImagePaths: [String]
 
     private enum PresetImageKey: String, CodingKey, CaseIterable {
@@ -91,8 +92,10 @@ nonisolated struct SteamWorkshopProject: Decodable {
         dependency = Self.decodeLossyString(from: container, forKey: .dependency)
         general = try? container.decodeIfPresent(SteamWorkshopProjectGeneral.self, forKey: .general)
         if let preset = try? container.nestedContainer(keyedBy: PresetImageKey.self, forKey: .preset) {
+            hasPreset = true
             presetImagePaths = PresetImageKey.allCases.compactMap { try? preset.decode(String.self, forKey: $0) }
         } else {
+            hasPreset = false
             presetImagePaths = []
         }
     }

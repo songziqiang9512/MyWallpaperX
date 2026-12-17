@@ -131,6 +131,18 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
     var isStartupSnapshot: Bool? = nil
     var publishedRevision: String? = nil
 
+    var requiredDependencyID: String? {
+        guard contentType == .web || contentType == .unknown, entryHTMLURL == nil,
+              case let .missing(id) = dependencyStatus else { return nil }
+        return id
+    }
+
+    var scenePresetHost: (id: String, folder: URL)? {
+        guard contentType == .scene, case let .available(id) = dependencyStatus,
+              let folder = dependencyHostFolderURL else { return nil }
+        return (id, folder)
+    }
+
     /// Unpublished download rows do not acquire backing media or a storage version.
     static func transientIntent(id: String, title: String, status: Status, account: String,
                                folderURL: URL, updatedAt: Date, sizeText: String,

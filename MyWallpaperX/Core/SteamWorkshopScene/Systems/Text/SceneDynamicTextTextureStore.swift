@@ -237,6 +237,7 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
                 for: layer, content: request.signature.content,
                 fontPath: request.signature.fontPath, pointSize: request.signature.pointSize,
                 colorRGB: request.signature.colorRGB, maxWidth: request.signature.maxWidth,
+                horizontalAlignment: request.signature.horizontalAlignment,
                 resourceView: resourceView, preparedFont: preparedFont, device: device,
                 checkCancellation: { try self.checkRendering(request) })
             try checkRendering(request)
@@ -347,7 +348,9 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
             fontPath: fontPath,
             pointSize: pointSize,
             colorRGB: color,
-            maxWidth: maxWidth
+            maxWidth: maxWidth,
+            horizontalAlignment: stringValue(snapshot?[.layer(layerID: layer.id, field: .imageAlignment)]?.value)
+                ?? authoredStyle.horizontalAlignment
         )
     }
 

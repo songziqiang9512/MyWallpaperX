@@ -570,7 +570,7 @@ final class SceneResolvedMaterialFinalizerProviderResourceCases {
         ]
     )
 
-    lazy var activeDefaultLaunchMasks: [UInt8]? = switch self.activeDefaultLaunch {
+    lazy var activeDefaultLaunchMasks: [UInt16]? = switch self.activeDefaultLaunch {
     case let .success(masks): masks
     case .failure: nil
     }

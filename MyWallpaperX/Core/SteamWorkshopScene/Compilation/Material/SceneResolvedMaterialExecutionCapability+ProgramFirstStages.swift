@@ -334,7 +334,7 @@ nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
                       materialFailure.phase == .texture,
                       materialFailure.code == .textureBindingInvalid,
                       let slot = materialFailure.slot,
-                      (0 ..< 8).contains(slot) else { return false }
+                      SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else { return false }
                 return true
             } == true
         return (ordinaryVisualFailure || framebufferPreparationLimitation

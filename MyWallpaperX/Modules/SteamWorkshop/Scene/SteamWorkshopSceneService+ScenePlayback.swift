@@ -35,12 +35,14 @@ extension SteamWorkshopService {
             downloadError = error.localizedDescription
             return false
         }
-        let propertyOverrides = scenePropertyOverrides(for: record)
+        let preset = SteamWorkshopScenePreset(record: record)
+        let propertyOverrides = preset.values.merging(scenePropertyOverrides(for: record)) { _, user in user }
         withResolvedSceneTexturePropertyReferences(for: record) { [weak self] references in
             guard let self, self.webLaunchIntentGeneration == generation, intent.isCurrent() else { return }
             var request = SteamWorkshopScenePlaybackRequest(
                 rootURL: admission.source.rootURL, propertyOverrides: propertyOverrides,
-                userPropertyTextures: references, recordID: record.id,
+                userPropertyTextures: preset.textures.merging(references) { _, user in user },
+                recordID: record.id,
                 resourceLifetime: admission.resourceLifetime, source: admission.source,
                 intentEpoch: intent.intentEpoch, libraryPending: libraryPending
             )

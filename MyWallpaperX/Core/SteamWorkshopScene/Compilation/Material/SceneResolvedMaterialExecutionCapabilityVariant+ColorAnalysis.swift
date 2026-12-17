@@ -100,7 +100,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     static func launchProgramFailure(
         template: Template,
         variants: [SceneResolvedMaterialCompiledVariant],
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         formatSlots: Set<Int>,
         outputStorage: SceneResolvedMaterialProgram.OutputStorage,
         implicitFramebufferIdentity: Graph.TextureIdentity?,
@@ -110,7 +110,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     ) -> Failure? {
         for variant in variants {
             for binding in variant.frontendProgram.textureBindings
-            where readinessMask & (1 << UInt8(binding.slot)) == 0 {
+            where readinessMask & (1 << binding.slot) == 0 {
                 guard !formatSlots.contains(binding.slot),
                       let sampler = variant.activeSamplers[binding.slot],
                       SceneResolvedMaterialShaderSchema.presenceIndependentDefault(
@@ -202,7 +202,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
                       template.graphRole.effectInput == .layerSource,
                       template.graphRole.effectOutput == .effectOutput,
                       template.graphRole.nodeTarget == .effectOutput,
-                      (0 ..< 8).contains(slot) else {
+                      SceneResolvedMaterialTemplate.samplerSlots.contains(slot) else {
                     return failure(
                         .colorContractUnproven,
                         phase: .color,
@@ -336,16 +336,16 @@ nonisolated extension SceneResolvedMaterialVariantCache {
     private static func launchColorProfiles(
         template: Template,
         variant: SceneResolvedMaterialCompiledVariant,
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         implicitFramebufferIdentity: Graph.TextureIdentity?,
         graphTextureContentFacts: [Graph.TextureIdentity: SceneTextureContent],
         preservedChannelsProviderSlots: Set<Int>,
         assetStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState],
         systemProviderStates: [SceneSystemProviderTextureIdentity: SceneTextureProviderState] = [:]
     ) -> LaunchColorProfiles {
-        var profiles = [Array<LaunchColorFact?>(repeating: nil, count: 8)]
+        var profiles = [Array<LaunchColorFact?>(repeating: nil, count: template.textureSlots.count)]
         for binding in variant.frontendProgram.textureBindings {
-            guard profiles.indices.contains(0), (0 ..< 8).contains(binding.slot),
+            guard profiles.indices.contains(0), template.textureSlots.indices.contains(binding.slot),
                   let sampler = variant.activeSamplers[binding.slot] else {
                 return .invalid
             }
@@ -422,7 +422,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         template: Template,
         sampler: SceneResolvedMaterialShaderSchema.Sampler,
         slot: Int,
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         implicitFramebufferIdentity: Graph.TextureIdentity?,
         graphInputSourceSlotFacts: [
             Int: SceneResolvedMaterialGraphInputSourceSlotFact
@@ -431,7 +431,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         assetStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState],
         systemProviderStates: [SceneSystemProviderTextureIdentity: SceneTextureProviderState] = [:]
     ) -> LaunchReference {
-        let ready = readinessMask & (UInt8(1) << UInt8(slot)) != 0
+        let ready = readinessMask & (UInt16(1) << slot) != 0
         if ready {
             do {
                 switch try launchAuthoredReference(

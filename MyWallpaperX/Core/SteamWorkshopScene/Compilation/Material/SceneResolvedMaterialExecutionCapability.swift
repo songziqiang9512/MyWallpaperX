@@ -161,16 +161,20 @@ nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
         SceneResolvedMaterialVariantCompileProfile.reset()
 #endif
         let layerWorkers = min(workerBudget, admittedIndices.count)
+        var remaining = admittedIndices.makeIterator()
         DispatchQueue.concurrentPerform(iterations: layerWorkers) { worker in
             let stageWorkers = workerBudget / layerWorkers
                 + (worker < workerBudget % layerWorkers ? 1 : 0)
-            for offset in stride(from: worker, to: admittedIndices.count, by: layerWorkers) {
+            // Layer costs vary with their shader variants. Let the next free
+            // worker take the next layer and preserve the original fold order.
+            while true {
                 do {
-                    try preparationLock.withLock {
+                    let next = try preparationLock.withLock {
                         if let preparationError { throw preparationError }
                         try cancellationCheck?()
+                        return remaining.next()
                     }
-                    let index = admittedIndices[offset]
+                    guard let index = next else { return }
                     guard case let .success(admitted) = admissionCandidates[index].result else {
                         continue
                     }

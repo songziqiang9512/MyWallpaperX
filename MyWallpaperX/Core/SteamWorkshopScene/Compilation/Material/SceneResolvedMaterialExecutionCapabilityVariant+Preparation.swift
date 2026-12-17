@@ -44,7 +44,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         template: Template,
         seedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler],
         variantKey: SceneResolvedMaterialVariantKey,
-        readinessMask: UInt8,
+        readinessMask: UInt16,
         readiness: [Int: Bool],
         implicitFramebufferIdentity: Graph.TextureIdentity?,
         outputIsRGBA8Unorm: Bool

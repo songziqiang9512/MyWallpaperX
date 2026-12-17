@@ -9,7 +9,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
         slots: Set<Int>
     ) -> String? {
         guard !slots.isEmpty,
-              slots.allSatisfy({ (0 ..< 8).contains($0) }),
+              slots.allSatisfy({ (0 ..< 10).contains($0) }),
               source.components(
                   separatedBy: "inline float4 mwxGenericUnpremultiply"
               ).count == 2,
@@ -346,7 +346,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
             throw Failure.colorTransfer
         }
         if let slotText = captures(
-            #"^\s*out\.mwxFragColor\s*=\s*g_Texture([0-7])\.sample\([^;]+\);\s*$"#,
+            #"^\s*out\.mwxFragColor\s*=\s*g_Texture([0-9])\.sample\([^;]+\);\s*$"#,
             in: assignment
         )?.first, let slot = Int(slotText) {
             return (
@@ -405,7 +405,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
             return boundSlots.contains(slot)
         case let ("interpolated-color", nil, slots?):
             return slots.count >= 2
-                && slots.count <= 8
+                && slots.count <= 10
                 && slots == slots.sorted()
                 && Set(slots).count == slots.count
                 && Set(slots).isSubset(of: boundSlots)
@@ -442,7 +442,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
         for name in output.prefix(2) {
             let declarations = SceneShaderSourceTextFacts.matches(
                 #"(?m)^[ \t]*float4\s+"# + SceneShaderSourceTextFacts.escaped(name)
-                    + #"\s*=\s*g_Texture([0-7])\.sample\([^;]+\)\s*;$"#,
+                    + #"\s*=\s*g_Texture([0-9])\.sample\([^;]+\)\s*;$"#,
                 in: source
             )
             guard declarations.count == 1,
@@ -485,7 +485,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
         let namePattern = SceneShaderSourceTextFacts.escaped(name)
         guard let slotText = captures(
             #"(?m)^[ \t]*float4\s+"# + namePattern
-                + #"\s*=\s*g_Texture([0-7])\.sample\([^;]+\)\s*;$"#,
+                + #"\s*=\s*g_Texture([0-9])\.sample\([^;]+\)\s*;$"#,
             in: source
         )?.first, let slot = Int(slotText) else { return nil }
         let attenuationPattern = #"(?m)^([ \t]*)"# + namePattern

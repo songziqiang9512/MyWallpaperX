@@ -106,7 +106,9 @@ nonisolated extension SceneMetalRenderer {
         let textBorder = renderSizeOverride == nil ? 0 : (layer.textStyle?.decorationInset ?? 0)
         let pivot = layer.contentKind == "text"
             ? SceneTextLayerPivot.unitOffset(
-                horizontal: layer.textStyle?.horizontalAlignment,
+                horizontal: SceneDynamicLayerValues.imageAlignment(
+                    layerID: layer.id, authoredValue: layer.textStyle?.horizontalAlignment, snapshot: dynamicValues
+                ),
                 vertical: layer.textStyle?.verticalAlignment,
                 renderSize: size,
                 padding: (layer.textStyle?.padding ?? 0) + textBorder,

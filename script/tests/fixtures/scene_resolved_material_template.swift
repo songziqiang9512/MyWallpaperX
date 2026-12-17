@@ -275,12 +275,14 @@ private func sourceContracts() -> [String: Bool] {
             && surface.valueContributors == [.sceneScript]
             && surface.authoredFallback?.componentBitPatterns == [0.2, 0.6, 0.8].map(\.bitPattern)
     }()
-    let overflowPass = SceneRenderDescriptor.MaterialPassDescriptor(
+    func passUsingSlot(_ slot: Int) -> SceneRenderDescriptor.MaterialPassDescriptor {
+        .init(
         id: "overflow", materialPath: pass.materialPath, shaderPath: pass.shaderPath,
-        textureSlots: Array(repeating: nil, count: 8) + ["textures/overflow.png"], userTextureInputs: [],
+        textureSlots: Array(repeating: nil, count: slot) + ["textures/overflow.png"], userTextureInputs: [],
         combos: [:], constantShaderValues: [:], userShaderValues: [:],
         blending: nil, depthTest: nil, depthWrite: nil, cullMode: nil, alphaWriting: nil
-    )
+        )
+    }
     let lightingShader = contract(source.shaderPath, fragmentSourceOverride: """
         // [COMBO] {"combo":"LIGHTING","default":1}
         #if SCENE_ORTHO && LIGHTING
@@ -317,7 +319,8 @@ private func sourceContracts() -> [String: Bool] {
         "sourceStateAuthorshipPreserved": value?.renderState == state && value?.renderState.rawValues.blending == nil && value?.renderState.rawValues.cullMode == nil,
         "sourceGraphBindingRejected": failure(sourceCompile(graphBound))?.code == .textureReferenceInvalid,
         "sourceIdentityRejected": failure(sourceCompile(source, path: "../escaped.json"))?.code == .identityInvariant && failure(sourceCompile(source, passIndex: -1))?.code == .identityInvariant && failure(sourceCompile(source, shader: contract("images/other")))?.code == .shaderIdentityMismatch,
-        "sourceResolverSlotOverflowRejected": !SceneAuthoredMaterialResolver.resolveSourceMaterial(material: overflowPass).isResolved
+        "sourceResolverSlotOverflowRejected": !SceneAuthoredMaterialResolver.resolveSourceMaterial(material: passUsingSlot(10)).isResolved
+            && SceneAuthoredMaterialResolver.resolveSourceMaterial(material: passUsingSlot(9)).node?.textureSlots.count == 10
     ]
 }
 @main

@@ -366,7 +366,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_layer_runtime_descriptor(
 ) {
     mwx_scene_quickjs_write_diagnostic(diagnostic, diagnostic_capacity, "");
     if (domain == NULL || layer_index >= domain->authored_layer_count || name == NULL ||
-        text == NULL || font == NULL || name_length > MWX_SCENE_QUICKJS_MAX_LAYER_NAME ||
+        text == NULL || font == NULL || name_length == SIZE_MAX ||
         text_length > MWX_SCENE_QUICKJS_MAX_LAYER_TEXT || font_length > MWX_SCENE_QUICKJS_MAX_LAYER_FONT ||
         origin == NULL || size == NULL || scale == NULL || angles == NULL ||
         color == NULL ||

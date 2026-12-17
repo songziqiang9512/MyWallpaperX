@@ -650,7 +650,7 @@ nonisolated extension SceneMetalRenderer {
                         .sameFrameSceneBackground(
                             consumerLayerID: layerID,
                             frameEpoch: textureRegistry.frameEpoch,
-                            texture: mainTarget
+                            texture: compositionGroupRuntime?.enclosingTarget(forLayerID: layerID) ?? mainTarget
                         ) else {
                     return invalid("layer-\(layerID)-scene-background-invalid")
                 }

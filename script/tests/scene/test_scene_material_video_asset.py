@@ -56,8 +56,9 @@ func mediaTemplate(_ path: SceneVFSAssetPath, variant: Int,
     let slot = variant == 0 ? 0 : 2
     let varying = variant == 0 ? "v_TexCoord" : "renamedUV"
     let name = variant == 0 ? "self/neutral" : "alternate/renamed-resource"
+    // The prepared color provider publishes premultiplied frames. Declare that role on its sampler.
     let annotation = channels ? #" // {"mode":"rgbmask"}"#
-        : (propertyKey == nil ? "" : #" // {"formatcombo":true}"#)
+        : (propertyKey == nil ? #" // {"material":"framebuffer"}"# : #" // {"formatcombo":true}"#)
     let result = channels
         ? "vec4 sampledColor = texSample2D(g_Texture\(slot), \(varying)); gl_FragColor = vec4(sampledColor.rgb, 1.0);"
         : variant == 0
@@ -117,7 +118,7 @@ func propertyFormatProfileChecks(path: SceneVFSAssetPath, variant: Int, device: 
         in: template, samplers: [slot: sampler], implicitFramebufferIdentity: nil,
         graphInputSourceSlotFacts: [:])
     let profiles = try SceneResolvedMaterialVariantCache.launchTextureFormatProfiles(template: template,
-        samplers: [slot: sampler], readinessMask: UInt8(1) << UInt8(slot), formatSlots: formatSlots,
+        samplers: [slot: sampler], readinessMask: UInt16(1) << slot, formatSlots: formatSlots,
         graphTextureFormatFacts: [:], assetFormatFacts: [:], assetStates: [:]).get()
     let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
         width: 2, height: 2, mipmapped: false)

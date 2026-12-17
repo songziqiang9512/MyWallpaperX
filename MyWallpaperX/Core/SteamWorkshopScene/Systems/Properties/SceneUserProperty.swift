@@ -161,7 +161,7 @@ nonisolated struct SceneUserPropertyDefinition: Identifiable, Codable, Equatable
     let allowsFractionalValues: Bool
     let fractionalPrecision: Int?
     let displayCondition: String?
-    let defaultValue: SceneUserPropertyValue?
+    var defaultValue: SceneUserPropertyValue?
     let options: [SceneUserPropertyOption]
 
     nonisolated var id: String { key }

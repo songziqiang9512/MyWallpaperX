@@ -8,7 +8,7 @@ enum InspectorHostActions { @MainActor static func postClose() {} }
 struct SteamWorkshopBrowserItem: Equatable { let id: String; var title = "Wallpaper" }
 struct SteamWorkshopDownloadRecord {
     let id: String
-    var requiredWebDependencyID: String? = nil
+    var requiredDependencyID: String? = nil
 }
 enum SteamGridProgressPhase { case saving, failed }
 struct SteamGridProgress { let phase: SteamGridProgressPhase }
@@ -154,32 +154,32 @@ private final class SteamTopGapClip: NSClipView {
         let service = SteamWorkshopService()
         let reference = WallpaperReference(provider: .steamWorkshop, sourceID: "é")
         let alternate = WallpaperReference(provider: .steamWorkshop, sourceID: "e\u{301}")
-        service.downloads = [.init(id: alternate.sourceID, requiredWebDependencyID: "alternate"),
-                             .init(id: reference.sourceID, requiredWebDependencyID: "first"),
-                             .init(id: reference.sourceID, requiredWebDependencyID: "later"),
+        service.downloads = [.init(id: alternate.sourceID, requiredDependencyID: "alternate"),
+                             .init(id: reference.sourceID, requiredDependencyID: "first"),
+                             .init(id: reference.sourceID, requiredDependencyID: "later"),
                              .init(id: "unrequested")]
-        func preview(_ id: String) -> String? { service.gridDownloadRecord(for: id, prefetch: true)?.requiredWebDependencyID }
+        func preview(_ id: String) -> String? { service.gridDownloadRecord(for: id, prefetch: true)?.requiredDependencyID }
         precondition(preview(alternate.sourceID) == "alternate")
-        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
+        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredDependencyID == "first")
         let targets = [reference.sourceID, alternate.sourceID, reference.sourceID, "missing"]
         precondition(targets.map(preview) == ["first", "alternate", "first", nil])
-        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
-        precondition(service.latestDownloadRecord(for: alternate.sourceID)?.requiredWebDependencyID == "alternate")
+        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredDependencyID == "first")
+        precondition(service.latestDownloadRecord(for: alternate.sourceID)?.requiredDependencyID == "alternate")
         precondition(service.latestDownloadRecord(for: "missing") == nil)
         service.downloads.remove(at: 1)
-        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "later")
-        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "later")
+        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredDependencyID == "later")
+        precondition(service.gridDownloadRecord(for: reference.sourceID)?.requiredDependencyID == "later")
         precondition(preview(reference.sourceID) == "later")
-        service.downloads = [.init(id: "123", requiredWebDependencyID: "old"),
-                             .init(id: "0123", requiredWebDependencyID: "leading"),
-                             .init(id: "123", requiredWebDependencyID: "duplicate")]
+        service.downloads = [.init(id: "123", requiredDependencyID: "old"),
+                             .init(id: "0123", requiredDependencyID: "leading"),
+                             .init(id: "123", requiredDependencyID: "duplicate")]
         precondition(preview("123") == "old")
-        precondition(service.gridDownloadRecord(for: "0123")?.requiredWebDependencyID == "leading")
+        precondition(service.gridDownloadRecord(for: "0123")?.requiredDependencyID == "leading")
         precondition(preview("123\0") == nil && preview("123") == "old")
         service.downloads.swapAt(0, 1)
-        precondition(service.gridDownloadRecord(for: "123")?.requiredWebDependencyID == "old")
+        precondition(service.gridDownloadRecord(for: "123")?.requiredDependencyID == "old")
         precondition(preview("0123") == "leading")
-        service.downloads[0].requiredWebDependencyID = "edited"
+        service.downloads[0].requiredDependencyID = "edited"
         precondition(preview("0123") == "edited")
         service.downloads = []
         precondition(preview(reference.sourceID) == nil && service.gridDownloadRecord(for: "0123") == nil)

@@ -86,14 +86,15 @@ nonisolated struct SceneTextDescriptor: Codable {
         fontPath: String? = nil,
         pointSize: Float? = nil,
         colorRGB: [Float]? = nil,
-        maxWidth: Float? = nil
+        maxWidth: Float? = nil,
+        horizontalAlignment: String? = nil
     ) -> SceneTextDescriptor {
         SceneTextDescriptor(
             fontPath: fontPath ?? self.fontPath,
             pointSize: max(1, pointSize ?? self.pointSize),
             colorRGB: Self.paddedColor(colorRGB ?? self.colorRGB, fill: 1),
             brightness: brightness,
-            horizontalAlignment: horizontalAlignment,
+            horizontalAlignment: horizontalAlignment ?? self.horizontalAlignment,
             verticalAlignment: verticalAlignment,
             screenAnchor: screenAnchor,
             padding: padding,

@@ -33,42 +33,51 @@ extension SteamWorkshopService {
     func sceneSourceAdmission(for record: SteamWorkshopDownloadRecord) throws -> SceneSourceAdmission {
         typealias Transaction = SteamWorkshopLibraryTransaction
         let rejected = Transaction.Failure(message: String(localized: "The Scene source changed or is being deleted. Refresh and try again."))
-        guard !removingDownloadIDs.contains(record.id) else { throw rejected }
-        // Foundation may abbreviate /private/tmp to its /tmp symlink for an
-        // existing URL. Keep the original FD owner's physical spelling.
-        let root = try Transaction.configuredRoot(record.folderURL)
-        let library = steamDownloadLibraryRootURL
-        let snapshot: SteamWorkshopDownloadMetadataSnapshot?
-        if FileManager.default.fileExists(atPath: library.path) {
-            snapshot = try loadManagedDownloadSnapshots(requireComplete: true,
-                matchingItemID: record.id, includeLegacy: true)[record.id]
-        } else { snapshot = nil }
-        if let commit = snapshot?.commit {
-            let expectedRoot = try Transaction.contentURL(for: commit, libraryRoot: library)
-            guard !commit.removed, commit.workshopId == record.id,
-                  let storageIdentity = Transaction.storageIdentity(for: commit),
-                  expectedRoot.resolvingSymlinksInPath().standardizedFileURL.path ==
-                    root.resolvingSymlinksInPath().standardizedFileURL.path,
-                  snapshot?.legacyFolderURL?.standardizedFileURL == expectedRoot.standardizedFileURL else { throw rejected }
-            let directory = try Transaction.absoluteDirectory(root)
-            guard try Transaction.markerCommit(in: directory) == commit,
-                  let generation = commit.generation else { throw rejected }
-            let source = ScenePlaybackSource(rootURL: root, managed: .init(
-                storageIdentity: storageIdentity, generation: generation.lowercased()))
-            guard source.isValid else { throw rejected }
-            guard let lifetime = steamLibraryVersionLeaseRegistry.acquire(storageIdentities: [storageIdentity]) else {
-                throw Transaction.Failure(message: String(localized: "The Scene source is being reclaimed. Refresh and try again."))
+        func currentSource(id: String, folder: URL) throws -> ScenePlaybackSource {
+            guard !removingDownloadIDs.contains(id) else { throw rejected }
+            // Foundation may abbreviate /private/tmp to its /tmp symlink for an
+            // existing URL. Keep the original FD owner's physical spelling.
+            let root = try Transaction.configuredRoot(folder)
+            let library = steamDownloadLibraryRootURL
+            let snapshot: SteamWorkshopDownloadMetadataSnapshot?
+            if FileManager.default.fileExists(atPath: library.path) {
+                snapshot = try loadManagedDownloadSnapshots(requireComplete: true,
+                    matchingItemID: id, includeLegacy: true)[id]
+            } else { snapshot = nil }
+            if let commit = snapshot?.commit {
+                let expectedRoot = try Transaction.contentURL(for: commit, libraryRoot: library)
+                guard !commit.removed, commit.workshopId == id,
+                      let storageIdentity = Transaction.storageIdentity(for: commit),
+                      expectedRoot.resolvingSymlinksInPath().standardizedFileURL.path ==
+                        root.resolvingSymlinksInPath().standardizedFileURL.path,
+                      snapshot?.legacyFolderURL?.standardizedFileURL == expectedRoot.standardizedFileURL else { throw rejected }
+                let directory = try Transaction.absoluteDirectory(root)
+                guard try Transaction.markerCommit(in: directory) == commit,
+                      let generation = commit.generation else { throw rejected }
+                let source = ScenePlaybackSource(rootURL: root, managed: .init(
+                    storageIdentity: storageIdentity, generation: generation.lowercased()))
+                guard source.isValid else { throw rejected }
+                return source
             }
-            return SceneSourceAdmission(source: source, resourceLifetime: lifetime)
+            // A missing/corrupt managed pointer or marker is not permission to turn a
+            // previously managed generation into an unmanaged directory launch.
+            guard snapshot?.legacyRemoved != true,
+                  Transaction.storageIdentity(containing: root, libraryRoot: library) == nil,
+                  !Transaction.isReservedManagedPublicDirectory(root, libraryRoot: library) else { throw rejected }
+            let source = ScenePlaybackSource(rootURL: root)
+            guard source.isValid else { throw rejected }
+            return source
         }
-        // A missing/corrupt managed pointer or marker is not permission to turn a
-        // previously managed generation into an unmanaged directory launch.
-        guard snapshot?.legacyRemoved != true,
-              Transaction.storageIdentity(containing: root, libraryRoot: library) == nil,
-              !Transaction.isReservedManagedPublicDirectory(root, libraryRoot: library) else { throw rejected }
-        let source = ScenePlaybackSource(rootURL: root)
-        guard source.isValid else { throw rejected }
-        return SceneSourceAdmission(source: source, resourceLifetime: nil)
+
+        let own = try currentSource(id: record.id, folder: record.folderURL)
+        let host = try record.scenePresetHost.map { try currentSource(id: $0.id, folder: $0.folder) }
+        let identities = Set([own.managed?.storageIdentity, host?.managed?.storageIdentity].compactMap { $0 })
+        let source = host ?? own
+        if identities.isEmpty { return SceneSourceAdmission(source: source, resourceLifetime: nil) }
+        guard let lifetime = steamLibraryVersionLeaseRegistry.acquire(storageIdentities: identities) else {
+            throw Transaction.Failure(message: String(localized: "The Scene source is being reclaimed. Refresh and try again."))
+        }
+        return SceneSourceAdmission(source: source, resourceLifetime: lifetime)
     }
 
     func scheduleLibraryVersionReclamation() {
