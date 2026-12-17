@@ -444,17 +444,18 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func applyVolume(_ volume: Float, to webView: WKWebView) {
         let volumeLiteral = String(format: "%.6f", outputActivityAllowed ? volume : 0)
-        deliverStatePush(to: webView) { endpoint in
-            sequencedPushScript(
-                """
-                if (typeof window.__myWallpaperSetGlobalVolume === 'function') {
-                  window.__myWallpaperSetGlobalVolume(\(volumeLiteral));
-                }
-                """,
-                sequence: endpoint.advancePushSequence()
-            )
+        // Keep both projections in one sequenced frame call: a newer general
+        // delivery must not overtake the matching volume, and vice versa.
+        let body = """
+        if (typeof window.__myWallpaperSetGlobalVolume === 'function') {
+          window.__myWallpaperSetGlobalVolume(\(volumeLiteral));
         }
-        applyGeneralProperties(to: webView)
+        \(generalPropertiesPushBody(for: webView))
+        """
+        deliverStatePush(to: webView) { endpoint in
+            sequencedPushScript(body, sequence: endpoint.advancePushSequence(),
+                                documentNonce: endpoint.documentNonce)
+        }
     }
 
     func applyPlaybackRate(_ playbackRate: Float, to webView: WKWebView, overridesUnregisteredMedia: Bool = true) {

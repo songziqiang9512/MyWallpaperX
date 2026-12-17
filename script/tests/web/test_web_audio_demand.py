@@ -54,12 +54,19 @@ ADAPTER_STATE = r'''
     func ensureFrameEndpointLeaseRenewalTimer() {}
     var currentSpectrumLevels: [Float]?
     var effectiveVolume = 1.0
+    var outputActivityAllowed = true
     var currentPlaybackRate = 1.0
     var paused = false
     var resourceRefreshes = 0
     var directoryScans = 0
     var generalPropertyPushes = 0
-    func applyGeneralProperties(to webView: WKWebView) { generalPropertyPushes += 1 }
+    func applyGeneralProperties(to webView: WKWebView) {
+        generalPropertyPushes += 1
+        let body = generalPropertiesPushBody(for: webView)
+        deliverStatePush(to: webView) { endpoint in
+            sequencedPushScript(body, sequence: endpoint.advancePushSequence(), documentNonce: endpoint.documentNonce)
+        }
+    }
     func refreshReadableResourceRoots() { resourceRefreshes += 1 }
     func syncFetchAllDirectoryProperties() { directoryScans += 1 }
     static func screenID(for screen: NSScreen) -> CGDirectDisplayID { 1 }
@@ -117,6 +124,22 @@ CHECKS = r'''
                "per-surface DOM-ready/didFinish state replay must not repeat global resource work")
         expect(first.sent.count == 2 && second.sent.count == 2, "every surface retains compatibility-state replay")
         first.sent.removeAll(); second.sent.removeAll()
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "volume-top", frameInfo: WKFrameInfo(55), in: first)!
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "volume-child", frameInfo: WKFrameInfo(56), in: first)!
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "other-surface", frameInfo: WKFrameInfo(57), in: second)!
+        adapter.applyVolume(0.375, to: first)
+        let initialControls = first.sent
+        adapter.outputActivityAllowed = false
+        adapter.applyVolume(0.875, to: first)
+        let mutedControls = Array(first.sent.dropFirst(initialControls.count))
+        expect(initialControls.count == 2 && mutedControls.count == 2 && second.sent.isEmpty,
+               "a volume update submits exactly one combined delivery per frame of the selected surface")
+        print("combined-volume=" + String(data: try! JSONEncoder().encode(
+            [initialControls, mutedControls].map { $0.map(\.script) }), encoding: .utf8)!)
+        adapter.frameEndpointRegistry.revokeAll(in: first)
+        adapter.frameEndpointRegistry.revokeAll(in: second)
+        adapter.outputActivityAllowed = true
+        first.sent.removeAll(); first.pending.removeAll(); adapter.generalPropertyPushes = 0
         let propertyFrame = adapter.frameEndpointRegistry.register(documentNonce: "property-only", frameInfo: WKFrameInfo(30), in: first)!
         adapter.applyProperties(#"{"speed":{"value":4},"enabled":{"value":true}}"#, to: first)
         expect(adapter.generalPropertyPushes == 0 && first.sent.count == 1 && first.sent[0].frame.id == 30,
@@ -577,6 +600,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         methods += "\n" + method(runtime, "func applyCompatibilityState(")
         methods += "\n" + method(runtime, "func applyProperties(")
+        methods += "\n" + method(runtime, "func applyVolume(")
         directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         methods += "\n" + method(directory, "func currentResourceProperties(")
         goodbye = lifecycle.split('            case "goodbye":', 1)[1].split('            case "hello", nil:', 1)[0]
@@ -604,6 +628,25 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            volume_payload = json.loads(next(line.removeprefix("combined-volume=") for line in result.stdout.splitlines()
+                                             if line.startswith("combined-volume=")))
+            for nonce in ("volume-top", "volume-child"):
+                base = ("const controls=[];const window={__myWallpaperHostFrameDocumentNonce:"
+                        + json.dumps(nonce) + ",__myWallpaperSetGlobalVolume:v=>controls.push(v),"
+                        "__myWallpaperReceiveGeneralProperties:p=>controls.push('general')};\n")
+                live, muted = next((scripts for scripts in zip(*volume_payload) if nonce in scripts[0]), (None, None))
+                self.assertIsNotNone(live, nonce)
+                self.assertIsNotNone(muted, nonce)
+                # A single message must apply both actions in author-observed
+                # order; a newer general state cannot erase this volume update.
+                result_js = subprocess.run(["node", "-e", base + live + muted + "\nconsole.log(JSON.stringify(controls));"],
+                                           capture_output=True, text=True, timeout=15)
+                self.assertEqual(result_js.returncode, 0, result_js.stderr)
+                self.assertEqual(json.loads(result_js.stdout), [0.375, "general", 0, "general"])
+                stale = subprocess.run(["node", "-e", base.replace(json.dumps(nonce), "'retired'") + live
+                                        + "\nconsole.log(JSON.stringify(controls));"], capture_output=True, text=True, timeout=15)
+                self.assertEqual(stale.returncode, 0, stale.stderr)
+                self.assertEqual(json.loads(stale.stdout), [])
             snapshots = json.loads(next(line.removeprefix("snapshots=") for line in result.stdout.splitlines()
                                         if line.startswith("snapshots=")))
             property_push = json.loads(next(line.removeprefix("property-push=") for line in result.stdout.splitlines()

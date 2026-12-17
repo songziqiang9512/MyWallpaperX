@@ -16,7 +16,7 @@ enum WebWallpaperHostSupport {
 final class Adapter {
     var outputActivityAllowed = true
 
-    func applyGeneralProperties(to webView: WKWebView) {}
+    func generalPropertiesPushBody(for webView: WKWebView) -> String { "" }
     func refreshSystemMediaSubscription() {}
     func refreshAudioSpectrumDemand() {}
     /// D5：与产品 adapter 同名的 frame endpoint 登记桩（同表面），供提取出的

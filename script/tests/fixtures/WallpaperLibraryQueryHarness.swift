@@ -307,7 +307,10 @@ import Foundation
             state: .init(), catalog: catalog, relationships: snapshot(recent: tiedHistory)).items.map(\.reference.sourceID) == ["3", "1", "2"]
         let recentSnapshot = snapshot(recent: recents)
         let recent = try WallpaperLibraryQuery.project(page: .recent, state: .init(sort: .name), catalog: catalog, relationships: recentSnapshot)
-        checks["recentUsesSuccessSequenceDespiteClockRollback"] = recent.items.first?.reference.sourceID == "51" && recent.items.last?.reference.sourceID == "2"
+        let orderedRecent = try WallpaperLibraryQuery.project(page: .recent, state: .init(), catalog: catalog,
+            relationships: snapshot(recent: Array(recents.reversed())))
+        checks["ordered-and-unsorted-recent-retain-success-sequence-despite-clock-rollback"] =
+            orderedRecent.items == recent.items && recent.items.first?.reference.sourceID == "51" && recent.items.last?.reference.sourceID == "2"
         checks["recentCapsBeforeFiltering"] = recent.items.count == 50
         let filtered = try WallpaperLibraryQuery.project(page: .recent, state: .init(search: "0"), catalog: catalog, relationships: recentSnapshot)
         checks["recentDoesNotRefillFromOlderHistory"] = filtered.items.allSatisfy { Int($0.reference.sourceID)! >= 2 } && filtered.items.count < 50
@@ -945,14 +948,12 @@ import Foundation
                     catalog: mixed, relationships: shortLists, omitsPendingMembers: true)
                 checks["small-\(label)-still-omits-pending-owner"] = pending.items == [tail, nativeLast] && pending.unfilteredCount == 2
             }
-
             let composed = ref(.staticImageLibrary, "é"), decomposed = ref(.staticImageLibrary, "e\u{301}")
             let sameBytes = ref(.staticImageLibrary, String(decoding: [0xC3, 0xA9], as: UTF8.self))
             let literalCatalog = WallpaperLibraryCatalog(images: [item(composed, "NFC"), item(decomposed, "NFD")])
             checks["bulk-identity-preserves-distinct-unicode-bytes-and-matches-identical-bytes"] =
                 try WallpaperLibraryQuery.resolve([decomposed, sameBytes, composed], catalog: literalCatalog,
                     relationships: ordinaryRelations).map(\.title) == ["NFD", "NFC", "NFC"]
-
             checks["single-member-request-skips-later-byte-distinct-owner"] = try WallpaperLibraryQuery.resolve(
                 [sameBytes], catalog: literalCatalog, relationships: ordinaryRelations).map(\.title) == ["NFC"]
             let cycleA = ref(.videoLibrary, "single-cycle-a"), cycleB = ref(.steamWorkshop, "single-cycle-b")

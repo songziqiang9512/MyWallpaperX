@@ -139,11 +139,17 @@ nonisolated enum WallpaperLibraryQuery {
     static func libraryExclusionRevisions(for references: Set<WallpaperReference>,
                                          relationships: UserCollectionsSnapshot) throws -> [WallpaperReference: Int64] {
         let resolver = try Resolver(aliases: relationships.aliases)
+        // A large exclusion list can be consumed by a one-item action. In
+        // the no-alias case only requested keys can contribute a revision.
+        // With aliases retain original exclusion validation/error order.
+        let hasAliases = !relationships.aliases.isEmpty
         var revisions: [WallpaperReference: Int64] = [:]
         for exclusion in relationships.excludedLibraryReferences {
             let key = try resolver.canonical(exclusion.reference)
+            if !hasAliases && !references.contains(key) { continue }
             revisions[key] = max(revisions[key] ?? exclusion.revision, exclusion.revision)
         }
+        guard hasAliases else { return revisions }
         var result: [WallpaperReference: Int64] = [:]
         for reference in references { result[reference] = revisions[try resolver.canonical(reference)] }
         return result
@@ -589,15 +595,20 @@ nonisolated enum WallpaperLibraryQuery {
 
     static func recentReferences(_ relationships: UserCollectionsSnapshot, resolver: Resolver) throws -> [WallpaperReference] {
         let recent = relationships.recent
-        var order = Array(recent.indices)
-        order.sort {
-            let lhs = recent[$0].commitSequence, rhs = recent[$1].commitSequence
-            return lhs == rhs ? $0 < $1 : lhs > rhs
-        }
+        guard !recent.isEmpty else { return [] }
+        let order: [Int]?
+        // SQLite already reads this list in success order. Snapshots without
+        // that order still use the stable, original input-order tie breaker.
+        if recent.indices.dropFirst().contains(where: { recent[$0 - 1].commitSequence < recent[$0].commitSequence }) {
+            order = recent.indices.sorted {
+                let lhs = recent[$0].commitSequence, rhs = recent[$1].commitSequence
+                return lhs == rhs ? $0 < $1 : lhs > rhs
+            }
+        } else { order = nil }
         var seen = Set<WallpaperReference>()
         var references: [WallpaperReference] = []
-        for index in order {
-            let reference = try resolver.canonical(recent[index].reference)
+        for offset in recent.indices {
+            let reference = try resolver.canonical(recent[order?[offset] ?? offset].reference)
             if seen.insert(reference).inserted { references.append(reference) }
             if references.count == 50 { break }
         }
