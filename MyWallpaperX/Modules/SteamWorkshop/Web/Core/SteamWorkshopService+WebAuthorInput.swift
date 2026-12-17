@@ -73,20 +73,23 @@ nonisolated final class WebAuthorFileReader {
         return (FileHandle(fileDescriptor: fd, closeOnDealloc: true), before)
     }
 
-    func summary(_ supplied: URL) -> Observation? {
+    func summary(_ supplied: URL, needsWholeFileServiceWorkerSignal: Bool) -> Observation? {
         let url = key(supplied)
         let revision = observe(url)
         guard !Task.isCancelled, let (handle, before) = openRegular(url) else { return nil }
         defer { try? handle.close() }
         let size = Int(before.st_size)
         let maximum = SteamWorkshopService.webStaticAnalysisMaximumFileBytes
-        let data: Data
+        let scan: (content: String, isTruncated: Bool)?
         var extraServiceWorker = false
         do {
             if size <= 1024 * 1024 {
-                data = try handle.read(upToCount: size + 1) ?? Data()
+                let data = try handle.read(upToCount: size + 1) ?? Data()
                 guard data.count == size else { unstable = true; return nil }
-                extraServiceWorker = size > maximum && WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
+                scan = SteamWorkshopService.webStaticAnalysisContent(data: data)
+                if needsWholeFileServiceWorkerSignal, size > maximum {
+                    extraServiceWorker = WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
+                }
             } else {
                 let half = maximum / 2
                 let prefix = try handle.read(upToCount: half) ?? Data()
@@ -94,17 +97,10 @@ nonisolated final class WebAuthorFileReader {
                 try handle.seek(toOffset: UInt64(size - half))
                 let suffix = try handle.read(upToCount: half) ?? Data()
                 guard prefix.count == half, suffix.count == half else { unstable = true; return nil }
-                data = prefix + suffix
+                scan = (SteamWorkshopService.webTruncatedStaticAnalysisContent(prefix: prefix, suffix: suffix), true)
             }
         } catch { return nil }
         if !revision.isCurrent { unstable = true }
-        let scan: (content: String, isTruncated: Bool)?
-        if size > 1024 * 1024 {
-            let half = maximum / 2
-            scan = (String(decoding: data.prefix(half), as: UTF8.self)
-                + "\n/* static analysis truncated */\n"
-                + String(decoding: data.suffix(half), as: UTF8.self), true)
-        } else { scan = SteamWorkshopService.webStaticAnalysisContent(data: data) }
         return scan.map { Observation(content: $0.content, isTruncated: $0.isTruncated,
             containsServiceWorker: extraServiceWorker) }
     }

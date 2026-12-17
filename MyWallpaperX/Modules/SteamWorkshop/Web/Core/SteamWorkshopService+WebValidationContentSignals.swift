@@ -27,18 +27,20 @@ extension SteamWorkshopService {
               let suffix = try? handle.read(upToCount: segmentBytes) else {
             return nil
         }
-        let content = String(decoding: prefix, as: UTF8.self)
-            + "\n/* static analysis truncated */\n"
-            + String(decoding: suffix, as: UTF8.self)
-        return (content, true)
+        return (webTruncatedStaticAnalysisContent(prefix: prefix, suffix: suffix), true)
     }
 
     nonisolated static func webStaticAnalysisContent(data: Data) -> (content: String, isTruncated: Bool)? {
         let maximum = webStaticAnalysisMaximumFileBytes
         if data.count <= maximum { return String(data: data, encoding: .utf8).map { ($0, false) } }
-        return (String(decoding: data.prefix(maximum / 2), as: UTF8.self)
+        return (webTruncatedStaticAnalysisContent(prefix: data.prefix(maximum / 2),
+            suffix: data.suffix(maximum / 2)), true)
+    }
+
+    nonisolated static func webTruncatedStaticAnalysisContent(prefix: Data, suffix: Data) -> String {
+        String(decoding: prefix, as: UTF8.self)
             + "\n/* static analysis truncated */\n"
-            + String(decoding: data.suffix(maximum / 2), as: UTF8.self), true)
+            + String(decoding: suffix, as: UTF8.self)
     }
 
     nonisolated static func webFileContainsServiceWorkerRegistration(_ fileURL: URL) -> Bool {

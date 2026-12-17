@@ -139,11 +139,47 @@ enum Harness {
             "observedRequiresSpectrum": observedRequiresSpectrum,
             "observedIncludesCurrentProcess": observedIncludesCurrentProcess,
             "observedScopeEpochs": observedScopeEpochs,
+            "snapshot": snapshotChecks(),
             "routing": routingChecks(),
             "latestHandoff": latestHandoffChecks(),
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func snapshotChecks() -> [String: Bool] {
+        let right = (0..<16).map { Float($0) / 15 }
+        var dirty = Array(repeating: Float.zero, count: 32)
+        dirty[1] = -0.0
+        dirty[2] = .nan
+        dirty[3] = -.infinity
+        dirty[4] = -9
+        dirty[31] = 1.25
+        let input = SceneAudioSpectrumSnapshot(left: [], right: right, left32: dirty,
+            right32: Array(repeating: 0.5, count: 31), left64: [], right64: [],
+            generation: 42)
+        let silent = SceneAudioSpectrumSnapshot.silent
+        let missingBands = input.left == silent.left && input.right32 == silent.right32
+            && input.left64 == silent.left64 && input.right64 == silent.right64
+        let normalizedBits = Array(input.left32.prefix(31)).map(\.bitPattern)
+
+        let inbox = SceneAudioSpectrumInbox(uptime: { 2 })
+        inbox.publish(left: [], right: right)
+        let previous = inbox.latest()
+        var edited = right
+        edited[15] = 0
+        inbox.publish(left: [], right: edited)
+        let current = inbox.latest()
+        return [
+            "wrong-length-zeroes-one-side": missingBands,
+            "canonical-positive-zero": normalizedBits == Array(repeating: 0, count: 31),
+            "right-and-tail-preserved": input.right == right && input.left32[31] == 1.25,
+            "generation-not-rewritten": input.generation == 42 && !input.isSilent,
+            "published-arrays-have-value-semantics": previous.right == right
+                && current.right == edited && previous.right[15] == 1,
+            "missing-widths-use-canonical-silence": current.left32 == silent.left32
+                && current.right64 == silent.right64 && silent.isSilent,
+        ]
     }
 
     static func routingChecks() -> [String: Bool] {
@@ -263,6 +299,10 @@ class SceneAudioCaptureScopeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_snapshot_keeps_valid_bands_and_canonicalizes_wrong_or_signed_zeros(self) -> None:
+        for key, passed in self.payload["snapshot"].items():
+            self.assertTrue(passed, key)
 
     def test_only_matching_applied_scope_tokens_publish(self) -> None:
         for key in (

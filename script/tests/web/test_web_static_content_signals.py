@@ -59,9 +59,11 @@ import Foundation
                                   style: "body:hover{ background:url('textures/clip.webm'); }"]
         let before = Set([page, script, style])
         var seen: [String] = [], checked: [String] = [], observed: [String] = []
+        var wholeFileSignalDemand: [Bool] = []
         let summary = service.resolvedWebStaticContentSummary(for: .init(), entryURL: page, rootURL: root,
             propertyDefinitions: [.init(kind: .directory, directoryMode: "FETCHALL"), .init(kind:.directory, directoryMode:"ondemand")],
-            read: { url in
+            read: { url, needsWholeFileServiceWorkerSignal in
+                wholeFileSignalDemand.append(needsWholeFileServiceWorkerSignal)
                 seen.append(url.lastPathComponent)
                 return data[url].map { .init(content: $0, isTruncated: url == script, containsServiceWorker: false) }
             },
@@ -70,6 +72,7 @@ import Foundation
                 observed.append("\(source.lastPathComponent):\(path):\(url?.lastPathComponent ?? "nil")")
             })
         precondition(seen == ["index.html", "a.js", "b.css"] && checked.count == 304)
+        precondition(wholeFileSignalDemand == [true, false, false], "service-worker signal is resolved once without pruning any reads")
         precondition(checked.filter { $0 == "a.js" }.count == 301 && checked.contains(missed.lastPathComponent))
         precondition(observed.count == checked.count && observed.first == "index.html:a.js:a.js")
         precondition(summary.referencesSchemeColorUserProperty && summary.hasUncertainUserPropertyUsage

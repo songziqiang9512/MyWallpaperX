@@ -45,7 +45,7 @@ extension SteamWorkshopService {
         entryURL: URL,
         rootURL: URL,
         propertyDefinitions: [SteamWorkshopWebPropertyDefinition],
-        read: ((URL) -> WebAuthorFileReader.Observation?)? = nil,
+        read: ((URL, Bool) -> WebAuthorFileReader.Observation?)? = nil,
         exists: ((URL) -> Bool)? = nil,
         observeReference: ((String, URL, URL?) -> Void)? = nil
     ) -> ResolvedWebStaticContentSummary {
@@ -76,10 +76,10 @@ extension SteamWorkshopService {
         while let fileURL = pendingFiles.popFirst() {
             guard !Task.isCancelled else { break }
             let observation: WebAuthorFileReader.Observation?
-            if let read { observation = read(fileURL) }
+            if let read { observation = read(fileURL, !usesServiceWorkerRegistration) }
             else { observation = Self.webStaticAnalysisContent(from: fileURL).map {
                 WebAuthorFileReader.Observation(content: $0.content, isTruncated: $0.isTruncated,
-                    containsServiceWorker: $0.isTruncated && Self.webFileContainsServiceWorkerRegistration(fileURL))
+                    containsServiceWorker: !usesServiceWorkerRegistration && $0.isTruncated && Self.webFileContainsServiceWorkerRegistration(fileURL))
             } }
             guard let scan = observation else {
                 hasUncertainUserPropertyUsage = true
