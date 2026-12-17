@@ -17,55 +17,52 @@ nonisolated enum SceneGraphConditionSchemaEvidenceCompiler {
         authoredPlans: [Graph],
         shaderContracts: [SceneShaderContract]
     ) -> [Graph.EffectKey: Evidence] {
-        let records = Dictionary(grouping: authoredPlans.flatMap { graph in
-            graph.effects.map { (key: $0.key, graph: graph, effect: $0) }
-        }, by: { $0.key })
+        let effectCounts = authoredPlans.reduce(into: [Graph.EffectKey: Int]()) { counts, graph in
+            for effect in graph.effects { counts[effect.key, default: 0] += 1 }
+        }
+        guard !effectCounts.isEmpty else { return [:] }
+        lazy var layersByID = Dictionary(grouping: descriptor.layers, by: \.id)
+        lazy var materialsByID = Dictionary(grouping: descriptor.materialPasses, by: \.id)
+        lazy var contractsByPath = Dictionary(grouping: shaderContracts) { normalized($0.identity) }
+        // The outer Optional means not evaluated, not a rejected contract.
+        var factsByPath: [String: ContractFacts?] = [:]
+        func facts(for node: Graph.Node) -> ContractFacts? {
+            guard let materialID = node.materialPassID,
+                  let material = unique(materialsByID[materialID]),
+                  normalized(material.materialPath) == normalized(node.materialPath ?? ""),
+                  let shaderPath = material.shaderPath else { return nil }
+            let path = normalized(shaderPath)
+            if let cached = factsByPath[path] { return cached }
+            let value = unique(contractsByPath[path]).flatMap(contractFacts)
+            factsByPath[path] = .some(value)
+            return value
+        }
         var result: [Graph.EffectKey: Evidence] = [:]
-        for key in records.keys.sorted(by: less) {
-            guard let matches = records[key], matches.count == 1,
-                  let record = matches.first,
-                  let evidence = evidence(
-                      graph: record.graph,
-                      effect: record.effect,
-                      descriptor: descriptor,
-                      shaderContracts: shaderContracts
-                  ) else { continue }
-            result[key] = evidence
+        for graph in authoredPlans {
+            guard !graph.effects.isEmpty,
+                  let layer = unique(layersByID[graph.layerID]) else { continue }
+            let nodesByEffect = Dictionary(grouping: graph.nodes.lazy.filter { $0.kind == .material }, by: \.effect)
+            for effect in graph.effects {
+                let key = effect.key
+                guard effectCounts[key] == 1, graph.layerID == key.layerID,
+                      layer.effects.indices.contains(key.effectIndex),
+                      layer.effects[key.effectIndex].id == key.descriptorID,
+                      let nodes = nodesByEffect[key] else { continue }
+                var stableZeroKeys: Set<String> = []
+                var unsafeKeys: Set<String> = []
+                let supported = nodes.allSatisfy { node in
+                    guard let evidence = facts(for: node) else { return false }
+                    stableZeroKeys.formUnion(evidence.stableZeroKeys)
+                    unsafeKeys.formUnion(evidence.unsafeKeys)
+                    return true
+                }
+                if supported {
+                    stableZeroKeys.subtract(unsafeKeys)
+                    result[key] = .init(keysProvenZeroWhenMissing: stableZeroKeys)
+                }
+            }
         }
         return result
-    }
-
-    private static func evidence(
-        graph: Graph,
-        effect: Graph.Effect,
-        descriptor: SceneRenderDescriptor,
-        shaderContracts: [SceneShaderContract]
-    ) -> Evidence? {
-        guard graph.layerID == effect.key.layerID,
-              let layer = unique(descriptor.layers.filter { $0.id == graph.layerID }),
-              layer.effects.indices.contains(effect.key.effectIndex),
-              layer.effects[effect.key.effectIndex].id == effect.key.descriptorID else {
-            return nil
-        }
-        let nodes = graph.nodes.filter { $0.effect == effect.key && $0.kind == .material }
-        guard !nodes.isEmpty else { return nil }
-
-        var stableZeroKeys: Set<String> = []
-        var unsafeKeys: Set<String> = []
-        for node in nodes {
-            guard let materialID = node.materialPassID,
-                  let material = unique(descriptor.materialPasses.filter {
-                      $0.id == materialID
-                  }), normalized(material.materialPath) == normalized(node.materialPath ?? ""),
-                  let shaderPath = material.shaderPath,
-                  let contract = unique(shaderContracts.filter {
-                      normalized($0.identity) == normalized(shaderPath)
-                  }), let facts = contractFacts(contract) else { return nil }
-            stableZeroKeys.formUnion(facts.stableZeroKeys)
-            unsafeKeys.formUnion(facts.unsafeKeys)
-        }
-        stableZeroKeys.subtract(unsafeKeys)
-        return Evidence(keysProvenZeroWhenMissing: stableZeroKeys)
     }
 
     private static func contractFacts(_ contract: SceneShaderContract) -> ContractFacts? {
@@ -215,12 +212,8 @@ nonisolated enum SceneGraphConditionSchemaEvidenceCompiler {
         path.replacingOccurrences(of: "\\", with: "/").lowercased()
     }
 
-    private static func unique<T>(_ values: [T]) -> T? {
-        values.count == 1 ? values[0] : nil
-    }
-
-    private static func less(_ lhs: Graph.EffectKey, _ rhs: Graph.EffectKey) -> Bool {
-        (lhs.layerID, lhs.effectIndex, lhs.descriptorID)
-            < (rhs.layerID, rhs.effectIndex, rhs.descriptorID)
+    private static func unique<T>(_ values: [T]?) -> T? {
+        guard let values, values.count == 1 else { return nil }
+        return values[0]
     }
 }

@@ -334,6 +334,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                 structuralUtilityDependencyConsumerLayerIDs,
             admittedResolvedMaterialReferences: productDependencyReferences
         )
+        lazy var definitionsByPath = Dictionary(grouping: descriptor.effectDefinitions) { normalized($0.relativePath) }
         let potentialBindingsByConsumerLayerID = SceneDependencyRenderPlan
             .potentialNamedBindings(
             descriptor: descriptor,
@@ -374,6 +375,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             $0.layerID
         })
         let candidateLayerIDs = activeLayerIDs.union(rawGroups.keys).union(dynamicLayerIDs)
+        lazy var referencesByConsumerID = Dictionary(grouping: dependencyPlan.references, by: \.consumerLayerID)
         return candidateLayerIDs.sorted().map { layerID in
             let layers = descriptorGroups[layerID] ?? []
             guard layers.count == 1, let layer = layers.first else {
@@ -381,9 +383,6 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layerID: layerID,
                     result: .failure(failure("descriptor-layer-count"))
                 )
-            }
-            let layerReferences = dependencyPlan.references.filter {
-                $0.consumerLayerID == layerID
             }
             let binding = dependencyPlan.bindingsByConsumerLayerID[layerID]
             // Candidates prepare sources, not reads. Program compilation decides
@@ -396,7 +395,9 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layer: layer,
                     graph: (rawGroups[layerID]?.count == 1)
                         ? rawGroups[layerID]?.first : nil,
-                    references: layerReferences,
+                    references: candidateLayerIDs.count == 1
+                        ? dependencyPlan.references.filter { $0.consumerLayerID == layerID }
+                        : referencesByConsumerID[layerID] ?? [],
                     binding: binding,
                     aggregate: dependencyPlan
                         .multiProviderAggregatesByConsumerLayerID[layerID]
@@ -470,6 +471,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layer: layer,
                     plannedEffects: plannedEffects,
                     descriptor: descriptor,
+                    definitionsByPath: definitionsByPath,
                     dependencyOwnership: dependencyOwnership,
                     potentialExternalPrimaryBindings:
                         potentialExternalPrimaryBindings,
@@ -521,6 +523,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         layer: SceneRenderDescriptor.Layer,
         plannedEffects: [(offset: Int, element: SceneRenderDescriptor.EffectDescriptor)],
         descriptor: SceneRenderDescriptor,
+        definitionsByPath: [String: [SceneEffectDefinition]],
         dependencyOwnership: SceneResolvedMaterialDependencyOwnership,
         potentialExternalPrimaryBindings: [SceneDependencyRenderPlan.Binding],
         initiallyInactiveEffectKeys: Set<Graph.EffectKey>,
@@ -547,7 +550,6 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             let nodesByIndex = Dictionary(grouping: graph.nodes, by: \.nodeIndex)
             let targetsByEffect = Dictionary(grouping: graph.renderTargets, by: \.texture.effect)
             let blockersByEffect = Dictionary(grouping: graph.blockers, by: \.effect)
-            let definitionsByPath = Dictionary(grouping: descriptor.effectDefinitions, by: { normalized($0.relativePath) })
             for effect in graph.effects {
                 let definitions = definitionsByPath[normalized(effect.definitionPath)] ?? []
                 guard definitions.count == 1, let definition = definitions.first else {
