@@ -549,15 +549,10 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
 
     struct InteractiveRegion {
-        let id: String
         let normalizedRect: CGRect
+        let preheatRect: CGRect
         let allowsClick: Bool
         let allowsDrag: Bool
-    }
-
-    struct InteractiveRegionRegistration {
-        let regions: [InteractiveRegion]
-        let source: String
     }
 
     final class DirectoryWatcher {
@@ -655,10 +650,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var cachedDesktopInputWindowAllowsForwarding = false
     var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
     var interactiveRegionsByScreen: [CGDirectDisplayID: [InteractiveRegion]] = [:]
-    var interactiveRegionRegistrationByScreen: [CGDirectDisplayID: InteractiveRegionRegistration] = [:]
     var transientCaptureReleaseWorkItems: [CGDirectDisplayID: DispatchWorkItem] = [:]
     var transientCaptureActiveScreenID: CGDirectDisplayID?
-    var lastPreheatedRegionIDByScreen: [CGDirectDisplayID: String] = [:]
     #if DEBUG
     var debugSnapshotLumaSamplesByScreen: [CGDirectDisplayID: [String: [Double]]] = [:]
     var debugStartupSurfaceTimings: [CGDirectDisplayID: WebDaemonStartupSurfaceTimingObservation]?

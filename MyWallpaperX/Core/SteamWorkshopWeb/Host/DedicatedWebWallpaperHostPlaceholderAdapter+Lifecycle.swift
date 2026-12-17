@@ -92,7 +92,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         refreshReadableResourceRoots()
         syncFetchAllDirectoryProperties()
         if !shouldRebuildSurfaces, !surfaces.isEmpty {
-            installDefaultInteractiveRegionsIfNeeded()
             // 装载失败在异步完成回调里以同一 message failCurrentLaunch。
             reloadTrackedSurfaces(for: request, localEntryURL: entryURL)
             return
@@ -225,7 +224,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             }
             scheduleDebugEvidenceIfNeeded()
         }
-        installDefaultInteractiveRegionsIfNeeded()
     }
 
     func displayInputs(for screen: NSScreen, screenID: CGDirectDisplayID) -> SurfaceDisplayInputs {
@@ -347,14 +345,12 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 return
             }
             guard let regions = parseInteractiveRegions(from: message.body) else { return }
-            let source = ((message.body as? [String: Any])?["source"] as? String) ?? "page-script"
-            updateInteractiveRegions(regions, source: source, screenID: screenID)
+            interactiveRegionsByScreen[screenID] = regions
         case "wallpaperHostReady":
             guard let webView = self.webView(for: userContentController) else { return }
             let screenID = screenID(for: webView)
             if isMainFrame, let screenID,
                !recoveringWebContentScreenIDs.contains(screenID) {
-                installDefaultInteractiveRegionsIfNeeded()
                 applyCompatibilityState(to: webView)
                 startSyntheticInputForwardingIfNeeded()
 #if DEBUG

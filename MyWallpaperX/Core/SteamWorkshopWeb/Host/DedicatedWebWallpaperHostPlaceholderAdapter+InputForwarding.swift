@@ -21,9 +21,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             return
         }
 
-        guard shouldForwardMouseEventToWallpaper(at: screenLocation),
-              let destinationSurface = targetSurface(at: screenLocation) else {
-            lastPassivePointerLocation = nil
+        guard let destinationSurface = admittedPointerSurface(at: screenLocation) else {
             clearSyntheticHoverState()
             return
         }
@@ -129,8 +127,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 admittedDesktopGestureScreenByButton.removeValue(forKey: buttonNumber)
                 // Gesture ownership is decided only at mouse-down. A drag that began in another
                 // app is never admitted later merely because the pointer reaches bare desktop.
-                guard shouldForwardMouseEventToWallpaper(at: screenLocation),
-                      let surface = targetSurface(at: screenLocation) else {
+                guard let surface = admittedPointerSurface(at: screenLocation) else {
                     return nil
                 }
                 admittedDesktopGestureScreenByButton[buttonNumber] = surface.screenID
@@ -147,8 +144,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             }
         }
 
-        guard shouldForwardMouseEventToWallpaper(at: screenLocation) else { return nil }
-        return targetSurface(at: screenLocation)
+        return admittedPointerSurface(at: screenLocation)
     }
 
     func desktopGestureButtonNumber(for event: NSEvent) -> Int? {
@@ -255,11 +251,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             normalizedY: normalizedPoint.y,
             screenID: surface.screenID
         )
-        let nextRegionID = preheatedRegion?.id
-        if lastPreheatedRegionIDByScreen[surface.screenID] != nextRegionID {
-            lastPreheatedRegionIDByScreen[surface.screenID] = nextRegionID
-        }
-
         guard let preheatedRegion else {
             if transientCaptureActiveScreenID == surface.screenID {
                 scheduleTransientMouseCaptureRelease(for: surface.screenID, delay: Self.transientCaptureDuration)

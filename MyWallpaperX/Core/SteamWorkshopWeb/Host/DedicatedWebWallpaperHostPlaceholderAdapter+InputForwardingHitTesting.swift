@@ -8,8 +8,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         cachedDesktopInputWindowAllowsForwarding = false
     }
 
-    func shouldForwardMouseEventToWallpaper(at screenLocation: NSPoint) -> Bool {
-        guard targetSurface(at: screenLocation) != nil else { return false }
+    func admittedPointerSurface(at screenLocation: NSPoint) -> HostSurface? {
+        guard let surface = targetSurface(at: screenLocation) else { return nil }
 
         // Ask AppKit which window would really receive a mouse-down here. This keeps every
         // synthetic input path aligned with the WindowServer instead of guessing from bounds.
@@ -19,15 +19,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         )
         guard targetWindowNumber > 0 else {
             resetDesktopInputEligibilityCache()
-            return false
+            return nil
         }
 
         if surfaces.values.contains(where: { $0.window.windowNumber == targetWindowNumber }) {
-            return true
+            return surface
         }
 
         if cachedDesktopInputWindowNumber == targetWindowNumber {
-            return cachedDesktopInputWindowAllowsForwarding
+            return cachedDesktopInputWindowAllowsForwarding ? surface : nil
         }
 
         // Unknown and non-desktop targets fail closed. In particular, window sharing state
@@ -35,10 +35,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let allowsForwarding = PlaybackDesktopInputAdmission.allowsDesktopWindow(windowNumber: targetWindowNumber)
         cachedDesktopInputWindowNumber = targetWindowNumber
         cachedDesktopInputWindowAllowsForwarding = allowsForwarding
-        return allowsForwarding
+        return allowsForwarding ? surface : nil
     }
 
-    func targetSurface(at screenLocation: NSPoint) -> HostSurface? {
+    private func targetSurface(at screenLocation: NSPoint) -> HostSurface? {
         surfaces.values.first { surface in
             let screenFrame = surface.window.screen?.frame ?? surface.window.frame
             return screenFrame.contains(screenLocation)

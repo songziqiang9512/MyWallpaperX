@@ -258,6 +258,26 @@ typealias Sequence = WallpaperPlaybackSequence
         removedQueue.updateSource(try snapshot([entry("c", playable: false), d, entry("new")], 3), reason: .explicitMembers)
         checks["removedQueuePinsAdmittedFirstSkipsUnavailableAndAppendsNewMembers"] =
             removedQueue.upcomingReferences(mode: .sequential) == [a.reference, d.reference, ref("new")]
+        // After two explicit edits, directions retain independent history.
+        // The old ring gave next=[c,d,a] and previous=[a,d,c].
+        var twoRemovals = start(b)
+        let inserted = entry("brand-new")
+        twoRemovals.updateSource(try snapshot([inserted, d, a, c], 2), reason: .explicitMembers)
+        checks["removedAnchorUsesCircularSurvivorsBeforeNewListOrder"] =
+            twoRemovals.upcomingReferences(mode: .sequential) == [c, d, a, inserted].map(\.reference)
+        let latest = entry("newest")
+        twoRemovals.updateSource(try snapshot([latest, inserted, d, c], 3), reason: .explicitMembers)
+        var priorDirection = twoRemovals
+        checks["secondEditPreservesEachOwnRemovalBoundaryBeforeFurtherInserts"] =
+            twoRemovals.upcomingReferences(mode: .sequential) == [c, d, inserted, latest].map(\.reference)
+            && priorDirection.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in -1 })?.entry == d
+        let unrelatedRows = (0..<80).map { entry("other-\($0)") }
+        var tinySubset = start(b, from: try snapshot([a, b, c] + unrelatedRows + [d]))
+        tinySubset.updateSource(try snapshot([d, c], 2), reason: .explicitMembers)
+        var reverseSubset = tinySubset
+        checks["bothDirectionsKeepSparseSurvivingCircleIndependentOfNewOrder"] =
+            tinySubset.upcomingReferences(mode: .sequential) == [c.reference, d.reference]
+            && reverseSubset.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in -1 })?.entry == d
         var endedAfterRemoval = edited
         checks["removedCurrentVideoEndedStillUsesResolvedSuccessor"] = endedAfterRemoval.proposeAdvance(mode: .sequential, cause: .ended, chooseIndex: { _ in 0 })?.entry == c
         let successor = edited.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })!
