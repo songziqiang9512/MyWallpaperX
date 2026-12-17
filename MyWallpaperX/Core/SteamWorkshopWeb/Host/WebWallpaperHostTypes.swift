@@ -466,6 +466,11 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         }
     }
 
+    struct RandomFilePool {
+        let paths: [String]
+        let refreshedAt: TimeInterval
+    }
+
     struct DirectorySyncStatus {
         let snapshot: DirectorySnapshot
         let isAccessible: Bool
@@ -588,8 +593,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var directorySnapshotsByProperty: [String: DirectorySnapshot] = [:]
     // 键含屏幕维度：目录访问错误通知按屏去重，多显示器各自收到状态迁移。
     var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
-    var randomFileSnapshotsByDirectoryPath: [String: DirectorySnapshot] = [:]
-    var randomFileSnapshotRefreshedAtByDirectoryPath: [String: TimeInterval] = [:]
+    var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     var randomFileEnumeratingDirectoryPaths = Set<String>()
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?

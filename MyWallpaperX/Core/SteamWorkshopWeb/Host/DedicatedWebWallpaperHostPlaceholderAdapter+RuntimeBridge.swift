@@ -318,7 +318,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                       snapshot.sourceDirectoryPath == candidateURL.path else { return nil }
                 resolvedURL = snapshot.filesByPath.keys.randomElement().map { URL(fileURLWithPath: $0) }
             } else {
-                resolvedURL = randomFileURL(in: candidateURL)
+                scheduleRandomFileSnapshotRefresh(in: candidateURL, request: request)
+                resolvedURL = randomFilePoolsByDirectoryPath[candidateURL.path]?.paths.randomElement()
+                    .map { URL(fileURLWithPath: $0) }
             }
         } else {
             resolvedURL = candidateURL
@@ -330,65 +332,44 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         return absoluteLocalSchemeURL(for: authorized)
     }
 
-    /// 主线程只从后台枚举出的目录快照里取随机值：目录树遍历一律在
-    /// directorySyncQueue 上进行（复用 fetchall 目录同步的枚举实现
-    /// directorySyncStatus(forPath:)），不再随每次随机请求阻塞主线程。
-    func randomFileURL(in directoryURL: URL) -> URL? {
-        let cacheKey = randomFileCacheKey(for: directoryURL)
-        guard let snapshot = randomFileSnapshotsByDirectoryPath[cacheKey] else {
-            // 快照未就绪：触发后台补枚举，本轮让页面拿到空结果（与属性缺失
-            // 同一条 fail-soft 路径），绝不在主线程同步遍历目录树。
-            scheduleRandomFileSnapshotRefresh(for: directoryURL)
-            return nil
-        }
-        scheduleRandomFileSnapshotRefresh(for: directoryURL)
-        return snapshot.filesByPath.keys.randomElement()
-            .map { URL(fileURLWithPath: $0).standardizedFileURL }
-    }
-
     func resetRandomFileSnapshots() {
-        randomFileSnapshotsByDirectoryPath.removeAll()
-        randomFileSnapshotRefreshedAtByDirectoryPath.removeAll()
+        randomFilePoolsByDirectoryPath.removeAll()
         randomFileEnumeratingDirectoryPaths.removeAll()
     }
 
     func refreshRandomFileSnapshots() {
+        guard let request = currentRequest else { return }
         for selection in currentResourceProperties().selections.values
             where selection.kind == .directory && !selection.usesFetchAll {
-            scheduleRandomFileSnapshotRefresh(for: URL(fileURLWithPath: selection.path))
+            guard let url = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: selection.path), kind: .directory,
+                rootURL: request.rootURL, grants: request.resourceGrants) else { continue }
+            scheduleRandomFileSnapshotRefresh(in: url, request: request)
         }
     }
 
-    private func randomFileCacheKey(for directoryURL: URL) -> String {
-        directoryURL.resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
-    private func scheduleRandomFileSnapshotRefresh(for directoryURL: URL) {
-        guard let request = currentRequest,
-              let directoryURL = WebWallpaperResourceGrant.authorizedURL(directoryURL, kind: .directory,
-                rootURL: request.rootURL, grants: request.resourceGrants) else { return }
-        let cacheKey = randomFileCacheKey(for: directoryURL)
-        guard randomFileEnumeratingDirectoryPaths.contains(cacheKey) == false else { return }
-        if let refreshedAt = randomFileSnapshotRefreshedAtByDirectoryPath[cacheKey],
-           ProcessInfo.processInfo.systemUptime - refreshedAt < Self.randomFileSnapshotRefreshInterval {
+    // Both callers already resolved and authorized this directory for this request.
+    // The worker rechecks at IO and each chosen file is still checked before delivery.
+    private func scheduleRandomFileSnapshotRefresh(in authorizedDirectory: URL, request: WallpaperEngine.WebWallpaperLaunchRequest) {
+        let directoryPath = authorizedDirectory.path
+        if let pool = randomFilePoolsByDirectoryPath[directoryPath],
+           ProcessInfo.processInfo.systemUptime - pool.refreshedAt < Self.randomFileSnapshotRefreshInterval {
             return
         }
-        randomFileEnumeratingDirectoryPaths.insert(cacheKey)
+        guard randomFileEnumeratingDirectoryPaths.insert(directoryPath).inserted else { return }
         let requestID = request.id
         let revision = request.resourceRevision
         let cancellation = directoryResourceCancellation
-        let directoryPath = directoryURL.path
         directorySyncQueue.async { [weak self] in
             guard let self else { return }
             let status = self.directorySyncStatus(forPath: directoryPath,
                 rootURL: request.rootURL, grants: request.resourceGrants, cancellation: cancellation)
+            let paths = Array(status.snapshot.filesByPath.keys)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 guard self.currentRequest?.id == requestID,
                       self.currentRequest?.resourceRevision == revision else { return }
-                self.randomFileEnumeratingDirectoryPaths.remove(cacheKey)
-                self.randomFileSnapshotsByDirectoryPath[cacheKey] = status.snapshot
-                self.randomFileSnapshotRefreshedAtByDirectoryPath[cacheKey] = ProcessInfo.processInfo.systemUptime
+                self.randomFileEnumeratingDirectoryPaths.remove(directoryPath)
+                self.randomFilePoolsByDirectoryPath[directoryPath] = RandomFilePool(paths: paths, refreshedAt: ProcessInfo.processInfo.systemUptime)
             }
         }
     }

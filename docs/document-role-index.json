@@ -1244,9 +1244,9 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "58c11457f869731466d9c4605928235ca0f3320af17c13b2b63993f36abf8f0e",
+        "sourceSHA256": "8be0d1ad5df78716bcec9230fdc9317f119392e9388217b47ad97f99296f1ad2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 fetchall 目录同步、资源换代和多属性共享 watcher 的合同；目录事件不撤销同代结果。",
+        "scope": "核对 fetchall 快照与随机文件池的不同消费者、刷新边界和授权换代。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },
