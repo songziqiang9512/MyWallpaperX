@@ -269,11 +269,24 @@ nonisolated enum WallpaperLibraryQuery {
             tagMatches[tag] = (tag, matched)
             return matched
         }
+        // This receipt is local to one page query and records only the
+        // acceptance of the same short, byte-identical dimension labels.
+        var resolutionMatches: [String: (text: String, matches: Bool)] = [:]
+        func matchesResolution(_ text: String?) -> Bool {
+            guard let text else { return state.resolutions.contains(.unknown) }
+            guard text.utf8.count <= 40 else { return state.resolutions.contains(.init(metadataText: text)) }
+            if let cached = resolutionMatches[text], cached.text.utf8.elementsEqual(text.utf8) { return cached.matches }
+            let match = state.resolutions.contains(.init(metadataText: text))
+            if resolutionMatches.count < 16 {
+                resolutionMatches[text] = (text, match)
+            }
+            return match
+        }
         func matchesQuery(_ item: WallpaperContentItem) -> Bool {
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
                   state.kinds.isEmpty || state.kinds.contains(item.kind),
                   state.ratings.isEmpty || state.ratings.contains(item.metadata.contentRating ?? .unknown),
-                  state.resolutions.isEmpty || state.resolutions.contains(.init(metadataText: item.metadata.resolutionText)) else { return false }
+                  state.resolutions.isEmpty || matchesResolution(item.metadata.resolutionText) else { return false }
             guard !search.isEmpty else { return true }
             if matchesProvider(item.reference.provider) || matches(item.title) || memberships.contains(item.reference) { return true }
             switch item.providerReference.provider {

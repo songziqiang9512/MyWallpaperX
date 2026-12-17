@@ -76,8 +76,6 @@ import Foundation
             ]
             checks["resolution-facts-match-exact-orientations-and-distinguish-other-from-missing"] =
                 dimensions.allSatisfy { WallpaperContentResolution(metadataText: $0.0) == $0.1 }
-        }
-        do {
             let labels: [String?] = [
                 "1920×1080", "1280X720", "1920×1080", nil, "1280X720", "1920xx1080",
                 "\t1920 × 1080\n", "1920 × 0", " +01920 X 001080 ", "\u{2002}1920x1080\u{a0}",
@@ -87,6 +85,7 @@ import Foundation
                 item(ref(.wallhaven, "size-\(index)"), "Size \(index)", kind: .image, resolution: text)
             }
             let direct = WallpaperLibraryCatalog(images: rows), plain = snapshot(aliases: [])
+            checks.merge(try verifyDimensionQueryReuse(plain)) { _, result in result }
             for (name, facets, expected) in [("all", Set(WallpaperContentResolution.allCases), Array(rows.indices)),
                 ("mixed", [.fhd, .other], [0, 1, 2, 4, 6, 8, 9, 11]), ("empty", [.qhd], [])] {
                 let page = try WallpaperLibraryQuery.project(page: .images, state: .init(search: "Size",

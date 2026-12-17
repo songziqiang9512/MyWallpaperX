@@ -30,7 +30,8 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
                  "MyWallpaperX/Models/VideoWallpaper.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
                  "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
-                 "script/tests/fixtures/WallpaperLibraryQueryHarness.swift"]
+                 "script/tests/fixtures/WallpaperLibraryQueryHarness.swift",
+                 "script/tests/fixtures/WallpaperLibraryResolutionChecks.swift"]
         catalog = 'MyWallpaperX/Resources/Localizable.xcstrings'
         observed = paths + [catalog, 'script/tests/ui/test_wallpaper_library_query.py']
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}
@@ -43,7 +44,8 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
             enum_marker = 'nonisolated enum WallpaperLibraryQuery {'
             self.assertEqual(query.count(enum_marker), 1, enum_marker)
             counters = ('resolverInitializations', 'locatorReads', 'membershipReads', 'favoriteDateReads', 'recentDateReads',
-                        'contentResolutions', 'normalizedDTOs', 'unavailableDTOs', 'itemWrites', 'locatorWrites')
+                        'contentResolutions', 'normalizedDTOs', 'unavailableDTOs', 'itemWrites', 'locatorWrites',
+                        'resolutionParses')
             query = query.replace(enum_marker, enum_marker + '\n' + '\n'.join(
                 f'    nonisolated(unsafe) static var {name} = 0' for name in counters), 1)
             seams = {
@@ -74,6 +76,12 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
             for marker in locator_assignments:
                 query = query.replace(marker, 'WallpaperLibraryQuery.locatorWrites += 1; ' + marker)
             query_path.write_text(query)
+            content_path = work / "WallpaperContent.swift"
+            content = content_path.read_text()
+            resolution = "    init(metadataText: String?) {"
+            self.assertEqual(content.count(resolution), 1)
+            content_path.write_text(content.replace(resolution,
+                resolution + "\n        WallpaperLibraryQuery.resolutionParses += 1", 1))
             # Source names come from Bundle.main even in this windowless query test.
             binary = prepare_native_app(work, "WallpaperLibraryQueryChecks")
             resources = binary.parents[1] / "Resources"

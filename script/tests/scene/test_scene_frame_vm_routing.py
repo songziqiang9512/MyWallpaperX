@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 
@@ -253,6 +256,64 @@ class SceneFrameVMRoutingTests(unittest.TestCase):
             "raw.kind == UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_DESTROY.rawValue)\n                    ? .destroy : .upsert",
             mutations,
         )
+
+
+    def test_scene_media_observations_are_only_sampled_for_a_present_vm(self) -> None:
+        swiftc = shutil.which("swiftc")
+        if swiftc is None:
+            self.skipTest("Swift compiler unavailable")
+        frame = FRAME_DRIVER_SOURCE.read_text()
+        current = frame[frame.index("        let sceneScriptLayerSnapshotFailure:"):
+                        frame.index("            try launchContext.propertyVectorScriptProgram.domain?.publishAnimationEvents(")]
+        video = current[current.index("videoSnapshots:"):current.index("soundPlaybackSnapshots:")].strip().rstrip(",")
+        tex = current[current.index("textureAnimationSnapshots:"):
+                      current.index("particlePlaybackObservations:")].strip().rstrip(",")
+        harness = """
+        import Foundation
+        struct Video { static let empty = Self() }
+        struct TEX {}
+        class VideoRegistry {
+            var pulls = 0
+            func sceneScriptSnapshots(hostTime: Double) -> Video { pulls += 1; return Video() }
+        }
+        class TEXRuntime {
+            var pulls = 0
+            func snapshots(sceneTime: Double) -> TEX { pulls += 1; return TEX() }
+        }
+        struct LaunchContext { let textureAnimationPlaybackRuntime: TEXRuntime }
+        struct Timing { let hostTime = 12.0; let sceneTime = 8.0 }
+        struct Domain {
+            func publishLayerSnapshot(videoSnapshots: Video, textureAnimationSnapshots: TEX) {}
+        }
+        @main enum Harness {
+            static func main() {
+                let timing = Timing()
+                let videoTextureSourceRegistry: VideoRegistry? = VideoRegistry()
+                let launchContext = LaunchContext(textureAnimationPlaybackRuntime: TEXRuntime())
+                func publish(_ domain: Domain?) {
+                    domain?.publishLayerSnapshot(
+        """ + video + ", " + tex + """
+                    )
+                }
+                publish(nil)
+                precondition(videoTextureSourceRegistry?.pulls == 0)
+                precondition(launchContext.textureAnimationPlaybackRuntime.pulls == 0)
+                publish(Domain())
+                precondition(videoTextureSourceRegistry?.pulls == 1)
+                precondition(launchContext.textureAnimationPlaybackRuntime.pulls == 1)
+            }
+        }
+        """
+        with tempfile.TemporaryDirectory(prefix="mwx-scene-vm-demand-") as temporary:
+            directory = Path(temporary)
+            source = directory / "Demand.swift"
+            binary = directory / "demand"
+            source.write_text(harness)
+            built = subprocess.run([swiftc, "-parse-as-library", str(source), "-o", str(binary)],
+                                   text=True, capture_output=True, timeout=45)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            ran = subprocess.run([str(binary)], text=True, capture_output=True, timeout=10)
+            self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
 
 
     def test_media_coordinator_observes_each_program_event_once_per_frame(self) -> None:

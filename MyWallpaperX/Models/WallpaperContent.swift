@@ -144,7 +144,15 @@ nonisolated enum WallpaperContentResolution: String, CaseIterable, Codable, Send
            let width = pixels(text[..<split]),
            let height = pixels(text[text.index(after: split)...]),
            width > 0, height > 0 {
-            self = Self(rawValue: "\(width) x \(height)") ?? .other
+            // Match the exact orientation without formatting a new string.
+            switch (width, height) {
+            case (3840, 2160): self = .uhd4k
+            case (2560, 1440): self = .qhd
+            case (1920, 1080): self = .fhd
+            case (2160, 3840): self = .portrait4k
+            case (1440, 2560): self = .portrait2k
+            default: self = .other
+            }
         } else {
             self = .unknown
         }

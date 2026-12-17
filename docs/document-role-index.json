@@ -303,9 +303,9 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "66efce1e14f917106c0bd25dbcfa66026bfe94f23bc919fa5c699509159b5c77",
+        "sourceSHA256": "40adb54b57ef98391b225f4ddb652913ea1df850ef12eed88608a6c4a83e1445",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求。",
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界。",
         "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },
@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "723c2b36d5fd6b04d5a098a06970996df9bb851c92ff5e2c517599c0172eccc1",
+        "sourceSHA256": "c9b4bc6e44691bcffec857c2b702a051b7c1b57087d44fe5c37ac3685740098e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对粒子世界空间准备仅遍历候选祖先链、沿用作者矩阵，并在准入后保留实际运行需求。",
-        "limitations": "仅 Linux CPU 空间计划和准备对照，不含 macOS Metal、双屏启动或终图验证。"
+        "scope": "核对粒子世界空间准备与 VM 发布：无消费者时不采样媒体观测或重传默认粒子值。",
+        "limitations": "Linux 空间计划、Swift 发布隔离与实际 C/QuickJS 夹具，不含 Mac Metal、双屏启动或终图验证。"
       }
     },
     {

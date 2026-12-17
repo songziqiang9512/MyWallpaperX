@@ -5641,6 +5641,7 @@
         "MyWallpaperX/Models/WallpaperLibraryPage.swift",
         "script/tests/ui/test_wallpaper_library_query.py",
         "script/tests/fixtures/WallpaperLibraryQueryHarness.swift",
+        "script/tests/fixtures/WallpaperLibraryResolutionChecks.swift",
         "script/tests/ui/test_user_collections_controller.py",
         "script/tests/fixtures/UserCollectionsControllerHarness.swift",
         "script/tests/ui/test_library_collections_startup.py",

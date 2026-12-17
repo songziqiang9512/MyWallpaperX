@@ -130,13 +130,6 @@ nonisolated extension SceneScriptQuickJSDomain {
                     throw layerSnapshotFailure(result, diagnostic: diagnostic)
                 }
             }
-            let particle = particlePlaybackObservations[layer.id]
-            let particleState = MWXSceneQuickJSParticlePlaybackState(
-                available: particle == nil ? 0 : 1, live: particle?.liveAny == true ? 1 : 0,
-                emission_pending: particle?.emissionPending == true ? 1 : 0,
-                rearm_has_work: particle?.rearmHasWork == true ? 1 : 0,
-                intent: UInt32(particle?.intent.rawValue ?? 0), revision: particle?.revision ?? 0
-            )
             if !layer.effects.isEmpty {
                 let values: [UInt8] = layer.effects.enumerated().map { effectIndex, effect in
                     if case let .bool(visible)? = snapshot[.effectVisibility(layerID: layer.id, effectIndex: effectIndex)]?.value {
@@ -239,28 +232,40 @@ nonisolated extension SceneScriptQuickJSDomain {
             guard result == MWX_SCENE_QUICKJS_OK else {
                 throw layerSnapshotFailure(result, diagnostic: diagnostic)
             }
-            let particleResult = mwx_scene_quickjs_domain_update_layer_particle_playback(
-                handle, UInt32(index), particleState, &diagnostic, diagnostic.count
-            )
-            guard particleResult == MWX_SCENE_QUICKJS_OK else {
-                throw layerSnapshotFailure(particleResult, diagnostic: diagnostic)
-            }
-            func instanceScalar(_ field: SceneDynamicParticleField, authored: SceneParticleBoundValue?) -> Double {
-                if case let .scalar(value)? = snapshot[.particle(layerID: layer.id, field: field)]?.value {
-                    return value
+            // Native staging already reset both particle lanes. Ordinary layers
+            // have no effective particle instance or playback consumer.
+            if layer.contentKind == "particle" || particlePlaybackObservations[layer.id] != nil
+                || particleInstanceLayerIDs.contains(layer.id) {
+                let particle = particlePlaybackObservations[layer.id]
+                let particleState = MWXSceneQuickJSParticlePlaybackState(
+                    available: particle == nil ? 0 : 1, live: particle?.liveAny == true ? 1 : 0,
+                    emission_pending: particle?.emissionPending == true ? 1 : 0,
+                    rearm_has_work: particle?.rearmHasWork == true ? 1 : 0,
+                    intent: UInt32(particle?.intent.rawValue ?? 0), revision: particle?.revision ?? 0
+                )
+                let particleResult = mwx_scene_quickjs_domain_update_layer_particle_playback(
+                    handle, UInt32(index), particleState, &diagnostic, diagnostic.count
+                )
+                guard particleResult == MWX_SCENE_QUICKJS_OK else {
+                    throw layerSnapshotFailure(particleResult, diagnostic: diagnostic)
                 }
-                return authored?.value?.scalarValue ?? 1
-            }
-            let instanceResult = mwx_scene_quickjs_domain_update_layer_particle_instance(
-                handle, UInt32(index), particleInstanceLayerIDs.contains(layer.id) ? 1 : 0,
-                instanceScalar(.alpha, authored: layer.particleInstanceOverride?.alpha),
-                instanceScalar(.rate, authored: layer.particleInstanceOverride?.rate),
-                instanceScalar(.count, authored: layer.particleInstanceOverride?.count),
-                instanceScalar(.size, authored: layer.particleInstanceOverride?.size),
-                &diagnostic, diagnostic.count
-            )
-            guard instanceResult == MWX_SCENE_QUICKJS_OK else {
-                throw layerSnapshotFailure(instanceResult, diagnostic: diagnostic)
+                func instanceScalar(_ field: SceneDynamicParticleField, authored: SceneParticleBoundValue?) -> Double {
+                    if case let .scalar(value)? = snapshot[.particle(layerID: layer.id, field: field)]?.value {
+                        return value
+                    }
+                    return authored?.value?.scalarValue ?? 1
+                }
+                let instanceResult = mwx_scene_quickjs_domain_update_layer_particle_instance(
+                    handle, UInt32(index), particleInstanceLayerIDs.contains(layer.id) ? 1 : 0,
+                    instanceScalar(.alpha, authored: layer.particleInstanceOverride?.alpha),
+                    instanceScalar(.rate, authored: layer.particleInstanceOverride?.rate),
+                    instanceScalar(.count, authored: layer.particleInstanceOverride?.count),
+                    instanceScalar(.size, authored: layer.particleInstanceOverride?.size),
+                    &diagnostic, diagnostic.count
+                )
+                guard instanceResult == MWX_SCENE_QUICKJS_OK else {
+                    throw layerSnapshotFailure(instanceResult, diagnostic: diagnostic)
+                }
             }
             if layer.contentKind == "sound" {
                 let volume: Double?

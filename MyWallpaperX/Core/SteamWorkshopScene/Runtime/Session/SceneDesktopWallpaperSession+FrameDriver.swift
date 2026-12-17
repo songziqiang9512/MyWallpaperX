@@ -324,10 +324,6 @@ extension SceneDesktopWallpaperSession {
             )
         // Unavailable storage rejects its own callbacks; unrelated owners still advance.
         _ = launchContext.sceneScriptStorageSession?.beginFrameTransaction()
-        let sceneScriptVideoSnapshots = videoTextureSourceRegistry?
-            .sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty
-        let sceneScriptTextureAnimationSnapshots = launchContext.textureAnimationPlaybackRuntime.snapshots(
-            sceneTime: timing.sceneTime)
         let sceneScriptTopology = surfaces.values.first!.metalView.renderer
             .resolveFrameTopology(layerTopology: layerMutationSnapshot)
         let puppetPoseFrames = surfaces.mapValues {
@@ -376,10 +372,10 @@ extension SceneDesktopWallpaperSession {
             try launchContext.propertyVectorScriptProgram.domain?.publishLayerSnapshot(
                     preliminaryForSceneScript,
                     descriptor: launchContext.runtimeInput.renderDescriptor,
-                    videoSnapshots: sceneScriptVideoSnapshots,
+                    videoSnapshots: videoTextureSourceRegistry?.sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty,
                     soundPlaybackSnapshots: soundPlaybackRegistry?.sceneScriptSnapshots() ?? [:],
                     textureAnimationSnapshots:
-                        sceneScriptTextureAnimationSnapshots,
+                        launchContext.textureAnimationPlaybackRuntime.snapshots(sceneTime: timing.sceneTime),
                     particlePlaybackObservations: particleObservations,
                     particleInstanceLayerIDs: particleInstanceLayerIDs,
                     puppetAttachmentFrames:
