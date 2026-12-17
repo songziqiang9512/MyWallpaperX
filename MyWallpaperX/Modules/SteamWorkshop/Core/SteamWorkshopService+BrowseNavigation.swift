@@ -186,13 +186,18 @@ extension SteamWorkshopService {
                 steamSubscriptions.synchronizeAccount()
                 let membership = steamSubscriptions.states
                 let items = browserItems
-                guard !membership.isEmpty else {
+                guard !membership.isEmpty,
+                      let hidden = items.firstIndex(where: { membership[$0.id] == .known(false) }) else {
                     displayedBrowserItems = items
                     return
                 }
-                // Keep publishing even if no card is hidden, without rebuilding all card values.
-                let visible = items.indices.filter { membership[items[$0].id] != .known(false) }
-                displayedBrowserItems = visible.count == items.count ? items : visible.map { items[$0] }
+                // Keep the original rows until the first exclusion. No index
+                // array or second traversal is needed for warm personal return.
+                var visible = Array(items[..<hidden])
+                for item in items[(hidden + 1)...] where membership[item.id] != .known(false) {
+                    visible.append(item)
+                }
+                displayedBrowserItems = visible
             } else {
                 displayedBrowserItems = browserItems
             }

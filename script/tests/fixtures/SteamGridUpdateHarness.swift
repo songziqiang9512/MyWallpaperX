@@ -199,6 +199,15 @@ final class GridCell: NSCollectionViewItem {
             checks[hydration] = pump { idle() && browser.itemsByID[all[back].id] == hydrated[back] }
                 && browser.itemsByID[all[front].id] == hydrated[front] && browser.metadataIDs == [all[front].id]
         } else { checks[hydration] = false }
+        if let offscreen = all.lastIndex(where: { !visible.contains($0.id) }) {
+            var offscreenOnly = browser.itemsByID.rows
+            let before = browser.metadataIDs.count
+            offscreenOnly[offscreen].title = "Latest while offscreen"
+            update(offscreenOnly)
+            checks["offscreenHydrationUpdatesRowWithoutReconfiguringAnyCard"] = pump {
+                idle() && browser.itemsByID[all[offscreen].id] == offscreenOnly[offscreen]
+            } && browser.metadataIDs.count == before
+        } else { checks["offscreenHydrationUpdatesRowWithoutReconfiguringAnyCard"] = false }
         browser.focusItem(at: 15, action: .focus)
         browser.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: 330))
         try capture("before-removal")

@@ -425,11 +425,8 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         let footerWasVisible = dataSource.indexPath(for: SteamWorkshopBrowserFooterSupport.itemID) != nil
         let structureUnchanged = previousOrderedIDs == orderedIDs && footerWasVisible == (footerState != .hidden)
         if structureUnchanged {
-            if previousItemsByID.rows != itemsByID.rows {
-                reloadVisibleMetadata(from: previousItemsByID)
-            } else if footerState != .hidden {
-                configureVisibleFooterIfNeeded()
-            }
+            reloadVisibleMetadata(from: previousItemsByID)
+            if footerState != .hidden { configureVisibleFooterIfNeeded() }
             updateBrowserScrollMetrics()
             prioritizeVisibleItemsForHydration()
             checkLoadMore()
@@ -512,6 +509,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func reloadVisibleMetadata(from previous: SteamWorkshopGridItems) {
+        guard !previous.sharesRowStorage(with: itemsByID) else { return }
         for indexPath in collectionView.indexPathsForVisibleItems() {
             guard let id = dataSource.itemIdentifier(for: indexPath),
                   let index = itemsByID.indexByID[id], let oldIndex = previous.indexByID[id],

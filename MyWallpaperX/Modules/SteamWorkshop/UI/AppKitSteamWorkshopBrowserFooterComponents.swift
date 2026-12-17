@@ -10,7 +10,9 @@ final class AppKitSteamWorkshopBrowserFooterView: NSView {
     private let textField = NSTextField(labelWithString: "")
     override init(frame frameRect: NSRect) { super.init(frame: frameRect); setup() }
     required init?(coder: NSCoder) { super.init(coder: coder); setup() }
-    func configure(text: String) { textField.stringValue = text }
+    func configure(text: String) {
+        if textField.stringValue != text { textField.stringValue = text }
+    }
     private func setup() {
         identifier = NSUserInterfaceItemIdentifier("SteamWorkshopBrowserFooterView")
         textField.font = .systemFont(ofSize: 12)
