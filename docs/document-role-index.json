@@ -941,13 +941,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 准备、启动与缓存",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "866001257b3882d04a53688f6ab41330655e5d6931aff38fc79e90b0eb28911c",
+        "sourceSHA256": "04d06f94798cad37409f0955079191a1ced5473db1371dc4a0d7014ce78efa5b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作者原文、目录准备、底材质候选索引及 QuickJS C 准入的诊断和回退路径。",
-        "limitations": "仅核 Linux C 准入与 Swift 底材质候选路由，不是实际 macOS App/Metal 首帧验收。"
+        "scope": "核对完成缓存单条／多条淘汰，以及两个 Shader 磁盘层共享的保留规则。",
+        "limitations": "Linux 完成存储与目录夹具；未验证 macOS 编译器、真实缓存命中或 App 首帧。"
       }
     },
     {

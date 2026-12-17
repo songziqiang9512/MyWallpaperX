@@ -164,5 +164,71 @@ class SceneShaderCompletedCacheTests(unittest.TestCase):
         self.assertEqual(phases[-1]["revisitHits"], 2)
 
 
+@unittest.skipUnless(shutil.which("swiftc"), "swiftc is unavailable")
+class SceneShaderCompletedStorageTests(unittest.TestCase):
+    def test_pruning_keeps_newest_nonhidden_entries_and_leaves_hidden_untracked(self):
+        self.run_storage(r"""
+import Foundation
+@main enum Checks {
+    static func main() throws {
+        let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let manager = FileManager.default
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        let fixtures = ["old.json", "mid.bin", "new.json", ".hidden"]
+        for (i, name) in fixtures.enumerated() {
+            let url = root.appendingPathComponent(name)
+            try Data([1]).write(to: url)
+            try manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(i * 60))],
+                                      ofItemAtPath: url.path)
+        }
+        SceneShaderCacheDiskRetention.prune(root, retainedEntryLimit: 2)
+        let remaining = try manager.contentsOfDirectory(atPath: root.path)
+        precondition(Set(remaining) == Set(["mid.bin", "new.json", ".hidden"]))
+    }
+}
+""", arguments=["cache-dir"])
+
+    def test_capacity_single_victim_and_weighted_multi_victim_preserve_live_values(self):
+        self.run_storage(r"""
+@main enum Checks {
+    static func main() {
+        var entries = SceneShaderCompletedCacheStorage<Int, Int>(
+            maximumBytes: 12, maximumEntries: 4)
+        for key in 0..<4 { precondition(entries.insert(key, for: key, cost: 2)) }
+        precondition(entries.value(for: 0) == 0)
+        precondition(entries.value(for: 99) == nil)
+        let retained = entries
+        precondition(entries.insert(4, for: 4, cost: 1))
+        precondition(entries.value(for: 1) == nil)
+        // Order is now 2, 3, 0, 4. A large result must drop 2/3/0, not 4.
+        precondition(entries.insert(5, for: 5, cost: 10))
+        for key in [2, 3, 0] { precondition(entries.value(for: key) == nil) }
+        precondition(entries.value(for: 4) == 4)
+        precondition(entries.value(for: 5) == 5)
+        precondition(entries.count == 2 && entries.retainedBytes == 11)
+        // An oversized replacement leaves unrelated completed results alone.
+        precondition(!entries.insert(50, for: 5, cost: 13))
+        precondition(entries.value(for: 5) == nil)
+        precondition(entries.value(for: 4) == 4 && entries.retainedBytes == 1)
+        var copy = retained
+        for key in 0..<4 { precondition(copy.value(for: key) == key) }
+        precondition(copy.count == 4 && copy.retainedBytes == 8)
+    }
+}
+""")
+
+    def run_storage(self, source, arguments=()):
+        # Compile real storage/directory policy without compiler or Metal dependencies.
+        storage = SCENE_ROOT / "Compilation/ShaderPreparation/SceneShaderCompletedCacheStorage.swift"
+        with tempfile.TemporaryDirectory(prefix="mwx-storage-lru-") as name:
+            root = Path(name)
+            harness = root / "Main.swift"
+            harness.write_text(source)
+            binary = root / "checks"
+            subprocess.run(["swiftc", "-module-cache-path", str(root / "cache"),
+                str(storage), str(harness), "-o", str(binary)], check=True)
+            subprocess.run([str(binary), *(str(root / path) for path in arguments)], check=True)
+
+
 if __name__ == "__main__":
     unittest.main()

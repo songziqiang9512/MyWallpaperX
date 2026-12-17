@@ -74,7 +74,9 @@ localStorage 沿同一 Session：实际 QuickJS scalar/vector/string/cursor 实�
 
 缓存身份包含实际 source graph 内容、combo、可选资源 readiness/format、render contract 和规则/工具身份。源图摘要在 contract 构造/解码入口形成一次，普通帧不哈希。构建生成的 `SceneShaderCacheIdentity.json`提供语义/工具指纹；进程只读一次小型资源，缺坏时使用进程私有身份继续编译，不运行时扫描源码或 hash 整个 App。
 
-同一消费合同使用既有single-flight；磁盘miss在原受控工作内再查后编译。AuthoredShaderPreparation保留accepted、rejected和notApplicable的有界完成结果，避免同一坏变体反复消耗准备CPU；通用shader resolution只保accepted，compiler失败只在本次flight分享，允许后续修复后重试。各完成缓存按原额度淘汰，超额结果仍交当前消费者。驱逐只移缓存引用，不能清 active/candidate/in-flight 所持产物，也不新增 stop 清全局 cache。
+同一消费合同使用既有single-flight；磁盘miss在原受控工作内再查后编译。AuthoredShaderPreparation保留accepted、rejected和notApplicable的有界完成结果，避免同一坏变体反复消耗准备CPU；通用shader resolution只保accepted，compiler失败只在本次flight分享，允许后续修复后重试。各完成缓存按原额度淘汰；单条足够时直接找最近最少使用者，仅多条驱逐仍按原访问顺序排序。超额结果仍交当前消费者。驱逐只移缓存引用，不能清 active/candidate/in-flight 所持产物，也不新增 stop 清全局 cache。
+
+Frontend 与 Preparation 的目录淘汰共用一次取修改时间的路径；原私有目录、可见项范围、保留量、首次清理时机及后台写入不变。
 
 artifact 的 2 MiB 文件预算不等于合法编译产物上限；实际工具输出 16 MiB、MSL/ABI 与资源边界仍由 compiler/makeProgram 控制。可选 publisher 独立创建合法自定义根和版本目录，不依赖另一任务先建目录；读入口不创建。没有生产 flush、待发布镜像或第二缓存 owner。
 
