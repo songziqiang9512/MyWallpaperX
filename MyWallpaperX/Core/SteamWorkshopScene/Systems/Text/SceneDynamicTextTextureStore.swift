@@ -16,7 +16,7 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.mywallpaperx.scene.dynamic-text", qos: .userInitiated)
     private let lock = NSLock()
     private var closed = false
-    private var generationState = SceneDynamicTextGenerationState()
+    private let generationState = SceneDynamicTextGenerationState()
     private var currentRasters: [Int: SceneTextTextureLoader.RasterizedTexture]
     private var cachedSnapshot: Snapshot?
     private var snapshotDirty = true

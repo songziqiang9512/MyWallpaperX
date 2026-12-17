@@ -44,29 +44,29 @@ enum Harness {
             content: "C", fontPath: "fonts/latest.ttf",
             pointSize: 10, colorRGB: [0, 1, 0], maxWidth: 300
         )
-        var state = SceneDynamicTextGenerationState()
+        let state = SceneDynamicTextGenerationState()
         state.registerInitial(layerID: 1, signature: authored, isReady: true)
         let initialReadyGeneration = state.readyGeneration(layerID: 1)
-        let duplicate = state.request(layerID: 1, signature: authored)
-        let generationB = state.request(layerID: 1, signature: second)!
-        let generationC = state.request(layerID: 1, signature: latest)!
-        let staleAccepted = state.complete(layerID: 1, generation: generationB, succeeded: true)
-        let failureAccepted = state.complete(layerID: 1, generation: generationC, succeeded: false)
-        let readyAfterFailure = state.readySignature(layerID: 1)!
-        let generationAfterFailure = state.readyGeneration(layerID: 1)
-        let latestAccepted = state.complete(layerID: 1, generation: generationC, succeeded: true)
-        let readyAfterSuccess = state.readySignature(layerID: 1)!
-        let generationAfterSuccess = state.readyGeneration(layerID: 1)
+        let duplicate = state.schedule(layerID: 1, signature: authored)
+        let generationB = state.schedule(layerID: 1, signature: second)!
+        let failure = state.finish(generationB, succeeded: false)
+        let readyAfterFailure = state.readyGeneration(layerID: 1)
+        let generationC = state.schedule(layerID: 1, signature: latest)!
+        let outOfOrder = state.finish(generationB, succeeded: true)
+        let latestAccepted = state.finish(generationC, succeeded: true)
+        let readyAfterSuccess = state.readyGeneration(layerID: 1)
 
-        var scheduledState = SceneDynamicTextGenerationState()
+        let scheduledState = SceneDynamicTextGenerationState()
         scheduledState.registerInitial(layerID: 2, signature: authored, isReady: true)
         let scheduledSecond = scheduledState.schedule(layerID: 2, signature: second)!
         let queuedLatest = scheduledState.schedule(layerID: 2, signature: latest)
         let runningWhileLatestQueued = scheduledState.isRendering(scheduledSecond)
         let staleCompletion = scheduledState.finish(scheduledSecond, succeeded: true)
-        let latestCompletion = scheduledState.finish(staleCompletion.next!, succeeded: true)
+        let lastRequest = staleCompletion.next!
+        let latestCompletion = scheduledState.finish(lastRequest, succeeded: true)
         let oldStillRendering = scheduledState.isRendering(scheduledSecond)
-        var retiredState = SceneDynamicTextGenerationState()
+
+        let retiredState = SceneDynamicTextGenerationState()
         let retired = retiredState.registerDynamic(layerID: 7, signature: authored)!
         retiredState.unregister(layerID: 7)
         let replacement = retiredState.registerDynamic(layerID: 7, signature: second)!
@@ -74,12 +74,23 @@ enum Harness {
         let replacementMembership = retiredState.isRendering(replacement)
         let retiredAccepted = retiredState.finish(retired, succeeded: true).accepted
         let replacementAccepted = retiredState.finish(replacement, succeeded: true).accepted
-        let replacementReady = retiredState.readySignature(layerID: 7)?.content
+        let replacementReady = retiredState.readyGeneration(layerID: 7) == replacement.generation
         let beforeReset = retiredState.registerDynamic(layerID: 8, signature: authored)!
         retiredState.reset()
         let afterReset = retiredState.registerDynamic(layerID: 8, signature: latest)!
         let resetStaleAccepted = retiredState.finish(beforeReset, succeeded: true).accepted
         let resetNewAccepted = retiredState.finish(afterReset, succeeded: true).accepted
+
+        // The Store can request a changed signature even when the initial
+        // raster was not ready. A healthy peer must retain its own generation.
+        let independent = SceneDynamicTextGenerationState()
+        independent.registerInitial(layerID: 70, signature: authored, isReady: false)
+        independent.registerInitial(layerID: 71, signature: authored, isReady: true)
+        let initialAbsent = independent.readyGeneration(layerID: 70) == nil
+        let work = independent.schedule(layerID: 70, signature: second)!
+        let peer = independent.schedule(layerID: 71, signature: latest)!
+        _ = independent.finish(peer, succeeded: true)
+        _ = independent.finish(work, succeeded: true)
         state.reset()
         let payload: [String: Any] = [
             "retiredTokenReused": retired.generation == replacement.generation,
@@ -87,30 +98,34 @@ enum Harness {
             "replacementMembership": replacementMembership,
             "retiredAccepted": retiredAccepted,
             "replacementAccepted": replacementAccepted,
-            "replacementReady": replacementReady as Any,
+            "replacementReady": replacementReady,
+            "resetReadyMatches": retiredState.readyGeneration(layerID: 8) == afterReset.generation,
             "resetTokenReused": beforeReset.generation == afterReset.generation,
             "resetStaleAccepted": resetStaleAccepted,
             "resetNewAccepted": resetNewAccepted,
             "oldMembershipAfterCompletion": oldStillRendering,
-            "duplicate": duplicate as Any,
+            "duplicate": duplicate.map(\.generation) as Any,
             "initialReadyGeneration": initialReadyGeneration as Any,
-            "ordered": generationC > generationB,
-            "staleAccepted": staleAccepted,
-            "failureAccepted": failureAccepted,
-            "readyAfterFailure": readyAfterFailure.content,
-            "generationAfterFailure": generationAfterFailure as Any,
-            "latestAccepted": latestAccepted,
-            "readyAfterSuccess": readyAfterSuccess.content,
-            "generationAfterSuccess": generationAfterSuccess as Any,
+            "ordered": generationC.generation > generationB.generation,
+            "staleAccepted": outOfOrder.accepted,
+            "failureAccepted": failure.accepted,
+            "failureSchedulesUnexpectedWork": failure.next != nil,
+            "readyAfterFailure": readyAfterFailure as Any,
+            "latestAccepted": latestAccepted.accepted,
+            "readyAfterSuccess": readyAfterSuccess as Any,
             "queuedLatestStartedImmediately": queuedLatest != nil,
             "runningWhileLatestQueued": runningWhileLatestQueued,
             "scheduledStaleAccepted": staleCompletion.accepted,
-            "scheduledNextContent": staleCompletion.next?.signature.content as Any,
+            "scheduledNextContent": lastRequest.signature.content,
+            "scheduledNextWidth": lastRequest.signature.maxWidth,
             "scheduledLatestAccepted": latestCompletion.accepted,
             "scheduledHasThirdTask": latestCompletion.next != nil,
-            "scheduledReadyWidth": scheduledState.readySignature(layerID: 2)?.maxWidth as Any,
-            "readyAfterReset": state.readySignature(layerID: 1) as Any,
+            "scheduledReadyMatchesRequest": scheduledState.readyGeneration(layerID: 2) == lastRequest.generation,
             "generationAfterReset": state.readyGeneration(layerID: 1) as Any,
+            "initialAbsent": initialAbsent,
+            "peerGenerationsCorrect": independent.readyGeneration(layerID: 70) == work.generation
+                && independent.readyGeneration(layerID: 71) == peer.generation
+                && peer.generation > work.generation,
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
@@ -408,8 +423,8 @@ __FRAME_ASSEMBLY_METHOD__
             switch candidate.identity { case .provider(.dynamicText(let value)): providerLayer = value }
             return ["texture": source.texture.label!,
                 "textureSize": [source.texture.width,source.texture.height],
-                "physicalSize": [candidate.physicalSize.width,candidate.physicalSize.height],
-                "mappedSize": [candidate.mappedSize.width,candidate.mappedSize.height],
+                "physicalSize": [Double(candidate.physicalSize.width), Double(candidate.physicalSize.height)],
+                "mappedSize": [Double(candidate.mappedSize.width), Double(candidate.mappedSize.height)],
                 "renderSize": source.renderSizeWH,"offset": source.textPlacement?.centerOffsetY ?? 0,
                 "generation": generation,"publicationGeneration": source.publication.contentGeneration,
                 "sourceLayer": source.layerID,"requestLayer": requestLayer,"providerLayer": providerLayer]
@@ -711,24 +726,21 @@ class SceneDynamicTextGenerationTests(unittest.TestCase):
             self.assertFalse(self.result[field], field)
         for field in ("replacementMembership", "replacementAccepted", "resetNewAccepted", "runningWhileLatestQueued"):
             self.assertTrue(self.result[field], field)
-        self.assertEqual(self.result["replacementReady"], "B")
+        self.assertTrue(self.result["replacementReady"])
+        self.assertTrue(self.result["resetReadyMatches"])
 
     def test_stale_or_failed_results_never_replace_the_last_ready_value(self) -> None:
         self.assertFalse(self.result["staleAccepted"])
         self.assertFalse(self.result["failureAccepted"])
-        self.assertEqual(self.result["readyAfterFailure"], "A")
-        self.assertEqual(
-            self.result["generationAfterFailure"],
-            self.result["initialReadyGeneration"],
-        )
+        self.assertFalse(self.result["failureSchedulesUnexpectedWork"])
+        self.assertEqual(self.result["readyAfterFailure"], self.result["initialReadyGeneration"])
         self.assertTrue(self.result["latestAccepted"])
-        self.assertEqual(self.result["readyAfterSuccess"], "C")
-        self.assertGreater(
-            self.result["generationAfterSuccess"],
-            self.result["generationAfterFailure"],
-        )
-        self.assertIsNone(self.result["readyAfterReset"])
+        self.assertGreater(self.result["readyAfterSuccess"], self.result["readyAfterFailure"])
         self.assertIsNone(self.result["generationAfterReset"])
+
+    def test_unready_layer_and_ready_peer_own_independent_generations(self) -> None:
+        self.assertTrue(self.result["initialAbsent"])
+        self.assertTrue(self.result["peerGenerationsCorrect"])
 
     def test_typed_font_default_is_distinct_from_a_missing_override(self) -> None:
         source = STORE_SOURCE.read_text(encoding="utf-8")
@@ -783,7 +795,8 @@ class SceneDynamicTextGenerationTests(unittest.TestCase):
         self.assertEqual(self.result["scheduledNextContent"], "C")
         self.assertTrue(self.result["scheduledLatestAccepted"])
         self.assertFalse(self.result["scheduledHasThirdTask"])
-        self.assertEqual(self.result["scheduledReadyWidth"], 300)
+        self.assertEqual(self.result["scheduledNextWidth"], 300)
+        self.assertTrue(self.result["scheduledReadyMatchesRequest"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -911,13 +911,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-17",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "db3f4cc86c760ee587c581eba0fe85c7d8b65fa7be4c04e795b572813c3b1d35",
+        "sourceSHA256": "fcab64f1f7360e1c0af70a25e21cc16f8b079177737986d2c382600a66052ea7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SceneScript 完整候选的唯一作者顺序、重复拒绝、属性身份及材质证明采纳边界。",
-        "limitations": "Linux typed catalog 等价及合成 CPU 循环；未运行原生 QuickJS/Metal，不能推断真实作品首帧时长或视觉一致性。"
+        "scope": "核对动态文字最新、在途与提交代次的每层唯一记录，包含退役、排空和两屏独立消费。",
+        "limitations": "Linux 状态机与真实 Store 使用受控光栅和 Metal 对象，不含 macOS CoreText、GPU 或终图验证。"
       }
     },
     {
