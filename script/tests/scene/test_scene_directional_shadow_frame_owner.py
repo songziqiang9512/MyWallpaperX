@@ -77,6 +77,7 @@ struct SceneRenderDescriptor {
   var authoredLightIntensity:Float? {
    pointLight?.intensity ?? spotLight?.intensity ?? directionalLight?.intensity ?? tubeLight?.intensity
   }
+  var colorRGB: [Float]? = nil
   var dependencyLayerIDs:[Int]=[];var childLayerIDs:[Int]=[]
   var parentID:Int? = nil;var displayScriptOwnership:SceneLayerDisplayScriptOwnership? = nil
   var utilityLayer:Bool? = false;var usesPerspective:Bool? = false

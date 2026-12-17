@@ -351,13 +351,6 @@
       "count": 1
     },
     {
-      "path": "script/tests/scene/test_scene_property_live_routing.py",
-      "scope": "ScenePropertyLiveRoutingTests.test_uniform_layer_scale_is_live_for_the_shared_world_frame",
-      "method": "assertIn",
-      "literal": "case let .layerScale(layerID):",
-      "count": 1
-    },
-    {
       "path": "script/tests/scene/test_scene_property_live_update_state.py",
       "scope": "ScenePropertyLiveUpdateStateTests.test_effect_visibility_mapping_is_generic_and_live_rejection_requests_relaunch",
       "method": "assertIn",
@@ -390,13 +383,6 @@
       "scope": "PuppetMeshWorldGeometryContractTests.test_static_and_animated_puppets_share_world_geometry_mapping",
       "method": "assertIn",
       "literal": "if let geometryProduct",
-      "count": 1
-    },
-    {
-      "path": "script/tests/scene/test_scene_puppet_mesh.py",
-      "scope": "PuppetMeshWorldGeometryContractTests.test_static_and_animated_puppets_share_world_geometry_mapping",
-      "method": "assertIn",
-      "literal": "let geometryProducts: [Int: SceneGeometryProduct]",
       "count": 1
     },
     {

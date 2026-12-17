@@ -780,6 +780,7 @@ class SceneUtilityLayerTests(unittest.TestCase):
 
     def test_planned_utility_chain_loads_and_receives_effect_resources(self) -> None:
         launch = HOST_LAUNCH_SOURCE.read_text(encoding="utf-8")
+        launch += HOST_LAUNCH_SOURCE.with_name("SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(encoding="utf-8")
         metal_renderer = read_source_family(METAL_RENDERER_SOURCE) \
             + UTILITY_FRAME_RENDERER_SOURCE.read_text(encoding="utf-8")
         self.assertIn(
@@ -788,12 +789,12 @@ class SceneUtilityLayerTests(unittest.TestCase):
             "shared MaterialProgram demands must drive resource loading",
         )
         self.assertIn(
-            ".union(baseMaterialProviderBindings.userPropertyDemands)",
+            ".union(bindings.userPropertyDemands)",
             launch,
             "both MaterialProgram demand owners must feed resource loading",
         )
         self.assertIn(
-            "requestedIdentities: userTextureDemands",
+            "requestedIdentities: demands.union(requiredKeys.compactMap {",
             launch,
             "aggregated demands must reach the user texture loader request",
         )

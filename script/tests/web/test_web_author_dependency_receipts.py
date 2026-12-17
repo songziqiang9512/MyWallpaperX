@@ -75,7 +75,7 @@ class WebAuthorDependencyReceiptTests(unittest.TestCase):
                 + "final class Reader {\n" + declarations + "\n" + record
                 + "func receiptSnapshot() -> [WebAuthorDependencyReference] { Array(references) }\n}\n")
         with tempfile.TemporaryDirectory(prefix="mwx-author-receipts-") as raw:
-            directory = Path(raw).resolve()
+            directory = Path(raw)
             swift = directory / "main.swift"
             swift.write_text(HARNESS + fast)
             binary = directory / "probe"

@@ -703,7 +703,7 @@ private struct Checks {
         expect(isolated.originalCacheScope == "pixiv-anonymous", "logout cannot reuse the previous account original cache")
         try await checkOfficialIdentityMetadata()
         try await checkNetworkCookieBridge()
-        try await checkPageArtworkProjection(client: client)
+        try await checkPageArtworkProjection(client: PixivClient(session: transport, minimumRequestInterval: 0))
         try await checkAuthorRefreshSnapshot()
         try await checkControlledCookieBridge()
         transport.retire()

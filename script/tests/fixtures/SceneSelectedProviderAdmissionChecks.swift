@@ -22,6 +22,7 @@ struct SceneUtilityLayer {
     let kind: Kind
     var copyBackground = true
     var passthrough = false
+    var framebufferSource: String? = nil
 }
 
 struct SceneRenderDescriptor {
@@ -71,12 +72,15 @@ struct SceneRenderDescriptor {
         var displayScriptOwnership: DisplayScriptOwnership? = nil
         var colorBlendMode: Int? = nil
         var visible: Bool? = true
+        var usesPerspective: Bool? = nil
     }
+    struct CameraDescriptor { var authoredOrthographicProjectionActive: Bool? = nil }
     let layers: [Layer]
     let renderOrderLayerIDs: [Int]
     var modelMaterialLinks: [ModelMaterialLink] = []
     var materialPasses: [MaterialPassDescriptor] = []
     var effectDefinitions: [SceneEffectDefinition] = []
+    var camera = CameraDescriptor()
 }
 
 // These adjacent rendering seams are linked but never executed by this CPU
@@ -87,10 +91,12 @@ enum SceneUtilityLayerSourceRoute {
     }
     struct Resolution {
         let capturesCompositionSubtree: Bool
-        let usesIsolatedGroupTarget: Bool
+        var usesIsolatedGroupTarget: Bool = false
         var usesAuthoredLocalSource = false
         let orderedCompositionSubtreeLayerIDs: [Int]
         let triggerLayerID: Int
+        var nestedReplayLayerIDs: Set<Int>? = nil
+        var allowsPerspectiveReplay: Bool { nestedReplayLayerIDs != nil }
     }
     struct Resolver {
         let descriptor: SceneRenderDescriptor
@@ -104,6 +110,8 @@ enum SceneUtilityLayerSourceRoute {
                         descriptor: SceneRenderDescriptor) -> Result<Resolution, Failure> {
         preconditionFailure("source capture is outside this CPU admission gate")
     }
+    static func preparedResolutions(in descriptor: SceneRenderDescriptor,
+                                    resolvedMaterialLayerIDs: Set<Int>) -> [Int: Resolution] { [:] }
 }
 enum SceneLayerVisibility {
     static func visibleLayerIDs(in descriptor: SceneRenderDescriptor) -> Set<Int> {

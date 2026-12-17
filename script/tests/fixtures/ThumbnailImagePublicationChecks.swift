@@ -229,19 +229,19 @@ import AppKit
         let prepared = ThumbnailCache(namespace: "publication-preparation-" + UUID().uuidString)
         let preparationGate = DemandDataGate(), preparationEvents = DemandEvents()
         var preparedCalls = 0
-        let firstStream = prepared.prepare(red, forKey: "prepared", beforePublication: {
+        let firstStream = prepared.prepare(ThumbnailEncodedSource(red), forKey: "prepared", beforePublication: {
             preparationEvents.record("first-hook"); await preparationGate.wait(); return true
         })
         let firstTask = Task { for await image in firstStream { if image != nil { preparedCalls += 1 } } }
         checks["publication-prepare-still-waits-for-source-admission"] = pump { preparationGate.waiting } && preparedCalls == 0
-        let secondStream = prepared.prepare(red, forKey: "prepared", beforePublication: {
+        let secondStream = prepared.prepare(ThumbnailEncodedSource(red), forKey: "prepared", beforePublication: {
             preparationEvents.record("late-hook"); return false
         })
         let secondTask = Task { for await image in secondStream { if image != nil { preparedCalls += 1 } } }
         preparationGate.release()
         checks["publication-prepare-joiners-share-one-taken-hook-and-one-result-each"] = pump { preparedCalls == 2 }
             && preparationEvents.values == ["first-hook"]
-        let scoped = prepared.prepare(blue, forKey: "prepared", beforePublication: { preparationEvents.record("blue-hook"); return true })
+        let scoped = prepared.prepare(ThumbnailEncodedSource(blue), forKey: "prepared", beforePublication: { preparationEvents.record("blue-hook"); return true })
         var scopedBlue = false
         let scopedTask = Task { for await image in scoped { scopedBlue = isBlue(image) } }
         checks["publication-prepare-signature-scope-keeps-new-source-admission"] = pump { scopedBlue }
@@ -257,9 +257,9 @@ import AppKit
         }
         checks["publication-late-hook-holds-real-decode-slots"] = pump { lateEvents.values.count == 2 }
         var lateCalls = 0
-        let noHook = latePreparation.prepare(red, forKey: "late-preparation")
+        let noHook = latePreparation.prepare(ThumbnailEncodedSource(red), forKey: "late-preparation")
         let noHookTask = Task { for await image in noHook { if image != nil { lateCalls += 1 } } }
-        let addedHook = latePreparation.prepare(red, forKey: "late-preparation", beforePublication: {
+        let addedHook = latePreparation.prepare(ThumbnailEncodedSource(red), forKey: "late-preparation", beforePublication: {
             lateEvents.record("added-hook"); return true
         })
         let addedHookTask = Task { for await image in addedHook { if image != nil { lateCalls += 1 } } }

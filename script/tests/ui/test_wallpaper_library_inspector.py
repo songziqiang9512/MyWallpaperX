@@ -245,7 +245,8 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     browser = image_browser.read_text()
                     fields = browser[browser.index("    private var projectedItems:"):browser.index("    private var cardTransitions:")]
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_PROJECTION", fields + declaration(
-                        browser, "    private func values()").replace("private func", "func", 1))
+                        browser, "    private func values()").replace("private func", "func", 1) + "\n" + declaration(
+                        browser, "    func currentArtwork(for reference: WallpaperReference) -> OnlineImageArtwork?"))
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_SELECTION", declaration(
                         browser, "        grid.onSelection ="))
                     actual = actual.replace("// ACTUAL_IMAGE_SELECTED_CONTENT", declaration(

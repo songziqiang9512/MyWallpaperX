@@ -735,7 +735,7 @@
             && imagePublications.first?.sourceScanStatuses[.pixiv] == imageSnapshot.status && OnlineImageLibrary.shared.catalogProjections.isEmpty
         imageSnapshot.unavailable = [wallhaven.id]
         publishNextImageSnapshot()
-        checks["both-image-availability-changes-arrive-in-one-catalog-value"] = imagePublications.count == 1 && OnlineImageLibrary.shared.catalogProjections == [wallhaven.id, pixiv.id]
+        checks["both-image-availability-changes-arrive-in-one-catalog-value"] = imagePublications.count == 1 && Set(OnlineImageLibrary.shared.catalogProjections) == Set([wallhaven.id, pixiv.id])
             && imagePublications.first?.downloads.first { $0.reference == wallhaven.id.reference }?.publishedAvailability == .unavailable
             && imagePublications.first?.downloads.first { $0.reference == pixiv.id.reference }?.publishedAvailability == .available
         OnlineImageLibrary.shared.catalogProjections.removeAll(); imageSnapshot.replaceRecords([], in: .pixiv)

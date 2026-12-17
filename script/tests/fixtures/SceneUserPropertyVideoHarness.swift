@@ -10,7 +10,7 @@ struct SceneBaseImageTextureStore {
     let textures: [Int: MTLTexture] = [:]
     let unavailableOrdinaryVideoLayerIDs: Set<Int> = []
     subscript(layerID: Int) -> MTLTexture? { textures[layerID] }
-    func snapshot(textures: [Int: MTLTexture],
+    func snapshot(replacementTextures: [Int: MTLTexture],
                   explicitLayerSources: [Int: SceneTextureProviderPublication],
                   layerSourcePublications: [Int: SceneLayerSourcePublication],
                   spriteFrames: [Int: SceneBaseImageTextureSample],

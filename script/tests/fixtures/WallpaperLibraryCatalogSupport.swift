@@ -218,9 +218,18 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
 func checkCatalogSteamDuplicateFacts(root: URL, video: URL) async -> [String: Bool] {
     let steam = SteamWorkshopService(), probe = "catalog-steam-off-main-fixture"
     let composed = "é", separate = "e\u{301}", missing = root.appendingPathComponent("missing-duplicate.mp4")
-    let rows = [WallpaperLibraryCatalogHarness.record(id: composed, video: video, title: probe),
-                WallpaperLibraryCatalogHarness.record(id: separate, video: video, title: "separate"),
-                WallpaperLibraryCatalogHarness.record(id: composed, video: missing, title: "last")]
+    func record(id: String, video: URL, title: String) -> SteamWorkshopDownloadRecord {
+        SteamWorkshopDownloadRecord(id: id, title: title, description: "", tags: [],
+            folderURL: video.deletingLastPathComponent(), projectFileURL: nil, ownEntryHTMLURL: nil,
+            dependencyHostEntryHTMLURL: nil, dependencyHostFolderURL: nil, entryHTMLURL: nil,
+            resolvedWebRootURL: nil, previewURL: nil, sourceVideoURL: video, exportedVideoURL: nil,
+            updatedAt: Date(timeIntervalSince1970: 30), sizeText: "", status: .ready, browserItem: nil,
+            contentType: .video, dependencyItemID: nil, dependencyStatus: .none,
+            createdAt: Date(timeIntervalSince1970: 20), sizeBytes: nil, intentAccountSteamID: nil)
+    }
+    let rows = [record(id: composed, video: video, title: probe),
+                record(id: separate, video: video, title: "separate"),
+                record(id: composed, video: missing, title: "last")]
     CatalogFileProbe.shared.resetScans(probe)
     let result = await steam.libraryContentItems(from: rows, jobs: [], account: nil, reusing: [], previousRecords: [])
     let scans = CatalogFileProbe.shared.scans

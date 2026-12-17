@@ -634,7 +634,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
 
     def test_uniform_layer_scale_is_live_for_the_shared_world_frame(self) -> None:
         support = method_body(self.service, "func supportsScenePropertyTarget(")
-        self.assertIn("case let .layerScale(layerID):", support)
+        self.assertTrue("case let .layerScale(layerID), let .scriptedLayerTransform(layerID, _):" in support)
         self.assertIn(
             "renderDescriptor.layers.contains { $0.id == layerID }",
             support,

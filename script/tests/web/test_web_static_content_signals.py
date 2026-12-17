@@ -44,7 +44,7 @@ import Foundation
 @main struct GraphCheck {
     static func main() async throws {
         let service = SteamWorkshopService()
-        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
         let page = root.appendingPathComponent("index.html"), script = root.appendingPathComponent("a.js")
         let style = root.appendingPathComponent("b.css"), missed = root.appendingPathComponent("miss.js")
         let contents = """

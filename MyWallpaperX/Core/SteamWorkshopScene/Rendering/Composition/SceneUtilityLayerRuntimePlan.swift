@@ -144,7 +144,7 @@ nonisolated enum SceneUtilityLayerRuntimePlanner {
         let routes = sourceRoutes ?? SceneUtilityLayerSourceRoute.preparedResolutions(
             in: descriptor, resolvedMaterialLayerIDs: resolvedMaterialLayerIDs
         )
-        return Dictionary(uniqueKeysWithValues: descriptor.layers.compactMap { layer in
+        return Dictionary(uniqueKeysWithValues: descriptor.layers.compactMap { layer -> (Int, SceneUtilityLayerRuntimePlan)? in
             guard let utility = layer.utilityLayer else { return nil }
             let sourceRoute = routes[layer.id]
             let allowsPerspectiveReplay = sourceRoute?.allowsPerspectiveReplay == true

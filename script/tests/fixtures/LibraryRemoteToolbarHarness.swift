@@ -104,7 +104,12 @@ struct ToolbarActivity {
     var searches: [PixabaySearchParams] = []
     var refreshes = 0
     struct Record { let id: Int; let isAvailable: Bool; let thumbnailSourceKey: String?; let localURL: URL }
-    struct Content { var entries: [Record] = [] }
+    struct Content {
+        var entries: [Record] = []
+    func entry(id: Int, requiringAvailability: Bool = false) -> Record? {
+        entries.first { $0.id == id && (!requiringAvailability || $0.isAvailable) }
+    }
+    }
     var downloadedContent = Content()
     var downloadActivities: [ToolbarActivity] = []
     var downloadProgressByID: [Int: Double] = [:]

@@ -285,9 +285,9 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         nativeSelection.focusedReference = values[2].reference
         update(selection: nativeSelection)
         let originalIndex = collection.selectionIndexPaths == [IndexPath(item: 2, section: 0)]
-        var moved = values
-        moved.swapAt(2, 3)
-        update(selection: nativeSelection, items: moved)
+        var reordered = values
+        reordered.swapAt(2, 3)
+        update(selection: nativeSelection, items: reordered)
         let movedIndex = collection.selectionIndexPaths == [IndexPath(item: 3, section: 0)]
         update(selection: .init())
         checks["native-selection-uses-new-positions-after-reorder"] = originalIndex && movedIndex

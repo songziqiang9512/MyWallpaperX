@@ -17,6 +17,8 @@ import unittest
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.ui.test_wallpaper_library_inspector import prepare_image_primary_sources
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.ui.test_main_menu_commands import compile_menu_catalog
+from script.tests.support.native_app_harness import prepare_native_app, run_native_app
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -81,13 +83,14 @@ class OnlineImageInspectorTests(unittest.TestCase):
                 frozen.append(copied)
             home = work / "home"; home.mkdir()
             environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
-            binary = work / "checks"
+            binary = prepare_native_app(work, "OnlineImageInspectorChecks")
+            compile_menu_catalog(binary)
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *map(str, frozen), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120, env=environment)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=35, env=environment)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            result = run_native_app(binary, ["-AppleLanguages", "(zh-Hans)"], timeout=35)
+            self.assertEqual(result.launch_returncode, 0, result.stdout + result.stderr)
             checks = json.loads(result.stdout)
             self.assertTrue(checks)
             for name, passed in checks.items():

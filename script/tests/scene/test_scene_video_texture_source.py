@@ -484,7 +484,8 @@ class SceneVideoTextureSourceContractTests(unittest.TestCase):
 
         deinitializer = swift_block(self.source, "deinit")
         self.assertIsNotNone(deinitializer)
-        self.assertIn("stop()", deinitializer)
+        self.assertIn("NotificationCenter.default.removeObserver(endObserver)", deinitializer)
+        self.assertNotIn("stop()", deinitializer)
 
 
 if __name__ == "__main__":

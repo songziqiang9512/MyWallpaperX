@@ -327,11 +327,12 @@ import Combine
     // Ready rows reveal during render; a queued native batch gets another
     // chance before drawing and on the existing viewport delivery, not a poll.
     private func revealAuthorGridIfReady() {
+        let visibleItems = grid.items
         guard let ticket = authorTransitionTicket, !projectedItems.isEmpty,
               session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
               projectedArtworks == session.state.items,
-              (grid.items.span.isIdentical(to: projectedItems.span)
-                  || grid.items.elementsEqual(projectedItems, by: { $0.reference == $1.reference })),
+              (visibleItems.span.isIdentical(to: projectedItems.span)
+                  || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })),
               !grid.collection.visibleItems().isEmpty else { return }
         cardTransitions.commit(ticket, collection: grid.collection)
         authorTransitionTicket = nil
