@@ -53,7 +53,7 @@ class SceneTimelineFrameEvidenceTests(unittest.TestCase):
             completed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=15)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             observed = json.loads(completed.stdout)
-        self.assertEqual(set(observed), {"71", "907"})
+        self.assertEqual(set(observed), {"71", "907", "densePlayback"})
         for label, facts in observed.items():
             with self.subTest(case=label):
                 self.assertTrue(facts)

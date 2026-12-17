@@ -411,7 +411,7 @@ class BaseAudioContext extends EventTarget {
 }
 class AudioNode { get context() { return null; } connect() {} disconnect() {} }
 const page = { BaseAudioContext, AudioContext: class extends BaseAudioContext {}, AudioNode, EventTarget,
-  wallpaperMediaNodes: () => [], audioStreams: [], volumeListeners: [], hostLogger: null };
+  wallpaperMediaNodes: () => new Set(), audioStreams: new Set(), volumeListeners: [], hostLogger: null };
 page.window = page;
 vm.runInNewContext(PRODUCTION, page);
 (async () => {
@@ -475,7 +475,7 @@ class Media {
   pause() { this.pauses++; if (!this.paused) this.pauseEvents++; this.paused = true; }
 }
 const nodes = [], errors = [];
-const page = { HTMLMediaElement: Media, playbackStateListeners: [], audioContextInstances: [], audioStreams: [],
+const page = { HTMLMediaElement: Media, playbackStateListeners: [], audioContextInstances: [], audioStreams: new Set(),
   wallpaperMediaVolumeRecord: () => null, prepareWallpaperMediaPlayback() {},
   hostLogger: {post(type) { if (type.endsWith('.error')) errors.push(type); }},
   document: {querySelectorAll: () => nodes} };

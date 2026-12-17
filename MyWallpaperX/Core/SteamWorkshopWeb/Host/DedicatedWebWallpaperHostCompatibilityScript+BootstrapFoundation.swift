@@ -82,7 +82,7 @@ private let webCompatibilityScriptHostLogger = "  const hostLogger = undefined;"
 #endif
 
 let webCompatibilityScriptBootstrapFoundation = #"""
-  const audioStreams = [];
+  const audioStreams = new Set();
   const audioListeners = [];
   \#(webAudioSpectrumDiagnosticState)
   const volumeListeners = [];
@@ -492,7 +492,8 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   };
   window.wallpaperRegisterAudioStream = function(audio) {
     if (audio) {
-      audioStreams.push(audio);
+      // Preserve registration side effects without retaining a duplicate owner.
+      audioStreams.add(audio);
       const record = wallpaperMediaVolumeRecord(audio);
       if (record) record.apply(wallpaperHostVolume());
     }

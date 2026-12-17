@@ -422,7 +422,7 @@ class Source extends Element {
 }
 const context = {URL, Element, HTMLMediaElement: Media, HTMLSourceElement: Source,
   document: {location, querySelectorAll(selector) { assert.equal(selector, 'audio,video'); return nodes; }},
-  hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: [],
+  hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: new Set(),
   playbackStateListeners: [paused => notifications.push(paused)],
   dispatchEvent() {}, __myWallpaperSetPagePaused() {},
   CustomEvent: function(type, init) { this.type = type; this.detail = init.detail; }};
@@ -790,7 +790,7 @@ function root(nodes, elements = []) {
 }
 function page(document) {
   const events = [], volumeCalls = [];
-  const context = { document, audioStreams: [], audioContextInstances: [], volumeListeners: [value => volumeCalls.push(value)],
+  const context = { document, audioStreams: new Set(), audioContextInstances: [], volumeListeners: [value => volumeCalls.push(value)],
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     dispatchEvent(event) { events.push(event); } };
   context.window = context; vm.createContext(context); vm.runInContext(PRODUCTION, context);
@@ -818,6 +818,10 @@ for (const target of [shared, shadow, child, detached, accessor]) {
   assert.equal(target.state.rateWrites, 1, 'one object is written once per rate invocation: ' + target.state.name);
 }
 assert.equal(accessor.state.reads, 0, 'author writeable properties do not gain a getter prerequisite');
+for (let n = 0; n < 32768; n++) main.register(detached.node);
+assert.equal(main.context.audioStreams.size ?? main.context.audioStreams.length, 3,
+             'repeat registration keeps only unique objects, not one slot per author call');
+
 assert.deepEqual(main.volumeCalls, [0.25]);
 assert.deepEqual(main.events.map(event => [event.type, event.detail]), [
   ['wallpaper-volume-changed', 0.25], ['wallpaper-playback-rate-changed', 1.5]

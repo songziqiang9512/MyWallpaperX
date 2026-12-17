@@ -1,14 +1,14 @@
 // Page media traversal remains solely for playback controls, independent of system songs.
 let webCompatibilityScriptMediaDiscovery = #"""
   const wallpaperMediaNodes = () => {
-    const result = [];
+    const result = new Set();
     const visitedRoots = new WeakSet();
     const collectFromRoot = (root) => {
       if (!root || visitedRoots.has(root)) return;
       visitedRoots.add(root);
       try {
         if (root.querySelectorAll) {
-          root.querySelectorAll('audio,video').forEach((node) => result.push(node));
+          root.querySelectorAll('audio,video').forEach((node) => result.add(node));
           root.querySelectorAll('*').forEach((element) => {
             if (element && element.shadowRoot) {
               collectFromRoot(element.shadowRoot);

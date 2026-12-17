@@ -627,7 +627,10 @@ let webCompatibilityScriptHostBridge = #"""
     for (const context of audioContextInstances) {
       if (context.__mwxAudioOutput) context.__mwxAudioOutput.gain.gain.value = volume;
     }
-    for (const node of new Set(wallpaperMediaNodes().concat(audioStreams, wallpaperActiveMediaNodes()))) {
+    const mediaNodes = wallpaperMediaNodes();
+    for (const stream of audioStreams) mediaNodes.add(stream);
+    for (const node of wallpaperActiveMediaNodes()) mediaNodes.add(node);
+    for (const node of mediaNodes) {
       if (!node) continue;
       try { applyWallpaperMediaVolume(node, volume); } catch (_) {}
     }
@@ -641,7 +644,8 @@ let webCompatibilityScriptHostBridge = #"""
   window.__myWallpaperSetPlaybackRate = function(value, overridesUnregisteredMedia = false) {
     const playbackRate = Math.max(0.25, Math.min(2, Number(value) || 1));
     window.__myWallpaperLastHostPlaybackRate = playbackRate;
-    const registeredMedia = new Set(wallpaperMediaNodes().concat(audioStreams));
+    const registeredMedia = wallpaperMediaNodes();
+    for (const stream of audioStreams) registeredMedia.add(stream);
     for (const node of registeredMedia) {
       if (!node) continue;
       try { applyWallpaperMediaRate(node, playbackRate); } catch (_) {}
@@ -725,8 +729,9 @@ let webCompatibilityScriptHostBridge = #"""
         hostLogger?.post('audio.context-state.error', error && error.message ? error.message : error);
       }
     }
-    const mediaNodes = Array.from(document.querySelectorAll('audio,video'));
-    for (const node of new Set(mediaNodes.concat(audioStreams))) {
+    const mediaNodes = new Set(document.querySelectorAll('audio,video'));
+    for (const stream of audioStreams) mediaNodes.add(stream);
+    for (const node of mediaNodes) {
       if (!node) continue;
       try {
         if (paused) {
