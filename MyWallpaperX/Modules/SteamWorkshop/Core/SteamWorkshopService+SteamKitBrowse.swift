@@ -503,6 +503,31 @@ final class SteamKitBrowseStore {
         var refreshedAt: TimeInterval? = nil
         var firstPageIDs: [String] = []
         var remoteTotal: Int = 0
+        // Retained in-memory pages carry their matching offsets, never
+        // independently interpreting older rows with the current index.
+        fileprivate let rawOffsets: [String: Int]
+
+        init(key: Key?, nextPage: Int, hasMore: Bool, rawItems: [SteamWorkshopQueryItem],
+             partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError], refreshedAt: TimeInterval? = nil,
+             firstPageIDs: [String] = [], remoteTotal: Int = 0) {
+            self.init(key: key, nextPage: nextPage, hasMore: hasMore, rawItems: rawItems,
+                      partialErrors: partialErrors, refreshedAt: refreshedAt, firstPageIDs: firstPageIDs,
+                      remoteTotal: remoteTotal, rawOffsets: SteamKitBrowseStore.makeRawOffsets(rawItems))
+        }
+
+        fileprivate init(key: Key?, nextPage: Int, hasMore: Bool, rawItems: [SteamWorkshopQueryItem],
+                         partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError], refreshedAt: TimeInterval?,
+                         firstPageIDs: [String], remoteTotal: Int, rawOffsets: [String: Int]) {
+            self.key = key
+            self.nextPage = nextPage
+            self.hasMore = hasMore
+            self.rawItems = rawItems
+            self.partialErrors = partialErrors
+            self.refreshedAt = refreshedAt
+            self.firstPageIDs = firstPageIDs
+            self.remoteTotal = remoteTotal
+            self.rawOffsets = rawOffsets
+        }
     }
 
     private(set) var generation = 0
@@ -510,6 +535,7 @@ final class SteamKitBrowseStore {
     private(set) var nextPage = 1
     private(set) var hasMore = false
     private(set) var rawItems: [SteamWorkshopQueryItem] = []
+    private var rawOffsets: [String: Int] = [:]
     private(set) var partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []
 
     private let queryClient: SteamWorkshopQueryClient
@@ -617,8 +643,7 @@ final class SteamKitBrowseStore {
 
     func resetFor(key: Key) {
         currentKey = key
-        rawItems = []
-        partialErrors = []
+        resetRawItems()
         nextPage = 1
         hasMore = true
         refreshedAt = nil
@@ -640,7 +665,8 @@ final class SteamKitBrowseStore {
             partialErrors: partialErrors,
             refreshedAt: refreshedAt,
             firstPageIDs: firstPageIDs,
-            remoteTotal: remoteTotal
+            remoteTotal: remoteTotal,
+            rawOffsets: rawOffsets
         )
     }
 
@@ -650,6 +676,7 @@ final class SteamKitBrowseStore {
         nextPage = snapshot.nextPage
         hasMore = snapshot.hasMore
         rawItems = snapshot.rawItems
+        rawOffsets = snapshot.rawOffsets
         partialErrors = snapshot.partialErrors
         refreshedAt = snapshot.refreshedAt
         firstPageIDs = snapshot.firstPageIDs
@@ -661,8 +688,7 @@ final class SteamKitBrowseStore {
         currentKey = nil
         nextPage = 1
         hasMore = false
-        rawItems = []
-        partialErrors = []
+        resetRawItems()
         refreshedAt = nil
         firstPageIDs = []
         remoteTotal = 0
@@ -683,14 +709,23 @@ final class SteamKitBrowseStore {
 
     private func merge(_ items: [SteamWorkshopQueryItem], replacing: Bool,
                        errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []) -> [SteamWorkshopQueryItem] {
-        if replacing { rawItems = []; partialErrors = [] }
-        var index = Dictionary(uniqueKeysWithValues: rawItems.indices.lazy.map { (self.rawItems[$0].publishedFileId, $0) })
+        if replacing { resetRawItems() }
         for item in items {
-            if let offset = index[item.publishedFileId] { rawItems[offset] = item }
-            else { index[item.publishedFileId] = rawItems.count; rawItems.append(item) }
+            if let offset = rawOffsets[item.publishedFileId] { rawItems[offset] = item }
+            else { rawOffsets[item.publishedFileId] = rawItems.count; rawItems.append(item) }
         }
         partialErrors.append(contentsOf: errors)
         return rawItems
+    }
+
+    private func resetRawItems() {
+        rawItems = []
+        rawOffsets = [:]
+        partialErrors = []
+    }
+
+    nonisolated private static func makeRawOffsets(_ rows: [SteamWorkshopQueryItem]) -> [String: Int] {
+        Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].publishedFileId, $0) })
     }
 
     func fetch(
@@ -789,7 +824,10 @@ final class SteamKitBrowseStore {
     func removeSubscribedItem(_ id: String) -> Bool {
         guard currentKey?.route == .personal, currentKey?.source == .mySubscriptions else { return false }
         generation += 1
-        rawItems.removeAll { $0.publishedFileId == id }
+        if let offset = rawOffsets.removeValue(forKey: id) {
+            rawItems.remove(at: offset)
+            for shifted in offset..<rawItems.count { rawOffsets[rawItems[shifted].publishedFileId] = shifted }
+        }
         firstPageIDs.removeAll { $0 == id }
         refreshedAt = nil
         partialErrors.removeAll { $0.publishedFileId == id }

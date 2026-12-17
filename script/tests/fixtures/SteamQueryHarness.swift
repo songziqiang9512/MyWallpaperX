@@ -543,6 +543,19 @@ final class QueryTransport: SteamServiceTransporting {
                             .init(publishedFileId: "700", code: "keep"),
                             .init(publishedFileId: "801", code: "errorOnly")],
             refreshedAt: 1, firstPageIDs: ["501", "502", "801"], remoteTotal: 210))
+        // Removing an interior row moves its successors before the next
+        // overlap; reusing the captured snapshot must also restore its index.
+        let savedUnion = unionStore.snapshot()
+        precondition(unionStore.removeSubscribedItem("501"))
+        payload = page(6, [item("502", 21), item("903", 12)])
+        let continued = try await unionStore.fetchPersonal(page: unionStore.nextPage, generation: unionStore.bumpGeneration())
+        precondition(continued.items.map(\.publishedFileId) == ["502", "903"])
+        precondition(continued.items.first?.fileSize == 21)
+        unionStore.restore(savedUnion)
+        payload = page(7, [item("501", 11), item("904", 12)])
+        let reopened = try await unionStore.fetchPersonal(page: unionStore.nextPage, generation: unionStore.bumpGeneration())
+        precondition(reopened.items.map(\.publishedFileId) == ["501", "502", "904"])
+        unionStore.restore(savedUnion)
         let union = Projection(unionStore)
         union.browserItems = [.init(id: "501"), .init(id: "702"), .init(id: "803"), .init(id: "701")]
         let unionSnapshot = union.makeDiscoveryBrowseSnapshot()

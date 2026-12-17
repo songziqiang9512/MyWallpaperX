@@ -36,22 +36,26 @@ extension SteamWorkshopService {
     func previewWebPropertyValue(_ value: SteamWorkshopWebPropertyValue, for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) {
         let requests = webPropertyPlaybackRequests(for: record)
         guard !requests.isEmpty else { return }
-        var resourceDefinitions: [SteamWorkshopWebPropertyDefinition]?
-        var previewValues: [String: SteamWorkshopWebPropertyValue]?
-        if webPropertyChangesResources(definition, record: record) {
-            let definitions = webPropertyDefinitions(for: record)
-            var values = effectiveWebPropertyValues(for: record, definitions: definitions)
+        lazy var definitions = webPropertyDefinitions(for: record)
+        lazy var presets = Self.webPresetValues(for: record)
+        lazy var keys = WebAuthorBindingContext.normalizedPathlikeKeys(webShellResourcePathLikePresetValues(for: record, presets: presets))
+        let resourcesChanged = webPropertyChangesResources(definition, pathlikeKeys: keys)
+        let payload = webPropertyDeltaJSON(value, definition: definition, record: record,
+            visibleOptions: visibleWebPropertyOptions(for: definition, record: record, definitions: definitions, presets: presets),
+            pathlikeKeys: keys)
+        var grantValues: [String: SteamWorkshopWebPropertyValue]?
+        if resourcesChanged {
+            var values = effectiveWebPropertyValues(for: record, definitions: definitions, presets: presets)
             values[definition.key] = value
-            resourceDefinitions = definitions
-            previewValues = values
+            grantValues = values
         }
-        deliverWebPropertyPayload(webPropertyDeltaJSON(value, definition: definition, record: record),
-            record: record, requests: requests, resourceDefinitions: resourceDefinitions,
-            valuesOverride: previewValues)
+        deliverWebPropertyPayload(payload, record: record, requests: requests,
+            resourceDefinitions: resourcesChanged ? definitions : nil, valuesOverride: grantValues, presets: presets)
     }
 
     func updateWebPropertyValue(_ value: SteamWorkshopWebPropertyValue, for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) {
-        let baselineValue = Self.webPresetValues(for: record)[definition.key] ?? definition.defaultValue
+        let authoredPresets = Self.webPresetValues(for: record)
+        let baselineValue = authoredPresets[definition.key] ?? definition.defaultValue
         var overrides = webPropertyOverrides(for: record)
         if value == baselineValue {
             overrides.removeValue(forKey: definition.key)
@@ -65,17 +69,22 @@ extension SteamWorkshopService {
         let requests = webPropertyPlaybackRequests(for: record)
         guard !requests.isEmpty else { return }
         let definitions = webPropertyDefinitions(for: record)
-        let payload: String?
+        lazy var keys = WebAuthorBindingContext.normalizedPathlikeKeys(
+            webShellResourcePathLikePresetValues(for: record, presets: authoredPresets))
         let refreshesFullPayload = shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, definitions: definitions)
+        let payload: String?
         if refreshesFullPayload {
-            payload = effectiveWebPropertiesJSONString(for: record, definitions: definitions)
+            payload = effectiveWebPropertiesJSONString(for: record, definitions: definitions, presets: authoredPresets)
         } else {
-            payload = webPropertyDeltaJSON(currentWebPropertyValue(for: definition, record: record),
-                definition: definition, record: record)
+            // Re-read persistence: encoding failures must not publish an uncommitted value.
+            let committedValue = webPropertyOverrides(for: record)[definition.key] ?? baselineValue
+            payload = webPropertyDeltaJSON(committedValue, definition: definition, record: record,
+                visibleOptions: visibleWebPropertyOptions(for: definition, record: record, definitions: definitions, presets: authoredPresets),
+                pathlikeKeys: keys)
         }
         deliverWebPropertyPayload(payload, record: record, requests: requests,
-            resourceDefinitions: webPropertyChangesResources(definition, record: record) ? definitions : nil,
-            includesFullPayload: refreshesFullPayload)
+            resourceDefinitions: webPropertyChangesResources(definition, pathlikeKeys: keys) ? definitions : nil,
+            includesFullPayload: refreshesFullPayload, presets: authoredPresets)
     }
 
     private func webPropertyPlaybackRequests(for record: SteamWorkshopDownloadRecord) -> [WallpaperEngine.WebWallpaperLaunchRequest] {
@@ -84,18 +93,21 @@ extension SteamWorkshopService {
 
     private func webPropertyDeltaJSON(_ value: SteamWorkshopWebPropertyValue,
                                       definition: SteamWorkshopWebPropertyDefinition,
-                                      record: SteamWorkshopDownloadRecord) -> String? {
+                                      record: SteamWorkshopDownloadRecord,
+                                      visibleOptions: @autoclosure () -> [SteamWorkshopWebPropertyOption],
+                                      pathlikeKeys: @autoclosure () -> Set<String>) -> String? {
         let delta = resolvedWebRuntimeProperty(forKey: definition.key, definition: definition,
-            rawValue: value, record: record)
+            rawValue: value, record: record, knownPathlikeKeys: pathlikeKeys())
         return resolvedWebRuntimePropertyPayloadJSON(for: definition, runtimeValue: delta.value,
-            binding: delta.binding, visibleOptions: visibleWebPropertyOptions(for: definition, record: record))
+            binding: delta.binding, visibleOptions: visibleOptions())
     }
 
     private func deliverWebPropertyPayload(_ payload: String?, record: SteamWorkshopDownloadRecord,
                                            requests: [WallpaperEngine.WebWallpaperLaunchRequest],
                                            resourceDefinitions: [SteamWorkshopWebPropertyDefinition]?,
                                            valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
-                                           includesFullPayload: Bool = false) {
+                                           includesFullPayload: Bool = false,
+                                           presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil) {
         let managedResources = resourceDefinitions != nil || includesFullPayload ? managedWebResourceIdentities(for: record) : nil
         for request in requests {
             if let managedResources,
@@ -103,7 +115,7 @@ extension SteamWorkshopService {
                    lifetime: request.resourceLifetime) { continue }
             let grants = resourceDefinitions.map { definitions in
                 resolvedWebResourceGrants(for: record, definitions: definitions,
-                    valuesOverride: valuesOverride, effectiveRootURL: request.rootURL)
+                    valuesOverride: valuesOverride, effectiveRootURL: request.rootURL, presets: presets())
             }
             WallpaperEngine.shared.updateWebWallpaperProperties(payload, request: request, resourceGrants: grants)
         }
@@ -121,13 +133,13 @@ extension SteamWorkshopService {
     }
 
     private func webPropertyChangesResources(_ definition: SteamWorkshopWebPropertyDefinition,
-                                            record: SteamWorkshopDownloadRecord) -> Bool {
+                                            pathlikeKeys: @autoclosure () -> Set<String>) -> Bool {
         definition.kind == .file || definition.kind == .directory
-            || webShellResourcePathLikeKeys(for: record).contains(definition.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+            || pathlikeKeys().contains(definition.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
     func currentWebPropertyValue(for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) -> SteamWorkshopWebPropertyValue {
-        effectiveWebPropertyValues(for: record, definitions: [definition])[definition.key] ?? definition.defaultValue
+        webPropertyOverrides(for: record)[definition.key] ?? Self.webPresetValues(for: record)[definition.key] ?? definition.defaultValue
     }
 
     func isActiveWebRecord(_ record: SteamWorkshopDownloadRecord) -> Bool {
@@ -170,15 +182,20 @@ extension SteamWorkshopService {
         let requests = webPropertyPlaybackRequests(for: record)
         guard !requests.isEmpty else { return }
         let definitions = webPropertyDefinitions(for: record)
-        deliverWebPropertyPayload(effectiveWebPropertiesJSONString(for: record, definitions: definitions),
-            record: record, requests: requests, resourceDefinitions: definitions)
+        let presets = Self.webPresetValues(for: record)
+        deliverWebPropertyPayload(effectiveWebPropertiesJSONString(for: record, definitions: definitions, presets: presets),
+            record: record, requests: requests, resourceDefinitions: definitions, presets: presets)
     }
 
-    func visibleWebPropertyOptions(for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) -> [SteamWorkshopWebPropertyOption] {
-        if definition.options.isEmpty { return [] }
-        let definitions = webPropertyDefinitions(for: record)
-        let values = effectiveWebPropertyValues(for: record, definitions: definitions)
-        lazy var inputs = WebDisplayConditionInputs(values: values, definitions: definitions)
+    func visibleWebPropertyOptions(
+        for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord,
+        definitions: @autoclosure () -> [SteamWorkshopWebPropertyDefinition]? = nil,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
+    ) -> [SteamWorkshopWebPropertyOption] {
+        lazy var resolvedDefinitions = definitions() ?? webPropertyDefinitions(for: record)
+        lazy var inputs = WebDisplayConditionInputs(
+            values: effectiveWebPropertyValues(for: record, definitions: resolvedDefinitions, presets: presets()),
+            definitions: resolvedDefinitions)
         return visibleWebPropertyOptions(for: definition, inputs: inputs)
     }
 

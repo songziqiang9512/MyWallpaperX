@@ -32,7 +32,7 @@ project.json / Workshop directory
   -> per-display WKWebView surface
 ```
 
-`prepareWebPlaybackContext` 在原可取消后台任务中捕获作者来源的同次租约、项目字节及入口/namespace/语言事实。analysis memo/磁盘缓存按当前项目和实际依赖 revision 失效，暖命中不全文 hash 或重扫 HTML；冷扫描继续读取所有原依赖，但已确定 Service Worker 信号后不重复扫描后续完整文件，大文件前后缀直接解码；旧 execution payload 缓存、全库预加载和额外 flight 已退出。主 actor 在最后 await 后用当前属性/书签组装 payload/grants，返回同一 descriptor/context 及来源 lifetime，profile 复用 descriptor。 无已捕获作者上下文的完整属性／授权投影，在各自同次操作共享一份 preset 解析；书签、资源路径及文件类型仍按原权限实时判定。语义见[项目模型](web-project-json-runtime-model.md#24-playback-context)，构建、代表实播及边界见[专项现状](../development/validation-simplification-plan.md)，历史结果不外推。 [第三批](../history/cross-topic/wallpaper-startup-p1b-d1-2026-10-24.md)已补真实捕获核、取消/租约、授权与当前实音；五组未证整体提速；[D12](../history/cross-topic/wallpaper-startup-d12-2026-10-24.md)缩小原C1握手窗口、补cookie连续性，根因仍未闭合。
+`prepareWebPlaybackContext` 在原可取消后台任务中捕获作者来源的同次租约、项目字节及入口/namespace/语言事实。analysis memo/磁盘缓存按当前项目和实际依赖 revision 失效，暖命中不全文 hash 或重扫 HTML；冷扫描继续读取所有原依赖，但已确定 Service Worker 信号后不重复扫描后续完整文件，大文件前后缀直接解码；旧 execution payload 缓存、全库预加载和额外 flight 已退出。主 actor 在最后 await 后用当前属性/书签组装 payload/grants，返回同一 descriptor/context 及来源 lifetime，profile 复用 descriptor。 无已捕获作者上下文的完整属性／授权投影，在各自同次操作共享一份 preset 解析；书签、资源路径及文件类型仍按原权限实时判定。 面板预览、提交和重置在同次编辑复用作者 preset 及已需要的定义，实际持久化回执与逐会话授权仍读取实时状态。语义见[项目模型](web-project-json-runtime-model.md#24-playback-context)，构建、代表实播及边界见[专项现状](../development/validation-simplification-plan.md)，历史结果不外推。 [第三批](../history/cross-topic/wallpaper-startup-p1b-d1-2026-10-24.md)已补真实捕获核、取消/租约、授权与当前实音；五组未证整体提速；[D12](../history/cross-topic/wallpaper-startup-d12-2026-10-24.md)缩小原C1握手窗口、补cookie连续性，根因仍未闭合。
 
 `Placeholder` 是尚未完成命名收口的历史名称，不表示该类型没有产品执行权。重命名必须作为独立机械批次完成源码、测试、日志 schema 和文档同步；不得同时改变宿主行为。
 

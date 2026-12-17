@@ -228,9 +228,10 @@ extension SteamWorkshopService {
         definitions: [SteamWorkshopWebPropertyDefinition],
         valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
         effectiveRootURL: URL? = nil,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
     ) -> [WebWallpaperResourceGrant] {
-        lazy var authoredPresets = Self.webPresetValues(for: record)
+        lazy var authoredPresets = presets() ?? Self.webPresetValues(for: record)
         let values = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: definitions, presets: authoredPresets)
         lazy var pathlikePresetValues = bindingContext?.pathlikePresetValues
             ?? webShellResourcePathLikePresetValues(for: record, presets: authoredPresets)

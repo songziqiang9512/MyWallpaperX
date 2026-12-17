@@ -36,10 +36,11 @@ extension SteamWorkshopService {
         for record: SteamWorkshopDownloadRecord,
         definitions: [SteamWorkshopWebPropertyDefinition]? = nil,
         valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
     ) -> String? {
         let resolvedDefinitions = definitions ?? webPropertyDefinitions(for: record)
-        lazy var authoredPresets = Self.webPresetValues(for: record)
+        lazy var authoredPresets = presets() ?? Self.webPresetValues(for: record)
         let effectiveValues = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: resolvedDefinitions,
             presets: authoredPresets)
         lazy var pathlikePresetValues = bindingContext?.pathlikePresetValues
