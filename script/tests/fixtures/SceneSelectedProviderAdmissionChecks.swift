@@ -92,6 +92,14 @@ enum SceneUtilityLayerSourceRoute {
         let orderedCompositionSubtreeLayerIDs: [Int]
         let triggerLayerID: Int
     }
+    struct Resolver {
+        let descriptor: SceneRenderDescriptor
+        init(_ descriptor: SceneRenderDescriptor) { self.descriptor = descriptor }
+
+        func resolve(layer: SceneRenderDescriptor.Layer) -> Result<Resolution, Failure> {
+            SceneUtilityLayerSourceRoute.resolve(layer: layer, descriptor: descriptor)
+        }
+    }
     static func resolve(layer: SceneRenderDescriptor.Layer,
                         descriptor: SceneRenderDescriptor) -> Result<Resolution, Failure> {
         preconditionFailure("source capture is outside this CPU admission gate")

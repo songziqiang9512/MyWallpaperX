@@ -89,6 +89,14 @@ enum SceneUtilityLayerSourceRoute {
         var usesAuthoredLocalSource: Bool { false }
     }
 
+    struct Resolver {
+        let descriptor: SceneRenderDescriptor
+        init(_ descriptor: SceneRenderDescriptor) { self.descriptor = descriptor }
+
+        func resolve(layer: SceneRenderDescriptor.Layer) -> Result<Resolution, Failure> {
+            SceneUtilityLayerSourceRoute.resolve(layer: layer, descriptor: descriptor)
+        }
+    }
     static func resolve(
         layer: SceneRenderDescriptor.Layer,
         descriptor: SceneRenderDescriptor

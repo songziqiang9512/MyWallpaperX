@@ -373,6 +373,47 @@ enum Harness {
         return result
     }
 
+    static func preparedUtilityTopology() -> [String: Bool] {
+        let sparse = SceneRenderDescriptor.Layer(id: 50, childLayerIDs: [63, 60],
+            contentKind: "composition", utilityLayer: .init(kind: .composition, copyBackground: false,
+                passthrough: false))
+        let fullscreen = SceneRenderDescriptor.Layer(id: 7, childLayerIDs: [8, 9],
+            contentKind: "fullscreen", utilityLayer: .init(kind: .fullscreen, copyBackground: true,
+                passthrough: false))
+        let leafRoute = SceneRenderDescriptor.Layer(id: 200, contentKind: "project",
+            utilityLayer: .init(kind: .project, copyBackground: true, passthrough: false))
+        let layers: [SceneRenderDescriptor.Layer] = [
+            sparse, fullscreen, leafRoute, .init(id: 63, parentID: 50), .init(id: 60, parentID: 50),
+            .init(id: 8, parentID: 7), .init(id: 9, visible: false, parentID: 7),
+            .init(id: 500), .init(id: 501), .init(id: 502), .init(id: 503),
+        ]
+        let camera = SceneRenderDescriptor.Camera(authoredOrthographicProjectionActive: true)
+        var valid = SceneRenderDescriptor(layers: layers,
+            renderOrderOverride: [60, 500, 63, 9, 8, 7, 50, 200, 501, 502, 503], camera: camera)
+        let all = SceneUtilityLayerSourceRoute.preparedResolutions(in: valid, resolvedMaterialLayerIDs: [])
+        let matchesIndividualRoute = { (root: SceneRenderDescriptor.Layer) in
+            (try? SceneUtilityLayerSourceRoute.resolve(layer: root, descriptor: valid).get()) == all[root.id]
+        }
+        let orderMatches = all[50]?.orderedCompositionSubtreeLayerIDs == [60, 63]
+            && all[7]?.triggerLayerID == 7 && all[200]?.triggerLayerID == 200
+            && [sparse, fullscreen, leafRoute].allSatisfy(matchesIndividualRoute)
+        valid.renderOrderOverride = [60, 500, 63, 9, 8, 50, 7, 200, 501, 502, 503]
+        let split = SceneUtilityLayerSourceRoute.preparedResolutions(in: valid, resolvedMaterialLayerIDs: [])
+        valid.renderOrderOverride = [60, 500, 63, 9, 8, 50, 7, 200, 501, 502, 502]
+        let invalidOrder = SceneUtilityLayerSourceRoute.preparedResolutions(in: valid, resolvedMaterialLayerIDs: [])
+        var invalidChildren = layers
+        invalidChildren[0].childLayerIDs = [60, 60]
+        let malformed = SceneRenderDescriptor(layers: invalidChildren, camera: camera)
+        let duplicate = SceneUtilityLayerSourceRoute.preparedResolutions(in: malformed, resolvedMaterialLayerIDs: [])
+        return [
+            "sparseMembersFollowAuthoredRankAndFullscreenUsesActualCut": orderMatches,
+            "noncontiguousFullscreenDoesNotRejectPeerRoutes": split[7] == nil
+                && split[50]?.orderedCompositionSubtreeLayerIDs == [60, 63] && split[200] != nil,
+            "globalOrderRejectionKeepsEarlyChildlessPath": invalidOrder.keys.sorted() == [200],
+            "duplicateDeclaredChildDoesNotPassByMatchingCount": duplicate[50] == nil && duplicate[200] != nil,
+        ]
+    }
+
     static func main() throws {
         let fixtures: [(String?, [String: Any])] = [
             ("models/util/composelayer.json", ["config": ["passthrough": true]]),
@@ -402,6 +443,7 @@ enum Harness {
         }
         let result: [String: Any] = [
             "sourceRoutes": sourceRoutes(),
+            "preparedUtilityTopology": preparedUtilityTopology(),
             "backgroundLocalSourceRoutes": backgroundLocalSourceRoutes(),
             "kinds": parsed.map { $0?.kind.rawValue ?? "none" },
             "copyBackground": parsed.map { $0?.copyBackground ?? false },
@@ -688,6 +730,14 @@ class SceneUtilityLayerTests(unittest.TestCase):
             with self.subTest(route=name):
                 self.assertEqual(self.result["sourceRoutes"][name], {
                     "trigger": trigger, "isolated": False, "capturesSubtree": False, "members": []})
+
+    def test_shared_utility_topology_preserves_peer_admission_and_author_order(self) -> None:
+        self.assertEqual(self.result["preparedUtilityTopology"], {
+            "sparseMembersFollowAuthoredRankAndFullscreenUsesActualCut": True,
+            "noncontiguousFullscreenDoesNotRejectPeerRoutes": True,
+            "globalOrderRejectionKeepsEarlyChildlessPath": True,
+            "duplicateDeclaredChildDoesNotPassByMatchingCount": True,
+        })
 
     def test_hidden_advanced_blend_reserves_readable_drawable_usage(self) -> None:
         self.assertEqual(self.result["hiddenAdvancedBlend"],
