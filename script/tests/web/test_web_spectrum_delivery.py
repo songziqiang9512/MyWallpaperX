@@ -159,6 +159,8 @@ enum WKContentWorld { case page }
         adapter.frameEndpointRegistry.revokeAll(in: first)
         let replacement = adapter.frameEndpointRegistry.register(documentNonce: "replacement", frameInfo: WKFrameInfo(5), in: first)!
         replacement.audioDemandActive = true
+        let retiredMaximum = max(endpoint1.pushSequence, endpoint2.pushSequence)
+        expect(replacement.pushSequence == retiredMaximum, "new route must start past all retired pushes")
         let replacementInitial = WebWallpaperSpectrumPush(Array(repeating: 0.5, count: 128))
         adapter.pushAudioSpectrum(replacementInitial, to: first)
         adapter.pushAudioSpectrum(silence, to: first)
@@ -175,7 +177,7 @@ enum WKContentWorld { case page }
         await settle()
         expect(first.sent.count == beforeRevoke + 2 && first.sent.last!.script.contains(silence.scriptBody()),
                "the current endpoint still flushes its own latest values")
-        expect(replacement.pushSequence == 2 && formattedValueCount == 384,
+        expect(replacement.pushSequence == retiredMaximum + 2 && formattedValueCount == 384,
                "current endpoint sequence and shared prepared body remain independent")
         adapter.frameEndpointRegistry.revokeAll(in: first)
         let beforeExpired = first.sent.count

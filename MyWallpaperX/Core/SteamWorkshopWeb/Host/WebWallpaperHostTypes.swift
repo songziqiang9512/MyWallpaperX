@@ -257,7 +257,7 @@ final class WebWallpaperFrameEndpointRegistry {
         /// acknowledgement/challenge completions cannot retire that newer route.
         private(set) var routingGeneration: UInt64 = 0
         /// 逐 endpoint 单调推送序号：属性/暂停等推送按此有序，接收端丢弃乱序。
-        private(set) var pushSequence: Int64 = 0
+        private(set) var pushSequence: Int64
         /// 频谱每 endpoint 同时至多一个在途定向调用；期间只保留最新一份。
         private(set) var isSpectrumDeliveryInFlight = false
         var pendingSpectrumPush: WebWallpaperSpectrumPush?
@@ -279,7 +279,8 @@ final class WebWallpaperFrameEndpointRegistry {
         }
         var deliveredMediaArtworkKey: MediaArtworkKey?
 
-        init(token: String, documentNonce: String, frameInfo: WKFrameInfo, now: TimeInterval) {
+        init(token: String, documentNonce: String, frameInfo: WKFrameInfo, now: TimeInterval, after lastSequence: Int64 = 0) {
+            pushSequence = lastSequence
             self.token = token
             self.documentNonce = documentNonce
             self.frameInfo = frameInfo
@@ -310,6 +311,10 @@ final class WebWallpaperFrameEndpointRegistry {
     }
 
     private var endpointsByWebView: [ObjectIdentifier: [String: Endpoint]] = [:]
+    // A BFCache document outlives its lease and retains its JS push cursor.
+    // One high-water mark per registry protects restores without keeping old
+    // nonces, frames or views, or touching the active spectrum delivery path.
+    private var retiredSequenceCeiling: Int64 = 0
 
     // A values view keeps snapshot semantics across revocation without copying every delivery.
     func endpoints(in webView: WKWebView) -> Dictionary<String, Endpoint>.Values {
@@ -349,7 +354,7 @@ final class WebWallpaperFrameEndpointRegistry {
             token: UUID().uuidString,
             documentNonce: documentNonce,
             frameInfo: frameInfo,
-            now: ProcessInfo.processInfo.systemUptime
+            now: ProcessInfo.processInfo.systemUptime, after: retiredSequenceCeiling
         )
         endpointsByWebView[key, default: [:]][endpoint.token] = endpoint
         return endpoint
@@ -362,12 +367,16 @@ final class WebWallpaperFrameEndpointRegistry {
 
     func revoke(token: String, in webView: WKWebView) {
         let key = ObjectIdentifier(webView)
-        guard endpointsByWebView[key]?.removeValue(forKey: token) != nil else { return }
+        guard let retired = endpointsByWebView[key]?.removeValue(forKey: token) else { return }
+        retiredSequenceCeiling = max(retiredSequenceCeiling, retired.pushSequence)
         if endpointsByWebView[key]?.isEmpty == true { endpointsByWebView.removeValue(forKey: key) }
     }
 
     func revokeAll(in webView: WKWebView) {
-        endpointsByWebView.removeValue(forKey: ObjectIdentifier(webView))
+        guard let retired = endpointsByWebView.removeValue(forKey: ObjectIdentifier(webView)) else { return }
+        for endpoint in retired.values {
+            retiredSequenceCeiling = max(retiredSequenceCeiling, endpoint.pushSequence)
+        }
     }
 }
 

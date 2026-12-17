@@ -126,6 +126,7 @@ CHECKS = r'''
         first.sent.removeAll(); first.pending.removeAll()
         let only = adapter.frameEndpointRegistry.register(documentNonce: "only-audio", frameInfo: WKFrameInfo(1), in: first)!
         let passive = adapter.frameEndpointRegistry.register(documentNonce: "passive", frameInfo: WKFrameInfo(2), in: first)!
+        let idleSequence = passive.pushSequence
         send(adapter, 1, ["active": true])
         var wrong = payload(only); wrong["nonce"] = "old-document"
         send(adapter, 1, wrong)
@@ -137,7 +138,7 @@ CHECKS = r'''
         send(adapter, 1, payload(only)); send(adapter, 1, payload(only))
         expect(adapter.events == [true], "duplicate hello/demand reports acquire only one aggregate lease")
         adapter.pushAudioSpectrum(WebWallpaperSpectrumPush([0.5]), to: first)
-        expect(first.sent.count == 1 && passive.pushSequence == 0, "only the declared audio frame receives periodic spectrum")
+        expect(first.sent.count == 1 && passive.pushSequence == idleSequence, "only the declared audio frame receives periodic spectrum")
         adapter.pushAudioSpectrum(WebWallpaperSpectrumPush([0.8]), to: first)
         adapter.goodbye(payload(only), nonce: only.documentNonce, webView: first)
         expect(adapter.events == [true, false], "the real goodbye branch releases the sole audio consumer")
@@ -306,9 +307,20 @@ CHECKS = r'''
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
         expect(snapshotView.sent.count == initial + 2, "directory replay must share main ACK, not add an evaluation")
-        snapshotAdapter.frameEndpointRegistry.revokeAll(in: snapshotView) // pagehide, same JS document survives
+        let beforePageHide = snapshotAdapter.frameEndpointRegistry.endpoints(in: snapshotView)
+            .first { $0.documentNonce == "late-main" }!
+        var previousPageCeiling = beforePageHide.pushSequence
+        for _ in 0..<9 { previousPageCeiling = beforePageHide.advancePushSequence() }
+        print("retired-page-ceiling=\(previousPageCeiling)")
+        let lateOld = snapshotAdapter.sequencedPushScript("window.control = 'obsolete';", sequence: previousPageCeiling)
+        print("old-control=" + String(data: try! JSONEncoder().encode(lateOld), encoding: .utf8)!)
+        snapshotAdapter.frameEndpointRegistry.revoke(token: beforePageHide.token, in: snapshotView) // pagehide
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
         expect(snapshotView.sent.count == initial + 3, "re-registration must not add a separate directory evaluation")
+        let returned = snapshotAdapter.frameEndpointRegistry.endpoints(in: snapshotView)
+            .first { $0.documentNonce == "late-main" }!
+        let firstNew = snapshotAdapter.sequencedPushScript("window.control = 'current';", sequence: returned.advancePushSequence())
+        print("new-control=" + String(data: try! JSONEncoder().encode(firstNew), encoding: .utf8)!)
         print("main-directory=" + String(data: try! JSONEncoder().encode(snapshotView.sent[initial...].map(\.script)), encoding: .utf8)!)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a/new-selection"}}"#
         let lateReplacement = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "late-directory-replacement", frameInfo: WKFrameInfo(26), in: snapshotView)!
@@ -639,6 +651,15 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                            "window.__myWallpaperHostFrameDocumentNonce=" + json.dumps(nonce) + ";")
                 run_main = fixture + projection + "\n".join("try {" + ack + "} catch(e) { if(e.message!=='stale-frame-hello') throw e; }"
                                                            for ack in main_scripts)
+                if nonce == "late-main":
+                    ceiling = int(next(line.split("=")[1] for line in result.stdout.splitlines()
+                                       if line.startswith("retired-page-ceiling=")))
+                    before = "\nwindow.__mwxHostPushSequence=" + str(ceiling) + ";window.__myWallpaperHostFrameEndpointAck=false;window.__myWallpaperHostFrameEndpointToken=null;\n"
+                    run_main = fixture + projection + main_scripts[0] + main_scripts[1] + before + main_scripts[2]
+                    run_main += "\nif(window.__mwxHostPushSequence<=" + str(ceiling) + ") throw Error('restored page discarded its current ACK state');"
+                    for key in ("new-control=", "old-control="):
+                        run_main += "\n" + json.loads(next(v.removeprefix(key) for v in result.stdout.splitlines() if v.startswith(key)))
+                    run_main += "\nif(window.control!=='current') throw Error('delayed retired control replaced current value');"
                 run_main += "\nconsole.log(JSON.stringify({state:window.__myWallpaperDirectoryState,events}));"
                 main = subprocess.run(["node", "-e", run_main], capture_output=True, text=True, timeout=15)
                 self.assertEqual(main.returncode, 0, main.stderr)
