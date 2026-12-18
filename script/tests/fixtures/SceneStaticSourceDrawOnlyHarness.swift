@@ -540,8 +540,7 @@ struct StaticSourceDrawOnlyHarness {
                 mvp: matrix_identity_float4x4,
                 uniforms: SceneImageLayerUniformValues(
                     time: 0,
-                    alpha: 1,
-                    cursorUV: .zero
+                    alpha: 1
                 ),
                 offscreenTexturePool: nil,
                 effectSourceExtent: nil,
@@ -738,7 +737,7 @@ struct StaticSourceDrawOnlyHarness {
             layer: .init(id: 876, contentKind: "image"), texture: texture,
             textureFrame: sprite,
             mvp: matrix_identity_float4x4,
-            uniforms: .init(time: 0, alpha: 0.25, cursorUV: .zero, tint: authoredTint),
+            uniforms: .init(time: 0, alpha: 0.25, tint: authoredTint),
             offscreenTexturePool: FixtureCompositionPool(target: target),
             effectSourceExtent: .init(pixelSize: CGSize(width: 4, height: 4)),
             requiresSourceCopy: false, finalCompositeAlpha: nil,

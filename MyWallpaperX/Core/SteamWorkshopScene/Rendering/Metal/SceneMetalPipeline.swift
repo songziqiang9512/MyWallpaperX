@@ -33,7 +33,7 @@ nonisolated struct SceneLayerFragmentUniforms {
     var alpha: Float
     var dependencyBlendMode: UInt32
     var usesDependencyBlend: UInt32
-    var cursorUV: SIMD2<Float>   // cursor in layer-local UV space ([0..1])
+    var cursorUV: SIMD2<Float>   // Reserved by the existing fragment layout; built-in draws use zero.
     /// x: bit 0 repeats; bit 1 selects nearest filtering.
     /// y: straight input, preserve straight RGB, glyph prefix, and projective source bits.
     var sourceSampling: SIMD2<UInt32>

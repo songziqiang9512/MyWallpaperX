@@ -986,7 +986,7 @@ final class ScenePerformanceCounterHub {
         .init(layer: layer, texture: texture, baseTextureCandidate: candidate,
             textureFrame: .identity,
             mvp: simd_float4x4(diagonal: SIMD4(2, 2, 1, 1)),
-            uniforms: .init(time: 0, alpha: 1, cursorUV: .zero, tint: tint),
+            uniforms: .init(time: 0, alpha: 1, tint: tint),
             offscreenTexturePool: nil, effectSourceExtent: nil,
             requiresSourceCopy: false, finalCompositeAlpha: nil)
     }

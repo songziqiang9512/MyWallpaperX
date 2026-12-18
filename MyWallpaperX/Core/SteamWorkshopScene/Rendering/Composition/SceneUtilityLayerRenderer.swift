@@ -11,8 +11,6 @@ nonisolated enum SceneUtilityLayerRenderer {
         viewportSize: CGSize,
         time: Float,
         finalCompositeAlpha: Float,
-        cursorUV: SIMD2<Float>,
-        pointerIsInside: Bool,
         dynamicValues: SceneDynamicSnapshot,
         audioSpectrum: SceneAudioSpectrumSnapshot,
         dependencyEffects: [SceneDependencyEffectInput] = [],
@@ -71,9 +69,7 @@ nonisolated enum SceneUtilityLayerRenderer {
                 mvp: geometry.outputMVP,
                 uniforms: SceneImageLayerUniformValues(
                     time: time,
-                    alpha: 1,
-                    cursorUV: cursorUV,
-                    cursorIsInside: pointerIsInside
+                    alpha: 1
                 ),
                 offscreenTexturePool: offscreenTexturePool,
                 resolvedMaterialFrameTargetPlan:
@@ -105,9 +101,7 @@ nonisolated enum SceneUtilityLayerRenderer {
                     mvp: terminalMVP ?? geometry.outputMVP,
                     uniforms: SceneImageLayerUniformValues(
                         time: time,
-                        alpha: 1,
-                        cursorUV: cursorUV,
-                        cursorIsInside: pointerIsInside
+                        alpha: 1
                     ),
                     offscreenTexturePool: offscreenTexturePool,
                     resolvedMaterialFrameTargetPlan:

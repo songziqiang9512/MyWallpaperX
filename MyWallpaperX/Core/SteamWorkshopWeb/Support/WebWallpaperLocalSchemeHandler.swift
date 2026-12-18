@@ -320,12 +320,12 @@ recordDeny(error)
 #endif
     }
 
-    static func mimeType(for fileURL: URL) -> String {
-        if let type = UTType(filenameExtension: fileURL.pathExtension),
+    static func mimeType(pathExtension: String) -> String {
+        if let type = UTType(filenameExtension: pathExtension),
            let mimeType = type.preferredMIMEType {
             return mimeType
         }
-        switch fileURL.pathExtension.lowercased() {
+        switch pathExtension.lowercased() {
         case "skel":
             return "application/octet-stream"
         case "atlas", "txt":

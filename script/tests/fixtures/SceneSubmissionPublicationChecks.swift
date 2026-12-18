@@ -62,7 +62,7 @@ enum SceneSubmissionPublicationChecks {
             let trace = SceneEffectExecutionFrameTrace(frameIndex: 15,
                 telemetry: .init(logSink: { _ in }))
             coordinator.beginFrame(textureSnapshot: .init(frameIndex: 15, valid: true),
-                dynamicSnapshot: .init(), frameInputs: .init())
+                dynamicSnapshot: .init(), frameInputs: .init(frameTime: 0.25, sceneTime: 17))
             let claims = [7, 8].map { id -> SceneResolvedMaterialRuntimeBridge.ClaimedExecution in
                 guard case let .claimed(claim) = coordinator.preflightClaim(layerID: id)
                 else { fatalError("claim unavailable") }
@@ -138,7 +138,7 @@ enum SceneSubmissionPublicationChecks {
             let calls = SceneResolvedMaterialGraphExecutor.prepareCalls.filter { $0.token == 7 }
             let contextInputsPreserved = calls.allSatisfy { $0.poolID == poolID && $0.frameIndex == 15
                 && $0.traceID == ObjectIdentifier(trace)
-                && $0.frameTime == calls[0].frameTime && $0.time == calls[0].time
+                && $0.frameTime == 0.25 && $0.time == 17
                 && $0.leaseGenerations == [1] }
             results[key] = preparedOnce && contextRetainedPool && replacedGraph && failureMatches
                 && contextReleased && suffixConsumed && sealed && contextInputsPreserved

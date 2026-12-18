@@ -214,14 +214,14 @@ extension WebWallpaperLoopbackServer {
     ) throws {
         var resolved = resolved
         let isHeadRequest = method == "HEAD"
-        let transformsResponse = WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL)
         let ifNoneMatch = headerValue(named: "If-None-Match", in: headerLines)
         let ifModifiedSince = headerValue(named: "If-Modified-Since", in: headerLines)
         var request = URLRequest(url: requestURL)
         if let rangeHeader = headerValue(named: "Range", in: headerLines) {
             request.setValue(rangeHeader, forHTTPHeaderField: "Range")
         }
-        if (isHeadRequest && !transformsResponse) || (!isHeadRequest && (ifNoneMatch != nil || ifModifiedSince != nil)) {
+        if (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL))
+            || (!isHeadRequest && (ifNoneMatch != nil || ifModifiedSince != nil)) {
             if let current = schemeHandler.revalidatedResource(resolved) {
                 resolved = current
             } else {
@@ -245,25 +245,28 @@ extension WebWallpaperLoopbackServer {
                 }
                 return
             }
-            if isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL) {
-                let range = try WebWallpaperLocalSchemeHandler.byteRange(for: request, totalSize: stat.fileSize)
-                sendHTTPResponse(statusCode: range == nil ? 200 : 206,
-                    mimeType: WebWallpaperLocalSchemeHandler.mimeType(for: resource.fileURL),
-                    totalSize: stat.fileSize, range: range, body: Data(),
-                    contentLength: range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize,
-                    acceptsRanges: true, validators: validators, keepAlive: keepAlive, sessionCookie: nil,
-                    on: context) { [weak self] in
-                        self?.continueAfterResponse(on: context, leftover: leftover, keepAlive: keepAlive)
-                    }
-                return
+            if isHeadRequest {
+                let pathExtension = resource.fileURL.pathExtension
+                if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
+                    let range = try WebWallpaperLocalSchemeHandler.byteRange(for: request, totalSize: stat.fileSize)
+                    sendHTTPResponse(statusCode: range == nil ? 200 : 206,
+                        mimeType: WebWallpaperLocalSchemeHandler.mimeType(pathExtension: pathExtension),
+                        totalSize: stat.fileSize, range: range, body: Data(),
+                        contentLength: range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize,
+                        acceptsRanges: true, validators: validators, keepAlive: keepAlive, sessionCookie: nil,
+                        on: context) { [weak self] in
+                            self?.continueAfterResponse(on: context, leftover: leftover, keepAlive: keepAlive)
+                        }
+                    return
+                }
             }
         }
         let opened = try schemeHandler.openResponseStream(from: resolved, request: request)
         var transferredHandle = false
         defer { if !transferredHandle { try? opened.handle.close() } }
         let resource = opened.resource
-        let transformsOpenedResponse = WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL)
-        let mimeType = WebWallpaperLocalSchemeHandler.mimeType(for: resource.fileURL)
+        let transformsOpenedResponse = opened.transform != .passthrough
+        let mimeType = WebWallpaperLocalSchemeHandler.mimeType(pathExtension: opened.pathExtension)
         let validators = WebWallpaperLocalSchemeHandler.responseValidators(for: opened.stat)
         if !isHeadRequest, WebWallpaperLocalSchemeHandler.isNotModified(
             ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince, validators: validators) {
@@ -281,7 +284,7 @@ extension WebWallpaperLoopbackServer {
             return
         }
         let data = try WebWallpaperLocalSchemeHandler.readResponseData(from: opened.handle,
-            fileURL: resource.fileURL, range: opened.range)
+            transform: opened.transform, range: opened.range)
         let body = isHeadRequest ? Data() : data
         if schemeHandler.readableRootsSnapshot().generation != resource.authorizationGeneration,
            schemeHandler.revalidatedResource(resource) == nil {
@@ -337,8 +340,7 @@ extension WebWallpaperLoopbackServer {
 
     /// 206 与完整大文件复用同一背压链；范围、seek 和声明长度同源于已打开句柄。
     private func streamFile(
-        _ stream: (resource: WebWallpaperLocalSchemeHandler.ResolvedResource, handle: FileHandle,
-                   stat: WebWallpaperLocalSchemeHandler.FileStat, range: ClosedRange<Int64>?, length: Int64),
+        _ stream: WebWallpaperLocalSchemeHandler.OpenedResource,
         mimeType: String,
         validators: WebWallpaperLocalSchemeHandler.ResponseValidators,
         requestURL: URL,

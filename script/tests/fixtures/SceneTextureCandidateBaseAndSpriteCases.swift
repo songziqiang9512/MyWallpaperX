@@ -250,7 +250,6 @@ extension Harness {
         let values = SceneImageLayerUniformValues(
             time: 0,
             alpha: 1,
-            cursorUV: .zero,
             tint: SIMD3(repeating: 1)
         )
         let sourceUniforms = compositor.sourceFragmentUniforms(
@@ -277,7 +276,6 @@ extension Harness {
                 uniforms: .init(
                     time: 0,
                     alpha: 0.5,
-                    cursorUV: .zero,
                     tint: SIMD3(0.2, 0.4, 0.6)
                 ),
                 dependencyEffects: [],
@@ -299,7 +297,6 @@ extension Harness {
                 values: .init(
                     time: 0,
                     alpha: 0,
-                    cursorUV: .zero,
                     tint: SIMD3(repeating: 1)
                 ),
                 textureFrame: .identity,

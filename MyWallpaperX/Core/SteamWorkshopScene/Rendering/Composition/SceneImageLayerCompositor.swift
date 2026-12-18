@@ -645,8 +645,7 @@ nonisolated struct SceneImageLayerCompositor {
         let finalUniforms = makeFragmentUniforms(
             values: SceneImageLayerUniformValues(
                 time: request.uniforms.time,
-                alpha: 1,
-                cursorUV: request.uniforms.cursorUV
+                alpha: 1
             ),
             textureFrame: .identity,
             tint: SIMD3(repeating: 1),
@@ -703,8 +702,7 @@ nonisolated struct SceneImageLayerCompositor {
     ) -> DrawOutcome {
         let finalValues = SceneImageLayerUniformValues(
             time: request.uniforms.time,
-            alpha: request.finalCompositeAlpha ?? 1,
-            cursorUV: request.uniforms.cursorUV
+            alpha: request.finalCompositeAlpha ?? 1
         )
         let dependencyConsumed = ticket?
             .consumesExternalPrimaryDependency == true

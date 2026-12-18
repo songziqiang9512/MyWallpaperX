@@ -462,7 +462,7 @@ extension Harness {
     static func renderCandidate(_ candidate: SceneTextureCandidate,
                                 library: MTLLibrary, device: MTLDevice) throws -> [Int] {
         let uniforms = SceneImageLayerCompositor().makeFragmentUniforms(
-            values: .init(time: 0, alpha: 1, cursorUV: .zero, tint: SIMD3(repeating: 1)),
+            values: .init(time: 0, alpha: 1, tint: SIMD3(repeating: 1)),
             textureFrame: candidate.uvTransform, tint: SIMD3(repeating: 1),
             dependencyBlendMode: nil, sourceSampling: candidate.sampling,
             sourceRepresentation: candidate.purpose == .premultipliedColor ? .premultipliedAlpha : .straightAlpha)

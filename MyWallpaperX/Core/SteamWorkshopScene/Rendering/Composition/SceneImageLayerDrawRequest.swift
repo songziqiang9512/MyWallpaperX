@@ -4,38 +4,8 @@ import simd
 nonisolated struct SceneImageLayerUniformValues {
     let time: Float
     let alpha: Float
-    let cursorUV: SIMD2<Float>
-    let previousCursorUV: SIMD2<Float>
-    let cursorIsInside: Bool
-    let previousCursorIsInside: Bool
-    let primaryButtonIsDown: Bool
-    let frameTime: Float
-    let tint: SIMD3<Float>
-    let brightness: Float?
-
-    init(
-        time: Float,
-        alpha: Float,
-        cursorUV: SIMD2<Float>,
-        previousCursorUV: SIMD2<Float>? = nil,
-        cursorIsInside: Bool = true,
-        previousCursorIsInside: Bool? = nil,
-        primaryButtonIsDown: Bool = false,
-        frameTime: Float = 0,
-        tint: SIMD3<Float> = SIMD3(repeating: 1),
-        brightness: Float? = nil
-    ) {
-        self.time = time
-        self.alpha = alpha
-        self.cursorUV = cursorUV
-        self.previousCursorUV = previousCursorUV ?? cursorUV
-        self.cursorIsInside = cursorIsInside
-        self.previousCursorIsInside = previousCursorIsInside ?? cursorIsInside
-        self.primaryButtonIsDown = primaryButtonIsDown
-        self.frameTime = frameTime
-        self.tint = tint
-        self.brightness = brightness
-    }
+    var tint: SIMD3<Float> = SIMD3(repeating: 1)
+    var brightness: Float? = nil
 }
 
 nonisolated struct SceneDependencyEffectInput {

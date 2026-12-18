@@ -87,8 +87,6 @@ nonisolated extension SceneMetalRenderer {
             values: .init(
                 time: time,
                 alpha: providerAlpha * compositionAlpha,
-                cursorUV: .zero,
-                cursorIsInside: false,
                 tint: tint
             ),
             textureFrame: sample.textureFrame,

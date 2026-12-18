@@ -261,7 +261,7 @@ nonisolated extension SceneImageLayerCompositor {
         guard case let .color(.resolved(representation)) = ticket.finalContent,
               representation != .independentAlphaSignal else { return false }
         let uniforms = makeFragmentUniforms(
-            values: .init(time: 0, alpha: alpha, cursorUV: .zero),
+            values: .init(time: 0, alpha: alpha),
             textureFrame: .identity,
             tint: SIMD3<Float>(repeating: 1),
             dependencyBlendMode: nil,

@@ -42,7 +42,9 @@ nonisolated extension SceneImageLayerCompositor {
             alpha: values.alpha,
             dependencyBlendMode: UInt32(dependencyBlendMode ?? 0),
             usesDependencyBlend: dependencyBlendMode == nil ? 0 : 1,
-            cursorUV: values.cursorUV,
+            // Reserved in the Metal layout; built-in capture/replay does not
+            // consume a cursor. Authored Program uniforms have their own slot.
+            cursorUV: .zero,
             sourceSampling: SIMD2(sourceSampling.imageLayerUniformMode,
                 sourceRepresentation == .straightAlpha ? 1 : 0),
             tint: SIMD4(tint.x, tint.y, tint.z, 1),

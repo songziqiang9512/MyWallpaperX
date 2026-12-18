@@ -193,12 +193,7 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
         }
 
         let dynamicValues: SceneDynamicSnapshot
-        let cursorUV: SIMD2<Float>
-        let previousCursorUV: SIMD2<Float>
         let pointerIsInside: Bool
-        let previousPointerIsInside: Bool
-        let pointerMovement: Float
-        let primaryButtonIsDown: Bool
         let layerModelMatrix: simd_float4x4
         /// The emitted output card used by forward/effect-model projection.
         /// This remains the actual placement MVP and is intentionally not
@@ -212,9 +207,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
         let effectTextureProjectionMatrixInverse: simd_float4x4
         let effectDrawAlpha: Float
         let effectDrawColor: SIMD3<Float>
-        let frameTime: Float
-        let time: Float
-        let audioSpectrum: SceneAudioSpectrumSnapshot
         /// Ordered external dependency inputs for the consumer: a one-element
         /// vector for a single-provider owner, the authored slot order for a
         /// multi-provider aggregate, and empty when there is no dependency.
@@ -230,12 +222,7 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
 
         init(
             dynamicValues: SceneDynamicSnapshot,
-            cursorUV: SIMD2<Float>,
-            previousCursorUV: SIMD2<Float>,
             pointerIsInside: Bool,
-            previousPointerIsInside: Bool,
-            pointerMovement: Float,
-            primaryButtonIsDown: Bool,
             layerModelMatrix: simd_float4x4,
             effectOutputModelViewProjection: simd_float4x4,
             effectUnitModelMatrix: simd_float4x4? = nil,
@@ -243,21 +230,13 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
             effectTextureProjectionMatrixInverse: simd_float4x4,
             effectDrawAlpha: Float = 1,
             effectDrawColor: SIMD3<Float> = .init(repeating: 1),
-            frameTime: Float,
-            time: Float,
-            audioSpectrum: SceneAudioSpectrumSnapshot,
             dependencyEffects: [SceneDependencyEffectInput] = [],
             dependencyUnavailability: DependencyUnavailability? = nil,
             directDrawGeometry: SceneDirectDrawOutputGeometry.Resolved? = nil,
             directDrawSourceMaterialKey: SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey? = nil
         ) {
             self.dynamicValues = dynamicValues
-            self.cursorUV = cursorUV
-            self.previousCursorUV = previousCursorUV
             self.pointerIsInside = pointerIsInside
-            self.previousPointerIsInside = previousPointerIsInside
-            self.pointerMovement = pointerMovement
-            self.primaryButtonIsDown = primaryButtonIsDown
             self.layerModelMatrix = layerModelMatrix
             self.effectOutputModelViewProjection =
                 effectOutputModelViewProjection
@@ -266,9 +245,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
             self.effectTextureProjectionMatrixInverse = effectTextureProjectionMatrixInverse
             self.effectDrawAlpha = effectDrawAlpha
             self.effectDrawColor = effectDrawColor
-            self.frameTime = frameTime
-            self.time = time
-            self.audioSpectrum = audioSpectrum
             self.dependencyEffects = dependencyEffects
             self.dependencyUnavailability = dependencyUnavailability
             self.directDrawGeometry = directDrawGeometry

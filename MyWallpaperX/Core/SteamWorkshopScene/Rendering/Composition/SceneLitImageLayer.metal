@@ -19,7 +19,7 @@ struct SceneImageLayerFragmentUniforms {
     float alpha;
     uint dependencyBlendMode;
     uint usesDependencyBlend;
-    float2 cursorUV;
+    float2 cursorUV;  // Reserved; authored shaders receive their own pointer uniforms.
     uint2 sourceSampling;
     float4 tint;
     float4 textureFrame0;

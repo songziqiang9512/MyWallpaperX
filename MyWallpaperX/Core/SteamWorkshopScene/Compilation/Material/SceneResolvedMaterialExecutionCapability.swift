@@ -527,6 +527,9 @@ nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapab
             emittedOutputGeometrySource: emittedOutputGeometrySource,
             requiresInvertibleEffectTextureProjection:
                 preparedStages.contains { $0.execution.requiresInvertibleEffectTextureProjection },
+            requiresLocalPointerAvailability: preparedStages.contains {
+                $0.execution.activationPolicy?.requiresPointerPositionProvider == true
+            },
             directDrawGeometry: directDrawGeometry,
             directDrawGeometryFallback: directDrawGeometryFallback
         )

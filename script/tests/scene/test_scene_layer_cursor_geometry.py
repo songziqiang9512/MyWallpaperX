@@ -387,6 +387,25 @@ enum Harness {
             ]
         }
 
+        let demandedInverseQueries: [[String: Any]] = queryCases.flatMap { name, matrix, current, _ in
+            [
+                (false, false), (false, true), (true, false), (true, true),
+            ].map { requiresEffect, wantsPointer -> [String: Any] in
+                let baseline = projection(matrix, current: current, previous: current,
+                    required: requiresEffect, shared: true)
+                SceneCursorInverseProbe.count = 0
+                let actual = SceneLayerCursorGeometry.effectFrameProjectionInputs(
+                    mvp: matrix, canvasReference: nil, requiresEffectProjection: requiresEffect,
+                    localPointerNDC: wantsPointer ? current : nil, allowingFlatDepth: false)
+                return [
+                    "name": name, "requiresEffect": requiresEffect, "wantsPointer": wantsPointer,
+                    "matrixMatches": actual?.effectTextureProjectionMatrixInverse == baseline.effect,
+                    "pointerMatches": (actual?.pointerIsInside ?? false) == (wantsPointer && baseline.current != nil),
+                    "inverseCount": SceneCursorInverseProbe.count,
+                ]
+            }
+        }
+
         let flatPlaneQueries = [effectCardMVP, transformedMVP,
             pointDependentW * transformedMVP * SceneMatrix.scale(SIMD3(-1, 1, 1))].map { original in
             var flat = original
@@ -412,6 +431,7 @@ enum Harness {
                 SceneLayerCursorGeometry.preciseInverseModelViewProjection($0, allowingFlatDepth: true) == nil
             },
             "sharedInverseQueries": sharedInverseQueries,
+            "demandedInverseQueries": demandedInverseQueries,
             "hostFirst": triple(hostFirst[7]),
             "hostNextError": screenError(hostNext[7], model: movedFrame),
             "staleFrameError": screenError(hostFirst[7], model: movedFrame),
@@ -699,7 +719,7 @@ class SceneLayerCursorGeometryTests(unittest.TestCase):
             self.assertTrue(cases[name]["previousAvailable"], cases[name])
             self.assertFalse(cases[name]["requiredAvailable"], cases[name])
 
-    def test_preflight_effect_projection_and_both_points_share_one_inverse(self) -> None:
+    def test_explicit_geometry_queries_share_one_inverse(self) -> None:
         for case in self.result["sharedInverseQueries"]:
             with self.subTest(case=case["name"]):
                 self.assertTrue(case["requiredMatchesOriginal"], case)
@@ -709,6 +729,14 @@ class SceneLayerCursorGeometryTests(unittest.TestCase):
                 self.assertEqual(case["unusedInverseCount"], 1, case)
                 self.assertEqual(case["originalRequiredInverseCount"], 3 if case["requiredAvailable"] else 1, case)
                 self.assertEqual(case["originalUnusedInverseCount"], 2, case)
+
+
+    def test_effect_preparation_inverts_only_for_prepared_consumers(self) -> None:
+        for case in self.result["demandedInverseQueries"]:
+            with self.subTest(case=case["name"], effect=case["requiresEffect"], pointer=case["wantsPointer"]):
+                self.assertTrue(case["matrixMatches"], case)
+                self.assertTrue(case["pointerMatches"], case)
+                self.assertEqual(case["inverseCount"], int(case["requiresEffect"] or case["wantsPointer"]), case)
 
 
 if __name__ == "__main__":

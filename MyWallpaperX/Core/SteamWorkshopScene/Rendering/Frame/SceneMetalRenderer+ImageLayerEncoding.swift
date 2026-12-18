@@ -62,15 +62,6 @@ nonisolated extension SceneMetalRenderer {
         let terminalMaterialState = terminal.state
         let terminalDepth = terminal.depth
         let fog = terminal.fog
-        let cursorInverse = SceneLayerCursorGeometry.preciseInverseModelViewProjection(mvp)
-        let cursorUV = SceneLayerCursorGeometry.layerUV(
-            mouseNormalized: frameContext.pointer.current,
-            inverseModelViewProjection: cursorInverse
-        )
-        let previousCursorUV = SceneLayerCursorGeometry.layerUV(
-            mouseNormalized: frameContext.pointer.previous,
-            inverseModelViewProjection: cursorInverse
-        )
         let effectSourceExtent: SceneLayerEffectSourceExtent?
         if layer.contentKind == "solid", let resolvedFramePlan {
             let extent = resolvedFramePlan.allocation.graphPlan.fullFramePair.descriptor.extent
@@ -106,13 +97,6 @@ nonisolated extension SceneMetalRenderer {
             uniforms: SceneImageLayerUniformValues(
                 time: time,
                 alpha: layerAlpha,
-                cursorUV: cursorUV ?? .zero,
-                previousCursorUV: previousCursorUV ?? cursorUV ?? .zero,
-                cursorIsInside: frameContext.pointer.isInside && cursorUV != nil,
-                previousCursorIsInside: frameContext.pointer.isInside
-                    && previousCursorUV != nil,
-                primaryButtonIsDown: frameContext.pointer.isPrimaryButtonDown,
-                frameTime: Float(frameContext.frameTime),
                 tint: baseSource.usesAuthoredLayerColor
                     ? SceneDynamicLayerValues.color(
                         layerID: layer.id,
@@ -396,7 +380,7 @@ nonisolated extension SceneMetalRenderer {
             // output; this request enters only the shared final compositor.
             var request = SceneImageLayerDrawRequest(layer: layer, texture: texture,
                 textureFrame: .identity, mvp: mvp,
-                uniforms: .init(time: time, alpha: 1, cursorUV: .zero),
+                uniforms: .init(time: time, alpha: 1),
                 offscreenTexturePool: nil, effectSourceExtent: nil,
                 requiresSourceCopy: false, finalCompositeAlpha: nil,
                 geometryProduct: geometryProduct, distanceFog: terminal.fog)

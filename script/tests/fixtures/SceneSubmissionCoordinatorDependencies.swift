@@ -731,18 +731,22 @@ struct SceneFrameTextureRegistrySnapshot { let frameIndex: UInt64; let valid: Bo
 extension SceneDynamicSnapshot {
     init() { self = .empty(frameIndex: 0) }
 }
-struct SceneAuthoredShaderFrameInputs {}
+struct SceneAuthoredShaderFrameInputs {
+    var frameTime: Float = 1 / 60
+    var sceneTime: Float = 0
+}
 struct SceneResolvedMaterialFrameSnapshot {
     let frameIndex: UInt64
+    let frameInputs: SceneAuthoredShaderFrameInputs
     var textureRegistrySnapshot: SceneFrameTextureRegistrySnapshot { .init(frameIndex: frameIndex, valid: true) }
     static func validated(
         textureSnapshot: SceneFrameTextureRegistrySnapshot,
         dynamicSnapshot: SceneDynamicSnapshot,
         frameInputs: SceneAuthoredShaderFrameInputs
     ) -> Result<Self, SceneResolvedMaterialFailure> {
-        _ = dynamicSnapshot; _ = frameInputs
+        _ = dynamicSnapshot
         return textureSnapshot.valid
-            ? .success(.init(frameIndex: textureSnapshot.frameIndex))
+            ? .success(.init(frameIndex: textureSnapshot.frameIndex, frameInputs: frameInputs))
             : .failure(.init())
     }
 }
@@ -824,18 +828,10 @@ extension SceneResolvedMaterialRuntimeBridge {
 extension SceneResolvedMaterialRuntimeBridge.FrameInputs {
     static let fixture = Self(
         dynamicValues: .init(),
-        cursorUV: .zero,
-        previousCursorUV: .zero,
         pointerIsInside: false,
-        previousPointerIsInside: false,
-        pointerMovement: 0,
-        primaryButtonIsDown: false,
         layerModelMatrix: .init(diagonal: .init(repeating: 1)),
         effectOutputModelViewProjection: .init(diagonal: .init(repeating: 1)),
         effectTextureProjectionMatrixInverse: .init(diagonal: .init(repeating: 1)),
-        frameTime: 1 / 60,
-        time: 0,
-        audioSpectrum: .init(),
         dependencyEffects: []
     )
     func replacingDependencyEffects(
@@ -843,20 +839,12 @@ extension SceneResolvedMaterialRuntimeBridge.FrameInputs {
     ) -> Self {
         .init(
             dynamicValues: dynamicValues,
-            cursorUV: cursorUV,
-            previousCursorUV: previousCursorUV,
             pointerIsInside: pointerIsInside,
-            previousPointerIsInside: previousPointerIsInside,
-            pointerMovement: pointerMovement,
-            primaryButtonIsDown: primaryButtonIsDown,
             layerModelMatrix: layerModelMatrix,
             effectOutputModelViewProjection:
                 effectOutputModelViewProjection,
             effectTextureProjectionMatrixInverse:
                 effectTextureProjectionMatrixInverse,
-            frameTime: frameTime,
-            time: time,
-            audioSpectrum: audioSpectrum,
             dependencyEffects: dependencyEffects
         )
     }
@@ -960,7 +948,7 @@ final class SceneResolvedMaterialGraphExecutor {
         Self.prepareCalls.append(PreparationCall(token: token.value, inputs: frameInputs.dependencyEffects,
             previousStates: previousStates, previousResources: previousGraphResources,
             poolID: pool.map { ObjectIdentifier($0) }, traceID: executionTrace.map { ObjectIdentifier($0) },
-            frameIndex: frame.frameIndex, frameTime: frameInputs.frameTime, time: frameInputs.time,
+            frameIndex: frame.frameIndex, frameTime: frame.frameInputs.frameTime, time: frame.frameInputs.sceneTime,
             leaseGenerations: leases.map(\.generation)))
         if token.value == Self.colorFailureToken { return .failure(.colorContractVisual) }
         if let texture = frameInputs.dependencyEffects.first?.texture {

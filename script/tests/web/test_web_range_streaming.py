@@ -373,6 +373,19 @@ final class TCP {
         }
         check(retargeted.failure != nil && retargeted.bytes.isEmpty, "actual FD cannot escape through a warm symlink replacement")
         try fm.removeItem(at: changing); try Data("allowed".utf8).write(to: changing)
+        // The same accepted filename may become a symlink, still inside its
+        // grant, whose actual target needs HTML transformation rather than Range.
+        let authored = root.appendingPathComponent("retargeted.HTML")
+        try Data(#"<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Inter'>"#.utf8).write(to: authored)
+        let reclassified = replaceBeforeOpen {
+            try! fm.removeItem(at: changing)
+            try! fm.createSymbolicLink(at: changing, withDestinationURL: authored)
+        }
+        check(reclassified.response?.statusCode == 200
+              && reclassified.response?.value(forHTTPHeaderField: "Content-Type")?.contains("text/html") == true
+              && String(decoding: reclassified.bytes, as: UTF8.self).contains("data-mwx-deferred-stylesheet"),
+              "response metadata and data follow the opened authorized HTML target")
+        try fm.removeItem(at: changing); try Data("allowed".utf8).write(to: changing)
         let fifoStarted = Date()
         let fifo = replaceBeforeOpen {
             try! fm.removeItem(at: changing)
@@ -441,6 +454,9 @@ final class TCP {
         check(reopenedSpellingBytes == Data("current-spelling".utf8),
             "removed warm spelling preserves case/diacritic-insensitive discovery")
         try reopenedSpelling.handle.close()
+        check(reopenedSpelling.pathExtension == reopenedSpelling.resource.fileURL.pathExtension
+              && reopenedSpelling.transform == .passthrough,
+              "resource format derives from the admitted FD, not an earlier candidate")
         check(resourceIOTrace.count("open") == 2 && resourceIOTrace.count("fstat") == 1,
             "renamed warm location reuses the original resolver exactly once")
         let oldMapRoot = root.appendingPathComponent("Default Content")

@@ -147,7 +147,7 @@ General基准与CameraTransforms相对倍率共用此值求解顺序但保独立
 
 `GraphAdmission → Template / Variant → PreparedAssembly → ExecutionCapabilityCatalog → bindFrame → PassEncoder / GraphExecutor` 是材质主链。Compilation 构造能力；`Runtime/Frame/SceneResolvedMaterialExecutionCapabilityCatalog`持运行声明、私有 identity/map 和 claim。Bridge 只取得实际资源 demands，不持整份 compiler catalog。
 
-PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state identity；帧只附当前资源、值和设备/附件事实。HostUniformSchema 做准备分类，UniformEncoder 编码已分类输入。图 TextureIdentity 自带 layer-source 与 input-role 值语义，准备和实际 target/transition 共用。
+PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state identity；帧只附当前资源、值和设备/附件事实。HostUniformSchema 做准备分类，UniformEncoder 编码已分类输入。 作者指针 uniform 沿同一帧的屏幕输入发布；内置图层采样/合成不消费局部指针，不另求逆，原 Metal 布局的该槽保留为零。图 TextureIdentity 自带 layer-source 与 input-role 值语义，准备和实际 target/transition 共用。
 
 普通底图 Store 在安装时确认其同层直接发布资格；未改变的已安装资源随帧读取同一份值。帧只处理实际覆盖的动态图像、文字、视频及 source material；原子发布仍须与本批纹理和图层匹配，不把未完整视频发布伪装成 typed ready。被拒绝的替换不得借原候选复活；原 snapshot、Geometry/Sprite 路由和 GPU 生命周期不改。
 

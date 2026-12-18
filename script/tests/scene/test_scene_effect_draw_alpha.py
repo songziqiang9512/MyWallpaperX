@@ -41,15 +41,12 @@ extension SceneResolvedMaterialRuntimeBridge.FrameInputs {
         dynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
         pointerIsInside: Bool = true, effectDrawAlpha: Float = 1,
         effectDrawColor: SIMD3<Float> = .init(repeating: 1)) {
-        self.init(dynamicValues: dynamicValues, cursorUV: .zero, previousCursorUV: .zero,
-            pointerIsInside: pointerIsInside, previousPointerIsInside: pointerIsInside,
-            pointerMovement: 0, primaryButtonIsDown: false,
+        self.init(dynamicValues: dynamicValues, pointerIsInside: pointerIsInside,
             layerModelMatrix: matrix_identity_float4x4,
             effectOutputModelViewProjection: matrix_identity_float4x4,
             effectTextureProjectionMatrixInverse: matrix_identity_float4x4,
             effectDrawAlpha: effectDrawAlpha, effectDrawColor: effectDrawColor,
-            frameTime: 1 / 60, time: 0,
-            audioSpectrum: .silent, dependencyEffects: dependencyEffects,
+            dependencyEffects: dependencyEffects,
             dependencyUnavailability: dependencyUnavailability)
     }
 }
@@ -706,10 +703,10 @@ private func brightnessFrames(device: MTLDevice, queue: MTLCommandQueue,
     let compositor = SceneImageLayerCompositor()
     var layer = SceneRenderDescriptor.Layer(id: 16, effects: [])
     layer.brightness = 0.25
-    let noTyped = compositor.sourceFragmentUniforms(values: .init(time: 0, alpha: 1, cursorUV: .zero),
+    let noTyped = compositor.sourceFragmentUniforms(values: .init(time: 0, alpha: 1),
         layer: layer, sourceSample: .init(), routesOffscreen: true, dependencyBlendMode: nil)
     layer.contentKind = "fullscreen"
-    let utility = compositor.sourceFragmentUniforms(values: .init(time: 0, alpha: 1, cursorUV: .zero, brightness: nil),
+    let utility = compositor.sourceFragmentUniforms(values: .init(time: 0, alpha: 1, brightness: nil),
         layer: layer, sourceSample: .init(), routesOffscreen: true, dependencyBlendMode: nil)
     layer.contentKind = "image"
     var rows: [[String: Any]] = []
@@ -721,7 +718,7 @@ private func brightnessFrames(device: MTLDevice, queue: MTLCommandQueue,
         guard let captured = device.makeTexture(descriptor: textureDescriptor),
               let final = device.makeTexture(descriptor: textureDescriptor),
               let command = queue.makeCommandBuffer() else { return ["failure": "allocation"] }
-        let values = SceneImageLayerUniformValues(time: 0, alpha: alpha, cursorUV: .zero,
+        let values = SceneImageLayerUniformValues(time: 0, alpha: alpha,
             tint: .init(0.8, 0.6, 0.4), brightness: brightness)
         let uniforms = compositor.sourceFragmentUniforms(values: values, layer: layer,
             sourceSample: .init(), routesOffscreen: true, dependencyBlendMode: nil)
@@ -734,7 +731,7 @@ private func brightnessFrames(device: MTLDevice, queue: MTLCommandQueue,
             pipeline.drawLayer(texture: input, mvp: matrix_identity_float4x4, uniforms: u, encoder: encoder)
             encoder.endEncoding(); return true
         }
-        let finalUniforms = compositor.makeFragmentUniforms(values: .init(time: 0, alpha: 1, cursorUV: .zero),
+        let finalUniforms = compositor.makeFragmentUniforms(values: .init(time: 0, alpha: 1),
             textureFrame: .identity, tint: .init(repeating: 1), dependencyBlendMode: nil)
         guard encode(source, captured, uniforms), encode(captured, final, finalUniforms) else { return ["failure": "encoder"] }
         command.commit(); command.waitUntilCompleted()

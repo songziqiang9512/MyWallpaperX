@@ -221,8 +221,13 @@ final class SteamDownloadJobStore: ObservableObject {
     static let historyLimit = 100
     static let historyRetentionInterval: TimeInterval = 30 * 24 * 60 * 60
 
-    @Published private(set) var jobs: [SteamDownloadJob] = []
+    @Published private(set) var jobs: [SteamDownloadJob] = [] {
+        didSet { activePositions = [:]; indexedJobCount = 0 }
+    }
     @Published private(set) var history: [SteamDownloadHistoryEntry] = []
+    // This is a first-position read index, not a second job list.
+    private var activePositions: [String: Int] = [:]
+    private var indexedJobCount = 0
     /// 当前持久 owner 是否可写；加载或保存失败时 UI 可提示（不伪报已保存）。
     private(set) var lastSaveSucceeded = true
 
@@ -261,7 +266,18 @@ final class SteamDownloadJobStore: ObservableObject {
     }
 
     func activeJob(forWorkshopItemId workshopItemId: String) -> SteamDownloadJob? {
-        jobs.first { $0.workshopItemId == workshopItemId && $0.isActive }
+        let rows = jobs
+        guard rows.count >= 128 else { return rows.first { $0.workshopItemId == workshopItemId && $0.isActive } }
+        if let position = activePositions[workshopItemId] { return rows[position] }
+        while indexedJobCount < rows.count {
+            let index = indexedJobCount
+            indexedJobCount += 1
+            guard rows[index].isActive else { continue }
+            let id = rows[index].workshopItemId
+            if activePositions[id] == nil { activePositions[id] = index }
+            if id == workshopItemId { return rows[index] }
+        }
+        return nil
     }
 
     func failedJob(forWorkshopItemId workshopItemId: String, accountSteamId: String) -> SteamDownloadJob? {
@@ -274,9 +290,7 @@ final class SteamDownloadJobStore: ObservableObject {
     }
 
     func isQueuedOrRunning(workshopItemId: String) -> Bool {
-        jobs.contains {
-            $0.workshopItemId == workshopItemId && $0.isActive
-        }
+        activeJob(forWorkshopItemId: workshopItemId) != nil
     }
 
     var activeJobs: [SteamDownloadJob] {

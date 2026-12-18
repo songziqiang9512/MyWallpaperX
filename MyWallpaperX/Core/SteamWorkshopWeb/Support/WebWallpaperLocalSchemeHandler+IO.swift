@@ -116,10 +116,10 @@ self.recordDeny(denied)
                 reason: .invalidURL, requestURL: requestURL, candidateURL: nil, resolvedURL: nil))
         }
         do {
-            let transformsResponse = WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL)
             let hasCondition = request.value(forHTTPHeaderField: "If-None-Match") != nil
                 || request.value(forHTTPHeaderField: "If-Modified-Since") != nil
-            if (isHeadRequest && !transformsResponse) || (!isHeadRequest && hasCondition) {
+            if (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL))
+                || (!isHeadRequest && hasCondition) {
                 // HEAD and an immediately reusable 304 need no open FD.
                 if let current = revalidatedResource(resolved) {
                     resolved = current
@@ -142,13 +142,16 @@ self.recordDeny(denied)
                         response: try Self.makeNotModifiedResponse(for: requestURL, validators: validators),
                         resource: resource, body: .empty, cssServedDiagnostic: nil))
                 }
-                if isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL) {
-                    let range = try Self.byteRange(for: request, totalSize: stat.fileSize)
-                    let length = range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize
-                    return .ready(PreparedResponse(response: try Self.makeResponse(for: requestURL,
-                        mimeType: Self.mimeType(for: resource.fileURL), totalSize: stat.fileSize,
-                        range: range, deliveredLength: Int(length), validators: validators),
-                        resource: resource, body: .empty, cssServedDiagnostic: nil))
+                if isHeadRequest {
+                    let pathExtension = resource.fileURL.pathExtension
+                    if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
+                        let range = try Self.byteRange(for: request, totalSize: stat.fileSize)
+                        let length = range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize
+                        return .ready(PreparedResponse(response: try Self.makeResponse(for: requestURL,
+                            mimeType: Self.mimeType(pathExtension: pathExtension), totalSize: stat.fileSize,
+                            range: range, deliveredLength: Int(length), validators: validators),
+                            resource: resource, body: .empty, cssServedDiagnostic: nil))
+                    }
                 }
             }
             let opened = try openResponseStream(from: resolved, request: request)
@@ -157,8 +160,8 @@ self.recordDeny(denied)
             let resource = opened.resource
             let stat = opened.stat
             let range = opened.range
-            let transformsOpenedResponse = WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL)
-            let mimeType = Self.mimeType(for: resource.fileURL)
+            let transformsOpenedResponse = opened.transform != .passthrough
+            let mimeType = Self.mimeType(pathExtension: opened.pathExtension)
             let validators = Self.responseValidators(for: stat)
             if !isHeadRequest, Self.isNotModified(request: request, validators: validators) {
                 return .ready(PreparedResponse(
@@ -179,7 +182,7 @@ self.recordDeny(denied)
                         ? .chunk(stream.readChunk()) : .stream(stream)
                 }
             } else {
-                let data = try Self.readResponseData(from: opened.handle, fileURL: resource.fileURL, range: nil)
+                let data = try Self.readResponseData(from: opened.handle, transform: opened.transform, range: nil)
                 body = isHeadRequest || data.isEmpty ? .empty : .chunk(ResponseChunk(bytes: data, continuation: nil))
                 responseSize = Int64(data.count)
                 deliveredLength = data.count
@@ -374,13 +377,22 @@ recordDeny(denied)
         if !cancellation.isCancelled { urlSchemeTask.didFinish() }
     }
 
+    struct OpenedResource {
+        let resource: ResolvedResource
+        let handle: FileHandle
+        let stat: FileStat
+        let range: ClosedRange<Int64>?
+        let length: Int64
+        let pathExtension: String
+        let transform: WebWallpaperResponseTransformer.Kind
+    }
+
     /// Bind the actual opened file once, then keep this handle through body
     /// transformation or streaming. A grant revision does not detect a path
     /// replaced by a symlink; FD pathname and regular-file facts do.
     func openResponseStream(
         from resource: ResolvedResource, request: URLRequest
-    ) throws -> (resource: ResolvedResource, handle: FileHandle, stat: FileStat,
-                 range: ClosedRange<Int64>?, length: Int64) {
+    ) throws -> OpenedResource {
         var resource = resource
         var descriptor = Darwin.open(resource.fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         if descriptor < 0 {
@@ -430,10 +442,13 @@ recordDeny(denied)
             let current = ResolvedResource(fileURL: actualURL, didTraverseSymlink: didTraverseSymlink,
                 matchedRootPath: matchedRootPath, authorizationGeneration: generation)
             let fileStat = FileStat(facts)
-            let range = WebWallpaperResponseTransformer.supportsTransformation(for: actualURL)
-                ? nil : try Self.byteRange(for: request, totalSize: fileStat.fileSize)
+            let pathExtension = actualURL.pathExtension
+            let transform = WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension)
+            let range = transform == .passthrough ? try Self.byteRange(for: request, totalSize: fileStat.fileSize) : nil
             if let range { try handle.seek(toOffset: UInt64(range.lowerBound)) }
-            return (current, handle, fileStat, range, range.map { $0.upperBound - $0.lowerBound + 1 } ?? fileStat.fileSize)
+            return OpenedResource(resource: current, handle: handle, stat: fileStat, range: range,
+                length: range.map { $0.upperBound - $0.lowerBound + 1 } ?? fileStat.fileSize,
+                pathExtension: pathExtension, transform: transform)
         } catch {
             try? handle.close()
             throw error
@@ -486,7 +501,8 @@ recordDeny(denied)
         return start...end
     }
 
-    static func readResponseData(from fileHandle: FileHandle, fileURL: URL, range: ClosedRange<Int64>?) throws -> Data {
+    static func readResponseData(from fileHandle: FileHandle, transform: WebWallpaperResponseTransformer.Kind,
+                                 range: ClosedRange<Int64>?) throws -> Data {
         let data: Data
         if let range {
             let length = Int(range.upperBound - range.lowerBound + 1)
@@ -495,7 +511,7 @@ recordDeny(denied)
             data = try fileHandle.readToEnd() ?? Data()
         }
         guard range == nil else { return data }
-        return WebWallpaperResponseTransformer.transform(data, fileURL: fileURL)
+        return WebWallpaperResponseTransformer.transform(data, kind: transform)
     }
 
     static func makeResponse(

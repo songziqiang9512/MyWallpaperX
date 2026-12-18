@@ -48,10 +48,6 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                 usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
             let mvp = cameraFrame.viewProjection(for: layer) * model
-            let cursorUV = SceneLayerCursorGeometry.layerUV(
-                mouseNormalized: frameContext.pointer.current,
-                modelViewProjection: mvp
-            )
             let framePlan = resolvedMaterialFrameTargetPlans[layer.id]
             let preparedSlots = framePlan == nil ? nil : imageCompositor
                 .preparedResolvedMaterialExternalDependencySlots(layerID: layer.id)
@@ -165,8 +161,6 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                         authoredValue: layer.alpha,
                         snapshot: frameContext.dynamicValues
                     ),
-                    cursorUV: cursorUV ?? .zero,
-                    pointerIsInside: frameContext.pointer.isInside && cursorUV != nil,
                     dynamicValues: frameContext.dynamicValues,
                     audioSpectrum: frameContext.audioSpectrum,
                     dependencyEffects: dependencyEffects,

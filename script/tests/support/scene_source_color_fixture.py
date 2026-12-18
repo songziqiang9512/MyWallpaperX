@@ -57,7 +57,7 @@ extension Harness {
         let materialSample = SceneBaseImageTextureCandidateResolver.sample(
             candidate: materialCandidate, sourceTexture: png.texture)!
         let styledValues = SceneImageLayerUniformValues(time: 9, alpha: 0.5,
-            cursorUV: SIMD2(0.2, 0.3), tint: SIMD3(0.5, 0.25, 0.75))
+            tint: SIMD3(0.5, 0.25, 0.75))
         func sourceUniforms(_ source: SceneBaseImageTextureSample) -> SceneLayerFragmentUniforms {
             SceneImageLayerCompositor().sourceFragmentUniforms(values: styledValues,
                 layer: .init(contentKind: "image", brightness: 2), sourceSample: source,
@@ -70,7 +70,7 @@ extension Harness {
         replacedUniforms.consumeCompletedMaterialSource(materialCandidate.identity)
         result["completedMaterialStyle"] = materialUniforms.alpha == 1
             && materialUniforms.tint == SIMD4(repeating: 1)
-            && materialUniforms.time == 9 && materialUniforms.cursorUV == styledValues.cursorUV
+            && materialUniforms.time == 9 && materialUniforms.cursorUV == .zero
             && materialUniforms.textureFrame0 == pngSample.textureFrame.uniform0
             && materialUniforms.sourceSampling.y == 1
             && rawAlpha == 0.25 && replacedUniforms.alpha == materialUniforms.alpha

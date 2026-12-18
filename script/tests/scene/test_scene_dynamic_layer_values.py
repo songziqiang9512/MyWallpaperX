@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from script.tests.support.source_family import read_source_family
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -191,8 +192,6 @@ struct SceneTextureUVTransform {
 struct SceneImageLayerUniformValues {
     let time: Float
     let alpha: Float
-    let cursorUV: SIMD2<Float>
-    let cursorIsInside: Bool
 }
 struct SceneImageLayerDrawRequest {
     let layer: SceneRenderDescriptor.Layer
@@ -244,8 +243,7 @@ final class SceneImageLayerCompositor {
                     layer: .init(), plan: .init(shouldCapture: true, kind: .composition,
                                               isolatedGroupMembers: isolated ? [] : nil),
                     layerMVP: matrix_identity_float4x4, viewportSize: CGSize(width: 2, height: 2),
-                    time: 0, finalCompositeAlpha: alpha, cursorUV: .zero,
-                    pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
+                    time: 0, finalCompositeAlpha: alpha, dynamicValues: .init(), audioSpectrum: .init(),
                     pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                     mainPass: pass, isolatedGroupSource: isolated
                         ? MTLTexture(identity: 2) : nil)
@@ -289,8 +287,7 @@ final class SceneImageLayerCompositor {
                 plan: .init(shouldCapture: true, kind: .composition,
                     isolatedGroupMembers: isolated ? members : nil),
                 layerMVP: mvp, viewportSize: CGSize(width: 640, height: 360),
-                time: 0, finalCompositeAlpha: 1, cursorUV: .zero,
-                pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
+                time: 0, finalCompositeAlpha: 1, dynamicValues: .init(), audioSpectrum: .init(),
                 pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                 mainPass: pass, isolatedGroupSource: isolated
                     ? MTLTexture(identity: 2) : nil)
@@ -322,8 +319,7 @@ final class SceneImageLayerCompositor {
                 layer: .init(renderSizeWH: size),
                 plan: .init(shouldCapture: true, kind: .composition, isolatedGroupMembers: []),
                 layerMVP: matrix_identity_float4x4, viewportSize: CGSize(width: 640, height: 360),
-                time: 0, finalCompositeAlpha: 1, cursorUV: .zero,
-                pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
+                time: 0, finalCompositeAlpha: 1, dynamicValues: .init(), audioSpectrum: .init(),
                 pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                 mainPass: pass, isolatedGroupSource: MTLTexture(identity: 2))
             return !drawn && compositor.requests.isEmpty && pass.captures == 0
@@ -453,9 +449,11 @@ class SceneDynamicLayerValuesTests(unittest.TestCase):
         # Execute the real utility owner through both exclusive routes. Doubles
         # observe its compositor handoff; this is not GPU pixel/blend evidence.
         original = UTILITY_SOURCE.read_text(encoding="utf-8")
+        bad_source, count = re.subn(r"\balpha: 1\b", "alpha: finalCompositeAlpha", original)
+        self.assertEqual(count, 2)
         variants = {
             "production": original,
-            "source-alpha-reapplied": original.replace("alpha: 1,", "alpha: finalCompositeAlpha,"),
+            "source-alpha-reapplied": bad_source,
             "terminal-alpha-squared": original.replace(
                 "finalCompositeAlpha: finalCompositeAlpha,",
                 "finalCompositeAlpha: finalCompositeAlpha * finalCompositeAlpha,"),

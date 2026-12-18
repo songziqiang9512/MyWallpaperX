@@ -50,6 +50,12 @@ enum Program {
 @main enum Test {
     static func main() {
         let negativeZero = -0.0
+        let current = Encoder.encodePointer(SIMD2(-0.75, 0.5), type: .float2)
+        let previous = Encoder.encodePointer(SIMD2(2, -2), type: .float2)
+        precondition(current == Encoder.encodeComponents([0.125, 0.25], as: .float2))
+        precondition(previous == Encoder.encodeComponents([1, 1], as: .float2))
+        precondition(Encoder.encodePointer(SIMD2(.nan, 0), type: .float2) == nil)
+        precondition(Encoder.encodePointer(.zero, type: .float) == nil)
         expect(.float3, [0.5, negativeZero, -2], [0x3f000000, 0x80000000, 0xc0000000, 0])
         expect(.int3, [Double(Int32.min), -1, Double(Int32.max)],
                [0x80000000, 0xffffffff, 0x7fffffff, 0])
@@ -174,6 +180,7 @@ class SceneMaterialUniformPackingTests(unittest.TestCase):
             for prefix in (
                 "    static func encodeComponents(",
                 "    private static func encodeScalar(",
+                "    private static func encodePointer(",
                 "    private static func encodeSpectrum(",
                 "    private static func packed<T>(",
                 "    private static func componentCount(",

@@ -561,29 +561,21 @@ nonisolated extension SceneMetalRenderer {
             case .emittedOutputGeometry:
                 outputMVP
             }
-            let cursorInverse = SceneLayerCursorGeometry
-                .preciseInverseModelViewProjection(effectProjectionMVP, allowingFlatDepth: capturedGeometry == nil)
-            let requiresEffectProjection = claim.frameInputContract.requiresInvertibleEffectTextureProjection
+            let inputContract = claim.frameInputContract
+            let requiresEffectProjection = inputContract.requiresInvertibleEffectTextureProjection
             let canvasReference = requiresEffectProjection && claim.sourceRoute == .capturedLayerTexture
                 ? cameraFrame.effectTextureCanvasReference(usesPerspective: cameraFrame.resolvesPerspective(for: layer))
                 : nil
-            guard let effectTextureProjectionMatrixInverse =
-                    SceneLayerCursorGeometry.effectTextureProjectionInverse(
-                        inverseModelViewProjection: cursorInverse,
-                        projectedOrigin: effectProjectionMVP.columns.3,
-                        canvasReference: canvasReference,
-                        required: requiresEffectProjection
-                    ) else {
+            let needsLocalPointer = inputContract.requiresLocalPointerAvailability && frameContext.pointer.isInside
+            guard let projectionInputs = SceneLayerCursorGeometry.effectFrameProjectionInputs(
+                mvp: effectProjectionMVP,
+                canvasReference: canvasReference,
+                requiresEffectProjection: requiresEffectProjection,
+                localPointerNDC: needsLocalPointer ? frameContext.pointer.current : nil,
+                allowingFlatDepth: capturedGeometry == nil
+            ) else {
                 return invalid("layer-\(layerID)-effect-projection-inverse-invalid")
             }
-            let cursor = SceneLayerCursorGeometry.layerUV(
-                mouseNormalized: frameContext.pointer.current,
-                inverseModelViewProjection: cursorInverse
-            )
-            let previousCursor = SceneLayerCursorGeometry.layerUV(
-                mouseNormalized: frameContext.pointer.previous,
-                inverseModelViewProjection: cursorInverse
-            )
             let effectDrawColor = SceneDynamicLayerValues.color(
                 layerID: layerID,
                 authoredValue: layer.colorRGB,
@@ -600,15 +592,6 @@ nonisolated extension SceneMetalRenderer {
                     uniforms: .init(
                         time: time,
                         alpha: capturesMainTarget ? 1 : effectDrawAlpha,
-                        cursorUV: cursor ?? .zero,
-                        previousCursorUV: previousCursor ?? cursor ?? .zero,
-                        cursorIsInside:
-                            frameContext.pointer.isInside && cursor != nil,
-                        previousCursorIsInside:
-                            frameContext.pointer.isInside && previousCursor != nil,
-                        primaryButtonIsDown:
-                            frameContext.pointer.isPrimaryButtonDown,
-                        frameTime: Float(frameContext.frameTime),
                         tint: capturesMainTarget || !sourceUsesAuthoredLayerColor
                             ? SIMD3(repeating: 1)
                             : effectDrawColor,
@@ -659,15 +642,7 @@ nonisolated extension SceneMetalRenderer {
             }
             var frameInputs = SceneResolvedMaterialRuntimeBridge.FrameInputs(
                 dynamicValues: frameContext.dynamicValues,
-                cursorUV: cursor ?? .zero,
-                previousCursorUV: previousCursor ?? cursor ?? .zero,
-                pointerIsInside: frameContext.pointer.isInside && cursor != nil,
-                previousPointerIsInside:
-                    frameContext.pointer.isInside && previousCursor != nil,
-                pointerMovement: simd_length(
-                    frameContext.pointer.current - frameContext.pointer.previous
-                ) * 0.5,
-                primaryButtonIsDown: frameContext.pointer.isPrimaryButtonDown,
+                pointerIsInside: projectionInputs.pointerIsInside,
                 layerModelMatrix: layerModelMatrix,
                 effectOutputModelViewProjection:
                     directDrawGeometry?.squareModelViewProjection ?? effectProjectionMVP,
@@ -676,12 +651,9 @@ nonisolated extension SceneMetalRenderer {
                     claim.sourceRoute == .capturedMainTargetTexture && claim.supportsPlacementSpaceTerminalReplay
                     ? outputMVP : compositionGroupRuntime?.rasterModelViewProjection(forLayerID: layer.id, worldMVP: outputMVP),
                 effectTextureProjectionMatrixInverse:
-                    effectTextureProjectionMatrixInverse,
+                    projectionInputs.effectTextureProjectionMatrixInverse,
                 effectDrawAlpha: effectDrawAlpha,
                 effectDrawColor: effectDrawColor,
-                frameTime: Float(frameContext.frameTime),
-                time: time,
-                audioSpectrum: frameContext.audioSpectrum,
                 directDrawGeometry: directDrawGeometry,
                 directDrawSourceMaterialKey: claim.frameInputContract.directDrawGeometry?.sourceMaterialKey
             )

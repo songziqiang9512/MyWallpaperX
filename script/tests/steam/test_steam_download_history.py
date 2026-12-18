@@ -489,6 +489,94 @@ import Foundation
             precondition(store.history.count == (writeOffset < 0 ? 1 : limit))
         }
 
+        // Use the real persistent store, including a legacy-admissible current
+        // snapshot with duplicates; position lookup must agree with array order.
+        var reads = 0
+        var jobCases = 0
+        for count in [0, 1, 127, 128, 512, 2048] {
+            let folder = base.appendingPathComponent("active-lookups-\(count)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("jobs.json")
+            let expired = SteamDownloadJobState.failed
+            func seeded(_ offset: Int, _ workshop: String, _ state: SteamDownloadJobState, _ account: String) -> SteamDownloadJob {
+                .init(id: "job-\(offset)", workshopItemId: workshop, title: "Job \(offset)", state: state,
+                      attempt: 1, queueOrdinal: offset, accountSteamId: account, stagingPath: nil,
+                      failureMessage: state == expired ? "Failed" : nil, createdAt: clock, updatedAt: clock)
+            }
+            var initial = (0..<count).map { seeded($0, "stale-\($0)", expired, "A") }
+            if count > 6 {
+                initial[2] = seeded(2, "oldest", .queued, "A")
+                initial[count / 2] = seeded(count / 2, "e\u{301}", .queued, "B")
+                initial[count - 2] = seeded(count - 2, "oldest", .queued, "B")
+                initial[count - 1] = seeded(count - 1, "é", .queued, "A")
+            }
+            let bytes = try JSONEncoder().encode(SteamDownloadJobStore.PersistedState(version: 5, jobs: initial))
+            try bytes.write(to: url)
+            let store = SteamDownloadJobStore(persistenceURL: url, now: { clock })
+            if count > 6 {
+                // A fresh read stops at an early hit; later reads continue
+                // through the untouched suffix and preserve its first item.
+                precondition(store.activeJob(forWorkshopItemId: "oldest") == initial[2])
+                precondition(store.activeJob(forWorkshopItemId: "oldest") == initial[2])
+                precondition(store.activeJob(forWorkshopItemId: "é") == initial[count / 2])
+                reads += 3
+            }
+            let targets = ["oldest", "é", "e\u{301}", "stale-0", "stale-\(count - 1)", "new", "missing", "unpublished"]
+            func compare(_ owner: SteamDownloadJobStore) {
+                let snapshot = owner.jobs
+                let expected = targets.map { id in snapshot.first { $0.workshopItemId == id && $0.isActive } }
+                for _ in 0..<19 {
+                    for (id, old) in zip(targets, expected) {
+                        precondition(owner.activeJob(forWorkshopItemId: id) == old)
+                        precondition(owner.isQueuedOrRunning(workshopItemId: id) == (old != nil))
+                        reads += 2
+                    }
+                }
+                precondition(owner.jobs == snapshot)
+                jobCases += 1
+            }
+            compare(store)
+            if count > 6 {
+                let first = store.activeJob(forWorkshopItemId: "oldest")!
+                precondition(first.id == "job-2" && first.accountSteamId == "A")
+                precondition(store.activeJob(forWorkshopItemId: "é")?.accountSteamId == "B")
+                let stillFirst = store.enqueue(workshopItemId: "oldest", title: "Ignored", accountSteamId: "B")
+                precondition(!stillFirst.isNew && stillFirst.job == first)
+                precondition(store.apply(.started, toID: first.id)?.state == .running)
+                compare(store)
+                precondition(store.apply(.failed("first fell out"), toID: first.id) != nil)
+                precondition(store.activeJob(forWorkshopItemId: "oldest")?.accountSteamId == "B")
+                compare(store)
+                precondition(store.cancelAll(forAccount: "B") == ["e\u{301}", "oldest"])
+                precondition(store.activeJob(forWorkshopItemId: "é")?.accountSteamId == "A")
+                compare(store)
+            }
+            precondition(store.enqueue(workshopItemId: "new", title: "New", accountSteamId: "A").isNew)
+            compare(store)
+            let new = store.activeJob(forWorkshopItemId: "new")!
+            let durable = try Data(contentsOf: url)
+            let held = folder.appendingPathComponent("parked.json")
+            try FileManager.default.moveItem(at: url, to: held)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            let sentinel = url.appendingPathComponent("unchanged")
+            try Data([1, 2, 3]).write(to: sentinel)
+            precondition(store.apply(.started, toID: new.id) == nil && !store.lastSaveSucceeded)
+            precondition(!store.enqueue(workshopItemId: "unpublished", title: "Must not publish", accountSteamId: "A").isNew)
+            precondition(store.activeJob(forWorkshopItemId: "new") == new)
+            compare(store)
+            let marker = try Data(contentsOf: sentinel)
+            let parked = try Data(contentsOf: held)
+            precondition(marker == Data([1, 2, 3]) && parked == durable)
+            try FileManager.default.removeItem(at: sentinel)
+            try FileManager.default.removeItem(at: url)
+            try FileManager.default.moveItem(at: held, to: url)
+            precondition(store.cancel(id: new.id) != nil)
+            compare(store)
+            compare(SteamDownloadJobStore(persistenceURL: url, now: { clock }))
+        }
+        precondition(jobCases == 42 && reads == 12780)
+        print("Download active-job lookups: \(jobCases) persisted views, \(reads) query comparisons PASS")
+
         print("Download history: current v5 recovery, old-format rejection, retention, account clear and atomic failure PASS")
     }
 }

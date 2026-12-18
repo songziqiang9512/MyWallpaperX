@@ -184,13 +184,11 @@ private func transformedCard() -> simd_float4x4 {
 }
 
 private func inputCarrier(model: simd_float4x4?) -> SceneResolvedMaterialRuntimeBridge.FrameInputs {
-    .init(dynamicValues: .empty(frameIndex: 0), cursorUV: .zero, previousCursorUV: .zero,
-        pointerIsInside: true, previousPointerIsInside: true, pointerMovement: 0,
-        primaryButtonIsDown: false, layerModelMatrix: SceneMatrix.translation(.init(999,888,77)),
+    .init(dynamicValues: .empty(frameIndex: 0), pointerIsInside: true,
+        layerModelMatrix: SceneMatrix.translation(.init(999,888,77)),
         effectOutputModelViewProjection: matrix_identity_float4x4,
         effectUnitModelMatrix: model,
-        effectTextureProjectionMatrixInverse: matrix_identity_float4x4,
-        frameTime: 1 / 60, time: 0, audioSpectrum: .silent)
+        effectTextureProjectionMatrixInverse: matrix_identity_float4x4)
         .withDependencyEffects([])
 }
 

@@ -186,6 +186,29 @@ nonisolated enum SceneLayerCursorGeometry {
         return inverse
     }
 
+    /// Only authored effect-matrix fields and local pointer activation need
+    /// this inverse. Share it for both while retaining the same nil result
+    /// for a required projection that cannot be emitted.
+    static func effectFrameProjectionInputs(
+        mvp: simd_float4x4,
+        canvasReference: SIMD2<Double>?,
+        requiresEffectProjection: Bool,
+        localPointerNDC: SIMD2<Float>?,
+        allowingFlatDepth: Bool
+    ) -> (effectTextureProjectionMatrixInverse: simd_float4x4, pointerIsInside: Bool)? {
+        guard requiresEffectProjection || localPointerNDC != nil else {
+            return (matrix_identity_float4x4, false)
+        }
+        let inverse = preciseInverseModelViewProjection(mvp, allowingFlatDepth: allowingFlatDepth)
+        guard let projection = effectTextureProjectionInverse(
+            inverseModelViewProjection: inverse, projectedOrigin: mvp.columns.3,
+            canvasReference: canvasReference, required: requiresEffectProjection
+        ) else { return nil }
+        return (projection, localPointerNDC.map {
+            layerUV(mouseNormalized: $0, inverseModelViewProjection: inverse) != nil
+        } ?? false)
+    }
+
     /// Effect coordinates use the prepared canvas reference or the output
     /// origin. Effects can read the same inverse's direction basis separately.
     static func effectTextureProjectionInverse(

@@ -88,6 +88,7 @@ nonisolated struct SceneResolvedMaterialFrameInputContract: Equatable {
     let effectTextureProjectionSource: EffectTextureProjectionSource
     let emittedOutputGeometrySource: EmittedOutputGeometrySource
     let requiresInvertibleEffectTextureProjection: Bool
+    let requiresLocalPointerAvailability: Bool
     let directDrawGeometry: DirectDrawGeometryBinding?
     let directDrawGeometryFallback: DirectDrawGeometryFallback?
 
@@ -95,12 +96,14 @@ nonisolated struct SceneResolvedMaterialFrameInputContract: Equatable {
         effectTextureProjectionSource: EffectTextureProjectionSource,
         emittedOutputGeometrySource: EmittedOutputGeometrySource,
         requiresInvertibleEffectTextureProjection: Bool,
+        requiresLocalPointerAvailability: Bool = false,
         directDrawGeometry: DirectDrawGeometryBinding? = nil,
         directDrawGeometryFallback: DirectDrawGeometryFallback? = nil
     ) {
         self.effectTextureProjectionSource = effectTextureProjectionSource
         self.emittedOutputGeometrySource = emittedOutputGeometrySource
         self.requiresInvertibleEffectTextureProjection = requiresInvertibleEffectTextureProjection
+        self.requiresLocalPointerAvailability = requiresLocalPointerAvailability
         self.directDrawGeometry = directDrawGeometry
         self.directDrawGeometryFallback = directDrawGeometryFallback
     }
