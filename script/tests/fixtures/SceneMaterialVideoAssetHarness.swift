@@ -1,6 +1,5 @@
 import Foundation
 import Darwin
-import CryptoKit
 import AVFoundation
 import Metal
 import QuartzCore
@@ -45,6 +44,7 @@ enum SceneGraphExecutionResetReason { case surfaceStop }
 final class SceneResolvedMaterialRuntimeBridge { var shouldDeferFrame: Bool { fatalError("unrelated graph route") }; func invalidate(reason: SceneGraphExecutionResetReason) { fatalError("unrelated graph route") }; func sourceMaterialConsumer(layerID: Int, modelPath: String?) -> Any? { nil } }
 struct SceneImageLayerCompositor { let resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge? = nil }
 struct SceneBaseImageTextureSnapshot {
+    let explicitLayerSources: [Int: SceneTextureProviderPublication] = [:]
     var textures: [Int: MTLTexture] = [:]
     let spriteFrames: [Int: SceneBaseImageTextureSample] = [:]
     var initialVideoReadiness: [Int: SceneOrdinaryVideoFrameReadiness]? = nil

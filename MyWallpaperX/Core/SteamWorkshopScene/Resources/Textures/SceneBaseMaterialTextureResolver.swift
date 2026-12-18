@@ -139,14 +139,22 @@ nonisolated enum SceneBaseMaterialTextureResolver {
     }
 }
 
+nonisolated private extension SceneBaseImageTextureSnapshot {
+    func hasCompletedMaterialSource(for layerID: Int) -> Bool {
+        if case .provider(.materialSource) = explicitLayerSources[layerID]?.candidate.identity { return true }
+        return false
+    }
+}
+
 nonisolated extension SceneMetalRenderer {
     func baseMaterialTextureSelection(
         for layer: SceneRenderDescriptor.Layer,
         imageTextures: SceneBaseImageTextureSnapshot,
         readyProviderUsesAuthoredLayerColor: Bool = false
     ) -> SceneBaseMaterialTextureSelection {
-        guard let binding = baseMaterialProviderBindings
-            .baseMaterialBindings[layer.id] else {
+        // The completed shader has already sampled its inputs, including any slot-zero override.
+        guard let binding = baseMaterialProviderBindings.baseMaterialBindings[layer.id],
+              !imageTextures.hasCompletedMaterialSource(for: layer.id) else {
             guard let fallbackTexture = imageTextures[layer.id] else {
                 return imageTextures.initialVideoReadiness?[layer.id] == .pending
                     ? .pendingAuthoredVideo(rejectedProviderReason: nil) : .missing

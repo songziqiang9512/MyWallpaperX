@@ -130,6 +130,7 @@ struct SceneImageCompositor {
 }
 
 struct SceneBaseImageTextureSnapshot {
+    let explicitLayerSources: [Int: SceneTextureProviderPublication] = [:]
     let textures: [Int: MTLTexture]
     let candidates: [Int: SceneTextureCandidate]
     let spriteFrames: [Int: SceneBaseImageTextureSample] = [:]

@@ -149,14 +149,15 @@ extension Notification.Name {
         let shell = root.appendingPathComponent("preset")
         let host = root.appendingPathComponent("host")
         for dir in [shell, host] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
-        try Data(#"{"general":{"properties":{"cover":{"type":"scenetexture"},"outside":{"type":"scenetexture"},"speed":{"type":"slider"}}}}"#.utf8)
+        try Data(#"{"general":{"properties":{"cover":{"type":"scenetexture"},"alias":{"type":" Texture "},"outside":{"type":"scenetexture"},"speed":{"type":"slider"}}}}"#.utf8)
             .write(to: host.appendingPathComponent("project.json"))
-        try Data(#"{"preset":{"cover":"item.png","outside":"../host/project.json","speed":2,"removed":1}}"#.utf8)
+        try Data(#"{"preset":{"cover":"item.png","alias":"item.png","outside":"../host/project.json","speed":2,"removed":1}}"#.utf8)
             .write(to: shell.appendingPathComponent("project.json"))
         try Data([1]).write(to: shell.appendingPathComponent("item.png"))
         let preset = SteamWorkshopScenePreset(record: .init(scenePresetHost: ("base", host),
             id: "shell", contentType: .scene, folderURL: shell, title: "test"))
-        precondition(preset.values.count == 2 && preset.textures.keys.sorted() == ["cover"])
+        precondition(preset.values.count == 3 && preset.textures.keys.sorted() == ["alias", "cover"])
+        precondition(preset.textures["alias"] == preset.textures["cover"] && preset.values["alias"] == preset.values["cover"])
         precondition(preset.applying(to: .init(definitions: [definition])).definitions.first?.defaultValue
             == preset.values["cover"])
         let bookmarkKey = "SteamWorkshop.scenePropertyBookmarks.own.cover"

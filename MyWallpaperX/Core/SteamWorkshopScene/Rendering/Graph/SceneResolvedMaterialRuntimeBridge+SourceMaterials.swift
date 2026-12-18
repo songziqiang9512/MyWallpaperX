@@ -62,6 +62,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         }
         let outputDomain: OutputDomain
         var sharedModelPath: String? = nil
+        var scriptModelPath: String? = nil
         var bindsImageLayerColor = false
         var directLightSlots: (point: Int, spot: Int) = (0, 0)
     }
@@ -85,7 +86,8 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         }
         guard let modelPath else { return nil }
         let normalized = SceneModelResourceIdentity(modelPath).value
-        guard let prototype = sourceMaterialPrototypeByModel[normalized] else { return nil }
+        guard let prototype = sourceMaterialPrototypeByModel[normalized],
+              layerID < 0 || sourceMaterials[prototype]?.sharedModelPath != nil else { return nil }
         return .init(layerID: layerID, prototypeLayerID: prototype)
     }
 
@@ -231,10 +233,17 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
 #endif
             }
         }
-        let groups = Dictionary(grouping: consumers, by: \.prototypeLayerID)
+        // A clone can reuse the Program but must supply its own tint and placement.
+        let groups = Dictionary(grouping: consumers) { consumer in
+            if consumer.layerID < 0, sourceMaterials[consumer.prototypeLayerID]?.scriptModelPath != nil {
+                return consumer.layerID
+            }
+            return consumer.prototypeLayerID
+        }
         var environmentGroups: [(layerID: Int, consumers: [SourceMaterialConsumer], material: PreparedSourceMaterial)] = []
         for layerID in groups.keys.sorted() {
-            guard let consumers = groups[layerID], let material = sourceMaterials[layerID],
+            guard let consumers = groups[layerID], let prototype = consumers.first?.prototypeLayerID,
+                  let material = sourceMaterials[prototype],
                   material.pixelFormat == pool.pixelFormat else { continue }
             if prepareOptionalEnvironment != nil, material.requiresSceneEnvironment {
                 environmentGroups.append((layerID, consumers, material))

@@ -86,8 +86,15 @@ nonisolated extension ScenePreparedDeviceResources {
                             logSink("source material without environment unavailable: owner=\(owner) reason=\(reason)")
                         })
                 } : nil
+            let targets = primary.dynamicTargets.union(withoutEnvironment?.dynamicTargets ?? [])
+            let scriptModelPath: String?
+            if entry.sharedModelPath == nil, case .sampled = primary.outputDomain, targets.isEmpty {
+                scriptModelPath = SceneModelResourceIdentity(entry.key.modelPath).value
+            } else {
+                scriptModelPath = nil
+            }
             prepared[layerID] = .init(
-                declaredDynamicTargets: primary.dynamicTargets.union(withoutEnvironment?.dynamicTargets ?? []),
+                declaredDynamicTargets: targets,
                 hasAudioSpectrumConsumer: primary.hasAudioSpectrumConsumer || withoutEnvironment?.hasAudioSpectrumConsumer == true,
                 requiresSceneEnvironment: primary.requiresSceneEnvironment,
                 bindFrame: { [primaryCache = primary.cache, fallbackCache = withoutEnvironment?.cache] input in
@@ -99,7 +106,8 @@ nonisolated extension ScenePreparedDeviceResources {
                     }
                     return SceneResolvedMaterialProgramFinalizer.finalize(input, variantCache: cache)
                 }, pixelFormat: format, outputDomain: primary.outputDomain,
-                sharedModelPath: entry.sharedModelPath, bindsImageLayerColor: template.bindsImageLayerColor,
+                sharedModelPath: entry.sharedModelPath, scriptModelPath: scriptModelPath,
+                bindsImageLayerColor: template.bindsImageLayerColor,
                 directLightSlots: primary.directLightSlots)
             logSink("source material prepared: owner=\(owner) variants=\(primary.variantCount) withoutEnvironment=\(withoutEnvironment != nil)")
         }

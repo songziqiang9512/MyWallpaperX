@@ -16,7 +16,8 @@ nonisolated struct SteamWorkshopScenePreset {
         for (key, raw) in preset {
             guard let definition = definitions[key] as? [String: Any],
                   let value = SceneUserPropertyValue.parse(raw) else { continue }
-            if (definition["type"] as? String)?.lowercased() == "scenetexture" {
+            let type = (definition["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+            if SceneUserPropertyKind.authored(type) == .sceneTexture {
                 guard let path = value.stringValue, !path.isEmpty else { continue }
                 let url = root.appendingPathComponent(path.replacingOccurrences(of: "\\", with: "/"))
                     .resolvingSymlinksInPath().standardizedFileURL

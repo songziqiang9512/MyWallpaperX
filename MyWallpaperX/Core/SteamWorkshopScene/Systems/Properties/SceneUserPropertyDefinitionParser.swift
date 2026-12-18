@@ -28,10 +28,7 @@ nonisolated struct SceneUserPropertyDefinitionParser {
         // Authors also use text-only metadata without a type. This is a
         // display declaration, never evidence of a new editable/runtime type.
         let implicitText = property["type"] == nil && property["text"] is String
-        let kind: SceneUserPropertyKind = switch runtimeType {
-        case "texture", "scenetexture": .sceneTexture
-        default: implicitText ? .text : (SceneUserPropertyKind(rawValue: runtimeType) ?? .unsupported)
-        }
+        let kind: SceneUserPropertyKind = implicitText ? .text : .authored(runtimeType)
         let rawTitle = Self.trimmedString(property["text"] as? String)
         return SceneUserPropertyDefinition(
             key: key,

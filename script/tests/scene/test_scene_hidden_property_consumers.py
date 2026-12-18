@@ -100,6 +100,7 @@ struct SceneResolvedMaterialRuntimeCatalog {
 final class SceneResolvedMaterialRuntimeBridge {
     struct PreparedSourceMaterial {
         var sharedModelPath: String?
+        var scriptModelPath: String? = nil
         var requiresSceneEnvironment = false
         var directLightSlots: (point: Int, spot: Int) = (0, 0)
     }
@@ -555,7 +556,14 @@ HARNESS = r'''
         let ambiguousSurface = SceneResolvedMaterialRuntimeBridge()
         ambiguousSurface.sourceMaterials = [4: .init(sharedModelPath: "models/shared.json"),
             18: .init(sharedModelPath: "models/shared.json")]
+        let scriptSurface = SceneResolvedMaterialRuntimeBridge()
+        scriptSurface.sourceMaterials = [7: .init(scriptModelPath: "models/shared.json"),
+            2: .init(scriptModelPath: "models/shared.json")]
         rows["sourceCandidateProjection"] = ["templateWithoutRuntimeExcluded": candidates.contains(4),
+            "cloneUsesStaticProgram": scriptSurface.sourceMaterialConsumer(
+                layerID: -1, modelPath: alias.imagePath)?.prototypeLayerID == 2,
+            "authoredLayerCannotBorrowScriptProgram": scriptSurface.sourceMaterialConsumer(
+                layerID: alias.id, modelPath: alias.imagePath) == nil,
             "normalizedSharedAliasExcluded": candidates.contains(14),
             "firstSurfaceHasNoPreparedSource": firstSurface.sourceMaterialConsumer(
                 layerID: alias.id, modelPath: alias.imagePath) == nil,

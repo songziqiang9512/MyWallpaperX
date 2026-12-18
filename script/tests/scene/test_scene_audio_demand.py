@@ -85,7 +85,7 @@ final class StubTopology {
 struct StubDescriptor { var layers: [StubLayer] = [] }
 struct StubRuntimeInput { var renderDescriptor = StubDescriptor() }
 final class StubSourceRuntime {
-    struct Material { let hasAudioSpectrumConsumer: Bool }
+    struct Material { let hasAudioSpectrumConsumer: Bool; var sharedModelPath: String? = nil }
     struct SourceMaterialConsumer { let layerID: Int; let prototypeLayerID: Int }
     var sourceMaterials: [Int: Material] = [:]
     var sourceMaterialPrototypeByModel: [String: Int] = [:]
@@ -261,7 +261,7 @@ enum AudioDemandTransitionHarness {
         precondition(!inbox.current.demanded)
 
         let sharedSource = StubSourceRuntime()
-        sharedSource.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: true)
+        sharedSource.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")
         sharedSource.sourceMaterialPrototypeByModel["models/shared.json"] = 1
         var aliasContext = SceneDesktopWallpaperLaunchContext()
         aliasContext.runtimeInput.renderDescriptor.layers = [.init(id: 1, imagePath: "models/shared.json")]

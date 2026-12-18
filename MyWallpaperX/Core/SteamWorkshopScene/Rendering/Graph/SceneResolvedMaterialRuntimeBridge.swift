@@ -308,6 +308,10 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
             sourceMaterialPrototypeByModel = shared.compactMapValues {
                 $0.count == 1 ? $0.first?.id : nil
             }
+            for (id, material) in sourceMaterials {
+                guard let path = material.scriptModelPath else { continue }
+                sourceMaterialPrototypeByModel[path] = min(sourceMaterialPrototypeByModel[path] ?? id, id)
+            }
             hasSourceMaterialSceneEnvironmentConsumer = sourceMaterials.values.contains(where: \.requiresSceneEnvironment)
             sourceDirectLightSlots = sourceMaterials.values.reduce(into: (point: 0, spot: 0)) { slots, material in
                 slots.point = max(slots.point, material.directLightSlots.point)

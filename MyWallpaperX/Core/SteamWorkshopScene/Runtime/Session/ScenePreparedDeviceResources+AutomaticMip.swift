@@ -331,16 +331,38 @@ nonisolated extension ScenePreparedBaseImageResources {
             naturalSizeWH: entry?.naturalSizeWH, lightingProfile: profile, imageMaterialRenderState: state)
     }
 
-    static func modelDefaultProfile(
+    static func modelDefaultAlias(
         _ layer: SceneRenderDescriptor.Layer, model: String, entry: Entry,
-        materials: ScenePreparedImageMaterialCatalog, resolver: inout SceneTexturePathResolver, loader: SceneTextureLoader
-    ) throws -> SceneBaseMaterialLightingProfile? {
-        guard let profile = materials.profiles[SceneModelResourceIdentity(model).value],
-              layer.puppetMeshPath == nil || !profile.surfaceEnabled else { return nil }
-        if layer.staticBaseTexturePath == nil { return profile }
-        guard let modelInput = resolver.resolvePrimaryTexture(modelPath: model),
-              try (modelInput == entry.input || loader.sourceKey(for: modelInput) == entry.source) else { return nil }
-        return profile
+        materials: ScenePreparedImageMaterialCatalog, puppets: ScenePreparedPuppetResources,
+        retainAliases: Bool, tail: AutomaticMipTail?,
+        resolver: inout SceneTexturePathResolver, loader: SceneTextureLoader
+    ) throws -> ScenePreparedDynamicImageResource? {
+        guard case let .loaded(loaded)? = entry.outcome, loaded.animation == nil,
+              let candidate = loaded.candidate, candidate.texture === loaded.texture else { return nil }
+        let identity = SceneModelResourceIdentity(model).value
+        let profile = materials.profiles[identity]
+        if let profile {
+            guard layer.puppetMeshPath == nil || !profile.surfaceEnabled else { return nil }
+            if layer.staticBaseTexturePath != nil {
+                guard let input = resolver.resolvePrimaryTexture(modelPath: model),
+                      try (input == entry.input || loader.sourceKey(for: input) == entry.source) else { return nil }
+            }
+        } else {
+            // Launch joins the default texture with a successfully prepared source Program.
+            guard retainAliases, layer.staticBaseTexturePath == nil, layer.puppetMeshPath == nil,
+                  !materials.builtinModelPaths.contains(identity) else { return nil }
+        }
+        let pose = puppets.defaultPose(for: layer)
+        guard layer.puppetMeshPath == nil || pose != nil else { return nil }
+        let product: ScenePreparedDynamicImageResource.Product
+        if tail?.use.layerIDs.contains(layer.id) == true, let naturalSize = entry.naturalSizeWH {
+            guard retainAliases else { return nil }
+            product = .ordinaryAlias(layerID: layer.id, sizeWH: naturalSize)
+        } else {
+            product = .image(candidate)
+        }
+        return .init(modelPath: model, product: product, naturalSizeWH: entry.naturalSizeWH,
+                     puppetMeshPath: layer.puppetMeshPath, puppetPose: pose, lightingProfile: profile)
     }
 
     static func keepPublishedAutomaticTails(

@@ -12,6 +12,10 @@ nonisolated enum SceneUserPropertyKind: String, Codable, Equatable, Hashable {
     case sceneTexture = "scenetexture"
     case userShortcut = "usershortcut"
     case unsupported
+
+    static func authored(_ type: String) -> Self {
+        type == "texture" ? .sceneTexture : Self(rawValue: type) ?? .unsupported
+    }
 }
 
 nonisolated enum SceneUserPropertyValue: Codable, Equatable, Hashable {

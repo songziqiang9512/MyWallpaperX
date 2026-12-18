@@ -525,12 +525,6 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             guard contracts.count == 1, let contract = contracts.first else {
                 result[layer.id] = reject("shader-contract-count=\(contracts.count)"); continue
             }
-            if bindsImageLayerColor, !contract.stages.contains(where: { stage in
-                stage.declarations.contains { $0.kind == .uniform && $0.name == "g_Color4"
-                    && $0.arraySuffix == nil && SceneAuthoredShaderValueType(authoredName: $0.type) == .float4 }
-            }) {
-                result[layer.id] = reject("render-state-unsupported"); continue
-            }
             switch SceneResolvedMaterialTemplateCompiler.compileSourceMaterial(
                 material: material, layerID: layer.id, materialPath: materialPath,
                 passIndex: pass.passIndex, shaderContract: contract, renderState: state,

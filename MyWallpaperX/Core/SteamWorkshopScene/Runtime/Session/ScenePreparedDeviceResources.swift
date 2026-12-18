@@ -556,26 +556,11 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                 try cancellationCheck()
                 guard let modelPath = layer.imagePath,
                       dynamicImageResources[modelPath.lowercased()] == nil,
-                      let entry = entries[layer.id],
-                      case let .loaded(loaded)? = entry.outcome, loaded.animation == nil,
-                      let candidate = loaded.candidate, candidate.texture === loaded.texture,
-                      let profile = try Self.modelDefaultProfile(layer, model: modelPath,
-                        entry: entry, materials: imageMaterials, resolver: &resolver, loader: textureLoader) else { continue }
-                let pose = puppets.defaultPose(for: layer)
-                guard layer.puppetMeshPath == nil || pose != nil else { continue }
-                let product: ScenePreparedDynamicImageResource.Product
-                if automaticMipTails[entry.source]?.use.layerIDs.contains(layer.id) == true, let naturalSize = entry.naturalSizeWH {
-                    guard planning.retainsModelDefaultAliases else { continue }
-                    product = .ordinaryAlias(layerID: layer.id, sizeWH: naturalSize)
-                } else {
-                    product = .image(candidate)
-                }
-                dynamicImageResources[modelPath.lowercased()] = .init(
-                    modelPath: modelPath, product: product,
-                    naturalSizeWH: entry.naturalSizeWH,
-                    puppetMeshPath: layer.puppetMeshPath, puppetPose: pose,
-                    lightingProfile: profile
-                )
+                      let entry = entries[layer.id] else { continue }
+                dynamicImageResources[modelPath.lowercased()] = try Self.modelDefaultAlias(
+                    layer, model: modelPath, entry: entry, materials: imageMaterials, puppets: puppets,
+                    retainAliases: planning.retainsModelDefaultAliases, tail: automaticMipTails[entry.source],
+                    resolver: &resolver, loader: textureLoader)
             }
             let puppetClipping = try preparePuppetClipping(resources: puppets,
                 dynamicResources: dynamicImageResources, resolver: resolver,
