@@ -100,9 +100,11 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     private final class Request: @unchecked Sendable {
         var sourcePublication = SourcePublication.none
         var consumers: [UUID: ThumbnailCacheRequestPriority] = [:]
+        // Updated with consumers under the request lock; lane picks never scan them.
+        var visibleConsumerCount = 0
         var pinnedPriority: ThumbnailCacheRequestPriority?
         var priority: ThumbnailCacheRequestPriority {
-            pinnedPriority == .visible || consumers.values.contains(.visible) ? .visible : .prefetch
+            pinnedPriority == .visible || visibleConsumerCount != 0 ? .visible : .prefetch
         }
         // Invalidation revokes this request's cache permission; joining cannot restore it.
         var allowsCaching = true
@@ -474,8 +476,10 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
 
     private func register(consumer: UUID, priority: ThumbnailCacheRequestPriority,
                           cancellation: (any ThumbnailCacheLoadCancellation)?, request: Request) {
-        if cancellation != nil { request.consumers[consumer] = priority }
-        else { request.pinnedPriority = max(priority, request.pinnedPriority ?? .prefetch) }
+        if cancellation != nil {
+            request.consumers[consumer] = priority
+            if priority == .visible { request.visibleConsumerCount += 1 }
+        } else { request.pinnedPriority = max(priority, request.pinnedPriority ?? .prefetch) }
         // Only a visible join can promote waiting work. Enqueue and slot release still dispatch.
         if priority == .visible { dispatchPendingLocked(.source) }
     }
@@ -483,7 +487,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     private func detachConsumer(_ consumer: UUID, key: RequestKey, request: Request) {
         lock.lock()
         guard requests[key] === request else { lock.unlock(); return }
-        request.consumers.removeValue(forKey: consumer)
+        if request.consumers.removeValue(forKey: consumer) == .visible { request.visibleConsumerCount -= 1 }
         request.imageCompletions.removeValue(forKey: consumer)
         request.rawCompletions.removeValue(forKey: consumer)
         guard request.consumers.isEmpty, request.pinnedPriority == nil else { lock.unlock(); return }

@@ -692,6 +692,39 @@ nonisolated final class DemandDataGate: @unchecked Sendable {
             checks[key + "ProviderReflectsLatestAtRegistration"] = observed.values == [joinsBeforeProviderRead ? "visible" : "prefetch"]
             prefetch.cancel(); visible.cancel()
         }
+        // One last visible lease keeps demand promoted; only the final
+        // cancellation demotes the shared producer, never drops its prefetch.
+        do {
+            let gate = DemandDataGate(), sampling = DemandEvents(), promotions = DemandEvents()
+            let prefetch = ThumbnailCacheRequestCancellation()
+            let first = ThumbnailCacheRequestCancellation(), second = ThumbnailCacheRequestCancellation()
+            let third = ThumbnailCacheRequestCancellation()
+            let key = "visible-leases-\(UUID().uuidString)"
+            var received = false, cancelledDelivered = false
+            cache.loadImageDataAsync(forKey: key, priority: .prefetch, onPriorityPromotion: { promotions.record("promote") },
+                loader: { current in
+                    // Sample after three releases from main. The callback
+                    // used below is a real live view of the request lock.
+                    await gate.wait()
+                    sampling.record(current() == .prefetch ? "prefetch" : "visible")
+                    return bytes
+                }, cancellation: prefetch) { received = $0 != nil }
+            checks["shared-lease-test-starts-original-prefetch"] = pump { gate.waiting }
+            for token in [first, second] {
+                cache.loadImageDataAsync(forKey: key, priority: .visible, loader: { nil }, cancellation: token) {
+                    _ in cancelledDelivered = true
+                }
+            }
+            first.cancel()
+            cache.loadImageDataAsync(forKey: key, priority: .visible, loader: { nil }, cancellation: third) {
+                _ in cancelledDelivered = true
+            }
+            checks["one-remaining-visible-lease-prevents-repromotion"] = promotions.values == ["promote"]
+            second.cancel(); third.cancel()
+            gate.release()
+            checks["last-visible-cancel-demotes-but-leaves-prefetch"] =
+                pump { received } && sampling.values == ["prefetch"] && !cancelledDelivered
+        }
         negative.clearAll()
         cache.clearAll()
         checks.merge(try ThumbnailImagePublicationChecks.run(), uniquingKeysWith: { _, current in current })

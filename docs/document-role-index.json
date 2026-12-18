@@ -956,13 +956,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "47825364f47de15310550e2bcb862b5ad3dc74d36cf5cdb50f640a1084180fb5",
+        "sourceSHA256": "2278f4e13faadd777b1975b059b477f339462fe77eaece066c6fdf748db0e223",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态 MDL 顶点展开与索引上传，并保留 PKGV 跨页读取、资源使用期与 VP9 包边界。",
-        "limitations": "Linux 测试覆盖 MDL Reader 和上传字节；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据。",
+        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
       }
     },
     {
