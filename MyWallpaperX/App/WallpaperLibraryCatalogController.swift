@@ -346,29 +346,33 @@ import Foundation
         var sameOrder = positions.count == values.count
         var confirmed = reuse ? [Bool?](repeating: nil, count: values.count) : []
         let initial = values.indices.map { index in
-            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: values[index].id)
+            let value = values[index]
+            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
             let slots = positions[reference]
             sameOrder = sameOrder && slots?.count == 1 && slots?.first == index
-            var available = true
-            if let first = slots?.first, rows[first].locator.path?.utf8.elementsEqual(values[index].path.utf8) == true {
-                available = rows[first].publishedAvailability.isAvailable
-                if reuse { confirmed[index] = available }
+            let path = value.path
+            let bytes = path.utf8
+            var known: Bool?
+            if let first = slots?.first, rows[first].locator.path?.utf8.elementsEqual(bytes) == true {
+                known = rows[first].publishedAvailability.isAvailable
+                if reuse { confirmed[index] = known }
             }
             // The provisional locator takes only URL.path, never the directory bit.
             // Leave file availability and access to the original background receipt.
-            let path = values[index].path
-            let bytes = path.utf8
             let slash = UInt8(ascii: "/"), dot = UInt8(ascii: ".")
             let afterRoot = bytes.dropFirst().first
-            // Let Foundation infer special root/relative paths and paths ending in a separator or dot.
-            let displayURL = if bytes.first == slash && afterRoot != slash && afterRoot != dot
-                    && bytes.last != slash && bytes.last != dot && !bytes.contains(0) {
-                URL(fileURLWithPath: path, isDirectory: false)
+            let displayPath: String
+            if bytes.first == slash && afterRoot != slash && afterRoot != dot
+                && bytes.last != slash && bytes.last != dot && !bytes.contains(0) {
+                // A checked source whose published bytes already equal its
+                // path needn't build that same native URL again on a warm echo.
+                displayPath = reuse && known != nil ? path : URL(fileURLWithPath: path, isDirectory: false).path
             } else {
-                URL(fileURLWithPath: path)
+                displayPath = URL(fileURLWithPath: path).path
             }
-            return StaticImageLibraryContentProjection.project(values[index], facts: .init(isPublishedLocally: true,
-                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true, localURL: displayURL))
+            let available = known ?? true
+            return StaticImageLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
+                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true), displayPath: displayPath)
         }
         let offsets = sameOrder ? positions : Dictionary(grouping: initial.indices) { initial[$0].providerReference }
         publish(initial, provider: .staticImageLibrary, revision: revision,

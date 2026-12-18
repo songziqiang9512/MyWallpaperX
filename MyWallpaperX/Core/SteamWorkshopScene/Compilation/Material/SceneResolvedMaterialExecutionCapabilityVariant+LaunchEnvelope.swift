@@ -97,13 +97,11 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         let snapshot = launchEnvelopeCapabilitySnapshot()
         guard snapshot.allEntriesReady, !snapshot.variants.isEmpty else { return false }
         return snapshot.variants.allSatisfy { variant in
-            let bindings = variant.frontendProgram.textureBindings
-            let samples = bindings.filter { $0.slot == slot }
-            guard Set(bindings.map(\.slot)).count == bindings.count,
-                  samples.count == 1, samples[0].channelUse == .alphaOnly,
+            guard let boundary = variant.frontendProgram.colorBoundary,
+                  boundary.isValid, boundary.alphaInputSlots.contains(slot),
                   variant.activeSamplers[slot] != nil,
-                  let boundary = variant.frontendProgram.colorBoundary,
-                  boundary.isValid, boundary.alphaInputSlots.contains(slot) else {
+                  Self.provesLaunchSamplerSlots(variant.frontendProgram.textureBindings,
+                    required: UInt8(1) << slot, requiresAlphaOnly: true) else {
                 return false
             }
             return true
@@ -121,17 +119,34 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         guard snapshot.allEntriesReady, !snapshot.variants.isEmpty else {
             return false
         }
+        let required = requiredSlots.reduce(into: UInt8(0)) { $0 |= UInt8(1) << $1 }
         return snapshot.variants.allSatisfy { variant in
-            let bindings = variant.frontendProgram.textureBindings
-            let activeSlots = Set(bindings.map(\.slot))
-            return variant.frontendProgram.colorTransfer == transfer
-                && activeSlots.count == bindings.count
-                && requiredSlots.isSubset(of: activeSlots)
-                && requiredSlots.allSatisfy { slot in
-                    bindings.filter { $0.slot == slot }.count == 1
-                        && variant.activeSamplers[slot] != nil
-                }
+            variant.frontendProgram.colorTransfer == transfer
+                && requiredSlots.allSatisfy { variant.activeSamplers[$0] != nil }
+                && Self.provesLaunchSamplerSlots(variant.frontendProgram.textureBindings, required: required)
         }
+    }
+
+    private static func provesLaunchSamplerSlots(
+        _ bindings: [SceneAuthoredShaderProgram.TextureBinding],
+        required: UInt8,
+        requiresAlphaOnly: Bool = false
+    ) -> Bool {
+        var standard: UInt8 = 0
+        // Keep the prior semantics even for an unexpected out-of-range
+        // declaration: it cannot satisfy a slot, but duplicates still reject.
+        var other: Set<Int> = []
+        for binding in bindings {
+            if (0..<8).contains(binding.slot) {
+                let bit = UInt8(1) << binding.slot
+                guard standard & bit == 0 else { return false }
+                if requiresAlphaOnly, required & bit != 0, binding.channelUse != .alphaOnly { return false }
+                standard |= bit
+            } else if !other.insert(binding.slot).inserted {
+                return false
+            }
+        }
+        return standard & required == required
     }
 
     static func channelEnvelopeIsScalarRedCompatible(
