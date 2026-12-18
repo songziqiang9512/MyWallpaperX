@@ -376,11 +376,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func absoluteLocalSchemeURL(for fileURL: URL) -> String {
         let normalizedURL = fileURL.resolvingSymlinksInPath().standardizedFileURL
-        let segments = normalizedURL.path
-            .split(separator: "/")
-            .map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }
-            .joined(separator: "/")
-        return "\(WebWallpaperHostSupport.localScheme)://wallpaper/__absolute__/\(segments)"
+        let path = WebWallpaperHostSupport.percentEncodedLocalSchemePath(normalizedURL.path)
+        return "\(WebWallpaperHostSupport.localScheme)://wallpaper/__absolute__/\(path)"
     }
 
     func applyCompatibilityState(to webView: WKWebView) {

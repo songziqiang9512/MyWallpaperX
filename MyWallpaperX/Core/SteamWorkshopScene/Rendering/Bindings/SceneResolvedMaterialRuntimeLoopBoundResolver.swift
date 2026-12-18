@@ -5,91 +5,102 @@ import Foundation
 nonisolated enum SceneResolvedMaterialRuntimeLoopBoundResolver {
     typealias Template = SceneResolvedMaterialTemplate
 
+    private struct SourceLine: Hashable {
+        let path: String
+        let line: Int
+    }
+
     static func resolve(
         template: Template,
         prepared: SceneShaderPreparedProgram
     ) -> SceneAuthoredShaderRuntimeLoopBounds {
-        .init(
-            vertexFacts: facts(template: template, source: prepared.vertex),
-            fragmentFacts: facts(template: template, source: prepared.fragment)
+        // Match the previous first declaration, even when a later conflicting
+        // producer would otherwise qualify as an immutable scalar.
+        let producers = Dictionary(template.uniformDeclarations.lazy.map { ($0.name, $0) },
+                                   uniquingKeysWith: { first, _ in first })
+        return .init(
+            vertexFacts: facts(source: prepared.vertex, producers: producers),
+            fragmentFacts: facts(source: prepared.fragment, producers: producers)
         )
     }
 
     private static func facts(
-        template: Template,
-        source: SceneShaderPreparedSource
+        source: SceneShaderPreparedSource,
+        producers: [String: Template.UniformDeclaration]
     ) -> [String: SceneAuthoredShaderExactScalarFact] {
-        let candidates = source.activeDeclarations.filter {
+        guard !producers.isEmpty else { return [:] }
+        let candidates = Dictionary(grouping: source.activeDeclarations.lazy.filter {
             let declaration = $0.declaration
-            return declaration.kind == .uniform
-                && declaration.arraySize == nil
+            return declaration.kind == .uniform && declaration.arraySize == nil
                 && declaration.type.split(whereSeparator: \.isWhitespace).last?
                     .caseInsensitiveCompare("float") == .orderedSame
+        }, by: { $0.declaration.name })
+        guard !candidates.isEmpty else { return [:] }
+
+        // One join per stage, not one scan of every source annotation per
+        // declaration. Only valid material annotations participate.
+        var aliases: [SourceLine: String] = [:]
+        var conflicts: Set<SourceLine> = []
+        for item in source.activeAnnotations {
+            guard !isCompileTime(item.annotation),
+                  case let .object(object) = item.annotation.variantValue,
+                  let name = object["material"]?.stringValue else { continue }
+            let key = SourceLine(path: item.sourcePath, line: item.annotation.line)
+            guard !conflicts.contains(key) else { continue }
+            if let alias = normalized(name) {
+                if let first = aliases[key] {
+                    if first != alias { conflicts.insert(key) }
+                } else {
+                    aliases[key] = alias
+                }
+            } else {
+                conflicts.insert(key)
+            }
         }
         var result: [String: SceneAuthoredShaderExactScalarFact] = [:]
-        for declarations in Dictionary(grouping: candidates, by: {
-            $0.declaration.name
-        }).values {
-            // Repeated active declarations are not a unique producer claim,
-            // even when their current scalar bits happen to agree.
-            guard declarations.count == 1, let active = declarations.first else {
-                continue
-            }
-            let declaration = active.declaration
-            guard let fact = fact(
-                      template: template,
-                      source: source,
-                      sourcePath: active.sourcePath,
-                      declaration: declaration
-                  ) else { continue }
-            result[declaration.name] = fact
+        for (name, declarations) in candidates {
+            // Repeated declarations never prove a unique scalar.
+            guard declarations.count == 1, let active = declarations.first else { continue }
+            let key = SourceLine(path: active.sourcePath, line: active.declaration.line)
+            let materialKey = aliases[key] ?? name
+            guard !conflicts.contains(key),
+                  let producer = producers[materialKey],
+                  case let .staticExact(value) = producer.value,
+                  value.componentBitPatterns.count == 1,
+                  let exact = fact(stage: source.stage, declaration: active, producer: producer.name,
+                                   shaderKey: materialKey, value: value) else { continue }
+            result[name] = exact
         }
         return result
     }
 
     private static func fact(
-        template: Template,
-        source: SceneShaderPreparedSource,
-        sourcePath: String,
-        declaration: SceneShaderContract.Declaration
+        stage: SceneShaderContract.StageKind,
+        declaration: SceneShaderActiveDeclaration,
+        producer: String,
+        shaderKey: String,
+        value: Template.StaticUniformValue
     ) -> SceneAuthoredShaderExactScalarFact? {
-        let annotations = source.activeAnnotations.filter {
-            $0.sourcePath == sourcePath && $0.annotation.line == declaration.line
-                && !isCompileTime($0.annotation)
-        }
-        let materialValues = annotations.compactMap { active -> String? in
-            guard case let .object(object) = active.annotation.variantValue,
-                  let value = object["material"] else { return nil }
-            return value.stringValue
-        }
-        let aliases = materialValues.compactMap(normalized)
-        guard aliases.count == materialValues.count,
-              Set(aliases).count <= 1 else { return nil }
-
-        let materialKey = aliases.first ?? declaration.name
-        guard let producer = template.uniformDeclarations.first(where: { $0.name == materialKey }),
-              case let .staticExact(value) = producer.value,
-              value.componentBitPatterns.count == 1 else { return nil }
         let encoded = Float(Double(bitPattern: value.componentBitPatterns[0]))
         let integral = encoded.rounded(.towardZero)
         guard encoded.isFinite, encoded >= 0, encoded == integral,
               let exact = Int32(exactly: Double(encoded)) else { return nil }
         return .init(
-            stage: source.stage,
-            uniformName: declaration.name,
-            producerName: producer.name,
+            stage: stage,
+            uniformName: declaration.declaration.name,
+            producerName: producer,
             value: Int(exact),
             float32BitPattern: encoded.bitPattern,
             producerValueKind: value.valueKind,
             producerBindingKeys: value.authoredBindingKeys,
-            shaderBindingKeys: [materialKey],
-            sourcePath: sourcePath,
-            declarationLine: declaration.line
+            shaderBindingKeys: [shaderKey],
+            sourcePath: declaration.sourcePath,
+            declarationLine: declaration.declaration.line
         )
     }
 
-    private static func normalized(_ value: String?) -> String? {
-        guard let value, !value.isEmpty,
+    private static func normalized(_ value: String) -> String? {
+        guard !value.isEmpty,
               value == value.trimmingCharacters(in: .whitespacesAndNewlines),
               !value.unicodeScalars.contains(where: {
                   $0.value < 32 || $0.value == 127

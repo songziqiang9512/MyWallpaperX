@@ -37,6 +37,7 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
     var libraryBackingPublished: ((WallpaperContentBackingPublication) -> Void)?
     var sourceUpdates: [WallpaperPlaybackSequence.SourceUpdateReason] = []
     var sourceSnapshots: [(WallpaperPlaybackSequence.Snapshot, PlaybackSwitchTicket?)] = []
+    var onSourceUpdated: (() -> Void)?
     struct Settings {
         enum Unit { case seconds; var secondsValue: Int { 1 } }
         var autoSwitchEnabled = true, randomInterval = 1
@@ -72,6 +73,7 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
         sourceUpdates.append(reason)
         sourceSnapshots.append((snapshot, targetTicket))
         libraryPlaybackSequence.updateSource(snapshot, reason: reason, targetTicket: targetTicket)
+        onSourceUpdated?()
     }
     func presentPreparedTarget() {
         guard let pending = libraryPlaybackSequence.pending else { return }
@@ -510,6 +512,8 @@ struct WorkspacePause { let isUserPaused: Bool }
                 && receipt?.0.entries == [.init(reference: video, runtime: .video, isPlayable: true, resourceRevision: "v1"),
                                            .init(reference: other, runtime: .video, isPlayable: false)]
         }
+        checks.merge(try runWorkspaceAvailabilityReuseChecks(store: store, epoch: initial.resetEpoch, defaults: defaults),
+            uniquingKeysWith: { _, newer in newer })
         checks.merge(try await runWorkspaceRotationSourceChecks(root: database.deletingLastPathComponent()), uniquingKeysWith: { _, newer in newer })
         let applyManager = WallpaperManager()
         let applyWorkspace = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: initial),
@@ -638,6 +642,102 @@ struct WorkspacePause { let isUserPaused: Bool }
         checks["scalar-content-still-validates-an-unrelated-locator-cycle"] = false
     } catch let error as UserCollectionsError {
         checks["scalar-content-still-validates-an-unrelated-locator-cycle"] = error == .corruptData("alias cycle")
+    }
+    return checks
+}
+
+
+@MainActor private func runWorkspaceAvailabilityReuseChecks(store: UserCollectionsStore, epoch: UUID,
+                                                          defaults: UserDefaults) throws -> [String: Bool] {
+    let video = WallpaperReference(provider: .videoLibrary, sourceID: "paired-video")
+    let workshop = WallpaperReference(provider: .steamWorkshop, sourceID: "paired-web")
+    let alias = WallpaperReference(provider: .pixabay, sourceID: "paired-backing")
+    let absent = WallpaperReference(provider: .wallhaven, sourceID: "paired-locator")
+    func item(_ id: WallpaperReference, _ kind: WallpaperMediaKind, _ revision: String) -> WallpaperContentItem {
+        .init(reference: id, providerReference: id, locator: .init(mediaKind: kind),
+            title: revision, kind: kind, publishedAvailability: .available, capabilities: [.inspect, .play],
+            metadata: .init(resourceRevision: revision), acquisition: .idle, update: .idle, aliases: [])
+    }
+    var checks: [String: Bool] = [:]
+    for name in ["shared", "distinct", "reentered", "readiness", "alias", "bad-alias"] {
+        let manager = WallpaperManager()
+        manager.libraryPlaybackDispatcher = { _ in true }
+        let firstRuntime: WallpaperRuntimeKind = name == "alias" ? .web : .video
+        let first = name == "alias" ? alias : video
+        let entries: [WallpaperPlaybackSequence.Entry] = [
+            .init(reference: first, runtime: firstRuntime, isPlayable: true, resourceRevision: "old"),
+            .init(reference: workshop, runtime: .web, isPlayable: true, resourceRevision: "old"),
+            .init(reference: absent, runtime: .video, isPlayable: true, resourceRevision: "cached"),
+        ]
+        let snapshot = try WallpaperPlaybackSequence.Snapshot(source: .global, revision: 0, entries: entries)
+        let fingerprintsDiffer = [entries[0], entries[1],
+                                  .init(reference: absent, runtime: .scene, isPlayable: true, resourceRevision: "other-cached")]
+        let pending = name == "distinct"
+            ? try WallpaperPlaybackSequence.Snapshot(source: .global, revision: 0, entries: fingerprintsDiffer)
+            : snapshot
+        let committedTicket = manager.requestLibraryPlayback(reference: first, from: snapshot, cause: .restore)!
+        manager.presentPreparedTarget()
+        let pendingTicket = manager.requestLibraryPlayback(reference: workshop, from: pending, cause: .restore)!
+        let aliases: [WallpaperReferenceAlias]
+        switch name {
+        case "alias": aliases = [.init(alias: alias, canonical: workshop, proof: .publishedDownload)]
+        case "bad-alias": aliases = [.init(alias: alias, canonical: workshop, proof: .publishedDownload),
+                                     .init(alias: alias, canonical: video, proof: .publishedDownload)]
+        default: aliases = []
+        }
+        let relationships = UserCollectionsSnapshot(revision: 0, resetEpoch: epoch, playlists: [], members: [],
+            favorites: [], recent: [], aliases: aliases, locators: [.init(reference: absent, locator: .init(mediaKind: .unknown))])
+        let bound = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: relationships),
+            manager: manager, images: SILService(), steam: SteamWorkshopService(), pixabay: PixabayService(), defaults: defaults)
+        // The test changes actual rows without changing their revision.
+        let downloads = [item(workshop, .web, "current")]
+        let current = WallpaperLibraryCatalog(videos: [item(video, .video, "current")], downloads: downloads,
+            revision: 1, loadedProviders: [.videoLibrary, .steamWorkshop])
+        bound.catalog.publish(current)
+        var artwork: [WallpaperContentItem?] = []
+        bound.onCommittedArtwork = { [weak bound] image in
+            artwork.append(image)
+            if name == "reentered" {
+                var replacement = current
+                replacement.downloads = [item(workshop, .scene, "newly-published")]
+                bound?.catalog.publish(replacement)
+            }
+        }
+        if name == "readiness" {
+            manager.onSourceUpdated = { [weak bound] in
+                var replacement = current
+                replacement.loadedProviders.insert(absent.provider)
+                bound?.catalog.publish(replacement)
+            }
+        }
+        let before = WorkspaceIdentityQueryProbe.catalogInitializations
+        let generation = manager.libraryPlaybackSequence.rotationGeneration
+        bound.refreshPlaybackAvailability()
+        let resolutions = WorkspaceIdentityQueryProbe.catalogInitializations - before
+        FileHandle.standardError.write(Data("AVAILABILITY PREPARATIONS \(name) \(resolutions)\n".utf8))
+        let updates = manager.sourceSnapshots
+        if name == "bad-alias" {
+            checks["availability-alias-errors-are-reported-and-do-not-publish-entries"] = updates.isEmpty
+                && artwork.isEmpty && bound.presentation.lastError != nil
+                && manager.libraryPlaybackSequence.rotationGeneration == generation
+            continue
+        }
+        let expectedPending = WallpaperPlaybackSequence.Entry(reference: workshop, runtime: name == "reentered" ? .scene : .web,
+            isPlayable: true, resourceRevision: name == "reentered" ? "newly-published" : "current")
+        let expectedCommittedReferences = name == "alias" ? [alias, absent] : [video, workshop, absent]
+        let expectedPendingReferences = name == "alias" ? [workshop, absent] : [video, workshop, absent]
+        checks["\(name)-availability-preserves-both-tickets-and-their-preferred-reference"] = updates.map(\.1) == [committedTicket, pendingTicket]
+            && updates.first?.0.entries.map(\.reference) == expectedCommittedReferences
+            && updates.last?.0.entries.map(\.reference) == expectedPendingReferences
+            && manager.libraryPlaybackSequence.committed?.ticket == committedTicket
+            && manager.libraryPlaybackSequence.pending?.ticket == pendingTicket
+            && manager.libraryPlaybackSequence.rotationGeneration == generation + 2
+        let expectedAbsent = name == "readiness"
+            ? WallpaperPlaybackSequence.Entry(reference: absent, runtime: nil, isPlayable: false) : pending.entries[2]
+        checks["\(name)-availability-keeps-live-ownership-and-each-prior-unloaded-entry"] = artwork == [name == "alias" ? downloads[0] : current.videos[0]]
+            && updates.first?.0.entries.last == entries[2] && updates.last?.0.entries.last == expectedAbsent
+            && updates.first?.0.entries.first?.resourceRevision == "current"
+            && updates.last?.0.entries.first(where: { $0.reference == workshop }) == expectedPending
     }
     return checks
 }

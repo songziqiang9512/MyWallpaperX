@@ -91,6 +91,39 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(condition(), "directory lifecycle \(phase) did not settle")
     }
 
+    static func localSchemeURLs(_ root: URL) throws {
+        func expectedPath(_ path: String) -> String {
+            path.split(separator: "/").map {
+                let raw = String($0)
+                return raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? raw
+            }.joined(separator: "/")
+        }
+        let support = WebWallpaperHostSupport.self
+        let project = root.appendingPathComponent("scheme-project")
+        let folders = project.appendingPathComponent("media.lib/assets_~1")
+        let alias = project.appendingPathComponent("entry.alias")
+        let fm = FileManager.default
+        try fm.createDirectory(at: folders, withIntermediateDirectories: true)
+        let ordinary = folders.appendingPathComponent("index-02.html")
+        try Data().write(to: ordinary)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: ordinary)
+        let stem = "mwx-local://wallpaper/"
+        for (entry, relative) in [(alias, "media.lib/assets_~1/index-02.html"), (project, ""),
+                                  (root.appendingPathComponent("outside%20 file.html"), "outside%20 file.html"),
+                                  (folders.appendingPathComponent("背景;🎶%20 #.html"), "media.lib/assets_~1/背景;🎶%20 #.html")] {
+            let emitted = support.makeLocalSchemeEntryURL(entryURL: entry, rootURL: project)
+            check(emitted.absoluteString.utf8.elementsEqual((stem + expectedPath(relative)).utf8),
+                  "entry URL preserves the path spelling and symlink resolution")
+        }
+        let host = Host()
+        for file in [alias, folders.appendingPathComponent("cue%99:#雪.png"), URL(fileURLWithPath: "/")] {
+            let path = file.resolvingSymlinksInPath().standardizedFileURL.path
+            check(host.absoluteLocalSchemeURL(for: file).utf8
+                .elementsEqual((stem + "__absolute__/" + expectedPath(path)).utf8),
+                "random-file URL preserves each admitted path segment")
+        }
+    }
+
     @MainActor static func randomPool(_ root: URL) throws {
         let fm = FileManager.default, host = Host()
         let project = root.appendingPathComponent("random-project"), directory = root.appendingPathComponent("random-list")
@@ -497,6 +530,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
         check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
         try directoryReplay(cwd)
+        try localSchemeURLs(cwd)
         try randomPool(cwd)
         try fetchAllRandomPool(cwd)
         try slowScanAndChurn(cwd)

@@ -11,21 +11,35 @@ nonisolated enum WebWallpaperHostSupport {
     static func makeLocalSchemeEntryURL(entryURL: URL, rootURL: URL) -> URL {
         let normalizedRoot = rootURL.resolvingSymlinksInPath().standardizedFileURL
         let normalizedEntry = entryURL.resolvingSymlinksInPath().standardizedFileURL
+        let rootPath = normalizedRoot.path
+        let entryPath = normalizedEntry.path
         let relativePath: String
-        if normalizedEntry.path == normalizedRoot.path {
+        if entryPath == rootPath {
             relativePath = ""
-        } else if normalizedEntry.path.hasPrefix(normalizedRoot.path + "/") {
-            relativePath = String(normalizedEntry.path.dropFirst(normalizedRoot.path.count + 1))
+        } else if entryPath.hasPrefix(rootPath + "/") {
+            relativePath = String(entryPath.dropFirst(rootPath.count + 1))
         } else {
             relativePath = normalizedEntry.lastPathComponent
         }
         var components = URLComponents()
         components.scheme = localScheme
         components.host = "wallpaper"
-        components.percentEncodedPath = "/" + relativePath.split(separator: "/").map {
-            String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0)
-        }.joined(separator: "/")
+        components.percentEncodedPath = "/" + percentEncodedLocalSchemePath(relativePath)
         return components.url ?? normalizedEntry
+    }
+
+    static func percentEncodedLocalSchemePath(_ path: String) -> String {
+        path.split(separator: "/").map { segment in
+            let raw = String(segment)
+            let unreserved = raw.utf8.allSatisfy { byte in
+                switch byte {
+                case 65...90, 97...122, 48...57, 45, 46, 95, 126: true
+                default: false
+                }
+            }
+            // Keep Foundation's segment-level treatment of reserved characters and Unicode.
+            return unreserved ? raw : raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? raw
+        }.joined(separator: "/")
     }
 
     static func javaScriptQuotedString(_ raw: String) -> String {

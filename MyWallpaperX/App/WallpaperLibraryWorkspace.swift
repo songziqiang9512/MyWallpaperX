@@ -459,9 +459,9 @@ import Foundation
 
     // A Snapshot contains distinct references. A complete positional match
     // in the only populated source rules out duplicates and competing owners.
-    private func alignedRows(for original: WallpaperPlaybackSequence.Snapshot) -> [WallpaperContentItem]? {
-        let current = catalog.catalog
-        guard relationships.aliases.isEmpty, !original.entries.isEmpty,
+    private func alignedRows(for original: WallpaperPlaybackSequence.Snapshot, in current: WallpaperLibraryCatalog,
+                             withoutAliases: Bool) -> [WallpaperContentItem]? {
+        guard withoutAliases, !original.entries.isEmpty,
               original.entries.count == current.videos.count + current.images.count + current.downloads.count else { return nil }
         for rows in [current.videos, current.images, current.downloads] where rows.count == original.entries.count {
             let last = rows.count - 1
@@ -474,11 +474,32 @@ import Foundation
 
     private func refreshPlaybackAvailability() {
         let generation = manager.libraryPlaybackSequence.rotationGeneration
-        for captured in capturedPlaybackSources {
+        let sources = capturedPlaybackSources
+        let first = sources.first?.snapshot.entries ?? []
+        let second = sources.count == 2 ? sources[1].snapshot.entries : []
+        let sharesEntries = first.count > 1 && first.span.isIdentical(to: second.span)
+        // Only hold this receipt until both tickets are processed. Artwork
+        // and Manager callbacks may replace a source before the second read.
+        var previous: (catalog: WallpaperLibraryCatalog, aliases: [WallpaperReferenceAlias],
+                       locators: [WallpaperReferenceLocator], cards: [WallpaperContentItem])?
+        for (offset, captured) in sources.enumerated() {
             let original = captured.snapshot
+            let live = catalog.catalog, relations = relationships
             do {
-                let current = try alignedRows(for: original) ?? WallpaperLibraryQuery.resolve(original.entries.map(\.reference),
-                    catalog: catalog.catalog, relationships: relationships)
+                let current: [WallpaperContentItem]
+                if let previous, live.videos.span.isIdentical(to: previous.catalog.videos.span),
+                   live.images.span.isIdentical(to: previous.catalog.images.span),
+                   live.downloads.span.isIdentical(to: previous.catalog.downloads.span),
+                   relations.aliases.span.isIdentical(to: previous.aliases.span),
+                   relations.locators.span.isIdentical(to: previous.locators.span) {
+                    current = previous.cards
+                } else {
+                    current = try alignedRows(for: original, in: live, withoutAliases: relations.aliases.isEmpty)
+                        ?? WallpaperLibraryQuery.resolve(original.entries.map(\.reference), catalog: live, relationships: relations)
+                    if sharesEntries, offset == 0 {
+                        previous = (live, relations.aliases, relations.locators, current)
+                    }
+                }
                 if let onCommittedArtwork, captured.ticket == manager.playbackSwitch.committed?.ticket {
                     let index = original.entries.firstIndex { $0.reference == captured.reference }
                     onCommittedArtwork(index.map { current[$0] } ?? (try? content(for: captured.reference)))

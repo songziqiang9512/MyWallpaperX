@@ -1623,6 +1623,8 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialTemplateCompiler.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialTextureSlotPurpose.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialRuntimeLoopBoundResolver.swift",
+        "script/tests/fixtures/SceneRuntimeLoopBoundProducerChecks.swift",
+        "script/tests/scene/test_scene_runtime_loop_bound_producers.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+GraphSelection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+Launch.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+LaunchColor.swift",
@@ -1648,6 +1650,7 @@
         "script/tests/fixtures/SceneStandardBlurPreviousCompositePurposeSupport.swift"
       ],
       "modules": [
+        "test_scene_runtime_loop_bound_producers",
         "test_scene_opaque_loop_sample_average_owner",
         "test_scene_opaque_static_sample_average_owner",
         "test_scene_opaque_alpha_weighted_loop_average_owner",

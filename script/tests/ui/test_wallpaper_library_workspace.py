@@ -62,6 +62,9 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
             for path in paths[:-1]:
                 if path == "MyWallpaperX/App/WallpaperLibraryWorkspace.swift":
                     source = (ROOT / path).read_text()
+                    refresh = "    private func refreshPlaybackAvailability()"
+                    self.assertEqual(source.count(refresh), 1)
+                    source = source.replace(refresh, refresh.replace("private ", ""), 1)
                     marker = "        Task { @MainActor [weak self, weak collections] in"
                     self.assertEqual(source.count(marker), 1, marker)
                     source = source.replace(marker, marker + "\n            defer { WorkspaceBackingProbe.completed += 1 }", 1)
@@ -99,6 +102,10 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                 for line in run.stderr.splitlines() if line.startswith('CATALOG PREPARATIONS ')]
             self.assertTrue(any(scope == 'global' for scope, _, _ in preparations), run.stderr)
             self.assertTrue(any(scope == 'global-not-ready' for scope, _, _ in preparations), run.stderr)
+            refresh_costs = {name: int(count) for line in run.stderr.splitlines()
+                if line.startswith('AVAILABILITY PREPARATIONS ')
+                for name, count in [line.removeprefix('AVAILABILITY PREPARATIONS ').split()]}
+            self.assertEqual(refresh_costs, {'shared': 1, 'distinct': 2, 'reentered': 2, 'readiness': 1, 'alias': 1, 'bad-alias': 2}, run.stderr)
             print(json.dumps({'catalogPreparations': preparations}, sort_keys=True))
             for scope, pages, count in preparations:
                 with self.subTest(scope=scope, pages=pages):
