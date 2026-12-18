@@ -326,8 +326,34 @@ extension SteamWorkshopService {
     }
 
     nonisolated static func shouldScanWebDependencyFile(named fileName: String) -> Bool {
-        let ext = URL(fileURLWithPath: fileName).pathExtension.lowercased()
-        return ["html", "htm", "css", "js", "json"].contains(ext)
+        // Ordinary ASCII paths are unambiguous. Leave dotfiles, extra
+        // punctuation, Unicode and Foundation path quirks on the old rule.
+        if let ordinary = fileName.utf8.withContiguousStorageIfAvailable({ bytes -> Bool? in
+            var lastDot: Int?
+            var component = 0
+            for (index, byte) in bytes.enumerated() {
+                switch byte {
+                case 65...90, 97...122, 48...57, 45, 95: break
+                case 46: lastDot = index
+                case 47: lastDot = nil; component = index + 1
+                default: return nil
+                }
+            }
+            guard let lastDot, lastDot > component, bytes[component] != 46,
+                  (2...4).contains(bytes.count - lastDot - 1) else { return nil }
+            let suffix = fileName.utf8.index(fileName.utf8.startIndex, offsetBy: lastDot + 1)
+            return isWebDependencyExtension(fileName[suffix...].lowercased())
+        }) ?? nil {
+            return ordinary
+        }
+        return isWebDependencyExtension(URL(fileURLWithPath: fileName).pathExtension.lowercased())
+    }
+
+    private nonisolated static func isWebDependencyExtension(_ ext: String) -> Bool {
+        switch ext {
+        case "html", "htm", "css", "js", "json": true
+        default: false
+        }
     }
 
     private nonisolated static func isWebPath(_ path: String, insideRootPath rootPath: String) -> Bool {

@@ -143,24 +143,49 @@ nonisolated struct SceneShaderSourceResolver {
         request rawRequest: String,
         parentVirtualPath rawParentPath: String
     ) -> IncludeCandidates {
-        guard let parentPath = Self.normalizedShaderVirtualPath(rawParentPath) else {
-            return .invalidPath
-        }
-        let parentComponents = parentPath.split(separator: "/").map(String.init)
-        guard parentComponents.count > 1 else { return .invalidPath }
+        guard let parent = Self.shaderPathComponents(rawParentPath) else { return .invalidPath }
+        let request = rawRequest.replacingOccurrences(of: "\\", with: "/")
+        guard Self.isSafeRelativeInput(request) else { return .invalidPath }
 
-        let sourceDirectory = Array(parentComponents.dropLast())
-        let candidates = [sourceDirectory, ["shaders"]].compactMap {
-            normalizedIncludePath(rawRequest, baseComponents: $0)
+        // Reduce the request once. An unmatched '..' consumes a source-directory
+        // component; it cannot consume the shader root, even if followed by names.
+        var suffix: [Substring] = []
+        var ascents = 0
+        for component in request.split(separator: "/", omittingEmptySubsequences: false) {
+            switch component {
+            case "": return .invalidPath
+            case ".": continue
+            case "..":
+                if suffix.isEmpty { ascents += 1 }
+                else { suffix.removeLast() }
+            default: suffix.append(component)
+            }
         }
-        var identities: Set<String> = []
-        let unique = candidates.filter {
-            identities.insert(Self.identity($0)).inserted
+        let sourceDepth = parent.count - 1
+        guard ascents < sourceDepth else { return .invalidPath }
+        let prefixCount = sourceDepth - ascents
+        guard prefixCount > 1 || !suffix.isEmpty else { return .invalidPath }
+        let prefix = parent.prefix(prefixCount).joined(separator: "/")
+        guard !suffix.isEmpty else { return .paths([prefix]) }
+        let tail = suffix.joined(separator: "/")
+        let sourceRelative = prefix + "/" + tail
+        // With one root component, both interpretations have the same identity.
+        // Retain the including source's original spelling.
+        if ascents == 0, sourceDepth > 1 {
+            return .paths([sourceRelative, "shaders/" + tail])
         }
-        return unique.isEmpty ? .invalidPath : .paths(unique)
+        return .paths([sourceRelative])
     }
 
     nonisolated static func normalizedShaderVirtualPath(_ rawPath: String) -> String? {
+        shaderPathComponents(rawPath)?.joined(separator: "/")
+    }
+
+    nonisolated static func identity(_ virtualPath: String) -> String {
+        virtualPath.replacingOccurrences(of: "\\", with: "/").lowercased()
+    }
+
+    nonisolated private static func shaderPathComponents(_ rawPath: String) -> [Substring]? {
         let path = rawPath.replacingOccurrences(of: "\\", with: "/")
         guard isSafeRelativeInput(path) else { return nil }
         let components = path.split(separator: "/", omittingEmptySubsequences: false)
@@ -169,45 +194,7 @@ nonisolated struct SceneShaderSourceResolver {
               components[0].lowercased() == "shaders" else {
             return nil
         }
-        return components.joined(separator: "/")
-    }
-
-    nonisolated static func identity(_ virtualPath: String) -> String {
-        virtualPath.replacingOccurrences(of: "\\", with: "/").lowercased()
-    }
-
-    nonisolated private func normalizedIncludePath(
-        _ rawRequest: String,
-        baseComponents: [String]
-    ) -> String? {
-        let request = rawRequest.replacingOccurrences(of: "\\", with: "/")
-        guard Self.isSafeRelativeInput(request) else { return nil }
-        let requestedComponents = request.split(
-            separator: "/",
-            omittingEmptySubsequences: false
-        )
-        guard !requestedComponents.isEmpty,
-              requestedComponents.allSatisfy({ !$0.isEmpty }) else {
-            return nil
-        }
-
-        var components = baseComponents
-        for component in requestedComponents {
-            switch component {
-            case ".":
-                continue
-            case "..":
-                guard components.count > 1 else { return nil }
-                components.removeLast()
-            default:
-                components.append(String(component))
-            }
-        }
-        guard components.count > 1,
-              components[0].lowercased() == "shaders" else {
-            return nil
-        }
-        return components.joined(separator: "/")
+        return components
     }
 
     nonisolated private static func isSafeRelativeInput(_ path: String) -> Bool {

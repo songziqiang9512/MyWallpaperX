@@ -9,28 +9,33 @@ nonisolated enum SceneDependencyGraphAnalysis {
     nonisolated static func references(
         in layers: [SceneRenderDescriptor.Layer]
     ) -> [Reference] {
-        SceneNamedTextureDependencyReferenceAnalysis.references(in: layers).map {
-            Reference(
-                consumerLayerID: $0.consumerLayerID,
-                providerLayerID: $0.providerLayerID,
-                slot: $0.slot,
-                variant: $0.variant
-            )
-        }
+        SceneNamedTextureDependencyReferenceAnalysis.references(in: layers).map(asPlanReference)
     }
 
     nonisolated static func potentialNamedReferences(
         in layers: [SceneRenderDescriptor.Layer]
     ) -> [Reference] {
-        SceneNamedTextureDependencyReferenceAnalysis
-            .potentialNamedReferences(in: layers).map {
-                Reference(
-                    consumerLayerID: $0.consumerLayerID,
-                    providerLayerID: $0.providerLayerID,
-                    slot: $0.slot,
-                    variant: $0.variant
-                )
-            }
+        SceneNamedTextureDependencyReferenceAnalysis.potentialNamedReferences(in: layers).map(asPlanReference)
+    }
+
+    nonisolated struct PreparationReferences {
+        let direct: [Reference]
+        let potential: [Reference]
+    }
+
+    nonisolated static func preparationReferences(
+        in layers: [SceneRenderDescriptor.Layer]
+    ) -> PreparationReferences {
+        let references = SceneNamedTextureDependencyReferenceAnalysis.preparationReferences(in: layers,
+            project: asPlanReference)
+        return .init(direct: references.direct, potential: references.potential)
+    }
+
+    private nonisolated static func asPlanReference(
+        _ reference: SceneNamedTextureDependencyReferenceAnalysis.Reference
+    ) -> Reference {
+        Reference(consumerLayerID: reference.consumerLayerID, providerLayerID: reference.providerLayerID,
+                  slot: reference.slot, variant: reference.variant)
     }
 
     nonisolated static func dependencyEdges(

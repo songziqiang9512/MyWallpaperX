@@ -113,6 +113,15 @@ enum SceneLayerVisibility {
 }
 
 enum SceneDependencyGraphAnalysis {
+    struct PreparationReferences {
+        let direct: [SceneDependencyRenderPlan.Reference]
+        let potential: [SceneDependencyRenderPlan.Reference]
+    }
+
+    static func preparationReferences(in layers: [SceneRenderDescriptor.Layer]) -> PreparationReferences {
+        .init(direct: references(in: layers), potential: potentialNamedReferences(in: layers))
+    }
+
     static func references(
         in layers: [SceneRenderDescriptor.Layer]
     ) -> [SceneDependencyRenderPlan.Reference] {
@@ -141,7 +150,8 @@ extension SceneDependencyRenderPlan {
     static func potentialNamedBindings(
         descriptor: SceneRenderDescriptor, authoredPlans: [SceneAuthoredEffectRenderPlan] = [],
         visibleLayerIDs: Set<Int>,
-        executableUtilityConsumerLayerIDs: Set<Int> = []
+        executableUtilityConsumerLayerIDs: Set<Int> = [],
+        scannedReferences: SceneDependencyGraphAnalysis.PreparationReferences? = nil
     ) -> [Int: [Binding]] {
         Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0.potentialNamedBindings) })
     }
@@ -151,10 +161,11 @@ extension SceneDependencyRenderPlan {
         executableUtilityConsumerLayerIDs: Set<Int> = [],
         admittedResolvedMaterialReferences: Set<Reference> = [],
         preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:],
-        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:],
+        scannedReferences: SceneDependencyGraphAnalysis.PreparationReferences? = nil
     ) {
-        let products = SceneDependencyGraphAnalysis.references(in: descriptor.layers)
-        let potentials = Set(SceneDependencyGraphAnalysis.potentialNamedReferences(in: descriptor.layers))
+        let products = scannedReferences?.direct ?? SceneDependencyGraphAnalysis.references(in: descriptor.layers)
+        let potentials = Set(scannedReferences?.potential ?? SceneDependencyGraphAnalysis.potentialNamedReferences(in: descriptor.layers))
             .intersection(admittedResolvedMaterialReferences)
         references = products + potentials.filter { !products.contains($0) }
         namedReferenceConsumerLayerIDs = Set(references.map(\.consumerLayerID))

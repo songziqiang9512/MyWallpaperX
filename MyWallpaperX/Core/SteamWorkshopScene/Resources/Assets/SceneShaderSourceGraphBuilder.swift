@@ -34,7 +34,7 @@ nonisolated struct SceneShaderSourceGraphBuilder {
         var nodesByIdentity: [String: SceneShaderSourceGraph.Node] = [:]
         var edges: [SceneShaderSourceGraph.Edge] = []
         var completed: Set<String> = []
-        var stack: [String] = []
+        var stack: [(path: String, identity: String)] = []
         var totalBytes = 0
         var resolutionsByPath: [String: ResolutionSet] = [:]
         var capturedByteCount = 0
@@ -43,7 +43,6 @@ nonisolated struct SceneShaderSourceGraphBuilder {
             let request = safeRootRequest(root.virtualPath)
             let resolutionSet = try resolve(root.virtualPath)
             let resolution = resolutionSet.selected
-            let candidatePath = request
             var outcome = outcome(for: resolution)
             var selected: File?
             if case let .resolved(file) = resolution {
@@ -53,11 +52,13 @@ nonisolated struct SceneShaderSourceGraphBuilder {
                     outcome = .graphBudgetExceeded
                 }
             }
+            var candidateEvidence: [SceneShaderSourceGraph.Candidate] = []
+            appendCandidates(path: request, set: resolutionSet, to: &candidateEvidence)
             edges.append(edge(
                 parent: nil,
                 line: nil,
                 request: request,
-                candidates: candidates(path: candidatePath, set: resolutionSet),
+                candidates: candidateEvidence,
                 outcome: outcome
             ))
             if let selected { try visit(selected, depth: 0) }
@@ -66,7 +67,7 @@ nonisolated struct SceneShaderSourceGraphBuilder {
         mutating func visit(_ file: File, depth: Int) throws {
             let identity = SceneShaderSourceResolver.identity(file.virtualPath)
             guard !completed.contains(identity) else { return }
-            stack.append(file.virtualPath)
+            stack.append((file.virtualPath, identity))
             defer {
                 stack.removeLast()
                 completed.insert(identity)
@@ -127,22 +128,24 @@ nonisolated struct SceneShaderSourceGraphBuilder {
                 ), nil)
             }
 
-            let resolutionSets = try paths.map { try resolve($0) }
-            let candidateEvidence = zip(paths, resolutionSets).flatMap {
-                candidates(path: $0.0, set: $0.1)
-            }
-            let resolutions = resolutionSets.map(\.selected)
-            let resolved = resolutions.compactMap { resolution -> File? in
-                guard case let .resolved(file) = resolution else { return nil }
-                return file
-            }
-            let hardFailure = resolutions.compactMap {
-                resolution -> SceneShaderSourceGraph.ResourceFailure? in
-                guard case let .failed(failure) = resolution, failure != .missing else {
-                    return nil
+            var candidateEvidence: [SceneShaderSourceGraph.Candidate] = []
+            var selected: File?
+            var conflictingPath: String?
+            var hardFailure: SceneShaderSourceGraph.ResourceFailure?
+            // Both interpretations must still be read in order: a later hard
+            // failure overrides a successful first source.
+            for path in paths {
+                let resolution = try resolve(path)
+                appendCandidates(path: path, set: resolution, to: &candidateEvidence)
+                switch resolution.selected {
+                case let .resolved(file):
+                    if let selected {
+                        if file.rawSHA256 != selected.rawSHA256 { conflictingPath = file.virtualPath }
+                    } else { selected = file }
+                case let .failed(failure):
+                    if hardFailure == nil, failure != .missing { hardFailure = failure }
                 }
-                return failure
-            }.first
+            }
             if let hardFailure {
                 return (edge(
                     parent: parent,
@@ -152,7 +155,7 @@ nonisolated struct SceneShaderSourceGraphBuilder {
                     outcome: .failed(hardFailure)
                 ), nil)
             }
-            guard let selected = resolved.first else {
+            guard let selected else {
                 return (edge(
                     parent: parent,
                     line: line,
@@ -161,13 +164,13 @@ nonisolated struct SceneShaderSourceGraphBuilder {
                     outcome: .missing
                 ), nil)
             }
-            if resolved.contains(where: { $0.rawSHA256 != selected.rawSHA256 }) {
+            if let conflictingPath {
                 return (edge(
                     parent: parent,
                     line: line,
                     request: request,
                     candidates: candidateEvidence,
-                    outcome: .ambiguous(virtualPaths: resolved.map(\.virtualPath))
+                    outcome: .ambiguous(virtualPaths: [selected.virtualPath, conflictingPath])
                 ), nil)
             }
             if let cycle = cyclePath(to: selected.virtualPath) {
@@ -237,27 +240,26 @@ nonisolated struct SceneShaderSourceGraphBuilder {
 
         func cyclePath(to path: String) -> [String]? {
             let identity = SceneShaderSourceResolver.identity(path)
-            guard let index = stack.firstIndex(where: {
-                SceneShaderSourceResolver.identity($0) == identity
-            }) else { return nil }
-            return Array(stack[index...]) + [path]
+            guard let index = stack.firstIndex(where: { $0.identity == identity }) else { return nil }
+            return stack[index...].map(\.path) + [path]
         }
 
-        func candidates(
+        func appendCandidates(
             path: String,
-            set: ResolutionSet
-        ) -> [SceneShaderSourceGraph.Candidate] {
-            set.candidates.map { candidate in
+            set: ResolutionSet,
+            to output: inout [SceneShaderSourceGraph.Candidate]
+        ) {
+            for candidate in set.candidates {
                 let outcome: SceneShaderSourceGraph.CandidateOutcome
                 switch candidate.resolution {
                 case let .resolved(file): outcome = .resolved(rawSHA256: file.rawSHA256)
                 case let .failed(failure): outcome = .failed(failure)
                 }
-                return .init(
+                output.append(.init(
                     virtualPath: path,
                     provenance: candidate.provenance,
                     outcome: outcome
-                )
+                ))
             }
         }
 

@@ -575,6 +575,25 @@ enum Harness {
         ])
         let layers = declarations.layers
         typealias Named = SceneNamedTextureDependencyReferenceAnalysis
+        let preparedScopes = Named.preparationReferences(in: layers) { $0 }
+        payload["preparedScopeParity"] = [
+            "direct": preparedScopes.direct == Named.references(in: layers),
+            "potential": preparedScopes.potential == Named.potentialNamedReferences(in: layers),
+        ]
+        let sharedReferences = SceneDependencyGraphAnalysis.preparationReferences(in: layers)
+        let admitted = Set(sharedReferences.direct)
+        let separatePlan = SceneDependencyRenderPlan(descriptor: declarations, visibleLayerIDs: [consumerID],
+            admittedResolvedMaterialReferences: admitted)
+        let sharedPlan = SceneDependencyRenderPlan(descriptor: declarations, visibleLayerIDs: [consumerID],
+            admittedResolvedMaterialReferences: admitted, scannedReferences: sharedReferences)
+        payload["preparedScopeParity"]?["sharedPlan"] =
+            separatePlan.references == sharedPlan.references
+                && separatePlan.issues == sharedPlan.issues
+                && separatePlan.requiredProviderLayerIDs == sharedPlan.requiredProviderLayerIDs
+        let prepared = SceneDependencyRenderPlan.potentialNamedBindings(
+            descriptor: declarations, visibleLayerIDs: [consumerID], scannedReferences: sharedReferences)
+        payload["preparedScopeParity"]?["sharedPotentialBindings"] = prepared ==
+            SceneDependencyRenderPlan.potentialNamedBindings(descriptor: declarations, visibleLayerIDs: [consumerID])
         payload["lookupScopes"] = [
             "direct": Named.references(in: layers).map(\.providerLayerID),
             "allDirect": Named.references(in: layers, includingInactiveEffects: true).map(\.providerLayerID),
@@ -628,6 +647,9 @@ class SceneInactiveOptionalNamedDependencyTests(unittest.TestCase):
         cls.disabled_results = json.loads(disabled.stdout)
 
     def test_named_lookup_scopes_do_not_expand_active_or_typed_demand(self) -> None:
+        self.assertEqual(self.results["preparedScopeParity"], {
+            "direct": True, "potential": True, "sharedPlan": True, "sharedPotentialBindings": True,
+        })
         self.assertEqual(self.results["lookupScopes"], {
             "direct": [401], "allDirect": [401, 402], "potential": [402, 403, 404],
             "participants": [202, 401], "allParticipants": [202, 401, 402, 403, 404],

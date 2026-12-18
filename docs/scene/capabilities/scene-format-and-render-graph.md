@@ -17,6 +17,7 @@
 - Effect definition 的资源类别使用 `effects/**/effect.json`。material 引用独立文件，其 `passes` 继续保序；shader identity 与 `shaders/<identity>.vert/.frag` 对应。
 - `SceneStockAssets.bundle/assets/...` 提供原路径资源。Particle、字体及已接入的材质/纹理 consumer 复用它；文件存在不证明该资源类别均有运行消费者。
 - 用户纹理、视频、字体、TEX sidecar 与 shader include 沿原资源入口校验一次；帧消费 typed 引用与 generation。
+- shader include 请求先折叠一次相对段，再按调用文件所在目录、shader 根的顺序取候选。上溯不能越过 shader 根；候选同路径时保首次拼写。同一条边保留各候选的选中来源与必要的上层缺失证据；相同内容取首个，内容冲突报告两条路径，后出现的非缺失错误仍可盖过已读到的候选。
 
 源码：[ResourceView](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Assets/SceneResourceView.swift)、[资源类别](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Assets/SceneResourceIndex.swift)、[AssetCatalog](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Assets/SceneAssetCatalog.swift)。
 

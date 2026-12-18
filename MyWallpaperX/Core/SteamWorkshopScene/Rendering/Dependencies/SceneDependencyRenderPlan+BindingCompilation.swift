@@ -8,19 +8,16 @@ nonisolated extension SceneDependencyRenderPlan {
         verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey> = [],
         admittedResolvedMaterialReferences: Set<Reference> = [],
         preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:],
-        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:],
+        scannedReferences: SceneDependencyGraphAnalysis.PreparationReferences? = nil
     ) {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
         let order = Dictionary(uniqueKeysWithValues: descriptor.renderOrderLayerIDs.enumerated().map {
             ($0.element, $0.offset)
         })
-        let productReferences = SceneDependencyGraphAnalysis.references(
-            in: descriptor.layers
-        )
-        let potentialReferences = Set(
-            SceneDependencyGraphAnalysis
-                .potentialNamedReferences(in: descriptor.layers)
-        )
+        let scanned = scannedReferences ?? SceneDependencyGraphAnalysis.preparationReferences(in: descriptor.layers)
+        let productReferences = scanned.direct
+        let potentialReferences = Set(scanned.potential)
         let admittedPotentialReferences = potentialReferences.intersection(
             admittedResolvedMaterialReferences
         )

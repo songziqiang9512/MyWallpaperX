@@ -33,13 +33,14 @@ nonisolated extension SceneDependencyRenderPlan {
     nonisolated static func potentialNamedBindings(
         descriptor: SceneRenderDescriptor,
         authoredPlans: [SceneAuthoredEffectRenderPlan] = [],
-        visibleLayerIDs: Set<Int>
+        visibleLayerIDs: Set<Int>,
+        scannedReferences: SceneDependencyGraphAnalysis.PreparationReferences? = nil
     ) -> [Int: [Binding]] {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
         let order = Dictionary(uniqueKeysWithValues: descriptor.renderOrderLayerIDs.enumerated()
             .map { ($0.element, $0.offset) })
-        let references = Set(SceneDependencyGraphAnalysis.references(in: descriptor.layers)
-            + SceneDependencyGraphAnalysis.potentialNamedReferences(in: descriptor.layers))
+        let scanned = scannedReferences ?? SceneDependencyGraphAnalysis.preparationReferences(in: descriptor.layers)
+        let references = Set(scanned.direct + scanned.potential)
         let byConsumer = Dictionary(grouping: references, by: \.consumerLayerID)
         let graphs = Dictionary(grouping: authoredPlans, by: \.layerID)
         let materials = Dictionary(grouping: descriptor.materialPasses, by: \.id)

@@ -324,22 +324,22 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         let structuralUtilityDependencyConsumerLayerIDs =
             SceneResolvedMaterialDependencyOwnershipCompiler
                 .structuralUtilityConsumerLayerIDs(in: descriptor)
-        let productDependencyReferences = Set(
-            SceneDependencyGraphAnalysis.references(in: descriptor.layers)
-        )
+        let namedReferences = SceneDependencyGraphAnalysis.preparationReferences(in: descriptor.layers)
         let dependencyPlan = SceneDependencyRenderPlan(
             descriptor: descriptor,
             visibleLayerIDs: executableVisibleRootLayerIDs,
             executableUtilityConsumerLayerIDs:
                 structuralUtilityDependencyConsumerLayerIDs,
-            admittedResolvedMaterialReferences: productDependencyReferences
+            admittedResolvedMaterialReferences: Set(namedReferences.direct),
+            scannedReferences: namedReferences
         )
         lazy var definitionsByPath = Dictionary(grouping: descriptor.effectDefinitions) { normalized($0.relativePath) }
         let potentialBindingsByConsumerLayerID = SceneDependencyRenderPlan
             .potentialNamedBindings(
             descriptor: descriptor,
             authoredPlans: authoredPlans,
-            visibleLayerIDs: executableVisibleRootLayerIDs
+            visibleLayerIDs: executableVisibleRootLayerIDs,
+            scannedReferences: namedReferences
         )
         var graphOutputProviderLayerIDs =
             dependencyPlan.requiredGraphOutputProviderLayerIDs

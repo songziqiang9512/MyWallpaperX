@@ -458,7 +458,10 @@ private func runResourceGraphFixtures(at base: URL) throws -> [String] {
     guard case let .ambiguous(paths) = ambiguousEdge.outcome else {
         throw HarnessFailure(description: "Different dual candidates did not fail ambiguous.")
     }
-    try expect(paths.count == 2, "Ambiguous include did not retain both paths.")
+    try expect(
+        paths == ["shaders/effects/ambiguous.glsl", "shaders/ambiguous.glsl"],
+        "Ambiguous evidence must preserve relative-then-root order."
+    )
     try expectFailure(
         rootPath: "shaders/effects/ambiguous.frag",
         graph: ambiguousGraph,
@@ -466,6 +469,38 @@ private func runResourceGraphFixtures(at base: URL) throws -> [String] {
         code: .ambiguousInclude
     )
     checks.append("ambiguity")
+
+    let authoredParent = "SHADERS/Fx/Nested/main.frag"
+    try expect(
+        resolver.includeCandidatePaths(request: #"Generated\..\猫:pass.glsl"#, parentVirtualPath: authoredParent)
+            == .paths(["SHADERS/Fx/Nested/猫:pass.glsl", "shaders/猫:pass.glsl"])
+            && resolver.includeCandidatePaths(request: "Gen/../../inner/../common.glsl", parentVirtualPath: authoredParent)
+                == .paths(["SHADERS/Fx/common.glsl"])
+            && resolver.includeCandidatePaths(request: ".", parentVirtualPath: authoredParent)
+                == .paths(["SHADERS/Fx/Nested"])
+            && resolver.includeCandidatePaths(request: "one/../../../common.glsl", parentVirtualPath: authoredParent)
+                == .paths(["SHADERS/common.glsl"])
+            && resolver.includeCandidatePaths(request: "one/../../../../common.glsl", parentVirtualPath: authoredParent)
+                == .invalidPath
+            && resolver.includeCandidatePaths(request: "sub//x.glsl", parentVirtualPath: authoredParent) == .invalidPath
+            && resolver.includeCandidatePaths(request: "./x.glsl", parentVirtualPath: "SHADERS/main.frag")
+                == .paths(["SHADERS/x.glsl"]),
+        "Include reduction changed spelling, virtual-root boundaries, or fallback order."
+    )
+
+    try write("#include \"late-invalid.glsl\"", to: looseRoot, "shaders/effects/late-invalid.frag")
+    try write("VALID_FIRST_SOURCE", to: looseRoot, "shaders/effects/late-invalid.glsl")
+    try Data([0xff, 0xff]).write(to: fixtureURL(looseRoot, "shaders/late-invalid.glsl"))
+    let lateGraph = try graph("shaders/effects/late-invalid.frag",
+        view: resourceView(loose: looseRoot, package: packageRoot, stock: stockRoot))
+    let lateEdge = try edge(lateGraph, parent: "shaders/effects/late-invalid.frag", line: 1)
+    try expect(
+        lateEdge.outcome == .failed(.invalidUTF8)
+            && lateEdge.candidates.filter { $0.provenance == .loose }.map(\.virtualPath)
+                == ["shaders/effects/late-invalid.glsl", "shaders/late-invalid.glsl"],
+        "A later hard failure must override an earlier resolved source without dropping its evidence."
+    )
+    checks.append("include_path_and_failure_order")
 
     try write(
         "#include \"../../../outside.glsl\"",
@@ -1672,6 +1707,7 @@ class SceneShaderPreprocessorTests(unittest.TestCase):
                 "selected_source_evidence",
                 "include_resolution",
                 "ambiguity",
+                "include_path_and_failure_order",
                 "path_security",
                 "graph_budget",
             ],

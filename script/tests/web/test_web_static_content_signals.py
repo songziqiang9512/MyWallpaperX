@@ -82,6 +82,15 @@ import Foundation
         precondition(summary.externalDependencyHosts == ["127.0.0.1", "cdn.example.test"]
             && summary.localhostDependencyHosts == ["127.0.0.1"]
             && summary.remoteScriptDependencyHosts == ["cdn.example.test"])
+        let names = ["bundle.js", "assets/upper-case/Module.JS", "assets/other.webp",
+                     ".js", "..js", "nested/.JS", "assets/file.js/", "preview.png",
+                     "assets/场景图.BIN", "assets/设计 脚本.Css", "song%20name.js",
+                     "notes-before#tag.htM", "source.jsx", "含有符号/样式.scss", "../nested/index.HTML"]
+        for name in names {
+            let ext = URL(fileURLWithPath: name).pathExtension.lowercased()
+            precondition(SteamWorkshopService.shouldScanWebDependencyFile(named: name) ==
+                ["html", "htm", "css", "js", "json"].contains(ext), "dependency extension: \(name)")
+        }
         let supplied: [(String,Bool,Bool)] = [
             ("emoji📷.schemecolor",true,false),
             ("['schemecolor']",true,false),

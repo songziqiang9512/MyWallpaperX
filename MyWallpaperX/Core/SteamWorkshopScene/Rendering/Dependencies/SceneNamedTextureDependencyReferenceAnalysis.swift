@@ -30,12 +30,29 @@ nonisolated enum SceneNamedTextureDependencyReferenceAnalysis {
         references(in: layers, scope: .potential)
     }
 
+    /// Cold dependency compilation needs both classifications. Walk each
+    /// authored slot once; the two output cohorts still preserve their order.
+    nonisolated static func preparationReferences<Result>(
+        in layers: [SceneRenderDescriptor.Layer],
+        project: (Reference) -> Result
+    ) -> (direct: [Result], potential: [Result]) {
+        var direct: [Result] = []
+        var potential: [Result] = []
+        visit(in: layers, scope: .all) { consumer, effect, pass, slot, reference, isPotential in
+            let entry = project(Reference(consumerLayerID: consumer, providerLayerID: reference.providerLayerID,
+                slot: .init(effectID: effect, passIndex: pass, slotIndex: slot), variant: reference.variant))
+            if isPotential { potential.append(entry) }
+            else { direct.append(entry) }
+        }
+        return (direct, potential)
+    }
+
     private nonisolated static func references(
         in layers: [SceneRenderDescriptor.Layer],
         scope: Scope
     ) -> [Reference] {
         var result: [Reference] = []
-        visit(in: layers, scope: scope) { consumer, effect, pass, slot, reference in
+        visit(in: layers, scope: scope) { consumer, effect, pass, slot, reference, _ in
             result.append(.init(consumerLayerID: consumer, providerLayerID: reference.providerLayerID,
                 slot: .init(effectID: effect, passIndex: pass, slotIndex: slot), variant: reference.variant))
         }
@@ -47,7 +64,7 @@ nonisolated enum SceneNamedTextureDependencyReferenceAnalysis {
         includingPotential: Bool = false
     ) -> Set<Int> {
         var result = Set<Int>()
-        visit(in: layers, scope: includingPotential ? .all : .activeDirect) { consumer, _, _, _, reference in
+        visit(in: layers, scope: includingPotential ? .all : .activeDirect) { consumer, _, _, _, reference, _ in
             result.insert(consumer)
             result.insert(reference.providerLayerID)
         }
@@ -56,14 +73,14 @@ nonisolated enum SceneNamedTextureDependencyReferenceAnalysis {
 
     nonisolated static func providerLayerIDs(in layers: [SceneRenderDescriptor.Layer]) -> Set<Int> {
         var result = Set<Int>()
-        visit(in: layers, scope: .all) { _, _, _, _, reference in result.insert(reference.providerLayerID) }
+        visit(in: layers, scope: .all) { _, _, _, _, reference, _ in result.insert(reference.providerLayerID) }
         return result
     }
 
     private nonisolated static func visit(
         in layers: [SceneRenderDescriptor.Layer],
         scope: Scope,
-        _ accept: (Int, String, Int, Int, SceneNamedTextureReference) -> Void
+        _ accept: (Int, String, Int, Int, SceneNamedTextureReference, Bool) -> Void
     ) {
         for layer in layers {
             for effect in layer.effects {
@@ -72,14 +89,17 @@ nonisolated enum SceneNamedTextureDependencyReferenceAnalysis {
                 for pass in effect.passes {
                     for (slot, path) in pass.textureSlots.enumerated() {
                         guard let path else { continue }
+                        let isPotential: Bool
                         if pass.userTextureInputs.indices.contains(slot), pass.userTextureInputs[slot] != nil {
                             guard scope == .all || scope == .potential,
                                   userTextureAllowsNamedFallback(slotIndex: slot, pass: pass) else { continue }
-                        } else if scope == .potential && !inactive {
-                            continue
+                            isPotential = true
+                        } else {
+                            if scope == .potential && !inactive { continue }
+                            isPotential = inactive
                         }
                         guard let reference = SceneNamedTextureReference.parse(path) else { continue }
-                        accept(layer.id, effect.id, pass.passIndex, slot, reference)
+                        accept(layer.id, effect.id, pass.passIndex, slot, reference, isPotential)
                     }
                 }
             }
