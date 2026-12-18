@@ -21,6 +21,21 @@ nonisolated struct SceneParticleRendererPlan {
     }
 }
 
+/// Renderer-owned atlas plus preclassified author playback facts.
+nonisolated struct SceneParticlePreparedSpriteFrames {
+    let animation: SceneSpriteAnimation
+    let mode: SceneParticleSpriteAnimationMode
+    let sequenceMultiplier: Float
+    let blendsFrames: Bool
+
+    init(animation: SceneSpriteAnimation, definition: SceneParticleDefinition) {
+        self.animation = animation
+        mode = SceneParticleSpriteAnimationMode(authoredValue: definition.animationMode)
+        sequenceMultiplier = Float(definition.sequenceMultiplier ?? 1)
+        blendsFrames = mode == .sequence && !definition.flags.disablesFrameBlending
+    }
+}
+
 nonisolated struct SceneParticlePreparedRenderer {
     let index: Int
     let trail: SceneParticleTrailRenderPlan?
@@ -34,7 +49,7 @@ nonisolated struct SceneParticlePreparedRenderer {
     let usesAutomaticColor: Bool
     let refraction: SceneParticleRefractionBinding?
     var renderState: SceneParticlePipelineRenderState
-    let spriteAnimation: SceneSpriteAnimation?
+    let spriteFrames: SceneParticlePreparedSpriteFrames?
     let staticSpriteAspect: Float
     let orientation: SceneParticleOrientation
     let orientationAxis: SIMD3<Float>?
@@ -140,7 +155,10 @@ nonisolated struct SceneParticlePreparedRenderer {
                 texture: view.texture, colorUVScale: usesPhysicalSprite ? physicalUVScale : view.uvScale,
                 colorSampling: view.sampling, ordinaryTextureUse: view.ordinaryTextureUse,
                 usesAutomaticColor: usesAutomaticColor, refraction: view.refraction,
-                renderState: state, spriteAnimation: view.animation,
+                renderState: state,
+                spriteFrames: view.animation.map {
+                    SceneParticlePreparedSpriteFrames(animation: $0, definition: asset.definition)
+                },
                 staticSpriteAspect: usesPhysicalSprite
                     ? Float(view.texture.width) / Float(view.texture.height) : view.staticAspect,
                 orientation: rootUsesWorldSpace && usesSceneCamera && orientation == .screen
@@ -292,8 +310,8 @@ nonisolated struct SceneParticleRootRenderRuntime {
             outputs[index].instances.reserveCapacity(particles.count)
             for particle in particles {
                 let frames = SceneParticleRuntime.spriteFrames(
-                    animation: renderer.spriteAnimation, staticAspect: renderer.staticSpriteAspect,
-                    definition: definition, particleID: particle.id,
+                    sprite: renderer.spriteFrames, staticAspect: renderer.staticSpriteAspect,
+                    particleID: particle.id,
                     age: Float(particle.age), lifetime: Float(particle.lifetime)
                 )
                 let trail = renderer.trail?.geometry(

@@ -27,6 +27,8 @@ Video helper仍首次开启才建子层并采用已接纳高度；空数组表�
 
 [显示域分析器](../../MyWallpaperX/Core/Playback/SystemAudioSceneSpectrumAnalyzer.swift) 对低于 −100 dB 的幅度直接取目标高度零，不跳过衰减。一次有效采集按原时间差各求一次上升和释放系数，左右声道共用；每带仍按自己的目标和历史高度选用系数。重复或乱序时间戳不推进包络。边界与时序见[频谱响应回归](../../script/tests/ui/test_audio_spectrum_response.py)。
 
+显示域按当前格式一次准备 FFT 指数、每带首格与连续权重、权重分母和固定增益。每个声道从原分离复数缓冲区按格序直接读取，不重算分母或并行复制 FFT；保原 Float 覆盖权重、Double 顺序累加与缩放次序。采集格式或声道变化时仍按原边界更新，不影响作者域、Web 的左右 64 顺序或 Video 包络。
+
 | 消费域 | 合同与资格 |
 |---|---|
 | Video/Web现有显示响应 | 保原64带轴、固定频率tilt、-100…-10dB/0.96 smoothstep及30/140ms高度包络。Video Overlay 预备每柱与 64 带轴的首尾交叠，帧内直接把原立体声均值、面积投影和静态 style/sensitivity 写入成品数组。仍先按 Float 求每对声道均值，再按原次序用 Double 汇总，最后回 Float 调样式；不改 Web 拼接左右 64 或 Scene 作者域。不将其提升为官方作者标定。 |

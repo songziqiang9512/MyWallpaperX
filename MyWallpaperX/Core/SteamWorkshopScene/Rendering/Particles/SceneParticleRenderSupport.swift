@@ -96,28 +96,17 @@ nonisolated struct SceneParticleSpriteFrameSelection: Equatable, Sendable {
 }
 
 nonisolated enum SceneParticleSpriteFrameSelector {
+    /// The renderer only supplies validated ends and duration from its atlas.
     static func select(
         mode: SceneParticleSpriteAnimationMode,
-        frameDurations: [Float],
-        frameEndTimes: [Float]? = nil,
-        totalDuration authoredTotalDuration: Float? = nil,
+        frameEndTimes ends: [Float],
+        totalDuration: Float,
         age: Float,
         lifetime: Float,
         sequenceMultiplier: Float = 1,
         particleID: UInt64,
         blendsFrames: Bool
     ) -> SceneParticleSpriteFrameSelection? {
-        guard !frameDurations.isEmpty else { return nil }
-        let hasPreparedTimeline = frameEndTimes?.count == frameDurations.count
-            && authoredTotalDuration?.isFinite == true
-            && (authoredTotalDuration ?? 0) > 0
-        let total = hasPreparedTimeline
-            ? authoredTotalDuration ?? 0
-            : frameDurations.reduce(0) { $0 + effectiveDuration($1) }
-        guard total > 0, total.isFinite else {
-            return SceneParticleSpriteFrameSelection(currentIndex: 0, nextIndex: 0, mix: 0)
-        }
-
         let animationLifetime: Double
         if mode == .randomFrame {
             animationLifetime = Double(stableUnit(particleID))
@@ -131,50 +120,28 @@ nonisolated enum SceneParticleSpriteFrameSelector {
         }
         var phase = animationLifetime.truncatingRemainder(dividingBy: 1)
         if phase < 0 { phase += 1 }
-        var elapsed = Float(phase * Double(total))
-        if elapsed >= total { elapsed = 0 }
+        var elapsed = Float(phase * Double(totalDuration))
+        if elapsed >= totalDuration { elapsed = 0 }
 
-        let allowsBlend = blendsFrames && mode == .sequence
-        if hasPreparedTimeline, let frameEndTimes {
-            var lower = 0
-            var upper = frameEndTimes.count
-            while lower < upper {
-                let middle = lower + (upper - lower) / 2
-                if elapsed < frameEndTimes[middle] {
-                    upper = middle
-                } else {
-                    lower = middle + 1
-                }
+        var lower = 0
+        var upper = ends.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if elapsed < ends[middle] {
+                upper = middle
+            } else {
+                lower = middle + 1
             }
-            let index = min(lower, frameDurations.count - 1)
-            let frameStart = index == 0 ? 0 : frameEndTimes[index - 1]
-            let duration = max(frameEndTimes[index] - frameStart, Float.leastNonzeroMagnitude)
-            let next = min(index + 1, frameDurations.count - 1)
-            let blend = allowsBlend ? min(max((elapsed - frameStart) / duration, 0), 1) : 0
-            return SceneParticleSpriteFrameSelection(
-                currentIndex: index,
-                nextIndex: allowsBlend ? next : index,
-                mix: blend
-            )
         }
-        for index in frameDurations.indices {
-            let duration = effectiveDuration(frameDurations[index])
-            if elapsed < duration || index == frameDurations.index(before: frameDurations.endIndex) {
-                let next = min(index + 1, frameDurations.count - 1)
-                let blend = allowsBlend ? min(max(elapsed / duration, 0), 1) : 0
-                return SceneParticleSpriteFrameSelection(
-                    currentIndex: index,
-                    nextIndex: allowsBlend ? next : index,
-                    mix: blend
-                )
-            }
-            elapsed -= duration
+        let index = min(lower, ends.count - 1)
+        guard blendsFrames, mode == .sequence else {
+            return SceneParticleSpriteFrameSelection(currentIndex: index, nextIndex: index, mix: 0)
         }
-        return nil
-    }
-
-    private static func effectiveDuration(_ value: Float) -> Float {
-        value.isFinite && value > 0 ? value : 1.0 / 60.0
+        let frameStart = index == 0 ? 0 : ends[index - 1]
+        let duration = max(ends[index] - frameStart, Float.leastNonzeroMagnitude)
+        let next = min(index + 1, ends.count - 1)
+        let blend = min(max((elapsed - frameStart) / duration, 0), 1)
+        return SceneParticleSpriteFrameSelection(currentIndex: index, nextIndex: next, mix: blend)
     }
 
     private static func stableUnit(_ input: UInt64) -> Float {

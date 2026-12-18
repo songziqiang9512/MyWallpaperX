@@ -89,6 +89,9 @@ class AudioSpectrumResponseTests(unittest.TestCase):
             "matchesFresh": True, "rightStaysSilent": True, "publishedStaysImmutable": True,
         })
 
+    def test_power_of_two_boundaries_preserve_real_fft_window_and_channel_reset(self) -> None:
+        self.assertTrue(self.result["fftBoundaries"])
+
     def test_tones_retain_frequency_identity(self) -> None:
         for actual, expected in zip(self.result["observedPeakIndices"], [2, 10, 21, 32, 46, 58]):
             self.assertLessEqual(abs(actual - expected), 2)

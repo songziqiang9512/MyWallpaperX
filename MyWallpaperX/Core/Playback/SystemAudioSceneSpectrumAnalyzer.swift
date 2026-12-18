@@ -64,14 +64,19 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
     private var analysisChannelCount = 0
     private var window: [Float] = []
     private var fftSize = 0
+    private var displayFFTExponent: vDSP_Length = 0
     // The capture worker serializes this analyzer. Scratch never escapes into
     // published Levels, and each transform overwrites both split-complex arrays.
     private var fftInput: [Float] = []
     private var fftReal: [Float] = []
     private var fftImaginary: [Float] = []
     private var amplitudeScale: Float = 0
-    private var bandWeights: [[(bin: Int, coverage: Float)]] = []
-    private var bandGains: [Float] = []
+    private struct DisplayBand {
+        let firstBin: Int
+        let coverage: [Double]
+        let width, gain: Double
+    }
+    private var displayBands: [DisplayBand] = []
     private var leftEnvelope = Array(repeating: Float(0), count: extendedBandCount)
     private var rightEnvelope = Array(repeating: Float(0), count: extendedBandCount)
     private var lastTimestamp: TimeInterval?
@@ -134,7 +139,7 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
             analysisChannelCount = inputs.count
             prepareAnalysis(windowCount: windowCount, sampleRate: sampleRate)
         }
-        guard bandWeights.count == Self.extendedBandCount else { return Self.zeroLevels }
+        guard displayBands.count == Self.extendedBandCount else { return Self.zeroLevels }
         // Capture time, rather than worker scheduling, owns envelope advancement.
         // Callers without a clock are deterministic offline 30 Hz analyses.
         let elapsed: Float
@@ -163,8 +168,10 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
     }
 
     private func prepareAnalysis(windowCount: Int, sampleRate: Float) {
-        fftSize = 2
-        while fftSize < windowCount { fftSize *= 2 }
+        // analysisWindowCount returns 2...maximumFrameCount for valid rates.
+        let exponent = Int.bitWidth - max(1, windowCount - 1).leadingZeroBitCount
+        fftSize = 1 << exponent
+        displayFFTExponent = vDSP_Length(exponent)
         if fftInput.count != fftSize {
             fftInput = Array(repeating: 0, count: fftSize)
             fftReal = Array(repeating: 0, count: fftSize / 2)
@@ -181,8 +188,7 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
         let binWidth = sampleRate / Float(fftSize)
         let upper = min(Self.maximumFrequency / binWidth, Float(fftSize / 2 - 1))
         let lower = max(1, Self.minimumFrequency / binWidth)
-        bandWeights = []
-        bandGains = []
+        displayBands = []
         guard upper > lower else { return }
         func perceptual(_ hz: Float) -> Float { log(1 + hz / Self.minimumFrequency) }
         let start = perceptual(lower * binWidth)
@@ -196,20 +202,29 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
             let desired = Self.minimumFrequency * (exp(start + span * Float(band + 1) / Float(Self.extendedBandCount)) - 1) / binWidth
             let remaining = Float(Self.extendedBandCount - band - 1)
             let next = min(upper - remaining * minimumWidth, max(edge + minimumWidth, desired))
-            var weights: [(Int, Float)] = []
+            var weights: [Double] = []
+            var startBin = 0
+            var width: Double = 0
             let firstBin = max(1, Int((edge - 0.5).rounded(.up)))
             let lastBin = min(fftSize / 2 - 1, Int((next + 0.5).rounded(.down)))
             if firstBin <= lastBin {
+                // Bin cells partition this interval. Only the outer cells can
+                // have zero overlap, so positive weights have no internal gaps.
                 for bin in firstBin...lastBin {
                     let coverage = max(0, min(next, Float(bin) + 0.5) - max(edge, Float(bin) - 0.5))
-                    if coverage > 0 { weights.append((bin, coverage)) }
+                    if coverage > 0 {
+                        if weights.isEmpty { startBin = bin }
+                        let weight = Double(coverage)
+                        weights.append(weight)
+                        width += weight
+                    }
                 }
             }
-            bandWeights.append(weights)
             let center = sqrt(edge * next) * binWidth
             // A fixed 6 dB/octave tilt balances common music spectral rolloff.
             // It never follows a band's current peak or amplifies silence.
-            bandGains.append(min(16, max(0.06, center / 1000)))
+            let gain = min(16, max(0.06, center / 1000))
+            displayBands.append(.init(firstBin: startBin, coverage: weights, width: max(1, width), gain: Double(gain)))
             edge = next
         }
     }
@@ -230,19 +245,27 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
                     source.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: count / 2) {
                         vDSP_ctoz($0, 2, &split, 1, vDSP_Length(count / 2))
                     }
-                    vDSP_fft_zrip(fftSetup, &split, 1, vDSP_Length(log2(Float(count))), FFTDirection(FFT_FORWARD))
+                    vDSP_fft_zrip(fftSetup, &split, 1, displayFFTExponent, FFTDirection(FFT_FORWARD))
                 }
             }
         }
-        return bandWeights.enumerated().map { band, weights -> Float in
-            var magnitude: Double = 0
-            var width: Double = 0
-            for (bin, coverage) in weights {
-                magnitude += hypot(Double(fftReal[bin]), Double(fftImaginary[bin])) * Double(coverage)
-                width += Double(coverage)
+        return displayAmplitudes()
+    }
+
+    private func displayAmplitudes() -> [Float] {
+        let scale = Double(amplitudeScale)
+        return fftReal.withUnsafeBufferPointer { real in
+            fftImaginary.withUnsafeBufferPointer { imaginary in
+                displayBands.map { band in
+                    var magnitude: Double = 0
+                    for (offset, coverage) in band.coverage.enumerated() {
+                        let index = band.firstBin + offset
+                        magnitude += hypot(Double(real[index]), Double(imaginary[index])) * coverage
+                    }
+                    let amplitude = magnitude * scale * band.gain / band.width
+                    return amplitude.isFinite ? Float(min(Double(Float.greatestFiniteMagnitude), amplitude)) : 0
+                }
             }
-            let amplitude = magnitude * Double(amplitudeScale) * Double(bandGains[band]) / max(1, width)
-            return amplitude.isFinite ? Float(min(Double(Float.greatestFiniteMagnitude), amplitude)) : 0
         }
     }
 

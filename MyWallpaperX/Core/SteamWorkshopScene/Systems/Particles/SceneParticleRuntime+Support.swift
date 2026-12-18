@@ -237,9 +237,8 @@ nonisolated extension SceneParticleRuntime {
     }
 
     static func spriteFrames(
-        animation: SceneSpriteAnimation?,
+        sprite: SceneParticlePreparedSpriteFrames?,
         staticAspect: Float,
-        definition: SceneParticleDefinition,
         particleID: UInt64,
         age: Float,
         lifetime: Float
@@ -250,27 +249,20 @@ nonisolated extension SceneParticleRuntime {
         nextAspect: Float,
         mix: Float
     ) {
-        guard let animation,
-              let selection = SceneParticleSpriteFrameSelector.select(
-                mode: SceneParticleSpriteAnimationMode(authoredValue: definition.animationMode),
-                frameDurations: animation.frameDurations,
-                frameEndTimes: animation.frameEndTimes,
-                totalDuration: animation.duration,
-                age: age,
-                lifetime: lifetime,
-                sequenceMultiplier: Float(definition.sequenceMultiplier ?? 1),
-                particleID: particleID,
-                blendsFrames: !definition.flags.disablesFrameBlending
-              ) else {
-            return (.identity, nil, staticAspect, staticAspect, 0)
+        guard let sprite else { return (.identity, nil, staticAspect, staticAspect, 0) }
+        let animation = sprite.animation
+        guard let selection = SceneParticleSpriteFrameSelector.select(
+            mode: sprite.mode, frameEndTimes: animation.frameEndTimes, totalDuration: animation.duration,
+            age: age, lifetime: lifetime, sequenceMultiplier: sprite.sequenceMultiplier,
+            particleID: particleID, blendsFrames: sprite.blendsFrames
+        ) else { return (.identity, nil, staticAspect, staticAspect, 0) }
+        let current = frameTransform(animation.frames[selection.currentIndex])
+        let aspect = animation.aspectRatio(forFrameAt: selection.currentIndex)
+        guard selection.nextIndex != selection.currentIndex else {
+            return (current, current, aspect, aspect, selection.mix)
         }
-        return (
-            frameTransform(animation.frames[selection.currentIndex]),
-            frameTransform(animation.frames[selection.nextIndex]),
-            animation.aspectRatio(forFrameAt: selection.currentIndex),
-            animation.aspectRatio(forFrameAt: selection.nextIndex),
-            selection.mix
-        )
+        return (current, frameTransform(animation.frames[selection.nextIndex]), aspect,
+            animation.aspectRatio(forFrameAt: selection.nextIndex), selection.mix)
     }
 
     func supportedRenderers(

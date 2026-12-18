@@ -609,19 +609,15 @@ extension Harness {
             .init(origin: SIMD2(index == 0 ? 0.25 : 0.75,0.5), xAxis: .zero, yAxis: .zero)
         }
         var rows: [[String: Any]] = []
-        for prepared in [false, true] {
-            for blend in [false, true] {
-                for age: Float in [0.25, 0.5, 0.75, 0.999, 1, 1.25] {
-                    let selected = SceneParticleSpriteFrameSelector.select(
-                        mode: .sequence, frameDurations: [1,1],
-                        frameEndTimes: prepared ? [1,2] : nil,
-                        totalDuration: prepared ? 2 : nil,
-                        age: age, lifetime: 1, particleID: 1, blendsFrames: blend)!
-                    let observed = SceneParticleOffscreenReadbackHarness.centerPixel(texture: texture,
-                        currentFrame: frame(selected.currentIndex),
-                        nextFrame: frame(selected.nextIndex), frameMix: selected.mix)
-                    rows.append(["prepared":prepared,"blend":blend,"age":age,"bgra":observed])
-                }
+        for blend in [false, true] {
+            for age: Float in [0.25, 0.5, 0.75, 0.999, 1, 1.25] {
+                let selected = SceneParticleSpriteFrameSelector.select(
+                    mode: .sequence, frameEndTimes: [1, 2], totalDuration: 2,
+                    age: age, lifetime: 1, particleID: 1, blendsFrames: blend)!
+                let observed = SceneParticleOffscreenReadbackHarness.centerPixel(texture: texture,
+                    currentFrame: frame(selected.currentIndex),
+                    nextFrame: frame(selected.nextIndex), frameMix: selected.mix)
+                rows.append(["blend":blend,"age":age,"bgra":observed])
             }
         }
         return rows

@@ -253,7 +253,7 @@ class SceneParticleRenderingTests(unittest.TestCase):
         self.assertTrue(self.result["invalidPhasesRejected"])
         self.assertEqual(self.result["sequence"]["next"], 2)
         self.assertAlmostEqual(self.result["sequence"]["mix"], 0.5, places=6)
-        self.assertEqual(self.result["preparedTimeline"], self.result["sequence"])
+        self.assertEqual(self.result["preciseBoundary"], [0, 1, 1])
         self.assertEqual(self.result["noBlend"], {"current": 2, "next": 2, "mix": 0})
         self.assertEqual(self.result["reverse"], self.result["sequence"])
         self.assertGreater(len(set(self.result["randomIndices"])), 1)
@@ -263,9 +263,9 @@ class SceneParticleRenderingTests(unittest.TestCase):
 
     def test_sequence_last_frame_holds_until_cycle_boundary_on_gpu(self) -> None:
         rows = self.result["sequenceEndPixels"]
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 12)
         for row in rows:
-            with self.subTest(prepared=row["prepared"], blend=row["blend"], age=row["age"]):
+            with self.subTest(blend=row["blend"], age=row["age"]):
                 phase = row["age"] % 1
                 blue = 1 if phase >= 0.5 else (phase * 2 if row["blend"] else 0)
                 expected = [255 * blue, 0, 255 * (1 - blue), 255]

@@ -71,6 +71,24 @@ struct SpectrumResponseHarness {
         return ["matchesFresh": matchesFresh, "rightStaysSilent": rightStaysSilent,
                 "publishedStaysImmutable": publishedStaysImmutable]
     }
+    static func fftBoundaryChecks() -> Bool {
+        let reused = SystemAudioSceneSpectrumAnalyzer()!
+        var timestamp = 0.0
+        for target: Float in [24_000, 24_006, 48_000, 48_006, 96_000, 96_006, 192_000, 192_006, 44_100] {
+            reused.resetDisplay()
+            let left = pcm([(min(1300, target / 4), 0.41), (90, 0.23)], rate: target)
+            let right = pcm([(min(5000, target / 3), 0.8)], rate: target)
+            let both = SystemAudioSpectrumTestCapture.frame([left, right], sampleRate: target)
+            let actual = reused.analyze(both, sampleRate: target, timestamp: timestamp)
+            let reference = SystemAudioSceneSpectrumAnalyzer()!.analyze(both, sampleRate: target, timestamp: timestamp)
+            guard arrays(actual) == arrays(reference), actual.left64 != actual.right64 else { return false }
+            timestamp += 1
+            let mono = reused.analyze(SystemAudioSpectrumTestCapture.frame([left], sampleRate: target), sampleRate: target, timestamp: timestamp)
+            guard mono.left64 == mono.right64, mono.left64.allSatisfy(\.isFinite) else { return false }
+            timestamp += 1
+        }
+        return true
+    }
     static func main() throws {
         if CommandLine.arguments.count == 2 {
             let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
@@ -184,7 +202,7 @@ struct SpectrumResponseHarness {
             "fractionalRateResetMatchesFresh":after.left64==fresh.left64,
             "fractionalWindowCounts":[SystemAudioSceneSpectrumAnalyzer.analysisWindowCount(sampleRate:aRate),SystemAudioSceneSpectrumAnalyzer.analysisWindowCount(sampleRate:bRate)],
             "finiteRates":finiteRates,"captureFrames":frames,
-            "scratchReuse":scratchReuseChecks(),
+            "scratchReuse":scratchReuseChecks(),"fftBoundaries":fftBoundaryChecks(),
             "observedPeakIndices":[Float(80),250,500,1000,4000,10000].map { peakIndex(settled([($0,0.02)]).left64) }
         ]
         print(String(decoding:try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys]),as:UTF8.self))

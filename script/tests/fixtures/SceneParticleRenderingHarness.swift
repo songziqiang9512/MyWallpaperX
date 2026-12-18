@@ -2,49 +2,45 @@
 enum Harness {
     static func main() throws {
         let sequence = SceneParticleSpriteFrameSelector.select(
-            mode: .sequence, frameDurations: [1, 1, 2],
+            mode: .sequence, frameEndTimes: [1, 2, 4], totalDuration: 4,
             age: 3.75, lifetime: 10, sequenceMultiplier: 2,
             particleID: 7, blendsFrames: true
         )!
         let noBlend = SceneParticleSpriteFrameSelector.select(
-            mode: .sequence, frameDurations: [1, 1, 2],
+            mode: .sequence, frameEndTimes: [1, 2, 4], totalDuration: 4,
             age: 3.75, lifetime: 10, sequenceMultiplier: 2,
             particleID: 7, blendsFrames: false
         )!
-        let prepared = SceneParticleSpriteFrameSelector.select(
-            mode: .sequence, frameDurations: [1, 1, 2],
-            frameEndTimes: [1, 2, 4], totalDuration: 4,
-            age: 3.75, lifetime: 10, sequenceMultiplier: 2,
-            particleID: 7, blendsFrames: true
-        )!
         let reverse = SceneParticleSpriteFrameSelector.select(
-            mode: .sequence, frameDurations: [1, 1, 2],
+            mode: .sequence, frameEndTimes: [1, 2, 4], totalDuration: 4,
             age: 2.5, lifetime: 10, sequenceMultiplier: -1,
             particleID: 7, blendsFrames: true
         )!
         let random = (0..<16).map { id in
             SceneParticleSpriteFrameSelector.select(
-                mode: .randomFrame, frameDurations: [1, 1, 1, 1],
+                mode: .randomFrame, frameEndTimes: [1, 2, 3, 4], totalDuration: 4,
                 age: 9, lifetime: 10, sequenceMultiplier: 4,
                 particleID: UInt64(id), blendsFrames: true
             )!
         }
-        let finiteExtremesAreSafe = [false, true].allSatisfy { prepared in
-            let sample = SceneParticleSpriteFrameSelector.select(
-                mode: .sequence, frameDurations: [1, 1, 2],
-                frameEndTimes: prepared ? [1, 2, 4] : nil,
-                totalDuration: prepared ? 4 : nil,
-                age: .greatestFiniteMagnitude, lifetime: .leastNonzeroMagnitude,
-                sequenceMultiplier: .greatestFiniteMagnitude,
-                particleID: 7, blendsFrames: true
-            )
-            return sample?.currentIndex == 0 && sample?.mix == 0
+        let extreme = SceneParticleSpriteFrameSelector.select(
+            mode: .sequence, frameEndTimes: [1, 2, 4], totalDuration: 4,
+            age: .greatestFiniteMagnitude, lifetime: .leastNonzeroMagnitude,
+            sequenceMultiplier: .greatestFiniteMagnitude,
+            particleID: 7, blendsFrames: true
+        )
+        let finiteExtremesAreSafe = extreme?.currentIndex == 0 && extreme?.mix == 0
+        let preciseBoundary = [Float(0.125).nextDown, Float(0.125), Float(0.125).nextUp].map { age in
+            SceneParticleSpriteFrameSelector.select(
+                mode: .sequence, frameEndTimes: [0.5, 2, 4], totalDuration: 4,
+                age: age, lifetime: 1, particleID: 1, blendsFrames: true
+            )!.currentIndex
         }
         let invalidPhasesRejected = [Float.nan, .infinity, -.infinity].allSatisfy { value in
             [(value, Float(1), Float(1)), (Float(1), value, Float(1)),
              (Float(1), Float(1), value)].allSatisfy { age, lifetime, multiplier in
                 SceneParticleSpriteFrameSelector.select(
-                    mode: .sequence, frameDurations: [1, 1, 2],
+                    mode: .sequence, frameEndTimes: [1, 2, 4], totalDuration: 4,
                     age: age, lifetime: lifetime, sequenceMultiplier: multiplier,
                     particleID: 7, blendsFrames: true
                 ) == nil
@@ -88,7 +84,7 @@ enum Harness {
             "sequence": selection(sequence),
             "finiteExtremesAreSafe": finiteExtremesAreSafe,
             "invalidPhasesRejected": invalidPhasesRejected,
-            "preparedTimeline": selection(prepared),
+            "preciseBoundary": preciseBoundary,
             "noBlend": selection(noBlend),
             "reverse": selection(reverse),
             "randomIndices": random.map(\.currentIndex),

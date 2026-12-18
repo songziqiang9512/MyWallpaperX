@@ -459,9 +459,8 @@ nonisolated extension SceneParticleChildTemplate {
         layerAlpha: Float
     ) -> SceneParticleGPUInstance {
         let frames = SceneParticleRuntime.spriteFrames(
-            animation: renderer.spriteAnimation,
+            sprite: renderer.spriteFrames,
             staticAspect: renderer.staticSpriteAspect,
-            definition: definition,
             particleID: particle.id,
             age: Float(particle.age),
             lifetime: Float(particle.lifetime)
