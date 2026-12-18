@@ -13,11 +13,9 @@ nonisolated extension SceneParticleSimulator {
               let target = controlPointPosition(plan.controlPoint, offset: .zero) else {
             return
         }
-        for index in particles.indices {
-            let distance = SceneParticleSimulationMath.length(
-                particles[index].position - target
-            )
-            guard distance.isFinite, distance <= plan.distanceOuter else { continue }
+        particles.updateVelocities { _, position, velocity in
+            let distance = SceneParticleSimulationMath.length(position - target)
+            guard distance.isFinite, distance <= plan.distanceOuter else { return nil }
             let reduction: Double
             if distance <= plan.distanceInner || plan.distanceOuter == plan.distanceInner {
                 reduction = plan.reductionInner
@@ -27,14 +25,13 @@ nonisolated extension SceneParticleSimulator {
                 reduction = plan.reductionInner
                     + (plan.reductionOuter - plan.reductionInner) * amount
             }
-            let velocity = particles[index].velocity
             let speed = SceneParticleSimulationMath.length(velocity)
-            guard speed.isFinite, speed > 1e-12 else { continue }
+            guard speed.isFinite, speed > 1e-12 else { return nil }
             let reducedSpeed = max(0, speed - reduction * duration)
-            guard reducedSpeed.isFinite, reducedSpeed <= 1_000_000 else { continue }
+            guard reducedSpeed.isFinite, reducedSpeed <= 1_000_000 else { return nil }
             let result = velocity / speed * reducedSpeed
-            guard result.x.isFinite, result.y.isFinite, result.z.isFinite else { continue }
-            particles[index].velocity = result
+            guard result.x.isFinite, result.y.isFinite, result.z.isFinite else { return nil }
+            return result
         }
     }
 }

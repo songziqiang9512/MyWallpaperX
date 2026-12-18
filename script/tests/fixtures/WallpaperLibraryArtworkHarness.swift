@@ -255,6 +255,13 @@ final class ArtworkRequests {
         provider.updateCurrentList(first: item("é")); let unicodeRevision = provider.currentListTintSource.request!.revision
         provider.updateCurrentList(first: item("e\u{301}"))
         checks["opaque-unicode-source-identity-is-not-canonicalized"] = unicodeRevision != provider.currentListTintSource.request!.revision
+        provider.updateCurrentList(first: item("same-reference", revision: "é"))
+        let encoded = provider.currentListTintSource.request!
+        provider.updateCurrentList(first: item("same-reference", revision: "e\u{301}"))
+        checks["opaque-revision-stays-byte-exact-with-the-same-provider-reference"] =
+            encoded.revision != provider.currentListTintSource.request?.revision
+            && encoded.identity.assets[4] == Data("é".utf8).base64EncodedString()
+            && provider.currentListTintSource.request?.identity.assets[4] == Data("e\u{301}".utf8).base64EncodedString()
         var transient: WallpaperLibraryArtworkProvider? = .init(loader: { requests.load($0, $1) })
         transient!.update(entries: [second]) { refs in refs.compactMap { catalog[$0] } }; transient!.setDemand(sourceToken: UUID(), playlistIDs: [secondID])
         let last = requests.requests.last!; transient = nil

@@ -78,6 +78,8 @@ enum Harness {
             "acceptedDiagnostics": diagnostics(accepted),
             "acceptedVelocities": velocities(accepted),
             "reversedVelocities": velocities(reversed),
+            "pairedOrderAndSnapshot": pairedOrderAndSnapshot(),
+            "velocityOperatorsKeepRejectedStorageShared": velocityOperatorsKeepRejectedStorageShared(),
             "rejected": rejected.mapValues { value in [
                 "diagnostics": diagnostics(value),
                 "velocities": velocities(value),
@@ -85,6 +87,62 @@ enum Harness {
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    private static func velocityOperatorsKeepRejectedStorageShared() -> Bool {
+        let simulator = simulate(operatorFields: acceptedFields, maximumCount: 64)
+        let left = state(id: 1, position: SIMD3(100, 0, 0), velocity: SIMD3(3, 4, 0))
+        let right = state(id: 2, position: SIMD3(80, 0, 0), velocity: SIMD3(4, 3, 0))
+        simulator.particles = SceneParticleBuffer([right, left, right])
+        simulator.particles.removeLeading(1)
+        let prior = simulator.particles.liveParticles
+        let cap = SceneParticleCapVelocityPlan(maximumSpeed: 20)
+        let operatorValue = SceneParticleDefinitionParser().parse(root: [
+            "operator": [["name": "capvelocity", "maxspeed": 2]],
+        ]).operators[0]
+        let blend = SceneParticleOperatorBlendPlan(operatorValue)
+        let reduce = SceneParticleReduceMovementPlan(controlPoint:0,distanceInner:2,distanceOuter:4,
+            reductionInner:2,reductionOuter:0)
+        simulator.applyBoids(plan:.init(neighborThreshold:1,alignmentFactor:2,cohesionFactor:1),duration:0.5)
+        simulator.applyCapVelocity(plan:cap,normalizedLives:[0.2,0.4],blendPlan:blend)
+        simulator.applyReduceMovement(plan:reduce,duration:0.5)
+        let noWrites = simulator.particles.liveParticles
+        let unchanged = prior.withUnsafeBufferPointer { old in
+            noWrites.withUnsafeBufferPointer { old.baseAddress == $0.baseAddress }
+        }
+        simulator.applyCapVelocity(plan:.init(maximumSpeed:2),normalizedLives:[0.2,0.4],blendPlan:blend)
+        let changed = simulator.particles.liveParticles
+        return unchanged && Array(prior) == [left,right] && changed.map(\.id) == [1,2]
+            && changed.allSatisfy { abs(SceneParticleSimulationMath.length($0.velocity) - 2) < 1e-12 }
+    }
+
+    private static func pairedOrderAndSnapshot() -> Bool {
+        let input = [
+            state(id: 70, position: SIMD3(0, 0, 0), velocity: SIMD3(0, 0, 0)),
+            state(id: 30, position: SIMD3(0, 0, 0), velocity: SIMD3(1e16, 0, 0)),
+            state(id: 50, position: SIMD3(0, 0, 0), velocity: SIMD3(1, 0, 0)),
+            state(id: 10, position: SIMD3(0, 0, 0), velocity: SIMD3(-1e16, 0, 0)),
+            state(id: 20, position: SIMD3(0, 0, 0), velocity: SIMD3(9, 0, 0)),
+            state(id: 51, position: SIMD3(300, 0, 0), velocity: SIMD3(4, 0, 0)),
+        ]
+        for ordered in [input, Array(input.reversed())] {
+            let simulator = simulate(operatorFields: acceptedFields, maximumCount: 64)
+            simulator.particles = SceneParticleBuffer([input[0]] + ordered)
+            simulator.particles.removeLeading(1)
+            let snapshot = simulator.particles.liveParticles
+            let velocity = ordered.map(\.velocity.x)
+            simulator.applyBoids(plan: .init(neighborThreshold: 20, alignmentFactor: 2, cohesionFactor: 1), duration: 0.5)
+            let expected = ordered.indices.map { index in
+                guard ordered[index].id != 51 else { return velocity[index] }
+                let orderedNeighbors = ordered.indices.filter { $0 != index && ordered[$0].id != 51 }
+                let sum = orderedNeighbors.reduce(0.0) { $0 + velocity[$1] }
+                let delta = ((sum / Double(orderedNeighbors.count) - velocity[index]) * 2 + 0) * 0.5
+                return velocity[index] + delta
+            }
+            guard simulator.particles.map(\.velocity.x.bitPattern) == expected.map(\.bitPattern),
+                  Array(snapshot) == ordered else { return false }
+        }
+        return true
     }
 
     private static let acceptedFields = #""neighborthreshold":20,"separationfactor":0,"cohesionfactor":1,"alignmentfactor":2"#
@@ -182,6 +240,12 @@ class SceneParticleBoidsTests(unittest.TestCase):
             self.results["reversedVelocities"],
             "同一步必须使用不可变快照，结果不得依赖粒子数组顺序",
         )
+
+    def test_pairs_preserve_float_order_and_retained_live_snapshot(self) -> None:
+        self.assertTrue(self.results["pairedOrderAndSnapshot"])
+
+    def test_rejected_velocity_operators_share_buffer_until_a_real_write(self) -> None:
+        self.assertTrue(self.results["velocityOperatorsKeepRejectedStorageShared"])
 
     def test_unsupported_profiles_remain_fail_closed(self) -> None:
         initial_velocities = {"0": [0, 0, 0], "1": [2, 0, 0], "2": [5, 0, 0]}

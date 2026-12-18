@@ -215,10 +215,10 @@ recordDeny(error)
           const mediaNodes = Array.from(document.querySelectorAll('audio,video'));
           mediaNodes.forEach((node) => {
             const declaredSource = String(node.src || '').trim();
+            if (declaredSource && declaredSource !== failedURL) return;
             const sourceNodes = Array.from(node.querySelectorAll('source'));
-            const matchesFailure = declaredSource ? declaredSource === failedURL
-              : sourceNodes.some((source) => String(source.src || source.getAttribute('src') || '').trim() === failedURL);
-            if (!matchesFailure) return;
+            if (!declaredSource && !sourceNodes.some((source) =>
+              String(source.src || source.getAttribute('src') || '').trim() === failedURL)) return;
             try { node.__mwxMissingSource = failedURL; } catch (_) {}
             // Host cleanup is not an authored pause of the next valid source.
             try {
