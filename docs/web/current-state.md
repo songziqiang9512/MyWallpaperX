@@ -73,7 +73,7 @@ Web Combo 按原 option identity 选择与提交，可保留同标题不同值�
 - 每个播放 request 使用显式 identity；旧 navigation、旧 surface、旧 property replay 和旧异步回调不得修改新 request。
 - Web 项目通过受控本地 scheme 和明确的资源根加载，不以任意 `file://` 权限换取兼容。mwx-local 请求路径的百分号合同：三条生产路径（入口构造、randomFile/`__absolute__` 逐段编码、页面 `encodeURIComponent`）都恰好编码一次，resolve 侧取 `percentEncodedPath`，没有百分号转义直接使用原路径，有转义则按段解码恰好一次（`WebWallpaperLocalSchemeHandler.decodedRequestPath`，`+Resolve.swift`）——既不做第二次整体解码（字面 `%XX` 文件名会解析到错误路径且缓存键碰撞），也不用 `URL.path`（它把段内 `%2F` 解码成路径分隔符）。 缺失资源诊断沿同一解码；仅音频仍须检查父目录时扫描分段，不构造目录集合。
 - Wallpaper Engine property、audio、media、pause、input 等桥接按声明和需求启用；存在 handler 或路由不等于用户可见行为已经通过。属性、文档标识和目录通知共用脚本字符串转义。不含换行的 ASCII 路径与紧凑属性 JSON 直接写入单个转义缓冲。含换行或 Unicode 的内容保留原 Foundation 匹配和六个转义顺序。动态属性更新为各屏与子 frame 按需共用一份脚本正文，每个端点仍守原租约和序号。目录数组按原顺序直接拼接，保留重复项与空字符串，不替代路径授权。
-- macOS 桌面输入不宣称与 Windows Wallpaper Engine 等价。单宿主的 click-through、hit test 和短时接管必须以“不吞桌面输入、不产生长期 focus/Space 副作用”为上限。宿主确认桌面输入资格或手势归属后，移动只查预热区，按下、拖动和释放只查实际交互区，滚轮两者都不查。预热仍先于位置去重。原生事件与轮询先更新被动状态，再派发对应事件，同次复用六位小数坐标和按钮掩码。
+- macOS 桌面输入不宣称与 Windows Wallpaper Engine 等价。单宿主的 click-through、hit test 和短时接管必须以“不吞桌面输入、不产生长期 focus/Space 副作用”为上限。宿主确认桌面输入资格或手势归属后，移动只查预热区，按下、拖动和释放只查实际交互区，滚轮两者都不查。预热仍先于位置去重。原生事件与轮询先更新被动状态，再派发对应事件，同次复用六位小数坐标和按钮掩码。 屏幕改变时，两条输入路径在新页面移动前都先向旧页面发送离开，补上仅轮询先发现跨屏的情形。
 - 不新增第二套生产 Web 宿主。只有现有宿主无法满足且有可复现证据时，才允许提出替代方案；替代必须同批撤销旧 owner。
 
 <a id="web-text-media-demand"></a>

@@ -28,6 +28,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
         let normalizedPoint = normalizedPoint(for: screenLocation, in: destinationSurface)
         guard admitPassivePointerMove(normalizedPoint, to: destinationSurface) else { return }
+        // Polling may see a screen crossing before the native event monitor.
+        sendSyntheticHoverLeave(keeping: destinationSurface.screenID)
         let script = passiveMouseScript(at: normalizedPoint, buttons: buttonMask)
         destinationSurface.webView.evaluateJavaScript(script, completionHandler: nil)
         lastHoveredScreenID = destinationSurface.screenID
@@ -35,14 +37,17 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func clearSyntheticHoverState() {
         lastPassivePointerLocation = nil
-        if let lastHoveredScreenID,
-           let previousSurface = surfaces[lastHoveredScreenID] {
-            previousSurface.webView.evaluateJavaScript(
-                "window.__myWallpaperSetPassiveMouseState(false, 0, 0, 0);",
-                completionHandler: nil
-            )
-        }
+        sendSyntheticHoverLeave()
         lastHoveredScreenID = nil
+    }
+
+    private func sendSyntheticHoverLeave(keeping screenID: CGDirectDisplayID? = nil) {
+        guard let lastHoveredScreenID, lastHoveredScreenID != screenID,
+              let previousSurface = surfaces[lastHoveredScreenID] else { return }
+        previousSurface.webView.evaluateJavaScript(
+            "window.__myWallpaperSetPassiveMouseState(false, 0, 0, 0);",
+            completionHandler: nil
+        )
     }
 
     /// Both native events and the polling fallback publish passive positions.
@@ -85,14 +90,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             return
         }
 
-        if let lastHoveredScreenID,
-           destinationSurface.screenID != lastHoveredScreenID,
-           let previousSurface = surfaces[lastHoveredScreenID] {
-            previousSurface.webView.evaluateJavaScript(
-                "window.__myWallpaperSetPassiveMouseState(false, 0, 0, 0);",
-                completionHandler: nil
-            )
-        }
+        sendSyntheticHoverLeave(keeping: destinationSurface.screenID)
 
         let normalizedPoint = normalizedPoint(for: screenLocation, in: destinationSurface)
         if event.type == .mouseMoved {

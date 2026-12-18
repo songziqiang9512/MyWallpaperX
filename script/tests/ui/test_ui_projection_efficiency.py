@@ -55,7 +55,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 '    private func primaryAction(', '    private func performPrimaryAction(',
                 '    func refreshOrganization(',
                 '    private var keyboardFocusedID:', '    var selectedItem:',
-                '    private nonisolated static func reference(', '    private func selectItem(',
+                '    private nonisolated static func reference(', '    private func selectItem(', '    private func indexForVisibleOrder(',
                 '    private func applySelection(', '    private func refreshSelection(',
                 '    private func updateVisibleThumbnailPriorities(',
                 '    private func applyThumbnailDemand(']),
