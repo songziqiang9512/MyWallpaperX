@@ -190,12 +190,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fd9e624f93f0b82c69c594eb459706a3c4aae1ceea928a21aed8a8aa93d057b0",
+        "sourceSHA256": "3983138fd1bf2d1e4f599ce916072dd30c219d1e21d38e84ee1850694574d1f6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对系统声音消费、频谱交付及本次修改的画质文档链接。",
+        "scope": "核对纹理分档、效果画布改造计划及源码入口。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
