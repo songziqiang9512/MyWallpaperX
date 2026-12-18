@@ -1241,12 +1241,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c76323a016c7e44057941e0e42fa403b5701fe3d85090a38710db6ff6bd19486",
+        "sourceSHA256": "cb8d2ce53cab82416cdd39b97c69c267f9a6ba99932e509dbc19c6f9d59a2a45",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对纯新增、等量替换及纯删除的目录差异。",
+        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },

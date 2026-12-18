@@ -238,10 +238,11 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_update_layer_world_transform(
     size_t diagnostic_capacity
 );
 
+/// Optionally clear all authored layer bindings before restaging actual consumers.
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_stage_video_observations(
     MWXSceneQuickJSDomain *domain,
     const MWXSceneQuickJSVideoObservation *observations,
-    uint32_t count,
+    uint32_t count, uint32_t replace_authored_bindings,
     char *diagnostic,
     size_t diagnostic_capacity
 );

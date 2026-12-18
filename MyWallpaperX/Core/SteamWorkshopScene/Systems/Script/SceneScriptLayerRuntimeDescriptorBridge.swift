@@ -68,10 +68,20 @@ nonisolated extension SceneScriptQuickJSDomain {
         }
         let videoResult = observations.withUnsafeBufferPointer {
             mwx_scene_quickjs_domain_stage_video_observations(handle, $0.baseAddress,
-                UInt32($0.count), &diagnostic, diagnostic.count)
+                UInt32($0.count), 1, &diagnostic, diagnostic.count)
         }
         guard videoResult == MWX_SCENE_QUICKJS_OK else {
             throw layerSnapshotFailure(videoResult, diagnostic: diagnostic)
+        }
+    }
+
+    private func publishVideoBinding(
+        layerIndex: Int, sourceIndex: Int, diagnostic: inout [CChar]
+    ) throws {
+        let result = mwx_scene_quickjs_domain_update_layer_video_source(
+            handle, UInt32(layerIndex), UInt32(sourceIndex), &diagnostic, diagnostic.count)
+        guard result == MWX_SCENE_QUICKJS_OK else {
+            throw layerSnapshotFailure(result, diagnostic: diagnostic)
         }
     }
 
@@ -98,11 +108,8 @@ nonisolated extension SceneScriptQuickJSDomain {
     ) throws {
         try publishVideoObservations(videoSnapshots, diagnostic: &diagnostic)
         for (index, layer) in descriptor.layers.enumerated() {
-            let sourceIndex = videoSnapshots.layerBindings[layer.id].map(UInt32.init) ?? UInt32.max
-            let bindingResult = mwx_scene_quickjs_domain_update_layer_video_source(
-                handle, UInt32(index), sourceIndex, &diagnostic, diagnostic.count)
-            guard bindingResult == MWX_SCENE_QUICKJS_OK else {
-                throw layerSnapshotFailure(bindingResult, diagnostic: diagnostic)
+            if let sourceIndex = videoSnapshots.layerBindings[layer.id] {
+                try publishVideoBinding(layerIndex: index, sourceIndex: sourceIndex, diagnostic: &diagnostic)
             }
             if let runtimeFieldLayerIDs,
                !runtimeFieldLayerIDs.contains(layer.id),
@@ -522,11 +529,8 @@ nonisolated extension SceneScriptQuickJSDomain {
             awaitingHostFrameOutcome: true) { diagnostic in
             try publishVideoObservations(videoSnapshots, diagnostic: &diagnostic)
             for (index, layer) in descriptor.layers.enumerated() {
-                let sourceIndex = videoSnapshots.layerBindings[layer.id].map(UInt32.init) ?? UInt32.max
-                let binding = mwx_scene_quickjs_domain_update_layer_video_source(
-                    handle, UInt32(index), sourceIndex, &diagnostic, diagnostic.count)
-                guard binding == MWX_SCENE_QUICKJS_OK else {
-                    throw layerSnapshotFailure(binding, diagnostic: diagnostic)
+                if let sourceIndex = videoSnapshots.layerBindings[layer.id] {
+                    try publishVideoBinding(layerIndex: index, sourceIndex: sourceIndex, diagnostic: &diagnostic)
                 }
                 let reused = mwx_scene_quickjs_domain_reuse_layer_runtime_fields(
                     handle, UInt32(index), &diagnostic, diagnostic.count)

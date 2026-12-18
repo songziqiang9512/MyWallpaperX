@@ -365,11 +365,11 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_update_layer_runtime_fields(
 
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_stage_video_observations(
     MWXSceneQuickJSDomain *domain, const MWXSceneQuickJSVideoObservation *observations,
-    uint32_t count, char *diagnostic, size_t diagnostic_capacity
+    uint32_t count, uint32_t replace_authored_bindings, char *diagnostic, size_t diagnostic_capacity
 ) {
     mwx_scene_quickjs_write_diagnostic(diagnostic, diagnostic_capacity, "");
     if (domain == NULL || domain->callback_active || domain->pending_layer_snapshot == NULL ||
-        (count != 0 && observations == NULL)) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
+        replace_authored_bindings > 1 || (count != 0 && observations == NULL)) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
     MWXSceneQuickJSVideoObservation *copy = count == 0 ? NULL : malloc(sizeof(*copy) * (size_t)count);
     if (count != 0 && copy == NULL) return MWX_SCENE_QUICKJS_MEMORY_EXCEEDED;
     if (count != 0) memcpy(copy, observations, sizeof(*copy) * (size_t)count);
@@ -377,6 +377,9 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_stage_video_observations(
     domain->pending_video_observations = copy;
     domain->pending_video_observation_count = count;
     domain->pending_video_observations_staged = true;
+    if (replace_authored_bindings)
+        for (uint32_t i = 0; i < domain->authored_layer_count; ++i)
+            domain->pending_layer_snapshot[i].video_source_index = UINT32_MAX;
     return MWX_SCENE_QUICKJS_OK;
 }
 

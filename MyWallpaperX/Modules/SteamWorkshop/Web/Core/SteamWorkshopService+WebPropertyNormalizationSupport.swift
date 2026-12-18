@@ -92,15 +92,6 @@ extension SteamWorkshopService {
         WorkshopPropertyLocalization(projectRoot: root).strings(languageKeys: languageKeys)
     }
 
-    nonisolated static func localizedWebString(_ raw: String, localization: [String: String]) -> String {
-        normalizedWebDisplayText(WorkshopPropertyDisplayResolver(
-            localization: .init(flat: localization), vocabulary: .empty).string(raw))
-    }
-
-    nonisolated static func localizedWebPropertyDisplayString(_ raw: String, resolver: WorkshopPropertyDisplayResolver) -> String {
-        WorkshopPropertyDisplayResolver.plainText(resolver.string(raw)) ?? ""
-    }
-
     static func resolvedWebWallpaperLanguage() -> String {
         let preferredLanguage = Locale.preferredLanguages.first ?? Locale.current.identifier
         return wallpaperEngineLanguageCode(for: preferredLanguage)

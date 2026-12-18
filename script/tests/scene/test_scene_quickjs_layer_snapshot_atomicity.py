@@ -126,7 +126,7 @@ static int stage_video_table(MWXSceneQuickJSDomain *domain, uint64_t generation,
     for (uint32_t index = 0; index < domain->authored_layer_count; ++index)
         failures += check(mwx_scene_quickjs_domain_reuse_layer_runtime_fields(domain, index,
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video transaction reuses fields", diagnostic);
-    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, rows, 2,
+    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, rows, 2, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video table stages", diagnostic);
     failures += check(mwx_scene_quickjs_domain_update_layer_video_source(domain, 0, binding,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "first consumer stages", diagnostic);
@@ -168,6 +168,44 @@ static int video_table_case(MWXSceneQuickJSDomain *domain) {
     failures += check(domain->video_observations[0].current_time == 1
         && domain->video_observations[0].source_incarnation[0] == 11 && domain->layers[0].video_source_index == 0,
         "rollback restores original incarnation and consumer binding", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_begin_layer_snapshot(domain, 11, 0,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "sparse publication begins", diagnostic);
+    for (uint32_t index = 0; index < domain->authored_layer_count; ++index)
+        failures += check(mwx_scene_quickjs_domain_reuse_layer_runtime_fields(domain, index,
+            diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "sparse fields reuse", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, rows, 2, 2,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT
+        && domain->pending_layer_snapshot[0].video_source_index == 0, "invalid mode changes nothing", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, rows, 2, 1,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK
+        && domain->pending_layer_snapshot[0].video_source_index == UINT32_MAX
+        && domain->pending_layer_snapshot[1].video_source_index == UINT32_MAX,
+        "sparse table clears previous authored bindings", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_update_layer_video_source(domain, 1, 0,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK
+        && mwx_scene_quickjs_domain_commit_layer_snapshot(domain, diagnostic, sizeof(diagnostic))
+            == MWX_SCENE_QUICKJS_OK, "sparse explicit binding commits with table", diagnostic);
+    failures += check(domain->layers[0].video_source_index == UINT32_MAX
+        && domain->layers[1].video_source_index == 0 && domain->video_observations[0].current_time == 2,
+        "one author binding withdrawn, other still reads the new row", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_rollback_layer_snapshot(domain)
+        && domain->layers[0].video_source_index == 0 && domain->layers[1].video_source_index == 0
+        && domain->video_observations[0].current_time == 1, "sparse rollback restores both old bindings", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_begin_layer_snapshot(domain, 11, 0,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "empty publication begins", diagnostic);
+    for (uint32_t index = 0; index < domain->authored_layer_count; ++index)
+        failures += check(mwx_scene_quickjs_domain_reuse_layer_runtime_fields(domain, index,
+            diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "empty publication reuses fields", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, NULL, 0, 1,
+        diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK
+        && mwx_scene_quickjs_domain_commit_layer_snapshot(domain, diagnostic, sizeof(diagnostic))
+            == MWX_SCENE_QUICKJS_OK, "one operation withdraws all video data", diagnostic);
+    failures += check(domain->video_observation_count == 0
+        && domain->layers[0].video_source_index == UINT32_MAX
+        && domain->layers[1].video_source_index == UINT32_MAX, "no stale authored consumer survives empty table", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_rollback_layer_snapshot(domain)
+        && domain->video_observation_count == 2 && domain->layers[0].video_source_index == 0
+        && domain->layers[1].video_source_index == 0, "empty rollback restores table and both consumers", diagnostic);
     return failures;
 }
 
