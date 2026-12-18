@@ -29,6 +29,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
     SOURCE_ROOT / "Rendering/Composition/SceneUtilityLayer.swift",
+    SOURCE_ROOT / "Format/SceneObjectDependency.swift",
+    SOURCE_ROOT / "Systems/Particles/SceneParticleLayerImageEmitterCompiler.swift",
     SOURCE_ROOT / "Rendering/Lighting/SceneAuthoredShaderLightingInputs.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
     SOURCE_ROOT / "Systems/Properties/SceneDynamicLayerValues.swift",
@@ -153,6 +155,7 @@ SWIFT_SOURCES = [
 
 HARNESS_SOURCES = [
     Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleLayerImageCompilerChecks.swift",
     Path(__file__).resolve().parents[1] / "fixtures/SceneParticleMultipleRendererHarness.swift",
     Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeLifecycleHarness.swift",
     Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeChildrenHarness.swift",

@@ -128,8 +128,8 @@ nonisolated extension SceneParticleRuntime {
             throw SceneParticleEmissionFailure.unavailable
         }
         var points = dynamicValues.particleControlPoints(layerID: layerID)
-        points.merge(root.definition.pointerControlPointValues(at: pointerLocalPosition,
-            identities: root.pointerControlPointIdentities)) { _, pointer in pointer }
+        root.definition.applyPointerControlPointValues(
+            to: &points, at: pointerLocalPosition, identities: root.pointerControlPointIdentities)
         let world = worldFrame.flatMap { current in
             if let plan = rootWorldTranslationPlans[layerID] {
                 return plan.frame(currentWorldFrame: current)

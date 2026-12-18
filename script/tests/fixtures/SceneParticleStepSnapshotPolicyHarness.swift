@@ -50,6 +50,34 @@ enum SceneParticleStepSnapshotPolicyHarness {
         facts["step-policies-consume-drains-all-streams"] =
             multiple.consumeStepSnapshots().isEmpty && noHistory.consumeStepSnapshots().isEmpty
 
+        // Fill and wrap a three-sample recording before copying its state.
+        // The next visible sample is a partial interval and must displace
+        // exactly one older step without mutating the retained recorder.
+        let wrap = SceneParticleStepSnapshotPolicy(interval: 0.5, maximumSnapshots: 3)!
+        let driver = make([])
+        driver.advance(by: 0.125)
+        var ring = SceneParticleStepSnapshotRecorder(policies: [wrap, wrap])
+        var population = driver.particles
+        for index in 0..<8 {
+            population[0].position.x = Double(index)
+            ring.record(duration: 0.5, particles: population)
+        }
+        var retainedRing = ring
+        population[0].position.x = 8
+        ring.record(duration: 0.25, particles: population)
+        let latest = ring.consume(particles: population)[wrap]
+        let retained = retainedRing.consume(particles: population)[wrap]
+        facts["step-policies-wrapped-consume-keeps-oldest-to-newest-and-partial"]
+            = latest?.map(\.duration) == [0.5, 0.5, 0.25]
+            && latest?.compactMap { $0.particles.first?.position.x } == [6, 7, 8]
+            && retained?.compactMap { $0.particles.first?.position.x } == [5, 6, 7]
+        population[0].position.x = 9
+        ring.record(duration: 0.5, particles: population)
+        let fresh = ring.consume(particles: population)
+        facts["step-policies-wrapped-consume-drops-old-storage-order"]
+            = fresh[wrap]?.compactMap { $0.particles.first?.position.x } == [9]
+            && ring.consume(particles: population).isEmpty
+
         let pending = make([fast, slow, fast])
         let partialFast = make([fast]), partialSlow = make([slow])
         for simulator in [pending, partialFast, partialSlow] { simulator.advance(by: 0.375) }

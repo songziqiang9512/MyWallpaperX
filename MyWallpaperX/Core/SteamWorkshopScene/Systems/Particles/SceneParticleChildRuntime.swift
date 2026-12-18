@@ -683,8 +683,11 @@ nonisolated final class SceneParticleChildRuntime {
         if !dynamicControlPoints.isEmpty {
             values.reserveCapacity(dynamicControlPoints.count)
             for (identity, value) in dynamicControlPoints {
-                let isWorld = template.definition.controlPoints.contains {
-                    $0.id == identity && $0.isWorldSpace
+                let isWorld: Bool
+                if (0..<8).contains(identity) {
+                    isWorld = template.worldControlPointMask & (UInt8(1) << identity) != 0
+                } else {
+                    isWorld = template.definition.controlPoints.contains { $0.id == identity && $0.isWorldSpace }
                 }
                 let childLocal = isWorld ? value : template.transform.inversePosition(value - origin)
                 guard childLocal.x.isFinite, childLocal.y.isFinite, childLocal.z.isFinite else {
@@ -697,11 +700,9 @@ nonisolated final class SceneParticleChildRuntime {
             let childLocalPosition = pointerLocalPosition.map {
                 template.transform.inversePosition($0 - origin)
             }
-            let pointerValues = template.definition.pointerControlPointValues(
-                at: childLocalPosition,
-                identities: template.pointerControlPointIdentities
+            template.definition.applyPointerControlPointValues(
+                to: &values, at: childLocalPosition, identities: template.pointerControlPointIdentities
             )
-            values.merge(pointerValues) { _, pointer in pointer }
         }
         return values
     }

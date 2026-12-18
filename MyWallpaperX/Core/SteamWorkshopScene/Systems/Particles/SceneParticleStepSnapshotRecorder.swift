@@ -48,6 +48,9 @@ nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
     nonisolated private struct Stream: Sendable {
         let policy: SceneParticleStepSnapshotPolicy
         var snapshots: [SceneParticleStepSnapshot] = []
+        // A full stream overwrites its oldest sample in place. Consumers
+        // still receive an ordered value, and retained rollback streams use COW.
+        var oldestIndex = 0
         var pendingDuration: TimeInterval = 0
     }
 
@@ -55,7 +58,12 @@ nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
 
     nonisolated init(policies: [SceneParticleStepSnapshotPolicy]) {
         var seen: Set<SceneParticleStepSnapshotPolicy> = []
-        streams = policies.filter { seen.insert($0).inserted }.map { Stream(policy: $0) }
+        streams = []
+        // Reserve/grow on the unique stream count only. Array.filter may
+        // keep the authored upper-bound capacity even after dropping duplicates.
+        for policy in policies where seen.insert(policy).inserted {
+            streams.append(Stream(policy: policy))
+        }
     }
 
     var emissionStorageBytes: Int {
@@ -71,6 +79,7 @@ nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
     nonisolated mutating func clear() {
         for index in streams.indices {
             streams[index].snapshots.removeAll(keepingCapacity: true)
+            streams[index].oldestIndex = 0
             streams[index].pendingDuration = 0
         }
     }
@@ -92,8 +101,19 @@ nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
         recordSamples(duration: 0, particles: particles, includesPartial: true)
         var result: [SceneParticleStepSnapshotPolicy: [SceneParticleStepSnapshot]] = [:]
         for index in streams.indices where !streams[index].snapshots.isEmpty {
-            result[streams[index].policy] = streams[index].snapshots
+            let oldest = streams[index].oldestIndex
+            let snapshots = streams[index].snapshots
+            if oldest == 0 {
+                result[streams[index].policy] = snapshots
+            } else {
+                var ordered: [SceneParticleStepSnapshot] = []
+                ordered.reserveCapacity(snapshots.count)
+                ordered.append(contentsOf: snapshots[oldest...])
+                ordered.append(contentsOf: snapshots[..<oldest])
+                result[streams[index].policy] = ordered
+            }
             streams[index].snapshots.removeAll(keepingCapacity: true)
+            streams[index].oldestIndex = 0
         }
         return result
     }
@@ -113,11 +133,14 @@ nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
             // Due policies retain the same immutable particle array.
             let sample = convertedParticles ?? particles.map(SceneParticleStepParticle.init)
             convertedParticles = sample
-            streams[index].snapshots.append(.init(duration: pendingDuration, particles: sample))
+            let snapshot = SceneParticleStepSnapshot(duration: pendingDuration, particles: sample)
             streams[index].pendingDuration = 0
-            let overflow = streams[index].snapshots.count - policy.maximumSnapshots
-            if overflow > 0 {
-                streams[index].snapshots.removeFirst(overflow)
+            if streams[index].snapshots.count < policy.maximumSnapshots {
+                streams[index].snapshots.append(snapshot)
+            } else {
+                let oldest = streams[index].oldestIndex
+                streams[index].snapshots[oldest] = snapshot
+                streams[index].oldestIndex = oldest + 1 == policy.maximumSnapshots ? 0 : oldest + 1
             }
         }
     }

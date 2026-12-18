@@ -670,11 +670,8 @@ nonisolated final class SceneParticleRuntime {
             if isVisible, let root = layers[index].rootRender,
                !(rootWorldTranslationPlans[layerID] != nil && frozenWorldSpaceLayerIDs.contains(layerID)) {
                 var rootControlPoints = dynamicControlPoints
-                let pointerValues = root.definition.pointerControlPointValues(
-                    at: pointerLocalPositions[layerID],
-                    identities: root.pointerControlPointIdentities
-                )
-                rootControlPoints.merge(pointerValues) { _, pointer in pointer }
+                root.definition.applyPointerControlPointValues(to: &rootControlPoints,
+                    at: pointerLocalPositions[layerID], identities: root.pointerControlPointIdentities)
                 let authoredOverride = root.simulator.instanceOverride
                 let instanceOverride = SceneParticleInstanceOverride.resolving(
                     authored: authoredOverride, dynamic: dynamicOverride,

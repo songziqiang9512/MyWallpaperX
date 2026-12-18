@@ -67,6 +67,24 @@ def compile_runtime_configurations(cls, source_root, swift_sources, harness_sour
 
 
 class SceneParticleRuntimeConfigurationCases:
+    def test_layer_image_compiler_reuses_only_the_current_prepared_provider(self) -> None:
+        for configuration in ("debug", "release"):
+            result = self.run_harness("layer-image-compiler", configuration=configuration)
+            if result["metalUnavailable"]:
+                self.skipTest("Metal device unavailable for bitmap readback")
+            self.assertEqual(result["readyIDs"], [20, 21, 32])
+            self.assertEqual(result["nextIDs"], [20, 21, 32])
+            self.assertEqual(result["providerIDs"], [1, 2, 3, 4, 6])
+            self.assertEqual(result["leftRightRetained"], [-5, -5, 5, -5, -10])
+            self.assertTrue(result["perConsumerRandom"])
+            if configuration == "debug":
+                self.assertEqual(result["diagnostics"], [
+                    "unsupportedOrEmptyEmissionBitmap:2", "unsupportedOrEmptyEmissionBitmap:2",
+                    "dynamicOrEffectfulSource:3", "missingSourceTextureOrSize:4",
+                    "dynamicOrEffectfulSource:5", "missingSourceLayer:19",
+                    "unsupportedDependencyProfile", "dynamicConsumer", "transformMismatch:1",
+                ])
+
     def test_shared_root_prewarm_preserves_independent_surfaces_and_renderer_fallback(self) -> None:
         for configuration in ("debug", "release"):
             result = self.run_harness("shared-root-prewarm", configuration=configuration)

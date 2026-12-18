@@ -14,6 +14,7 @@ nonisolated struct SceneParticleChildTemplate {
     let definition: SceneParticleDefinition
     /// Prepared once per child template; do not rediscover operator topology per frame.
     let pointerControlPointIdentities: [Int]
+    let worldControlPointMask: UInt8
     let needsWorldControlPointFrame: Bool
     let trigger: SceneParticleChildTrigger
     var renderers: [SceneParticlePreparedRenderer]
@@ -392,6 +393,9 @@ nonisolated enum SceneParticleChildGraphExpansion {
             path: path,
             definition: asset.definition,
             pointerControlPointIdentities: asset.definition.pointerControlPointIdentities,
+            worldControlPointMask: worldPoints.reduce(into: UInt8.zero) { mask, point in
+                if (0..<8).contains(point) { mask |= 1 << point }
+            },
             needsWorldControlPointFrame: needsWorldPointFrame,
             trigger: trigger,
             renderers: renderers,

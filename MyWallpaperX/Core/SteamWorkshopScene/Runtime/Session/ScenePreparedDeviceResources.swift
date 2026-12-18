@@ -612,17 +612,17 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
 
     func particleLayerImageCompilation(descriptor: SceneRenderDescriptor, destroyedIDs: Set<Int> = [])
         -> SceneParticleLayerImageEmitterCompilation {
-        let snapshot = deferredLock.withLock { entries }
-        let loaded: [Int: SceneBaseImageTextureLoad.Loaded] = snapshot
-            .filter { !destroyedIDs.contains($0.key) }.compactMapValues { entry in
-                if let atlas = conditionalOutcome(for: entry.source) { return atlas }
-                guard case let .loaded(value)? = entry.outcome else { return nil }
-                return value
+        let (entries, conditionalProducts) = deferredLock.withLock { (self.entries, self.conditionalProducts) }
+        return SceneParticleLayerImageEmitterCompiler.compile(
+            descriptor: descriptor, destroyedAuthoredLayerIDs: destroyedIDs
+        ) { layerID in
+            guard !destroyedIDs.contains(layerID), let entry = entries[layerID] else { return nil }
+            if let atlas = conditionalProducts[entry.source]?.loaded {
+                return (atlas.texture, atlas.animation != nil)
             }
-        return SceneParticleLayerImageEmitterCompiler.compile(descriptor: descriptor,
-            texturesByLayerID: loaded.mapValues(\.texture),
-            animatedSourceLayerIDs: Set(loaded.compactMap { $0.value.animation == nil ? nil : $0.key }),
-            destroyedAuthoredLayerIDs: destroyedIDs)
+            guard case let .loaded(value)? = entry.outcome else { return nil }
+            return (value.texture, value.animation != nil)
+        }
     }
 
     var conditionalPropertyKeySnapshot: Set<String> {

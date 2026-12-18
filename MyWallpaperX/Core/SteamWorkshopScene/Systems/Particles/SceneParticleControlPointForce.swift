@@ -499,19 +499,27 @@ nonisolated extension SceneParticleDefinition {
         at position: SIMD3<Double>?, identities: [Int]
     ) -> [Int: SIMD3<Double>] {
         guard !identities.isEmpty else { return [:] }
-        let value: SIMD3<Double>
-        if let position, position.x.isFinite, position.y.isFinite,
-           position.z.isFinite {
-            value = position
-        } else {
-            value = .init(repeating: .nan)
-        }
+        let value = Self.projectedPointerControlPoint(position)
         return Dictionary(uniqueKeysWithValues: identities.map { ($0, value) })
     }
 
-    /// Compatibility entry point for diagnostics and focused tests.  Production
-    /// runtimes use the prepared overload above so this metadata is not rebuilt
-    /// on every frame.
+    func applyPointerControlPointValues(
+        to values: inout [Int: SIMD3<Double>], at position: SIMD3<Double>?, identities: [Int]
+    ) {
+        guard !identities.isEmpty else { return }
+        let value = Self.projectedPointerControlPoint(position)
+        for identity in identities { values[identity] = value }
+    }
+
+    private static func projectedPointerControlPoint(_ position: SIMD3<Double>?) -> SIMD3<Double> {
+        guard let position, position.x.isFinite, position.y.isFinite, position.z.isFinite else {
+            return .init(repeating: .nan)
+        }
+        return position
+    }
+
+    /// Standalone projection for diagnostics and focused tests. Production
+    /// writes the same values into its scoped map using prepared identities.
     func pointerControlPointValues(
         at position: SIMD3<Double>?
     ) -> [Int: SIMD3<Double>] {

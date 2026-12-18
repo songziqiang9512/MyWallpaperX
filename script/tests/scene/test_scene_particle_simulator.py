@@ -1366,6 +1366,18 @@ enum Harness {
             at: SIMD3(3, 4, 0), identities: pointerIdentities
         )[1]
         let pointerOutsideMapped = pointerDefinition.pointerControlPointValues(at: nil)[1]
+        var pointerOverlay = [1: SIMD3<Double>(22, 1, 0), 6: SIMD3<Double>(7, 8, 9)]
+        pointerDefinition.applyPointerControlPointValues(
+            to: &pointerOverlay, at: nil, identities: pointerIdentities
+        )
+        let pointerOverlayOutside = pointerOverlay[1].map { $0.x.isNaN && $0.y.isNaN && $0.z.isNaN } == true
+            && pointerOverlay[6] == SIMD3(7, 8, 9)
+        pointerDefinition.applyPointerControlPointValues(
+            to: &pointerOverlay, at: SIMD3(3, 4, -0.0), identities: pointerIdentities
+        )
+        let pointerOverlayRestored = pointerOverlay[1]?.x == 3 && pointerOverlay[1]?.y == 4
+            && pointerOverlay[1]?.z.bitPattern == (-Double.zero).bitPattern
+            && pointerOverlay[6] == SIMD3(7, 8, 9)
         let duplicatePointerDefinition = SceneParticleDefinitionParser().parse(
             root: try! object(controlPointForceJSON(
                 scale: "2",
@@ -2474,6 +2486,7 @@ enum Harness {
             "pointerMapped": pointerMapped.map(vector) ?? [],
             "pointerIdentityPlan": pointerIdentities,
             "pointerCachedMatches": pointerCachedMapped.map(vector) == pointerMapped.map(vector),
+            "pointerOverlayMatches": pointerOverlayOutside && pointerOverlayRestored,
             "pointerOutsideInactive": pointerOutsideMapped?.x.isNaN == true
                 && pointerOutsideMapped?.y.isNaN == true
                 && pointerOutsideMapped?.z.isNaN == true,
@@ -3923,6 +3936,7 @@ class SceneParticleSimulatorTests(unittest.TestCase):
         self.assertEqual(self.results["pointerMapped"], [3, 4, 0])
         self.assertEqual(self.results["pointerIdentityPlan"], [1])
         self.assertTrue(self.results["pointerCachedMatches"])
+        self.assertTrue(self.results["pointerOverlayMatches"])
         self.assertTrue(self.results["pointerOutsideInactive"])
         self.assertTrue(self.results["duplicatePointerRejected"])
         self.assertEqual(

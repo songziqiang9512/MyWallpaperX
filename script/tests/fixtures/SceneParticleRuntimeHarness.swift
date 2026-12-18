@@ -48,10 +48,18 @@ struct SceneRenderDescriptor: Codable {
         var parallaxDepthXY: [Float]? = nil
         var disablesParallaxPropagation = false
         var utilityLayer: SceneUtilityLayer? = nil
-        var effects: [String] { [] }
+        var effects: [String] = []
         var effectFiles: [String] { [] }
         var dependencyLayerIDs: [Int] { [] }
-        var authoredDependencies: [Int] { [] }
+        var authoredDependencies: [SceneObjectDependency] = []
+        var imagePath: String? = nil
+        var imageAlignment: String? = nil
+        var scriptBindings: [String]? = nil
+        var textureAnimationScripts: [String]? = nil
+        var hasInlineScript = false
+        var puppetMeshPath: String? = nil
+        var text: String? = nil
+        var sizeWH: [Float]? = nil
         struct ParticleTimeline { enum Field { case size }; let field: Field }
         var particleTimelines: [ParticleTimeline] { [] }
         var particleTimelineDiagnostics: [String] { [] }
@@ -429,6 +437,8 @@ enum Harness {
             try printJSON(syntheticChildCapacity())
         case "synthetic":
             try printJSON(synthetic())
+        case "layer-image-compiler":
+            try printJSON(SceneParticleLayerImageCompilerChecks.run())
         default:
             throw HarnessError.missingMode
         }

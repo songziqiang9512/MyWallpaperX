@@ -1067,7 +1067,7 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "807ca09a883a746ed25f0df0395a5d6c1571f0637d2de9ce3c51468f448e845c",
+        "sourceSHA256": "2fea94491dda1700fc40a445bea67eae3faa24ad432e3737a4677c5da9e75667",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册/取时、TEX 批量命令与 Puppet cadence 的状态和当前帧交接。",
         "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。"

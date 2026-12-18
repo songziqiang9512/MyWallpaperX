@@ -53,6 +53,14 @@ enum Harness {
         let backup = after.replacingIdentity(frameIndex: 700, generation: 701)
         return [
             "ordinarySeed": base.snapshot.particleControlPoints(layerID: 101) == [2: .zero],
+            "otherLayersRemainEmpty": [0, 100, 104, Int.max].allSatisfy { layer in
+                after.particleControlPoints(layerID: layer).isEmpty
+                    && after.particleControlPointAngles(layerID: layer).isEmpty
+                    && after.particleInstanceValues(layerID: layer) == nil
+            },
+            "authoredSourcePreserved": after[initial]?.source == .authored
+                && after.particleControlPoints(layerID: 101) == [2: .zero],
+
             "invalidSeed": base.snapshot.particleControlPoints(layerID: 102).isEmpty,
             "onlyAdoptedOverlayChanged": base.snapshot.particleInstanceValues(layerID: 103) == nil
                 && after.particleInstanceValues(layerID: 103)?.alpha?.isNaN == true,
@@ -640,7 +648,7 @@ class SceneDynamicSnapshotTests(unittest.TestCase):
 
     def test_dynamic_particle_membership_follows_only_accepted_overlay(self) -> None:
         observed = self.result["particleOverlay"]
-        self.assertEqual(len(observed), 7)
+        self.assertEqual(len(observed), 9)
         self.assertTrue(all(observed.values()), observed)
 
     def test_values_and_targets_are_typed_and_codable(self) -> None:

@@ -26,7 +26,7 @@ CapVelocity 与 ReduceMovement 先借用只读 live 区间，找到第一笔合�
 
 初始 launch 在原 Host preparation queue 的资源/Program join 后，为冻结目标构造独占 PlaybackState/Runtime 与 material runtime，再随 PreparedLaunch 移交。增量新增屏复用同一显式 worker，取 job-start committed typed 值、拓扑与 audio，完整执行作者 starttime。已有销毁时沿原拓扑投影脱离已销毁父层，再解析预热及首批绘制共用的世界矩阵。audio 在 root/static-child warmup 前接入。Session 共用单屏安装与 GPU pipeline，不共享 mutable Simulator、不冷构造或恢复种子。采用时当前意图/revision、无历史 emit、零步首帧及取消/同 loader 接力归[显示协调](../architecture/runtime-architecture.md#display-reconciliation)；VM、Clock 与最终输出不迁移。
 
-LayerImage 继续使用原 compiler：原 base-image owner 将 provider 缺 outcome 时的既有 inline 重试前移，保存最终 loaded/failed outcome，Surface 与 compiler 采用同一 texture/animation。正常已加载输入不重复读取，最终失败不增加第三次重试；deferred、视频及动态 source 继续原 provider 边界。
+LayerImage 继续使用原 compiler：原 base-image owner 将 provider 缺 outcome 时的既有 inline 重试前移，保存最终 loaded/failed outcome，Surface 与 compiler 采用同一 texture/animation。正常已加载输入不重复读取，最终失败不增加第三次重试；deferred、视频及动态 source 继续原 provider 边界。 同一 Surface 准备批读取一次 base-image／Atlas 已提交快照，只查询具有 LayerImage 合同的 provider。多个粒子层使用同一静态 provider 时共用本批不可变 alpha 表（包括无法构建的拒绝结果），不共享 RNG 或模拟器，也不跨批保留旧 Atlas。
 
 [位图发射映射](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift)按原像素顺序仅存非透明点的整数索引与累计 alpha，每点由 40 字节降为 8 字节。密集表以至多 256 个权重区间缩短精确前缀搜索，只在选中后按原公式还原坐标。RGBA／BC 源读回、原非零 alpha 权重、RNG 次数、边界与准入不变。合成 Linux 字节读回对照不代表真实 Metal 或作者实现的 alpha 权重。
 
@@ -331,7 +331,7 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 
 原root/template拥有共享材质与source资源；输出只持实际几何Plan、orientation/camera及必要instances/history。Sprite帧、Rope整图和REFRACT的color/normal是原资源的不同consumer view，按实际需求各准备一次并共享同身份texture，不能为Rope全局抹掉animation或重建材质/源图。材质状态沿原compiler冷编一次；退出whole-definition的camera选择及其混入material state的字段，实际prepared renderer/DrawBatch向原CameraFrame供相机约定，REFRACT和ordinary输入边界保持。
 
-一次advance后只消费一次step snapshots，Sprite/SpriteTrail读取同次current/transient population，Rope读当前粒子，RopeTrail保各自有界历史与死亡排空。不同RopeTrail采样策略由原StepSnapshotRecorder按冷准备的唯一policy分别保必要间隔/容量；同一步需要的particle snapshot只转换一次并共享，不增加模拟推进、全局clock或每帧建图。相同policy不重复录制，不用最细间隔配某个单策略容量截短另一条尾迹。snapshot/restore、pause/stop、显隐与退休覆盖全部输出，population、事件与生命周期计数不按renderer倍增。
+一次advance后只消费一次step snapshots，Sprite/SpriteTrail读取同次current/transient population，Rope读当前粒子，RopeTrail保各自有界历史与死亡排空。不同RopeTrail采样策略由原StepSnapshotRecorder按冷准备的唯一policy分别保必要间隔/容量；同一步需要的particle snapshot只转换一次并共享，不增加模拟推进、全局clock或每帧建图。相同policy不重复分配 stream 或录制，不用最细间隔配某个单策略容量截短另一条尾迹。snapshot/restore、pause/stop、显隐与退休覆盖全部输出，population、事件与生命周期计数不按renderer倍增。 满组后覆盖最旧 step，不在每个固定步搬动整组；消费时仍按从旧到新输出，包含提交前的部分间隔。旧帧快照保共享数组的写时复制隔离，绘制、样本上限和实际容量入账不变。
 
 [RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
 

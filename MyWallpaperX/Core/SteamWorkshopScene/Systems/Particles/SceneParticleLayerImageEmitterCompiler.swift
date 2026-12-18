@@ -4,19 +4,22 @@ import Metal
 nonisolated enum SceneParticleLayerImageEmitterCompiler {
     nonisolated static func compile(
         descriptor: SceneRenderDescriptor,
-        texturesByLayerID: [Int: MTLTexture],
-        animatedSourceLayerIDs: Set<Int> = [],
-        destroyedAuthoredLayerIDs: Set<Int> = []
+        destroyedAuthoredLayerIDs: Set<Int> = [],
+        sourceForLayerID: (Int) -> (texture: MTLTexture, isAnimated: Bool)?
     ) -> SceneParticleLayerImageEmitterCompilation {
-        let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        var layersByID: [Int: SceneRenderDescriptor.Layer]?
         var maps: [Int: SceneParticleLayerImageEmissionMap] = [:]
+        // All admitted consumers of one static provider use its same size and
+        // texture. Cache negative readback results within this preparation too.
+        var providerMaps: [Int: SceneParticleLayerImageEmissionMap?] = [:]
 #if DEBUG
         var diagnostics: [SceneParticleRuntimeDiagnostic] = []
 #endif
         for layer in descriptor.layers where layer.contentKind == "particle"
             && !destroyedAuthoredLayerIDs.contains(layer.id) {
-            let imageDependencies = layer.authoredDependencies.filter { $0.type == "emitterimage" }
-            guard !imageDependencies.isEmpty else { continue }
+            guard let dependency = layer.authoredDependencies.first(where: {
+                $0.type == "emitterimage"
+            }) else { continue }
 #if DEBUG
             let path = layer.particlePath ?? ""
             func reject(_ detail: String) {
@@ -28,10 +31,8 @@ nonisolated enum SceneParticleLayerImageEmitterCompiler {
                 ))
             }
 #endif
-            guard imageDependencies.count == 1,
-                  layer.authoredDependencies.count == 1,
-                  layer.dependencyLayerIDs.isEmpty,
-                  imageDependencies[0].index == 0 else {
+            guard layer.authoredDependencies.count == 1,
+                  layer.dependencyLayerIDs.isEmpty, dependency.index == 0 else {
 #if DEBUG
                 reject("unsupportedDependencyProfile")
 #endif
@@ -43,15 +44,19 @@ nonisolated enum SceneParticleLayerImageEmitterCompiler {
 #endif
                 continue
             }
-            let providerID = imageDependencies[0].layerID
-            guard let provider = layersByID[providerID] else {
+            if layersByID == nil {
+                layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+            }
+            let providerID = dependency.layerID
+            guard let provider = layersByID?[providerID] else {
 #if DEBUG
                 reject("missingSourceLayer:\(providerID)")
 #endif
                 continue
             }
-            guard supportsStaticSource(provider),
-                  !animatedSourceLayerIDs.contains(providerID) else {
+            let staticSource = supportsStaticSource(provider)
+            let source = staticSource ? sourceForLayerID(providerID) : nil
+            guard staticSource, source?.isAnimated != true else {
 #if DEBUG
                 reject("dynamicOrEffectfulSource:\(providerID)")
 #endif
@@ -63,17 +68,20 @@ nonisolated enum SceneParticleLayerImageEmitterCompiler {
 #endif
                 continue
             }
-            guard let size = vector2(provider.sizeWH),
-                  let texture = texturesByLayerID[providerID] else {
+            guard let size = vector2(provider.sizeWH), let source else {
 #if DEBUG
                 reject("missingSourceTextureOrSize:\(providerID)")
 #endif
                 continue
             }
-            guard let map = SceneParticleLayerImageEmissionMap(
-                texture: texture,
-                sourceSize: size
-            ) else {
+            let map: SceneParticleLayerImageEmissionMap?
+            if let cached = providerMaps[providerID] {
+                map = cached
+            } else {
+                map = SceneParticleLayerImageEmissionMap(texture: source.texture, sourceSize: size)
+                providerMaps.updateValue(map, forKey: providerID)
+            }
+            guard let map else {
 #if DEBUG
                 reject("unsupportedOrEmptyEmissionBitmap:\(providerID)")
 #endif
