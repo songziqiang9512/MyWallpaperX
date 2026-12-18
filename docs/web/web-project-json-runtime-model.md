@@ -89,7 +89,7 @@
 
 ### 3.2 会话投影
 
-user overrides 与 descriptor 合成 effective values；可见属性/选项、资源绑定、preconditions 和诊断由各消费入口投影。播放准备把所需字段写入 context，并将同一 descriptor 交给 profile 选择，不另建聚合模型。
+user overrides 与 descriptor 合成 effective values；可见属性/选项、资源绑定、preconditions 和诊断由各消费入口投影。播放准备把所需字段写入 context，并将同一 descriptor 交给 profile 选择，不另建聚合模型。完整属性在逐项解析现时值后直接生成作者回执，仅为原最小回退保留值，不保留中间绑定表。条件选项、无定义的路径 preset、序列化失败回退及实时资源授权保持原边界。
 
 Web 面板每次重建、播放属性每次生成全量或单项载荷时，各自在第一个通过分词的显示条件处按需构建一次只读输入，不跨编辑或请求复用。组合框当前值匹配多个选项时，`.text` 取未过滤的作者选项中首个匹配标签。可见选项按原顺序筛选，隐藏当前项不改写其文本。不能解析的条件仍按可见处理。
 

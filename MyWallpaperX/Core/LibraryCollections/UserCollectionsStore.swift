@@ -480,22 +480,29 @@ actor UserCollectionsStore {
         let ids = Set(state.playlists.map(\.id))
         guard ids.count == state.playlists.count else { throw UserCollectionsError.organizationConflict }
         for playlist in state.playlists { try validatePlaylistForInsert(playlist) }
+        var lookup: OpaquePointer?
+        defer { sqlite3_finalize(lookup) }
         var memberPositions: [UUID: [WallpaperReference: Int]] = [:]
         for member in state.members {
             guard ids.contains(member.playlistID), member.position >= 0,
-                  try canonical(member.reference) == member.reference,
+                  try canonical(member.reference, lookup: &lookup) == member.reference,
                   memberPositions[member.playlistID, default: [:]].updateValue(member.position, forKey: member.reference) == nil else {
                 throw UserCollectionsError.organizationConflict
             }
             try requireFinite(member.addedAt)
         }
         for members in memberPositions.values {
-            let positions = members.values.sorted()
-            guard positions == Array(0..<positions.count) else { throw UserCollectionsError.organizationConflict }
+            // Unique positions inside 0..<count necessarily cover the whole range.
+            // Bound scratch space by the member count, not a supplied position.
+            var occupied = [Bool](repeating: false, count: members.count)
+            for position in members.values {
+                guard position < occupied.count, !occupied[position] else { throw UserCollectionsError.organizationConflict }
+                occupied[position] = true
+            }
         }
         var favorites = Set<WallpaperReference>()
         for favorite in state.favorites {
-            guard try canonical(favorite.reference) == favorite.reference, favorites.insert(favorite.reference).inserted else {
+            guard try canonical(favorite.reference, lookup: &lookup) == favorite.reference, favorites.insert(favorite.reference).inserted else {
                 throw UserCollectionsError.organizationConflict
             }
             if let date = favorite.favoritedAt { try requireFinite(date) }
