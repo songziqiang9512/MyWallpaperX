@@ -303,9 +303,9 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a5145d04c65539e071be84e7b53b244b0f5613c1bf6d09c8f57a91c97286b49d",
+        "sourceSHA256": "3484a899f135c9230d35aa0df1a1506963559ae84fa235eeacb0b8c8a6e640ca",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界；复核撤销/重做的成员位置界限、错误优先级和事务别名查询语句复用；复核网格稀疏多选和 Shift 锚点复用的当前行号、重复身份与顺序。核对随机轮换失败后的剩余排名、历史顺序、票据和来源改版边界。复核目录会话与启动、手动恢复在未知列表、确定删除及晚回执下的关系快照消费。 核对宿主及作者网格就绪、卡片实例顺序、减少动态与 Steam 多状态同轮发布。",
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界；复核撤销/重做的成员位置界限、错误优先级和事务别名查询语句复用；复核网格稀疏多选和 Shift 锚点复用的当前行号、重复身份与顺序。核对随机轮换失败后的剩余排名、历史顺序、票据和来源改版边界。复核目录会话与启动、手动恢复在未知列表、确定删除及晚回执下的关系快照消费。 核对宿主及作者网格就绪、卡片实例顺序、减少动态与 Steam 多状态同轮发布。 复核名称稀疏搜索在连续/交错列表中的首成员、去重和原序。",
         "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },
@@ -991,13 +991,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "39eecf930e897090ef16d9329dc5d3633d0de63c8d3cf4cdde7ba6cac719317e",
+        "sourceSHA256": "fcb0ff22f2ace3782a4ed51bff00add81883506e5f8638298500a801e885415b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入。",
-        "limitations": "Linux 解析器及前后差分；未在 macOS 验证真实作品的首帧、蒙皮或 GPU。"
+        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入；本轮复核整棵层级的视差深度继承、断开传播与循环原停止位置。",
+        "limitations": "Linux 解析器、视差 CPU 继承及前后差分；未在 macOS 验证真实作品的首帧、视差画面、蒙皮或 GPU。"
       }
     },
     {

@@ -1,13 +1,6 @@
 import simd
 
 nonisolated enum SceneLayerParallax {
-    nonisolated struct Node: Equatable, Sendable {
-        let id: Int
-        let parentID: Int?
-        let depth: SIMD2<Float>
-        let propagatesToChildren: Bool
-    }
-
     nonisolated struct Resolution: Equatable, Sendable {
         let sourceLayerID: Int
         let depth: SIMD2<Float>
@@ -25,34 +18,49 @@ nonisolated enum SceneLayerParallax {
     nonisolated static func resolveAll(
         layersByID: [Int: SceneRenderDescriptor.Layer]
     ) -> [Int: Resolution] {
-        let nodesByID = layersByID.mapValues { layer in
-            Node(
-                id: layer.id, parentID: layer.parentID,
-                depth: SIMD2(layer.parallaxDepthXY ?? [], fill: 0),
-                propagatesToChildren: !layer.disablesParallaxPropagation
-            )
+        func authoredDepth(_ layer: SceneRenderDescriptor.Layer) -> Resolution {
+            .init(sourceLayerID: layer.id, depth: SIMD2(layer.parallaxDepthXY ?? [], fill: 0))
         }
-        return Dictionary(uniqueKeysWithValues: layersByID.keys.compactMap { id in
-            resolve(layerID: id, nodesByID: nodesByID).map { (id, $0) }
-        })
-    }
-
-    nonisolated static func resolve(
-        layerID: Int,
-        nodesByID: [Int: Node]
-    ) -> Resolution? {
-        guard let layer = nodesByID[layerID] else { return nil }
-        var resolved = layer
-        var parentID = layer.parentID
-        var visited = Set([layer.id])
-
-        while let candidateID = parentID, visited.insert(candidateID).inserted,
-              let candidate = nodesByID[candidateID] {
-            guard candidate.propagatesToChildren else { break }
-            resolved = candidate
-            parentID = candidate.parentID
+        var resolved: [Int: Resolution] = [:]
+        resolved.reserveCapacity(layersByID.count)
+        var path: [Int] = []
+        var pathIndices: [Int: Int] = [:]
+        for (id, start) in layersByID where resolved[id] == nil {
+            var layer = start
+            var layerID = id
+            var depth: Resolution
+            while true {
+                guard let parentID = layer.parentID, let parent = layersByID[parentID],
+                      !parent.disablesParallaxPropagation else {
+                    depth = authoredDepth(layer)
+                    break
+                }
+                if let inherited = resolved[parentID] {
+                    depth = inherited
+                    break
+                }
+                if let cycleStart = pathIndices.updateValue(path.count, forKey: layerID) {
+                    // Each cycle member stops at the layer before its own
+                    // first repeated parent. A tail entering here keeps the
+                    // predecessor of the entry, not an arbitrary cycle root.
+                    depth = authoredDepth(layersByID[path[path.count - 1]]!)
+                    var previous = depth
+                    for member in path[cycleStart...] {
+                        resolved[member] = previous
+                        previous = authoredDepth(layersByID[member]!)
+                    }
+                    break
+                }
+                path.append(layerID)
+                layerID = parentID
+                layer = parent
+            }
+            if resolved[layerID] == nil { resolved[layerID] = depth }
+            for member in path where resolved[member] == nil { resolved[member] = depth }
+            path.removeAll(keepingCapacity: true)
+            pathIndices.removeAll(keepingCapacity: true)
         }
-        return Resolution(sourceLayerID: resolved.id, depth: resolved.depth)
+        return resolved
     }
 
     nonisolated static func offset(

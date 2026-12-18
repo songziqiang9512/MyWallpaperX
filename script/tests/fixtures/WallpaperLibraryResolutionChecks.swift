@@ -35,3 +35,33 @@ nonisolated func verifyDimensionQueryReuse(_ relations: UserCollectionsSnapshot)
         range.unfilteredCount == 60 && range.items == many.enumerated().filter { $0.offset % 3 == 0 }.map(\.element)
     return result
 }
+
+nonisolated func verifySparseDirectoryRunOrder() throws -> [String: Bool] {
+    let date = Date(timeIntervalSince1970: 12)
+    let visible = WallpaperPlaylist(name: "Café", createdAt: date, sidebarRank: 5)
+    let peer = WallpaperPlaylist(name: "Cafe second", createdAt: date, sidebarRank: 0)
+    let others = (0..<10).map { WallpaperPlaylist(name: "other \($0)", createdAt: date, sidebarRank: $0) }
+    let ids = ["A", "B", "caf\u{e9}", "cafe\u{301}"].map { WallpaperReference(provider: .videoLibrary, sourceID: $0) }
+    func member(_ list: WallpaperPlaylist, _ i: Int, _ position: Int) -> WallpaperPlaylistMember {
+        .init(playlistID: list.id, reference: ids[i], position: position, addedAt: date)
+    }
+    let unrelated = others.flatMap { list in (0..<240).map { member(list, $0 % ids.count, $0) } }
+    let rows = [member(visible, 1, Int.max)] + unrelated.prefix(511)
+        + [member(visible, 0, Int.min), member(visible, 1, Int.min), member(peer, 1, 0)]
+        + unrelated.dropFirst(511) + [member(visible, 2, Int.min), member(visible, 3, Int.min)]
+    func query(_ rows: [WallpaperPlaylistMember], _ search: String) throws -> [WallpaperPlaylistDirectoryEntry] {
+        let snapshot = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [visible, peer] + others,
+            members: rows, favorites: [], recent: [], aliases: [], locators: [])
+        return try WallpaperLibraryQuery.directory(state: .init(search: search), catalog: .init(), relationships: snapshot)
+    }
+    let selected = try query(Array(rows), "  caFE  ")
+    let grouped = rows.filter { $0.playlistID == visible.id } + rows.filter { $0.playlistID != visible.id }
+    let longRunResult = try query(grouped, "café")
+    let all = try query(Array(rows), "")
+    return [
+        "sparse-directory-runs-retain-repeated-list-order-and-byte-exact-members": selected.map(\.id) == [peer.id, visible.id]
+            && selected.map(\.count) == [1, 4] && selected.map(\.coverReference) == [ids[1], ids[0]],
+        "sparse-directory-filter-matches-directory-facts-for-chunked-and-contiguous-rows": longRunResult == selected
+            && all.filter { $0.id == visible.id || $0.id == peer.id } == selected,
+    ]
+}

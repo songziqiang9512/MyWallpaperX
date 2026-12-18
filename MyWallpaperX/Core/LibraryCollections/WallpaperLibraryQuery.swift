@@ -560,9 +560,18 @@ nonisolated enum WallpaperLibraryQuery {
         let groups: [UUID: [Int]]
         if filtersBeforePreparation, playlists.count < relationships.playlists.count / 2 {
             let matchedIDs = Set(playlists.map(\.id))
-            groups = Dictionary(grouping: members.indices.lazy.filter { matchedIDs.contains(members[$0].playlistID) }) {
-                members[$0].playlistID
+            // A sparse title search usually sees long runs from the SQLite
+            // member read. Check membership once per run, preserving row order.
+            var matched: [UUID: [Int]] = [:]
+            var start = 0
+            while start < members.count {
+                let id = members[start].playlistID
+                var end = start + 1
+                while end < members.count, members[end].playlistID == id { end += 1 }
+                if matchedIDs.contains(id) { matched[id, default: []].append(contentsOf: start..<end) }
+                start = end
             }
+            groups = matched
         } else { groups = Dictionary(grouping: members.indices) { members[$0].playlistID } }
         let firstIndices = playlists.map { playlist in
             groups[playlist.id]?.min {
