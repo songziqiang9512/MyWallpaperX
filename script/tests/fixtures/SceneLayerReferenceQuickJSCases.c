@@ -55,7 +55,7 @@ static void publish_video_observation(MWXSceneQuickJSDomain *d, const MWXSceneQu
     for (uint32_t index = 0; index < d->authored_layer_count; ++index)
         check(mwx_scene_quickjs_domain_reuse_layer_runtime_fields(d, index, diagnostic, sizeof(diagnostic))
             == MWX_SCENE_QUICKJS_OK, "video row retains authored fields");
-    check(mwx_scene_quickjs_domain_stage_video_observations(d, video, 1, diagnostic, sizeof(diagnostic))
+    check(mwx_scene_quickjs_domain_stage_video_observations(d, video, 1, 0, diagnostic, sizeof(diagnostic))
         == MWX_SCENE_QUICKJS_OK, "real observation table stages");
     if (bound_layer != UINT32_MAX)
         check(mwx_scene_quickjs_domain_update_layer_video_source(d, bound_layer, 0, diagnostic, sizeof(diagnostic))
@@ -376,7 +376,7 @@ static void attached_capabilities_remain_owner_bound(void) {
                 diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
                 "attachment runtime field snapshot stages");
         const MWXSceneQuickJSVideoObservation video = {.duration=4, .rate=1, .available=1, .source_incarnation={11,22}};
-        check(mwx_scene_quickjs_domain_stage_video_observations(d, &video, 1,
+        check(mwx_scene_quickjs_domain_stage_video_observations(d, &video, 1, 0,
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video fixture row stages");
         check(mwx_scene_quickjs_domain_update_layer_video_source(d, 0, 0,
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video fixture consumer binds");

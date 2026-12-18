@@ -461,6 +461,30 @@ class WebResponseTransformerTests(unittest.TestCase):
                    "invalid percent sequence filename must resolve to itself")
             expect(resolvedLastComponent("mwx-local://wallpaper/assets/plain.png") == "plain.png",
                    "plain filename must resolve to itself")
+            let decodedPaths: [(String, String)] = [
+                ("mwx-local://wallpaper//a///b.txt?percent=%25", "//a///b.txt"),
+                ("mwx-local://wallpaper", ""),
+                ("mwx-local://wallpaper/assets/sub%252Ffile.png", "/assets/sub%2Ffile.png"),
+                ("mwx-local://wallpaper/assets/space%20c.png", "/assets/space c.png"),
+                ("mwx-local://wallpaper/a/%FF/b%2Fc", "/a/%FF/b/c")
+            ]
+            for (text, expected) in decodedPaths {
+                let url = URL(string: text)!
+                expect(WebWallpaperLocalSchemeHandler.decodedRequestPath(for: url).utf8.elementsEqual(expected.utf8),
+                       "unescaped and escaped paths preserve once-only per-segment decoding")
+            }
+            let missingMedia: [(String, Bool)] = [
+                ("/audio/%28null%29", true), ("/about:blank/", true),
+                ("/Audio/0-empty.MP3", true), ("/Sounds/missing.FLAC", true),
+                ("/artwork/%53ound/deeper/missing.wav", true),
+                ("/settings/performance.layout.user.js", true),
+                ("/Sound/effect.webm", false), ("/Audio/real.ogg", false),
+                ("/Soundtracks/missing.mp3", false), ("/art/SOUNDS/regular.png", false)
+            ]
+            for (path, expected) in missingMedia {
+                expect(schemeHandler.isOptionalMissingMediaRequest(URL(string: "mwx-local://wallpaper" + path)!) == expected,
+                       "optional media classification stays tied to original type, placeholder and directory")
+            }
             expect(resolvedLastComponent("mwx-local://wallpaper/assets/bg%2520cover.png?cb=1") == "bg%20cover.png",
                    "literal %20 request with query must still resolve to the literal file")
             expect(resolvedLastComponent("mwx-local://wallpaper/assets/bg%20cover.png?cb=1") == "bg cover.png",

@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 extension SteamWorkshopService {
@@ -105,7 +106,7 @@ extension SteamWorkshopService {
 
     nonisolated static func webPropertyOptions(
         from rawValue: Any?,
-        localization: [String: String],
+        authoredResolver: WorkshopPropertyDisplayResolver,
         displayResolver: WorkshopPropertyDisplayResolver
     ) -> [SteamWorkshopWebPropertyOption] {
         if let array = rawValue as? [[String: Any]] {
@@ -113,27 +114,27 @@ extension SteamWorkshopService {
                 guard let value = webPropertyValue(from: option["value"]) else { return nil }
                 let label = (option["label"] as? String) ?? (option["text"] as? String) ?? "\(value)"
                 let condition = (option["condition"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                return webPropertyOption(label: label, value: value, condition: condition, localization: localization, resolver: displayResolver)
+                return webPropertyOption(label: label, value: value, condition: condition, authoredResolver: authoredResolver, resolver: displayResolver)
             }
         }
         if let dictionary = rawValue as? [String: Any] {
             return dictionary.compactMap { key, value in
                 guard let normalized = webPropertyValue(from: value) else { return nil }
-                return webPropertyOption(label: key, value: normalized, condition: nil, localization: localization, resolver: displayResolver)
+                return webPropertyOption(label: key, value: normalized, condition: nil, authoredResolver: authoredResolver, resolver: displayResolver)
             }
             .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
         }
         if let array = rawValue as? [String] {
-            return array.map { webPropertyOption(label: $0, value: .string($0), condition: nil, localization: localization, resolver: displayResolver) }
+            return array.map { webPropertyOption(label: $0, value: .string($0), condition: nil, authoredResolver: authoredResolver, resolver: displayResolver) }
         }
         return []
     }
 
     private nonisolated static func webPropertyOption(label: String, value: SteamWorkshopWebPropertyValue,
-        condition: String?, localization: [String: String], resolver: WorkshopPropertyDisplayResolver) -> SteamWorkshopWebPropertyOption {
-        var option = SteamWorkshopWebPropertyOption(label: localizedWebString(label, localization: localization),
+        condition: String?, authoredResolver: WorkshopPropertyDisplayResolver, resolver: WorkshopPropertyDisplayResolver) -> SteamWorkshopWebPropertyOption {
+        var option = SteamWorkshopWebPropertyOption(label: normalizedWebDisplayText(authoredResolver.string(label)),
             value: value, displayCondition: condition)
-        option.displayLabel = localizedWebPropertyDisplayString(label, resolver: resolver)
+        option.displayLabel = WorkshopPropertyDisplayResolver.plainText(resolver.string(label)) ?? ""
         return option
     }
 }

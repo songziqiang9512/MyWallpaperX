@@ -424,6 +424,24 @@ CHECKS = r'''
             "value": own.appendingPathComponent("preview.png").path]]
         check(presetObject == presetExpected, "a definition-free pathlike preset keeps its bound file payload")
 
+        let fallbackDefinitions = SteamWorkshopService.webPropertyDefinitions(projectRoot: ["general": ["properties": [
+            "background_image": ["type": "text", "value": "authored label"],
+            "badMetadata": ["type": "slider", "value": 1, "min": Double.infinity]
+        ]]])
+        let combinedBindings = SteamWorkshopService.WebAuthorBindingContext(
+            candidateRoots: presetBindings.candidateRoots,
+            pathlikePresetValues: ["background_image": .string("preview.png"), "overlay_image": .string("preview.png")])
+        let combinedFallback = try object(service.effectiveWebPropertiesJSONString(for: record,
+            definitions: fallbackDefinitions, valuesOverride: [:], bindingContext: combinedBindings))
+        let combinedExpected = [
+            "background_image": ["type": "text", "value": "authored label", "options": []],
+            "badMetadata": ["type": "text", "value": 1, "options": []],
+            "overlay_image": ["type": "text", "value": own.appendingPathComponent("preview.png").path, "options": []]
+        ] as NSDictionary
+        check(combinedFallback == combinedExpected,
+            "metadata failure keeps the original label and the resolved definition-free path in the minimal fallback")
+
+
         let file = own.appendingPathComponent("water.png")
         try write("fixture", "water.png", own)
         let pathContext = SteamWorkshopService.WebAuthorBindingContext(candidateRoots: [.init(source: .recordFolder, url: own)],

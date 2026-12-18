@@ -27,7 +27,7 @@ Steam资源寿命裁决：非显示预取在同一State中完成原image→fallb
 
 Pixabay 在线网格按同一视口快照直接准备近邻位置、候选 URL 和保留集合。仅当前预取票据的原始缩略图地址逐字节相同时复用其已解析 URL；换源仍重新解析，首次非空地址的缺失或解析失败规则不变。保原近邻顺序、近邻进入视口的请求续接、来源替换、负缓存代次与过期回执，不追加跨视口的图片缓存或网络权限。
 
-列表封面解析：合并侧栏、目录、页眉和目录取色的需求后，只有未选自定义封面且有首项的列表参与来源解析。按列表 UUID 字符串升序收集首项，按提供方和来源 ID 的 UTF-8 字节去重。每批只解析一次相同引用，按请求位置匹配结果。返回数量不符时，整批自动封面留空；自选图照常加载。各列表仍独立持有和撤销请求。
+列表封面解析：合并侧栏、目录、页眉和目录取色的需求后，只有未选自定义封面且有首项的列表参与来源解析。按列表 UUID 字符串升序收集首项，按提供方和来源 ID 的 UTF-8 字节去重。每批只解析一次相同引用，按请求位置匹配结果。返回数量不符时，整批自动封面留空；自选图照常加载。各列表仍独立持有和撤销请求。路径、URL 和资源修订直接按 UTF-8 字节比较，只有要发布取色请求才生成原有的编码身份。同一批多列表使用同一引用时共享准备好的身份、不共享各自租约；视频屏保与资料库仍按来源事实更新。不把 Unicode 等价拼写视为同一资源。
 
 列表封面寿命：Artwork显示独立方图，未裁源图仅供同实例回执去重，弱持有；弱源归零后nil回执仍清现图。保构图、alpha、取色、来源身份与实际消费者寿命。Steam liveLoader的单次临时State不启用动画、不再configure/reload，首个成功后局部保image、清onChange并reset，再交原completion；失败/pending继续原fallback/重试，外层Identity变化重建，取消仍可撤未完成需求。真实State/cache须验证同步暖借图、异步/视频fallback、失败不提前清、取消/迟到/回调重入与输出不变；只退无消费者源图，不加owner/cache/模式，也不全局缩小方图。封面backing需求汇总另评。
 
@@ -42,6 +42,8 @@ Steam暖复用同时补齐：已就绪较大档可直接满足较小档，不能
 R123裁决：pending发布同步进入整页render后才dispatch；票据变化不应重建无关的目录解析、下载映射、列表名与页面播放快照。保同轮反馈、订阅/Inspector顺序及Grid刷新，来源输入未变时只更新原CardStateProjection的播放字段。当前committed/pending按关系解析，最多保留两个raw/canonical身份和pending有效位，不能把页内映射缺项当canonical，也不累积历史引用；初建一次解析后，仅从长期来源映射移除播放独有键。页面、内容、catalog/projection/关系revision、reset变化或上次失败仍完整准备，失败仍清理并报告。复用原owner，无新缓存或调度层；产品小幅增长用于来源/播放职责拆开与原别名语义。验收用真实prepareCardState、页外/alias/错票据/停止、初始播放别名退役、源变化及原pending-before-dispatch门；工作次数不代表FPS或全部点击/动画修复。实际按钮中心仍待查；不变可见性合并的取舍见下文。
 
 R124元数据裁决（已实施）：视频详情构造在postOpen之前同步读取attributes并创建DateFormatter，原Task仍继承MainActor。保原两次completion、完整行/section模板及唯一取消句柄，把真实stat/日期与AV准备迁同文件@concurrent函数，纯结果跨回原Task交付；使用现模型大小作初值，缺失大小与真实文件创建日期暂占位，最终仍读原文件，不以导入日期替代。选择仓库已有@concurrent模式，退出原Main同步准备，不引入detached第二任务/取消转发或新缓存；View原缺失提示fileExists另有消费者，本批不宣称所有IO退出Main。验收须观察真实stat/AV调用线程、同轮/交付前取消、最终文件事实及原View卸载/换源。另查普通未播放hover卡在原生追踪期间遇到真实layout/update的反例，并以隔离完整App检验实际入口；没有复现不改焦点、遮罩、pending或按钮跟踪逻辑。两项证据不能互相冒充，也不证明SIL首开空档或动画/FPS已结。
+
+视频详情即时模板和后台回执共用同一 URL、文件扩展名和已索引时长，不重复解析或格式化。真实 AV 时长仍优先，仅使用为正且四舍五入后可表示的测量，超界或无效则保留原索引提示（无索引为“未知”）；索引整数不往返 Double，负旧值仍显示零。Pixabay 下载扫描对不可表示的时长同样沿原无可用时长处理，卡片样式和扫描余项不变。
 
 详情动作选择共用已呈现页面来源，避免另建一份与UI不一致的播放序列；没有快照按原本地page/远程single回退，Stop沿当前票据。具体旧action与后续render语义归[Inspector当前职责](../architecture/appkit-migration.md#inspector)，运行数字与采样上限只归批次结算。
 
@@ -151,7 +153,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
    [工坊网格预取](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift)中，同一张卡的主图和备图指向同一远端 URL 时，只在这次准备中计算一次静态图键，仍保留主备双键身份。已安装的本地预览和独立的远端备图分别算键，前者失败才请求后者。
 2. **显示需求是二维backing像素及fill/fit语义。** 尺寸档只在共享入口计算一次，visible与prefetch用同一需求；方卡、矩形详情、48pt小行均显式传入实际需要，退出旧16:9假设和散落的256/520×300/800默认值。
 3. **共同的准备只做一次。** 原`ThumbnailCache`及解码/LRU实现承接请求、合并、优先级、取消与发布；来源provider只做本地/网络/视频的必要获取。在线原owner保HTTP/账户/重试，但重复的解码、变体匹配、就绪缓存和预取算法应迁入共享实现，不能只在外面加wrapper。
-   [共享缩略图队列](../../MyWallpaperX/Shared/UI/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift)。
+   [共享缩略图队列](../../MyWallpaperX/Shared/UI/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。可取消的可见消费者在原请求锁内随登记和撤销增减计数；选队不再扫描消费者，最后一个撤销才降档。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift)。
    静图和原图字节各用自己的请求键，登记消费者时在锁内按键查一次在途表。已交付但尚在写盘的静图请求不能再接新消费者；若需重新登记，先将旧请求移出表，迟到的写盘结果不能覆盖新任务。仍在等待的请求沿用首个获取任务和原有缓存权限，单个消费者取消不能撤销其他消费者的需求。
 4. **先复用兼容就绪图。** 源版本、有效像素和完整构图足够就同步交付；足够大的未裁图可给小方卡沿原UI裁切，已经裁掉边缘的方图不能假充宽详情。相同构图只保必要质量；完整图已覆盖方图时不额外常驻重复结果。
    同一来源的不同构图按变体淘汰，保留仍可用的其他构图。移除整源时一次取出该组，清空时断开 LRU 链并归零条目数和成本。 磁盘裁剪仍先删过期文件，再按最后使用时间和枚举顺序淘汰。大目录仅略超字节预算时先找最旧的少数文件；如移除失败或未回收足够字节，再按原顺序从未尝试位置继续。目录限频、读取权限和失败字节计费不变。
@@ -179,7 +181,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 
 ## 迁移与旧链退出
 
-R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。一次成功 HTTP 回执或一次原盘读取各生成原字节与 32B 内容签名的同一不可变值；同传输消费者和压缩数据内存命中直接复用，尺寸变化不再哈希同一份 bytes。冷 decode 与 LRU 仍按签名隔离同 URL 的不同内容；暖图、缓存格式、账户范围、成功原字节写权与取消准入不变。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
+R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。一次成功 HTTP 回执或一次原盘读取各生成原字节与 32B 内容签名的同一不可变值；同传输消费者和压缩数据内存命中直接复用，尺寸变化不再哈希同一份 bytes。同一传输的消费者登记与单项撤销直接更改 actor 所有的在途表项，不复制共享请求的消费者表；最后一个离开才取消传输，账号范围和旧回执拒绝不变。冷 decode 与 LRU 仍按签名隔离同 URL 的不同内容；暖图、缓存格式、账户范围、成功原字节写权与取消准入不变。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
 
 [在线缩略图原始缓存](../../MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift)。
 

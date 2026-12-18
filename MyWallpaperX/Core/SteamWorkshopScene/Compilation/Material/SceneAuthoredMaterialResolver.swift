@@ -68,10 +68,33 @@ nonisolated enum SceneAuthoredMaterialResolver {
         )
     }
 
+    /// The cold catalog may resolve many passes against the same descriptor.
+    /// Preserve ordered first-layer matching and all material-ID collisions.
+    nonisolated struct PreparedInputs {
+        fileprivate let layer: (Int) -> SceneRenderDescriptor.Layer?
+        fileprivate let matchingMaterials: (String) -> [SceneRenderDescriptor.MaterialPassDescriptor]
+
+        init(_ descriptor: SceneRenderDescriptor, passCount: Int = 1) {
+            // A single lookup or small descriptor does less work by scanning.
+            if passCount > 16, descriptor.materialPasses.count > 64 {
+                let byID = Dictionary(descriptor.layers.lazy.map { ($0.id, $0) },
+                    uniquingKeysWith: { first, _ in first })
+                let materialGroups = Dictionary(grouping: descriptor.materialPasses, by: \.id)
+                layer = { byID[$0] }
+                matchingMaterials = { materialGroups[$0] ?? [] }
+            } else {
+                let layers = descriptor.layers
+                let materials = descriptor.materialPasses
+                layer = { id in layers.first { $0.id == id } }
+                matchingMaterials = { id in materials.filter { $0.id == id } }
+            }
+        }
+    }
+
     nonisolated static func resolve(
         node: Graph.Node,
         graph: Graph,
-        descriptor: SceneRenderDescriptor
+        prepared: PreparedInputs
     ) -> SceneAuthoredMaterialResolution {
         guard node.kind == .material else {
             return .init(node: nil, issues: ["Node is not a material pass."])
@@ -79,7 +102,7 @@ nonisolated enum SceneAuthoredMaterialResolver {
         guard let materialID = node.materialPassID else {
             return .init(node: nil, issues: ["Material pass identity is missing."])
         }
-        let materialMatches = descriptor.materialPasses.filter { $0.id == materialID }
+        let materialMatches = prepared.matchingMaterials(materialID)
         guard materialMatches.count == 1, let material = materialMatches.first else {
             return .init(
                 node: nil,
@@ -89,11 +112,8 @@ nonisolated enum SceneAuthoredMaterialResolver {
         guard normalized(material.materialPath) == normalized(node.materialPath ?? "") else {
             return .init(node: nil, issues: ["Material path does not match the graph node."])
         }
-        guard let instance = instanceOverlay(
-            for: node,
-            graph: graph,
-            descriptor: descriptor
-        ) else {
+        guard let instance = instanceOverlay(for: node, graph: graph,
+            layer: prepared.layer(graph.layerID)) else {
             return .init(node: nil, issues: ["Effect instance pass does not match the graph ordinal."])
         }
         return resolve(
@@ -170,10 +190,9 @@ nonisolated enum SceneAuthoredMaterialResolver {
     private nonisolated static func instanceOverlay(
         for node: Graph.Node,
         graph: Graph,
-        descriptor: SceneRenderDescriptor
+        layer: SceneRenderDescriptor.Layer?
     ) -> InstanceOverlay? {
-        guard graph.layerID == node.effect.layerID,
-              let layer = descriptor.layers.first(where: { $0.id == graph.layerID }),
+        guard graph.layerID == node.effect.layerID, let layer,
               layer.effects.indices.contains(node.effect.effectIndex),
               let ordinal = node.materialOrdinal else {
             return nil

@@ -29,16 +29,25 @@ struct SceneRenderDescriptor {
 @main
 enum Harness {
     static func main() throws {
-        let nodes: [Int: SceneLayerParallax.Node] = [
-            1: .init(id: 1, parentID: nil, depth: SIMD2(2, 3), propagatesToChildren: true),
-            2: .init(id: 2, parentID: 1, depth: SIMD2(8, 9), propagatesToChildren: true),
-            3: .init(id: 3, parentID: 2, depth: SIMD2(6, 7), propagatesToChildren: true),
-            4: .init(id: 4, parentID: nil, depth: SIMD2(10, 11), propagatesToChildren: false),
-            5: .init(id: 5, parentID: 4, depth: SIMD2(12, 13), propagatesToChildren: true),
-            6: .init(id: 6, parentID: 5, depth: SIMD2(14, 15), propagatesToChildren: true),
-            7: .init(id: 7, parentID: 8, depth: SIMD2(16, 17), propagatesToChildren: true),
-            8: .init(id: 8, parentID: 7, depth: SIMD2(18, 19), propagatesToChildren: true)
+        func layer(_ id: Int, _ parentID: Int?, _ depth: [Float]?,
+                   stopsChildInheritance: Bool = false) -> SceneRenderDescriptor.Layer {
+            .init(id: id, parentID: parentID, parallaxDepthXY: depth,
+                  disablesParallaxPropagation: stopsChildInheritance)
+        }
+        let layers = [
+            layer(1, nil, [2, 3]), layer(2, 1, [8, 9]), layer(3, 2, [6, 7]),
+            layer(4, nil, [10, 11], stopsChildInheritance: true),
+            layer(5, 4, [12, 13]), layer(6, 5, [14, 15]),
+            layer(7, 8, [16, 17]), layer(8, 7, [18, 19]),
+            layer(9, 7, [20, 21]), layer(10, 8, [22, 23]),
+            layer(11, 11, [24]), layer(12, 404, nil),
+            layer(13, 14, [26, 27]), layer(14, 15, [28, 29]),
+            layer(15, 13, [30, 31], stopsChildInheritance: true),
         ]
+        let depths = SceneLayerParallax.resolveAll(layersByID:
+            Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) }))
+        let reversed = SceneLayerParallax.resolveAll(layersByID:
+            Dictionary(uniqueKeysWithValues: layers.reversed().map { ($0.id, $0) }))
         let configuration = SceneLayerParallax.Configuration(
             enabled: true, amount: 0.1, mouseInfluence: 0.5,
             orthoSize: SIMD2(1000, 500), cameraPosition: SIMD2(500, 250), worldYDown: true
@@ -83,14 +92,18 @@ enum Harness {
             "previewPreservedState": previewPreservedState,
             "previewRestores": preview == smoothRestored,
             "previewZeroDelay": smoother.preview(delta: 0.01, delay: 0) == zeroDelay,
-            "root": vector(SceneLayerParallax.resolve(layerID: 1, nodesByID: nodes)?.depth),
-            "inherited": vector(SceneLayerParallax.resolve(layerID: 3, nodesByID: nodes)?.depth),
-            "inheritedSource": SceneLayerParallax.resolve(layerID: 3, nodesByID: nodes)?.sourceLayerID ?? -1,
-            "blocked": vector(SceneLayerParallax.resolve(layerID: 5, nodesByID: nodes)?.depth),
-            "blockedSource": SceneLayerParallax.resolve(layerID: 5, nodesByID: nodes)?.sourceLayerID ?? -1,
-            "partialChain": vector(SceneLayerParallax.resolve(layerID: 6, nodesByID: nodes)?.depth),
-            "cycle": vector(SceneLayerParallax.resolve(layerID: 7, nodesByID: nodes)?.depth),
-            "missing": SceneLayerParallax.resolve(layerID: 404, nodesByID: nodes) == nil,
+            "root": vector(depths[1]?.depth),
+            "inherited": vector(depths[3]?.depth),
+            "inheritedSource": depths[3]?.sourceLayerID ?? -1,
+            "blocked": vector(depths[5]?.depth),
+            "blockedSource": depths[5]?.sourceLayerID ?? -1,
+            "partialChain": vector(depths[6]?.depth),
+            "cycle": vector(depths[7]?.depth),
+            "cycleSources": [7, 8, 9, 10].map { depths[$0]?.sourceLayerID ?? -1 },
+            "selfAndMissingParent": [11, 12].map { vector(depths[$0]?.depth) },
+            "blockedCycleSources": [13, 14, 15].map { depths[$0]?.sourceLayerID ?? -1 },
+            "orderIndependent": depths == reversed,
+            "missing": depths[404] == nil,
             "disabled": vector(SceneLayerParallax.offset(
                 resolution: depth, configuration: disabled,
                 layerPosition: center, mouseNormalized: SIMD2(1, -1)
@@ -173,7 +186,11 @@ class SceneLayerParallaxTests(unittest.TestCase):
         self.assertEqual(self.result["blocked"], [12, 13])
         self.assertEqual(self.result["blockedSource"], 5)
         self.assertEqual(self.result["partialChain"], [12, 13])
-        self.assertIn(self.result["cycle"], ([16, 17], [18, 19]))
+        self.assertEqual(self.result["cycle"], [18, 19])
+        self.assertEqual(self.result["cycleSources"], [8, 7, 8, 7])
+        self.assertEqual(self.result["selfAndMissingParent"], [[24, 0], [0, 0]])
+        self.assertEqual(self.result["blockedCycleSources"], [14, 14, 14])
+        self.assertTrue(self.result["orderIndependent"])
         self.assertTrue(self.result["missing"])
         self.assertEqual(self.result["disabled"], [0, 0])
         self.assertEqual(self.result["zeroDepth"], [0, 0])

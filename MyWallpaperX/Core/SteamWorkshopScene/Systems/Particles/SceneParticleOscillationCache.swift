@@ -294,6 +294,13 @@ nonisolated extension SceneParticleSimulator {
         _ plan: SceneParticleOperatorBlendPlan,
         _ life: Double
     ) -> Double {
+        Self.operatorBlend(plan, life)
+    }
+
+    nonisolated static func operatorBlend(
+        _ plan: SceneParticleOperatorBlendPlan,
+        _ life: Double
+    ) -> Double {
         var result = 1.0
         if plan.hasBlendIn {
             result *= SceneParticleSimulationMath.changeAmount(

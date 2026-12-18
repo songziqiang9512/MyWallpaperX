@@ -371,6 +371,12 @@ class SceneResolvedMaterialTemplateTests(unittest.TestCase):
     def test_failures_are_bounded_and_finalizer_codes_are_stable(self) -> None:
         self.assert_contracts(["failureDetailsBounded", "finalizerFailuresStable"])
 
+    def test_cold_material_projection_matches_legacy_collision_and_scope_rules(self) -> None:
+        self.assert_contracts([
+            "preparedMaterialFirstLayerAndNormalizedPath", "preparedMaterialReportsCollisionCount",
+            "preparedMaterialReportsZeroMatches", "preparedMaterialRetainsPathAndInstanceBoundaries",
+        ])
+
     def test_source_material_uses_real_pass_identity_and_shared_projection(self) -> None:
         self.assert_contracts([
             "sourceResolved", "sourceNoEffectIdentity", "sourceSharedTextureProjection",

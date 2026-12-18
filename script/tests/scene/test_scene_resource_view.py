@@ -346,12 +346,18 @@ enum Harness {
             && namespace.resource(relativePath: keys[2])?.fileSize == 2
             && namespace.invariantResource(relativePath: keys[2])?.fileSize == 1
             && namespace.invariantResource(relativePath: "  ./particles\\late.json\n")?.fileSize == 1
+        let aliasRoot = loose.appendingPathComponent("materials/../", isDirectory: true)
+        let alias = SceneResourceIndexBuilder().buildWithCompleteness(rootURL: aliasRoot)
+        let canonical = SceneResourceIndexBuilder().buildWithCompleteness(rootURL: loose)
+        let sameRelativeEntries = alias.index.resources.map { [$0.relativePath, String($0.fileSize)] }
+            == canonical.index.resources.map { [$0.relativePath, String($0.fileSize)] }
         let kindPaths = [
             "scene.json", "SCENE.PKG", "shaders\\blobssm_1\\frame.DXS", "shaders/pass.js",
             "effects/bloom/effect.json", "materials\\星空.TEX", "materials/blobssm/settings.json",
             "models/actor.js", "particles/smoke.js", "fonts/main.ttf", "scripts/overlay.JS", "scripts/overlay.js.txt"
         ]
         let result: [String: Any] = [
+            "looseRootAlias": alias.isComplete && canonical.isComplete && sameRelativeEntries,
             "stableLookups": stableLookups,
             "distinctRules": distinctRules,
             "resourceKinds": kindPaths.map { SceneResourceIndexBuilder.kind(for: $0).rawValue },
@@ -468,6 +474,9 @@ class SceneResourceViewTests(unittest.TestCase):
 
     def test_repeated_queries_keep_first_rows_and_instance_texture_priority(self) -> None:
         self.assertTrue(self.result["stableLookups"])
+
+    def test_loose_enumeration_keeps_names_and_sizes_with_dot_parent_root(self) -> None:
+        self.assertTrue(self.result["looseRootAlias"])
 
     def test_precedence_is_package_then_loose_then_stock(self) -> None:
         self.assertEqual(

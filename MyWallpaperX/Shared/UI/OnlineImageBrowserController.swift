@@ -332,9 +332,10 @@ import Combine
               session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
               projectedArtworks == session.state.items,
               (visibleItems.span.isIdentical(to: projectedItems.span)
-                  || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })),
-              !grid.collection.visibleItems().isEmpty else { return }
-        cardTransitions.commit(ticket, collection: grid.collection)
+                  || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })) else { return }
+        let visible = grid.collection.visibleItems()
+        guard !visible.isEmpty else { return }
+        cardTransitions.commit(ticket, visibleItems: visible)
         authorTransitionTicket = nil
     }
 

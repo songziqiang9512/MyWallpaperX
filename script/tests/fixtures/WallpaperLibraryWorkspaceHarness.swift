@@ -149,7 +149,7 @@ struct WorkspacePause { let isUserPaused: Bool }
     func onStopped() {}
     func onFailed(_ value: WallpaperPlaybackSequence.Pending) {}
     func reset() {}
-    func updateInitialReadiness(loadedProviders: Set<WallpaperProvider>, existingPlaylistIDs: Set<UUID>, resetEpoch: UUID,
+    func updateInitialReadiness(loadedProviders: Set<WallpaperProvider>, existingPlaylists: [WallpaperPlaylist], resetEpoch: UUID,
                                 relationshipsReady: Bool, catalogRevision: UInt64) {}
 }
 

@@ -268,6 +268,11 @@ extension Notification.Name {
         pump()
         checks["onlineNewItemsGenerationInvalidatesSameVisibleIDPriorityWindow"] = service.prioritizedWindows == [[1, 2], [2, 3], [2, 3]]
             && pixabay.collectionView.cell(2).states.last?.title == "new 3"
+        // Exactly ordered replacement updates the existing cells without a
+        // second native snapshot, even when every row's metadata changes.
+        checks["onlineMetadataOnlyKeepsExistingCellsAndOrder"] = pixabay.collectionView.cell(0) === a
+            && pixabay.collectionView.cell(1) === b && pixabay.collectionView.cell(2) === c
+            && pixabay.dataSource.identifiers == [1, 2, 3]
         let retired = pixabay.collectionView.cell(2)
         let retiredCount = retired.states.count
         service.downloadProgressByID = [3: 0.8]

@@ -18,7 +18,7 @@ SceneScript 回调只接续上次已提交快照中属于脚本的目标。读�
 <a id="visibility-typed-fallback"></a>
 直接绑定的 layer、Puppet animation 与 effect 显隐沿相同 Bool 目标合同：已知非 Bool 属性不覆盖合法 authored Bool，冷 Document 与 BindingProgram 保同一 fallback；错型 writer 局部拒绝，不把 Slider 的0/1强转显隐，不伪造动态 producer 或 Puppet 准备标志。启动期 producer 冲突只核实际 instruction writers；fallback definition 继续提供原值，不冒充独立 Script 的竞争 writer。条件 Combo 仍走原比较域，Script/Timeline 与非法、缺失或冲突 fallback 的边界不变。退役原 Color→普通层显隐专门忽略路径，统一由真实目标类型拒绝 writer、保定义；该固定 fallback 不依赖启动 effective 值，因此不独立增加重建要求。同 key 其他真实消费者已有的重建标记和热更原子性继续保留，不能删除整个 key 或拆开通过。该合同兑现本引擎类型边界，不推断官方错型隐式转换。
 
-BindingProgram 在构造/解码时形成验证结果与索引；LaunchContext.liveState 保存当前有效输入和 revision。value-only 更新只写对应状态；资源、combo 或 topology 变化触发原准备/重建边界。混合键按原事务接纳，不能拆开通过其中几项。
+BindingProgram 在构造/解码时形成验证结果与索引；LaunchContext.liveState 保存当前有效输入和 revision。value-only 更新只写对应状态；资源、combo 或 topology 变化触发原准备/重建边界。混合键按原事务接纳，不能拆开通过其中几项。 数值绑定就地核对作者范围和消费方的范围，不建立分量数组；字段类型、有限性与灯光半径的原约束不变。
 
 绑定编译、结构验证和运行诊断排序时，每项只生成一次完整排序键，不跨排序缓存。编译器和验证器用相同的目标、路径、属性名及原分隔符排列指令；同键保持输入次序。重复指令仍按目标拒绝，诊断取排序后的第一条；重复定义的诊断仍取该目标的首条输入指令。
 

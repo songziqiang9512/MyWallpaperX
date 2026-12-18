@@ -82,28 +82,16 @@ AUTHORED_EFFECT_PLANNING_SOURCES = scene_swift_source_relpaths_by_basename(
     "authored_effect_planning_support"
 )
 
-CURRENT_SOURCE_PATHS = (
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneJSONValue.swift"],
+CURRENT_SOURCE_PATHS = tuple(dict.fromkeys((
+    *scene_swift_source_relpaths("shader_contract_resource_resolution"),
     AUTHORED_EFFECT_PLANNING_SOURCES["SceneAuthoredEffectRenderPlan.swift"],
     AUTHORED_EFFECT_PLANNING_SOURCES["SceneAuthoredMaterialResolver.swift"],
     "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneMaterialRenderState.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneMaterialRenderState+Compilation.swift",
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceGraph.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderLegacyAnnotationJSON.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderContract.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceGraphBuilder.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceResolver.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneResourceView.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneResourceIndex.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneBuiltinShaderIdentity.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderContractLoader.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES[
-        "SceneShaderContractLoader+SourceGraph.swift"
-    ],
     *AUTHORED_SHADER_FRONTEND_SOURCES,
     "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureSampling.swift",
     *AUTHORED_SHADER_PREPARATION_SOURCES,
-)
+)))
 
 
 HARNESS_SOURCE = r'''
@@ -357,7 +345,7 @@ private enum CorpusHarness {
             )
             var contracts: [String: SceneShaderContract] = [:]
             for reference in shaderReferences {
-                let loaded = loadContracts(
+                let loaded = try loadContracts(
                     reference: reference,
                     resourceView: resourceView
                 )
@@ -516,9 +504,9 @@ private enum CorpusHarness {
     private static func loadContracts(
         reference: String,
         resourceView: SceneResourceView
-    ) -> [SceneShaderContract] {
+    ) throws -> [SceneShaderContract] {
 #if R2_CURRENT
-        SceneShaderContractLoader().load(
+        try SceneShaderContractLoader().load(
             shaderReferences: [reference],
             resourceView: resourceView
         )
@@ -533,6 +521,7 @@ private enum CorpusHarness {
 #endif
     }
 
+#if !R2_CURRENT
     private static func sourceRootURL(
         reference: String,
         resourceView: SceneResourceView
@@ -547,6 +536,7 @@ private enum CorpusHarness {
         }
         return resourceView.primaryRootURL
     }
+#endif
 
     private static func contractRecord(
         sampleID: String,
@@ -723,7 +713,7 @@ private enum CorpusHarness {
         let resolution = SceneAuthoredMaterialResolver.resolve(
             node: node,
             graph: graph,
-            descriptor: descriptor
+            prepared: .init(descriptor)
         )
         guard resolution.isResolved, let material = resolution.node else {
             return .init(

@@ -268,7 +268,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
 #if DEBUG
                 self.preparationTiming?.snapshotCompletedAt = ProcessInfo.processInfo.systemUptime
 #endif
-                self.host.setOutputActivity(false) { _ in }
+                self.host.setOutputActivity(false)
                 self.confirmPreparationMedia()
             }
         }
@@ -326,7 +326,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         host.usesActivationWindowLevel = true
         host.reassertSurfaceVisibilityAndRuntimeState(orderFront: true)
         host.handle(.setVolume(desiredVolume))
-        host.setOutputActivity(true) { _ in }
+        host.setOutputActivity(true)
         CATransaction.flush()
         let identity = request.identity
         let timeout = DispatchWorkItem { [weak self] in
@@ -426,7 +426,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         activation = nil; committed = false
         host.defersPresentation = true
         host.usesActivationWindowLevel = false
-        host.setOutputActivity(false) { _ in }
+        host.setOutputActivity(false)
         host.reassertSurfaceVisibilityAndRuntimeState(orderFront: false)
         if deferred { emit(.activationDeferred(identity, reason)) }
         else { emit(.activationFailed(identity, reason)); emit(.error(reason)) }
@@ -451,7 +451,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         for surface in host.surfaces.values { surface.window.orderOut(nil) }
         pendingCancellation = identity
         activityID = nil
-        host.setOutputActivity(false) { _ in }
+        host.setOutputActivity(false)
         confirmCancellation(identity)
     }
 
@@ -470,7 +470,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         guard !active || committed || activation != nil else { return }
         activityID = id
         if !active { activationMediaReady = false }
-        host.setOutputActivity(active, volumeOnGrant: active && !committed ? desiredVolume : nil) { _ in }
+        host.setOutputActivity(active, volumeOnGrant: active && !committed ? desiredVolume : nil)
         confirmOutputActivity(active, id: id)
     }
 

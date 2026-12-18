@@ -733,8 +733,62 @@ enum Harness {
         ]
     }
 
+    static func uniqueDescriptorEvidence() -> [String: Bool] {
+        let input = descriptor(materialCombos: [["MODE": 1]])
+        let node = material(nodeIndex: 0, ordinal: 0, target: output,
+                            conditions: condition("MODE", 1))
+        let product = graph(targets: [], nodes: [node])
+        func failure(_ result: Result<Product, SceneGraphAdmissionFailure>, path: String) -> Bool {
+            guard case let .failure(error) = result else { return false }
+            return error == .init(code: .descriptorMismatch, path: path)
+        }
+        func indexed(
+            _ layer: SceneRenderDescriptor.Layer?,
+            _ matches: [SceneRenderDescriptor.MaterialPassDescriptor]
+        ) -> Result<Product, SceneGraphAdmissionFailure> {
+            let others = (1...256).map {
+                SceneRenderDescriptor.MaterialPassDescriptor(
+                    id: "unrelated-\($0)", materialPath: "materials/extra-\($0).json", combos: [:]
+                )
+            }
+            let material = SceneGraphAdmissionCompiler.materialLookup(
+                others + matches, expectedGraphSize: 32)
+            return SceneGraphAdmissionCompiler.compile(
+                graph: product, layer: { layer }, material: material,
+                functions: nil, schemaEvidence: .unavailable
+            )
+        }
+        let alias = SceneRenderDescriptor.MaterialPassDescriptor(
+            id: "material-0", materialPath: "MATERIALS\\0.JSON", combos: ["MODE": 1]
+        )
+        let wrong = SceneRenderDescriptor.MaterialPassDescriptor(
+            id: "material-0", materialPath: "materials/wrong.json", combos: ["MODE": 1]
+        )
+        let duplicateLayer = SceneRenderDescriptor(layers: input.layers + input.layers,
+            materialPasses: input.materialPasses)
+        let duplicatePass = SceneRenderDescriptor(layers: input.layers,
+            materialPasses: input.materialPasses + [alias])
+        func outputMatches(_ result: Result<Product, SceneGraphAdmissionFailure>) -> Bool {
+            guard case let .success(value) = result,
+                  case let .success(original) = compile(product, input) else { return false }
+            return value.graph.nodes.map(\.nodeIndex) == original.graph.nodes.map(\.nodeIndex)
+                && value.conditionSnapshot == original.conditionSnapshot
+                && value.composeTransitions == original.composeTransitions
+        }
+        return [
+            "sameIndexedProduct": outputMatches(indexed(input.layers[0], [alias])),
+            "duplicateLayer": failure(compile(product, duplicateLayer), path: "effect"),
+            "duplicatePass": failure(compile(product, duplicatePass), path: "node[0]"),
+            "missingLayer": failure(indexed(nil, [alias]), path: "effect"),
+            "missingPass": failure(indexed(input.layers[0], []), path: "node[0]"),
+            "duplicateIndexedPass": failure(indexed(input.layers[0], input.materialPasses + [alias]), path: "node[0]"),
+            "wrongPath": failure(indexed(input.layers[0], [wrong]), path: "node[0]"),
+        ]
+    }
+
     static func main() throws {
         let report: [String: Any] = [
+            "descriptor": uniqueDescriptorEvidence(),
             "fluid": fluidEvidence(),
             "conditions": conditionEvidence(),
             "compose": composeEvidence(),
@@ -789,6 +843,8 @@ class SceneGraphAdmissionCompilerTests(unittest.TestCase):
 
         report = json.loads(completed.stdout)
         self.assertTrue(all(report["scope"].values()), report["scope"])
+        self.assertEqual(len(report["descriptor"]), 7)
+        self.assertTrue(all(report["descriptor"].values()), report["descriptor"])
         self.assertEqual(
             report["fluid"],
             {

@@ -15,6 +15,7 @@ SCENE = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene'
 NORMALIZATION = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyNormalizationSupport.swift'
 
 PROBE = r'''
+import CoreFoundation
 import Foundation
 struct SteamWorkshopService { __WEB_METHODS__ }
 @main enum Probe {
@@ -54,13 +55,13 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             && SteamWorkshopService.wallpaperEngineLanguageCode(for: "zh-Hans-CN") == "zh-chs"
             && SteamWorkshopService.wallpaperEngineLanguageCode(for: "pt_BR") == "pt-br"
         facts["web-author-table-interface-keeps-input-behavior"] = SteamWorkshopService.webProjectLocalization(from: root)[token] == "Author theme"
-        facts["web-explicit-author-priority"] = SteamWorkshopService.localizedWebString(token, localization: [token: "Author visible"]) == "Author visible"
-        facts["web-unknown-preserves-text"] = SteamWorkshopService.localizedWebString(unknown, localization: [:]) == unknown
         facts["fixture-loads-real-standard-vocabulary"] = WorkshopPropertyDisplayResolver().string("ui_close") != "ui_close"
         func webInputs(_ localization: [String: String]) -> SteamWorkshopService.WebDisplayConditionInputs {
+            let localization = WorkshopPropertyLocalization(flat: localization)
             let options = SteamWorkshopService.webPropertyOptions(
-                from: [["label": "ui_close", "value": 0]], localization: localization,
-                displayResolver: .init(localization: .init(flat: localization)))
+                from: [["label": "ui_close", "value": 0]],
+                authoredResolver: .init(localization: localization, vocabulary: .empty),
+                displayResolver: .init(localization: localization))
             let definition = SteamWorkshopWebPropertyDefinition(key: "mode", title: "Own mode", kind: .combo,
                 runtimeType: "combo", order: 0, minimumValue: nil, maximumValue: nil,
                 allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil,
@@ -96,6 +97,19 @@ struct SteamWorkshopService { __WEB_METHODS__ }
         facts["web-decoration-does-not-become-key-title"] = parsed.first { $0.key == "empty_decoration" }?.displayTitle == ""
         let rule = parsed.first { $0.key == "pure_rule" }!
         facts["web-parser-retains-rule-only-markup"] = WorkshopPropertyTextContent(markup: rule.displayTitleMarkup!).segments == [.separator]
+        let localized = SteamWorkshopService.webPropertyDefinitions(projectRoot: ["general": [
+            "localization": ["zh-cht": ["ui_close": "作者<br>關閉", "suppressed": ""],
+                             "zh-chs": ["ui_close": "作者关闭"]],
+            "properties": ["localized": ["type": "combo", "text": "ui_close", "value": "", "options": [
+                ["label": "ui_close", "value": "matched"],
+                ["label": "suppressed", "value": "empty"], ["label": unknown, "value": "raw"]]]]
+        ]], languageKeys: ["zh-hant-tw", "zh", "en-us"]).first!
+        facts["web-authored-lookup-keeps-legacy-value-and-visible-text"] =
+            localized.title == "作者 / 關閉" && localized.displayTitle == "作者\n關閉" &&
+            localized.displayTitleMarkup == "作者<br>關閉" &&
+            localized.options[0].label == "作者 / 關閉" && localized.options[0].displayLabel == "作者\n關閉" &&
+            localized.options[1].label.isEmpty && localized.options[1].displayLabel == "" &&
+            localized.options[2].label == unknown && localized.options[2].value == .string("raw")
         let encoded = try JSONEncoder().encode(full)
         let decoded = try JSONDecoder().decode(SteamWorkshopWebPropertyDefinition.self, from: encoded)
         facts["web-cache-roundtrip-preserves-display-and-original-inputs"] = decoded == full
@@ -168,8 +182,6 @@ class WorkshopPropertyDisplayLocalizationTests(unittest.TestCase):
     def test_resolver_web_interfaces_and_real_project_import(self):
         normalization = NORMALIZATION.read_text()
         signatures = ['    nonisolated static func webProjectLocalization(',
-            '    nonisolated static func localizedWebString(',
-            '    nonisolated static func localizedWebPropertyDisplayString(',
             '    nonisolated static func wallpaperEngineLanguageCode(',
             '    nonisolated static func normalizedWebDisplayText(', '    private nonisolated static func normalizedWebDisplaySegments(',
             '    private nonisolated static func collapseRepeatedWebDisplaySegments(',
@@ -180,7 +192,8 @@ class WorkshopPropertyDisplayLocalizationTests(unittest.TestCase):
             '    nonisolated static func normalizedWebPropertyFileType('])
         definitions = NORMALIZATION.with_name('SteamWorkshopService+WebPropertyDefinitions.swift').read_text()
         methods.extend(method_body(definitions, s) for s in [
-            '    nonisolated static func webPropertyDefinitions(', '    nonisolated static func trimmedNonEmptyString('])
+            '    nonisolated static func webPropertyDefinitions(', '    nonisolated static func trimmedNonEmptyString(',
+            '    private nonisolated static func authoredWebSliderStep('])
         source = PROBE.replace('__WEB_METHODS__', '\n'.join(methods))
         with tempfile.TemporaryDirectory(prefix='mwx-property-display-') as directory:
             work = Path(directory)

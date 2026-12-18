@@ -15,6 +15,10 @@ root local/world、layer/world/camera、attachment 与 child space 分别保身�
 
 [AlphaChange、SizeChange 与 ColorChange](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator%2BOperators.swift)各自在执行期间借用当前存活粒子的连续区间，只写对应字段，不逐粒子读回并替换整个状态。已死亡的前缀不参与运算，存活区间与本步归一化粒龄都从下标 0 开始。保留旧快照时仍由数组写时复制隔离；不跨算子持有指针或合并不同曲线。见[前缀与快照检查](../../../script/tests/scene/test_scene_particle_prewarm_work.py)。
 
+[有界 Boids](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator%2BBoids.swift)在同一模拟步按对称距离筛选粒子对；各粒子的邻居仍按原 live 下标累计。先汇总，两侧速度均使用同一旧输入，最后才写回原缓冲，不为拿旧速度复制完整粒子状态。无相邻的群在借用可写缓冲前退出，旧帧的存储保持共享。既有最多 64 粒子、仅对齐与凝聚、原距离与输出合法边界不变；不扩展默认拒绝项。预热和实时复用这一路。
+
+CapVelocity 与 ReduceMovement 先借用只读 live 区间，找到第一笔合法写入后再借用可写区间，仅更新速度；没有合法写入时维持旧帧共享；保原平方根、半径插值、生命混合、非有限拒绝和作者算子顺序，不改速度、时钟或 GPU 合同。
+
 源码：[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift)、[PlaybackState](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift)。
 
 <a id="prewarm-work"></a>
@@ -136,7 +140,7 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 <a id="control-point-position"></a>
 ### 控制点位置的取值职责
 
-普通控制点的位置按当前 typed 动态值、instance override、definition offset 的顺序取一个值；前两者覆盖 definition 位置，不与它相加。Emitter、Force、位置 initializer 与距离约束使用同一取值语义。组件自己的 origin/offset 仍在取得控制点之后叠加，emitter 的 origin 继续按原角度旋转，不能与 definition 的默认位置混为一项。
+普通控制点的位置按当前 typed 动态值、instance override、definition offset 的顺序取一个值；前两者覆盖 definition 位置，不与它相加。 原 typed snapshot 准备时记下有无任何已接纳的粒子字段；没有此类字段的普通壁纸跳过整组稀疏探测，有绑定仍走原查找，不再给逐层投影增加哈希或缓存。首个 SceneScript 临时粒子目标随同一快照启用查询，回滚仍保留原快照语义。Emitter、Force、位置 initializer 与距离约束使用同一取值语义。组件自己的 origin/offset 仍在取得控制点之后叠加，emitter 的 origin 继续按原角度旋转，不能与 definition 的默认位置混为一项。
 
 鼠标绑定的 definition offset 是指针偏移，仍叠加当前有效指针；缺指针的真实消费者局部不可用，不回到系统原点。位置选择与空间转换分开：world 点经当前 `SceneParticleControlPointFrame` 的同一逆矩阵转到实际模拟空间，child 再复合原 origin/scale。冷计划和 typed 帧继续拥有字段、identity 与当前供货；没有位置 registry、缓存、第二时钟或每粒子的元数据校验。CP parent/angles 的未资格语义不能由位置覆盖实验外推。现有指针位置范围内，flags 恰为1、无 parent 且 offset 为省略或三维零的有效控制点，在 DefinitionParser 把静态三分量零角字面归入已有省略角度表示，Emitter、Around 和 Force 继续共用原 pointer 位置。带绑定的角度、非零和错型字段、父绑定及其它 flags 保原规则，动态角度仍走现有输入。本次不新增帧内比较、RNG 或 renderer 分支。验收固定移动路径，对照作者零角与省略，覆盖无指针、非零和改名，分别观察 SpriteTrail 与 Rope 的真实跟随。
 

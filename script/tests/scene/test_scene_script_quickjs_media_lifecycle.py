@@ -272,7 +272,7 @@ static int publish_video_row(MWXSceneQuickJSDomain *domain, uint64_t generation,
     char diagnostic[512] = {0};
     int failures = check(mwx_scene_quickjs_domain_begin_layer_snapshot(domain, generation, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "prepared-only snapshot begins", diagnostic);
-    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, row, 1,
+    failures += check(mwx_scene_quickjs_domain_stage_video_observations(domain, row, 1, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "renderer observation stages", diagnostic);
     failures += check(mwx_scene_quickjs_domain_commit_layer_snapshot(domain,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "renderer observation commits", diagnostic);

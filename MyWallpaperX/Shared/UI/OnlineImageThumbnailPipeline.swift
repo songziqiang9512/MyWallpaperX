@@ -77,12 +77,20 @@ nonisolated private final class OnlineImageThumbnailPriorityState: @unchecked Se
 }
 
 actor OnlineImageThumbnailRequestCoordinator {
-    private struct InFlightRequest {
+    // Actor-owned request identity. Joining must mutate the existing lease
+    // table rather than copy it out of the dictionary for every consumer.
+    private final class InFlightRequest {
         let id: UUID
         let task: Task<Void, Never>
         let priority: OnlineImageThumbnailPriorityState
         let scopeID: String?
         var consumers: [UUID: CheckedContinuation<ThumbnailEncodedSource?, Never>]
+
+        init(id: UUID, task: Task<Void, Never>, priority: OnlineImageThumbnailPriorityState,
+             scopeID: String?, consumerID: UUID, consumer: CheckedContinuation<ThumbnailEncodedSource?, Never>) {
+            self.id = id; self.task = task; self.priority = priority; self.scopeID = scopeID
+            consumers = [consumerID: consumer]
+        }
     }
 
     static let shared = OnlineImageThumbnailRequestCoordinator()
@@ -108,14 +116,13 @@ actor OnlineImageThumbnailRequestCoordinator {
         return await withTaskCancellationHandler {
             guard !Task.isCancelled else { return nil }
             return await withCheckedContinuation { continuation in
-                if var request = inFlight[key] {
+                if let request = inFlight[key] {
                     request.consumers[consumerID] = continuation
                     if priority == .visible, request.priority.current() == .prefetch {
                         request.priority.promote()
                         let requestID = request.id
                         Task { await scheduler.promote(requestID) }
                     }
-                    inFlight[key] = request
                     return
                 }
                 let requestID = UUID()
@@ -143,7 +150,7 @@ actor OnlineImageThumbnailRequestCoordinator {
                     finish(key: key, requestID: requestID, input: input)
                 }
                 inFlight[key] = InFlightRequest(id: requestID, task: task, priority: priorityState, scopeID: source.scopeID,
-                    consumers: [consumerID: continuation])
+                    consumerID: consumerID, consumer: continuation)
             }
         } onCancel: {
             Task { await self.cancelConsumer(consumerID, forKey: key) }
@@ -160,12 +167,12 @@ actor OnlineImageThumbnailRequestCoordinator {
     }
 
     private func cancelConsumer(_ id: UUID, forKey key: String) {
-        guard var request = inFlight[key], let continuation = request.consumers.removeValue(forKey: id) else { return }
+        guard let request = inFlight[key], let continuation = request.consumers.removeValue(forKey: id) else { return }
         continuation.resume(returning: nil)
         if request.consumers.isEmpty {
             inFlight.removeValue(forKey: key)
             request.task.cancel()
-        } else { inFlight[key] = request }
+        }
     }
 
     private func finish(key: String, requestID: UUID, input: ThumbnailEncodedSource?) {

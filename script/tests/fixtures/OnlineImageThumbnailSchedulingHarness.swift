@@ -255,6 +255,31 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(receipt?.data == Data([7, 8]) && receipt === peer,
             "coalesced consumers received separate encoded identities")
 
+        // One response is shared even after many leaves concurrently join and
+        // half withdraw. All remaining consumers get the same immutable receipt.
+        let cohortURL = url("shared-cohort")
+        let cohort = (0..<48).map { index in
+            Task { await coordinator.loadEncodedSource(for: .init(url: cohortURL),
+                priority: index % 3 == 0 ? .visible : .prefetch) }
+        }
+        try await eventually("all consumers join one pending request") {
+            let count = await coordinator.consumerCount(cohortURL)
+            return count == cohort.count && ControlledThumbnailProtocol.state.count(cohortURL) == 1
+        }
+        for index in cohort.indices where index.isMultiple(of: 2) { cohort[index].cancel() }
+        for index in cohort.indices where index.isMultiple(of: 2) {
+            try expect(await cohort[index].value == nil, "cancelled member of shared cohort received data")
+        }
+        try expect(await coordinator.consumerCount(cohortURL) == 24, "cancelled cohort held the other consumers")
+        ControlledThumbnailProtocol.state.deliver(cohortURL, data: Data([4, 9]))
+        let cohortReceipt = await cohort[1].value
+        try expect(cohortReceipt?.data == Data([4, 9]), "live cohort had no response")
+        for index in cohort.indices where !index.isMultiple(of: 2) {
+            try expect(await cohort[index].value === cohortReceipt, "cohort got different encoded response lease")
+        }
+        try expect(await coordinator.consumerCount(cohortURL) == 0
+            && ControlledThumbnailProtocol.state.count(cohortURL) == 1, "cohort did not retire its sole request")
+
         let lastURL = url("last-consumer")
         let last = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible) }
         try await eventually("last started") { ControlledThumbnailProtocol.state.count(lastURL) == 1 }

@@ -17,8 +17,11 @@ extension SteamWorkshopService {
             return []
         }
 
-        let localization = Self.webProjectLocalization(from: root, languageKeys: languageKeys)
-        let displayResolver = WorkshopPropertyDisplayResolver(localization: .init(flat: localization), languageKeys: languageKeys)
+        let localization = WorkshopPropertyLocalization(flat: Self.webProjectLocalization(from: root, languageKeys: languageKeys))
+        // Conditions and ordering keep the author's text; the curated fallback
+        // belongs only to visible labels and markup.
+        let authoredResolver = WorkshopPropertyDisplayResolver(localization: localization, languageKeys: languageKeys, vocabulary: .empty)
+        let displayResolver = WorkshopPropertyDisplayResolver(localization: localization, languageKeys: languageKeys)
         var definitions: [SteamWorkshopWebPropertyDefinition] = []
         for (key, rawValue) in properties {
             guard let propertyObject = rawValue as? [String: Any] else {
@@ -55,7 +58,7 @@ extension SteamWorkshopService {
                     key: key,
                     title: Self.webPropertyTitle(
                         key: key,
-                        rawTitle: rawTitle.flatMap { Self.localizedWebString($0, localization: localization) }
+                        rawTitle: rawTitle.flatMap { Self.normalizedWebDisplayText(authoredResolver.string($0)) }
                     ),
                     kind: kind,
                     runtimeType: runtimeType,
@@ -76,15 +79,16 @@ extension SteamWorkshopService {
                     defaultValue: value,
                     options: Self.webPropertyOptions(
                         from: propertyObject["options"] ?? propertyObject["values"],
-                        localization: localization, displayResolver: displayResolver
+                        authoredResolver: authoredResolver, displayResolver: displayResolver
                     ),
                     stepValue: rawType == "slider"
                         ? Self.authoredWebSliderStep(propertyObject["step"], allowsFractional: allowsFractional) : nil
             )
             let displayTitle = propertyObject["text"] as? String
                 ?? ((kind == .label || kind == .group) ? "" : definition.title)
-            definition.displayTitle = Self.localizedWebPropertyDisplayString(displayTitle, resolver: displayResolver)
-            definition.displayTitleMarkup = displayResolver.string(displayTitle)
+            let markup = displayResolver.string(displayTitle)
+            definition.displayTitle = WorkshopPropertyDisplayResolver.plainText(markup) ?? ""
+            definition.displayTitleMarkup = markup
             definitions.append(definition)
         }
 

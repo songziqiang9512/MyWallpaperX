@@ -46,56 +46,42 @@ extension SteamWorkshopService {
         lazy var pathlikePresetValues = bindingContext?.pathlikePresetValues
             ?? webShellResourcePathLikePresetValues(for: record, presets: authoredPresets)
         lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys ?? WebAuthorBindingContext.normalizedPathlikeKeys(pathlikePresetValues)
-        var runtimeProperties = Dictionary(uniqueKeysWithValues: resolvedDefinitions.map { definition in
-            let rawValue = effectiveValues[definition.key] ?? definition.defaultValue
-            return (
-                definition.key,
-                resolvedWebRuntimeProperty(
-                    forKey: definition.key,
-                    definition: definition,
-                    rawValue: rawValue,
-                    record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys
-                )
-            )
-        })
-
-        let missingPathlikePresetKeys = pathlikePresetValues.keys.filter { runtimeProperties[$0] == nil }
-        for key in missingPathlikePresetKeys {
-            guard let rawValue = effectiveValues[key] ?? pathlikePresetValues[key] else { continue }
-            let binding = resolvedWebResourceBinding(
-                forKey: key,
-                definition: nil,
-                rawValue: rawValue,
+        // Keep the values for the minimal fallback, not a separate binding
+        // table. Each normal payload uses the binding while it is in scope.
+        var runtimeValues = [String: SteamWorkshopWebPropertyValue](minimumCapacity: resolvedDefinitions.count)
+        var normalizedProperties: [String: [String: Any]] = [:]
+        lazy var conditionInputs = WebDisplayConditionInputs(values: effectiveValues, definitions: resolvedDefinitions)
+        for definition in resolvedDefinitions {
+            let property = resolvedWebRuntimeProperty(
+                forKey: definition.key, definition: definition,
+                rawValue: effectiveValues[definition.key] ?? definition.defaultValue,
                 record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys
             )
-            let value = binding.flatMap { $0.resolvedPath }.map(SteamWorkshopWebPropertyValue.string) ?? rawValue
-            runtimeProperties[key] = (value, binding)
-        }
-
-        lazy var conditionInputs = WebDisplayConditionInputs(values: effectiveValues, definitions: resolvedDefinitions)
-        var normalizedProperties: [String: [String: Any]] = [:]
-        for definition in resolvedDefinitions where definition.kind != .label && definition.kind != .group {
-            let property = runtimeProperties[definition.key]
-            normalizedProperties[definition.key] = resolvedWebRuntimePropertyPayload(
-                for: definition,
-                runtimeValue: property?.value ?? definition.defaultValue,
-                binding: property?.binding,
-                visibleOptions: visibleWebPropertyOptions(for: definition, inputs: conditionInputs)
-            )
-        }
-
-        for key in missingPathlikePresetKeys {
-            guard normalizedProperties[key] == nil,
-                  let runtimeValue = runtimeProperties[key]?.value else {
-                continue
+            let previousValue = runtimeValues.updateValue(property.value, forKey: definition.key)
+            precondition(previousValue == nil, "Duplicate author property key")
+            if definition.kind != .label && definition.kind != .group {
+                normalizedProperties[definition.key] = resolvedWebRuntimePropertyPayload(
+                    for: definition, runtimeValue: property.value, binding: property.binding,
+                    visibleOptions: visibleWebPropertyOptions(for: definition, inputs: conditionInputs)
+                )
             }
-            normalizedProperties[key] = Self.webRuntimeFallbackPropertyPayload(forKey: key, value: runtimeValue)
+        }
+
+        for (key, presetValue) in pathlikePresetValues where runtimeValues[key] == nil {
+            let rawValue = effectiveValues[key] ?? presetValue
+            let binding = resolvedWebResourceBinding(
+                forKey: key, definition: nil, rawValue: rawValue, record: record,
+                bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys
+            )
+            let value = binding.flatMap { $0.resolvedPath }.map(SteamWorkshopWebPropertyValue.string) ?? rawValue
+            runtimeValues[key] = value
+            normalizedProperties[key] = Self.webRuntimeFallbackPropertyPayload(forKey: key, value: value)
         }
 
         if !normalizedProperties.isEmpty, let json = Self.encodeWebRuntimeProperties(normalizedProperties) {
             return json
         }
-        return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeProperties.mapValues { $0.value })
+        return Self.webRuntimePropertyPayloadJSON(definitions: [], values: runtimeValues)
     }
 
     private static func encodeWebRuntimeProperties(_ payload: [String: [String: Any]]) -> String? {

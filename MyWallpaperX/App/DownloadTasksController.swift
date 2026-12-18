@@ -97,10 +97,7 @@ import Combine
             return url
         }
         let pixabayContent = pixabay.downloadedContent
-        let imageEntries = images.snapshot.records
-        lazy var imageIndices = Dictionary(imageEntries.indices.lazy.map {
-            (imageEntries[$0].id, $0)
-        }, uniquingKeysWith: { first, _ in first })
+        let imageSnapshot = images.snapshot
         var current = jobs.map { job -> DownloadTaskRow in
             let reference = WallpaperReference(provider: .steamWorkshop, sourceID: job.workshopItemId)
             let phase = steamPhase(job)
@@ -153,9 +150,9 @@ import Combine
             let available: Bool
             if reference.provider == .pixabay, let id = Int(reference.sourceID), let record = pixabayContent.entry(id: id) {
                 available = record.isAvailable; localKey = record.thumbnailSourceKey ?? record.localURL.absoluteString
-            } else if let id = OnlineImageAssetID(reference: reference), let index = imageIndices[id] {
+            } else if let id = OnlineImageAssetID(reference: reference), let entry = imageSnapshot.firstRecord(for: id) {
                 available = !images.snapshot.unavailable.contains(id)
-                localKey = imageEntries[index].revision.uuidString
+                localKey = entry.revision.uuidString
             } else { available = false; localKey = nil }
             var actions: Set<DownloadTaskAction> = [.removeHistory]
             if available { actions.insert(.revealFile) }

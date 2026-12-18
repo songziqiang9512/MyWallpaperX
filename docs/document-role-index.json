@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a176cd751a79590c82a5399450968a5afce295942ea3a8b199f8021afcf21984",
+        "sourceSHA256": "7eb2934136666d0bd46bf4993f21122359eacc89026fc926f17ff41478ea68d1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。",
         "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
@@ -300,12 +300,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "40adb54b57ef98391b225f4ddb652913ea1df850ef12eed88608a6c4a83e1445",
+        "sourceSHA256": "aad4026c3a7686c1c9354e0c1eab27968e2034d6aa96cebd1392d3dd6bad13fd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界。",
+        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界；复核撤销/重做的成员位置界限、错误优先级和事务别名查询语句复用；复核网格稀疏多选和 Shift 锚点复用的当前行号、重复身份与顺序。核对随机轮换失败后的剩余排名、历史顺序、票据和来源改版边界。复核目录会话与启动、手动恢复在未知列表、确定删除及晚回执下的关系快照消费。 核对宿主及作者网格就绪、卡片实例顺序、减少动态与 Steam 多状态同轮发布。 复核名称稀疏搜索在连续/交错列表中的首成员、去重和原序。 复核 Pixabay 元数据更新不重建快照、重入按原生顺序找行与正常键盘定位。 对照播放列表封面同序回执、拖排与延后动作，以及两类网格首个原生布局锚点。",
         "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
       }
     },
@@ -941,13 +941,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 准备、启动与缓存",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "04d06f94798cad37409f0955079191a1ced5473db1371dc4a0d7014ce78efa5b",
+        "sourceSHA256": "c672dbdc1643e912e39d582f519ce6d5d222948df5c65b16d7b464d68dd80dc2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对完成缓存单条／多条淘汰，以及两个 Shader 磁盘层共享的保留规则。",
-        "limitations": "Linux 完成存储与目录夹具；未验证 macOS 编译器、真实缓存命中或 App 首帧。"
+        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。",
+        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。"
       }
     },
     {
@@ -956,13 +956,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "47825364f47de15310550e2bcb862b5ad3dc74d36cf5cdb50f640a1084180fb5",
+        "sourceSHA256": "2278f4e13faadd777b1975b059b477f339462fe77eaece066c6fdf748db0e223",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态 MDL 顶点展开与索引上传，并保留 PKGV 跨页读取、资源使用期与 VP9 包边界。",
-        "limitations": "Linux 测试覆盖 MDL Reader 和上传字节；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据。",
+        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
       }
     },
     {
@@ -991,13 +991,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "39eecf930e897090ef16d9329dc5d3633d0de63c8d3cf4cdde7ba6cac719317e",
+        "sourceSHA256": "fcb0ff22f2ace3782a4ed51bff00add81883506e5f8638298500a801e885415b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入。",
-        "limitations": "Linux 解析器及前后差分；未在 macOS 验证真实作品的首帧、蒙皮或 GPU。"
+        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入；本轮复核整棵层级的视差深度继承、断开传播与循环原停止位置。",
+        "limitations": "Linux 解析器、视差 CPU 继承及前后差分；未在 macOS 验证真实作品的首帧、视差画面、蒙皮或 GPU。"
       }
     },
     {
@@ -1084,13 +1084,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "217709f406f6dea58aeeccfe9f87e4b1018692d77a8fbe9bb0794080675dfc22",
+        "sourceSHA256": "9f67d05d0f2257ca0c6df6f8f9c323205395d6bbcd3f7dddf27e5f211bef96b4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对动态 image 字面请求和模型失败后的保序重选；保直连、命名空间及实际路径拼写。",
-        "limitations": "仅 Linux 词法及目录解析等价对照；无原生 QuickJS/Metal、真实首帧或兼容性新结论。"
+        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。",
+        "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。"
       }
     },
     {
@@ -1173,12 +1173,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "379fca0b9b4d3e6fa85802307ea842332bb75f8d3d20d067c8bf2a7a20f9ed46",
+        "sourceSHA256": "ecaf9a011e452b4a2205d115781a9968fa20ca5eaec21793c6bc30a1a86558d7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包。",
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。",
         "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
       }
     },
@@ -1190,9 +1190,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4b57672e2df38841e5a5b0e9cf5383399a4b06e01443564b62c7465580f7a14c",
+        "sourceSHA256": "964f6f51f3a30d885070934f97f825f0c241c3ca543ec8a6559c9a622a97961d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
       }
     },
@@ -1241,12 +1241,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-17",
+      "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a780f4bdb6d27e248c889821304bc915adbe5d075558c929dfb1506dc0d21aba",
+        "sourceSHA256": "7b2c1119d9dacb5efa882d95ee45384c45a5c3c19ba441fa9175611308963d61",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。",
+        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },

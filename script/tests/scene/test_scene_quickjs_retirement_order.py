@@ -45,7 +45,7 @@ static void stage_snapshot(MWXSceneQuickJSDomain *d, uint64_t generation, int de
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "snapshot fields");
     const MWXSceneQuickJSVideoObservation video = {.duration=10, .rate=1, .loop=1, .is_playing=1,
         .available=1, .source_incarnation={11,22}};
-    check(mwx_scene_quickjs_domain_stage_video_observations(d, &video, 1,
+    check(mwx_scene_quickjs_domain_stage_video_observations(d, &video, 1, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video observation stages");
     check(mwx_scene_quickjs_domain_update_layer_video_source(d, 3, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "video consumer binds");

@@ -72,25 +72,28 @@ let webCompatibilityScriptDOMLifecycleMutation = #"""
           + 'input:not([type="hidden"]),select,textarea,canvas';
         // The cap applies to DOM order before filtering, not to the first 24 visible matches.
         const candidates = Array.prototype.slice.call(document.querySelectorAll(selector), 0, 24);
-        const regions = candidates.map((element, index) => {
-          if (!element || typeof element.getBoundingClientRect !== 'function') return null;
+        const regions = [];
+        let signature = '';
+        for (let index = 0; index < candidates.length; index++) {
+          const element = candidates[index];
+          if (!element || typeof element.getBoundingClientRect !== 'function') continue;
           const rect = element.getBoundingClientRect();
-          if (!rect || rect.width < 12 || rect.height < 12) return null;
-          if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= rootWidth || rect.top >= rootHeight) return null;
+          if (!rect || rect.width < 12 || rect.height < 12) continue;
+          if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= rootWidth || rect.top >= rootHeight) continue;
           const style = window.getComputedStyle ? window.getComputedStyle(element) : null;
-          if (style && (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none')) return null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none')) continue;
           const left = Math.max(0, Math.min(rootWidth, rect.left));
           const top = Math.max(0, Math.min(rootHeight, rect.top));
           const right = Math.max(0, Math.min(rootWidth, rect.right));
           const bottom = Math.max(0, Math.min(rootHeight, rect.bottom));
           const width = Math.max(0, right - left);
           const height = Math.max(0, bottom - top);
-          if (width < 12 || height < 12) return null;
+          if (width < 12 || height < 12) continue;
           const tagName = element.tagName ? String(element.tagName).toLowerCase() : 'node';
           const role = element.getAttribute ? String(element.getAttribute('role') || '') : '';
           const draggable = element.getAttribute ? String(element.getAttribute('draggable') || '') === 'true' : false;
           const allowsDrag = draggable || tagName === 'canvas';
-          return {
+          const region = {
             id: `${tagName || 'node'}-${role || 'default'}-${index + 1}`,
             x: left / rootWidth,
             y: top / rootHeight,
@@ -99,10 +102,10 @@ let webCompatibilityScriptDOMLifecycleMutation = #"""
             allowsClick: true,
             allowsDrag
           };
-        }).filter(Boolean);
-        const signature = regions.map((region) => {
-          return [region.id, region.x, region.y, region.width, region.height, region.allowsClick ? 1 : 0, region.allowsDrag ? 1 : 0].join(':');
-        }).join('|');
+          if (regions.length > 0) signature += '|';
+          signature += `${region.id}:${region.x}:${region.y}:${region.width}:${region.height}:1:${region.allowsDrag ? 1 : 0}`;
+          regions.push(region);
+        }
         const currentState = window.__myWallpaperInteractiveRegionState || (window.__myWallpaperInteractiveRegionState = { lastSignature: '', lastAutoRegisterAt: 0 });
         if (signature === currentState.lastSignature) return;
         window.__myWallpaperRegisterInteractiveRegions({

@@ -24,6 +24,8 @@ nonisolated extension SceneDependencyRenderPlan {
         let admittedPotentialReferences = potentialReferences.intersection(
             admittedResolvedMaterialReferences
         )
+        let productReferencesByConsumer = Dictionary(grouping: productReferences, by: \.consumerLayerID)
+        let directReferenceSet = admittedPotentialReferences.isEmpty ? [] : Set(productReferences)
         let preparedReferences = descriptor.layers.flatMap { layer in
             (preparedNamedInputBindingsByConsumerLayerID[layer.id] ?? []).flatMap { binding in
                 binding.referenceSlots.map { slot in
@@ -37,7 +39,7 @@ nonisolated extension SceneDependencyRenderPlan {
                 || $0.consumerLayerID == $0.providerLayerID
         } + admittedPotentialReferences.filter {
             preparedNamedInputBindingsByConsumerLayerID[$0.consumerLayerID] == nil
-                && !productReferences.contains($0)
+                && !directReferenceSet.contains($0)
         } + preparedReferences
         // Keep authored order and multiplicity in each bucket, including
         // optional references admitted above. These indices live only for
@@ -47,7 +49,7 @@ nonisolated extension SceneDependencyRenderPlan {
         var dependencyEdges = Self.productDependencyEdges(
             layers: descriptor.layers,
             references: references,
-            productReferences: productReferences,
+            productReferencesByConsumer: productReferencesByConsumer,
             potentialReferences: potentialReferences,
             admittedPotentialReferences: admittedPotentialReferences
         )
@@ -101,20 +103,14 @@ nonisolated extension SceneDependencyRenderPlan {
                 reachableConsumerLayerIDs.insert(binding.providerLayerID)
             }
         }
-        for reference in references where layersByID[reference.providerLayerID] != nil {
+        // Every reference with a known provider already makes its consumer a
+        // root, so reaching an effectful provider cannot unlock further edges.
+        // An unknown provider cannot introduce a reachable layer.
+        for reference in references {
+            guard let provider = layersByID[reference.providerLayerID] else { continue }
             reachableConsumerLayerIDs.insert(reference.consumerLayerID)
-        }
-        var changed = true
-        while changed {
-            changed = false
-            for reference in references
-            where reachableConsumerLayerIDs.contains(reference.consumerLayerID) {
-                guard let provider = layersByID[reference.providerLayerID],
-                      provider.effects.contains(where: { $0.visible != false }),
-                      reachableConsumerLayerIDs.insert(provider.id).inserted else {
-                    continue
-                }
-                changed = true
+            if provider.effects.contains(where: { $0.visible != false }) {
+                reachableConsumerLayerIDs.insert(provider.id)
             }
         }
         let multiProviderCandidateLayerIDs = Set<Int>(
@@ -178,9 +174,7 @@ nonisolated extension SceneDependencyRenderPlan {
             guard let binding = Self.executableBinding(
                 for: layer,
                 references: layerReferences,
-                directReferences: productReferences.filter {
-                    $0.consumerLayerID == layer.id
-                },
+                directReferences: productReferencesByConsumer[layer.id] ?? [],
                 layersByID: layersByID,
                 order: order,
                 visibleLayerIDs: visibleLayerIDs,

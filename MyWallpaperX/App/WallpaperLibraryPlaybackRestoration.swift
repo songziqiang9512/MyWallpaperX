@@ -71,7 +71,7 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     private var lastResetEpoch: UUID?
     private var latestCatalogRevision: UInt64 = 0
     private var resetBarrier: (epoch: UUID?, revision: UInt64)?
-    private var existingPlaylistIDs = Set<UUID>()
+    private var existingPlaylists: [WallpaperPlaylist] = []
     private var loadedProviders = Set<WallpaperProvider>()
     private var relationshipsReady = false
     private var manualReplayFailure: (ticket: PlaybackSwitchTicket, notify: () -> Void)?
@@ -127,10 +127,10 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     /// Only actual source dependencies gate replay. An unrelated failed online
     /// scan cannot block a validated local selection; unknown dependencies are
     /// still loading, never evidence that a file or membership was deleted.
-    func updateInitialReadiness(loadedProviders: Set<WallpaperProvider>, existingPlaylistIDs: Set<UUID>,
+    func updateInitialReadiness(loadedProviders: Set<WallpaperProvider>, existingPlaylists: [WallpaperPlaylist],
                                 resetEpoch: UUID, relationshipsReady: Bool = true,
                                 catalogRevision: UInt64 = 0) {
-        self.existingPlaylistIDs = existingPlaylistIDs
+        self.existingPlaylists = existingPlaylists
         self.loadedProviders = loadedProviders
         self.relationshipsReady = relationshipsReady
         lastResetEpoch = resetEpoch
@@ -336,7 +336,7 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     }
 
     private func sourceWasDeleted(_ source: Source) -> Bool {
-        if case .page(.playlist(let id)) = source { return !existingPlaylistIDs.contains(id) }
+        if case .page(.playlist(let id)) = source { return !existingPlaylists.contains { $0.id == id } }
         return false
     }
 

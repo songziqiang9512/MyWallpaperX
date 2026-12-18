@@ -39,7 +39,12 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
     /// spellings. Compare contiguous storage in place during grid lookups.
     @inline(__always)
     func matchesSourceID(_ candidate: String) -> Bool {
-        let left = sourceID.utf8, right = candidate.utf8
+        Self.sameSourceBytes(sourceID, candidate)
+    }
+
+    @inline(__always)
+    static func sameSourceBytes(_ lhs: String, _ rhs: String) -> Bool {
+        let left = lhs.utf8, right = rhs.utf8
         guard left.first == right.first else { return false }
         let same = left.withContiguousStorageIfAvailable { a in
             right.withContiguousStorageIfAvailable { Self.equalBytes(a, $0) }

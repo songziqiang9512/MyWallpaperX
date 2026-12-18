@@ -134,7 +134,7 @@ import AppKit
         update.deadline.cancel()
         pageTransitionUpdate = nil
         if ready {
-            cardTransitionController.commit(ticket, collection: collection)
+            cardTransitionController.commit(ticket, visibleItems: collection.visibleItems())
             animateHeaderIn()
         } else { cardTransitionController.cancel(ticket) }
         isPageTransitioning = false

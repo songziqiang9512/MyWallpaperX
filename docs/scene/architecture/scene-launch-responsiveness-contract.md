@@ -70,6 +70,10 @@ localStorage 沿同一 Session：实际 QuickJS scalar/vector/string/cursor 实�
 | MTLLibrary / PSO | 原 repository / PassEncoder | 准备阶段 warmup，帧查询已准备正/负结果 |
 | Metal binary archive | `SceneResolvedMaterialPipelineBinaryArchive` | 成功 PSO 先返回；archive add/serialize/替换/prune 交 utility |
 
+Graph 的启动 PSO 请求直接追加到一个按原层、材质身份、变体、目标格式与角色顺序排列的计划列表；每个材质的诊断身份只计算一次。保留原普通/附件读取/终端/多采样分别准入，缺失资格不生成请求。PassEncoder 仍沿原完整编译键选代表、预热及发布正负结果，默认设备、缓存和普通帧行为未变。
+
+独立 alpha 载体、信号合成及只读 alpha 的变体准入共用同一八槽覆盖扫描；保全局重复槽拒绝、有效边界与实际绑定要求。非常规槽不能代替被要求槽，仍记录其重复与否，不掩盖旧拒绝。
+
 命中只复用当前 identity 对应的完整结果。缺失、损坏、超额或不可写均作 miss/跳过可选存储，沿原读取与编译链恢复；不能撤销本次已成功 Program。真实 compiler、ABI 或资源失败仍保持 typed 局部失败。
 
 缓存身份包含实际 source graph 内容、combo、可选资源 readiness/format、render contract 和规则/工具身份。源图摘要在 contract 构造/解码入口形成一次，普通帧不哈希。构建生成的 `SceneShaderCacheIdentity.json`提供语义/工具指纹；进程只读一次小型资源，缺坏时使用进程私有身份继续编译，不运行时扫描源码或 hash 整个 App。

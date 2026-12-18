@@ -69,11 +69,12 @@ final class GridCardTransitionController {
         prepare(item.view)
     }
 
-    func commit(_ ticket: Ticket, collection: NSCollectionView, displayedItems: [NSCollectionViewItem] = []) {
+    func commit(_ ticket: Ticket, visibleItems: @autoclosure () -> [NSCollectionViewItem],
+                displayedItems: [NSCollectionViewItem] = []) {
         guard active == ticket else { return }
         active = nil
         guard policy.animated else { return }
-        var candidates = collection.visibleItems()
+        var candidates = visibleItems()
         for item in displayedItems where !candidates.contains(where: { $0 === item }) {
             candidates.append(item)
         }

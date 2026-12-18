@@ -92,15 +92,6 @@ extension SteamWorkshopService {
         WorkshopPropertyLocalization(projectRoot: root).strings(languageKeys: languageKeys)
     }
 
-    nonisolated static func localizedWebString(_ raw: String, localization: [String: String]) -> String {
-        normalizedWebDisplayText(WorkshopPropertyDisplayResolver(
-            localization: .init(flat: localization), vocabulary: .empty).string(raw))
-    }
-
-    nonisolated static func localizedWebPropertyDisplayString(_ raw: String, resolver: WorkshopPropertyDisplayResolver) -> String {
-        WorkshopPropertyDisplayResolver.plainText(resolver.string(raw)) ?? ""
-    }
-
     static func resolvedWebWallpaperLanguage() -> String {
         let preferredLanguage = Locale.preferredLanguages.first ?? Locale.current.identifier
         return wallpaperEngineLanguageCode(for: preferredLanguage)
@@ -158,24 +149,11 @@ extension SteamWorkshopService {
         if lowercase.hasPrefix("rgb(") || lowercase.hasPrefix("rgba(") {
             guard let open = trimmed.firstIndex(of: "("),
                   let close = trimmed.lastIndex(of: ")"),
-                  open < close else {
-                return nil
-            }
-            let payload = String(trimmed[trimmed.index(after: open)..<close])
-            let components = payload
-                .split(separator: ",")
-                .compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            guard components.count >= 3 else { return nil }
-            return normalizeWebColorTriplet(Array(components.prefix(3)))
+                  open < close else { return nil }
+            let payload = trimmed[trimmed.index(after: open)..<close]
+            return firstWebColorTriplet(in: payload, usesCSSCommas: true)
         }
-
-        let separators = CharacterSet(charactersIn: ", ")
-        let components = trimmed
-            .components(separatedBy: separators)
-            .filter { $0.isEmpty == false }
-            .compactMap(Double.init)
-        guard components.count >= 3 else { return nil }
-        return normalizeWebColorTriplet(Array(components.prefix(3)))
+        return firstWebColorTriplet(in: trimmed[...], usesCSSCommas: false)
     }
 
 
@@ -237,16 +215,37 @@ extension SteamWorkshopService {
 
 
 
-    private nonisolated static func normalizeWebColorTriplet(_ components: [Double]) -> (red: Double, green: Double, blue: Double)? {
-        guard components.count >= 3 else { return nil }
-        let usesByteRange = components.contains { $0 > 1.0 }
-        let scale = usesByteRange ? 255.0 : 1.0
-        let normalized = components.prefix(3).map { component in
-            min(max(component / scale, 0), 1)
+    private nonisolated static func firstWebColorTriplet(
+        in text: Substring, usesCSSCommas: Bool
+    ) -> (red: Double, green: Double, blue: Double)? {
+        // Retain the original compactMap contract: skip nonnumeric fields
+        // and use the first three numbers, not necessarily the first tokens.
+        var red: Double?
+        var green: Double?
+        var cursor = text.startIndex
+        while cursor < text.endIndex {
+            let boundary: Range<String.Index>?
+            if usesCSSCommas {
+                boundary = text[cursor...].firstIndex(of: ",").map { $0..<text.index(after: $0) }
+            } else {
+                boundary = text.rangeOfCharacter(from: plainWebColorSeparators, range: cursor..<text.endIndex)
+            }
+            let field = text[cursor..<(boundary?.lowerBound ?? text.endIndex)]
+            let number = usesCSSCommas ? Double(field.trimmingCharacters(in: .whitespacesAndNewlines)) : Double(field)
+            if let number {
+                if let red, let green {
+                    let scale = red > 1 || green > 1 || number > 1 ? 255.0 : 1.0
+                    return (min(max(red / scale, 0), 1), min(max(green / scale, 0), 1), min(max(number / scale, 0), 1))
+                }
+                if red == nil { red = number } else { green = number }
+            }
+            guard let boundary else { return nil }
+            cursor = boundary.upperBound
         }
-        guard normalized.count == 3 else { return nil }
-        return (normalized[0], normalized[1], normalized[2])
+        return nil
     }
+
+    private nonisolated static let plainWebColorSeparators = CharacterSet(charactersIn: ", ")
 
     private nonisolated static func parseHexWebColor(_ raw: String) -> (red: Double, green: Double, blue: Double)? {
         guard raw.hasPrefix("#") else { return nil }

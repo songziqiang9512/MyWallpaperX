@@ -32,29 +32,32 @@ func loadWallpaperInspectorDetails(
 ) -> Task<Void, Never> {
     let url = URL(fileURLWithPath: wallpaper.path, isDirectory: false)
     let path = wallpaper.path
-    let formatText = url.pathExtension.isEmpty ? String(localized: "Unknown") : url.pathExtension.uppercased()
+    let ext = url.pathExtension
+    let formatText = ext.isEmpty ? String(localized: "Unknown") : ext.uppercased()
+    let indexedDuration = wallpaper.duration.map(formattedDuration)
 
     // Keep every section present before mounting; file facts arrive with AV metadata.
     completion(WallpaperInspectorDetails(
         fileSizeText: wallpaper.fileSize.map { String(format: "%.2f MB", Double($0) / (1024 * 1024)) } ?? String(localized: "Reading…"),
-        formatText: formatText, durationText: wallpaper.duration.map { formattedDuration(Double($0)) } ?? String(localized: "Reading…"),
+        formatText: formatText, durationText: indexedDuration ?? String(localized: "Reading…"),
         codecText: String(localized: "Reading…"), resolutionText: wallpaper.resolution ?? String(localized: "Reading…"),
         addedDateText: String(localized: "Reading…"), pathText: path, isLoading: true))
 
     return Task { @MainActor in
         guard !Task.isCancelled,
-              let details = await prepareWallpaperInspectorDetails(for: wallpaper) else { return }
+              let details = await prepareWallpaperInspectorDetails(for: wallpaper, url: url,
+                  formatText: formatText, indexedDuration: indexedDuration) else { return }
         guard !Task.isCancelled else { return }
         completion(details)
     }
 }
 
 @concurrent
-nonisolated private func prepareWallpaperInspectorDetails(for wallpaper: VideoWallpaper) async -> WallpaperInspectorDetails? {
+nonisolated private func prepareWallpaperInspectorDetails(
+    for wallpaper: VideoWallpaper, url: URL, formatText: String, indexedDuration: String?
+) async -> WallpaperInspectorDetails? {
     guard !Task.isCancelled else { return nil }
     let path = wallpaper.path
-    let url = URL(fileURLWithPath: path, isDirectory: false)
-    let formatText = url.pathExtension.isEmpty ? String(localized: "Unknown") : url.pathExtension.uppercased()
     let attributes = (try? FileManager.default.attributesOfItem(atPath: path)) ?? [:]
     let fileSize = attributes[.size] as? Int64 ?? 0
     let fileSizeText = String(format: "%.2f MB", Double(fileSize) / (1024 * 1024))
@@ -66,13 +69,12 @@ nonisolated private func prepareWallpaperInspectorDetails(for wallpaper: VideoWa
     guard !Task.isCancelled else { return nil }
 
     let asset = AVURLAsset(url: url)
-    var durationText = wallpaper.duration.map { formattedDuration(Double($0)) } ?? String(localized: "Unknown")
-    if let duration = try? await asset.load(.duration) {
-        let durationSeconds = CMTimeGetSeconds(duration)
-        if durationSeconds.isFinite && durationSeconds > 0 {
-            durationText = formattedDuration(durationSeconds)
-        }
+    let measured = try? await asset.load(.duration)
+    let seconds = measured.flatMap { time -> Int? in
+        let value = CMTimeGetSeconds(time)
+        return value > 0 ? Int(exactly: value.rounded()) : nil
     }
+    let durationText = seconds.map(formattedDuration) ?? indexedDuration ?? String(localized: "Unknown")
     guard !Task.isCancelled else { return nil }
 
     let trackDetails: WallpaperVideoTrackDetails?
@@ -97,14 +99,14 @@ nonisolated private func prepareWallpaperInspectorDetails(for wallpaper: VideoWa
     )
 }
 
-nonisolated private func formattedDuration(_ seconds: Double) -> String {
-    let totalSeconds = max(0, Int(seconds.rounded()))
+nonisolated private func formattedDuration(_ seconds: Int) -> String {
+    let totalSeconds = max(0, seconds)
     let hours = totalSeconds / 3600
     let minutes = (totalSeconds % 3600) / 60
     let remainingSeconds = totalSeconds % 60
 
     if hours > 0 {
-        return String(format: "%d:%02d:%02d", hours, minutes, remainingSeconds)
+        return "\(hours):" + String(format: "%02d:%02d", minutes, remainingSeconds)
     }
     return String(format: "%d:%02d", minutes, remainingSeconds)
 }

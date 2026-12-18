@@ -48,6 +48,7 @@ nonisolated enum SceneGraphAdmissionCompiler {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias Failure = SceneGraphAdmissionFailure
     typealias Product = SceneGraphAdmissionProduct
+    typealias MaterialPass = SceneRenderDescriptor.MaterialPassDescriptor
 
     nonisolated private struct NodeDecision {
         let node: Graph.Node
@@ -62,30 +63,56 @@ nonisolated enum SceneGraphAdmissionCompiler {
         let nodeIndices: [Int]
     }
 
-    /// Conservative entry point when no shader-schema proof is available.
     static func compile(
         graph: Graph,
         descriptor: SceneRenderDescriptor,
-        functions: SceneJSONValue?
+        functions: SceneJSONValue?,
+        schemaEvidence: SceneGraphConditionSchemaEvidence = .unavailable
     ) -> Result<Product, Failure> {
         compile(
             graph: graph,
-            descriptor: descriptor,
+            layer: { unique(descriptor.layers) { $0.id == graph.layerID } },
+            material: { id in unique(descriptor.materialPasses) { $0.id == id } },
             functions: functions,
-            schemaEvidence: .unavailable
+            schemaEvidence: schemaEvidence
         )
+    }
+
+    static func unique<Value>(_ values: [Value], where matches: (Value) -> Bool) -> Value? {
+        var match: Value?
+        for value in values where matches(value) {
+            guard match == nil else { return nil }
+            match = value
+        }
+        return match
+    }
+
+    /// A small scene does not need an additional material catalogue.
+    static func materialLookup(
+        _ passes: [MaterialPass], expectedGraphSize: Int
+    ) -> (String) -> MaterialPass? {
+        guard passes.count >= 256, expectedGraphSize >= 32 else {
+            return { id in unique(passes) { $0.id == id } }
+        }
+        lazy var byID = Dictionary(grouping: passes, by: \.id)
+        return { id in
+            guard let matches = byID[id], matches.count == 1 else { return nil }
+            return matches[0]
+        }
     }
 
     static func compile(
         graph: Graph,
-        descriptor: SceneRenderDescriptor,
+        layer: () -> SceneRenderDescriptor.Layer?,
+        material: (String) -> MaterialPass?,
         functions: SceneJSONValue?,
         schemaEvidence: SceneGraphConditionSchemaEvidence
     ) -> Result<Product, Failure> {
         do {
             return .success(try admitted(
                 graph: graph,
-                descriptor: descriptor,
+                layer: layer,
+                material: material,
                 functions: functions,
                 schemaEvidence: schemaEvidence
             ))
@@ -98,14 +125,14 @@ nonisolated enum SceneGraphAdmissionCompiler {
 
     private static func admitted(
         graph: Graph,
-        descriptor: SceneRenderDescriptor,
+        layer: () -> SceneRenderDescriptor.Layer?,
+        material: (String) -> MaterialPass?,
         functions: SceneJSONValue?,
         schemaEvidence: SceneGraphConditionSchemaEvidence
     ) throws -> Product {
         let effect = try validateRawGraph(graph, functions: functions)
         let providers = try SceneGraphConditionProviderSet(
-            graph: graph,
-            descriptor: descriptor
+            nodes: graph.nodes, effect: effect, layer: layer(), material: material
         )
         var evaluator = SceneGraphConditionEvaluator(
             providers: providers,

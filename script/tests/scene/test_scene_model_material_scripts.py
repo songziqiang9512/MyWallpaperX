@@ -107,8 +107,54 @@ HARNESS = r'''
         out["conflictCount"] = SceneScriptVectorProgram.project(descriptor:conflict,scriptBindings:[]).targets.count
         return out
     }
+    static func staticModelSourceAdmission() -> Bool {
+        typealias Link = SceneRenderDescriptor.ModelMaterialLink
+        typealias Pass = SceneRenderDescriptor.MaterialPassDescriptor
+        let material = "materials/shared.json"
+        let altMaterial = "materials/other.json"
+        let link = Link(modelPath: " MODELS\\Shared.MDL ", materialPath: " MATERIALS\\Shared.JSON ")
+        let nl = Link(modelPath: "models/shared.mdl", materialPath: nil)
+        let alt = Link(modelPath: "models/shared.mdl", materialPath: altMaterial)
+        let brightness = SceneRenderDescriptor.ShaderValue(
+            scriptSource: "export function update(v){return v;}", components: [1], bindingKeys: ["script","value"])
+        let tint = SceneRenderDescriptor.ShaderValue(
+            scriptSource: "export function update(v){return new Vec3(.2,.4,.6);}", components: [0.2,0.4,0.6],
+            bindingKeys: ["script","scriptproperties","value"], scriptProperties: [:])
+        func pass(_ path: String, _ index: Int) -> Pass {
+            .init(materialPath: path, passIndex: index, constantShaderValues: ["brightness":brightness,"tintback":tint])
+        }
+        var descriptor = SceneRenderDescriptor(layers: (1...2).map { id in
+            .init(id:id,layerIndex:id-1,name:"model-\(id)",visible:id == 2,originXYZ:[0,0,0],scaleXYZ:[1,1,1],
+                alpha:1,effects:[],contentKind:"model",staticModelPath: id == 1 ? "models/shared.mdl" : "MODELS/SHARED.mdl")
+        })
+        let ordinary = (1...2).map { target($0, "brightness", material) }
+        let tintTargets = (1...2).map { SceneDynamicTarget.layer(layerID: $0, field: .color) }
+        let doubleMaterials = (1...2).flatMap { [target($0,"brightness",altMaterial),target($0,"brightness",material)] }
+        let cases: [([Link], [Pass], Set<Int>, Set<SceneDynamicTarget>, [SceneDynamicTarget])] = [
+            ([link], [pass(material,0)], [1,2], [], tintTargets + ordinary),
+            ([link], [pass(material,5),pass(material,0),pass(material,2)], [2], [], [tintTargets[1]] + ordinary),
+            ([link], [pass(material,0)], [1,2], [tintTargets[0]], [tintTargets[1]] + ordinary),
+            ([link,link], [pass(material,0)], [1,2], [], ordinary),
+            ([link,nl], [pass(material,0)], [1,2], [], ordinary),
+            ([nl,link], [pass(material,0)], [1,2], [], ordinary),
+            ([nl], [pass(material,0)], [1,2], [], []),
+            ([link], [pass(material,3)], [1,2], [], []),
+            ([link], [pass(material,0),pass(" MATERIALS\\shared.json ",0),pass(material,0)], [1,2], [], []),
+            ([link,alt], [pass(material,0),pass(altMaterial,0)], [1,2], [], doubleMaterials),
+            ([alt,link,alt], [pass(material,0),pass(altMaterial,0),pass(material,0)], [1,2], [],
+                (1...2).map { target($0,"brightness",altMaterial) })
+        ]
+        return cases.allSatisfy { links, passes, admitted, excluded, expected in
+            descriptor.modelMaterialLinks = links
+            descriptor.materialPasses = passes
+            let catalog = SceneScriptVectorProgram.project(descriptor: descriptor, scriptBindings: [],
+                admittedLayerColorConsumerIDs: admitted, excludedTargets: excluded)
+            return catalog.uniqueCandidates.map(\.definition.target) == expected && catalog.duplicateTargets.isEmpty
+        }
+    }
     static func main() throws {
         var out:[String:Any] = [:]
+        out["staticModelSourceAdmission"] = staticModelSourceAdmission()
         var descriptor = SceneRenderDescriptor(layers:(1...2).map { id in
             .init(id:id,layerIndex:id-1,name:"model-\(id)",visible:id == 2,originXYZ:[0,0,0],scaleXYZ:[1,1,1],
                   alpha:1,effects:[],contentKind:"model",staticModelPath:"models/shared.mdl")
@@ -207,6 +253,9 @@ class SceneModelMaterialScriptTests(unittest.TestCase):
         self.assertEqual(self.result["brightness4"],[10,11])
         self.assertEqual(self.result["failures5"],1)
         self.assertEqual(self.result["brightness5"],[10,12])
+
+    def test_model_alias_duplicate_nil_pass_index_and_owner_order(self):
+        self.assertTrue(self.result["staticModelSourceAdmission"])
 
     def test_rejected_material_and_multiple_producers_stay_unadmitted(self):
         self.assertEqual(self.result["rejectedMaterialCount"],0)

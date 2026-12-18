@@ -224,12 +224,10 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         var systemDemands: Set<SystemProviderDemand> = []
         var systemDemandsByMaterial: [Key: Set<SystemProviderDemand>] = [:]
         var demandIssues: Set<ResourceDemandIssue> = []
-        var resolvedRecords: [Key: (
-            node: Graph.Node,
-            scope: SceneResolvedMaterialTemplateCompiler.GraphScope,
-            material: SceneResolvedMaterialNode
-        )] = [:]
+        var jobs: [(key: Key, node: Graph.Node, scope: SceneResolvedMaterialTemplateCompiler.GraphScope,
+            material: SceneResolvedMaterialNode)] = []
         var authoredEffectComboNames: [Graph.EffectKey: Set<String>] = [:]
+        lazy var materialInputs = SceneAuthoredMaterialResolver.PreparedInputs(descriptor, passCount: records.count)
 #if DEBUG
         let resolveStart = CACurrentMediaTime()
 #endif
@@ -245,11 +243,9 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 continue
             }
             let resolution = SceneAuthoredMaterialResolver.resolve(
-                node: record.node,
-                graph: record.graph,
-                descriptor: descriptor
+                node: record.node, graph: record.graph, prepared: materialInputs
             )
-            guard let material = resolution.node else {
+            guard let material = resolution.node, resolution.issues.isEmpty else {
                 compiled[key] = .failure(Failure(
                     phase: .graph,
                     code: .graphNodeInvalid,
@@ -259,41 +255,27 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             }
             authoredEffectComboNames[key.effect, default: []]
                 .formUnion(material.combos.keys)
-            guard resolution.issues.isEmpty else {
-                compiled[key] = .failure(Failure(
-                    phase: .graph,
-                    code: .graphNodeInvalid,
-                    details: resolution.issues
-                ))
-                continue
-            }
-            resolvedRecords[key] = (record.node, record.scope, material)
+            jobs.append((key, record.node, record.scope, material))
         }
 #if DEBUG
         let resolveMs = (CACurrentMediaTime() - resolveStart) * 1000
 #endif
-        let pendingKeys = records.keys.sorted(by: Self.less).filter {
-            compiled[$0] == nil && resolvedRecords[$0] != nil
-        }
+        let contractsByPath = Dictionary(grouping: shaderContracts) { Self.normalized($0.identity) }
+        let pendingJobs = jobs
         let outcomesLock = NSLock()
         var preparationError: Error?
-        var outcomes = Array<CompilationOutcome?>(
-            repeating: nil,
-            count: pendingKeys.count
-        )
+        var outcomes = Array<CompilationOutcome?>(repeating: nil, count: pendingJobs.count)
         let resourceDemandAnalyses = ResourceDemandAnalysisCache()
-        DispatchQueue.concurrentPerform(iterations: pendingKeys.count) { index in
+        DispatchQueue.concurrentPerform(iterations: pendingJobs.count) { index in
             do {
                 try outcomesLock.withLock {
                     if let preparationError { throw preparationError }
                     try cancellationCheck?()
                 }
-                let key = pendingKeys[index]
-                guard let record = resolvedRecords[key] else { return }
+                let record = pendingJobs[index]
+                let key = record.key
                 let material = record.material
-                let contracts = shaderContracts.filter {
-                    Self.normalized($0.identity) == Self.normalized(material.shaderPath)
-                }
+                let contracts = contractsByPath[Self.normalized(material.shaderPath)] ?? []
                 let outcome: CompilationOutcome
                 guard contracts.count == 1, let contract = contracts.first else {
                     outcome = .init(
@@ -395,7 +377,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         var sourceAssetDemands: Set<SceneAssetTextureIdentity> = []
         var captures: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] = [:]
         sourceMaterialEntries = try Self.compileSourceMaterials(
-            descriptor: descriptor, shaderContracts: shaderContracts,
+            descriptor: descriptor, contractsByPath: contractsByPath,
             captureSourceFormat: captureSourceFormat,
             formatCaptures: &captures,
             instances: materialInstancesByLayerID,
@@ -425,7 +407,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
 
     private static func compileSourceMaterials(
         descriptor: SceneRenderDescriptor,
-        shaderContracts: [SceneShaderContract],
+        contractsByPath: [String: [SceneShaderContract]],
         captureSourceFormat: ((SceneVFSAssetPath) -> SceneTexturePathResolver.CapturedFormat?)?,
         formatCaptures: inout [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat],
         instances: [Int: SceneDocument.SceneLayerMaterialInstance],
@@ -519,9 +501,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                     capturesMainTarget: capturesMainTarget) else {
                 result[layer.id] = reject("render-state-unsupported"); continue
             }
-            let contracts = shaderContracts.filter {
-                normalized($0.identity) == normalized(material.shaderPath)
-            }
+            let contracts = contractsByPath[normalized(material.shaderPath)] ?? []
             guard contracts.count == 1, let contract = contracts.first else {
                 result[layer.id] = reject("shader-contract-count=\(contracts.count)"); continue
             }

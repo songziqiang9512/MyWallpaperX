@@ -262,14 +262,26 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             self.catalog = catalog
             self.relationships = relationships
             self.relationshipsKnown = relationshipsKnown
-            let liveIDs = Set(relationships.playlists.map(\.id))
-            sessions = nextSessions.filter { key, _ in
-                if relationshipsKnown, case .playlist(let id) = key { return liveIDs.contains(id) }
-                return true
+            // Verify only visited lists and the directory anchor. A hit in a
+            // small set of demands doesn't justify rebuilding every playlist ID.
+            var anchor = didReset ? nil : directoryScrollAnchor
+            if relationshipsKnown {
+                var unchecked = Set(nextSessions.keys.compactMap { key -> UUID? in
+                    if case .playlist(let id) = key { return id }
+                    return nil
+                })
+                if let anchor { unchecked.insert(anchor) }
+                if !unchecked.isEmpty {
+                    for list in relationships.playlists {
+                        if unchecked.remove(list.id) != nil, unchecked.isEmpty { break }
+                    }
+                    for id in unchecked { nextSessions.removeValue(forKey: .playlist(id)) }
+                    if let value = anchor, unchecked.contains(value) { anchor = nil }
+                }
             }
-            let anchor = didReset ? nil : relationshipsKnown ? directoryScrollAnchor.flatMap { liveIDs.contains($0) ? $0 : nil } : directoryScrollAnchor
             let removedAnchor = directoryScrollAnchor != nil && anchor == nil
-            sessions[nextPage] = session
+            nextSessions[nextPage] = session
+            sessions = nextSessions
             state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
                 acceptedDirectorySearch: directory?.search, page: nextPage, query: session.query, queryResult: result,
                 directoryEntries: directory?.entries ?? directoryEntries, selectionState: session.selection,

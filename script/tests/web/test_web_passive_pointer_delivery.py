@@ -34,9 +34,11 @@ typealias CGDirectDisplayID = UInt32
     init(_ type: EventType, buttons: Int = 0) { self.type = type; self.buttons = buttons }
 }
 @MainActor final class View {
+    static var orderedScripts: [String] = []
     var scripts: [String] = []
     func evaluateJavaScript(_ script: String, completionHandler: ((Any?, Error?) -> Void)?) {
         scripts.append(script)
+        Self.orderedScripts.append(script)
     }
 }
 struct Screen { let frame: NSRect }
@@ -134,6 +136,24 @@ struct Screen { let frame: NSRect }
         adapter.forwardPolledPointerLocationToWallpaper()
         expect(surface.webView.scripts.count == 2, "subthreshold samples remain coalesced")
 
+        // Polling can discover a display crossing before either native monitor.
+        // Leaving the old page must happen first and its hover must not stick.
+        let otherScreen = HostSurface(2)
+        adapter.surfaces[2] = otherScreen
+        View.orderedScripts.removeAll()
+        NSEvent.mouseLocation = NSPoint(x: 125, y: 75)
+        adapter.forwardPolledPointerLocationToWallpaper()
+        expect(View.orderedScripts == [
+            "window.__myWallpaperSetPassiveMouseState(false, 0, 0, 0);", firstMove
+        ] && adapter.lastHoveredScreenID == 2, "poll crossing sends previous leave then new move exactly once")
+        adapter.forwardPolledPointerLocationToWallpaper()
+        expect(View.orderedScripts.count == 2, "stable poll sends no repeated leave")
+        adapter.clearSyntheticHoverState()
+        expect(View.orderedScripts.count == 3 && otherScreen.webView.scripts.last!.contains("SetPassiveMouseState(false"),
+               "clear drops only the current screen")
+        adapter.surfaces.removeValue(forKey: 2)
+        NSEvent.mouseLocation = NSPoint(x: 25.9, y: 75)
+
         let beforeButtons = surface.webView.scripts.count
         for type: NSEvent.EventType in [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .scrollWheel] {
             adapter.forwardPassiveMouseEvent(NSEvent(type, buttons: type == .leftMouseUp ? 0 : 1),
@@ -222,6 +242,7 @@ class WebPassivePointerDeliveryTests(unittest.TestCase):
         hit_testing = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+InputForwardingHitTesting.swift").read_text()
         methods = "\n".join(method(forwarding, marker) for marker in [
             "func forwardPolledPointerLocationToWallpaper(", "func clearSyntheticHoverState(",
+            "func sendSyntheticHoverLeave(",
             "func admitPassivePointerMove(", "func forwardPassiveMouseEvent(", "func passiveMouseScript(",
         ])
         methods += "\n" + "\n".join(method(forwarding, marker) for marker in [

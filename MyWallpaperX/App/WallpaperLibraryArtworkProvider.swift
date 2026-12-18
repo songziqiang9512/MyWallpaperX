@@ -7,16 +7,37 @@ import AppKit
     typealias Loader = (WallpaperContentItem, @escaping (NSImage?) -> Void) -> Cancellation
     struct Identity: Equatable {
         let reference: WallpaperReference
-        let assets: [Data]
+        private let path: String, thumbnailPath: String, preview: String, video: String, revision: String
+        private let availability: WallpaperPublishedAvailability
+        private let fileSize: Int64?
+        private let dateText: String
+
         init(_ content: WallpaperContentItem) {
             reference = content.providerReference
-            assets = [content.locator.path ?? "", content.metadata.thumbnailPath ?? "",
-                content.metadata.previewURL?.absoluteString ?? "", content.metadata.previewVideoURL?.absoluteString ?? "",
-                content.metadata.resourceRevision ?? "", content.publishedAvailability.rawValue,
-                String(describing: content.metadata.fileSizeBytes), String(describing: content.metadata.modifiedAt)]
-                .map { Data($0.utf8) }
+            path = content.locator.path ?? ""
+            thumbnailPath = content.metadata.thumbnailPath ?? ""
+            preview = content.metadata.previewURL?.absoluteString ?? ""
+            video = content.metadata.previewVideoURL?.absoluteString ?? ""
+            revision = content.metadata.resourceRevision ?? ""
+            availability = content.publishedAvailability
+            fileSize = content.metadata.fileSizeBytes
+            // Keep the existing displayed date identity, including its precision.
+            dateText = String(describing: content.metadata.modifiedAt)
         }
-        var tintAssets: [String] { assets.map { $0.base64EncodedString() } }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.reference == rhs.reference && lhs.availability == rhs.availability && lhs.fileSize == rhs.fileSize
+                && WallpaperReference.sameSourceBytes(lhs.path, rhs.path)
+                && WallpaperReference.sameSourceBytes(lhs.thumbnailPath, rhs.thumbnailPath)
+                && WallpaperReference.sameSourceBytes(lhs.preview, rhs.preview)
+                && WallpaperReference.sameSourceBytes(lhs.video, rhs.video)
+                && WallpaperReference.sameSourceBytes(lhs.revision, rhs.revision) && lhs.dateText == rhs.dateText
+        }
+
+        var tintAssets: [String] {
+            [path, thumbnailPath, preview, video, revision, availability.rawValue, String(describing: fileSize), dateText]
+                .map { Data($0.utf8).base64EncodedString() }
+        }
     }
     private final class Cover {
         let identity: Identity?
@@ -211,6 +232,7 @@ import AppKit
         // A failed batch has no optional visual result. Never pair a partial
         // result with another source's input reference.
         let completeBatch = resolved.count == references.count
+        let sharedIdentities = completeBatch && references.count < candidates.count ? resolved.map(Identity.init) : []
         var changed = false
         for id in Array(covers.keys) where !desired.contains(id) {
             guard reconciliation == expected else { return }
@@ -223,7 +245,7 @@ import AppKit
             let assetID = customCovers[id]
             let position = assetID == nil && completeBatch ? entries[id]?.coverReference.flatMap { positions[$0] } : nil
             let content = position.map { resolved[$0] }
-            let identity = content.map(Identity.init)
+            let identity = position.map { sharedIdentities.isEmpty ? Identity(resolved[$0]) : sharedIdentities[$0] }
             if let old = covers[id], old.identity == identity, old.customAssetID == assetID { continue }
             let previous = covers.removeValue(forKey: id)
             changed = rendered.removeValue(forKey: id) != nil || changed

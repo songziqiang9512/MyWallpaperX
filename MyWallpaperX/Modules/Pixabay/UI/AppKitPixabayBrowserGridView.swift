@@ -273,17 +273,18 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     private func applyItems(_ publication: PixabayBrowseRows) {
         let items = publication.rows
         let previousSelection = selectedItem
-        var nextIDs: [Int] = []
-        nextIDs.reserveCapacity(items.count)
+        let previousRows = itemsByID.rows
+        var topologyChanged = orderedIDs.count != items.count
         var changedIDs = Set<Int>()
         for index in items.indices {
             let id = items[index].id
-            nextIDs.append(id)
-            if let previous = itemsByID.positions[id], itemsByID.rows[previous] != items[index] {
-                changedIDs.insert(id)
-            }
+            if !topologyChanged, orderedIDs[index] != id { topologyChanged = true }
+            // Native order can be old during selection callbacks. Borrow the
+            // row at the same position only if that published row still owns it.
+            let previous = previousRows.indices.contains(index) && previousRows[index].id == id
+                ? index : itemsByID.positions[id]
+            if let previous, previousRows[previous] != items[index] { changedIDs.insert(id) }
         }
-        let topologyChanged = orderedIDs != nextIDs
         guard topologyChanged || !changedIDs.isEmpty else { return }
 
         itemsByID = publication
@@ -300,6 +301,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         let oldDocumentHeight = scrollView.documentView?.bounds.height ?? 0
         let oldViewportHeight = scrollView.contentView.bounds.height
         let oldOriginY = scrollView.contentView.bounds.origin.y
+        let nextIDs = items.map(\.id)
         orderedIDs = nextIDs
         publishListThumbnailTint()
 
@@ -413,9 +415,18 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         return selectItem(withID: item.id, opensDetails: true)
     }
 
+    private func indexForVisibleOrder(_ id: Int) -> Int? {
+        // During synchronous selection reconciliation the row publication
+        // may already be new while the native order is still the old one.
+        if let position = itemsByID.positions[id], orderedIDs.indices.contains(position), orderedIDs[position] == id {
+            return position
+        }
+        return orderedIDs.firstIndex(of: id)
+    }
+
     @discardableResult
     private func selectItem(withID id: Int, opensDetails: Bool, action: SteamWorkshopKeyboardCollectionView.SelectionAction? = nil) -> Bool {
-        guard let item = itemsByID[id], let index = orderedIDs.firstIndex(of: id),
+        guard let item = itemsByID[id], let index = indexForVisibleOrder(id),
               WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
         let selecting = selection.current().isSelecting
         guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference),
@@ -621,7 +632,7 @@ extension AppKitPixabayBrowserContainerView: SteamWorkshopKeyboardDelegate {
             return performSelectedPrimaryAction()
         }
         guard let destination = SteamWorkshopGridKeyboardNavigation.destinationIndex(keyCode: event.keyCode,
-            currentIndex: keyboardFocusedID.flatMap { orderedIDs.firstIndex(of: $0) },
+            currentIndex: keyboardFocusedID.flatMap(indexForVisibleOrder),
             itemCount: orderedIDs.count, columnCount: currentColumnCount) else { return false }
         let id = orderedIDs[destination]
         let action: SteamWorkshopKeyboardCollectionView.SelectionAction = event.modifierFlags.contains(.shift)

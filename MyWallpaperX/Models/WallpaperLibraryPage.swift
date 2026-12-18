@@ -199,13 +199,26 @@ nonisolated struct WallpaperLibrarySelectionState: Equatable, Sendable {
     var focusedReference: WallpaperReference? = nil
     var isSelecting = false
 
-    func range<C: RandomAccessCollection>(to index: C.Index, in order: C, from anchor: WallpaperReference?)
+    func range<C: RandomAccessCollection>(to index: C.Index, in order: C, from anchor: WallpaperReference?,
+                                          firstPosition: ((WallpaperReference) -> C.Index?)? = nil)
         -> (references: Set<WallpaperReference>, anchor: WallpaperReference) where C.Element == WallpaperReference {
-        let start = anchor.flatMap(order.firstIndex(of:))
-            ?? focusedReference.flatMap(order.firstIndex(of:))
-            ?? order.firstIndex(where: references.contains)
+        let find = firstPosition ?? order.firstIndex(of:)
+        let start = anchor.flatMap(find) ?? focusedReference.flatMap(find)
+            ?? (firstPosition != nil && references.count <= order.count / 4
+                ? references.lazy.compactMap(find).min() : order.firstIndex(where: references.contains))
             ?? index
         return (Set(order[min(start, index)...max(start, index)]), order[start])
+    }
+
+    // A warm first-position map represents all occurrences only if every row is unique.
+    func forEachSelectedIndex(itemCount: Int, firstPositions: @autoclosure () -> [WallpaperReference: Int]?,
+                              referenceAt: (Int) -> WallpaperReference, select: (Int) -> Void) {
+        guard !references.isEmpty else { return }
+        if references.count <= max(1, itemCount / 4), let positions = firstPositions(), positions.count == itemCount {
+            for reference in references { if let index = positions[reference] { select(index) } }
+        } else {
+            for index in 0..<itemCount where references.contains(referenceAt(index)) { select(index) }
+        }
     }
 }
 

@@ -178,13 +178,19 @@ nonisolated struct SceneResourceIndexBuilder {
             )
         }
 
+        lazy var rootBoundary: (prefix: String, length: Int) = {
+            let path = rootURL.standardizedFileURL.path
+            return (path + "/", path.count + 1)
+        }()
         var resources: [SceneResourceIndex.Resource] = []
         for case let url as URL in enumerator {
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
             if values?.isRegularFile == nil { isComplete = false }
             guard values?.isRegularFile ?? true else { continue }
             if values?.fileSize == nil { isComplete = false }
-            let relativePath = Self.relativePath(for: url, under: rootURL)
+            let filePath = url.standardizedFileURL.path
+            let relativePath = filePath.hasPrefix(rootBoundary.prefix)
+                ? String(filePath.dropFirst(rootBoundary.length)) : url.lastPathComponent
             resources.append(
                 SceneResourceIndex.Resource(
                     relativePath: relativePath,
@@ -204,15 +210,6 @@ nonisolated struct SceneResourceIndexBuilder {
             ),
             isComplete: isComplete
         )
-    }
-
-    nonisolated private static func relativePath(for fileURL: URL, under rootURL: URL) -> String {
-        let rootPath = rootURL.standardizedFileURL.path
-        let filePath = fileURL.standardizedFileURL.path
-        guard filePath.hasPrefix(rootPath + "/") else {
-            return fileURL.lastPathComponent
-        }
-        return String(filePath.dropFirst(rootPath.count + 1))
     }
 
     // Skip only the no-op replacement. Callers retain their distinct

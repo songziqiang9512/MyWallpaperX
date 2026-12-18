@@ -723,7 +723,7 @@ import AppKit
         return true
     }
     private func extendSelection(to index: Int) -> Bool {
-        let range = selection.range(to: index, in: items.lazy.map(\.reference), from: rangeAnchor)
+        let range = selection.range(to: index, in: items.lazy.map(\.reference), from: rangeAnchor, firstPosition: firstPosition)
         return select(range.references, focus: items[index].reference, extendingFrom: range.anchor)
     }
     private func selectOnMouseDown(at path: IndexPath?, event: NSEvent) -> Bool {
@@ -750,13 +750,9 @@ import AppKit
         let previousApplying = applying
         applying = true
         collection.allowsMultipleSelection = selection.isSelecting
-        let selected = selection.references
         var paths = Set<IndexPath>()
-        if selected.count == 1, let first = selected.first.flatMap(firstPosition), positions.count == items.count {
-            paths.insert(IndexPath(item: first, section: 0))
-        } else if !selected.isEmpty {
-            for i in items.indices where selected.contains(items[i].reference) { paths.insert(IndexPath(item: i, section: 0)) }
-        }
+        selection.forEachSelectedIndex(itemCount: items.count, firstPositions: selection.references.count == 1 ? positions : itemPositions,
+                                       referenceAt: { items[$0].reference }) { paths.insert(IndexPath(item: $0, section: 0)) }
         collection.selectionIndexPaths = paths
         applying = previousApplying
         refreshVisibleCells()
@@ -942,13 +938,9 @@ import AppKit
         return true
     }
     private func visibleAnchor() -> (reference: WallpaperReference, offset: CGFloat)? {
-        let viewport = scrollView.gridViewportRect
-        let paths = layout.layoutAttributesForElements(in: collection.visibleRect.intersection(viewport)).compactMap { attribute -> (IndexPath, NSRect)? in
-            guard attribute.representedElementCategory == .item, let path = attribute.indexPath else { return nil }
-            return (path, attribute.frame)
-        }.sorted { $0.1.minY == $1.1.minY ? $0.1.minX < $1.1.minX : $0.1.minY < $1.1.minY }
-        guard let first = paths.first, let value = item(at: first.0) else { return nil }
-        return (value.reference, first.1.minY - viewport.minY)
+        guard let anchor = scrollView.gridScrollAnchor(in: collection, layout: layout),
+              let value = item(at: anchor.path) else { return nil }
+        return (value.reference, anchor.offset)
     }
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
         guard inputLeaseIsCurrent, permitsDragging, let page, !page.isRemoteBrowse, page != .playlists,

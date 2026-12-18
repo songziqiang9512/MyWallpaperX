@@ -55,7 +55,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 '    private func primaryAction(', '    private func performPrimaryAction(',
                 '    func refreshOrganization(',
                 '    private var keyboardFocusedID:', '    var selectedItem:',
-                '    private nonisolated static func reference(', '    private func selectItem(',
+                '    private nonisolated static func reference(', '    private func selectItem(', '    private func indexForVisibleOrder(',
                 '    private func applySelection(', '    private func refreshSelection(',
                 '    private func updateVisibleThumbnailPriorities(',
                 '    private func applyThumbnailDemand(']),
@@ -103,6 +103,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 (output / 'checks.json').write_text(json.dumps(checks, indent=2) + '\n')
                 (output / 'runtime.log').write_text(run.stderr)
             self.assertEqual(set(checks), {'onlineLowFrequencyStatusDoesNotGuessExternalFileAvailability', 'onlineSourcePublicationRefreshesUnrelatedExternalDownload', 'onlineChangedVisibleWindowUpdatesPriorityInIndexOrder', 'onlineNewItemsGenerationInvalidatesSameVisibleIDPriorityWindow', 'onlineQueuedOldIDProgressCannotReconfigureReplacementAtSameIndex', 'onlineProgressRemovalClearsPreviousValue', 'onlineCompletionKeepsFullLowFrequencyStateRefresh', 'onlineRemovedOldProgressKeyDoesNotTouchReplacementCell', 'onlineRepeatedVisibleWindowSendsOneOrderedPriorityUpdate', 'onlineNewlyVisibleCellUsesCurrentStateWithoutNewProgressEvent', 'onlineThrottledBurstDeliversLatestProgress', 'onlineCombineProviderAndCellActionsDoNotRetainContainer', 'onlineProgressARefreshesAWithoutReconfiguringB', 'onlineReleasedContainerIsNotRevivedByQueuedProgress', 'onlineUnchangedProgressDoesNoCellWork'} | {
+                'onlineMetadataOnlyKeepsExistingCellsAndOrder',
                 'onlineSelectedRevisionNotifiesOnceAndOnlyRefreshesItsCard',
                 'onlineSelectionFollowsIDAcrossReorder',
                 'onlineRemovedSelectionClearsBeforeDeferredHandoff',

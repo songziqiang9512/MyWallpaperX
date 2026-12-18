@@ -11,11 +11,15 @@
 
 当前数值写入沿原 reflected ABI：连续标量分量和频谱段校验后按块复制，三个分量仍保第4槽零填充；mat3 保三列及各列零填充。已为 Float 的源矩阵不再经 Double 往返，保持有限校验、列顺序、短输入/错型与异常数值的原失败边界。与 Web 的频谱宿主无共享运输或格式化。通用反射与 Program 冷组装共用字段的范围、对齐和重叠验证；普通反射保原无序输入资格，Program 继续要求原字段次序与非空名称、数组 1–64。当前帧对齐后一次打开既有目的缓冲区，按已验证偏移写入数值与原动态身份；未占用间隙保持零。
 
-条件裁剪的零值证据只在同一次冷准备中按唯一 shader 合同复用；多个材质节点共享合同的分析结论，仍逐节点核对作者材质来源，并保留重名、缺失、来源歧义和不同合同间的否决规则。未引用合同不解析。图准入按消费层一次分组原依赖、按标准路径一次分组原定义，保持各组既有顺序与重复拒绝；独立入口仍走同一验真步骤。不改变缓存键或一般条件语义。
+条件裁剪的零值证据只在同一次冷准备中按唯一 shader 合同复用；多个材质节点共享合同的分析结论，仍逐节点核对作者材质来源，并保留重名、缺失、来源歧义和不同合同间的否决规则。未引用合同不解析。图准入按消费层一次分组原依赖、按标准路径一次分组原定义；复用已经判明唯一的层，大图按材质 ID 在本次准备中统一查找，小图直接匹配。保留重复和缺失材质拒绝、节点路径与实例覆盖身份；独立入口仍走同一验真步骤。不改变缓存键或一般条件语义。
+
+材质冷目录在多 pass 大输入才按原始 pass ID 和首个作者层各索引一次；规范化的 Shader 合同路径只分组一次，效果与基础材质共用同一合同分组。保留缺失和重复匹配的原数量、故障范围与作者顺序；通过实例/路径核对的节点沿已排序的列表准备，不重复排序或增加帧内缓存。
 
 `SceneShaderSourceGraph` 只把块注释外、不含斜杠或引号的非空 ASCII 行直接当作代码段。其余行沿字符边界区分代码、字符串和注释，保留跨行块注释状态。`SceneShaderContract` 复用 include、声明和标记的正则表达式，匹配结果和位置仍取自当前源码。
 
 预处理沿原活动分支逐行展开。只有确实遇到同一源码顶层无匹配的 `#endif` 才运行原有范围受限的结构恢复扫描；注解诊断先于结构恢复，正常源码不再为该兼容路径重扫。整数条件的 `defined` 直接查询当前对象宏（含条件目标值）与函数宏，不复制整份名称集合；仍保所有选支、拒绝、映射及身份。
+
+有界 Shader 的冷准备按函数名生成一次保守调用图，按被调用者先完成的顺序计算加权循环预算。未完成的函数包括递归成员及其调用者，仍报告作者源码中第一个受影响的函数。顶层整数常量只扫描一次，仍逐函数核声明先后、局部遮蔽、可变参数和宏优先级；不改变重载、递归拒绝、预算或运行时阶段。
 
 声明扫描区分顶层逗号与括号、下标内的逗号。音频频谱下标改写先识别完整读取和对应的数组声明，再分析作用域、遮蔽和类型。仅有同名标识符不足以改写表达式。
 
@@ -400,7 +404,7 @@ Geometry 的 primary named 输入表示 provider 自身的 authored-local 色图
 
 来源的资源预约与内容就绪是两件事。读取 enclosing attachment 的 raw 来源只能在原作者捕获位置取得 prefix；独立图像、solid 和透明来源可以提前准备。同帧路径在真实前缀就绪后、合法读者编码前执行 P。过早的同帧读者局部缺 P，晚 D 仍取得正确结果；不提前发布降级 P。已资格的跨帧槽见[后置 Composition](#forward-composition-named-epoch)。
 
-冷准备的前向独立性按完整 primary 输入集合判定，不按上游数量授许可。较早 C 读取普通 hidden image graph P，P 的每条已选 reference 仍须属于实际 effect/pass/slot、指向原 active dependency 集合中的 primary provider，所有来源由原完整 ownership 闭包接纳。多边拓扑、来源最早位置和同截点排序复用原 Plan，缺一来源仍沿原局部 previous-current 处理；真实 self/cycle、未知 provider、secondary及可见 graph 作者位期限保持。
+冷准备的前向独立性按完整 primary 输入集合判定，不按上游数量授许可。冷编译按 consumer 复用实际 reference 桶，保留原 slot 顺序、重复值及潜在来源的精确准入；已知 provider 的 reference 本身使 consumer 成为候选，不因隐藏层再反复扫描全图。较早 C 读取普通 hidden image graph P，P 的每条已选 reference 仍须属于实际 effect/pass/slot、指向原 active dependency 集合中的 primary provider，所有来源由原完整 ownership 闭包接纳。多边拓扑、来源最早位置和同截点排序复用原 Plan，缺一来源仍沿原局部 previous-current 处理；真实 self/cycle、未知 provider、secondary及可见 graph 作者位期限保持。
 
 潜在 Binding 只表达现有来源可准备，不能把 material default 与 instance override 的候选并集当作实际背景读取。原冷候选入口只保已有来源种类、primary结构和前向期限；已支持的可见 graph 不因有活动效果而失去 carrier，退出把可见性作为前向整项禁令的旧关卡。最终 ProgramFirstStagesBackground 消费原 Loader/Finalizer 选中的 launch-active slot/candidate，决定 graph provider 是否真读背景；原完整依赖闭包、来源独立性及实际截点继续约束main/prefix时序，保secondary、自引用及cycle的拒绝。被更高优先实例资产替换的 `_rt_FullFrameBuffer` 不产生实际顺序依赖；真正选中它的 graph provider 继续局部拒绝。原 raw aggregate仍在相同结构 Binding 之后核完整 authored-order 独立性，legacy/staticModel、raw renderOrder、utility和background graph执行范围保持。不加阶段开关、第二套候选选择、持久状态或普通帧计算；原 activeTexturePaths并集及其重复准入退出。
 

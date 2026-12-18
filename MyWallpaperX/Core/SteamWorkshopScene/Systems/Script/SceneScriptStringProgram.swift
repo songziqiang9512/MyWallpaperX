@@ -140,10 +140,8 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
                 projection.authored, projection.effects, projection.properties
             )
         }
-        let counts = Dictionary(grouping: candidates, by: { $0.2 }).mapValues(\.count)
-        let requestedTargets = Set(candidates.compactMap { candidate in
-            counts[candidate.2] == 1 ? candidate.2 : nil
-        }).subtracting(rejectedTargets)
+        let requestedTargets = sceneScriptUniqueOwnerTargets(candidates, target: { $0.2 })
+            .subtracting(rejectedTargets)
         var owners: [SceneScriptValueOwner] = []
         var propertyInputsByTarget:
             [SceneDynamicTarget: [String: SceneScriptPropertyInput]] = [:]
@@ -247,10 +245,9 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
         let candidates = scriptBindings.compactMap {
             projection($0, descriptor: descriptor)
         }.filter { !excludedTargets.contains($0.target) }
-        let counts = Dictionary(grouping: candidates, by: \.target)
-            .mapValues(\.count)
+        let uniqueTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
         return candidates.compactMap { candidate in
-            guard counts[candidate.target] == 1 else { return nil }
+            guard uniqueTargets.contains(candidate.target) else { return nil }
             return .init(
                 target: candidate.target,
                 valueType: .string,
@@ -270,10 +267,9 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
                   !excludedTargets.contains(projection.target) else { return nil }
             return (binding.source, projection.target)
         }
-        let counts = Dictionary(grouping: candidates, by: \.target)
-            .mapValues(\.count)
+        let uniqueTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
         return candidates.compactMap { candidate in
-            counts[candidate.target] == 1 ? candidate.source : nil
+            uniqueTargets.contains(candidate.target) ? candidate.source : nil
         }
     }
 

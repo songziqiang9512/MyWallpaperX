@@ -1,5 +1,16 @@
 import Foundation
 
+/// Duplicates never regain owner authority; keep declaration order in the
+/// original candidate array instead of allocating one bucket per target.
+nonisolated func sceneScriptUniqueOwnerTargets<Candidate>(
+    _ candidates: [Candidate], target: (Candidate) -> SceneDynamicTarget
+) -> Set<SceneDynamicTarget> {
+    var counts: [SceneDynamicTarget: Int] = [:]
+    counts.reserveCapacity(candidates.count)
+    for candidate in candidates { counts[target(candidate), default: 0] += 1 }
+    return Set(counts.lazy.filter { $0.value == 1 }.map(\.key))
+}
+
 nonisolated extension SceneScriptScalarProgram {
     static func projectedTargets(
         descriptor: SceneRenderDescriptor,
@@ -31,10 +42,9 @@ nonisolated extension SceneScriptScalarProgram {
                   ), !excludedTargets.contains(target) else { return nil }
             return (target, authored)
         }
-        let counts = Dictionary(grouping: candidates, by: \.target)
-            .mapValues(\.count)
+        let uniqueTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
         return candidates.compactMap { candidate in
-            guard counts[candidate.target] == 1 else { return nil }
+            guard uniqueTargets.contains(candidate.target) else { return nil }
             return .init(
                 target: candidate.target,
                 valueType: .scalar,
@@ -60,10 +70,9 @@ nonisolated extension SceneScriptScalarProgram {
                   !excludedTargets.contains(target) else { return nil }
             return (binding.source, target)
         }
-        let counts = Dictionary(grouping: candidates, by: \.target)
-            .mapValues(\.count)
+        let uniqueTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
         return candidates.compactMap { candidate in
-            counts[candidate.target] == 1 ? candidate.source : nil
+            uniqueTargets.contains(candidate.target) ? candidate.source : nil
         }
     }
 
@@ -82,9 +91,9 @@ nonisolated extension SceneScriptScalarProgram {
                   ), case .layer(_, .volume) = target else { return nil }
             return (target, binding.userPropertyKey)
         }
-        let counts = Dictionary(grouping: candidates, by: \.target).mapValues(\.count)
+        let uniqueTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
         return Dictionary(uniqueKeysWithValues: candidates.compactMap { candidate in
-            guard counts[candidate.target] == 1, let key = candidate.key else { return nil }
+            guard uniqueTargets.contains(candidate.target), let key = candidate.key else { return nil }
             return (candidate.target, key)
         })
     }

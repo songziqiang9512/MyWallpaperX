@@ -58,12 +58,11 @@ AUTHORED_EFFECT_PLANNING_SOURCES = scene_swift_source_relpaths_by_basename(
     "authored_effect_planning_support"
 )
 
-CURRENT_SOURCE_PATHS = (
-    scene_swift_source_relpaths_by_basename("authored_shader_frontend_support")["SceneShaderCacheIdentity.swift"],
+CURRENT_SOURCE_PATHS = tuple(dict.fromkeys((
+    *scene_swift_source_relpaths("shader_contract_resource_resolution"),
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/SceneGraphAdmissionCompiler.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/SceneGraphConditionAdmission.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/SceneGraphConditionSchemaEvidenceCompiler.swift",
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneJSONValue.swift"],
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneEffectTextureInput.swift",
     AUTHORED_EFFECT_PLANNING_SOURCES["SceneEffectDefinition.swift"],
     AUTHORED_EFFECT_PLANNING_SOURCES["SceneAuthoredEffectRenderPlan.swift"],
@@ -76,20 +75,9 @@ CURRENT_SOURCE_PATHS = (
     "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneMaterialRenderState.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneMaterialRenderState+Compilation.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneRenderTargetVocabulary.swift",
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceGraph.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderLegacyAnnotationJSON.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderContract.swift"],
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderFrontendModel.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderLexer.swift",
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceGraphBuilder.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderSourceResolver.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneResourceView.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneResourceIndex.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneShaderContractLoader.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES["SceneBuiltinShaderIdentity.swift"],
-    AUTHORED_EFFECT_PLANNING_SOURCES[
-        "SceneShaderContractLoader+SourceGraph.swift"
-    ],
+    "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneResolvedMaterialPreparedFrameInput.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureSampling.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureUVTransform.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureCandidate.swift",
@@ -104,7 +92,7 @@ CURRENT_SOURCE_PATHS = (
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialEffectIngress.swift",
     *scene_swift_source_relpaths("resolved_material_template_compilation"),
     *AUTHORED_SHADER_PREPARATION_SOURCES,
-)
+)))
 
 
 HARNESS_SOURCE = r'''
@@ -246,17 +234,11 @@ enum SceneDynamicSource: Hashable {
     case authored, userProperty, timeline, sceneScript
 }
 
-enum SceneTextureLoadPurpose: Hashable, Sendable {
-    case premultipliedColor, straightAlbedo, preservedChannels
-    case mask, noise, flow, phase, normal, depth, lookupTable
-
-    var requiresVolumeTexture: Bool { self == .lookupTable }
-}
-
 // The Template census does not finalize Programs. Keep only the current
 // assembly carrier shape; all derivation entry points below return nil.
 extension SceneResolvedMaterialProgram {
     struct PreparedAssembly {
+        let preparedUniformBindings: [SceneResolvedMaterialPreparedUniformBinding]
         let preparedShader: SceneShaderPreparedProgram
         let frontendProgram: SceneAuthoredShaderProgram
         let renderState: SceneMaterialRenderState
@@ -265,36 +247,10 @@ extension SceneResolvedMaterialProgram {
 }
 
 enum SceneResolvedMaterialProgramDerivation {
-    struct ConditionalGeneratedRGBInputContract: Hashable {
-        let alphaCarrierSlot: Int
-        let generatedOpaqueColorSlots: Set<Int>
-        let scalarRedSlots: Set<Int>
-        let scalarGreenSlots: Set<Int>
-        let scalarBlueSlots: Set<Int>
-        let scalarAlphaSlots: Set<Int>
-    }
-
-    static func derive(
-        _ input: SceneResolvedMaterialProgram.AssemblyInput
-    ) -> SceneResolvedMaterialProgram.Derived? {
-        nil
-    }
-
     static func derive(
         _ frame: SceneResolvedMaterialProgram.FrameAssemblyInput,
         prepared: SceneResolvedMaterialProgram.PreparedAssembly
     ) -> SceneResolvedMaterialProgram.Derived? { nil }
-
-    static func deriveCompiled(
-        _ input: SceneResolvedMaterialProgram.AssemblyInput,
-        frontend: SceneAuthoredShaderProgram,
-        conditionalGeneratedRGBInputContract:
-            ConditionalGeneratedRGBInputContract? = nil,
-        associatedOverOverlaySlot: Int? = nil,
-        premultipliedColorInputSlots: Set<Int> = []
-    ) -> SceneResolvedMaterialProgram.Derived? {
-        nil
-    }
 
     static func uniqueAndValid(
         _ layout: SceneAuthoredShaderUniformLayout
@@ -591,7 +547,7 @@ private enum MaterialProgramCensusHarness {
             resourceView: view,
             sampleID: sample.sampleID
         )
-        let contracts = SceneShaderContractLoader().load(
+        let contracts = try SceneShaderContractLoader().load(
             shaderReferences: descriptor.shaderReferences,
             resourceView: view
         )
@@ -608,6 +564,8 @@ private enum MaterialProgramCensusHarness {
         var graphRecords: [GraphRecord] = []
         var effectRecords: [EffectRecord] = []
         var nodeRecords: [NodeRecord] = []
+        let materialInputs = SceneAuthoredMaterialResolver.PreparedInputs(
+            descriptor, passCount: planned.reduce(0) { $0 + $1.nodes.count })
         for graph in planned {
             graphRecords.append(graphRecord(graph, sampleID: sample.sampleID))
             effectRecords.append(contentsOf: graph.effects.map {
@@ -617,10 +575,10 @@ private enum MaterialProgramCensusHarness {
                 )
             })
             for node in graph.nodes {
-                nodeRecords.append(nodeRecord(
+                nodeRecords.append(try nodeRecord(
                     node,
                     graph: graph,
-                    descriptor: descriptor,
+                    descriptor: descriptor, materialInputs: materialInputs,
                     contractsByIdentity: contractsByIdentity,
                     sampleID: sample.sampleID,
                     preparationCache: &preparationCache
@@ -694,10 +652,11 @@ private enum MaterialProgramCensusHarness {
         _ node: Graph.Node,
         graph: Graph,
         descriptor: SceneRenderDescriptor,
+        materialInputs: SceneAuthoredMaterialResolver.PreparedInputs,
         contractsByIdentity: [String: [SceneShaderContract]],
         sampleID: String,
         preparationCache: inout [String: PreparationRecord]
-    ) -> NodeRecord {
+    ) throws -> NodeRecord {
         let key = NodeKey(
             sampleID: sampleID,
             layerID: graph.layerID,
@@ -758,7 +717,7 @@ private enum MaterialProgramCensusHarness {
         let resolution = SceneAuthoredMaterialResolver.resolve(
             node: node,
             graph: graph,
-            descriptor: descriptor
+            prepared: materialInputs
         )
         guard resolution.isResolved, let material = resolution.node else {
             let rejected = OutcomeRecord(
@@ -838,9 +797,12 @@ private enum MaterialProgramCensusHarness {
             )
         }
 
+        guard let effect = graph.effects.first(where: { $0.key == node.effect }) else {
+            throw HarnessError.invalidInput("sample \(sampleID) material node has no effect")
+        }
         let templateResult = SceneResolvedMaterialTemplateCompiler.compile(
-            material: material,
-            graph: graph,
+            material: material, node: node,
+            graphScope: .init(effect: effect, renderTargets: graph.renderTargets),
             shaderContract: contract
         )
         let templateOutcome: OutcomeRecord
@@ -1272,8 +1234,8 @@ private enum MaterialProgramCensusHarness {
                 }
                 continue
             }
-            guard let resource = resourceView.resource(relativePath: pass.materialPath),
-                  let data = try? Data(contentsOf: resource.url),
+            guard let resource = resourceView.resolvedResource(relativePath: pass.materialPath),
+                  let data = try? resource.readBytes(),
                   sha256(data).caseInsensitiveCompare(pass.materialRawSHA256)
                     == .orderedSame else {
                 throw HarnessError.invalidInput(

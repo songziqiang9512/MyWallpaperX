@@ -284,15 +284,17 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
                 column: nil
             )])
         }
-        if let diagnostic = recursiveFunctionDiagnostic(
-            functions: functions,
-            tokens: tokens,
-            stage: stage
-        ) {
-            return Output(unit: nil, diagnostics: [diagnostic])
+        let indicesByName = Dictionary(grouping: functions.indices) { functions[$0].name }
+        let order = calleeFirstOrder(functions: functions, tokens: tokens, indicesByName: indicesByName)
+        if let blocked = order.blocked {
+            let function = functions[blocked]
+            return Output(unit: nil, diagnostics: [.init(
+                code: .recursiveFunction, message: "Shader function '\(function.name)' is recursive.",
+                stage: stage, line: function.line, column: nil
+            )])
         }
         let loopResult = requiresBoundedLoops ? SceneAuthoredShaderLoopAnalyzer.analyze(
-            functions: functions,
+            functions: functions, calleeFirst: order.indices, indicesByName: indicesByName,
             tokens: tokens,
             defines: lexerOutput.defines,
             declarations: declarations,
@@ -437,40 +439,34 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
         )
     }
 
-    private static func recursiveFunctionDiagnostic(
+    private static func calleeFirstOrder(
         functions: [SceneAuthoredShaderSyntaxUnit.Function],
-        tokens: [SceneAuthoredShaderToken],
-        stage: SceneShaderContract.StageKind
-    ) -> SceneAuthoredShaderFrontendDiagnostic? {
-        let indicesByName = Dictionary(grouping: functions.indices) {
-            functions[$0].name
-        }
-        let graph = Dictionary(uniqueKeysWithValues: functions.indices.map { functionIndex in
-            let function = functions[functionIndex]
-            let calls = function.bodyRange.flatMap { index -> [Int] in
-                guard index + 1 < tokens.count,
-                      tokens[index + 1].text == "(" else { return [] }
-                return indicesByName[tokens[index].text] ?? []
+        tokens: [SceneAuthoredShaderToken], indicesByName: [String: [Int]]
+    ) -> (indices: [Int], blocked: Int?) {
+        var callers = [[Int]](repeating: [], count: functions.count)
+        var remaining = [Int](repeating: 0, count: functions.count)
+        var ready: [Int] = []
+        for (index, function) in functions.enumerated() {
+            var callees: Set<Int> = []
+            for token in function.bodyRange where token + 1 < tokens.count && tokens[token + 1].text == "(" {
+                guard let targets = indicesByName[tokens[token].text] else { continue }
+                for callee in targets where callees.insert(callee).inserted { callers[callee].append(index) }
             }
-            return (functionIndex, Set(calls))
-        })
-        func visits(_ index: Int, path: Set<Int>) -> Bool {
-            guard !path.contains(index) else { return true }
-            return graph[index, default: []].contains {
-                visits($0, path: path.union([index]))
+            remaining[index] = callees.count
+            if callees.isEmpty { ready.append(index) }
+        }
+        var next = 0
+        while next < ready.count {
+            let callee = ready[next]
+            next += 1
+            for caller in callers[callee] {
+                remaining[caller] -= 1
+                if remaining[caller] == 0 { ready.append(caller) }
             }
         }
-        guard let functionIndex = functions.indices.first(where: { visits($0, path: []) }) else {
-            return nil
-        }
-        let function = functions[functionIndex]
-        return .init(
-            code: .recursiveFunction,
-            message: "Shader function '\(function.name)' is recursive.",
-            stage: stage,
-            line: function.line,
-            column: nil
-        )
+        // The residual includes callers that reach a cycle as well as its
+        // members. Keep the first authored diagnostic, not a new cycle witness.
+        return (ready, remaining.firstIndex { $0 > 0 })
     }
 
     private static func failure(

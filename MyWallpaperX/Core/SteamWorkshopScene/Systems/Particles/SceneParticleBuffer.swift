@@ -71,6 +71,38 @@ nonisolated struct SceneParticleBuffer: RandomAccessCollection, Equatable, Senda
         }
     }
 
+    nonisolated func withUnsafeBufferPointer<R>(
+        _ body: (UnsafeBufferPointer<SceneParticleState>) -> R
+    ) -> R {
+        storage.withUnsafeBufferPointer { full in
+            body(UnsafeBufferPointer(rebasing: full[head...]))
+        }
+    }
+
+    /// Open a mutable live-range borrow only after a real write is needed.
+    /// This keeps a retained frame's copy-on-write storage shared on no-op steps.
+    nonisolated mutating func updateVelocities(
+        _ result: (Int, SIMD3<Double>, SIMD3<Double>) -> SIMD3<Double>?
+    ) {
+        let first = withUnsafeBufferPointer { buffer -> (Int, SIMD3<Double>)? in
+            for index in buffer.indices {
+                if let value = result(index, buffer[index].position, buffer[index].velocity) {
+                    return (index, value)
+                }
+            }
+            return nil
+        }
+        guard let (start, value) = first else { return }
+        withUnsafeMutableBufferPointer { buffer in
+            buffer[start].velocity = value
+            for index in (start + 1)..<buffer.count {
+                if let velocity = result(index, buffer[index].position, buffer[index].velocity) {
+                    buffer[index].velocity = velocity
+                }
+            }
+        }
+    }
+
     nonisolated mutating func withUnsafeMutableBufferPointer<R>(
         _ body: (UnsafeMutableBufferPointer<SceneParticleState>) -> R
     ) -> R {

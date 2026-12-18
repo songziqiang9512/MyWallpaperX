@@ -375,6 +375,10 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             $0.layerID
         })
         let candidateLayerIDs = activeLayerIDs.union(rawGroups.keys).union(dynamicLayerIDs)
+        let matchingMaterial = SceneGraphAdmissionCompiler.materialLookup(
+            descriptor.materialPasses,
+            expectedGraphSize: max(candidateLayerIDs.count, authoredPlans.lazy.map { $0.nodes.count }.max() ?? 0)
+        )
         lazy var referencesByConsumerID = Dictionary(grouping: dependencyPlan.references, by: \.consumerLayerID)
         return candidateLayerIDs.sorted().map { layerID in
             let layers = descriptorGroups[layerID] ?? []
@@ -470,7 +474,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     graph: graph,
                     layer: layer,
                     plannedEffects: plannedEffects,
-                    descriptor: descriptor,
+                    material: matchingMaterial,
                     definitionsByPath: definitionsByPath,
                     dependencyOwnership: dependencyOwnership,
                     potentialExternalPrimaryBindings:
@@ -522,7 +526,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         graph: Graph,
         layer: SceneRenderDescriptor.Layer,
         plannedEffects: [(offset: Int, element: SceneRenderDescriptor.EffectDescriptor)],
-        descriptor: SceneRenderDescriptor,
+        material: (String) -> SceneRenderDescriptor.MaterialPassDescriptor?,
         definitionsByPath: [String: [SceneEffectDefinition]],
         dependencyOwnership: SceneResolvedMaterialDependencyOwnership,
         potentialExternalPrimaryBindings: [SceneDependencyRenderPlan.Binding],
@@ -583,7 +587,8 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                 }
                 let result = SceneGraphAdmissionCompiler.compile(
                     graph: stage,
-                    descriptor: descriptor,
+                    layer: { layer },
+                    material: material,
                     functions: definition.functions,
                     schemaEvidence: conditionSchemaEvidence[effect.key] ?? .unavailable
                 )

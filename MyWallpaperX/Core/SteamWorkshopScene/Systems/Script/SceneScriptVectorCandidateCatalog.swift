@@ -89,15 +89,16 @@ nonisolated extension SceneScriptVectorProgram {
                 $0.definition.target
             }
         )
+        let modelSources = staticModelMaterialSources(descriptor)
         let staticModelMaterialCandidates = staticModelViewTintProjections(
-            descriptor: descriptor,
+            sources: modelSources,
             admittedLayerColorConsumerIDs: admittedLayerColorConsumerIDs,
             excluding: occupiedTargets,
             authoredOrdinalOffset:
                 scriptBindings.count + materialCandidates.count
         )
         let modelValueCandidates = staticModelMaterialValueProjections(
-            descriptor: descriptor,
+            sources: modelSources,
             authoredOrdinalOffset: scriptBindings.count + materialCandidates.count
                 + staticModelMaterialCandidates.count
         )
@@ -109,29 +110,64 @@ nonisolated extension SceneScriptVectorProgram {
         }, materialBindings: materialBindings)
     }
 
+    private struct StaticModelMaterialSources {
+        struct Links {
+            let valuePaths: [String]
+            // Tint requires one physical link; duplicates and nil still count.
+            let tintPath: String?
+        }
+        var layers: [(id: Int, model: String)] = []
+        var links: [String: Links] = [:]
+        var firstPasses: [String: SceneRenderDescriptor.MaterialPassDescriptor] = [:]
+    }
+
+    private static func staticModelMaterialSources(
+        _ descriptor: SceneRenderDescriptor
+    ) -> StaticModelMaterialSources {
+        var sources = StaticModelMaterialSources()
+        guard !descriptor.modelMaterialLinks.isEmpty, !descriptor.materialPasses.isEmpty else { return sources }
+        sources.layers = descriptor.layers.compactMap { layer in
+            layer.staticModelPath.map { (layer.id, normalizedMaterialPath($0)) }
+        }
+        let usedModels = Set(sources.layers.map(\.model))
+        guard !usedModels.isEmpty else { return sources }
+        var links: [String: [String?]] = [:]
+        for link in descriptor.modelMaterialLinks {
+            let model = normalizedMaterialPath(link.modelPath)
+            guard usedModels.contains(model) else { continue }
+            links[model, default: []].append(link.materialPath.map(normalizedMaterialPath))
+        }
+        var usedMaterials: Set<String> = []
+        sources.links = links.mapValues { paths in
+            let valuePaths = Set(paths.compactMap { $0 }).sorted()
+            usedMaterials.formUnion(valuePaths)
+            return .init(valuePaths: valuePaths, tintPath: paths.count == 1 ? paths[0] : nil)
+        }
+        guard !usedMaterials.isEmpty else { return sources }
+        var ambiguous: Set<String> = []
+        for pass in descriptor.materialPasses where pass.passIndex == 0 {
+            let material = normalizedMaterialPath(pass.materialPath)
+            guard usedMaterials.contains(material), !ambiguous.contains(material) else { continue }
+            if sources.firstPasses.updateValue(pass, forKey: material) != nil {
+                sources.firstPasses.removeValue(forKey: material)
+                ambiguous.insert(material)
+            }
+        }
+        return sources
+    }
+
     /// External model materials already retain their authored value wrappers.
     /// Give each consumed field an ordinary per-layer VM owner and publish to
     /// the same material target used by properties and the model renderer.
     private static func staticModelMaterialValueProjections(
-        descriptor: SceneRenderDescriptor,
+        sources: StaticModelMaterialSources,
         authoredOrdinalOffset: Int
     ) -> [SceneScriptVectorCandidate] {
-        let links = Dictionary(grouping: descriptor.modelMaterialLinks) {
-            normalizedMaterialPath($0.modelPath)
-        }
-        let passes = Dictionary(grouping: descriptor.materialPasses) {
-            normalizedMaterialPath($0.materialPath)
-        }
         var candidates: [SceneScriptVectorCandidate] = []
-        // Static model resources include initially hidden layers. A peer can
-        // reveal one later; its material owner must already exist at launch.
-        for layer in descriptor.layers {
-            guard let model = layer.staticModelPath else { continue }
-            let materials = Set((links[normalizedMaterialPath(model)] ?? [])
-                .compactMap(\.materialPath).map(normalizedMaterialPath))
-            for material in materials.sorted() {
-                let firstPasses = (passes[material] ?? []).filter { $0.passIndex == 0 }
-                guard firstPasses.count == 1, let pass = firstPasses.first,
+        // Hidden model layers keep their owners; a peer may reveal them later.
+        for layer in sources.layers {
+            for material in sources.links[layer.model]?.valuePaths ?? [] {
+                guard let pass = sources.firstPasses[material],
                       pass.staticModelMaterialBindings?.state != .rejected else { continue }
                 let channels: [SceneStaticModelMaterialBindings.Channel] = [.alpha, .color, .brightness]
                 var fields: [(name: String, type: SceneStaticModelMaterialBindings.ValueType)] = channels.compactMap { channel in
@@ -198,37 +234,21 @@ nonisolated extension SceneScriptVectorProgram {
     /// The material field name selects the shared view-tint primitive; model,
     /// sample, path, and shader identity never select a visual algorithm.
     private static func staticModelViewTintProjections(
-        descriptor: SceneRenderDescriptor,
+        sources: StaticModelMaterialSources,
         admittedLayerColorConsumerIDs: Set<Int>,
         excluding occupiedTargets: Set<SceneDynamicTarget>,
         authoredOrdinalOffset: Int
     ) -> [SceneScriptVectorCandidate] {
-        let linksByModel = Dictionary(grouping: descriptor.modelMaterialLinks) {
-            normalizedMaterialPath($0.modelPath)
-        }
-        let passesByMaterial = Dictionary(grouping: descriptor.materialPasses) {
-            normalizedMaterialPath($0.materialPath)
-        }
         var candidates: [SceneScriptVectorCandidate] = []
-        for layer in descriptor.layers where layer.staticModelPath != nil {
+        for layer in sources.layers {
             let target = SceneDynamicTarget.layer(
                 layerID: layer.id,
                 field: .color
             )
             guard admittedLayerColorConsumerIDs.contains(layer.id),
                   !occupiedTargets.contains(target),
-                  let modelPath = layer.staticModelPath,
-                  let links = linksByModel[normalizedMaterialPath(modelPath)],
-                  links.count == 1,
-                  let materialPath = links[0].materialPath,
-                  let materialPasses = passesByMaterial[
-                    normalizedMaterialPath(materialPath)
-                  ],
-                  case let firstPasses = materialPasses.filter({
-                    $0.passIndex == 0
-                  }),
-                  firstPasses.count == 1,
-                  let pass = firstPasses.first,
+                  let materialPath = sources.links[layer.model]?.tintPath,
+                  let pass = sources.firstPasses[materialPath],
                   let entry = pass.constantShaderValues.first(where: {
                     $0.key.localizedCaseInsensitiveCompare("tintback")
                         == .orderedSame

@@ -93,7 +93,7 @@ nonisolated extension SceneDependencyRenderPlan {
     nonisolated static func productDependencyEdges(
         layers: [SceneRenderDescriptor.Layer],
         references: [Reference],
-        productReferences: [Reference],
+        productReferencesByConsumer: [Int: [Reference]],
         potentialReferences: Set<Reference>,
         admittedPotentialReferences: Set<Reference>
     ) -> [Int: Set<Int>] {
@@ -101,21 +101,15 @@ nonisolated extension SceneDependencyRenderPlan {
             layers: layers,
             references: references
         )
-        for layer in layers {
-            let declaredProviderIDs = Set(
-                layer.dependencyLayerIDs.filter { $0 != layer.id }
-            )
-            let productProviderIDs = Set(productReferences.filter {
-                $0.consumerLayerID == layer.id
-            }.map(\.providerLayerID))
-            let potentialProviderIDs = Set(potentialReferences.filter {
-                $0.consumerLayerID == layer.id
-            }.map(\.providerLayerID))
-            let admittedPotentialProviderIDs = Set(
-                admittedPotentialReferences.filter {
-                $0.consumerLayerID == layer.id
-                }.map(\.providerLayerID)
-            )
+        func providerIDs(byConsumer references: Set<Reference>) -> [Int: Set<Int>] {
+            references.reduce(into: [:]) { result, reference in
+                result[reference.consumerLayerID, default: []].insert(reference.providerLayerID)
+            }
+        }
+        let potentialProviders = providerIDs(byConsumer: potentialReferences)
+        let admittedPotentialProviders = providerIDs(byConsumer: admittedPotentialReferences)
+        for layer in layers where layer.authoredDependencies.isEmpty {
+            let potentialProviderIDs = potentialProviders[layer.id] ?? []
             let inactiveProviderIDs = Set(layer.effects
                 .filter { $0.visible == false }
                 .flatMap(\.passes)
@@ -125,14 +119,11 @@ nonisolated extension SceneDependencyRenderPlan {
                         .providerLayerID
                 }
                 .filter { $0 != layer.id })
-            if layer.authoredDependencies.isEmpty,
-               declaredProviderIDs == productProviderIDs
-                .union(potentialProviderIDs)
-                .union(inactiveProviderIDs),
-               !potentialProviderIDs.isEmpty || !inactiveProviderIDs.isEmpty {
-                edges[layer.id] = productProviderIDs.union(
-                    admittedPotentialProviderIDs
-                )
+            guard !potentialProviderIDs.isEmpty || !inactiveProviderIDs.isEmpty else { continue }
+            let productProviderIDs = Set((productReferencesByConsumer[layer.id] ?? []).map(\.providerLayerID))
+            let declaredProviderIDs = Set(layer.dependencyLayerIDs.filter { $0 != layer.id })
+            if declaredProviderIDs == productProviderIDs.union(potentialProviderIDs).union(inactiveProviderIDs) {
+                edges[layer.id] = productProviderIDs.union(admittedPotentialProviders[layer.id] ?? [])
             }
         }
         return edges

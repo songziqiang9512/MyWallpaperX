@@ -124,6 +124,13 @@ nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {
         }
 
         subscript(_ id: OnlineImageAssetID) -> OnlineImageLocalRecord? { indices[id].map { values[$0] } }
+
+        // Production manifests reject duplicate asset IDs. Preserve the older
+        // first-row presentation even for a non-unique staged snapshot.
+        func first(_ id: OnlineImageAssetID) -> OnlineImageLocalRecord? {
+            guard let last = indices[id] else { return nil }
+            return indices.count == values.count ? values[last] : values[...last].first { $0.id == id }
+        }
     }
 
     private(set) var records: [OnlineImageLocalRecord] = []
@@ -140,6 +147,12 @@ nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {
         recordSets[source] = Records(values)
         let wallhaven = recordSets[.wallhaven]?.values ?? [], pixiv = recordSets[.pixiv]?.values ?? []
         records = wallhaven.isEmpty ? pixiv : pixiv.isEmpty ? wallhaven : wallhaven + pixiv
+    }
+
+    func firstRecord(for id: OnlineImageAssetID) -> OnlineImageLocalRecord? {
+        // Follow aggregate presentation order, independently of the
+        // publication owner's last-row lookup.
+        recordSets[.wallhaven]?.first(id) ?? recordSets[.pixiv]?.first(id)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

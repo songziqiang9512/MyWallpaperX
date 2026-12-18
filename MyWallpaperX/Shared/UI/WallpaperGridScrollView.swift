@@ -330,6 +330,29 @@ final class WallpaperGridScrollView: NSScrollView {
         pullCountLabel.isHidden = false
     }
 
+    /// Retain AppKit's first item for a tie. Each caller maps that exact slot,
+    /// including its own missing or synthetic item, against its current page.
+    func gridScrollAnchor(in collection: NSCollectionView, layout: NSCollectionViewLayout) -> (path: IndexPath, offset: CGFloat)? {
+        let viewport = gridViewportRect
+        let attributes = layout.layoutAttributesForElements(in: collection.visibleRect.intersection(viewport))
+        let candidates = attributes.lazy.compactMap { item -> (path: IndexPath, frame: NSRect)? in
+            guard item.representedElementCategory == .item, let path = item.indexPath else { return nil }
+            return (path, item.frame)
+        }
+        func precedes(_ lhs: NSRect, _ rhs: NSRect) -> Bool {
+            lhs.minY == rhs.minY ? lhs.minX < rhs.minX : lhs.minY < rhs.minY
+        }
+        var first: (path: IndexPath, frame: NSRect)?
+        for candidate in candidates {
+            if candidate.frame.minX.isNaN || candidate.frame.minY.isNaN {
+                // An unordered custom layout coordinate has no minimum.
+                return candidates.sorted { precedes($0.frame, $1.frame) }.first.map { ($0.path, $0.frame.minY - viewport.minY) }
+            }
+            if first.map({ precedes(candidate.frame, $0.frame) }) != false { first = candidate }
+        }
+        return first.map { ($0.path, $0.frame.minY - viewport.minY) }
+    }
+
     // Display demand includes toolbar underlap; the safe interaction rect does not.
     func gridItemIndices(in collectionView: NSCollectionView, viewport: NSRect? = nil, itemCount: Int) -> [Int] {
         let rect = viewport ?? collectionView.visibleRect

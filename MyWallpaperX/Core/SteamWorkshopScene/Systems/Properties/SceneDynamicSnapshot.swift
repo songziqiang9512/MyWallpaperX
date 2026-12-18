@@ -280,21 +280,16 @@ nonisolated struct SceneDynamicTargetDefinition: Codable, Equatable, Hashable, S
     nonisolated func acceptsUserPropertyValue(_ value: SceneDynamicValue) -> Bool {
         if case .layer(_, .radius) = target,
            !target.acceptsRepresentableValue(value) { return false }
-        let numericComponents: [Double]? = switch value {
-        case let .scalar(component): [component]
-        case let .vector3(x, y, z): [x, y, z]
-        default: nil
+        let consumer = target.userPropertyScalarRange
+        let authored = userPropertyNumericRange
+        guard consumer != nil || authored != nil else { return true }
+        func accepts(_ component: Double) -> Bool {
+            component.isFinite && (consumer?.contains(component) ?? true) && (authored?.contains(component) ?? true)
         }
-        if let consumerRange = target.userPropertyScalarRange {
-            guard let numericComponents,
-                  numericComponents.allSatisfy({
-                      $0.isFinite && consumerRange.contains($0)
-                  }) else { return false }
-        }
-        guard let userPropertyNumericRange else { return true }
-        guard let numericComponents else { return false }
-        return numericComponents.allSatisfy {
-            $0.isFinite && userPropertyNumericRange.contains($0)
+        switch value {
+        case let .scalar(x): return accepts(x)
+        case let .vector3(x, y, z): return accepts(x) && accepts(y) && accepts(z)
+        default: return false
         }
     }
 }
@@ -360,6 +355,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
     private let userPropertyNumericRanges:
         [SceneDynamicTarget: ClosedRange<Double>]
     private let dynamicTransformLayerIDs: Set<Int>
+    private let hasParticleValues: Bool
 
     nonisolated var count: Int { values.count }
 
@@ -423,6 +419,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
     }
 
     nonisolated func particleControlPoints(layerID: Int) -> [Int: SIMD3<Double>] {
+        guard hasParticleValues else { return [:] }
         var result: [Int: SIMD3<Double>] = [:]
         for index in 0 ..< 8 {
             guard let resolved = self[.particle(layerID: layerID, field: .controlPoint(index))],
@@ -434,6 +431,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
     }
 
     nonisolated func particleControlPointAngles(layerID: Int) -> [Int: SIMD3<Double>] {
+        guard hasParticleValues else { return [:] }
         var result: [Int: SIMD3<Double>] = [:]
         for index in 0 ..< 8 {
             guard let resolved = self[.particle(layerID: layerID, field: .controlPointAngles(index))],
@@ -451,6 +449,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
         return result
     }
     nonisolated func particleInstanceValues(layerID: Int) -> SceneDynamicParticleValues? {
+        guard hasParticleValues else { return nil }
         func scalar(_ field: SceneDynamicParticleField) -> Double? {
             guard let resolved = self[.particle(layerID: layerID, field: field)],
                   case let .scalar(value) = resolved.value else { return nil }
@@ -466,12 +465,9 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
             rate: scalar(.rate), speed: scalar(.speed), count: scalar(.count),
             normalizedColor: color
         )
-        if result.alpha == nil, result.size == nil, result.lifetime == nil,
-           result.rate == nil, result.speed == nil, result.count == nil,
-           result.normalizedColor == nil {
-            return nil
-        }
-        return result
+        return result.alpha == nil && result.size == nil && result.lifetime == nil
+            && result.rate == nil && result.speed == nil && result.count == nil
+            && result.normalizedColor == nil ? nil : result
     }
 
     nonisolated func particleBrightness(layerID: Int, isBound: Bool) -> Double? {
@@ -497,14 +493,12 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
             values: values,
             authoredValues: authoredValues,
             userPropertyNumericRanges: userPropertyNumericRanges,
-            dynamicTransformLayerIDs: dynamicTransformLayerIDs
+            dynamicTransformLayerIDs: dynamicTransformLayerIDs,
+            hasParticleValues: hasParticleValues
         )
     }
 
-    /// Rebuilds only the resolved payload while preserving the authored
-    /// metadata carried by this snapshot.  The resolver uses this for a
-    /// same-frame SceneScript result overlay after the authored/user/timeline
-    /// lanes have already been resolved for VM input.
+    /// Same-frame overlays preserve the authored lanes and their derived indices.
     fileprivate nonisolated func replacingResolvedValues(
         frameIndex: UInt64,
         generation: UInt64,
@@ -514,7 +508,9 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
     ) -> SceneDynamicSnapshot {
         var authoredValues = self.authoredValues
         var userPropertyNumericRanges = self.userPropertyNumericRanges
+        var hasParticleValues = self.hasParticleValues
         for definition in addedDefinitions {
+            if case .particle = definition.target { hasParticleValues = true }
             authoredValues[definition.target] = definition.authoredValue
             userPropertyNumericRanges[definition.target] = definition.userPropertyNumericRange
         }
@@ -524,7 +520,8 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
             values: values,
             authoredValues: authoredValues,
             userPropertyNumericRanges: userPropertyNumericRanges,
-            dynamicTransformLayerIDs: dynamicTransformLayerIDs
+            dynamicTransformLayerIDs: dynamicTransformLayerIDs,
+            hasParticleValues: hasParticleValues
         )
     }
 
@@ -554,7 +551,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
         SceneDynamicSnapshot(
             frameIndex: frameIndex, generation: generation,
             values: [:], authoredValues: [:], userPropertyNumericRanges: [:],
-            dynamicTransformLayerIDs: []
+            dynamicTransformLayerIDs: [], hasParticleValues: false
         )
     }
 
@@ -565,8 +562,9 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
         authoredValues: [SceneDynamicTarget: SceneDynamicValue],
         userPropertyNumericRanges:
             [SceneDynamicTarget: ClosedRange<Double>],
-        dynamicTransformLayerIDs: Set<Int>
+        dynamicTransformLayerIDs: Set<Int>, hasParticleValues: Bool
     ) {
+        self.hasParticleValues = hasParticleValues
         self.frameIndex = frameIndex
         self.generation = generation
         self.values = values
@@ -617,7 +615,6 @@ nonisolated private extension SceneDynamicTargetDefinition {
 nonisolated struct SceneDynamicSnapshotDefinitionIndex: Sendable {
     fileprivate let definitionsByTarget:
         [SceneDynamicTarget: SceneDynamicTargetDefinition]
-    fileprivate let duplicateTargets: Set<SceneDynamicTarget>
     fileprivate let authoredValues:
         [SceneDynamicTarget: SceneDynamicResolvedValue]
     fileprivate let authoredValueLanes:
@@ -626,6 +623,7 @@ nonisolated struct SceneDynamicSnapshotDefinitionIndex: Sendable {
         [SceneDynamicTarget: ClosedRange<Double>]
     fileprivate let dynamicTransformLayerIDs: Set<Int>
     fileprivate let authoredDiagnostics: [SceneDynamicSnapshotDiagnostic]
+    fileprivate let hasParticleValues: Bool
 
     nonisolated func contains(_ target: SceneDynamicTarget) -> Bool {
         definitionsByTarget[target] != nil
@@ -655,6 +653,7 @@ nonisolated struct SceneDynamicSnapshotDefinitionIndex: Sendable {
         ] = [:]
         var dynamicTransformLayerIDs: Set<Int> = []
         var authoredDiagnostics: [SceneDynamicSnapshotDiagnostic] = []
+        var hasParticleValues = false
         for definition in definitions where
             !duplicateTargets.contains(definition.target) {
             if let diagnostic = definition.authoredDiagnostic {
@@ -666,6 +665,7 @@ nonisolated struct SceneDynamicSnapshotDefinitionIndex: Sendable {
                 source: .authored
             )
             authoredValueLanes[definition.target] = definition.authoredValue
+            if case .particle = definition.target { hasParticleValues = true }
             if let range = definition.userPropertyNumericRange {
                 userPropertyNumericRanges[definition.target] = range
             }
@@ -682,12 +682,12 @@ nonisolated struct SceneDynamicSnapshotDefinitionIndex: Sendable {
             ))
         }
         self.definitionsByTarget = definitionsByTarget
-        self.duplicateTargets = duplicateTargets
         self.authoredValues = authoredValues
         self.authoredValueLanes = authoredValueLanes
         self.userPropertyNumericRanges = userPropertyNumericRanges
         self.dynamicTransformLayerIDs = dynamicTransformLayerIDs
         self.authoredDiagnostics = authoredDiagnostics
+        self.hasParticleValues = hasParticleValues
     }
 }
 
@@ -762,7 +762,7 @@ nonisolated struct SceneDynamicSnapshotResolver {
         timelineValues: [SceneDynamicTarget: SceneDynamicValue] = [:],
         sceneScriptValues: [SceneDynamicTarget: SceneDynamicValue] = [:]
     ) -> SceneDynamicSnapshotResolution {
-        return resolve(
+        resolve(
             frameIndex: frameIndex,
             generation: generation,
             index: Self.prepare(definitions: definitions),
@@ -816,7 +816,8 @@ nonisolated struct SceneDynamicSnapshotResolver {
                 dynamicTransformLayerIDs: Self.fullTransformLayerIDs(
                     in: resolved, candidates: index.dynamicTransformLayerIDs,
                     user: userValues, timeline: timelineValues, script: sceneScriptValues
-                )
+                ),
+                hasParticleValues: index.hasParticleValues
             ),
             diagnostics: orderedDiagnostics
         )

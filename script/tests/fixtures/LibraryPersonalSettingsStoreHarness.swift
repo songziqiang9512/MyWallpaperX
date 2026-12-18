@@ -256,6 +256,7 @@ import SQLite3
         }
         var duplicatePosition = organizationMembers; duplicatePosition[0].position = 0
         var gappedPosition = organizationMembers; gappedPosition[0].position = 2
+        var extremePosition = organizationMembers; extremePosition[0].position = .max
         var negativePosition = organizationMembers; negativePosition[0].position = -1
         var unknownList = organizationMembers
         unknownList[0] = .init(playlistID: UUID(), reference: b, position: 1, addedAt: date)
@@ -264,9 +265,14 @@ import SQLite3
         var nonfiniteDate = organizationMembers
         nonfiniteDate[0] = .init(playlistID: organizationLists[0].id, reference: b, position: 1,
             addedAt: Date(timeIntervalSince1970: .infinity))
+        var conflictingPositionAndDate = duplicatePosition
+        conflictingPositionAndDate[4] = .init(playlistID: organizationLists[2].id, reference: c, position: 0,
+            addedAt: Date(timeIntervalSince1970: .infinity))
         let invalidMembers: [(String, [WallpaperPlaylistMember], UserCollectionsError)] = [
             ("duplicate-reference", organizationMembers + [organizationMembers[0]], .organizationConflict),
             ("duplicate-position", duplicatePosition, .organizationConflict), ("gapped-position", gappedPosition, .organizationConflict),
+            ("extreme-position", extremePosition, .organizationConflict),
+            ("date-error-precedes-group-position-conflict", conflictingPositionAndDate, .personalSettingsConflict),
             ("negative-position", negativePosition, .organizationConflict), ("unknown-list", unknownList, .organizationConflict),
             ("noncanonical-reference", noncanonical, .organizationConflict), ("nonfinite-date", nonfiniteDate, .personalSettingsConflict)]
         for (name, members, expectedError) in invalidMembers {

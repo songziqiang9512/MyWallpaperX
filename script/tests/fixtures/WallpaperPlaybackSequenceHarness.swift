@@ -145,6 +145,50 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["forwardExhaustionUsesInjectedRandomChoice"] = randomized.entry == c
 
         do {
+            var shuffled = start()
+            _ = commit(&shuffled, shuffled.proposeAdvance(mode: .sequential, chooseIndex: { _ in -1 })!)
+            _ = commit(&shuffled, shuffled.proposeAdvance(.previous, policy: .randomHistory, mode: .random, chooseIndex: { _ in -1 })!)
+            var drawn: [Int] = []
+            let first = shuffled.proposeAdvance(.next, policy: .randomHistory, mode: .random) { drawn.append($0); return 0 }!
+            let historic = ticket(.video)
+            shuffled.stage(first, ticket: historic)
+            let second = shuffled.retryAfterFailure(historic) { drawn.append($0); return 1 }!
+            let random = ticket(.video)
+            shuffled.stage(second, ticket: random)
+            let ignored = shuffled.retryAfterFailure(historic) { drawn.append($0); return 0 }
+            let third = shuffled.retryAfterFailure(random) { drawn.append($0); return 0 }!
+            let final = ticket(.video)
+            shuffled.stage(third, ticket: final)
+            let exhausted = shuffled.retryAfterFailure(final) { drawn.append($0); return 0 }
+            checks["shuffleFailureRetiresHistoryThenDropsOnlyTheChosenRank"] = first.entry == b && second.entry == d
+                && third.entry == c && ignored == nil && exhausted == nil && drawn == [2, 1]
+                && shuffled.forwardHistory == [b.reference] && shuffled.committed?.reference == a.reference && shuffled.isExhausted
+
+            var invalid = start()
+            let preRetry = invalid.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in 1 })!
+            let preRetryTicket = ticket(.video)
+            invalid.stage(preRetry, ticket: preRetryTicket)
+            let cached = invalid.retryAfterFailure(preRetryTicket, chooseIndex: { _ in 1 })!
+            let cachedTicket = ticket(.video)
+            invalid.stage(cached, ticket: cachedTicket)
+            let bad = invalid.retryAfterFailure(cachedTicket) { $0 }
+            checks["invalidReadOfRetainedRanksDoesNotFallback"] = bad == nil && invalid.isExhausted
+                && invalid.pending == nil && invalid.committed?.reference == a.reference
+
+            var revoked = start()
+            let oldPick = revoked.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in 0 })!
+            let oldTicket = ticket(.video)
+            revoked.stage(oldPick, ticket: oldTicket)
+            let suspended = revoked.retryAfterFailure(oldTicket, chooseIndex: { _ in 0 })!
+            let suspendedTicket = ticket(.video)
+            revoked.stage(suspended, ticket: suspendedTicket)
+            revoked.updateSource(try snapshot([a, d, c], 2), reason: .explicitMembers)
+            let stale = revoked.retryAfterFailure(suspendedTicket, chooseIndex: { _ in 0 })
+            checks["sourceEditDiscardsEarlierShuffleRanks"] = stale == nil && revoked.pending == nil
+                && revoked.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in 0 })?.entry == d
+        }
+
+        do {
             let revised = Sequence.Entry(reference: d.reference, runtime: .scene, isPlayable: true,
                                          resourceRevision: "replacement")
             var choices = start(a, from: try snapshot([a, entry("b", playable: false), c, revised]))

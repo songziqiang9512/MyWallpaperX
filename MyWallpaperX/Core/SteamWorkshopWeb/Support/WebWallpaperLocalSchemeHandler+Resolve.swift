@@ -99,7 +99,15 @@ extension WebWallpaperLocalSchemeHandler {
         guard let components = URLComponents(url: requestURL, resolvingAgainstBaseURL: false) else {
             return requestURL.path
         }
-        return components.percentEncodedPath
+        let encoded = components.percentEncodedPath
+        // No segment decoding is needed for the ordinary unescaped path.
+        // Preserve '/' components and the existing per-segment decoder when
+        // any escapes are present, including filename-literal '%2F'.
+        guard encoded.utf8.withContiguousStorageIfAvailable({ bytes in
+            guard let start = bytes.baseAddress else { return false }
+            return memchr(start, 37, bytes.count) != nil // %
+        }) ?? encoded.utf8.contains(37) else { return encoded }
+        return encoded
             .split(separator: "/", omittingEmptySubsequences: false)
             .map { $0.removingPercentEncoding ?? String($0) }
             .joined(separator: "/")

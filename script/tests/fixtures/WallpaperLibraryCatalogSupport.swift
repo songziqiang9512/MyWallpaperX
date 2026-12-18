@@ -189,6 +189,18 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
     await controller.imageTask?.value
     let checked = controller.catalog.images
     let checkedRevision = controller.publishedRevisions[.staticImageLibrary]
+    var edited = values
+    edited[0].title = "Warm metadata change"
+    edited[0].pixelWidth = 80
+    controller.replaceImages(edited)
+    let warm = controller.catalog.images
+    await controller.imageTask?.value
+    let warmPreservesPath = warm[0].title == edited[0].title && warm[0].metadata.resolutionText == "80×30"
+        && zip(warm, checked).allSatisfy { lhs, rhs in
+            lhs.providerReference == rhs.providerReference
+                && lhs.locator.path?.utf8.elementsEqual(rhs.locator.path?.utf8 ?? "".utf8) == true
+                && lhs.publishedAvailability == rhs.publishedAvailability
+        } && controller.catalog.images == warm
     var earlier = values[4], later = values[0], separate = values[1]
     earlier.id = "\u{e9}"; later.id = earlier.id; separate.id = "e\u{301}"
     earlier.title = "Earlier"; later.title = "Later"; separate.title = "Separate"
@@ -206,6 +218,7 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
                 && catalog.map(\.publishedAvailability) == [.available, .unavailable, .available]
                 && catalog.map(\.locator.path) == [picture.path, directory.path, picture.path],
             "image-provisional-path-preserves-legacy-url-path-bytes": keepsProvisionalPaths,
+            "image-warm-metadata-change-reuses-normalized-path-without-hiding-new-metadata": warmPreservesPath,
             "image-background-still-checks-file-type-and-existence":
                 checkedRevision == sourceRevision
                 && checked.map(\.providerReference.sourceID) == values.map(\.id)

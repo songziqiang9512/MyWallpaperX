@@ -631,6 +631,19 @@ for (const authorPaused of [false, true]) {
   context.__myWallpaperSetPaused(false);
   assert.equal(replacing.playCalls, authorPaused ? 0 : 1, 'failure cleanup must not masquerade as authored pause');
 }
+// A noisy failed resource must not enumerate alternate children on all
+// unrelated declared media. A matching sibling still needs its real cleanup.
+const unrelated = new Media(); unrelated.src = 'other.mp4'; unrelated.selectedSource = unrelated.src;
+let unrelatedQueries = 0;
+unrelated.querySelectorAll = () => { unrelatedQueries++; throw new Error('unrelated author children'); };
+const sibling = new Media(); sibling.src = 'failed.mp4'; sibling.selectedSource = sibling.src;
+const siblingFallback = new Source(); siblingFallback.src = 'valid.mp4';
+sibling.children = [siblingFallback]; nodes.length = 0; nodes.push(unrelated, sibling);
+vm.runInContext(FAILURE, context);
+assert.equal(unrelatedQueries, 0);
+assert.equal(unrelated.pauseCalls, 0);
+assert.equal(sibling.pauseCalls, 1, 'unrelated DOM hooks must not block the actual failed resource');
+assert.equal(siblingFallback.getAttribute('src'), 'valid.mp4');
 const stillFailed = new Media(); stillFailed.src = 'failed.mp4'; stillFailed.selectedSource = stillFailed.src;
 nodes.length = 0; nodes.push(stillFailed); vm.runInContext(FAILURE, context);
 stillFailed.play(); assert.equal(stillFailed.playCalls, 0, 'actual current failure without a new declaration stays suppressed');
