@@ -75,7 +75,6 @@
         checks["unknown-video-created-date-is-not-fabricated"] = video.metadata.createdAt == nil
         checks["image-created-date-uses-persisted-metadata"] = still.metadata.createdAt == Date(timeIntervalSinceReferenceDate: 123)
         checks["steam-created-date-uses-persisted-publication-metadata"] = downloaded.metadata.createdAt == Date(timeIntervalSince1970: 20)
-
         steam.downloadJobStore.jobs = [job(state: .failed)]
         checks["old-published-steam-version-stays-playable-when-update-fails"] = await wait {
             let item = controller.catalog.downloads[0]
@@ -968,6 +967,7 @@
                 && controller.catalog.images.map(\.publishedAvailability) == [.available, .unavailable]
         }
         checks.merge(try await checkCatalogProvisionalImagePaths(controller, root: root)) { _, result in result }
+        checks.merge(try await checkCatalogWarmVideoSlots(controller, root: root)) { _, result in result }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
     static func image(id: String, path: String) throws -> SILWallpaper {

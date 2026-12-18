@@ -17,6 +17,8 @@ import ImageIO
     static var videoScans: Int { CatalogFileProbe.shared.scans.visits["selection-videoLibrary", default: 0] }
     static var imageScans: Int { CatalogFileProbe.shared.scans.visits["selection-staticImageLibrary", default: 0] }
     static var peerDifferences = 0
+    static var videoProjections: Int { CatalogFileProbe.shared.scans.visits["video-projection", default: 0] }
+    nonisolated static func noteVideoProjection() { CatalogFileProbe.shared.noteScan("video-projection") }
     static var publishEntries = 0
     static var installEntries = 0
 }
@@ -156,6 +158,67 @@ final class SteamWorkshopService {
 
 nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> [OnlineImageSource: WallpaperSourceScanStatus] {
     Dictionary(uniqueKeysWithValues: OnlineImageSource.allCases.map { ($0, status) })
+}
+
+/// Exercise a warmed catalog plus real settled file facts in one native turn.
+@MainActor
+func checkCatalogWarmVideoSlots(_ controller: WallpaperLibraryCatalogController, root: URL) async throws -> [String: Bool] {
+    let original = root.appendingPathComponent("warm-video-slots #.mp4")
+    let missing = root.appendingPathComponent("not-a-warm-video.mp4")
+    try Data([1, 2]).write(to: original)
+    let row = VideoWallpaper(id: "é", title: "réel", path: original.path,
+        thumbnailPath: "é.jpg", lastUsed: Date(timeIntervalSinceReferenceDate: 1), fileSize: 2,
+        duration: 7, resolution: "1920x1080", firstIndexedAt: Date(timeIntervalSinceReferenceDate: 2))
+    var other = VideoWallpaper(id: "e\u{301}", title: "opaque peer", path: missing.path)
+    let stable = VideoWallpaper(id: "three", title: "third", path: original.path)
+    controller.replaceVideos([row, other, stable], loaded: true)
+    await controller.videoTask?.value
+    let before = controller.catalog.videos, revision = controller.catalog.revision
+    var notDisplayed = row
+    notDisplayed.staticFramePath = "frame.jpg"
+    notDisplayed.tags = ["tag"]
+    notDisplayed.isFavorite.toggle()
+    CatalogFileProbe.shared.resetScans("video-projection")
+    controller.replaceVideos([notDisplayed, other, stable], loaded: true)
+    let echo = CatalogVisibleFilterProbe.videoProjections == 0 && controller.videoTask == nil
+        && controller.catalog.revision == revision && controller.catalog.videos == before
+    let composed = "é", decomposed = "e\u{301}"
+    let edited = VideoWallpaper(id: composed, title: "re\u{301}el", path: original.path, thumbnailPath: decomposed + ".jpg",
+        lastUsed: row.lastUsed, fileSize: row.fileSize, duration: row.duration,
+        resolution: row.resolution, firstIndexedAt: row.firstIndexedAt)
+    controller.replaceVideos([edited, other, stable], loaded: true)
+    let unpublished = CatalogVisibleFilterProbe.videoProjections == 1 && controller.videoTask == nil
+        && controller.catalog.revision == revision && controller.catalog.videos[0].title.utf8.elementsEqual(row.title.utf8)
+    other.lastUsed = .distantPast
+    CatalogFileProbe.shared.resetScans("video-projection")
+    controller.replaceVideos([edited, other, stable], loaded: true)
+    let published = CatalogVisibleFilterProbe.videoProjections == 2 && controller.videoTask == nil
+        && controller.catalog.videos[0].title.utf8.elementsEqual(edited.title.utf8)
+        && controller.catalog.videos[0].metadata.thumbnailPath?.utf8.elementsEqual(edited.thumbnailPath!.utf8) == true
+        && controller.catalog.videos.map(\.publishedAvailability) == [.available, .unavailable, .available]
+    CatalogFileProbe.shared.resetScans("video-projection")
+    controller.replaceVideos([stable, other, edited], loaded: true)
+    let reorder = CatalogVisibleFilterProbe.videoProjections == 0 && controller.videoTask == nil
+        && controller.catalog.videos.map(\.providerReference.sourceID).map { Array($0.utf8) }
+            == [stable.id, other.id, edited.id].map { Array($0.utf8) }
+    let duplicate = VideoWallpaper(id: composed, title: "other path", path: missing.path)
+    controller.replaceVideos([stable, duplicate, edited], loaded: true)
+    await controller.videoTask?.value
+    let duplicatesStillIndependent = controller.localPositions[.videoLibrary]?[.init(provider: .videoLibrary, sourceID: composed)] == [1, 2]
+        && controller.catalog.videos.map(\.publishedAvailability) == [.available, .unavailable, .available]
+    CatalogFileProbe.shared.resetScans("video-projection")
+    try FileManager.default.removeItem(at: original)
+    controller.refreshVideos = true
+    controller.replaceVideos([stable, duplicate, edited], loaded: true)
+    await controller.videoTask?.value
+    return [
+        "video-warm-slots-do-not-reproject-unpublished-fields": echo,
+        "video-warm-slot-checks-noncanonical-text-before-same-publication": unpublished && published,
+        "video-reordered-original-ids-keep-published-cards-and-rebuild-positions": reorder,
+        "video-warm-unique-reuse-never-collapses-repeated-id-or-file-check":
+            duplicatesStillIndependent && CatalogVisibleFilterProbe.videoProjections == 6
+                && controller.catalog.videos.allSatisfy { !$0.publishedAvailability.isAvailable },
+    ]
 }
 
 // The provisional catalog is a display receipt, not a finished file check.

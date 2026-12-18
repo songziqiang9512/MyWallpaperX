@@ -287,6 +287,36 @@ import Foundation
         return revision
     }
 
+    /// The warm path can take a known row by offset. Reorders look up the
+    /// first old position by opaque ID; the cold path owns all other receipts.
+    private nonisolated static func warmVideoRows(_ values: [VideoWallpaper],
+        previous rows: [WallpaperContentItem], positions: Positions
+    ) -> (items: [WallpaperContentItem], pending: [Int], sameOrder: Bool) {
+        var pending: [Int] = []
+        var sameOrder = true
+        let items = values.indices.map { index in
+            let value = values[index]
+            let prior: Int?
+            if rows[index].providerReference.matchesSourceID(value.id) { prior = index }
+            else {
+                sameOrder = false
+                prior = positions[.init(provider: .videoLibrary, sourceID: value.id)]?.first
+            }
+            var available = true
+            var resourceRevision: String?
+            if let prior, let path = rows[prior].locator.path, WallpaperReference.sameSourceBytes(path, value.path) {
+                let card = rows[prior]
+                if VideoLibraryContentProjection.matchesDisplay(card, value) { return card }
+                available = card.publishedAvailability.isAvailable
+                resourceRevision = card.metadata.resourceRevision
+            } else { pending.append(index) }
+            return VideoLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
+                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
+                resourceRevision: resourceRevision))
+        }
+        return (items, pending, sameOrder)
+    }
+
     private func replaceVideos(_ values: [VideoWallpaper], loaded: Bool) {
         videoTask?.cancel()
         let rows = catalog.videos
@@ -295,24 +325,29 @@ import Foundation
         let revision = nextRevision(.videoLibrary)
         var pending: [Int] = []
         var sameOrder = positions.count == values.count
-        let initial = values.indices.map { index in
-            let value = values[index]
-            let reference = WallpaperReference(provider: .videoLibrary, sourceID: value.id)
-            let slots = positions[reference]
-            // A repeated ID can have several positions. Rebuild unless every slot is unique and unchanged.
-            sameOrder = sameOrder && slots?.count == 1 && slots?.first == index
-            var available = true
-            var resourceRevision: String?
-            if let prior = slots?.first, rows[prior].locator.path?.utf8.elementsEqual(value.path.utf8) == true {
-                available = rows[prior].publishedAvailability.isAvailable
-                resourceRevision = rows[prior].metadata.resourceRevision
-                if !reuse { pending.append(index) }
-            } else {
-                pending.append(index)
+        let initial: [WallpaperContentItem]
+        if reuse && positions.count == rows.count && rows.count == values.count {
+            (initial, pending, sameOrder) = Self.warmVideoRows(values, previous: rows, positions: positions)
+        } else {
+            initial = values.indices.map { index in
+                let value = values[index]
+                let reference = WallpaperReference(provider: .videoLibrary, sourceID: value.id)
+                let slots = positions[reference]
+                // Repeated IDs keep all offsets and the same first old receipt.
+                sameOrder = sameOrder && slots?.count == 1 && slots?.first == index
+                var available = true
+                var resourceRevision: String?
+                if let prior = slots?.first, rows[prior].locator.path?.utf8.elementsEqual(value.path.utf8) == true {
+                    available = rows[prior].publishedAvailability.isAvailable
+                    resourceRevision = rows[prior].metadata.resourceRevision
+                    if !reuse { pending.append(index) }
+                } else {
+                    pending.append(index)
+                }
+                return VideoLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
+                    isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
+                    resourceRevision: resourceRevision))
             }
-            return VideoLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
-                isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
-                resourceRevision: resourceRevision))
         }
         if pending.isEmpty {
             videoTask = nil

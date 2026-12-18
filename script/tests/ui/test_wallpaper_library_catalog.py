@@ -55,6 +55,14 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             (work / "Checks.swift").write_text(fixture)
             (work / "Controller.swift").write_text(controller)
             compiled_paths = write_catalog_sources(work, paths)
+            projected = next(index for index, path in enumerate(compiled_paths) if path.endswith("VideoLibraryContentProjection.swift"))
+            original = Path(compiled_paths[projected]).read_text()
+            method = declaration(original, "    static func project(")
+            opening = method.index("{") + 1
+            observed = method[:opening] + "\n        CatalogVisibleFilterProbe.noteVideoProjection()" + method[opening:]
+            projection = work / "VideoLibraryContentProjection.swift"
+            projection.write_text(original.replace(method, observed, 1))
+            compiled_paths[projected] = str(projection)
             binary = work / "checks"
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *compiled_paths, str(work / "Controller.swift"), str(work / "Checks.swift"),

@@ -428,6 +428,8 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
         self.assertTrue(self.result["fixedHistorySurvivesPairResize"])
         self.assertTrue(self.result["dynamicHistoryResizeStartsFresh"])
         self.assertTrue(self.result["changedHistorySemanticsDoNotSeed"])
+        for label, accepted in self.result["historyCompatibilityRoutes"].items():
+            self.assertTrue(accepted, label)
 
     def test_stale_prepared_token_is_one_shot_and_zero_mutation(self) -> None:
         self.assertTrue(self.result["stalePreparedRejected"])

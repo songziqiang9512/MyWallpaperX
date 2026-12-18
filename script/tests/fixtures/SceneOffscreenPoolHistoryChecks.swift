@@ -664,6 +664,49 @@ extension Harness {
         return (checks, historyFixture, historyLease1)
     }
 
+    static func historyCompatibilityRoutes() -> [String: Bool] {
+        typealias Layer = SceneLayerGraphTargetPlan
+        typealias Token = SceneGraphExecutionState.PhysicalToken
+        let fixture = historySwapFixture(
+            effectIndex: 106, extent: .init(kind: .absolute, first: 16, second: 16)
+        )
+        let builtin = pairPlan([fixture])
+        let original = targetPlans([fixture], width: 64, height: 64)[0]
+        func graphPlan(width: Int) -> Layer {
+            guard case let .success(plan) = Layer.make(
+                plans: targetPlans([fixture], width: width, height: width),
+                pairPlan: builtin, byteBudget: 100_000, makeInputsDigests: []
+            ) else { fatalError("history plan") }
+            return plan
+        }
+        let plan = graphPlan(width: 64), pairResize = graphPlan(width: 32)
+        let effect = original.output.effect!
+        let historicalSlots = plan.slots.filter { $0.historyEffect == effect }
+        let tokens = historicalSlots.map { Token(rawValue: "history-\($0.id)") }
+        let map = Dictionary(uniqueKeysWithValues: zip(tokens, historicalSlots.map(\.id)))
+        func residency(_ slots: [Token:Int], _ effects: [Graph.EffectKey:Set<Token>]) -> SceneGraphHistoryResidency {
+            .init(plan: plan, generation: 1, texturesByToken: [:], byteCostsByToken: [:],
+                slotByToken: slots, tokensByEffect: effects)
+        }
+        var alias = map
+        alias[tokens[0]] = map[tokens[1]]
+        var borrowedPair = map
+        borrowedPair[tokens[0]] = plan.fullFramePair.zeroSlot
+        var impossible = map
+        impossible[tokens[0]] = Int.max
+        let keySet = [effect: Set(tokens)]
+        let mismatch = Graph.EffectKey(layerID: effect.layerID, effectIndex: effect.effectIndex,
+            descriptorID: "unrelated")
+        return [
+            "sameSlotsDespitePairResize": residency(map,keySet).isCompatible(with: pairResize),
+            "duplicateSlotRejected": !residency(alias,keySet).isCompatible(with: pairResize),
+            "borrowedPairRejected": !residency(borrowedPair,keySet).isCompatible(with: pairResize),
+            "slotPastTableRejected": !residency(impossible,keySet).isCompatible(with: pairResize),
+            "missingTokenRejected": !residency(map,[effect:Set(tokens.dropLast())]).isCompatible(with: pairResize),
+            "extraEffectRejected": !residency(map,[effect:Set(tokens),mismatch:[]]).isCompatible(with: pairResize),
+        ]
+    }
+
     static func historyResizeChecks(
         _ device: MTLDevice
     ) -> [String: Any] {
@@ -832,6 +875,7 @@ extension Harness {
         semanticHistoryPool.reset()
 
         let checks: [String: Any] = [
+            "historyCompatibilityRoutes": historyCompatibilityRoutes(),
             "fixedHistorySurvivesPairResize": fixedHistorySurvivesPairResize,
             "dynamicHistoryResizeStartsFresh": dynamicHistoryResizeStartsFresh,
             "changedHistorySemanticsDoNotSeed": changedHistorySemanticsDoNotSeed,

@@ -37,16 +37,6 @@ nonisolated struct SceneTexturePathResolver {
         }
     }
 
-    private static let candidatePathTemplates: [String] = [
-        "materials/%@.tex",
-        "materials/%@.png",
-        "materials/%@.jpg",
-        "materials/%@.jpeg",
-        "%@.tex",
-        "%@.png",
-        "%@.jpg",
-        "%@.jpeg"
-    ]
     private static let explicitTextureExtensions: Set<String> = [
         "tex", "png", "jpg", "jpeg",
     ]
@@ -87,12 +77,6 @@ nonisolated struct SceneTexturePathResolver {
         if Self.explicitTextureExtensions.contains(pathExtension) {
             return resourceView.resolvedResource(relativePath: textureName).map(SceneResourceView.FileInput.resource)
         }
-        for template in Self.candidatePathTemplates {
-            let relative = String(format: template, textureName)
-            if let handle = resourceView.resolvedResource(relativePath: relative) {
-                return .resource(handle)
-            }
-        }
-        return nil
+        return resourceView.resolvedTextureResource(stem: textureName).map(SceneResourceView.FileInput.resource)
     }
 }

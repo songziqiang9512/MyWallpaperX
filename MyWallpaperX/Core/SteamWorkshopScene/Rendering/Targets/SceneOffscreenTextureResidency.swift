@@ -198,81 +198,63 @@ nonisolated struct SceneGraphHistoryResidency {
     /// Any changed history descriptor keeps the old pin resident but prevents
     /// that generation from becoming a rehydrate seed.
     func isCompatible(with candidate: SceneLayerGraphTargetPlan) -> Bool {
+        // GraphTargetPlan.make fixes a unique, ordered stage for each
+        // key effect and dense, immutable slot IDs. Reuse those relations
+        // instead of rebuilding dictionaries in the residency hot path.
         guard plan.key == candidate.key,
-              Set(tokensByEffect.keys) == candidate.historyEffects,
-              historySemanticsMatch(candidate) else {
-            return false
+              plan.stages.count == candidate.stages.count else { return false }
+        var eligibleCount = 0
+        for slot in candidate.slots {
+            guard let effect = slot.historyEffect else { continue }
+            guard tokensByEffect[effect] != nil else { return false }
+            eligibleCount += 1
         }
-        let expectedSlots = Set(candidate.slots.compactMap {
-            $0.historyEffect == nil ? nil : $0.id
-        })
-        guard Set(slotByToken.values) == expectedSlots,
-              Set(slotByToken.values).count == slotByToken.count else {
-            return false
-        }
-        let newSlots = Dictionary(uniqueKeysWithValues: candidate.slots.map {
-            ($0.id, $0)
-        })
-        let oldSlots = Dictionary(uniqueKeysWithValues: plan.slots.map {
-            ($0.id, $0)
-        })
-        var effectByToken: [Token: EffectKey] = [:]
-        for (effect, tokens) in tokensByEffect {
+        guard eligibleCount == slotByToken.count else { return false }
+        var usedSlots: Set<Int> = []
+        usedSlots.reserveCapacity(eligibleCount)
+        var matchedEffects = 0
+        for (old, new) in zip(plan.stages, candidate.stages) {
+            guard let effect = new.plan.output.effect, let tokens = tokensByEffect[effect] else { continue }
+            guard !tokens.isEmpty, old.plan.output.effect == effect,
+                  matchesHistory(old: old, new: new),
+                  tokens.count == new.historyClosureIdentities.count else { return false }
+            matchedEffects += 1
             for token in tokens {
-                guard effectByToken.updateValue(effect, forKey: token) == nil else {
-                    return false
-                }
+                guard let id = slotByToken[token], candidate.slots.indices.contains(id),
+                      plan.slots.indices.contains(id), usedSlots.insert(id).inserted,
+                      plan.slots[id].historyEffect == effect, candidate.slots[id].historyEffect == effect,
+                      plan.slots[id].descriptor == candidate.slots[id].descriptor
+                else { return false }
             }
         }
-        guard effectByToken.count == slotByToken.count else { return false }
-        for (token, slotID) in slotByToken {
-            guard let effect = effectByToken[token],
-                  let old = oldSlots[slotID],
-                  let new = newSlots[slotID],
-                  old.historyEffect == effect,
-                  new.historyEffect == effect,
-                  old.descriptor == new.descriptor else { return false }
-        }
-        return tokensByEffect.allSatisfy { effect, tokens in
-            tokens.count == candidate.stages.first(where: {
-                $0.plan.output.effect == effect
-            })?.historyClosureIdentities.count
-        }
+        // Each token must name the right effect's unique slot, so the same
+        // token cannot satisfy two effects or disappear from either plan.
+        return matchedEffects == tokensByEffect.count && usedSlots.count == slotByToken.count
     }
 
-    private func historySemanticsMatch(
-        _ candidate: SceneLayerGraphTargetPlan
+    private func matchesHistory(
+        old: SceneLayerGraphTargetPlan.Stage, new: SceneLayerGraphTargetPlan.Stage
     ) -> Bool {
-        for effect in tokensByEffect.keys {
-            let oldMatches = plan.stages.filter { $0.plan.output.effect == effect }
-            let newMatches = candidate.stages.filter {
-                $0.plan.output.effect == effect
+        guard old.pairStep == new.pairStep, old.plan.input == new.plan.input,
+              old.plan.output == new.plan.output, old.plan.inputRole == new.plan.inputRole,
+              old.plan.commands == new.plan.commands,
+              old.historyClosureIdentities == new.historyClosureIdentities else { return false }
+        // Plan requires unique logical identities. Walk its two authored
+        // arrays in parallel when ordinal order matches; reordered targets
+        // retain the original identity-based compatibility path.
+        if old.plan.logicalTargets.elementsEqual(new.plan.logicalTargets, by: { $0.identity == $1.identity }) {
+            for (lhs, rhs) in zip(old.plan.logicalTargets, new.plan.logicalTargets)
+                where old.historyClosureIdentities.contains(lhs.identity) {
+                guard lhs == rhs, old.slotByIdentity[lhs.identity] == new.slotByIdentity[lhs.identity]
+                else { return false }
             }
-            guard oldMatches.count == 1, newMatches.count == 1,
-                  let old = oldMatches.first, let new = newMatches.first,
-                  old.pairStep == new.pairStep,
-                  old.plan.input == new.plan.input,
-                  old.plan.output == new.plan.output,
-                  old.plan.inputRole == new.plan.inputRole,
-                  old.plan.commands == new.plan.commands,
-                  old.historyClosureIdentities == new.historyClosureIdentities
-            else { return false }
-
-            let oldTargets = Dictionary(uniqueKeysWithValues:
-                old.plan.logicalTargets.map { ($0.identity, $0) }
-            )
-            let newTargets = Dictionary(uniqueKeysWithValues:
-                new.plan.logicalTargets.map { ($0.identity, $0) }
-            )
-            for identity in old.historyClosureIdentities {
-                guard oldTargets[identity] == newTargets[identity],
-                      old.slotByIdentity[identity]
-                        == new.slotByIdentity[identity] else {
-                    return false
-                }
-            }
+            return true
         }
-        return true
+        let oldTargets = Dictionary(uniqueKeysWithValues: old.plan.logicalTargets.map { ($0.identity, $0) })
+        let newTargets = Dictionary(uniqueKeysWithValues: new.plan.logicalTargets.map { ($0.identity, $0) })
+        return old.historyClosureIdentities.allSatisfy {
+            oldTargets[$0] == newTargets[$0] && old.slotByIdentity[$0] == new.slotByIdentity[$0]
+        }
     }
 }
 

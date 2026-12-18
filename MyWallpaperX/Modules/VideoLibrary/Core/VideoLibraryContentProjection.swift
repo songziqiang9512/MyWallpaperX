@@ -1,6 +1,21 @@
 import Foundation
 
 nonisolated enum VideoLibraryContentProjection {
+    /// Compare the fields represented by an already-published Video card.
+    /// The caller separately proves the opaque ID/path and settled file receipt.
+    static func matchesDisplay(_ item: WallpaperContentItem, _ value: VideoWallpaper) -> Bool {
+        let metadata = item.metadata
+        return metadata.lastUsedAt == value.lastUsed && metadata.createdAt == value.firstIndexedAt
+            && metadata.fileSizeBytes == value.fileSize && metadata.durationSeconds == value.duration.map(Double.init)
+            && sameBytes(metadata.resolutionText, value.resolution) && sameBytes(metadata.thumbnailPath, value.thumbnailPath)
+            && !value.title.isEmpty && WallpaperReference.sameSourceBytes(item.title, value.title)
+    }
+
+    private static func sameBytes(_ lhs: String?, _ rhs: String?) -> Bool {
+        if let lhs, let rhs { return WallpaperReference.sameSourceBytes(lhs, rhs) }
+        return lhs == nil && rhs == nil
+    }
+
     static func project(_ wallpaper: VideoWallpaper, facts: WallpaperContentLocalFacts,
                         backing: WallpaperContentBackingPublication? = nil) -> WallpaperContentItem {
         let original = WallpaperReference(provider: .videoLibrary, sourceID: wallpaper.id)

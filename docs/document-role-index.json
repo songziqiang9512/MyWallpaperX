@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d3f10e8bb7332796ace8b0560c1b393b15de998f73dae04230d15062c1d6d16e",
+        "sourceSHA256": "7780dd352fab9a088f5b8aacadbdc457647e7c65a7afe700e20c5dcb529d4324",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。",
         "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
@@ -959,10 +959,10 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2278f4e13faadd777b1975b059b477f339462fe77eaece066c6fdf748db0e223",
+        "sourceSHA256": "424504db5892195e5bea2ee5bad80805671dc3b576b195036d1e6e3869d786a6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据。",
-        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；实际 Metal buffer、Apple simd 和 macOS 首帧未验证。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。",
+        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。"
       }
     },
     {

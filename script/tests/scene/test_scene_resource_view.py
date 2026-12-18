@@ -400,6 +400,13 @@ enum Harness {
             "trimmed": view.resource(
                 relativePath: "materials/Album art 3  test.tex"
             )?.directoryURL?.path ?? "missing",
+            "textureCandidateVariants": [
+                "prefers-material-png", "MATERIAL/mix", "material\\mix", "material/",
+                "material/.", "material/..", "material//mix", "材料/星光",
+                "assets/stock-sub/name", "a\u{0}b", "点.名",
+            ].map { input in
+                resolver.resolveTextureFile(named: input).map { $0.diagnosticPath } ?? "missing"
+            },
             "escape": view.resource(relativePath: "../outside.tex")?.directoryURL?.path ?? "missing",
         ]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
@@ -440,6 +447,19 @@ class SceneResourceViewTests(unittest.TestCase):
         stock_model = cls.stock / "models/util/solidlayer_depthtest.json"
         stock_model.parent.mkdir(parents=True)
         stock_model.write_text("{}", encoding="utf-8")
+
+        for directory, names in [
+            (cls.package, ("prefers-material-png.tex", "materials/material/mix.png",
+                           "materials/material/.tex", "materials/material/..tex",
+                           "materials/material/...tex",
+                           "materials/材料/星光.tex", "materials/点.名.png")),
+            (cls.loose, ("materials/prefers-material-png.png", "materials/material/mix.jpg")),
+            (cls.stock, ("stock-sub/name.jpeg",)),
+        ]:
+            for name in names:
+                path = directory / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"candidate")
 
         harness = root / "Harness.swift"
         harness.write_text(HARNESS, encoding="utf-8")
@@ -537,6 +557,26 @@ class SceneResourceViewTests(unittest.TestCase):
         self.assertEqual(self.result["resolverEscape"], "missing")
         self.assertEqual(self.result["colonRelative"], str((self.package / "C:/outside.tex").resolve()))
         self.assertEqual(self.result["explicitSuffixFallback"], "missing")
+
+    def test_texture_spelling_reuses_only_validated_variants_and_keeps_original_precedence(self):
+        expected = [
+            self.loose / "materials/prefers-material-png.png",
+            self.package / "materials/material/mix.png",
+            self.package / "materials/material/mix.png",
+            "missing",
+            "missing",
+            "missing",
+            "missing",
+            self.package / "materials/材料/星光.tex",
+            self.stock / "stock-sub/name.jpeg",
+            "missing",
+            self.package / "materials/点.名.png",
+        ]
+        selected = self.result["textureCandidateVariants"]
+        self.assertEqual(
+            [str(Path(path).resolve()) if path != "missing" else path for path in selected],
+            [str(path.resolve()) if isinstance(path, Path) else path for path in expected],
+        )
 
     def run_stock_case(self, mode: str, locale: str | None = None) -> dict:
         with tempfile.TemporaryDirectory(prefix="mwx-bundled-stock-") as directory:

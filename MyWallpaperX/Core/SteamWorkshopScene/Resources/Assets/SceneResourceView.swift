@@ -848,6 +848,35 @@ nonisolated struct SceneResourceView: Sendable {
         return indexedHandle(normalizedPath: normalized)
     }
 
+    private static let textureSuffixes = [".tex", ".png", ".jpg", ".jpeg"]
+    private static let textureTemplates = ["materials/%@", "%@"].flatMap { prefix in
+        textureSuffixes.map { prefix + $0 }
+    }
+
+    /// An ordinary stem can share one validated spelling. Attach the suffix
+    /// first: a final empty, "." or ".." component may name a real file then.
+    func resolvedTextureResource(stem: String) -> Handle? {
+        if stem.utf8.allSatisfy({ $0 != 0 && $0 < 128 }),
+           let validated = Self.normalizedRelativePath(stem + ".tex") {
+            // The four terminal scalars are ASCII; do not shorten authored
+            // Unicode graphemes or change Foundation behavior for those paths.
+            let spelling = String(validated.unicodeScalars.dropLast(4))
+            for prefix in ["materials/", ""] {
+                let candidate = prefix + spelling
+                for suffix in Self.textureSuffixes {
+                    if let hit = indexedHandle(normalizedPath: candidate + suffix) { return hit }
+                }
+            }
+            return nil
+        }
+        // Keep the original Foundation format and validation for every
+        // unusual spelling; neither admission nor namespace is widened.
+        for template in Self.textureTemplates {
+            if let hit = resolvedResource(relativePath: String(format: template, stem)) { return hit }
+        }
+        return nil
+    }
+
     nonisolated private func indexedHandle(normalizedPath path: String) -> Handle? {
         let key = path.localizedLowercase
         for root in roots {
