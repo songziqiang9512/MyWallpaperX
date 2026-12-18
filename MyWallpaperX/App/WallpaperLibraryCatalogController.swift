@@ -379,7 +379,9 @@ import Foundation
         let reuse = !refreshImages && publishedRevisions[.staticImageLibrary] == revisions[.staticImageLibrary]
         let revision = nextRevision(.staticImageLibrary)
         var sameOrder = positions.count == values.count
+        let inspectSubset = reuse && catalog.loadedProviders.contains(.staticImageLibrary)
         var confirmed = reuse ? [Bool?](repeating: nil, count: values.count) : []
+        var pending: [Int] = []
         let initial = values.indices.map { index in
             let value = values[index]
             let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
@@ -402,20 +404,36 @@ import Foundation
                 // A checked source whose published bytes already equal its
                 // path needn't build that same native URL again on a warm echo.
                 displayPath = reuse && known != nil ? path : URL(fileURLWithPath: path, isDirectory: false).path
+                if inspectSubset && known == nil { pending.append(index) }
             } else {
                 displayPath = URL(fileURLWithPath: path).path
+                if inspectSubset { pending.append(index) }
             }
             let available = known ?? true
             return StaticImageLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true), displayPath: displayPath)
         }
         let offsets = sameOrder ? positions : Dictionary(grouping: initial.indices) { initial[$0].providerReference }
+        let uniqueWarmRows = inspectSubset && offsets.count == values.count
         publish(initial, provider: .staticImageLibrary, revision: revision,
                 loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional, positions: offsets)
-        imageTask = Task { [weak self, images, confirmed] in
-            let items = await images.libraryContentItems(from: values, reusing: (confirmed, offsets))
-            guard !Task.isCancelled, let self, self.publish(items, provider: .staticImageLibrary, revision: revision) else { return }
-            self.refreshImages = false
+        // Keep the existing deferred final receipt; changed visible-file
+        // requests must still pass the same published-revision gate.
+        let useSubset = uniqueWarmRows && pending.count <= values.count / 2
+        imageTask = Task { [weak self, images, confirmed, pending] in
+            if useSubset && pending.isEmpty {
+                guard !Task.isCancelled else { return }
+                if self?.publish(initial, provider: .staticImageLibrary, revision: revision) == true { self?.refreshImages = false }
+                return
+            }
+            let checked = await images.libraryContentItems(from: useSubset ? pending.map { values[$0] } : values,
+                reusing: useSubset ? (pending.map { confirmed[$0] }, nil) : (confirmed, offsets))
+            guard !Task.isCancelled, let self else { return }
+            var items = useSubset ? initial : checked
+            if useSubset {
+                for (index, item) in zip(pending, checked) { items[index] = item }
+            }
+            if self.publish(items, provider: .staticImageLibrary, revision: revision) { self.refreshImages = false }
         }
     }
 

@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7780dd352fab9a088f5b8aacadbdc457647e7c65a7afe700e20c5dcb529d4324",
+        "sourceSHA256": "bb41925374f3fd3be13847ab0b892c7ce1fb931deff775e019a7b8f4ca2e357d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。 复核静图已检查原路径、单个改址的后台合入与重复 ID 保守路径。",
         "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
@@ -1176,9 +1176,9 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "77f2ddb63fac74754b32c1e05fc7ac1d3f5f0c5e5f1cae0485a33d385688e6ba",
+        "sourceSHA256": "389c735883421a13ca5fd170eb85409df36c8d947556c07f29e92a8601c856ee",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。 核对系统歌曲回调和十进制序号比较。 核对 fetchall 首候选、已提交重放及逐屏访问错误，保持实时路径复核。 核对两种本地入口实际 FD 的 MIME、Range 与转换类型，以及宿主入口和 randomFile 的原段路径编码。",
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。 核对系统歌曲回调和十进制序号比较。 核对 fetchall 首候选、已提交重放及逐屏访问错误，保持实时路径复核。 核对两种本地入口实际 FD 的 MIME、Range 与转换类型，以及宿主入口和 randomFile 的原段路径编码。 核对 If-None-Match 优先级和 Last-Modified 文本复用。",
         "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
       }
     },

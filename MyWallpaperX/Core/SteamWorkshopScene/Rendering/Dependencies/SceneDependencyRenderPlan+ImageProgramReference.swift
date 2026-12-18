@@ -43,42 +43,43 @@ nonisolated extension SceneDependencyRenderPlan {
         let byConsumer = Dictionary(grouping: references, by: \.consumerLayerID)
         let graphs = Dictionary(grouping: authoredPlans, by: \.layerID)
         let materials = Dictionary(grouping: descriptor.materialPasses, by: \.id)
-        var orderedByConsumer: [Int: [Reference]] = [:]
-        for layer in descriptor.layers {
-            guard let matches = graphs[layer.id], matches.count == 1, let graph = matches.first else {
-                orderedByConsumer[layer.id] = authoredReferenceOrder(
-                    for: layer, references: byConsumer[layer.id] ?? [])
-                continue
-            }
-            var ordered: [Reference] = []
-            var seen: Set<Reference> = []
-            for node in graph.nodes where node.kind == .material {
-                let passIndex = node.instancePassIndex ?? node.definitionPassIndex
-                let instanceReferences = (byConsumer[layer.id] ?? []).filter {
-                    $0.slot.effectID == node.effect.descriptorID && $0.slot.passIndex == passIndex
-                }
-                let material = node.materialPassID.flatMap { materials[$0] }
-                    .flatMap { $0.count == 1 ? $0.first : nil }
-                let definitionReferences = (material?.textureSlots ?? []).enumerated().compactMap {
-                    slot, path -> Reference? in
-                    guard let reference = SceneNamedTextureReference.parse(path) else { return nil }
-                    return .init(consumerLayerID: layer.id, providerLayerID: reference.providerLayerID,
-                        slot: .init(effectID: node.effect.descriptorID, passIndex: passIndex, slotIndex: slot),
-                        variant: reference.variant)
-                }
-                let bySlot = Dictionary(grouping: definitionReferences + instanceReferences, by: { $0.slot.slotIndex })
-                for slot in bySlot.keys.sorted() {
-                    for reference in bySlot[slot] ?? [] where seen.insert(reference).inserted {
-                        ordered.append(reference)
-                    }
-                }
-            }
-            orderedByConsumer[layer.id] = ordered
+        struct PassKey: Hashable {
+            let effectID: String
+            let passIndex: Int
         }
         var result: [Int: [Binding]] = [:]
         for layer in descriptor.layers {
-            let bindings = (orderedByConsumer[layer.id] ?? []).compactMap { reference in
-                return potentialProgramInputBinding(for: reference, layer: layer, layersByID: layersByID,
+            let candidates = byConsumer[layer.id] ?? []
+            var ordered: [Reference] = []
+            if let matches = graphs[layer.id], matches.count == 1, let graph = matches.first {
+                let instances = Dictionary(grouping: candidates) {
+                    PassKey(effectID: $0.slot.effectID, passIndex: $0.slot.passIndex)
+                }
+                var seen: Set<Reference> = []
+                for node in graph.nodes where node.kind == .material {
+                    let passIndex = node.instancePassIndex ?? node.definitionPassIndex
+                    let key = PassKey(effectID: node.effect.descriptorID, passIndex: passIndex)
+                    let material = node.materialPassID.flatMap { materials[$0] }
+                        .flatMap { $0.count == 1 ? $0.first : nil }
+                    let definition = (material?.textureSlots ?? []).enumerated().compactMap {
+                        slot, path -> Reference? in
+                        guard let reference = SceneNamedTextureReference.parse(path) else { return nil }
+                        return .init(consumerLayerID: layer.id, providerLayerID: reference.providerLayerID,
+                            slot: .init(effectID: key.effectID, passIndex: passIndex, slotIndex: slot),
+                            variant: reference.variant)
+                    }
+                    let bySlot = Dictionary(grouping: definition + (instances[key] ?? []), by: { $0.slot.slotIndex })
+                    for slot in bySlot.keys.sorted() {
+                        for reference in bySlot[slot] ?? [] where seen.insert(reference).inserted {
+                            ordered.append(reference)
+                        }
+                    }
+                }
+            } else {
+                ordered = authoredReferenceOrder(for: layer, references: candidates) ?? []
+            }
+            let bindings = ordered.compactMap { reference in
+                potentialProgramInputBinding(for: reference, layer: layer, layersByID: layersByID,
                     order: order, visibleLayerIDs: visibleLayerIDs)
             }
             if !bindings.isEmpty { result[layer.id] = bindings }
@@ -172,11 +173,11 @@ nonisolated extension SceneDependencyRenderPlan {
         // Optional references arrive from a set after Program admission.
         // Reconstruct their exact vector from authored effect order once;
         // the caller preserves the original direct input anchor separately.
+        let byEffect = Dictionary(grouping: references, by: { $0.slot.effectID })
         var ordered: [Reference] = []
         for effect in visibleEffects {
-            let matches = references.filter { $0.slot.effectID == effect.id }
-            guard matches.count <= 1 else { return nil }
-            guard let item = matches.first else { continue }
+            guard let matches = byEffect[effect.id] else { continue }
+            guard matches.count == 1, let item = matches.first else { return nil }
             guard effect.passes.count == 1, let pass = effect.passes.first,
                   pass.passIndex == item.slot.passIndex,
                   pass.textureSlots.indices.contains(item.slot.slotIndex),
@@ -267,16 +268,12 @@ nonisolated extension SceneDependencyRenderPlan {
                   || provider.effects.contains(where: { $0.visible != false }) else {
             return nil
         }
+        let byEffect = Dictionary(grouping: visibleEffects, by: \.id)
         for candidate in references {
-            let effects = visibleEffects.filter {
-                $0.id == candidate.slot.effectID
-            }
-            guard effects.count == 1, let effect = effects.first,
-                  effect.passes.count == 1 else { return nil }
-            let passes = effect.passes.filter {
-                $0.passIndex == candidate.slot.passIndex
-            }
-            guard passes.count == 1, let pass = passes.first,
+            guard let effects = byEffect[candidate.slot.effectID],
+                  effects.count == 1, let effect = effects.first,
+                  effect.passes.count == 1, let pass = effect.passes.first,
+                  pass.passIndex == candidate.slot.passIndex,
                   pass.textureSlots.indices.contains(candidate.slot.slotIndex),
                   let path = pass.textureSlots[candidate.slot.slotIndex],
                   SceneNamedTextureReference.parse(path) == .init(

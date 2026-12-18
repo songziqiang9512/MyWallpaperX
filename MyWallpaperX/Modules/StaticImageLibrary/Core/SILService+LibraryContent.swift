@@ -1,8 +1,9 @@
 import Foundation
 
 extension SILService {
+    /// With a supplied receipt, nil positions mean the caller proved distinct IDs.
     func libraryContentItems(from values: [SILWallpaper],
-        reusing snapshot: (confirmed: [Bool?], positions: [WallpaperReference: [Int]])? = nil
+        reusing snapshot: (confirmed: [Bool?], positions: [WallpaperReference: [Int]]?)? = nil
     ) async -> [WallpaperContentItem] {
         let worker = Task.detached(priority: .utility) { () -> [WallpaperContentItem] in
             let confirmed = snapshot?.confirmed ?? []
@@ -19,12 +20,12 @@ extension SILService {
                 }
                 return (available, URL(fileURLWithPath: path))
             }
-            let positions = snapshot?.positions ?? Dictionary(grouping: values.indices) {
+            let positions = snapshot == nil ? Dictionary(grouping: values.indices) {
                 WallpaperReference(provider: .staticImageLibrary, sourceID: values[$0].id)
-            }
+            } : snapshot?.positions
             // Only repeated IDs need a separate file pass; they share the last receipt, not the row metadata.
             var repeated: [(available: Bool, url: URL)] = []
-            if positions.count != values.count {
+            if let positions, positions.count != values.count {
                 repeated.reserveCapacity(values.count)
                 for index in values.indices {
                     guard !Task.isCancelled else { return [] }
@@ -41,7 +42,7 @@ extension SILService {
                     file = receipt(at: index)
                 } else {
                     let key = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-                    file = repeated[positions[key]?.last ?? index]
+                    file = repeated[positions?[key]?.last ?? index]
                 }
                 items.append(StaticImageLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
                     isAvailable: file.available, canPlay: file.available, canDelete: true, canQuickLook: true, localURL: file.url)))

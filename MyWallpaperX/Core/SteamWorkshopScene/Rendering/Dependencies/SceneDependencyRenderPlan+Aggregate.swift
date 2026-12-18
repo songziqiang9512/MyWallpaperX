@@ -43,29 +43,25 @@ nonisolated extension SceneDependencyRenderPlan {
         for layer: SceneRenderDescriptor.Layer,
         references: [Reference]
     ) -> [Reference]? {
-        var remaining = references
+        guard !references.isEmpty else { return [] }
+        var remaining = Dictionary(grouping: references, by: \.slot)
         var ordered: [Reference] = []
-        // Admission already selected these exact atoms. Ordering must retain
-        // a proven inactive slot without granting any unrequested reference.
+        ordered.reserveCapacity(references.count)
+        // The first matching author position owns the complete bucket,
+        // preserving the input order of multiple providers at that slot.
         for effect in layer.effects {
             for pass in effect.passes {
                 for slotIndex in pass.textureSlots.indices {
                     let slot = SceneEffectPassSlot(
-                        effectID: effect.id,
-                        passIndex: pass.passIndex,
-                        slotIndex: slotIndex
+                        effectID: effect.id, passIndex: pass.passIndex, slotIndex: slotIndex
                     )
-                    let matches = remaining.filter { $0.slot == slot }
-                    guard !matches.isEmpty else { continue }
+                    guard let matches = remaining.removeValue(forKey: slot) else { continue }
                     ordered.append(contentsOf: matches)
-                    remaining.removeAll { $0.slot == slot }
+                    if remaining.isEmpty { return ordered }
                 }
             }
         }
-        guard remaining.isEmpty, ordered.count == references.count else {
-            return nil
-        }
-        return ordered
+        return nil
     }
 
     /// Prepares a publication carrier; the selected Program owns actual reads.

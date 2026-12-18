@@ -274,7 +274,8 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
     CatalogFileProbe.shared.resetScans("image-projection")
     let subset = await controller.images.libraryContentItems(from: repeated)
     let projections = CatalogFileProbe.shared.scans
-    return ["image-outcomes-project-on-original-file-worker":
+    var checks = try await checkCheckedImageCatalogEchoes(controller, seed: values[0], root: root)
+    checks.merge(["image-outcomes-project-on-original-file-worker":
                 projections.visits["image-projection"] == repeated.count && !projections.onMain.contains("image-projection"),
             "image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
                 catalog == subset && catalog.map(\.title) == repeated.map(\.title)
@@ -286,9 +287,58 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
                 checkedRevision == sourceRevision
                 && checked.map(\.providerReference.sourceID) == values.map(\.id)
                 && checked.map(\.publishedAvailability) == [.available, .unavailable, .unavailable, .unavailable, .unavailable]
-                && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]
+                && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]) { _, next in next }
+    return checks
 }
 
+@MainActor
+private func checkCheckedImageCatalogEchoes(_ controller: WallpaperLibraryCatalogController,
+                                           seed: SILWallpaper, root: URL) async throws -> [String: Bool] {
+    var baseline = (0..<48).map { index in
+        var value = seed
+        value.id = "checked-image-\(index)"
+        return value
+    }
+    baseline[19].path = root.appendingPathComponent("checked-absent.png").path
+    controller.replaceImages(baseline)
+    await controller.imageTask?.value
+    let settled = controller.catalog.images
+    var edited = baseline
+    edited[35].title = "Warm title"
+    CatalogFileProbe.shared.resetScans("image-projection")
+    controller.replaceImages(edited)
+    let warm = controller.catalog.images
+    let checking = controller.publishedRevisions[.staticImageLibrary] != controller.revisions[.staticImageLibrary]
+    await controller.imageTask?.value
+    let noWorker = CatalogFileProbe.shared.scans.visits["image-projection", default: 0] == 0
+    let warmFacts = checking && controller.publishedRevisions[.staticImageLibrary] == controller.revisions[.staticImageLibrary]
+        && controller.catalog.images == warm && warm[35].title == edited[35].title
+        && warm[19].publishedAvailability == .unavailable && warm[19] == settled[19]
+        && warm[34] == settled[34] && warm[36] == settled[36]
+    edited[17].path = seed.path + ".removed"
+    CatalogFileProbe.shared.resetScans("image-projection")
+    controller.replaceImages(edited)
+    await controller.imageTask?.value
+    let sparseWorker = CatalogFileProbe.shared.scans.visits["image-projection", default: 0] == 1
+    let sparse = controller.catalog.images
+    let pathChange = sparse[17].locator.path == edited[17].path
+        && sparse[17].publishedAvailability == .unavailable
+        && sparse[16] == warm[16] && sparse[18] == warm[18]
+        && sparse.map(\.providerReference.sourceID) == edited.map(\.id)
+    try Data([44]).write(to: URL(fileURLWithPath: baseline[19].path))
+    controller.refreshImages = true
+    CatalogFileProbe.shared.resetScans("image-projection")
+    controller.replaceImages(edited)
+    await controller.imageTask?.value
+    let explicit = CatalogFileProbe.shared.scans.visits["image-projection", default: 0] == edited.count
+        && controller.catalog.images[19].publishedAvailability == .available
+        && controller.catalog.images[17].publishedAvailability == .unavailable
+    return ["catalog-still-unchanged-file-facts-avoid-a-second-projection": noWorker,
+            "catalog-still-warm-metadata-retains-all-other-feed-facts": warmFacts,
+            "catalog-still-sparse-work-is-one-exact-changed-row": sparseWorker,
+            "catalog-still-sparse-path-receipt-merges-without-reordering": pathChange,
+            "catalog-still-explicit-rescan-rechecks-all-and-adopts-returning-media": explicit]
+}
 
 @MainActor
 func checkCatalogSteamDuplicateFacts(root: URL, video: URL) async -> [String: Bool] {

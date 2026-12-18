@@ -3,9 +3,13 @@ import Foundation
 nonisolated extension SceneResolvedMaterialShaderSchema {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    nonisolated private struct ReachabilityVariantKey: Hashable {
-        let readinessMask: UInt16
-        let textureFormats: [SceneShaderTextureFormat?]
+    nonisolated private struct ReadinessProjection {
+        let required: UInt16
+        let optional: UInt16
+
+        func mask(availability: UInt16) -> UInt16 {
+            required | (optional & availability)
+        }
     }
 
     /// Enumerates the bounded readiness fixed points that launch admission can
@@ -21,27 +25,35 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
     ) throws -> [Int: Set<Sampler>] {
         let profiles = try textureFormatProfiles
             ?? exhaustiveTextureFormatProfiles(textureFormatSlots: textureFormatSlots, sourceFormats: sourceFormats)
-        guard !profiles.isEmpty else { throw Issue.sampler("texture-format-envelope") }
-        var cache: [ReachabilityVariantKey: [Int: Sampler]] = [:]
+        guard let firstFormat = profiles.first else { throw Issue.sampler("texture-format-envelope") }
+        let bootstrap = try seedSamplers ?? unconditionalSamplers(template)
+        let availabilities = launchAvailabilityMasks(template, seedSamplers: bootstrap)
+        guard !availabilities.isEmpty else { return [:] }
+        let initial = try readinessProjection(
+            template, samplers: bootstrap, implicitFramebufferIdentity: implicitFramebufferIdentity
+        )
+        let indices = template.textureSlots.indices
+        let boundSlots = Set(indices.filter { template.textureSlots[$0] != nil })
+        let combos = template.comboValues
+        let inactive = Set(template.inheritedInactiveCombos)
+        // Match the old per-mask cache key. If a caller supplied equivalent
+        // projections, the first profile (including any other keys) is authoritative.
+        let otherFormats = profiles.count > 1 ? distinctFormats(after: firstFormat) : []
+        func distinctFormats(after first: [Int: SceneShaderTextureFormat]) -> [[Int: SceneShaderTextureFormat]] {
+            var seen: Set<[SceneShaderTextureFormat?]> = [indices.map { first[$0] }]
+            return profiles.dropFirst().filter { profile in
+                seen.insert(indices.map { profile[$0] }).inserted
+            }
+        }
         func samplers(
-            for mask: UInt16,
-            textureFormats: [Int: SceneShaderTextureFormat]
+            readiness: [Int: Bool], textureFormats: [Int: SceneShaderTextureFormat]
         ) throws -> [Int: Sampler] {
-            let formatSlots = template.textureSlots.indices.map { textureFormats[$0] }
-            let key = ReachabilityVariantKey(
-                readinessMask: mask,
-                textureFormats: formatSlots
-            )
-            if let cached = cache[key] { return cached }
-            let readiness = Dictionary(uniqueKeysWithValues: template.textureSlots.indices.map {
-                ($0, mask & (UInt16(1) << $0) != 0)
-            })
             let prepared: SceneShaderPreparedProgram
             switch SceneAuthoredShaderPreparation.prepareShaderStages(
                 contract: template.shaderContract,
                 compatibilityTarget: template.compatibilityTarget,
-                combos: template.comboValues,
-                inactiveComboProviders: Set(template.inheritedInactiveCombos),
+                combos: combos,
+                inactiveComboProviders: inactive,
                 textureReadiness: readiness,
                 textureFormats: textureFormats
             ) {
@@ -54,61 +66,60 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
             case .notApplicable:
                 throw Issue.sampler("reachable-variant:not-applicable")
             }
-            let result = try activeSamplers(
+            return try activeSamplers(
                 prepared,
                 runtimeLoopBounds: SceneResolvedMaterialRuntimeLoopBoundResolver.resolve(
                     template: template,
                     prepared: prepared
                 ),
-                boundTextureSlots: Set(template.textureSlots.indices.filter {
-                    template.textureSlots[$0] != nil
-                }),
+                boundTextureSlots: boundSlots,
                 bindsImageLayerColor: template.bindsImageLayerColor
             )
-            cache[key] = result
-            return result
         }
 
-        let bootstrap = try seedSamplers ?? unconditionalSamplers(template)
         var reachable: [Int: Set<Sampler>] = [:]
-        for availability in launchAvailabilityMasks(template, seedSamplers: bootstrap) {
-            var active = bootstrap
+        var projections: [UInt16: ReadinessProjection] = [:]
+        for availability in availabilities {
+            var mask = initial.mask(availability: availability)
             var seen: Set<UInt16> = []
             var stable = false
-            for _ in template.textureSlots.indices {
-                let mask = try readinessMask(
-                    template,
-                    samplers: active,
-                    availability: availability,
-                    implicitFramebufferIdentity: implicitFramebufferIdentity
-                )
+            for _ in indices {
                 guard seen.insert(mask).inserted else {
                     throw Issue.sampler("readiness-cycle")
                 }
-                let variants = try profiles.map {
-                    try samplers(for: mask, textureFormats: $0)
-                }
-                guard let representative = variants.first,
-                      variants.dropFirst().allSatisfy({ $0 == representative })
-                else {
-                    throw Issue.sampler("texture-format-schema-divergence")
-                }
-                active = representative
-                for variant in variants {
-                    for (slot, sampler) in variant {
+                let projection: ReadinessProjection
+                if let cached = projections[mask] {
+                    projection = cached
+                } else {
+                    let readiness = Dictionary(uniqueKeysWithValues: indices.map {
+                        ($0, mask & (UInt16(1) << $0) != 0)
+                    })
+                    let first = try samplers(readiness: readiness, textureFormats: firstFormat)
+                    var diverged = false
+                    // Visit every distinct profile in order: a later preparation
+                    // failure must take precedence over an earlier disagreement.
+                    for format in otherFormats {
+                        if try samplers(readiness: readiness, textureFormats: format) != first {
+                            diverged = true
+                        }
+                    }
+                    guard !diverged else {
+                        throw Issue.sampler("texture-format-schema-divergence")
+                    }
+                    for (slot, sampler) in first {
                         reachable[slot, default: []].insert(sampler)
                     }
+                    projection = try readinessProjection(
+                        template, samplers: first, implicitFramebufferIdentity: implicitFramebufferIdentity
+                    )
+                    projections[mask] = projection
                 }
-                let next = try readinessMask(
-                    template,
-                    samplers: active,
-                    availability: availability,
-                    implicitFramebufferIdentity: implicitFramebufferIdentity
-                )
+                let next = projection.mask(availability: availability)
                 if next == mask {
                     stable = true
                     break
                 }
+                mask = next
             }
             guard stable else { throw Issue.sampler("readiness-budget") }
         }
@@ -269,12 +280,11 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
         }
     }
 
-    private nonisolated static func readinessMask(
+    private nonisolated static func readinessProjection(
         _ template: Template,
         samplers: [Int: Sampler],
-        availability: UInt16,
         implicitFramebufferIdentity: Graph.TextureIdentity?
-    ) throws -> UInt16 {
+    ) throws -> ReadinessProjection {
         guard SceneResolvedMaterialTemplate.slotCounts.contains(template.textureSlots.count),
               samplers.keys.allSatisfy(template.textureSlots.indices.contains)
         else {
@@ -336,6 +346,6 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
             }
             required |= UInt16(1) << slot
         }
-        return required | (optional & availability)
+        return .init(required: required, optional: optional)
     }
 }

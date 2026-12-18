@@ -72,6 +72,13 @@ class SceneDependencyRenderPlanTests(unittest.TestCase):
             "unchangedPlan": True,
         })
 
+    def test_named_slots_retain_authored_order_duplicates_and_unknown_rejection(self) -> None:
+        self.assertEqual(self.result["authoredSlotOrder"], {
+            "retainsAuthorPositionsAndSameSlotInputOrder": True,
+            "unknownSlotKeepsRejection": True,
+            "emptyInputIsEmpty": True,
+        })
+
     def test_base_material_named_source_follows_current_override(self) -> None:
         for name, passed in self.result["baseMaterialNamedSource"].items():
             with self.subTest(name=name):

@@ -355,10 +355,14 @@ extension WebWallpaperLocalSchemeHandler {
     ) -> Bool {
         if let ifNoneMatch,
            ifNoneMatch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
-            let candidates = ifNoneMatch.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            return candidates.contains("*") || candidates.contains { candidate in
-                candidate == validators.entityTag || candidate == "W/\(validators.entityTag)"
+            for field in ifNoneMatch.split(separator: ",") {
+                let candidate = field.trimmingCharacters(in: .whitespaces)
+                if candidate == "*" || candidate == validators.entityTag ||
+                    (candidate.hasPrefix("W/") && candidate.dropFirst(2) == validators.entityTag[...]) {
+                    return true
+                }
             }
+            return false
         }
         guard let modificationDate = validators.modificationDate,
               let ifModifiedSince,
@@ -369,23 +373,41 @@ extension WebWallpaperLocalSchemeHandler {
     }
 
     static func httpDateString(from date: Date) -> String {
-        httpDateLock.lock()
-        defer { httpDateLock.unlock() }
-        return httpDateFormatter.string(from: date)
+        httpDateCodec.string(from: date)
     }
 
     static func parseHTTPDate(_ value: String) -> Date? {
-        httpDateLock.lock()
-        defer { httpDateLock.unlock() }
-        return httpDateFormatter.date(from: value)
+        httpDateCodec.date(from: value)
     }
 
-    private static let httpDateLock = NSLock()
-    private static let httpDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-        return formatter
-    }()
+    private static let httpDateCodec = HTTPDateCodec()
+
+    private nonisolated final class HTTPDateCodec: @unchecked Sendable {
+        private let lock = NSLock()
+        private let formatter: DateFormatter = {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+            return formatter
+        }()
+        private var lastFormatted: (date: Date, text: String)?
+
+        func string(from date: Date) -> String {
+            lock.lock()
+            defer { lock.unlock() }
+            if let lastFormatted, lastFormatted.date == date { return lastFormatted.text }
+            // Workshop resources frequently share an installation timestamp.
+            // This single entry is only formatting: FD and request facts stay live.
+            let text = formatter.string(from: date)
+            lastFormatted = (date, text)
+            return text
+        }
+
+        func date(from text: String) -> Date? {
+            lock.lock()
+            defer { lock.unlock() }
+            return formatter.date(from: text)
+        }
+    }
 }

@@ -26,6 +26,7 @@
 - shader 注解保留源行、原声明和诊断。仅被现入口分类为纯注释 COMBO 损坏记录的情形可跳过该条 metadata；不伪造 annotation/default，也不吞代码、inline 声明或来源完整性错误。
 - Win DX11/SM4 条件按官版 2.8.0.42，`PLATFORM_ANDROID` 缺席、`SHADERVERSION=69`。普通读、`VERSION` 与作者覆盖保原边界。
 - sampler 的 editor `require` 不代替运行 readiness。实际声明、候选绑定与编译后的接口决定资源需求。
+- 冷启动的纹理资源可达性在同一次材质准备内按实际 readiness mask 复用已经达成一致的 sampler 投影。每个 mask 的格式候选仍按原顺序检查完：后续候选的具体准备错误优先于先前的 schema 分歧。仅同一个 mask 的一致事实入并集一次，后续不同 availability 只应用该事实的必选／可选位，不改变共享显隐组合、循环判定、迭代限额或逐帧变体选择。
 - backend 已删除的纹理参数只有在实际 MSL 接口缺席且没有 Resolution 活读时才退出绑定。fragment-dead varying 的纯顶点计算按既有数据流证明投影；live `gl_Position`、副作用、歧义和实际 inverse 消费不能被删或补 identity。
 - uniform 派生只读常量由原 frontend/normalizer 沿[词法身份合同](#uniform-derived-global-scope)降低。实际资源、类型、反射及 ABI 仍在原入口验证，不能用 metadata 推出整段 shader 已可执行。
 
@@ -248,6 +249,7 @@ RenderDescriptor 提名声明 passthrough、单一 source pass 和 typed framebu
 隐藏、无子层、无 utility 且无声明依赖的普通 text 保留自身 named 来源，不因存在活动效果取消 carrier。复用现有 imageLayerBlend 与实际 active effect 推导的 requiredGraphProvider 集合：有 FramePlan 时经原 Program 执行并发布 graph-final，不能以 raw glyph 捕获冒称效果执行；没有 Program 时的精确 base-source fail-soft 与图内局部旁路仍沿原 owner，保留实际降级事实。text 的 ready source、PMA、已接受 graph extent、frame epoch 与 ledger/publication 生命周期保持，visible effectful text 和其他来源域不随此范围开放。可区分着色效果、改名及缺资源/补资源的真实输出见[运行证据](runtime-evidence-current.md)；material 纹理键不授隐式文字资源；未绑定可选输入的 Resolution 数值由[原 shader 准备合同](#unbound-texture-resolution)处理，作者当前执行与画面资格归运行证据。
 
 - 材质编译负责 shader、combo、颜色/数据角色、uniform 与真实采样；资源计划只负责精确 provider、投影/来源能力、依赖顺序和循环。可执行的普通 solid/image 与 utility 消费同一有序资源向量，不按效果名、blend combo、固定槽数或 pass0/slot1 放行。同一 provider 多槽保每个 consumer 身份，共用原 publication；前向隐藏 graph 读取同一上游的多个 primary 槽也沿原有序 Binding 和供货闭包执行，不再以引用数一为条件。单来源的既有直接合成语义不能被当作任意 shader 的执行替身。
+- 冷准备按作者的 effect/pass/slot 建立具名引用临时桶，首个匹配位置消费原桶并维持同槽候选顺序及重数。不把作者 ID 当排序键；未知槽、重复 effect 的原歧义拒绝、definition 与 instance 先后和实际 Program 供货判定不变，也不留逐帧索引。
 - Aggregate 在准备入口形成唯一有序 Binding 数组，slot 留在各 Binding 中；不另存作者顺序数组，不在每帧重建 Dictionary/Set 认证静态结构。Program fold 按实际 stage/slot 消费多个输入，成功 stage 与局部旁路分别形成当前需求；失效输入不能借首 provider、错误槽或其他 publication 顶替。
 - Runtime 只消费该准备结果，并在实际资源处核当前 activation、epoch、publication、纹理及 pin。缺供货使真正依赖它的 operation 局部保 previous-current，健康后继继续；跨帧/错误纹理不能进入普通视觉失败路径。现有 provider 尚无 source/graph 消费者、secondary、forward 依赖顺序或局部投影不成立时，保其具体缺口，不靠清除元数据假装支持。
 

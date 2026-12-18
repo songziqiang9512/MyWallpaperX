@@ -490,6 +490,31 @@ class WebResponseTransformerTests(unittest.TestCase):
             expect(resolvedLastComponent("mwx-local://wallpaper/assets/bg%20cover.png?cb=1") == "bg cover.png",
                    "space request with query must still resolve to the spaced file")
 
+
+            let modified = Date(timeIntervalSince1970: 1_700_000_100)
+            let later = modified.addingTimeInterval(120)
+            let formerDateHeader = WebWallpaperLocalSchemeHandler.httpDateString(from: modified)
+            let laterDateHeader = WebWallpaperLocalSchemeHandler.httpDateString(from: later)
+            expect(formerDateHeader != laterDateHeader, "distinct timestamps must not share a formatted reply")
+            for _ in 0..<10 {
+                expect(WebWallpaperLocalSchemeHandler.httpDateString(from: later) == laterDateHeader
+                       && WebWallpaperLocalSchemeHandler.parseHTTPDate(formerDateHeader) == modified,
+                       "repeated Last-Modified and interleaved If-Modified-Since keep their own dates")
+            }
+            let headers = WebWallpaperLocalSchemeHandler.ResponseValidators(entityTag: #""original""#, modificationDate: modified)
+            for (tags, date, accepted) in [
+                (#""other", W/"original", "last""#, nil, true),
+                (#""other", *, "last""#, nil, true),
+                (" \t   ", laterDateHeader, true), (nil, formerDateHeader, true),
+                (#"w/"original""#, laterDateHeader, false),
+                (#""other", "last""#, laterDateHeader, false),
+                (#""other""#, "not a date", false), (nil, "not a date", false),
+            ] as [(String?, String?, Bool)] {
+                expect(WebWallpaperLocalSchemeHandler.isNotModified(
+                    ifNoneMatch: tags, ifModifiedSince: date, validators: headers) == accepted,
+                    "ETag list matching preserves weak/strong/wildcard and date precedence")
+            }
+
             print("Web response transformer tests passed")
             print("FONT_URL_PREPARATIONS " + String(data: try JSONEncoder().encode(fontURLPreparations), encoding: .utf8)!)
             '''

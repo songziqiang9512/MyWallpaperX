@@ -97,6 +97,47 @@ private func preparation(_ shader: SceneShaderContract, readiness: [Int: Bool],
     }
 }
 
+private func resourceFormatConsensus() -> [String: String] {
+    let path = SceneVFSAssetPath("self-authored/format-source")!
+    let shader = contract("resource-format-consensus", """
+        varying vec2 uv;
+        uniform sampler2D g_Texture1; // {"mode":"rgbmask","material":"base","formatcombo":true}
+        uniform sampler2D g_Texture2; // {"mode":"rgbmask","material":"extra"}
+        #if TEX1FORMAT == 7
+        #if 1 / 0
+        #endif
+        #endif
+        void main() {
+            gl_FragColor = texSample2D(g_Texture1, uv);
+        #if TEX1FORMAT == 9
+            gl_FragColor += texSample2D(g_Texture2, uv);
+        #endif
+        }
+        """)
+    let value = template(shader, references: [1: .asset(path), 2: .asset(path)])
+    func compute(_ formats: [[Int: SceneShaderTextureFormat]]) -> String {
+        do {
+            let rows = try SceneResolvedMaterialShaderSchema.reachableSamplers(
+                value, textureFormatSlots: [1], implicitFramebufferIdentity: nil,
+                textureFormatProfiles: formats
+            )
+            return rows.keys.sorted().map(String.init).joined(separator: ",")
+        } catch let SceneResolvedMaterialShaderSchema.Issue.sampler(reason) {
+            return reason
+        } catch {
+            return String(describing: error)
+        }
+    }
+    return [
+        "sameSchema": compute([[1: .rgba8888], [1: .rgb888], [1: .rgba8888]]),
+        "oneDistinct": compute([[1: .r8], [1: .r8, 15: .dxt1], [1: .r8]]),
+        "diverged": compute([[1: .rgba8888], [1: .r8], [1: .rgb888]]),
+        "failureAfterDivergence": compute([[1: .rgba8888], [1: .r8], [1: .dxt1]]),
+        "firstFailure": compute([[1: .dxt1], [1: .r8], [1: .rgba8888]]),
+        "missingProfile": compute([]),
+    ]
+}
+
 private func render(_ program: SceneAuthoredShaderProgram) throws -> [[Int]]? {
     guard let device = MTLCreateSystemDefaultDevice() else { return nil }
     let library = try device.makeLibrary(source: program.metalSource, options: nil)
@@ -334,6 +375,7 @@ private func formatConditionalPurposeLaunch() throws -> [String] {
         renamedReferences[1] = .asset(SceneVFSAssetPath("renamed/source-red")!)
         renamedReferences[2] = .asset(SceneVFSAssetPath("renamed/source-blue")!)
         var results: [String: Any] = [
+            "formatConsensus": resourceFormatConsensus(),
             "emptySeed": facts(template(contract("no-samplers",
                 "void main() { gl_FragColor = vec4(1.0); }"), references: [:])),
             "consensus": facts(template(shader, references: references)),
@@ -505,6 +547,15 @@ class SceneSharedPresenceReachabilityTests(unittest.TestCase):
         self.assertEqual(self.result["conditionalMixed"], "accepted")
         self.assertEqual(self.result["requirementMasks"], [0, 6])
         self.assertEqual(self.result["requirementMixed"], "conflicting-texture-readiness:PRESENT")
+
+    def test_format_consensus_retains_ordered_failure_and_only_active_resources(self) -> None:
+        facts = self.result["formatConsensus"]
+        self.assertEqual(facts["sameSchema"], "1")
+        self.assertEqual(facts["oneDistinct"], "1,2")
+        self.assertEqual(facts["diverged"], "texture-format-schema-divergence")
+        self.assertEqual(facts["missingProfile"], "texture-format-envelope")
+        self.assertEqual(facts["failureAfterDivergence"], facts["firstFailure"])
+        self.assertTrue(facts["firstFailure"].startswith("reachable-variant:"), facts)
 
     def test_self_authored_ready_variant_executes_both_resource_slots_on_gpu(self) -> None:
         for name in ("consensus", "renamed", "unguarded", "selfGated",
