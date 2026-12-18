@@ -489,8 +489,18 @@ class SceneFullscreenVisibilityIntegrationTests(unittest.TestCase):
                 self.assertEqual(main["source"]["textureToken"], output)
                 self.assertEqual(tail["source"]["textureToken"], output)
                 self.assertEqual(main["target"]["textureToken"], seal["target"]["textureToken"])
-                self.assertEqual(peer["target"]["textureToken"], seal["target"]["textureToken"])
-                positions = [rows.index(row) for row in (capture, *draws, main, tail, peer, seal)]
+                peer_path = [peer]
+                if peer["target"]["role"] == "msaa-color-suffix":
+                    seed, = (row for row in rows if row["kind"] == "msaa-prefix-seed")
+                    writeback, = (row for row in rows if row["kind"] == "msaa-color-suffix-writeback")
+                    self.assertEqual(seed["outcome"], "draw-encoded")
+                    self.assertEqual(writeback["outcome"], "encoded")
+                    self.assertEqual(seed["source"]["textureToken"], main["target"]["textureToken"])
+                    self.assertEqual(seed["target"]["textureToken"], peer["target"]["textureToken"])
+                    self.assertEqual(writeback["source"]["textureToken"], peer["target"]["textureToken"])
+                    peer_path = [seed, peer, writeback]
+                self.assertEqual(peer_path[-1]["target"]["textureToken"], seal["target"]["textureToken"])
+                positions = [rows.index(row) for row in (capture, *draws, main, tail, *peer_path, seal)]
                 self.assertEqual(positions, sorted(positions))
 
     def test_inactive_fullscreen_tail_composites_the_last_active_texture(self):

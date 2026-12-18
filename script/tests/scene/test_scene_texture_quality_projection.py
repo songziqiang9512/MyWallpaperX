@@ -19,6 +19,25 @@ import simd
 @main
 enum Harness {
     static func main() {
+        typealias Policy = SceneOffscreenResolutionPolicy
+        let screen = CGSize(width: 3024, height: 1964)
+        let high = Policy.automaticPixelLimit(residentBytes: 1536 << 20, pixelBytes: 4, drawable: screen)
+        let low = Policy.automaticPixelLimit(residentBytes: 512 << 20, pixelBytes: 4, drawable: screen)
+        let hdr = Policy.automaticPixelLimit(residentBytes: 512 << 20, pixelBytes: 8, drawable: screen)
+        func working(_ w: Int, _ h: Int, _ pixels: Double) -> SIMD2<Int>? {
+            Policy.preferredWorkingExtent(width: w, height: h, hardLimit: 8192, pixelLimit: pixels)
+        }
+        precondition(working(4692, 1964, high) == SIMD2(4692, 1964))
+        precondition(working(1964, 4692, .infinity) == SIMD2(1964, 4692))
+        precondition(working(4096, 1024, low) == SIMD2(4096, 1024))
+        precondition(working(8192, 2048, low) == SIMD2(4096, 1024))
+        precondition(working(1024, 4096, hdr) == SIMD2(724, 2896))
+        precondition(working(16384, 4096, .infinity) == SIMD2(8192, 2048))
+        precondition(working(3441, 1441, .infinity) == SIMD2(3441, 1441))
+        precondition(working(1280, 720, .infinity) == nil)
+        precondition(working(3840, 2160, 0) == nil)
+        precondition(working(3840, 2160, Policy.automaticPixelLimit(
+            residentBytes: 1536 << 20, pixelBytes: 4, drawable: CGSize(width: 960, height: 540))) == nil)
         let world = SceneAutomaticTextureProjection.worldExtent(size: [6528, 4420], scale: nil)!
         let authored = [(6528, 4420), (3264, 2210), (1632, 1105), (816, 552), (408, 276)]
         let cover = 3024.0 / 6528

@@ -93,6 +93,23 @@ nonisolated enum SceneOffscreenResolutionPolicy {
         return result
     }
 
+    /// Reserve at most one sixteenth of the device pool for a pair of
+    /// automatic color targets. The pool still admits the whole frame atomically.
+    static func automaticPixelLimit(residentBytes: Int, pixelBytes: Int, drawable: CGSize) -> Double {
+        min(Double(residentBytes / (32 * pixelBytes)), 2 * drawable.width * drawable.height)
+    }
+
+    static func preferredWorkingExtent(width: Int, height: Int, hardLimit: Int,
+                                       pixelLimit: Double) -> SIMD2<Int>? {
+        let edge = max(width, height)
+        guard edge > standardMaximumDimension else { return nil }
+        let scale = min(1, Double(hardLimit) / Double(edge),
+                        sqrt(pixelLimit / (Double(width) * Double(height))))
+        guard Double(edge) * scale > Double(standardMaximumDimension) else { return nil }
+        return SIMD2(max(1, Int((Double(width) * scale).rounded())),
+                     max(1, Int((Double(height) * scale).rounded())))
+    }
+
     static func preferredImageCaptureExtent(_ mappedSize: CGSize) -> SIMD2<Int>? {
         let width = Int(mappedSize.width), height = Int(mappedSize.height)
         guard max(width, height) > standardMaximumDimension,

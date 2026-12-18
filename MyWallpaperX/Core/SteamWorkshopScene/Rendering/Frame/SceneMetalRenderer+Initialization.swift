@@ -18,7 +18,7 @@ nonisolated extension SceneMetalRenderer {
     }
 
     init?(
-        renderDescriptor: SceneRenderDescriptor,
+        renderDescriptor: SceneRenderDescriptor, textureQuality: SceneTextureQuality,
         utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution],
         verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey>,
         baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram = .empty,
@@ -42,6 +42,7 @@ nonisolated extension SceneMetalRenderer {
             return nil
         }
         self.device = device
+        self.textureQuality = textureQuality
         self.commandQueue = commandQueue
         self.renderDescriptor = renderDescriptor
         let bloom = renderDescriptor.camera.bloom

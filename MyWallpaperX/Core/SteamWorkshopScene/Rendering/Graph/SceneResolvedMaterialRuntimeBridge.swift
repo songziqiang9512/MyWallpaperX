@@ -27,6 +27,7 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
         let supportsPlacementSpaceTerminalReplay: Bool
         let supportsSourceSizedSolidEffects: Bool
         let hasNonUnitFramebufferScale: Bool
+        let usesOnlyWorkingTargets: Bool
         let token: SceneResolvedMaterialExecutionCapabilityCatalog.Token
 
         fileprivate init(
@@ -56,6 +57,7 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
             self.supportsTerminalMaterialReplay = supportsTerminalMaterialReplay
             self.supportsPlacementSpaceTerminalReplay = supportsPlacementSpaceTerminalReplay
             self.supportsSourceSizedSolidEffects = supportsSourceSizedSolidEffects
+            self.usesOnlyWorkingTargets = admittedGraphs.allSatisfy { $0.renderTargets.isEmpty }
             self.hasNonUnitFramebufferScale = sourceRoute == .capturedMainTargetTexture
                 && admittedGraphs.contains { graph in
                     graph.renderTargets.contains {
@@ -464,21 +466,26 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
 
     func resolveStageActivations(
         claim: ClaimedExecution, frameInputs: inout FrameInputs
-    ) -> Set<SceneEffectPassSlot> {
-        guard let capability = capabilities.resolve(claim.token) else { return [] }
+    ) -> (excluded: Set<SceneEffectPassSlot>, allInactive: Bool) {
+        guard let capability = capabilities.resolve(claim.token) else { return ([], false) }
         var excluded = Set<SceneEffectPassSlot>()
+        var allInactive = !capability.stages.isEmpty
         for stage in capability.stages {
             guard let activation = stage.execution.activationPolicy,
-                  let effect = stage.product.graph.effects.first?.key else { continue }
+                  let effect = stage.product.graph.effects.first?.key else {
+                if case .initiallyInactivePassthrough = stage.execution { continue }
+                allInactive = false
+                continue
+            }
             let decision = activation.evaluate(dynamicValues: frameInputs.dynamicValues,
                 pointerIsInside: frameInputs.pointerIsInside)
             frameInputs.stageActivationDecisions[effect] = decision
-            if case .active = decision { continue }
-            if stage.supportsEffectEntryPassthrough {
-                excluded.formUnion(stage.preEncodeVisualFailureSlots ?? [])
-            }
+            if case .active = decision { allInactive = false; continue }
+            guard stage.supportsEffectEntryPassthrough else { allInactive = false; continue }
+            if case .rejected = decision { allInactive = false }
+            excluded.formUnion(stage.preEncodeVisualFailureSlots ?? [])
         }
-        return excluded
+        return (excluded, allInactive)
     }
 
     var preparedNamedInputBindingsByConsumerLayerID:

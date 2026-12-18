@@ -141,10 +141,43 @@ class SceneCompositionEffectVisibilityIntegrationTests(unittest.TestCase):
                           sequence=[{"fx": True}, {"fx": False}], expected_dims=[False, False],
                           expected_accepted=[False, True])
 
+    def test_project_and_image_working_sizes_follow_texture_quality(self):
+        from . import test_scene_texture_quality_integration as textures
+
+        self.exe = self.app
+        project, entries = fixture_entries(utility_kind="project", active_at_launch=True)
+        scene = json.loads(entries["scene.json"])
+        sizes = ((3072, 1536), (1536, 768))
+        image = textures.image_model(entries, "ribbon", (168, 120, 96), sizes=sizes)
+        entries["effects/ribbon/effect.json"] = encoded({"passes": [{"material": "materials/half.json"}]})
+        entries["materials/half.json"] = textures.material("half", None)
+        entries["shaders/half.vert"] = textures.VERTEX.encode()
+        entries["shaders/half.frag"] = fullscreen.FRAGMENT.replace(b"v_TexCoord", b"v_UV")
+        scene["objects"][0].update(image=image, size="3072 1536", scale="0.125 0.25 1",
+                                   effects=[{"id": 834, "file": "effects/ribbon/effect.json"}])
+        entries["scene.json"] = encoded(scene)
+        for mode, size in zip(("quality", "performance"), sizes):
+            with self.subTest(mode=mode):
+                rows, _, _ = textures.SceneTextureQualityIntegrationTests.run_sample(self, project, entries, mode=mode)
+                captures = [row for row in rows if row["kind"] == "sourceCapture"]
+                self.assertEqual({row["layerID"] for row in captures}, {1, 20})
+                for row in captures:
+                    source, target = row["source"], row["target"]
+                    if row["layerID"] == 1:
+                        self.assertEqual((source["width"], source["height"]), size)
+                        self.assertEqual((target["width"], target["height"]), size)
+                    else:
+                        edge = max(source["width"], source["height"])
+                        self.assertEqual(target["width"], edge if mode == "quality" else min(edge, 2048))
+
     def test_startup_inactive_project_effect_drives_white_gray_white_pixels(self):
         with patch.object(fullscreen, "fixture_entries", partial(fixture_entries, utility_kind="project")):
-            self.run_case(inactive_effect=True, launch={"fx": False},
-                          sequence=[{"fx": True}, {"fx": False}], expected_dims=[True, False])
+            log, _ = self.run_case(inactive_effect=True, launch={"fx": False},
+                                   sequence=[{"fx": True}, {"fx": False}], expected_dims=[True, False])
+        reasons = ("ready", "series-0002", "after")
+        captures = fullscreen.SceneFullscreenVisibilityIntegrationTests.capture_events(self, log, reasons)
+        self.assertEqual([sum(row["kind"] == "sourceCapture" and row["layerID"] == 20
+                              for row in captures[reason]["rows"]) for reason in reasons], [0, 1, 0])
 
     def test_renamed_project_effect_uses_the_same_capture_and_bool_toggle(self):
         with patch.object(fullscreen, "fixture_entries", partial(fixture_entries, utility_kind="project",

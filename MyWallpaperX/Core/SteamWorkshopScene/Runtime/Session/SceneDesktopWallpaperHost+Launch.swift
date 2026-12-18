@@ -833,6 +833,9 @@ extension SceneDesktopWallpaperHost {
         let preparedResourceLayerTemplates = resourceCatalog.templates
         let particleLayerIDs = Set(runtimeInput.renderDescriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
         let hasNoTierSensitiveTextures = !preparedDeviceResources.baseImages.hasPotentialBaseImageMips
+            && !runtimeInput.renderDescriptor.layers.contains {
+                !$0.effects.isEmpty && ($0.contentKind == "project" || $0.contentKind == "image")
+            }
             && ordinaryModelAlbedo.isEmpty && modelMaterialPlan.shadowConstrainedAlbedoAssets.isEmpty
             && particleLayerIDs.isEmpty && userTextures.demands.isEmpty
             && preparedResourceLayerTemplates.values.allSatisfy { $0.kind != .image || $0.isVideo }
@@ -879,7 +882,7 @@ extension SceneDesktopWallpaperHost {
             automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
             particleLayerIDs: particleLayerIDs,
-            hasNoTierSensitiveTextures: hasNoTierSensitiveTextures,
+            textureQuality: sceneRenderQuality.textures, hasNoTierSensitiveTextures: hasNoTierSensitiveTextures,
             particleVisibilityRequirements: particleVisibilityRequirements,
             effectAdmissionCatalog: effectAdmissionCatalog,
             resolvedMaterialCatalog: resolvedMaterialCatalog,

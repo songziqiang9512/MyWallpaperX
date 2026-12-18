@@ -57,6 +57,16 @@ nonisolated extension SceneMetalRenderer {
 #endif
 
         let viewportSize = frameContext.screenSize
+        let pixelLimit: Double
+        switch textureQuality {
+        case .full: pixelLimit = .infinity
+        case .automatic:
+            pixelLimit = offscreenTexturePool.map {
+                SceneOffscreenResolutionPolicy.automaticPixelLimit(residentBytes: $0.residentByteBudget,
+                    pixelBytes: $0.backbufferFormat.logicalBytesPerPixel, drawable: viewportSize)
+            } ?? 0
+        case .performance: pixelLimit = 0
+        }
         let orderedLayers = sourcePlan.preparationLayerIDs.compactMap { layersByID[$0] }
         compositionGroupRuntime?.reserveSources(
             orderedRootIDs: utilityExecution.orderedRootIDs,
@@ -137,6 +147,7 @@ nonisolated extension SceneMetalRenderer {
                 usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
         }
+        var excludedSlotsByConsumerLayerID: [Int: Set<SceneEffectPassSlot>] = [:]
         for layer in orderedLayers {
             let layerID = layer.id
             var directDrawOutputModelViewProjection: simd_float4x4?
@@ -192,6 +203,7 @@ nonisolated extension SceneMetalRenderer {
             )
             let desiredSize: CGSize
             var preferredExtent: SIMD2<Int>?
+            var isPlainProject = false
             var terminalReplayTarget = initialResolvedTerminalReplayTarget(
                 claim: claim, layer: layer, cameraFrame: cameraFrame,
                 imageTextures: imageTextures, isVisible: frameVisibleLayerIDs.contains(layerID),
@@ -361,6 +373,12 @@ nonisolated extension SceneMetalRenderer {
                 utilityCaptureGeometry = source.geometry
                 framebufferSourceMaterial = source.material
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
+                isPlainProject = utility.kind == .project && utility.copyBackground && !utility.passthrough
+                    && source.material == nil && selectedMainSource === mainTarget && !publishesGraphOutput
+                    && layer.childLayerIDs.isEmpty && memberLayerIDs?.isEmpty != false
+                    && layer.parentID == nil && !usesPerspective
+                    && claim.usesOnlyWorkingTargets && claim.dependencyOwnership == .none
+                    && claim.sceneBackgroundRequirement == nil && (layer.colorBlendMode ?? 0) == 0
                 if utility.kind == .project, claim.hasNonUnitFramebufferScale, layer.parentID == nil,
                    layer.childLayerIDs.isEmpty, memberLayerIDs?.isEmpty != false,
                    selectedMainSource === mainTarget, source.material == nil,
@@ -455,12 +473,19 @@ nonisolated extension SceneMetalRenderer {
                 graphTargetFallbacks[claim.layerID] = invocationFailure
                 continue
             }
-            let requestedWidth = max(1, Int(desiredSize.width.rounded(.up)))
-            let requestedHeight = max(1, Int(desiredSize.height.rounded(.up)))
-            guard requestedWidth > 0, requestedHeight > 0 else {
-                graphTargetFallbacks[claim.layerID] = "frame-target-plan-rejected"
-                continue
+            let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
+            let drawsLitSurface = lightingProfile?.drawsSurface(allowsSceneReflection: environmentSource != nil) == true
+            // Terminal admission already excludes published, perspective and atlas sources.
+            let isPlainImage = layer.contentKind == "image" && terminalReplayTarget === mainTarget
+                && claim.usesOnlyWorkingTargets && !drawsLitSurface && capturedLayerSource?.spriteFrame == nil
+            var workingSize = desiredSize
+            if isPlainImage, let bound = capturedLayerSource?.candidate?.mappedSize {
+                // Placement retains authored units. Only the working texture follows the bound mip.
+                workingSize.width = min(workingSize.width, bound.width)
+                workingSize.height = min(workingSize.height, bound.height)
             }
+            let requestedWidth = max(1, Int(workingSize.width.rounded(.up)))
+            let requestedHeight = max(1, Int(workingSize.height.rounded(.up)))
             guard let layerModelMatrix = worldFramesByLayerID[layerID] else {
                 return invalid("layer-\(layerID)-world-frame-missing")
             }
@@ -703,8 +728,6 @@ nonisolated extension SceneMetalRenderer {
             case .capturedMainTargetTexture, .transparentDirectDraw:
                 sourceRouteCapturesTexture = false
             }
-            let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
-            let drawsLitSurface = lightingProfile?.drawsSurface(allowsSceneReflection: environmentSource != nil) == true
             if let lightingProfile, lightingProfile.lightsFromPuppetAtlas
                 || environmentSource != nil && lightingProfile.reflectsFromPuppetGeometry,
                let atlasPlacement, atlasPlacement.geometry.samplingTexture === sourceTexture,
@@ -741,27 +764,16 @@ SceneBaseMaterialLitCaptureMissLog.record(
 
                 }
             }
-            if claim.sourceRoute == .capturedLayerTexture,
-               claim.supportsPlacementSpaceTerminalReplay,
-               claim.sceneBackgroundRequirement == nil,
-               claim.admittedGraphs.count == 1, claim.admittedGraphs[0].nodes.count == 1,
-               claim.dependencyOwnership == .none,
-               layer.contentKind == "image", layer.parentID == nil,
-               effectSourceExtentContract == .scalableStandard,
-               (layer.colorBlendMode ?? 0) == 0,
-               terminalReplayTarget === mainTarget, mainTarget.pixelFormat == .bgra8Unorm,
-               !drawsLitSurface,
-               !cameraFrame.resolvesPerspective(for: layer),
-               !dependencyRuntime.requiresGraphOutputCapture(for: layerID),
-               let sourceCandidate,
-               sourceCandidate.texture.mipmapLevelCount > 1 || sourceCandidate.originalMappedSize != nil,
-               let mappedExtent = SceneOffscreenResolutionPolicy.preferredImageCaptureExtent(
-                    sourceCandidate.originalMappedSize ?? sourceCandidate.mappedSize
-               ),
-               let runtime = imageCompositor.resolvedMaterialRuntime,
-               runtime.sourceMaterials.isEmpty
-                   || runtime.sourceMaterialConsumer(layerID: layerID, modelPath: layer.imagePath) == nil {
-                preferredExtent = mappedExtent
+            if let runtime = imageCompositor.resolvedMaterialRuntime {
+                let activation = runtime.resolveStageActivations(claim: claim, frameInputs: &frameInputs)
+                excludedSlotsByConsumerLayerID[layerID] = activation.excluded
+                if activation.allInactive, isPlainProject, effectDrawAlpha == 1, effectDrawColor == SIMD3(repeating: 1),
+                   let geometry = utilityCaptureGeometry, geometry.sourceMatchesOutputPixels(
+                       rasterOutputMVP: geometry.outputMVP, viewportSize: viewportSize) { continue }
+            }
+            if pixelLimit > 0, isPlainProject || isPlainImage, let pool = offscreenTexturePool {
+                preferredExtent = SceneOffscreenResolutionPolicy.preferredWorkingExtent(
+                    width: requestedWidth, height: requestedHeight, hardLimit: pool.maxDimension, pixelLimit: pixelLimit)
             }
             sources[layerID] = .init(
                 claim: claim, requestedWidth: requestedWidth, requestedHeight: requestedHeight,
@@ -780,15 +792,6 @@ SceneBaseMaterialLitCaptureMissLog.record(
                 frameInputs: frameInputs
             )
         }
-        var excludedSlotsByConsumerLayerID: [Int: Set<SceneEffectPassSlot>] = [:]
-        if let runtime = imageCompositor.resolvedMaterialRuntime {
-            for layerID in sourcePlan.preparationLayerIDs {
-                guard var source = sources[layerID] else { continue }
-                excludedSlotsByConsumerLayerID[layerID] = runtime.resolveStageActivations(
-                    claim: source.claim, frameInputs: &source.frameInputs)
-                sources[layerID] = source
-            }
-        }
         guard let preparationSchedule = dependencyRuntime.preparationSchedule(
             sourcePlan: sourcePlan,
             excludingSlotsByConsumerLayerID: excludedSlotsByConsumerLayerID) else {
@@ -797,7 +800,6 @@ SceneBaseMaterialLitCaptureMissLog.record(
         let deferredCompositeLayerIDs = preparationSchedule.scheduledGraphProviderLayerIDs
             .intersection(frameVisibleLayerIDs)
         var preferredPlans: [Int: SceneResolvedMaterialFrameTargetPlan] = [:]
-        var preferredSharedExtent: SIMD2<Int>?
         for layerID in preparationSchedule.preparationLayerIDs {
             guard let source = sources[layerID], let layer = layersByID[layerID] else { continue }
             let claim = source.claim
@@ -867,7 +869,6 @@ SceneBaseMaterialLitCaptureMissLog.record(
             }
             if let extent = source.preferredExtent, usesSharedPair,
                !preparationSchedule.previousProviderLayerIDs.contains(layerID),
-               preferredSharedExtent == nil || preferredSharedExtent == extent,
                claim.sourceRoute == .capturedMainTargetTexture
                 ? allocation.graphPlan.historyByteCost == 0
                 : source.frameInputs.stageActivationDecisions.values.allSatisfy({
@@ -879,7 +880,6 @@ SceneBaseMaterialLitCaptureMissLog.record(
                    framebufferBase: requiredFramebufferBase
                )
             {
-                preferredSharedExtent = extent
                 preferredPlans[layerID] = .init(
                     token: claim.token, allocation: preferred,
                     consumesExternalPrimaryDependency: consumesExternalPrimaryDependency,

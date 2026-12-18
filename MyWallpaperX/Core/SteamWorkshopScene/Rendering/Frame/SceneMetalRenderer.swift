@@ -6,6 +6,7 @@ nonisolated struct SceneMetalRenderer {
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
     let renderDescriptor: SceneRenderDescriptor
+    let textureQuality: SceneTextureQuality
     let imageCompositor: SceneImageLayerCompositor
     // E2/Q1T: scene-level bloom post process (authored general.bloom).
     // Class instance so the enclosing struct stays value-semantics.

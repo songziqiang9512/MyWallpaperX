@@ -108,7 +108,7 @@ class SceneMetalView: NSView {
         }
     }
     init?(
-        renderDescriptor: SceneRenderDescriptor,
+        renderDescriptor: SceneRenderDescriptor, textureQuality: SceneTextureQuality,
         utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution],
         verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey>,
         baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram = .empty,
@@ -137,7 +137,7 @@ class SceneMetalView: NSView {
         freeBackdropRGB: UInt32? = nil
     ) {
         guard let renderer = SceneMetalRenderer(
-            renderDescriptor: renderDescriptor,
+            renderDescriptor: renderDescriptor, textureQuality: textureQuality,
             utilitySourceRoutes: utilitySourceRoutes,
             verifiedXRayStageKeys: verifiedXRayStageKeys,
             baseMaterialProviderBindings: baseMaterialProviderBindings,

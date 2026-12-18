@@ -252,7 +252,7 @@ extension SceneDesktopWallpaperSession {
                 declaredIdentities: Set(launchContext.materialAssetCatalog.videoDeclarations.keys),
                 visibilityTargets: materialVideoVisibility)
             guard let metalView = SceneMetalView(
-                renderDescriptor: descriptor,
+                renderDescriptor: descriptor, textureQuality: launchContext.textureQuality,
                 utilitySourceRoutes: launchContext.frameSchema.utilitySourceRoutes,
                 verifiedXRayStageKeys: launchContext.effectAdmissionCatalog.verifiedXRayStageKeys,
                 baseMaterialProviderBindings:
