@@ -62,14 +62,12 @@ extension SteamWorkshopService {
 
     nonisolated static func fallbackResourceSemantic(forKey key: String, rawPath: String) -> WebFallbackResourceSemantic? {
         let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\\", with: "/")
-            .lowercased()
-        let pathExtension = URL(fileURLWithPath: normalizedPath).pathExtension.lowercased()
-
         if normalizedKey.contains("color") || normalizedKey.contains("colour") {
             return nil
         }
+        let normalizedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\\", with: "/")
+            .lowercased()
         if parseWebColorComponents(from: normalizedPath) != nil {
             return nil
         }
@@ -82,9 +80,6 @@ extension SteamWorkshopService {
         }
 
         let looksLikeResourcePath = webResourcePathPrefixes.contains(where: { normalizedPath.hasPrefix($0) })
-        let imageExtensions = Set(["jpg", "jpeg", "png", "pnga", "bmp", "gif", "svg", "webp"])
-        let videoExtensions = Set(["webm", "ogv", "mp4", "mov", "m4v"])
-        let audioExtensions = Set(["mp3", "wav", "flac", "m4a", "aac"])
         let prefersVideo = webFallbackVideoKeyAliases.contains(normalizedKey)
             || normalizedKey.contains("video")
             || normalizedKey.contains("movie")
@@ -96,25 +91,16 @@ extension SteamWorkshopService {
             || normalizedKey.contains("img")
             || normalizedKey.contains("background")
             || normalizedKey.contains("bg")
-        let hasResourcePathShape = looksLikeResourcePath
-            || normalizedPath.contains("/")
-            || pathExtension.isEmpty == false
+        guard looksLikeResourcePath || prefersVideo || prefersAudio || prefersImage else { return nil }
+        let pathExtension = URL(fileURLWithPath: normalizedPath).pathExtension.lowercased()
+        guard looksLikeResourcePath || normalizedPath.contains("/") || !pathExtension.isEmpty else { return nil }
 
-        guard hasResourcePathShape, looksLikeResourcePath || prefersVideo || prefersAudio || prefersImage else {
-            return nil
-        }
-
-        if imageExtensions.contains(pathExtension) {
-            return .file(fileType: "image")
-        }
-        if videoExtensions.contains(pathExtension) {
-            return .file(fileType: "video")
-        }
-        if audioExtensions.contains(pathExtension) {
-            return .file(fileType: "audio")
-        }
-        if pathExtension == "ogg" {
-            return .file(fileType: prefersAudio ? "audio" : "video")
+        switch pathExtension {
+        case "jpg", "jpeg", "png", "pnga", "bmp", "gif", "svg", "webp": return .file(fileType: "image")
+        case "webm", "ogv", "mp4", "mov", "m4v": return .file(fileType: "video")
+        case "mp3", "wav", "flac", "m4a", "aac": return .file(fileType: "audio")
+        case "ogg": return .file(fileType: prefersAudio ? "audio" : "video")
+        default: break
         }
         if prefersImage {
             return .file(fileType: "image")

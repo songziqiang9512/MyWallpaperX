@@ -938,13 +938,9 @@ import AppKit
         return true
     }
     private func visibleAnchor() -> (reference: WallpaperReference, offset: CGFloat)? {
-        let viewport = scrollView.gridViewportRect
-        let paths = layout.layoutAttributesForElements(in: collection.visibleRect.intersection(viewport)).compactMap { attribute -> (IndexPath, NSRect)? in
-            guard attribute.representedElementCategory == .item, let path = attribute.indexPath else { return nil }
-            return (path, attribute.frame)
-        }.sorted { $0.1.minY == $1.1.minY ? $0.1.minX < $1.1.minX : $0.1.minY < $1.1.minY }
-        guard let first = paths.first, let value = item(at: first.0) else { return nil }
-        return (value.reference, first.1.minY - viewport.minY)
+        guard let anchor = scrollView.gridScrollAnchor(in: collection, layout: layout),
+              let value = item(at: anchor.path) else { return nil }
+        return (value.reference, anchor.offset)
     }
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
         guard inputLeaseIsCurrent, permitsDragging, let page, !page.isRemoteBrowse, page != .playlists,

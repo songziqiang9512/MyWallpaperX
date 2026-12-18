@@ -83,7 +83,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         unifiedWindow.toolbar = unifiedToolbar
         unifiedWindow.orderFrontRegardless()
         let unifiedCollection = descendants(unified.view, of: NSCollectionView.self).first!
-        let unifiedScroll = unifiedCollection.enclosingScrollView!
+        let unifiedScroll = unifiedCollection.enclosingScrollView as! WallpaperGridScrollView
         let unifiedFlow = unifiedCollection.collectionViewLayout as! NSCollectionViewFlowLayout
         func settleUnified() {
             for _ in 0..<3 {
@@ -163,6 +163,13 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["unified-directory-partial-negative-origin-is-a-real-intermediate-scroll"] = nativeInset > 0
             && unifiedScroll.contentView.bounds.minY < 0 && unifiedScroll.contentView.bounds.minY > -nativeInset
         checks["unified-directory-partial-negative-origin-receipt-is-not-true-top"] = partialReceipt?.2 == false
+        let nativeViewport = unifiedScroll.gridViewportRect
+        let leadingNative = unifiedFlow.layoutAttributesForElements(in: unifiedCollection.visibleRect.intersection(nativeViewport))
+            .filter { $0.representedElementCategory == .item && $0.indexPath != nil }
+            .sorted { $0.frame.minY == $1.frame.minY ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY }.first
+        let anchor = unifiedScroll.gridScrollAnchor(in: unifiedCollection, layout: unifiedFlow)
+        checks["unified-directory-linear-anchor-retains-native-first-create-slot"] = leadingNative?.indexPath?.item == 0
+            && anchor?.path == leadingNative?.indexPath && partialReceipt?.0 == nil
         checks["unified-directory-scroll-offset-measures-the-uncovered-window-edge"] = expectedSafeOffset.map {
             abs((partialReceipt?.1 ?? .infinity) - $0) < 1
         } ?? false

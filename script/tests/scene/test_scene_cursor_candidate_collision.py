@@ -191,6 +191,7 @@ enum Harness {
         )
         let payload: [String: Any] = [
             "fullscreen": try fullscreenCases(frame: frame),
+            "scalarAndStringMultiplicity": try ownerMultiplicity(),
             "mixedStandaloneVectorTargets": mixedStandaloneProjection.targets.count,
             "mixedStandaloneCursorFailure": mixedStandaloneCandidate
                 .constructionReport.cursorFailures[
@@ -381,6 +382,66 @@ enum Harness {
         )
     }
 
+    static func ownerMultiplicity() throws -> [String: Any] {
+        var layers = [
+            layer(id: 80, index: 0, name: "first"),
+            layer(id: 81, index: 1, name: "duplicated"),
+            layer(id: 92, index: 2, name: "second"),
+        ]
+        for index in layers.indices {
+            layers[index].text = "seed"
+            layers[index].contentKind = "text"
+        }
+        let descriptor = SceneRenderDescriptor(layers: layers)
+        func binding(_ index: Int, field: String, source: String, value: SceneJSONValue, type: SceneScriptBindingValueType) -> SceneScriptBindingIR {
+            .init(source: source, owner: .init(kind: .object, objectIndex: index, objectID: layers[index].id,
+                effectIndex: nil, effectID: nil, passIndex: nil, passID: nil),
+                targetPath: [.key("objects"), .index(index), .key(field)], properties: [:],
+                authoredValue: value, valueType: type, wrapperKeys: ["script", "value"])
+        }
+        let valid = "export function update(value) { return value; }"
+        let invalid = "throw new Error('duplicate owners must not load');"
+        let indices = [2, 1, 0, 1, 1]
+        let scalars = indices.map { binding($0, field: "alpha",
+            source: $0 == 1 ? invalid : valid + " // \($0)",
+            value: .number(1), type: .number) }
+        let strings = indices.map { binding($0, field: "text",
+            source: $0 == 1 ? invalid : valid + " // \($0)",
+            value: .string("seed"), type: .string) }
+        let scalarDomain = try SceneScriptQuickJSDomain()
+        let stringDomain = try SceneScriptQuickJSDomain()
+        try scalarDomain.configureLayerCatalog(descriptor)
+        try stringDomain.configureLayerCatalog(descriptor)
+        let scalar = SceneScriptScalarProgram.compileCandidate(domain: scalarDomain,
+            descriptor: descriptor, scriptBindings: scalars, rejectedTargets: [], generation: 2)
+        let string = SceneScriptStringProgram.compileCandidate(domain: stringDomain,
+            descriptor: descriptor, scriptBindings: strings, rejectedTargets: [], generation: 3)
+        let expectedScalar = SceneScriptScalarProgram.projectedDefinitions(
+            descriptor: descriptor, scriptBindings: scalars).map(\.target)
+        let expectedString = SceneScriptStringProgram.projectedDefinitions(
+            descriptor: descriptor, scriptBindings: strings).map(\.target)
+        let scalarOrder: [SceneDynamicTarget] = [
+            .layer(layerID: 92, field: .alpha), .layer(layerID: 80, field: .alpha),
+        ]
+        let stringOrder: [SceneDynamicTarget] = [
+            .text(layerID: 92, field: .content), .text(layerID: 80, field: .content),
+        ]
+        return [
+            "scalarOrder": expectedScalar == scalarOrder,
+            "stringOrder": expectedString == stringOrder,
+            "scalarSources": SceneScriptScalarProgram.projectedOwnerSources(
+                descriptor: descriptor, scriptBindings: scalars) == [valid + " // 2", valid + " // 0"],
+            "stringSources": SceneScriptStringProgram.projectedOwnerSources(
+                descriptor: descriptor, scriptBindings: strings) == [valid + " // 2", valid + " // 0"],
+            "scalarConstruction": scalar.requestedTargets == Set(scalarOrder)
+                && scalar.instantiatedTargets == Set(scalarOrder) && scalar.failures.isEmpty
+                && !scalar.requiresDomainReconstruction,
+            "stringConstruction": string.requestedTargets == Set(stringOrder)
+                && string.instantiatedTargets == Set(stringOrder) && string.failures.isEmpty
+                && !string.requiresDomainReconstruction,
+        ]
+    }
+
     static func standaloneBinding(
         layerID: Int,
         index: Int,
@@ -531,6 +592,15 @@ class SceneCursorCandidateCollisionTests(unittest.TestCase):
             capture_output=True, text=True).stdout)
         self.assertEqual(result["enabledParallaxOwners"], 1)
         self.assertEqual(result["cursorOwners"], [10, 20, 30, 40, 50])
+
+    def test_scalar_and_string_drop_all_repeated_targets_without_loading_them(self):
+        result = json.loads(subprocess.run([str(self.binary)], check=True,
+            capture_output=True, text=True).stdout)
+        self.assertEqual(result["scalarAndStringMultiplicity"], {
+            "scalarOrder": True, "stringOrder": True,
+            "scalarSources": True, "stringSources": True,
+            "scalarConstruction": True, "stringConstruction": True,
+        })
 
     def test_borrowed_child_owner_accepts_authored_transform_defaults(self):
         result = json.loads(subprocess.run([str(self.binary)], check=True,

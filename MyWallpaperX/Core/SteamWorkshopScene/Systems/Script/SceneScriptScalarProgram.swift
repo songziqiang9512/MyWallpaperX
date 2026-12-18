@@ -288,11 +288,8 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
                       authored.isFinite else { return nil }
                 return (binding, target, authored, properties)
             }
-        let counts = Dictionary(grouping: candidates, by: { $0.1 })
-            .mapValues(\.count)
-        let requestedTargets = Set(candidates.compactMap { candidate in
-            counts[candidate.1] == 1 ? candidate.1 : nil
-        }).subtracting(rejectedTargets)
+        let requestedTargets = sceneScriptUniqueOwnerTargets(candidates, target: { $0.1 })
+            .subtracting(rejectedTargets)
         var owners: [SceneScriptValueOwner] = []
         var definitions: [SceneDynamicTargetDefinition] = []
         var propertyInputsByTarget:
@@ -303,6 +300,7 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
         var failures: [SceneDynamicTarget: SceneScriptScalarRuntimeFailure] = [:]
         var requiresDomainReconstruction = false
         for (binding, target, authored, properties) in candidates {
+            guard requestedTargets.contains(target) else { continue }
             let effectNames: [String?]
             switch target {
             case .scene(.bloomStrength), .camera(.generalZoom):
@@ -311,16 +309,13 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
                  let .text(value, .pointSize), let .particle(value, _),
                  let .scriptInstanceProperty(value, _):
                 guard let layer = descriptor.layers.first(where: { $0.id == value }) else {
-                    if requestedTargets.contains(target) {
-                        failures[target] = .invalidArgument("SceneScript owner layer identity unavailable")
-                    }
+                    failures[target] = .invalidArgument("SceneScript owner layer identity unavailable")
                     continue
                 }
                 effectNames = layer.effects.map(\.name)
             default:
                 continue
             }
-            guard requestedTargets.contains(target) else { continue }
             guard !binding.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 failures[target] = .invalidSource
                 continue

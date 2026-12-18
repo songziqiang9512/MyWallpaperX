@@ -114,25 +114,26 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
                 permitsReordering: Bool, canEdit: Bool = true, resetEpoch: UUID? = nil, relationshipsRevision: Int64? = nil) {
         loadViewIfNeeded()
         authoritativeEntries = entries
-        let ids = entries.map(\.id)
-        let uniqueIDs = Set(ids)
-        let installedIDs = self.entries.map(\.id)
+        let sameOrder = Self.sameOrder(entries, self.entries)
+        // The installed order has already been validated. A changed order
+        // still proves unique membership before rebasing a drag.
+        let uniqueIDs = sameOrder ? nil : Set(entries.lazy.map(\.id))
         let invalid = self.resetEpoch != resetEpoch || !canEdit || !permitsReordering
-            || (ids != installedIDs && uniqueIDs != Set(installedIDs))
-            || (activeDragID != nil && reorderToken == nil && originalOrder != ids)
+            || (uniqueIDs.map { $0 != Set(self.entries.lazy.map(\.id)) } ?? false)
+            || (activeDragID != nil && reorderToken == nil && !Self.matchesOrder(originalOrder, entries))
         if invalid { retireDrag() }
         self.resetEpoch = resetEpoch
         self.relationshipsRevision = relationshipsRevision
         self.covers = covers; self.preferredColumns = preferredColumns
         self.permitsReordering = permitsReordering; self.canEdit = canEdit
-        if hasCommittedAuthority(order: ids) { retireDrag() }
-        precondition(uniqueIDs.count == ids.count, "Duplicate playlist ID")
+        if hasCommittedAuthority(entries: entries) { retireDrag() }
+        if let uniqueIDs { precondition(uniqueIDs.count == entries.count, "Duplicate playlist ID") }
         let preview = pendingOrder ?? (activeDragID == nil ? nil : (queuedEntries ?? self.entries).map(\.id))
-        if let preview, preview != ids {
+        if let preview, !Self.matchesOrder(preview, entries) {
             let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
             installEntries(preview.compactMap { byID[$0] })
         } else {
-            installEntries(entries)
+            installEntries(entries, orderUnchanged: sameOrder)
         }
         configureVisibleItems()
         view.needsLayout = true
@@ -147,10 +148,18 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
         }
     }
 
-    private func installEntries(_ desired: [WallpaperPlaylistDirectoryEntry]) {
+    private static func sameOrder(_ lhs: [WallpaperPlaylistDirectoryEntry], _ rhs: [WallpaperPlaylistDirectoryEntry]) -> Bool {
+        lhs.count == rhs.count && (lhs.span.isIdentical(to: rhs.span) || lhs.indices.allSatisfy { lhs[$0].id == rhs[$0].id })
+    }
+
+    private static func matchesOrder(_ ids: [UUID], _ entries: [WallpaperPlaylistDirectoryEntry]) -> Bool {
+        ids.count == entries.count && ids.indices.allSatisfy { ids[$0] == entries[$0].id }
+    }
+
+    private func installEntries(_ desired: [WallpaperPlaylistDirectoryEntry], orderUnchanged: Bool? = nil) {
         if isMoving { queuedEntries = desired; return }
-        let oldIDs = entries.map(\.id), newIDs = desired.map(\.id)
-        guard oldIDs != newIDs else { entries = desired; return }
+        let installed = entries
+        if orderUnchanged ?? Self.sameOrder(desired, installed) { entries = desired; return }
         if pendingAnchor == nil, activeDragID == nil, reorderToken == nil {
             let current = currentScrollAnchor()
             pendingAnchor = (current?.id, current?.offset, scrollView.isGridAtTop)
@@ -160,7 +169,7 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
         scrollApplicationDepth += 1; demandUpdateDepth += 1
         let width = scrollView.contentView.bounds.width
         let metrics = WallpaperLibraryGridMetrics(clipWidth: width, preferredColumns: preferredColumns)
-        if view.window == nil || oldIDs.isEmpty || lastClipWidth != width || layout.itemSize.width != metrics.coverSide {
+        if view.window == nil || installed.isEmpty || lastClipWidth != width || layout.itemSize.width != metrics.coverSide {
             entries = desired
             collection.reloadData()
             restoreSelection(selectedID, create: selectedCreate)
@@ -168,7 +177,7 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
             return
         }
         isMoving = true
-        let difference = newIDs.difference(from: oldIDs).inferringMoves()
+        let difference = desired.map(\.id).difference(from: installed.map(\.id)).inferringMoves()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12
             collection.animator().performBatchUpdates({
@@ -207,12 +216,12 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
         if collection.selectionIndexPaths != paths { collection.selectionIndexPaths = paths }
     }
 
-    private func hasCommittedAuthority(order: [UUID]) -> Bool {
+    private func hasCommittedAuthority(entries: [WallpaperPlaylistDirectoryEntry]) -> Bool {
         guard let acceptedRevision else { return false }
         // An unrelated earlier metadata echo cannot settle this commit. A newer
         // real authority may already contain another reorder or an Undo.
         if let relationshipsRevision { return relationshipsRevision >= acceptedRevision }
-        return pendingOrder == order
+        return pendingOrder.map { Self.matchesOrder($0, entries) } ?? false
     }
 
     private func retireDrag() {
@@ -231,13 +240,8 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
     }
 
     private func currentScrollAnchor() -> (id: UUID?, offset: CGFloat)? {
-        let viewport = scrollView.gridViewportRect
-        let visible = layout.layoutAttributesForElements(in: collection.visibleRect.intersection(viewport)).compactMap { attribute -> (IndexPath, NSRect)? in
-            guard attribute.representedElementCategory == .item, let path = attribute.indexPath else { return nil }
-            return (path, attribute.frame)
-        }.sorted { $0.1.minY == $1.1.minY ? $0.1.minX < $1.1.minX : $0.1.minY < $1.1.minY }
-        guard let first = visible.first else { return nil }
-        return (entry(at: first.0.item)?.id, first.1.minY - viewport.minY)
+        guard let anchor = scrollView.gridScrollAnchor(in: collection, layout: layout) else { return nil }
+        return (entry(at: anchor.path.item)?.id, anchor.offset)
     }
 
     private func applyPendingAnchor() {
@@ -433,7 +437,7 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
             switch result {
             case .success(let revision):
                 self.acceptedRevision = revision
-                if self.hasCommittedAuthority(order: self.authoritativeEntries.map(\.id)) {
+                if self.hasCommittedAuthority(entries: self.authoritativeEntries) {
                     self.retireDrag(); self.installEntries(self.authoritativeEntries); self.updateCoverDemand()
                 }
             case .failure:

@@ -7,6 +7,9 @@
 
 SceneScript 是 property-bound ECMAScript：脚本附着于一个有类型的属性，`init(value)`/`update(value)` 的返回值可写回该目标，直接 setter 可修改其他准入目标。返回值按属性类型校验（本项目合同；官方三列/六色 alpha 探针已验证数值标量的取值行为：仅 Number 生效，字符串 `'0.5'`、`false`、`null`、`[]` 返回均保留 alpha；Number 的 NaN 与 `-Infinity` 渲染不可见（alpha 0），`+Infinity` 与 1.0 不透明（alpha 1））：数值标量只接受 Number。字符串、Bool、`null`、数组/对象（含 Vec3）保留当前数值；原值求值事务已记录作者图层写入时，沿原账本继续校验与提交，含同次隐式 init 等合法前缀。纯错型返回仍报 typed bad-return。`undefined`/无返回保留当前值。异常与无效写入继续沿原失败合同；图层账本的溢出哨兵在 Swift 导出入口拒绝并维持原子回滚；布尔属性只接受 Bool，其他返回保留当前值且不报 bad-return。非有限 Number 只经 SceneScript 来源进入 typed snapshot，渲染 alpha（`SceneDynamicLayerValues`）按上述官方映射；粒子 alpha/rate/count 与亮度等 domain 目标保持严格有限，`thisLayer.alpha` getter/runtime field 仍按有限回退；非TRS目标上一帧值原样供 update；authored TRS沿下述当前值交接，authored/user/Timeline 入口仍严格有限。诊断、布尔及非 alpha 目标为项目合同，官方探针未覆盖。`update` 可选；init-only/休眠沿同一脚本数值域投影，仅导出的 update 逐帧调用。声明面见[SceneScript v2.8 类型声明](../development/reference/lib.sceneScript-v2.8.d.ts)；声明存在不表示本项目全部 host API 已实现。
 
+标量和文本的冷 owner 选取只计每个精准 typed target 的声明次数；同一目标重复时没有声明进入构造或请求资格，未重复的目标仍按原作者顺序处理。停用、初始化失败、回调和状态原子提交沿原 Domain 合同。
+静态模型的材质值和背面染色共用冷路径来源目录；只对场景中实际引用的模型准备链接及唯一的第 0 pass。材质值按原顺序消费去重后的已归一路径（包括当前隐藏的层），背面染色仍要求单条实体链接；nil 或重复链接不取得该 route，歧义的第 0 pass 两边都不取得 owner。目录不参与普通帧执行或 Metal 参数投影。
+
 当前使用真实 QuickJS-NG、模块解析和同一 domain 的 heap；不以源码形状、小解释器或 Swift 字典复制 JS 对象。绑定记录 source、owner、target、作者初值及值类型；模块、shared、闭包和脚本 owner 是不同寿命对象。
 
 初始化、属性事件、输入、媒体、动画和 destroy 由实际导出及当前 owner 调度。事件型/idle owner 不因缺 update 被当作不存在。数组、对象别名、RegExp 等语言行为归真实 VM；用户 API 和模块数学归项目 host/value 实现。
