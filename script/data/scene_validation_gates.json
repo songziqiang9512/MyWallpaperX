@@ -1143,9 +1143,12 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneBaseImageTextureLoad.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneFrameLayerTextureAssembly.swift",
         "script/tests/support/scene_source_color_fixture.py",
-        "script/tests/fixtures/SceneTextureSamplingReadback.swift"
+        "script/tests/fixtures/SceneTextureSamplingReadback.swift",
+        "script/tests/fixtures/SceneSourceFallbackGeometryChecks.swift",
+        "script/tests/scene/test_scene_source_fallback_geometry.py"
       ],
       "modules": [
+        "test_scene_source_fallback_geometry",
         "test_scene_resolved_material_runtime_bridge",
         "test_scene_surface_submission",
         "test_scene_source_update_transaction",

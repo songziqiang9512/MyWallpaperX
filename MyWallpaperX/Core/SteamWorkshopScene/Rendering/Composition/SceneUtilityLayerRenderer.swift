@@ -11,7 +11,6 @@ nonisolated enum SceneUtilityLayerRenderer {
         viewportSize: CGSize,
         time: Float,
         finalCompositeAlpha: Float,
-        masks: SceneImageLayerMasks,
         cursorUV: SIMD2<Float>,
         pointerIsInside: Bool,
         dynamicValues: SceneDynamicSnapshot,
@@ -68,7 +67,6 @@ nonisolated enum SceneUtilityLayerRenderer {
             let request = SceneImageLayerDrawRequest(
                 layer: layer,
                 texture: isolatedGroupSource,
-                masks: masks,
                 textureFrame: geometry.sourceUV,
                 mvp: geometry.outputMVP,
                 uniforms: SceneImageLayerUniformValues(
@@ -103,7 +101,6 @@ nonisolated enum SceneUtilityLayerRenderer {
             let request = SceneImageLayerDrawRequest(
                     layer: layer,
                     texture: sourceTexture,
-                    masks: masks,
                     textureFrame: geometry.sourceUV,
                     mvp: terminalMVP ?? geometry.outputMVP,
                     uniforms: SceneImageLayerUniformValues(

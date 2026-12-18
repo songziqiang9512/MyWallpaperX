@@ -101,7 +101,6 @@ nonisolated extension SceneMetalRenderer {
             texture: texture,
             baseTextureCandidate: baseSource.candidate,
             baseTextureSampling: specializedBaseTextureSamplings[layer.id],
-            masks: .empty,
             textureFrame: baseSource.spriteFrame?.textureFrame ?? .identity,
             mvp: mvp,
             uniforms: SceneImageLayerUniformValues(
@@ -396,7 +395,7 @@ nonisolated extension SceneMetalRenderer {
             // Source color/coverage and effect inputs are already in the
             // output; this request enters only the shared final compositor.
             var request = SceneImageLayerDrawRequest(layer: layer, texture: texture,
-                masks: .empty, textureFrame: .identity, mvp: mvp,
+                textureFrame: .identity, mvp: mvp,
                 uniforms: .init(time: time, alpha: 1, cursorUV: .zero),
                 offscreenTexturePool: nil, effectSourceExtent: nil,
                 requiresSourceCopy: false, finalCompositeAlpha: nil,

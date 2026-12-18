@@ -165,7 +165,6 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                         authoredValue: layer.alpha,
                         snapshot: frameContext.dynamicValues
                     ),
-                    masks: .empty,
                     cursorUV: cursorUV ?? .zero,
                     pointerIsInside: frameContext.pointer.isInside && cursorUV != nil,
                     dynamicValues: frameContext.dynamicValues,

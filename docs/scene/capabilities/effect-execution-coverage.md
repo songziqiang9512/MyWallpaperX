@@ -95,7 +95,7 @@ Project 的后代沿原 utility 组来源、执行顺序和合成职责接入。
 ## 局部失败与显示权
 
 - 普通 effect 视觉失败在已证明安全的边界保 previous-current/graph-final；错误来源、epoch、资源或 ABI 拒绝最小不安全单元，不能吞掉后继续读取陈旧资源。
-- 未取得 effect 执行权时，合法静态 source 可由原 draw-only 降级绘制。绘制权与 named/publication 权分开，不能把 base source 冒称 effect 输出供其他层使用。
+- 未取得 effect 执行权时，合法静态 source 可由原 draw-only 降级绘制。绘制权与 named/publication 权分开，不能把 base source 冒称 effect 输出供其他层使用。 此旁路统一判断当前可见 effect 的 coverage 并复用已验证的 source sample。四角都在 viewport 内仍检查面积，但无须裁剪；越界仍走原裁剪后判断。
 - alpha 脚本由真实 scalar VM owner 发布 typed 值，Timeline 与用户属性沿同一 resolver。准备期未取得 alpha 值 owner 时，只释放无 owner 的显示压制并保作者值，不运行另一套脚本文本解释器，不强制改 visible。
 - bad return、异常或预算失败不以错误值覆盖已有健康 current；其他 owner 继续。JS heap 中已经发生的 shared 写入不能被宣称撤回。
 - effect visibility 是 prepared activation 的消费者。已准备安全图可热切，未准备或不支持目标保原重建/拒绝边界；多节点 history 重新启用的首帧仍需独立资格。

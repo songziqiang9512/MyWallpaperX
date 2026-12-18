@@ -536,7 +536,6 @@ struct StaticSourceDrawOnlyHarness {
                 ),
                 texture: texture,
                 baseTextureCandidate: candidate,
-                masks: .empty,
                 textureFrame: textureFrame,
                 mvp: matrix_identity_float4x4,
                 uniforms: SceneImageLayerUniformValues(
@@ -737,7 +736,7 @@ struct StaticSourceDrawOnlyHarness {
         let authoredTint = SIMD3<Float>(0.2, 0.6, 0.8)
         let litRequest = SceneImageLayerDrawRequest(
             layer: .init(id: 876, contentKind: "image"), texture: texture,
-            masks: .empty, textureFrame: sprite,
+            textureFrame: sprite,
             mvp: matrix_identity_float4x4,
             uniforms: .init(time: 0, alpha: 0.25, cursorUV: .zero, tint: authoredTint),
             offscreenTexturePool: FixtureCompositionPool(target: target),

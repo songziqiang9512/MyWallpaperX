@@ -171,7 +171,6 @@ struct SceneUtilityLayerRuntimePlan {
     var isolatedGroupMembers: [Int]? = nil
 }
 enum SceneEffectExecutionOrigin { case utilityComposition, utilityProject, utilityFullscreen }
-struct SceneImageLayerMasks {}
 struct SceneDynamicSnapshot {}
 struct SceneAudioSpectrumSnapshot {}
 struct SceneDependencyEffectInput {}
@@ -198,7 +197,6 @@ struct SceneImageLayerUniformValues {
 struct SceneImageLayerDrawRequest {
     let layer: SceneRenderDescriptor.Layer
     let texture: MTLTexture
-    let masks: SceneImageLayerMasks
     let textureFrame: SceneTextureUVTransform
     let mvp: simd_float4x4
     let uniforms: SceneImageLayerUniformValues
@@ -212,6 +210,7 @@ struct SceneImageLayerDrawRequest {
     let dynamicValues: SceneDynamicSnapshot
     let audioSpectrum: SceneAudioSpectrumSnapshot
     var terminalDepth: SceneImageLayerTerminalDepthBinding? = nil
+    var sourceCaptureProjection: simd_float4x4? = nil
 }
 final class SceneMainPassEncoder {
     var captures = 0
@@ -245,7 +244,7 @@ final class SceneImageLayerCompositor {
                     layer: .init(), plan: .init(shouldCapture: true, kind: .composition,
                                               isolatedGroupMembers: isolated ? [] : nil),
                     layerMVP: matrix_identity_float4x4, viewportSize: CGSize(width: 2, height: 2),
-                    time: 0, finalCompositeAlpha: alpha, masks: .init(), cursorUV: .zero,
+                    time: 0, finalCompositeAlpha: alpha, cursorUV: .zero,
                     pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
                     pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                     mainPass: pass, isolatedGroupSource: isolated
@@ -260,9 +259,11 @@ final class SceneImageLayerCompositor {
                                 }])
             }
         }
-        print(String(data: try JSONSerialization.data(withJSONObject: [
+        let payload: [String: Any] = [
             "alpha": results, "geometry": geometryRows(),
-            "invalidEmptyNoRequest": invalidEmptyNoRequest()]), encoding: .utf8)!)
+            "invalidEmptyNoRequest": invalidEmptyNoRequest(),
+        ]
+        print(String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!)
     }
 
     static func geometryRows() -> [[String: Any]] {
@@ -288,7 +289,7 @@ final class SceneImageLayerCompositor {
                 plan: .init(shouldCapture: true, kind: .composition,
                     isolatedGroupMembers: isolated ? members : nil),
                 layerMVP: mvp, viewportSize: CGSize(width: 640, height: 360),
-                time: 0, finalCompositeAlpha: 1, masks: .init(), cursorUV: .zero,
+                time: 0, finalCompositeAlpha: 1, cursorUV: .zero,
                 pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
                 pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                 mainPass: pass, isolatedGroupSource: isolated
@@ -300,9 +301,10 @@ final class SceneImageLayerCompositor {
                 .flatMap { [$0.x, $0.y, $0.z, $0.w] }
             return ["name": name, "drawn": drawn, "captures": pass.captures,
                     "sourceCopy": request.requiresSourceCopy, "texture": request.texture.identity,
-                    "outputMVP": matrix, "sourceExtent": [extent.width, extent.height],
+                    "outputMVP": matrix.map(Double.init),
+                    "sourceExtent": [Double(extent.width), Double(extent.height)],
                     "sourceUV": [[uv.origin.x, uv.origin.y], [uv.xAxis.x, uv.xAxis.y],
-                                 [uv.yAxis.x, uv.yAxis.y]]] as [String: Any]
+                                 [uv.yAxis.x, uv.yAxis.y]].map { $0.map(Double.init) }] as [String: Any]
         }
     }
 
@@ -320,7 +322,7 @@ final class SceneImageLayerCompositor {
                 layer: .init(renderSizeWH: size),
                 plan: .init(shouldCapture: true, kind: .composition, isolatedGroupMembers: []),
                 layerMVP: matrix_identity_float4x4, viewportSize: CGSize(width: 640, height: 360),
-                time: 0, finalCompositeAlpha: 1, masks: .init(), cursorUV: .zero,
+                time: 0, finalCompositeAlpha: 1, cursorUV: .zero,
                 pointerIsInside: false, dynamicValues: .init(), audioSpectrum: .init(),
                 pipeline: .init(), compositor: compositor, offscreenTexturePool: .init(),
                 mainPass: pass, isolatedGroupSource: MTLTexture(identity: 2))
@@ -425,10 +427,9 @@ class SceneDynamicLayerValuesTests(unittest.TestCase):
         self.assertIn("alpha: layerAlpha", image_case)
         self.assertIn("renderUtilityPlans(", renderer)
         self.assertIn("SceneUtilityPlanFrameRenderer.render(", utility_dispatch)
-        self.assertIn("SceneDynamicLayerValues.alpha(", utility_frame_renderer)
-        self.assertIn(
-            "finalCompositeAlpha: SceneDynamicLayerValues.alpha(",
+        self.assertRegex(
             utility_frame_renderer,
+            r"finalCompositeAlpha:\s*projectColorBlend\s*\?\s*1\s*:\s*SceneDynamicLayerValues\.alpha\(",
         )
         self.assertIn(
             "snapshot: frameContext.dynamicValues",

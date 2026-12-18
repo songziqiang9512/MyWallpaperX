@@ -13,6 +13,14 @@ import QuickLookUI
         var tracksSelection: Bool
         var isMounted = false
     }
+    private struct PlaylistNameReceipt {
+        let reference: WallpaperReference
+        let resetEpoch: UUID
+        let playlists: [WallpaperPlaylist]
+        let members: [WallpaperPlaylistMember]
+        let aliases: [WallpaperReferenceAlias]
+        let names: [String]
+    }
     private let workspace: WallpaperLibraryWorkspace
     private let manager: WallpaperManager
     private let images: SILService
@@ -24,6 +32,7 @@ import QuickLookUI
     private let onChoosePlaylist: (WallpaperReference, NSView?, Bool) -> Void
     var onMoveSelection: ((UInt16) -> Void)?
     private var inspection: Inspection?
+    private var playlistNameReceipt: PlaylistNameReceipt?
     private var subscriptions = Set<AnyCancellable>()
     private var observedResetEpoch: UUID
     private weak var ownedPreviewPanel: QLPreviewPanel?
@@ -202,6 +211,7 @@ import QuickLookUI
     func closeInspector() {
         guard let previous = inspection else { return }
         inspection = nil
+        playlistNameReceipt = nil
         releaseSourceInspection(previous.content)
         InspectorHostActions.postClose(module: previous.token.module, cardID: previous.token.cardID)
     }
@@ -222,6 +232,7 @@ import QuickLookUI
         guard let request = notification.object as? InspectorHostRequest, let previous = inspection,
               request.token == previous.token else { return }
         inspection = nil
+        playlistNameReceipt = nil
         releaseSourceInspection(previous.content)
     }
 
@@ -268,6 +279,24 @@ import QuickLookUI
         }
     }
 
+    private func currentPlaylistNames(for reference: WallpaperReference, in relationships: UserCollectionsSnapshot) -> [String] {
+        if let receipt = playlistNameReceipt, receipt.reference == reference,
+           receipt.resetEpoch == relationships.resetEpoch, receipt.playlists.span.isIdentical(to: relationships.playlists.span),
+           receipt.members.span.isIdentical(to: relationships.members.span),
+           receipt.aliases.span.isIdentical(to: relationships.aliases.span) {
+            return receipt.names
+        }
+        let names = playlistNames(for: reference, in: relationships)
+        // Borrow the active inspector's inputs, never authorize actions from them.
+        if relationships.members.count >= 128 {
+            playlistNameReceipt = .init(reference: reference, resetEpoch: relationships.resetEpoch,
+                playlists: relationships.playlists, members: relationships.members, aliases: relationships.aliases, names: names)
+        } else if playlistNameReceipt != nil {
+            playlistNameReceipt = nil
+        }
+        return names
+    }
+
     private func playlistNames(for reference: WallpaperReference, in relationships: UserCollectionsSnapshot) -> [String] {
         guard !relationships.members.isEmpty, !relationships.playlists.isEmpty else { return [] }
         func names(matching matches: (WallpaperReference) throws -> Bool) rethrows -> [String] {
@@ -299,7 +328,7 @@ import QuickLookUI
         let reference = content.reference
         let relationships = workspace.relationships
         let epoch = relationships.resetEpoch
-        let names = playlistNames(for: reference, in: relationships)
+        let names = currentPlaylistNames(for: reference, in: relationships)
         let primary = makePrimaryAction(content)
         let favorite = makeFavoriteAction(content, tracksSelection)
         let state = WallpaperInspectorActions.State(isPlaying: workspace.isPlaying(reference), isSwitching: isSwitching?(reference) == true, isFavorite: workspace.isFavorite(reference),

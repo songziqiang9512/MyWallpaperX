@@ -107,7 +107,6 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
     }
 
     let layerID: Int
-    let visibleEffectIDs: [String]
     let source: SourceAtom
     let modelViewProjection: simd_float4x4
     let projectedGeometry: ProjectedClippedQuad
@@ -119,14 +118,12 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
 
     private init(
         layerID: Int,
-        visibleEffectIDs: [String],
         source: SourceAtom,
         modelViewProjection: simd_float4x4,
         projectedGeometry: ProjectedClippedQuad,
         degradedFromPublication: Bool
     ) {
         self.layerID = layerID
-        self.visibleEffectIDs = visibleEffectIDs
         self.source = source
         self.modelViewProjection = modelViewProjection
         self.projectedGeometry = projectedGeometry
@@ -165,7 +162,7 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
               !request.requiresDependencyEffect else {
             return .failure(.dependencyPresent)
         }
-        guard !request.masks.blocksLayerSourcePassthrough(
+        guard !blocksSourceCoverage(
             forVisibleEffects: request.layer.effects
         ) else { return .failure(.sourceCoverageUnproven) }
         guard SceneLayerColorBlendRenderer.supports(
@@ -225,66 +222,38 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
         guard let geometry = projectedGeometry(for: request.mvp) else {
             return .failure(.projectedGeometryInvalid)
         }
+        let candidate: SceneTextureCandidate
         if degradesToUnpublishedStaticDraw {
-            // The draw-only plan is built from the request-side texture atom:
-            // the same validated base sample the normal plan derives its UV
-            // from, but sourced without any publication identity. The nil
-            // branch is structurally unreachable - sourceKind resolution
-            // above already rejects a static file without a resolvable base
-            // candidate/sample - so this binding is an invariant, not a
-            // defense; the failure spelling only keeps the reason family.
-            guard let degradedCandidate = request.baseTextureCandidate,
-                  let degradedSample = request.resolvedBaseTextureSample() else {
+            // A draw-only result keeps the independently validated request
+            // atom. It cannot expose the publication's identity to consumers.
+            guard let requestCandidate = request.baseTextureCandidate else {
                 return .failure(.staticSourceGraphRolePresent)
             }
-            return .success(Self(
-                layerID: request.layer.id,
-                visibleEffectIDs: request.layer.effects.compactMap {
-                    $0.visible != false ? $0.id : nil
-                },
-                source: SourceAtom(
-                    kind: resolvedSourceKind,
-                    requestIdentity: .layerSource(request.layer.id),
-                    resourceIdentity: degradedCandidate.identity,
-                    resourceGeneration: degradedCandidate.generation,
-                    contentGeneration: publication.contentGeneration,
-                    purpose: degradedCandidate.purpose,
-                    content: degradedCandidate.content,
-                    physicalSize: degradedCandidate.physicalSize,
-                    mappedSize: degradedCandidate.mappedSize,
-                    texture: request.texture,
-                    uvTransform: degradedSample.textureFrame,
-                    sampling: degradedSample.sampling,
-                    authoredFormat: degradedCandidate.authoredFormat
-                ),
-                modelViewProjection: request.mvp,
-                projectedGeometry: geometry,
-                degradedFromPublication: true
-            ))
+            candidate = requestCandidate
+        } else {
+            candidate = publication.candidate
         }
         return .success(Self(
             layerID: request.layer.id,
-            visibleEffectIDs: request.layer.effects.compactMap {
-                $0.visible != false ? $0.id : nil
-            },
             source: SourceAtom(
                 kind: resolvedSourceKind,
-                requestIdentity: publication.requestIdentity,
-                resourceIdentity: publication.candidate.identity,
-                resourceGeneration: publication.candidate.generation,
+                requestIdentity: degradesToUnpublishedStaticDraw
+                    ? .layerSource(request.layer.id) : publication.requestIdentity,
+                resourceIdentity: candidate.identity,
+                resourceGeneration: candidate.generation,
                 contentGeneration: publication.contentGeneration,
-                purpose: publication.candidate.purpose,
-                content: publication.candidate.content,
-                physicalSize: publication.candidate.physicalSize,
-                mappedSize: publication.candidate.mappedSize,
-                texture: publication.texture,
+                purpose: candidate.purpose,
+                content: candidate.content,
+                physicalSize: candidate.physicalSize,
+                mappedSize: candidate.mappedSize,
+                texture: degradesToUnpublishedStaticDraw ? request.texture : publication.texture,
                 uvTransform: sourceSample.textureFrame,
                 sampling: sourceSample.sampling,
-                authoredFormat: publication.candidate.authoredFormat
+                authoredFormat: candidate.authoredFormat
             ),
             modelViewProjection: request.mvp,
             projectedGeometry: geometry,
-            degradedFromPublication: false
+            degradedFromPublication: degradesToUnpublishedStaticDraw
         ))
     }
 
@@ -297,13 +266,9 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
             publication.candidate.generation
         ) {
         case (.file, .file), (.package, .package):
-            guard publication.isComplete,
-                  let requestCandidate = request.baseTextureCandidate,
-                  sameAtom(requestCandidate, publication.candidate),
-                  SceneBaseImageTextureCandidateResolver.sample(
-                      candidate: requestCandidate,
-                      sourceTexture: request.texture
-                  ) != nil else {
+            // resolve has already validated publication and sampled this request.
+            guard let requestCandidate = request.baseTextureCandidate,
+                  sameAtom(requestCandidate, publication.candidate) else {
                 return .failure(.staticSourceAtomInvalid)
             }
             return .success(.staticResource)
@@ -368,6 +333,148 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
             && texture.usage.contains(.shaderRead)
     }
 
+    static func blocksSourceCoverage(
+        forVisibleEffects effects: [SceneRenderDescriptor.EffectDescriptor]
+    ) -> Bool {
+        for effect in effects where effect.visible != false {
+            let path = normalized(effect.file)
+            switch path {
+            case "effects/pulse/effect.json":
+                if !pulsePreservesSourceCoverage(effect) { return true }
+            case "effects/blur/effect.json":
+                if standardBlurHasAuthoredMask(effect) { return true }
+            case "effects/waterwaves/effect.json":
+                if !effectUsesOnlyLocalDisplacementInputs(effect) { return true }
+            default:
+                if isRelocatedLocalDisplacementDefinition(path) { return true }
+            }
+        }
+        return false
+    }
+
+    private static func standardBlurHasAuthoredMask(
+        _ effect: SceneRenderDescriptor.EffectDescriptor
+    ) -> Bool {
+        // Preserve the prior masked-Blur passthrough boundary after removing
+        // its renderer-specific texture registry. This reads authored resource
+        // shape only; MaterialProgram remains the sole resource/output owner.
+        guard effect.passes.count == 4,
+              let combine = effect.passes.first(where: { $0.passIndex == 3 }),
+              combine.textureSlots.indices.contains(1),
+              let mask = combine.textureSlots[1] else { return false }
+        return !normalized(mask).isEmpty
+    }
+
+    private static func pulsePreservesSourceCoverage(
+        _ effect: SceneRenderDescriptor.EffectDescriptor
+    ) -> Bool {
+        // Stock Pulse only preserves source coverage when its alpha branch is off.
+        guard effect.passes.count == 1,
+              let pass = effect.passes.first,
+              pass.passIndex == 0,
+              pass.userTextureInputs.isEmpty,
+              (2 ... 3).contains(pass.textureSlots.count),
+              pass.textureSlots[0] == nil,
+              pass.textureSlots[1].map(Self.normalized) == "util/noise",
+              texturePathsMatchSlots(pass.texturePaths, slots: pass.textureSlots),
+              let combos = normalizedPulseCombos(pass.combos),
+              (0 ... 3).contains(combos["AUDIOPROCESSING", default: 0]),
+              (0 ... SceneBlendModeShaderSource.maximumMode).contains(
+                  combos["BLENDMODE", default: 9]
+              ),
+              [0, 1].contains(combos["PULSECOLOR", default: 1]),
+              combos["PULSEALPHA", default: 0] == 0 else {
+            return false
+        }
+        return true
+    }
+
+    private static func effectUsesOnlyLocalDisplacementInputs(
+        _ effect: SceneRenderDescriptor.EffectDescriptor
+    ) -> Bool {
+        // A proven local-displacement mask belongs to the skipped effect and
+        // cannot independently change source coverage. Unknown topology,
+        // combos, or resource purpose must still block source passthrough.
+        guard effect.passes.count == 1,
+              let pass = effect.passes.first,
+              pass.passIndex == 0,
+              pass.userTextureInputs.isEmpty,
+              pass.textureSlots.isEmpty || (
+                  (1 ... 2).contains(pass.textureSlots.count)
+                      && pass.textureSlots[0] == nil
+                      && (pass.textureSlots.count == 1
+                          || pass.textureSlots[1] != nil)
+              ),
+              texturePathsMatchSlots(pass.texturePaths, slots: pass.textureSlots),
+              hasOnlyDefaultDisplacementCombos(pass.combos) else {
+            return false
+        }
+        return true
+    }
+
+    private static func texturePathsMatchSlots(
+        _ texturePaths: [String], slots: [String?]
+    ) -> Bool {
+        var paths = texturePaths.makeIterator()
+        for case let slot? in slots {
+            guard let path = paths.next(), normalized(path) == normalized(slot) else { return false }
+        }
+        return paths.next() == nil
+    }
+
+    private static func hasOnlyDefaultDisplacementCombos(_ authored: [String: Int]) -> Bool {
+        var seen: Set<String> = []
+        for (key, value) in authored {
+            let normalizedKey = key.uppercased()
+            switch normalizedKey {
+            case "TIMEOFFSET", "PERSPECTIVE", "DUALWAVES":
+                guard value == 0, seen.insert(normalizedKey).inserted else { return false }
+            default: return false
+            }
+        }
+        return true
+    }
+
+    private static func isRelocatedLocalDisplacementDefinition(_ path: String) -> Bool {
+        // Relocated Water Waves remain unproven for source coverage; this
+        // predicate never selects an execution algorithm or output owner.
+        guard path.hasSuffix("/waterwaves/effect.json"), path.hasPrefix("effects/") else {
+            return false
+        }
+        let components = path.split(
+            separator: "/",
+            omittingEmptySubsequences: false
+        )
+        return components.count >= 3
+            && components.joined(separator: "/") == path
+            && components.first == "effects"
+            && components[components.count - 2] == "waterwaves"
+            && components.last == "effect.json"
+            && components.dropFirst().dropLast(2).allSatisfy {
+                !$0.isEmpty && $0 != "." && $0 != ".."
+            }
+    }
+
+    private static func normalizedPulseCombos(
+        _ authored: [String: Int]
+    ) -> [String: Int]? {
+        var result: [String: Int] = [:]
+        for (key, value) in authored {
+            let normalizedKey = key.uppercased()
+            switch normalizedKey {
+            case "AUDIOPROCESSING", "BLENDMODE", "PULSEALPHA", "PULSECOLOR":
+                guard result[normalizedKey] == nil else { return nil }
+            default: return nil
+            }
+            result[normalizedKey] = value
+        }
+        return result
+    }
+
+    private nonisolated static func normalized(_ value: String) -> String {
+        value.replacingOccurrences(of: "\\", with: "/").lowercased()
+    }
+
     static func projectedGeometry(
         for mvp: simd_float4x4
     ) -> ProjectedClippedQuad? {
@@ -377,14 +484,9 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
               mvp.columns.3.allFinite else {
             return nil
         }
-        let localVertices: [SIMD4<Float>] = [
-            SIMD4(-0.5, -0.5, 0, 1),
-            SIMD4(0.5, -0.5, 0, 1),
-            SIMD4(0.5, 0.5, 0, 1),
-            SIMD4(-0.5, 0.5, 0, 1),
-        ]
         var ndcVertices: [SIMD2<Float>] = []
         ndcVertices.reserveCapacity(localVertices.count)
+        var fullyInside = true
         for localVertex in localVertices {
             let clip = mvp * localVertex
             guard clip.allFinite, clip.w > 0.000_001 else { return nil }
@@ -394,9 +496,10 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
                   ndc.z <= 1 else {
                 return nil
             }
+            fullyInside = fullyInside && abs(ndc.x) <= 1 && abs(ndc.y) <= 1
             ndcVertices.append(SIMD2(ndc.x, ndc.y))
         }
-        let clipped = ViewportEdge.allCases.reduce(ndcVertices) { polygon, edge in
+        let clipped = fullyInside ? ndcVertices : ViewportEdge.allCases.reduce(ndcVertices) { polygon, edge in
             clip(polygon, to: edge)
         }
         let area = polygonArea(clipped)
@@ -411,6 +514,13 @@ nonisolated struct SceneLayerSourcePassthroughPlan {
             clippedArea: area
         )
     }
+
+    private static let localVertices: [SIMD4<Float>] = [
+        SIMD4(-0.5, -0.5, 0, 1),
+        SIMD4(0.5, -0.5, 0, 1),
+        SIMD4(0.5, 0.5, 0, 1),
+        SIMD4(-0.5, 0.5, 0, 1),
+    ]
 
     static func projectedRegion(
         bounds: SIMD4<Float>, mvp: simd_float4x4, width: Int, height: Int

@@ -781,8 +781,6 @@ class SceneUtilityLayerTests(unittest.TestCase):
     def test_planned_utility_chain_loads_and_receives_effect_resources(self) -> None:
         launch = HOST_LAUNCH_SOURCE.read_text(encoding="utf-8")
         launch += HOST_LAUNCH_SOURCE.with_name("SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(encoding="utf-8")
-        metal_renderer = read_source_family(METAL_RENDERER_SOURCE) \
-            + UTILITY_FRAME_RENDERER_SOURCE.read_text(encoding="utf-8")
         self.assertIn(
             "resolvedMaterialCatalog.userPropertyDemands",
             launch,
@@ -797,11 +795,6 @@ class SceneUtilityLayerTests(unittest.TestCase):
             "requestedIdentities: demands",
             HOST_LAUNCH_SOURCE.with_name("SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(),
             "aggregated demands must reach the user texture loader request",
-        )
-        self.assertIn(
-            "masks: .empty",
-            metal_renderer,
-            "utility capture must use the shared Program texture bindings",
         )
 
     def test_utility_capture_receives_the_frame_audio_snapshot(self) -> None:

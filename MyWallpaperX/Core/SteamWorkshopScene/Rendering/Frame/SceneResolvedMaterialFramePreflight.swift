@@ -595,7 +595,6 @@ nonisolated extension SceneMetalRenderer {
                     texture: texture,
                     baseTextureCandidate: sourceCandidate,
                     baseTextureSampling: specializedBaseTextureSamplings[layerID],
-                    masks: .empty,
                     textureFrame: textureFrame,
                     mvp: outputMVP,
                     uniforms: .init(

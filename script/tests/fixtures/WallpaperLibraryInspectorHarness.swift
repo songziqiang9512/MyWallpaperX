@@ -383,6 +383,18 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
             checks[broken ? "member-cycle-reverts-entire-inspector-to-exact-membership" : "alias-membership-follows-list-order-once-per-list"] =
                 aliasView.actions.state.playlistNames == (broken ? ["Also here"] : ["Also here", "Mixed"])
         }
+        let unrelated = (0..<128).map { i in WallpaperPlaylistMember(playlistID: list.id,
+            reference: .init(provider: .videoLibrary, sourceID: "unrelated-\(i)"), position: i+1, addedAt: .distantPast) }
+        func snapshot(_ lists: [WallpaperPlaylist], _ members: [WallpaperPlaylistMember]) -> UserCollectionsSnapshot {
+            .init(revision: priorLists.revision, resetEpoch: priorLists.resetEpoch, playlists: lists,
+                  members: members, favorites: [], recent: [], aliases: priorLists.aliases, locators: [])
+        }
+        workspace.relationships = snapshot([list,secondList], priorLists.members + unrelated)
+        coordinator.syncSelection(content: remoteValue); coordinator.syncSelection(content: remoteValue)
+        checks["same-membership-while-playback-refreshes-keeps-list-badge"] = aliasView.actions.state.playlistNames == ["Mixed"]
+        workspace.relationships = snapshot([list,secondList], unrelated)
+        coordinator.syncSelection(content: remoteValue)
+        checks["badge-is-not-reused-for-a-different-same-revision-membership"] = aliasView.actions.state.playlistNames.isEmpty
         workspace.relationships = priorLists
         coordinator.syncSelection(content: remoteValue)
         window.makeKeyAndOrderFront(nil)

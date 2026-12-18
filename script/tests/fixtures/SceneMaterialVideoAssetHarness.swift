@@ -984,7 +984,7 @@ final class ScenePerformanceCounterHub {
     static func request(texture: MTLTexture, candidate: SceneTextureCandidate?,
                         layer: SceneRenderDescriptor.Layer, tint: SIMD3<Float>) -> SceneImageLayerDrawRequest {
         .init(layer: layer, texture: texture, baseTextureCandidate: candidate,
-            masks: .empty, textureFrame: .identity,
+            textureFrame: .identity,
             mvp: simd_float4x4(diagonal: SIMD4(2, 2, 1, 1)),
             uniforms: .init(time: 0, alpha: 1, cursorUV: .zero, tint: tint),
             offscreenTexturePool: nil, effectSourceExtent: nil,
