@@ -109,8 +109,7 @@ nonisolated struct PixabayDownloadedAssetMetadata: Sendable {
     private static func durationSeconds(for asset: AVAsset) async -> Int {
         guard let duration = try? await asset.load(.duration) else { return 0 }
         let seconds = duration.seconds
-        guard seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return 0 }
-        return Int(seconds.rounded())
+        return seconds >= 0 ? Int(exactly: seconds.rounded()) ?? 0 : 0
     }
 
     static func nativeSize(for asset: AVAsset) async -> CGSize? {

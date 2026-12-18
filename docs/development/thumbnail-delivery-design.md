@@ -43,6 +43,8 @@ R123裁决：pending发布同步进入整页render后才dispatch；票据变化�
 
 R124元数据裁决（已实施）：视频详情构造在postOpen之前同步读取attributes并创建DateFormatter，原Task仍继承MainActor。保原两次completion、完整行/section模板及唯一取消句柄，把真实stat/日期与AV准备迁同文件@concurrent函数，纯结果跨回原Task交付；使用现模型大小作初值，缺失大小与真实文件创建日期暂占位，最终仍读原文件，不以导入日期替代。选择仓库已有@concurrent模式，退出原Main同步准备，不引入detached第二任务/取消转发或新缓存；View原缺失提示fileExists另有消费者，本批不宣称所有IO退出Main。验收须观察真实stat/AV调用线程、同轮/交付前取消、最终文件事实及原View卸载/换源。另查普通未播放hover卡在原生追踪期间遇到真实layout/update的反例，并以隔离完整App检验实际入口；没有复现不改焦点、遮罩、pending或按钮跟踪逻辑。两项证据不能互相冒充，也不证明SIL首开空档或动画/FPS已结。
 
+视频详情即时模板和后台回执共用同一 URL、文件扩展名和已索引时长，不重复解析或格式化。真实 AV 时长仍优先，仅使用为正且四舍五入后可表示的测量，超界或无效则保留原索引提示（无索引为“未知”）；索引整数不往返 Double，负旧值仍显示零。Pixabay 下载扫描对不可表示的时长同样沿原无可用时长处理，卡片样式和扫描余项不变。
+
 详情动作选择共用已呈现页面来源，避免另建一份与UI不一致的播放序列；没有快照按原本地page/远程single回退，Stop沿当前票据。具体旧action与后续render语义归[Inspector当前职责](../architecture/appkit-migration.md#inspector)，运行数字与采样上限只归批次结算。
 
 单击与批量命令都从当前目录和关系快照解析请求的引用，不直接复用旧卡片。索引范围、别名与缺项优先级见[页面、命令和快照](main-window-playlists-redesign.md#73-页面命令和快照)。`WallpaperLibraryQueryHarness` 检查尾部命中、缺项、重复覆盖与别名错误，构造和写入次数只说明查询成本。

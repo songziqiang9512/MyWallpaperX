@@ -30,6 +30,7 @@ typealias WKWebView = WebView
     let window=Window()
     let webView=WebView()
     let id = UUID()
+    let mediaPlaybackGate = NativeMediaArming()
     init(_ screenID: UInt32) { self.screenID = screenID; window.windowNumber = Int(screenID) + 99 }
 }
 nonisolated enum PlaybackSurfaceVisibility {
@@ -39,6 +40,11 @@ nonisolated enum PlaybackSurfaceVisibility {
         .init(visible: window.visible)
     }
     static func evaluate(_ e: Evidence) -> Decision { e.visible ? .confirmed : .retry("controlled-window-awaiting-visible") }
+}
+// HostActivity tests initiation separately from the held process receipt.
+@MainActor final class NativeMediaArming {
+    private(set) var calls: [Bool] = []
+    func setSuspended(_ value: Bool) { calls.append(value) }
 }
 typealias WebRuntimeCommand = WallpaperEngine.WebWallpaperRuntimeCommand
 enum WallpaperEngine {
@@ -77,6 +83,7 @@ struct WebDaemonMediaSnapshot: Codable {
     var outputActivityRevision: UInt64 = 0
     var currentVolume: Float = 0
     var requiresMediaSuspension = true
+    var effectiveMediaSuspended: Bool { paused || requiresMediaSuspension }
     var currentRequest: UUID?
     var paused = false
     let systemMediaSubscriptionNeedsContent: Bool? = nil
@@ -309,6 +316,9 @@ enum Event {
         precondition(!child.committed && child.host.outputActivityAllowed && child.host.currentVolume == 0.625)
 
         let activatorMedia = child.host.media
+        precondition(activatorMedia.count == 1
+            && child.host.surfaces.values.allSatisfy { $0.mediaPlaybackGate.calls == [false] },
+            "activation arms all screens and installs one process policy proof")
         for volume: Float in [0, 0.375, 0] {
             child.deliver(.runtime(.setVolume(volume)))
         }
@@ -352,6 +362,9 @@ enum Event {
                      && revoked.host.currentVolume == 0.875 && revoked.desiredVolume == 0
                      && hasSuffix(revoked, [0.875, 0]))
         let withheld = revoked.host.media
+        precondition(withheld.count == 2
+            && revoked.host.surfaces.values.allSatisfy { $0.mediaPlaybackGate.calls == [false, true] },
+            "revoke starts native suspension but has just one pending process receipt")
         let count = anyView(revoked).volumeCommands.count
         revoked.deliver(.runtime(.setVolume(0.5)))
         revoked.deliver(.runtime(.setVolume(0)))

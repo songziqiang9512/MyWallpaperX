@@ -105,10 +105,16 @@ nonisolated final class InspectorMetadataWorkProbe: @unchecked Sendable {
         dateFormatter.timeStyle = .medium
         let reading = String(localized: "Reading…")
         let unknown = String(localized: "Unknown")
+        let huge = root.appendingPathComponent("missing-maximum-duration.mp4")
+        let negative = root.appendingPathComponent("missing-negative-duration.mp4")
         var cases = [
             ("unknown-video", invalid, Optional<Int>.none, Optional<String>.none, Optional<Int64>.none, reading, reading, unknown, unknown, unknown),
             ("known-fallback-image", png, Optional(65), Optional("32×16"), Optional<Int64>(2 * 1024 * 1024), "2.00 MB", "1:05", "1:05", "32×16", unknown),
-            ("missing-video", missing, Optional(17), Optional("160×90"), Optional<Int64>.none, reading, "0:17", "0:17", "160×90", unknown)
+            ("missing-video", missing, Optional(17), Optional("160×90"), Optional<Int64>.none, reading, "0:17", "0:17", "160×90", unknown),
+            ("largest-cached-duration", huge, Optional(Int.max), Optional("160×90"), Optional<Int64>.none,
+                reading, "2562047788015215:30:07", "2562047788015215:30:07", "160×90", unknown),
+            ("negative-cached-duration", negative, Optional(Int.min), Optional("160×90"), Optional<Int64>.none,
+                reading, "0:00", "0:00", "160×90", unknown)
         ]
         if #available(macOS 26.0, *) {
             let diagonal = root.appendingPathComponent("diagonal.mov")

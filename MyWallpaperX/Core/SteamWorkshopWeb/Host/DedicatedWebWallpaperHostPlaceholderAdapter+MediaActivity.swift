@@ -41,7 +41,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     /// Activity is an execution grant. It does not overwrite the user's paused,
     /// volume or playback-rate policy, nor hide the retained wallpaper picture.
-    func setOutputActivity(_ active: Bool, volumeOnGrant: Float? = nil, completion: @escaping (Bool) -> Void) {
+    func setOutputActivity(_ active: Bool, volumeOnGrant: Float? = nil) {
         // Adopt the retained activation volume before exposing output again.
         if active, let volumeOnGrant { currentVolume = volumeOnGrant }
         outputActivityRevision &+= 1
@@ -54,15 +54,18 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             for surface in surfaces.values { setTransientMouseCaptureEnabled(false, for: surface) }
         }
         for surface in surfaces.values { applyVolume(currentVolume, to: surface.webView) }
-        awaitNativeMediaPolicy(completion: completion)
+        // Arming starts native work now, without installing discarded process
+        // acknowledgements. The caller confirms at its original lifecycle edge.
+        let suspended = effectiveMediaSuspended
+        for surface in surfaces.values { surface.mediaPlaybackGate.setSuspended(suspended) }
     }
 
     func awaitNativeMediaPolicy(completion: @escaping (Bool) -> Void) {
-        let identity = presentationSurfaceIdentities
-        let revision = outputActivityRevision
-        let suspended = effectiveMediaSuspended
         let targets = Array(surfaces.values)
         guard !targets.isEmpty else { completion(false); return }
+        let identity = targets.map { presentationSurfaceIdentity(for: $0) }.sorted { $0.displayID < $1.displayID }
+        let revision = outputActivityRevision
+        let suspended = effectiveMediaSuspended
         var remaining = targets.count
         var succeeded = true
         for surface in targets {
