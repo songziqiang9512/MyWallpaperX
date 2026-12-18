@@ -22,6 +22,51 @@ import Foundation
 
 @main
 enum Harness {
+    static func particleOverlayEvidence() -> [String: Bool] {
+        let zero = SceneDynamicValue.vector3(0, 0, 0)
+        let initial = SceneDynamicTarget.particle(layerID: 101, field: .controlPoint(2))
+        let invalid = SceneDynamicTarget.particle(layerID: 102, field: .controlPoint(99))
+        let alpha = SceneDynamicTarget.particle(layerID: 103, field: .alpha)
+        let point = SceneDynamicTarget.particle(layerID: 103, field: .controlPoint(7))
+        let angle = SceneDynamicTarget.particle(layerID: 103, field: .controlPointAngles(0))
+        let brightness = SceneDynamicTarget.particle(layerID: 103, field: .brightness)
+        let declarations = [
+            SceneDynamicTargetDefinition(target: initial, valueType: .vector3, authoredValue: zero),
+            .init(target: invalid, valueType: .scalar, authoredValue: zero),
+        ]
+        let added = [
+            SceneDynamicTargetDefinition(target: alpha, valueType: .scalar, authoredValue: .scalar(0.5)),
+            .init(target: point, valueType: .vector3, authoredValue: zero),
+            .init(target: angle, valueType: .vector3, authoredValue: zero),
+            .init(target: brightness, valueType: .scalar, authoredValue: .scalar(0.25)),
+        ]
+        let byTarget = Dictionary(uniqueKeysWithValues: added.map { ($0.target, $0) })
+        let inputs: [SceneDynamicTarget: SceneDynamicValue] = [
+            alpha: .scalar(.nan), point: .vector3(1, 2, 3), angle: .vector3(0, 2 * .pi, 9),
+            brightness: .scalar(0.75),
+        ]
+        let resolver = SceneDynamicSnapshotResolver()
+        let index = SceneDynamicSnapshotResolver.prepare(definitions: declarations)
+        let base = resolver.resolve(frameIndex: 2, generation: 1, index: index)
+        let after = resolver.resolve(frameIndex: 2, generation: 2, index: index,
+            base: base, sceneScriptValues: inputs, candidateDefinitions: byTarget).snapshot
+        let backup = after.replacingIdentity(frameIndex: 700, generation: 701)
+        return [
+            "ordinarySeed": base.snapshot.particleControlPoints(layerID: 101) == [2: .zero],
+            "invalidSeed": base.snapshot.particleControlPoints(layerID: 102).isEmpty,
+            "onlyAdoptedOverlayChanged": base.snapshot.particleInstanceValues(layerID: 103) == nil
+                && after.particleInstanceValues(layerID: 103)?.alpha?.isNaN == true,
+            "pointAndAngle": after.particleControlPoints(layerID: 103) == [7: SIMD3(1, 2, 3)]
+                && after.particleControlPointAngles(layerID: 103)[0]?.y == 0,
+            "brightnessTyped": after.particleBrightness(layerID: 103, isBound: true) == 0.75
+                && after.particleBrightness(layerID: 103, isBound: false) == nil,
+            "rebaseKeepsLaneMembership": after.particleControlPoints(layerID: 103) == backup.particleControlPoints(layerID: 103)
+                && backup.particleInstanceValues(layerID: 103)?.alpha?.isNaN == true,
+            "rollbackHasNoNewBornBinding": base.snapshot.particleControlPoints(layerID: 103).isEmpty
+                && base.snapshot.particleControlPointAngles(layerID: 103).isEmpty,
+        ]
+    }
+
     static func main() throws {
         let values: [SceneDynamicValue] = [
             .bool(true),
@@ -495,6 +540,7 @@ enum Harness {
             "layer12ControlPoint3": layer12ControlPoints[3].map { [$0.x, $0.y, $0.z] } ?? [],
             "layer12ControlPointCount": layer12ControlPoints.count,
             "layer12ParticleAlpha": layer12ParticleValues?.alpha ?? -1,
+            "particleOverlay": particleOverlayEvidence(),
             "layer12ParticleColor": layer12ParticleValues?.normalizedColor.map {
                 [$0.x, $0.y, $0.z]
             } ?? [],
@@ -591,6 +637,11 @@ class SceneDynamicSnapshotTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_dynamic_particle_membership_follows_only_accepted_overlay(self) -> None:
+        observed = self.result["particleOverlay"]
+        self.assertEqual(len(observed), 7)
+        self.assertTrue(all(observed.values()), observed)
 
     def test_values_and_targets_are_typed_and_codable(self) -> None:
         self.assertTrue(self.result["coderRoundTrip"])

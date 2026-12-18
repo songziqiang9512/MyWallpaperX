@@ -66,7 +66,7 @@ private struct SavedPlayback: Codable {
         manager.libraryPlaybackFailed={[unowned self] in restoration.onFailed($0)}
     }
     func ready(_ providers:Set<WallpaperProvider> = Set(WallpaperProvider.allCases),ids:Set<UUID>=[],revision:UInt64=1,reset:UUID?=nil){
-        restoration.updateInitialReadiness(loadedProviders:providers,existingPlaylistIDs:ids,
+        restoration.updateInitialReadiness(loadedProviders:providers,existingPlaylists:ids.map { .init(id: $0, name: "List", createdAt: Date(timeIntervalSince1970: 0), sidebarRank: 0) },
             resetEpoch:reset ?? epoch,catalogRevision:revision)
     }
     func save(source:WallpaperPlaybackSequence.Source,ref:WallpaperReference,query:WallpaperLibraryQueryState?=nil,paused:Bool=false){
@@ -180,6 +180,36 @@ private struct SavedPlayback: Codable {
             p.start();p.ready()
             checks["page-descriptor-without-current-query-is-rejected-without-rewrite"] = p.requests.isEmpty
                 && p.errors.count == 1 && p.snapshotQueries.isEmpty && p.defaults.data(forKey:WallpaperLibraryPlaybackRestoration.storageKey) == raw
+        }
+        do {
+            let p = RestorationProbe(); defer { p.close() }
+            let first = UUID(), second = UUID(), other = UUID()
+            let query = WallpaperLibraryQueryState(sort: .name)
+            let left = try WallpaperPlaybackSequence.Snapshot(source: .page(.playlist(first)), revision: 1,
+                entries: [.init(reference: p.a, runtime: .video, isPlayable: true)], sourceQuery: query)
+            let right = try WallpaperPlaybackSequence.Snapshot(source: .page(.playlist(second)), revision: 2,
+                entries: [.init(reference: p.b, runtime: .video, isPlayable: true)], sourceQuery: query)
+            p.save(source: left.source, ref: p.a, query: query)
+            p.snapshot = left
+            p.start()
+            let live = Set([first, second, other])
+            p.ready(ids: live)
+            p.endpoints.last?.show(p.manager)
+            _ = p.manager.requestLibraryPlayback(reference: p.b, from: right)
+            p.endpoints.last?.show(p.manager)
+            p.manager.stopCurrentPlayback(); p.restoration.onStopped()
+            p.snapshot = right
+            let recalled = p.restoration.resumeLastSelection()
+            checks["manual-replay-uses-latest-saved-list-without-new-readiness"] = recalled
+                && p.requests.last?.proposal.snapshot.source == right.source
+                && p.requests.last?.proposal.entry.reference == p.b
+            p.endpoints.last?.show(p.manager)
+            p.manager.stopCurrentPlayback(); p.restoration.onStopped()
+            p.ready(ids: [first, other], revision: 5)
+            let fallback = p.restoration.resumeLastSelection()
+            checks["later-readiness-removes-only-deleted-list-and-retains-item"] = fallback
+                && p.requests.last?.proposal.snapshot.source == .single(p.b)
+                && p.requests.last?.proposal.snapshot.revision == 5
         }
         do {
             let p=RestorationProbe();defer{p.close()}

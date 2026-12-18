@@ -109,6 +109,33 @@ import Foundation
         _ = atTop.update(catalog: catalog, relationships: removedRelations)
         checks["deleted-directory-reference-retires-its-offset-but-preserves-explicit-true-top"] = atTop.directoryScrollAnchor == nil
             && atTop.directoryScrollOffset == nil && atTop.directoryScrollAtTop == true
+        // Off-page sessions survived the temporary unknown relationship snapshot.
+        // A definitive later deletion still retires only the missing playlist.
+        let retainedSuite = "mwx.view-list-validity." + UUID().uuidString
+        let retainedDefaults = UserDefaults(suiteName: retainedSuite)!
+        defer { retainedDefaults.removePersistentDomain(forName: retainedSuite) }
+        let retained = WallpaperLibraryPresentation(collections: nil, defaults: retainedDefaults)
+        let visited = WallpaperLibraryPage.playlist(imageOnly)
+        let visitedQuery = WallpaperLibraryQueryState(search: "saved", preferredColumns: 6)
+        precondition(retained.update(catalog: catalog, relationships: anchoredRelations)
+            && retained.switchPage(visited) && retained.setQueryState(visitedQuery) && retained.switchPage(.videos))
+        retained.setDirectoryScrollAnchor(imageOnly, offset: 23, atTop: false)
+        let original = retainedDefaults.data(forKey: WallpaperLibraryPresentation.settingsKey)
+        let known = UserCollectionsSnapshot(revision: 12, resetEpoch: relationships.resetEpoch,
+            playlists: anchoredRelations.playlists, members: [], favorites: [], recent: [], aliases: [], locators: [])
+        checks["unknown-library-snapshot-never-prunes-offpage-playlists-or-directory-anchor"] =
+            retained.update(catalog: catalog, relationships: removedRelations, relationshipsKnown: false)
+            && retainedDefaults.data(forKey: WallpaperLibraryPresentation.settingsKey) == original
+            && retained.directoryScrollAnchor == imageOnly && retained.directoryScrollOffset == 23
+        checks["later-known-snapshot-restores-prior-offpage-query"] =
+            retained.update(catalog: catalog, relationships: known) && retained.switchPage(visited)
+            && retained.queryState == visitedQuery
+        let empty = UserCollectionsSnapshot(revision: 13, resetEpoch: relationships.resetEpoch,
+            playlists: [], members: [], favorites: [], recent: [], aliases: [], locators: [])
+        checks["known-deletion-prunes-saved-visited-list-and-directory-anchor"] =
+            retained.update(catalog: catalog, relationships: empty) && retained.page == .playlists
+            && retained.directoryScrollAnchor == nil && retained.directoryScrollOffset == nil
+            && retainedDefaults.data(forKey: WallpaperLibraryPresentation.settingsKey) != original
         let currentEnvelope = try JSONSerialization.jsonObject(with: preciseBytes) as! [String: Any]
         func invalidEnvelope(_ query: [String: Any], version: Int = 4) throws -> Data {
             var envelope = currentEnvelope; envelope["version"] = version

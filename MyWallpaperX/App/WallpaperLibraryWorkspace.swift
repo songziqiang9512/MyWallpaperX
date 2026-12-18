@@ -130,7 +130,7 @@ import Foundation
         projectionRevision &+= 1
         refreshPlaybackAvailability()
         restoration.updateInitialReadiness(loadedProviders: catalog.loadedProviders,
-            existingPlaylistIDs: Set(relationships.playlists.map(\.id)), resetEpoch: relationships.resetEpoch,
+            existingPlaylists: relationships.playlists, resetEpoch: relationships.resetEpoch,
             relationshipsReady: collections != nil && personalSettingsReady, catalogRevision: catalog.revision)
     }
 
@@ -138,7 +138,7 @@ import Foundation
         personalSettingsReady = ready
         presentation.setEditingAllowed(ready)
         restoration.updateInitialReadiness(loadedProviders: catalog.catalog.loadedProviders,
-            existingPlaylistIDs: Set(relationships.playlists.map(\.id)), resetEpoch: relationships.resetEpoch,
+            existingPlaylists: relationships.playlists, resetEpoch: relationships.resetEpoch,
             relationshipsReady: collections != nil && ready, catalogRevision: catalog.catalog.revision)
     }
 

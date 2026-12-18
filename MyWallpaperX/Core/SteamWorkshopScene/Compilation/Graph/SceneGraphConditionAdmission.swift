@@ -70,10 +70,11 @@ nonisolated struct SceneGraphConditionProviderSet {
 
     private let providersByName: [String: [SceneGraphConditionComboSnapshot.Provider]]
 
-    init(graph: Graph, descriptor: SceneRenderDescriptor) throws {
-        guard graph.effects.count == 1, let effect = graph.effects.first,
-              graph.layerID == effect.key.layerID,
-              let layer = Self.unique(descriptor.layers.filter { $0.id == graph.layerID }),
+    init(
+        nodes: [Graph.Node], effect: Graph.Effect, layer: SceneRenderDescriptor.Layer?,
+        material matchingMaterial: (String) -> SceneRenderDescriptor.MaterialPassDescriptor?
+    ) throws {
+        guard let layer, layer.id == effect.key.layerID,
               layer.effects.indices.contains(effect.key.effectIndex) else {
             throw Self.failure(.descriptorMismatch, "effect")
         }
@@ -83,13 +84,11 @@ nonisolated struct SceneGraphConditionProviderSet {
         }
 
         var providersByName: [String: [SceneGraphConditionComboSnapshot.Provider]] = [:]
-        for node in graph.nodes where node.kind == .material {
-            guard node.effect == effect.key,
-                  let ordinal = node.materialOrdinal,
+        for node in nodes where node.kind == .material {
+            guard let ordinal = node.materialOrdinal,
                   let materialID = node.materialPassID,
-                  let material = Self.unique(
-                      descriptor.materialPasses.filter { $0.id == materialID }
-                  ), Self.normalized(material.materialPath)
+                  let material = matchingMaterial(materialID),
+                  Self.normalized(material.materialPath)
                     == Self.normalized(node.materialPath ?? "") else {
                 throw Self.failure(.descriptorMismatch, "node[\(node.nodeIndex)]")
             }
@@ -181,10 +180,6 @@ nonisolated struct SceneGraphConditionProviderSet {
 
     private static func normalized(_ path: String) -> String {
         path.replacingOccurrences(of: "\\", with: "/").lowercased()
-    }
-
-    private static func unique<T>(_ values: [T]) -> T? {
-        values.count == 1 ? values[0] : nil
     }
 
     private static func failure(

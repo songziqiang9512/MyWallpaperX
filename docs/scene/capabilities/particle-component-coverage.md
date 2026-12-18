@@ -136,7 +136,7 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 <a id="control-point-position"></a>
 ### 控制点位置的取值职责
 
-普通控制点的位置按当前 typed 动态值、instance override、definition offset 的顺序取一个值；前两者覆盖 definition 位置，不与它相加。Emitter、Force、位置 initializer 与距离约束使用同一取值语义。组件自己的 origin/offset 仍在取得控制点之后叠加，emitter 的 origin 继续按原角度旋转，不能与 definition 的默认位置混为一项。
+普通控制点的位置按当前 typed 动态值、instance override、definition offset 的顺序取一个值；前两者覆盖 definition 位置，不与它相加。 原 typed snapshot 准备时记下有无任何已接纳的粒子字段；没有此类字段的普通壁纸跳过整组稀疏探测，有绑定仍走原查找，不再给逐层投影增加哈希或缓存。首个 SceneScript 临时粒子目标随同一快照启用查询，回滚仍保留原快照语义。Emitter、Force、位置 initializer 与距离约束使用同一取值语义。组件自己的 origin/offset 仍在取得控制点之后叠加，emitter 的 origin 继续按原角度旋转，不能与 definition 的默认位置混为一项。
 
 鼠标绑定的 definition offset 是指针偏移，仍叠加当前有效指针；缺指针的真实消费者局部不可用，不回到系统原点。位置选择与空间转换分开：world 点经当前 `SceneParticleControlPointFrame` 的同一逆矩阵转到实际模拟空间，child 再复合原 origin/scale。冷计划和 typed 帧继续拥有字段、identity 与当前供货；没有位置 registry、缓存、第二时钟或每粒子的元数据校验。CP parent/angles 的未资格语义不能由位置覆盖实验外推。现有指针位置范围内，flags 恰为1、无 parent 且 offset 为省略或三维零的有效控制点，在 DefinitionParser 把静态三分量零角字面归入已有省略角度表示，Emitter、Around 和 Force 继续共用原 pointer 位置。带绑定的角度、非零和错型字段、父绑定及其它 flags 保原规则，动态角度仍走现有输入。本次不新增帧内比较、RNG 或 renderer 分支。验收固定移动路径，对照作者零角与省略，覆盖无指针、非零和改名，分别观察 SpriteTrail 与 Rope 的真实跟随。
 
