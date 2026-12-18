@@ -191,6 +191,19 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
             && repaired.first { $0.id == foreign.id } == .init(id: foreign.id, sizeText: "",
                 status: .failed("fixture"), contentType: .unknown, intentAccountSteamID: "A")
 
+        let orderedMerge = SteamWorkshopService()
+        orderedMerge.downloadJobStore.jobs = [("equal-first", 5.0), ("newest", 9), ("equal-second", 5), ("oldest", 1)].map {
+            .init(accountSteamId: "A", workshopItemId: $0.0, state: .failed, updatedAt: .init(timeIntervalSince1970: $0.1))
+        }
+        let orderedRows: [SteamWorkshopDownloadRecord] = [("old-first", 5.0), ("old-equal", 5), ("old-tail", 2)].map {
+            .init(id: $0.0, updatedAt: .init(timeIntervalSince1970: $0.1))
+        }
+        let expected = ["newest", "old-first", "old-equal", "equal-first", "equal-second", "old-tail", "oldest"]
+        checks["ordered-steam-library-merges-failures-with-stable-original-and-new-ties"] =
+            orderedMerge.downloadsWithFailedIntents(from: orderedRows).map(\.id) == expected
+        checks["unordered-steam-library-keeps-original-stable-repair-order"] =
+            orderedMerge.downloadsWithFailedIntents(from: [orderedRows[2], orderedRows[0], orderedRows[1]]).map(\.id) == expected
+
         // Count reads at the real history input; projection and synthesis bodies
         // remain production code. Each measured call gets its own input snapshot.
         var historyReadMetrics: [String: Int] = [:]

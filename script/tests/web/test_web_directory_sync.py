@@ -46,6 +46,9 @@ final class Host {
     var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     static let randomFileSnapshotRefreshInterval: TimeInterval = 10
     func forEachWebView(_ body: (Int) -> Void) { body(0) }
+    func screenID(for webView: Int) -> CGDirectDisplayID? {
+        webView > 0 ? CGDirectDisplayID(webView) : nil
+    }
     func notifyFetchAllDirectoryChanges(_ body: String, webView: Int) { delivered.append(body) }
     var delivered: [String] = []
     var changes: [ChangeReceipt] { delivered.map(ChangeReceipt.init) }
@@ -355,6 +358,62 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
 
 #endif
 
+    @MainActor static func directoryReplay(_ cwd: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let root = cwd.appendingPathComponent("replay-root")
+        let outside = cwd.appendingPathComponent("replay-outside")
+        let active = root.appendingPathComponent("active")
+        for directory in [active, outside] {
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let alias = root.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: active)
+        let canonical = active.resolvingSymlinksInPath().standardizedFileURL
+        let file = canonical.appendingPathComponent("b 彩📷.jpg").path
+        let key = "é".decomposedStringWithCanonicalMapping
+        let properties = [
+            "a": alias.path, "z": active.path, "missing": root.appendingPathComponent("missing").path,
+            "empty": " ", "stale": root.appendingPathComponent("elsewhere").path, key: active.path
+        ].mapValues { ["type": "directory", "mode": "fetchall", "value": $0] }
+        let json = try String(decoding: JSONSerialization.data(withJSONObject: properties), as: UTF8.self)
+        host.currentRequest = .init(id: UUID(), rootURL: root, propertiesJSON: json,
+                                    resourceGrants: [], resourceRevision: 1)
+        let snapshot = Host.DirectorySnapshot(sourceDirectoryPath: canonical.path, filesByPath: [file: 1])
+        host.directorySnapshotsByProperty = ["a": snapshot, "z": snapshot, "stale": snapshot,
+                                              "empty": Host.DirectorySnapshot(filesByPath: [:])]
+        host.directoryAccessErrorsByProperty = [
+            .init(propertyName: "é", screenID: 1): "first",
+            .init(propertyName: "é", screenID: 2): "second",
+            .init(propertyName: "z", screenID: 1): "last",
+            .init(propertyName: "obsolete", screenID: 1): "must not replay"
+        ]
+        let first = host.directoryReplayScript(for: 1)
+        let deliveredFiles = first.split(separator: "\n")
+            .filter { $0.hasPrefix("window.__myWallpaperNotifyDirectoryFilesChanged(") }
+            .map { ChangeReceipt(String($0)) }
+        check(deliveredFiles.map(\.propertyName) == ["a", "z"] &&
+              deliveredFiles.allSatisfy { $0.addedOrChangedFiles == [file] }, "file replay remains ordered and scoped to the committed source")
+        check(first.hasSuffix("\nwindow.__myWallpaperNotifyDirectoryAccessError(\"z\", \"last\");" +
+                              "\nwindow.__myWallpaperNotifyDirectoryAccessError(\"é\", \"first\");"),
+              "errors stay ordered and keep the stored Unicode bytes")
+        let second = host.directoryReplayScript(for: 2)
+        check(second.hasSuffix("\nwindow.__myWallpaperNotifyDirectoryAccessError(\"é\", \"second\");")
+              && !second.contains("last") && !second.contains("obsolete"), "errors only replay to their own active screen/property")
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: outside)
+        let afterRetarget = host.directoryReplayScript(for: 1)
+        check(!afterRetarget.contains("FilesChanged(\"a\"") && afterRetarget.contains("FilesChanged(\"z\""),
+              "replay must still resolve and authorize a property with a committed source on every use")
+        let cancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
+        cancellation.cancel()
+        let cancelled = host.computeFetchAllDirectorySyncResult(
+            using: host.currentResourceProperties().fetchAll, previousSnapshots: [:],
+            rootURL: root, grants: [], cancellation: cancellation)
+        check(cancelled.watchedDirectoryPaths.isEmpty && !cancelled.hasFetchAllDirectory
+              && cancelled.accessNotifications.allSatisfy { $0.errorMessage == "directory_request_cancelled" },
+              "a cancelled feed creates no watched paths even with an old committed value")
+    }
+
     @MainActor static func main() throws {
         let host = Host()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
@@ -437,6 +496,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoryPaths.isEmpty, "clearing stops polling")
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
         check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
+        try directoryReplay(cwd)
         try randomPool(cwd)
         try fetchAllRandomPool(cwd)
         try slowScanAndChurn(cwd)
@@ -542,6 +602,7 @@ assert.deepEqual(seen.splice(0), ['']);
         source = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         watchers = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift").read_text()
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
+        replies = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         resource_types = source_block(types, "struct WebWallpaperResourceGrant")
         handler = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift").read_text()
         resource_types += "\nenum WebWallpaperLocalSchemeHandler {\n" + source_block(handler, "class RequestCancellation") + "\n}"
@@ -560,6 +621,8 @@ assert.deepEqual(seen.splice(0), ['']);
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(", "func stopDirectoryWatchTimer(",
             "func reconfigureDirectoryWatchers(")]
+        declarations += ["@MainActor " + method(replies, "func directoryReplayScript(")
+                         .replace("WKWebView", "Int")]
         declarations += [method(watchers, signature) for signature in (
             "func stopAllDirectoryWatchers(", "func pollFetchAllDirectoryProperties(")]
         if sys.platform == "darwin":

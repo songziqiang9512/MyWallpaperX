@@ -7,21 +7,18 @@ nonisolated final class ScenePuppetPlaybackState {
         let frameB: Int
         let fractionBits: UInt32
         let visible: Bool
-        let boneRevision: UInt64
         let blend: Double
 
         init(
             sample: ScenePuppetAnimationEvaluator.FrameSample?,
             visible: Bool,
             timeInvariant: Bool = false,
-            boneRevision: UInt64 = 0,
             blend: Double = 1
         ) {
             frameA = timeInvariant ? 0 : (sample?.frameA ?? 0)
             frameB = timeInvariant ? 0 : (sample?.frameB ?? 0)
             fractionBits = timeInvariant ? 0 : (sample?.fraction.bitPattern ?? 0)
             self.visible = visible
-            self.boneRevision = boneRevision
             self.blend = blend
         }
     }
@@ -158,7 +155,9 @@ nonisolated final class ScenePuppetPlaybackState {
     /// Membership changes resize signatures; ordinary frames reuse them.
     private var membershipRevision: UInt64?
     private var signatureScratch: [FrameSignature]
-    private var preparedFrameSignature: [FrameSignature]?
+    private var preparedFrameSignature: [FrameSignature]
+    private var hasPreparedFrameSignature = false
+    private var invariantClips: [Bool]
     private var preparedBoneRevision: UInt64?
     private var preparedAttachmentFrames: [String: simd_float4x4] = [:]
     private var renderRevision: UInt64?
@@ -221,7 +220,7 @@ nonisolated final class ScenePuppetPlaybackState {
             if case let .direct(direct) = geometry {
                 direct.useBindFallback(.invalidFrame)
                 renderRevision = (renderRevision ?? 0) &+ 1
-                preparedFrameSignature = nil
+                hasPreparedFrameSignature = false
                 preparedBoneRevision = nil
                 preparedAttachmentFrames = [:]
             }
@@ -231,7 +230,7 @@ nonisolated final class ScenePuppetPlaybackState {
            let blends = animationFrame.blends, blends.count != frameSamples.count {
             direct.useBindFallback(.invalidFrame)
             renderRevision = (renderRevision ?? 0) &+ 1
-            preparedFrameSignature = nil
+            hasPreparedFrameSignature = false
             preparedBoneRevision = nil
             preparedAttachmentFrames = [:]
             return preparedAttachmentFrames
@@ -241,15 +240,12 @@ nonisolated final class ScenePuppetPlaybackState {
             signatureScratch[index] = FrameSignature(
                 sample: frameSamples[index],
                 visible: frameSamples[index] != nil,
-                timeInvariant: evaluator.isTimeInvariant(
-                    animationID: clip.animation.id
-                ),
-                boneRevision: boneRevision,
+                timeInvariant: invariantClips[index],
                 blend: animationFrame.blends?[index] ?? clip.layer.blend ?? 1
             )
         }
-        let signature = signatureScratch
-        guard signature != preparedFrameSignature || boneRevision != preparedBoneRevision else {
+        guard !hasPreparedFrameSignature || boneRevision != preparedBoneRevision
+                || signatureScratch != preparedFrameSignature else {
             return preparedAttachmentFrames
         }
         // Keep the expensive CPU skinning behind the frame signature
@@ -327,7 +323,10 @@ nonisolated final class ScenePuppetPlaybackState {
     #endif
         }
         renderRevision = (renderRevision ?? 0) &+ 1
-        preparedFrameSignature = signature
+        // Alternate two owned buffers. Keeping a reference to the scratch
+        // in the published signature would copy it on the next cadence.
+        swap(&signatureScratch, &preparedFrameSignature)
+        hasPreparedFrameSignature = true
         preparedBoneRevision = boneRevision
         return preparedAttachmentFrames
     }
@@ -416,7 +415,10 @@ nonisolated final class ScenePuppetPlaybackState {
         animationIDs = next.clips.map(\.animation.id)
         signatureScratch = Array(repeating: FrameSignature(sample: nil, visible: false),
             count: next.clips.count)
-        preparedFrameSignature = nil
+        preparedFrameSignature = Array(repeating: FrameSignature(sample: nil, visible: false),
+            count: next.clips.count)
+        hasPreparedFrameSignature = false
+        invariantClips = animationIDs.map { evaluator.isTimeInvariant(animationID: $0) }
         evaluatedPose = nil
         if case let .image(image) = geometry {
             image.adopt(next, evaluator: evaluator)
@@ -481,5 +483,8 @@ nonisolated final class ScenePuppetPlaybackState {
         worldMatrixScratch = Array(repeating: matrix_identity_float4x4, count: matrixScratchCount)
         signatureScratch = Array(repeating: FrameSignature(sample: nil, visible: false),
             count: selection.clips.count)
+        preparedFrameSignature = Array(repeating: FrameSignature(sample: nil, visible: false),
+            count: selection.clips.count)
+        invariantClips = selection.clips.map { evaluator.isTimeInvariant(animationID: $0.animation.id) }
     }
 }

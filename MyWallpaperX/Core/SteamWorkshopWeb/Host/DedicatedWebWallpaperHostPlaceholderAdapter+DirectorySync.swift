@@ -105,14 +105,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         for property in properties {
             let propertyName = property.name
             let directoryPath = property.path
-            // An unselected directory cannot change through filesystem events.
-            // Property updates will trigger the next synchronization themselves.
-            let canonicalPath = directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? nil : WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: directoryPath),
-                    kind: .directory, rootURL: rootURL, grants: grants)?.path
+            let pathIsEmpty = directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let nextStatus: DirectorySyncStatus
-            if cancellation?.isCancelled != true,
-               let canonicalPath, let existing = statusesByDirectoryPath[canonicalPath] {
+            // Resolve an alias for sharing only after a scan delivered a source.
+            // A miss still performs the live authorization in directorySyncStatus.
+            if !pathIsEmpty, !statusesByDirectoryPath.isEmpty,
+               let canonicalPath = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: directoryPath),
+                    kind: .directory, rootURL: rootURL, grants: grants)?.path,
+               cancellation?.isCancelled != true,
+               let existing = statusesByDirectoryPath[canonicalPath] {
                 nextStatus = existing
             } else {
                 nextStatus = directorySyncStatus(forPath: directoryPath, rootURL: rootURL,
@@ -121,7 +122,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                     statusesByDirectoryPath[sourcePath] = nextStatus
                 }
             }
-            hasFetchAllDirectory = hasFetchAllDirectory || (!directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            hasFetchAllDirectory = hasFetchAllDirectory || (!pathIsEmpty
                 && nextStatus.errorMessage != "directory_not_authorized" && cancellation?.isCancelled != true)
             let nextSnapshot = nextStatus.snapshot
             let previousSnapshot = previousSnapshots[propertyName]

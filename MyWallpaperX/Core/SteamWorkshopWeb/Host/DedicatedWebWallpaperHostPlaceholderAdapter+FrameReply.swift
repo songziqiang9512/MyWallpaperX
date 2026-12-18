@@ -84,24 +84,29 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         // A new document may register after the request's directory scan has
         // completed. Replay the committed snapshot to this frame without
         // enumerating the same directories again for every screen/hello.
-        let directoryProperties = currentResourceProperties().fetchAll
-        for directory in directoryProperties.sorted(by: { $0.name < $1.name }) {
-            guard let request = currentRequest, !directory.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        let directoryProperties = currentResourceProperties().fetchAll.sorted { $0.name < $1.name }
+        for directory in directoryProperties {
+            // No committed source means this document has no file list to replay.
+            guard let snapshot = directorySnapshotsByProperty[directory.name],
+                  let sourcePath = snapshot.sourceDirectoryPath, let request = currentRequest,
+                  !directory.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let current = WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: directory.path),
                     kind: .directory, rootURL: request.rootURL, grants: request.resourceGrants),
-                  let snapshot = directorySnapshotsByProperty[directory.name],
-                  snapshot.sourceDirectoryPath == current.path else { continue }
+                  sourcePath == current.path else { continue }
             let property = WebWallpaperHostSupport.javaScriptQuotedString(directory.name)
             let files = snapshot.replayFileArray()
             script += "\nwindow.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(files), []);"
         }
-        let currentPropertyNames = Set(directoryProperties.map(\.name))
-        let targetScreenID = screenID(for: webView)
-        for (key, error) in directoryAccessErrorsByProperty.sorted(by: { $0.key.propertyName < $1.key.propertyName })
-            where key.screenID == targetScreenID && currentPropertyNames.contains(key.propertyName) {
-            let property = WebWallpaperHostSupport.javaScriptQuotedString(key.propertyName)
-            let message = WebWallpaperHostSupport.javaScriptQuotedString(error)
-            script += "\nwindow.__myWallpaperNotifyDirectoryAccessError(\(property), \(message));"
+        if !directoryAccessErrorsByProperty.isEmpty {
+            let targetScreenID = screenID(for: webView)
+            for directory in directoryProperties {
+                let key = DirectoryAccessErrorKey(propertyName: directory.name, screenID: targetScreenID)
+                guard let index = directoryAccessErrorsByProperty.index(forKey: key) else { continue }
+                let (storedKey, error) = directoryAccessErrorsByProperty[index]
+                let property = WebWallpaperHostSupport.javaScriptQuotedString(storedKey.propertyName)
+                let message = WebWallpaperHostSupport.javaScriptQuotedString(error)
+                script += "\nwindow.__myWallpaperNotifyDirectoryAccessError(\(property), \(message));"
+            }
         }
         return script
     }

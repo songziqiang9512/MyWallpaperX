@@ -78,6 +78,7 @@ class ScenePuppetDirectPlaybackTests(unittest.TestCase):
     def test_shared_pose_signature_bone_override_and_revision(self):
         self.check("poseAndSignature")
         self.check("unpreparedHasNoFrame")
+        self.check("signatureTransitions")
         self.check("renamed")
 
     def test_noncontiguous_physical_bones_keep_their_configuration_and_nonphysical_edits(self):

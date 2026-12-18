@@ -100,6 +100,42 @@ extension SteamWorkshopService {
             pending.remove(job.workshopItemId)
         }
         guard synthesized.isEmpty == false else { return sourceRecords }
+        // A published library is normally already ordered. Sort only the
+        // new intent rows, then merge with existing rows first on ties.
+        // Tiny, heavily interleaved batches and legacy or unordered inputs
+        // keep the original stable sort below.
+        func hasMergeOrder() -> Bool {
+            var previous = Double.infinity
+            for index in sourceRecords.indices {
+                let timestamp = sourceRecords[index].updatedAt.timeIntervalSinceReferenceDate
+                guard timestamp.isFinite, timestamp <= previous else { return false }
+                previous = timestamp
+            }
+            return true
+        }
+        if (sourceRecords.count >= 128 || synthesized.count < 8),
+           synthesized.allSatisfy({ $0.updatedAt.timeIntervalSinceReferenceDate.isFinite }), hasMergeOrder() {
+            let incoming = synthesized.indices.sorted { synthesized[$0].updatedAt > synthesized[$1].updatedAt }
+            var result: [SteamWorkshopDownloadRecord] = []
+            result.reserveCapacity(sourceRecords.count + synthesized.count)
+            var start = 0
+            for position in incoming {
+                let insertion = synthesized[position]
+                var end = start, upper = sourceRecords.endIndex
+                // Begin the next search at the previous insertion. Equal
+                // timestamps remain with the previously published rows.
+                while end < upper {
+                    let middle = end + (upper - end) / 2
+                    if insertion.updatedAt > sourceRecords[middle].updatedAt { upper = middle }
+                    else { end = middle + 1 }
+                }
+                result.append(contentsOf: sourceRecords[start..<end])
+                result.append(insertion)
+                start = end
+            }
+            result.append(contentsOf: sourceRecords[start...])
+            return result
+        }
         // 按原先“已有记录在前、新卡在后”的顺序稳定排序，仅移动索引，最后再取完整记录。
         let pivot = sourceRecords.count
         func timestamp(_ index: Int) -> Date {

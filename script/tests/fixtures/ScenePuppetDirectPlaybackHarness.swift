@@ -257,10 +257,88 @@ func membershipChecks() throws -> [String: Any] {
         "repeatedRevision": repeated.revision, "clearedRevision": cleared.revision]
 }
 
+/// Empty, fixed and re-adopted selections must not inherit the scratch
+/// from a prior sample. Returning to an older signature after an invalid
+/// frame still re-publishes its actual direct geometry.
+func signatureTransitions() throws -> Bool {
+    let value = try makeSubject()
+    let before = prepare(value,singleFrame(0))!
+    let after = prepare(value,singleFrame(1))!
+    let back = prepare(value,singleFrame(0))!
+    let same = prepare(value,singleFrame(0))!
+    let invalid = prepare(value,.init(samples:[], blends:[]))!
+    let recovered = prepare(value,singleFrame(0))!
+    let unchanged = prepare(value,singleFrame(0))!
+    let empty = ScenePuppetAnimationSelection(clips:[],composition:.layered)
+    let removed = prepare(value,.init(samples:[],selection:empty,membershipRevision:1))!
+    let stillEmpty = prepare(value,.init(samples:[],selection:empty,membershipRevision:1))!
+    let rejoined = prepare(value,.init(samples:singleFrame(1).samples,selection:value.selection,membershipRevision:2))!
+    return read(before)==read(back) && read(after) != read(back)
+        && invalid.revision>same.revision && recovered.revision>invalid.revision
+        && back.revision==same.revision && recovered.revision==unchanged.revision
+        && removed.revision>recovered.revision && stillEmpty.revision==removed.revision
+        && rejoined.revision>removed.revision && read(after)==read(rejoined)
+}
+
+func qualifiedSignatureReplay() throws -> [[UInt64]] {
+    let value = try makeSubject(channel: "alpha")
+    let selection = value.selection
+    let clip = selection.clips[0]
+    let one = ScenePuppetAnimationSelection(clips:[clip],composition:.singleAbsolute)
+    let empty = ScenePuppetAnimationSelection(clips:[],composition:.layered)
+    var generator: UInt64 = 873247
+    func choose(_ limit: UInt64) -> UInt64 {
+        generator = generator &* 6364136223846793005 &+ 1442695040888963407
+        return (generator >> 32) % limit
+    }
+    var rows: [[UInt64]] = []
+    var active = selection
+    for i in 0..<12_000 {
+        let switchAt = choose(71)==0
+        if switchAt { active = [empty,one,selection][Int(choose(3))] }
+        let channel = choose(8), mode = choose(7)
+        let clips = active.clips.indices.map { index -> ScenePuppetAnimationEvaluator.FrameSample? in
+            if index==1 && channel>0 { return nil }
+            let at0 = mode==0 || mode==4
+            return .init(frameA: at0 ? 0 : 1, frameB: at0 && channel>6 ? 1 : at0 ? 0 : 1,
+                         fraction: at0 && channel>6 ? 0.25 : 0)
+        }
+        let corrupted = choose(91)==0 && !switchAt
+        let weighted = choose(8)==0 && !switchAt
+        if choose(61)==0 {
+            var override = matrix_identity_float4x4
+            override.columns.3.z = Float(choose(5))
+            value.state.apply(scriptBoneMutations: [.init(layerID:42,boneIndex:0,
+                    matrix:columns(override).map(Double.init))])
+        }
+        let frame = ScenePuppetAnimationPlaybackRuntime.LayerFrame(samples:corrupted ? [] : clips,
+            blends: weighted ? Array(repeating:0.25,count:clips.count) : nil,
+            selection: switchAt ? active : nil, membershipRevision:UInt64(i+1))
+        let current = prepare(value,frame)!
+        guard case let .direct(vertices, status) = current.geometry else { fatalError("geometry") }
+        var shape: [UInt64] = [current.revision, UInt64(vertices.count)]
+        for sample in vertices {
+            shape += [sample.position.x,sample.position.y,sample.position.z,sample.normal.x,
+                 sample.normal.y,sample.normal.z,sample.uv.x,sample.uv.y].map { UInt64($0.bitPattern) }
+        }
+        let statuses = [ScenePuppetPlaybackState.DirectModelPoseStatus.animated,
+            .bindFallback(.invalidFrame), .bindFallback(.unsupportedAnimationChannels), .bindFallback(.invalidSkinFrame)]
+        shape.append(UInt64(statuses.firstIndex(of:status) ?? Int(UInt8.max)))
+        rows.append(shape)
+    }
+    return rows
+}
+
 @main enum Main {
     static func main() throws {
+        if ProcessInfo.processInfo.environment["MWX_PUPPET_SIGNATURE_REPLAY"] == "1" {
+            let timeline = try qualifiedSignatureReplay()
+            print(String(decoding:try JSONSerialization.data(withJSONObject:timeline),as:UTF8.self))
+            return
+        }
         var rows: [String: Any] = try finiteOutputFallbackChecks().mapValues { $0 as Any }
         rows["membership"] = try membershipChecks()
+        rows["signatureTransitions"] = try signatureTransitions()
         rows["multiplePhysicsBones"] = try physicsSubsetChecks()
         let subject = try makeSubject()
         rows["unpreparedHasNoFrame"] = subject.state.renderFrame == nil

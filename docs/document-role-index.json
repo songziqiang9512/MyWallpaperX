@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7eb2934136666d0bd46bf4993f21122359eacc89026fc926f17ff41478ea68d1",
+        "sourceSHA256": "d3f10e8bb7332796ace8b0560c1b393b15de998f73dae04230d15062c1d6d16e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。",
         "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },
@@ -994,10 +994,10 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c5577f955d60e3088fd7eae14ff0269911d52ca71382cbcb9c6621e8a299c4f3",
+        "sourceSHA256": "f46402914b7fb239ebe79546448e110ce5aa65ef60d8478836f6d0f3fd7c7f1e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入；本轮复核每条 Puppet 裁剪共享源、nested 依赖边界与同一编码器重复零裁剪绑定。",
-        "limitations": "Linux 解析器、裁剪 CPU 命令/状态差分；未在 macOS 验证真实作品的首帧、裁剪像素、蒙皮或 GPU。"
+        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。",
+        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；未执行原生客户端、真实作品像素、GPU 或帧耗时。"
       }
     },
     {
@@ -1176,9 +1176,9 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "21ea1ab886e03560da8da0d1a8c1a622d159316abcdec9e4b4d95dd425304143",
+        "sourceSHA256": "a211ab0a0f77ed1289b3081b6a4738d9c29f4731609b9663f3099ebce545f5b0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。 核对系统歌曲回调和十进制序号比较。",
+        "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。 核对系统歌曲回调和十进制序号比较。 核对 fetchall 首候选、已提交重放及逐屏访问错误，保持实时路径复核。",
         "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
       }
     },
