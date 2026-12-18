@@ -52,14 +52,21 @@ ADAPTER_STATE = r'''
     func forEachWebView(_ action: (WKWebView) -> Void) { surfaces.values.forEach { action($0.webView) } }
     func stopFrameEndpointLeaseRenewalTimer() {}
     func ensureFrameEndpointLeaseRenewalTimer() {}
-    var currentSpectrumLevels: [Float]?
+    var currentSpectrumPush: WebWallpaperSpectrumPush?
     var effectiveVolume = 1.0
+    var outputActivityAllowed = true
     var currentPlaybackRate = 1.0
     var paused = false
     var resourceRefreshes = 0
     var directoryScans = 0
     var generalPropertyPushes = 0
-    func applyGeneralProperties(to webView: WKWebView) { generalPropertyPushes += 1 }
+    func applyGeneralProperties(to webView: WKWebView) {
+        generalPropertyPushes += 1
+        let body = generalPropertiesPushBody(for: webView)
+        deliverStatePush(to: webView) { endpoint in
+            sequencedPushScript(body, sequence: endpoint.advancePushSequence(), documentNonce: endpoint.documentNonce)
+        }
+    }
     func refreshReadableResourceRoots() { resourceRefreshes += 1 }
     func syncFetchAllDirectoryProperties() { directoryScans += 1 }
     static func screenID(for screen: NSScreen) -> CGDirectDisplayID { 1 }
@@ -83,14 +90,7 @@ extension WKWebView {
         sent.append(.init(script: script, frame: WKFrameInfo(-1), finish: { _ in }))
     }
 }
-enum WebWallpaperHostSupport {
-    static func javaScriptQuotedString(_ value: String) -> String {
-        String(data: try! JSONEncoder().encode(value), encoding: .utf8)!
-    }
-    static func javaScriptArrayLiteral(from values: [String]) -> String {
-        String(data: try! JSONEncoder().encode(values), encoding: .utf8)!
-    }
-}
+
 '''
 CHECKS = r'''
 @main struct EndpointAudioChecks {
@@ -117,15 +117,48 @@ CHECKS = r'''
                "per-surface DOM-ready/didFinish state replay must not repeat global resource work")
         expect(first.sent.count == 2 && second.sent.count == 2, "every surface retains compatibility-state replay")
         first.sent.removeAll(); second.sent.removeAll()
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "volume-top", frameInfo: WKFrameInfo(55), in: first)!
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "volume-child", frameInfo: WKFrameInfo(56), in: first)!
+        _ = adapter.frameEndpointRegistry.register(documentNonce: "other-surface", frameInfo: WKFrameInfo(57), in: second)!
+        adapter.applyVolume(0.375, to: first)
+        let initialControls = first.sent
+        adapter.outputActivityAllowed = false
+        adapter.applyVolume(0.875, to: first)
+        let mutedControls = Array(first.sent.dropFirst(initialControls.count))
+        expect(initialControls.count == 2 && mutedControls.count == 2 && second.sent.isEmpty,
+               "a volume update submits exactly one combined delivery per frame of the selected surface")
+        print("combined-volume=" + String(data: try! JSONEncoder().encode(
+            [initialControls, mutedControls].map { $0.map(\.script) }), encoding: .utf8)!)
+        adapter.frameEndpointRegistry.revokeAll(in: first)
+        adapter.frameEndpointRegistry.revokeAll(in: second)
+        adapter.outputActivityAllowed = true
+        first.sent.removeAll(); first.pending.removeAll(); adapter.generalPropertyPushes = 0
+        let propertyJSON = #"{"speed":{"value":4},"enabled":{"value":true}}"#
+        let initialQuotes = WebWallpaperHostSupport.propertyFormattingCount
+        adapter.applyProperties(propertyJSON)
+        expect(WebWallpaperHostSupport.propertyFormattingCount == initialQuotes &&
+               first.sent.isEmpty && second.sent.isEmpty, "no recipient does not prepare a property body")
         let propertyFrame = adapter.frameEndpointRegistry.register(documentNonce: "property-only", frameInfo: WKFrameInfo(30), in: first)!
-        adapter.applyProperties(#"{"speed":{"value":4},"enabled":{"value":true}}"#, to: first)
+        let otherPropertyFrame = adapter.frameEndpointRegistry.register(
+            documentNonce: "second-display", frameInfo: WKFrameInfo(31), in: second)!
+        _ = otherPropertyFrame.advancePushSequence()
+        adapter.applyProperties(propertyJSON)
+        expect(WebWallpaperHostSupport.propertyFormattingCount == initialQuotes + 1,
+               "both displays share one property body")
         expect(adapter.generalPropertyPushes == 0 && first.sent.count == 1 && first.sent[0].frame.id == 30,
                "user property changes deliver the full payload without repeating unchanged general properties")
+        expect(second.sent.count == 1 && second.sent[0].frame.id == 31 &&
+               otherPropertyFrame.pushSequence > propertyFrame.pushSequence,
+               "each display receives the shared update with its own frame sequence")
         print("property-push=" + String(data: try! JSONEncoder().encode(first.sent[0].script), encoding: .utf8)!)
+        print("property-push-second=" + String(data: try! JSONEncoder().encode(second.sent[0].script), encoding: .utf8)!)
+        adapter.frameEndpointRegistry.revoke(token: otherPropertyFrame.token, in: second)
+        second.sent.removeAll(); second.pending.removeAll()
         adapter.frameEndpointRegistry.revoke(token: propertyFrame.token, in: first)
         first.sent.removeAll(); first.pending.removeAll()
         let only = adapter.frameEndpointRegistry.register(documentNonce: "only-audio", frameInfo: WKFrameInfo(1), in: first)!
         let passive = adapter.frameEndpointRegistry.register(documentNonce: "passive", frameInfo: WKFrameInfo(2), in: first)!
+        let idleSequence = passive.pushSequence
         send(adapter, 1, ["active": true])
         var wrong = payload(only); wrong["nonce"] = "old-document"
         send(adapter, 1, wrong)
@@ -137,7 +170,7 @@ CHECKS = r'''
         send(adapter, 1, payload(only)); send(adapter, 1, payload(only))
         expect(adapter.events == [true], "duplicate hello/demand reports acquire only one aggregate lease")
         adapter.pushAudioSpectrum(WebWallpaperSpectrumPush([0.5]), to: first)
-        expect(first.sent.count == 1 && passive.pushSequence == 0, "only the declared audio frame receives periodic spectrum")
+        expect(first.sent.count == 1 && passive.pushSequence == idleSequence, "only the declared audio frame receives periodic spectrum")
         adapter.pushAudioSpectrum(WebWallpaperSpectrumPush([0.8]), to: first)
         adapter.goodbye(payload(only), nonce: only.documentNonce, webView: first)
         expect(adapter.events == [true, false], "the real goodbye branch releases the sole audio consumer")
@@ -263,22 +296,28 @@ CHECKS = r'''
         let listening = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-audio", frameInfo: WKFrameInfo(20), in: snapshotView)!
         let retained = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-passive", frameInfo: WKFrameInfo(21), in: snapshotView)!
         send(snapshotAdapter, 1, payload(listening))
-        snapshotAdapter.currentSpectrumLevels = [0.75]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.75])
         snapshotAdapter.goodbye(payload(listening), nonce: listening.documentNonce, webView: snapshotView)
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         var snapshots = [snapshotView.sent.last!.script]
         // Reproduce a late in-flight runtime command overwriting the cache;
         // the actual hello -> snapshot projection must still publish silence.
-        snapshotAdapter.currentSpectrumLevels = [0.9]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.9])
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-passive", frameInfo: WKFrameInfo(22), webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         snapshotAdapter.handleFrameEndpointHello(nonce: retained.documentNonce, frameInfo: WKFrameInfo(21), webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         let renewed = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "snapshot-renewed-audio", frameInfo: WKFrameInfo(23), in: snapshotView)!
         send(snapshotAdapter, 1, payload(renewed))
-        snapshotAdapter.currentSpectrumLevels = (0..<128).map { Float($0) / 1000 }
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush((0..<128).map { Float($0) / 1000 })
         snapshotAdapter.applyCompatibilitySnapshot(to: renewed, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
+        let resumedSpectrum = snapshotAdapter.currentSpectrumPush!
+        snapshotAdapter.pushAudioSpectrum(resumedSpectrum, to: snapshotView)
+        let sentSpectrum = snapshotView.sent.last!.script
+        expect(sentSpectrum.contains(resumedSpectrum.scriptBody())
+               && snapshots.last!.contains(resumedSpectrum.arrayLiteral()),
+               "fresh snapshot and running endpoint receive the same precise spectrum")
         renewed.leaseExpiresAt = 0
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
@@ -286,7 +325,7 @@ CHECKS = r'''
         snapshotAdapter.surfaces[2] = .init(webView: otherSnapshotView, audioDemandMessageHandler: WebAudioDemandMessageHandler(adapter: snapshotAdapter, screenID: 2))
         let otherScreenListener = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "other-screen-audio", frameInfo: WKFrameInfo(24), in: otherSnapshotView)!
         send(snapshotAdapter, 2, payload(otherScreenListener))
-        snapshotAdapter.currentSpectrumLevels = [0.85]
+        snapshotAdapter.currentSpectrumPush = WebWallpaperSpectrumPush([0.85])
         snapshotAdapter.applyCompatibilitySnapshot(to: retained, webView: snapshotView)
         snapshots.append(snapshotView.sent.last!.script)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a"},"blocked":{"type":"directory","mode":"fetchall","value":"/a/blocked"}}"#
@@ -295,10 +334,50 @@ CHECKS = r'''
             .init(propertyName: "blocked", screenID: 1): "permission denied",
             .init(propertyName: "other-display-only", screenID: 2): "unrelated error"
         ]
+        let formatsBeforeDirectory = WebWallpaperHostSupport.arrayFormattingCount
         snapshotAdapter.handleFrameEndpointHello(nonce: "late-directory-child", frameInfo: WKFrameInfo(25), webView: snapshotView)
         let directorySnapshot = snapshotView.sent.last!
         expect(directorySnapshot.frame.id == 25, "late child receives its own current resource snapshot")
         print("directory-snapshot=" + String(data: try! JSONEncoder().encode(directorySnapshot.script), encoding: .utf8)!)
+        // The main document can register after the directory scan completes.
+        // Its ordinary DOM-ready playback replay intentionally has no directory list.
+        let mainFrame = WKFrameInfo(28); mainFrame.isMainFrame = true
+        let initial = snapshotView.sent.count
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        expect(snapshotView.sent.count == initial + 2, "directory replay must share main ACK, not add an evaluation")
+        let beforePageHide = snapshotAdapter.frameEndpointRegistry.endpoints(in: snapshotView)
+            .first { $0.documentNonce == "late-main" }!
+        var previousPageCeiling = beforePageHide.pushSequence
+        for _ in 0..<9 { previousPageCeiling = beforePageHide.advancePushSequence() }
+        print("retired-page-ceiling=\(previousPageCeiling)")
+        let lateOld = snapshotAdapter.sequencedPushScript("window.control = 'obsolete';", sequence: previousPageCeiling)
+        print("old-control=" + String(data: try! JSONEncoder().encode(lateOld), encoding: .utf8)!)
+        snapshotAdapter.frameEndpointRegistry.revoke(token: beforePageHide.token, in: snapshotView) // pagehide
+        snapshotAdapter.handleFrameEndpointHello(nonce: "late-main", frameInfo: mainFrame, webView: snapshotView)
+        expect(snapshotView.sent.count == initial + 3, "re-registration must not add a separate directory evaluation")
+        expect(WebWallpaperHostSupport.arrayFormattingCount == formatsBeforeDirectory + 1,
+               "the unchanged selected directory produces one sorted array for child, main and returned documents")
+        let returned = snapshotAdapter.frameEndpointRegistry.endpoints(in: snapshotView)
+            .first { $0.documentNonce == "late-main" }!
+        let firstNew = snapshotAdapter.sequencedPushScript("window.control = 'current';", sequence: returned.advancePushSequence())
+        print("new-control=" + String(data: try! JSONEncoder().encode(firstNew), encoding: .utf8)!)
+        print("main-directory=" + String(data: try! JSONEncoder().encode(snapshotView.sent[initial...].map(\.script)), encoding: .utf8)!)
+        let directoryDelta = Adapter.FetchAllDirectoryNotification(propertyName: "slides",
+            addedOrChangedFiles: ["/a/b.jpg", "/a/彩📷\".png"], removedFiles: ["/a/photo.jpg"])
+        var directoryPushes: [[String]] = []
+        for view in [snapshotView, otherSnapshotView] {
+            let count = view.sent.count
+            // No surfaces or targets are admitted by the receipt itself.
+            snapshotAdapter.notifyFetchAllDirectoryChanges(directoryDelta.scriptBody, webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: " offline ", webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: "offline", webView: view)
+            snapshotAdapter.notifyFetchAllDirectoryAccessState(propertyName: "slides", errorMessage: nil, webView: view)
+            let target = view === snapshotView ? 21 : 24
+            directoryPushes.append(view.sent.dropFirst(count).filter { $0.frame.id == target }.map(\.script))
+        }
+        expect(directoryPushes.allSatisfy { $0.count == 3 }, "each screen gets a delta and its own two access transitions")
+        print("directory-delta=" + String(data: try! JSONEncoder().encode(directoryPushes), encoding: .utf8)!)
         snapshotAdapter.currentRequest!.propertiesJSON = #"{"slides":{"type":"directory","mode":"fetchall","value":"/a/new-selection"}}"#
         let lateReplacement = snapshotAdapter.frameEndpointRegistry.register(documentNonce: "late-directory-replacement", frameInfo: WKFrameInfo(26), in: snapshotView)!
         snapshotAdapter.applyCompatibilitySnapshot(to: lateReplacement, webView: snapshotView)
@@ -319,6 +398,81 @@ CHECKS = r'''
 
 
 class WebAudioDemandTests(unittest.TestCase):
+    def test_legacy_media_demand_retains_getter_and_callback_order(self):
+        bootstrap = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
+        opening = bootstrap.index("  let wallpaperLastMediaDemand = '';")
+        ending = bootstrap.index("  let wallpaperMediaDemandRefreshQueued", opening)
+        production = bootstrap[opening:ending]
+        program = r"""
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const notifications = [], messages = [], getterReads = [];
+let deliveryToken = '';
+const window = {
+  __myWallpaperMediaState: { status: 'stopped', properties: 'song', timeline: 15 },
+  __myWallpaperHostFrameDocumentNonce: 'first',
+  webkit: { messageHandlers: { wallpaperHostFrameEndpoint: { postMessage(value) {
+    messages.push(JSON.parse(JSON.stringify(value)));
+  } } } },
+  get __myWallpaperHostFrameEndpointToken() { return deliveryToken; }
+};
+const context = { window, wallpaperPropertyListenerValue: null };
+vm.createContext(context);
+vm.runInContext(`
+const mediaPropertiesListeners = [], mediaThumbnailListeners = [], mediaTimelineListeners = [],
+      mediaPlaybackListeners = [], mediaStatusListeners = [];
+` + PRODUCTION + '\nwindow.refresh = wallpaperRefreshMediaDemand;', context);
+const status = function (value) { notifications.push([this, 'status', value]); };
+const song = function (value) { notifications.push([this, 'song', value]); };
+const legacy = { updateMediaStatus: status };
+context.wallpaperPropertyListenerValue = legacy;
+window.refresh(false);
+assert.deepEqual(notifications.splice(0), [[legacy, 'status', 'stopped']]);
+assert.equal(messages.length, 0, 'status known before hello is not yet sent to the host');
+deliveryToken = 'lease-1';
+window.refresh(false);
+assert.equal(messages.at(-1).active, true);
+assert.equal(messages.at(-1).needsMedia, false);
+legacy.updateMediaProperties = song;
+assert.deepEqual(notifications.splice(0), [[legacy, 'song', 'song']]);
+assert.equal(messages.at(-1).needsMedia, true);
+window.refresh(false);
+assert.equal(notifications.length, 0, 'same callback and owner must not replay');
+
+let recurse = false;
+const inherited = {
+  get updateMediaTimeline() {
+    getterReads.push('get');
+    if (!recurse) { recurse = true; window.refresh(false); }
+    return function (value) { notifications.push([this, 'timeline', value]); };
+  }
+};
+const panel = Object.create(inherited);
+panel.updateMediaProperties = function (value) {
+  notifications.push([this, 'song', value]);
+  this.updateMediaProperties = null;
+};
+context.wallpaperPropertyListenerValue = panel;
+window.refresh(false);
+assert.equal(getterReads.length, 8, 'first/second access and nested callback removal each observe the actual getter');
+assert.deepEqual(notifications.splice(0).map(args => [args[0] === panel, ...args.slice(1)]), [
+  [true, 'song', 'song'], [true, 'timeline', 15], [true, 'timeline', 15],
+  [true, 'song', 'song'], [true, 'timeline', 15], [true, 'timeline', 15]
+]);
+assert.equal(messages.at(-1).needsMedia, true, 'inherited listener remains after the own callback self-removes');
+context.wallpaperPropertyListenerValue = {};
+window.refresh(false);
+assert.equal(messages.at(-1).active, false, 'replacing the author object drops legacy demand');
+deliveryToken = 'lease-2';
+window.refresh(false);
+assert.equal(messages.at(-1).token, 'lease-2');
+assert.equal(messages.at(-1).nonce, 'first');
+console.log('legacy-media-demand-equivalence-pass');
+""".replace("PRODUCTION", json.dumps(production))
+        result = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("legacy-media-demand-equivalence-pass", result.stdout)
+
     def test_media_sources_follow_values_and_actual_failures_not_url_names(self):
         resource = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text()
         interaction = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+InteractionAndRuntimeMedia.swift").read_text()
@@ -376,7 +530,7 @@ class Source extends Element {
 }
 const context = {URL, Element, HTMLMediaElement: Media, HTMLSourceElement: Source,
   document: {location, querySelectorAll(selector) { assert.equal(selector, 'audio,video'); return nodes; }},
-  hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: [],
+  hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: new Set(),
   playbackStateListeners: [paused => notifications.push(paused)],
   dispatchEvent() {}, __myWallpaperSetPagePaused() {},
   CustomEvent: function(type, init) { this.type = type; this.detail = init.detail; }};
@@ -548,14 +702,28 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
             "func sequencedPushScript(", "func pushAudioSpectrum(", "func clearAudioSpectrum(",
             "func screenForGeneralProperties(", "func generalPropertiesPushBody(for webView:",
             "func generalPropertiesPushBody(for screen:",
-            "func compatibilityStateScript(", "func applyCompatibilitySnapshot(", "func deliverStatePush(",
+            "func compatibilityStateScript(", "func directoryReplayScript(", "func applyCompatibilitySnapshot(", "func deliverStatePush(",
             "private func deliverAudioSpectrum(", "private func renewFrameEndpointLeases(",
         ]).replace("private func renewFrameEndpointLeases", "func renewFrameEndpointLeases")
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         methods += "\n" + method(runtime, "func applyCompatibilityState(")
         methods += "\n" + method(runtime, "func applyProperties(")
+        methods += "\n" + method(runtime, "func applyVolume(")
         directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         methods += "\n" + method(directory, "func currentResourceProperties(")
+        watchers = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift").read_text()
+        methods += "\n" + "\n".join(method(watchers, marker) for marker in (
+            "func notifyFetchAllDirectoryChanges(", "func notifyFetchAllDirectoryAccessState("))
+        support_source = (HOST.parent / "Support/WebWallpaperHostSupport.swift").read_text()
+        # Count encoding calls at the bridge without replacing its implementation.
+        support = support_source.replace("enum WebWallpaperHostSupport {",
+            "enum WebWallpaperHostSupport {\n    @MainActor static var arrayFormattingCount = 0\n    @MainActor static var propertyFormattingCount = 0", 1)
+        support = support.replace("    static func javaScriptArrayLiteral(from strings: [String]) -> String {",
+            "    @MainActor static func javaScriptArrayLiteral(from strings: [String]) -> String {\n        arrayFormattingCount += 1", 1)
+        quoted = r'        "\"\(javaScriptEscaped(raw))\""'
+        self.assertEqual(support.count(quoted), 1)
+        support = support.replace("    static func javaScriptQuotedString", "    @MainActor static func javaScriptQuotedString", 1
+        ).replace(quoted, "        propertyFormattingCount += 1\n        return " + quoted.lstrip(), 1)
         goodbye = lifecycle.split('            case "goodbye":', 1)[1].split('            case "hello", nil:', 1)[0]
         methods += '\nfunc goodbye(_ body: [String: Any], nonce: String, webView: WKWebView) {\n' + goodbye + '\n}\n'
         methods += method(navigation, "func webView(_ webView: WKWebView, didStartProvisionalNavigation")
@@ -563,7 +731,12 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         base = DELIVERY_HARNESS.split("@main struct SpectrumDeliveryChecks", 1)[0]
         base = base.replace("    func refreshAudioSpectrumDemand() {}\n", "")
         base = base.replace("    let id: Int\n", "    let id: Int\n    var isMainFrame = false\n")
-        directory_types = "\n".join(source_block(types, marker) for marker in ["struct DirectorySnapshot", "struct FetchAllDirectoryProperty"])
+        directory_types = "\n".join(source_block(types, marker) for marker in [
+            "class DirectorySnapshot", "struct FetchAllDirectoryProperty", "struct FetchAllDirectoryNotification"])
+        # The real code can encode on the worker. This harness's format counter
+        # belongs to the controlled main actor, so keep its one initializer there.
+        directory_types = directory_types.replace("nonisolated struct FetchAllDirectoryNotification",
+                                                  "@MainActor struct FetchAllDirectoryNotification")
         directory_types += "\n" + source_block(directory, "struct ResourceProperties")
         state = ADAPTER_STATE.replace("// DIRECTORY TYPES", directory_types)
         base = base.replace("    let frameEndpointRegistry", state + "\n    let frameEndpointRegistry")
@@ -575,21 +748,43 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         audio = audio.replace("final class WebAudioDemandMessageHandler", "@MainActor final class WebAudioDemandMessageHandler")
         with tempfile.TemporaryDirectory(prefix="mwx-web-audio-demand-") as temporary:
             source, binary = Path(temporary) / "Harness.swift", Path(temporary) / "harness"
-            source.write_text(base + audio + CHECKS)
+            source.write_text(base + support + audio + CHECKS)
             compiled = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(source), "-o", str(binary)],
                                       capture_output=True, text=True, timeout=90)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            volume_payload = json.loads(next(line.removeprefix("combined-volume=") for line in result.stdout.splitlines()
+                                             if line.startswith("combined-volume=")))
+            for nonce in ("volume-top", "volume-child"):
+                base = ("const controls=[];const window={__myWallpaperHostFrameDocumentNonce:"
+                        + json.dumps(nonce) + ",__myWallpaperSetGlobalVolume:v=>controls.push(v),"
+                        "__myWallpaperReceiveGeneralProperties:p=>controls.push('general')};\n")
+                live, muted = next((scripts for scripts in zip(*volume_payload) if nonce in scripts[0]), (None, None))
+                self.assertIsNotNone(live, nonce)
+                self.assertIsNotNone(muted, nonce)
+                # A single message must apply both actions in author-observed
+                # order; a newer general state cannot erase this volume update.
+                result_js = subprocess.run(["node", "-e", base + live + muted + "\nconsole.log(JSON.stringify(controls));"],
+                                           capture_output=True, text=True, timeout=15)
+                self.assertEqual(result_js.returncode, 0, result_js.stderr)
+                self.assertEqual(json.loads(result_js.stdout), [0.375, "general", 0, "general"])
+                stale = subprocess.run(["node", "-e", base.replace(json.dumps(nonce), "'retired'") + live
+                                        + "\nconsole.log(JSON.stringify(controls));"], capture_output=True, text=True, timeout=15)
+                self.assertEqual(stale.returncode, 0, stale.stderr)
+                self.assertEqual(json.loads(stale.stdout), [])
             snapshots = json.loads(next(line.removeprefix("snapshots=") for line in result.stdout.splitlines()
                                         if line.startswith("snapshots=")))
-            property_push = json.loads(next(line.removeprefix("property-push=") for line in result.stdout.splitlines()
-                                             if line.startswith("property-push=")))
-            projection = "const window={__myWallpaperApplyProperties:p=>{window.current=p}};\n" + property_push
-            projection += "\nconsole.log(JSON.stringify(window.current));"
-            projected = subprocess.run(["node", "-e", projection], capture_output=True, text=True, timeout=15)
-            self.assertEqual(projected.returncode, 0, projected.stderr)
-            self.assertEqual(json.loads(projected.stdout), {"speed": {"value": 4}, "enabled": {"value": True}})
+            for label in ("property-push=", "property-push-second="):
+                property_push = json.loads(next(line.removeprefix(label) for line in result.stdout.splitlines()
+                                                if line.startswith(label)))
+                projection = (
+                    "const values=[];const window={__myWallpaperApplyProperties:p=>values.push(p)};\n"
+                    + property_push + property_push + "\nconsole.log(JSON.stringify(values));"
+                )
+                projected = subprocess.run(["node", "-e", projection], capture_output=True, text=True, timeout=15)
+                self.assertEqual(projected.returncode, 0, projected.stderr)
+                self.assertEqual(json.loads(projected.stdout), [{"speed": {"value": 4}, "enabled": {"value": True}}])
             directory_snapshot = json.loads(next(line.removeprefix("directory-snapshot=") for line in result.stdout.splitlines()
                                                   if line.startswith("directory-snapshot=")))
             bridge = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
@@ -616,6 +811,43 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
                              [{"type": "files", "name": "slides", "files": ["/a/next.jpg", "/a/photo.jpg"]}])
             self.assertEqual([e["detail"] for e in current["events"] if e["type"] == "wallpaper-directory-access-error"],
                              [{"propertyName": "blocked", "errorMessage": "permission denied"}])
+            frozen_delta = json.loads(next(line.removeprefix("directory-delta=") for line in result.stdout.splitlines()
+                                            if line.startswith("directory-delta=")))
+            self.assertEqual(len(frozen_delta), 2)
+            for pushes in frozen_delta:
+                calls = ("const calls=[]; const window={__myWallpaperNotifyDirectoryFilesChanged:"
+                         "(...args)=>calls.push(args),__myWallpaperNotifyDirectoryAccessError:(...args)=>calls.push(args)};")
+                code = calls + "\n".join(pushes) + "\n".join(pushes) + "\nconsole.log(JSON.stringify(calls));"
+                run_delta = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=15)
+                self.assertEqual(run_delta.returncode, 0, run_delta.stderr)
+                self.assertEqual(json.loads(run_delta.stdout),
+                    [["slides", ["/a/b.jpg", '/a/彩📷".png'], ["/a/photo.jpg"]], ["slides", "offline"], ["slides", ""]])
+            main_scripts = json.loads(next(line.removeprefix("main-directory=") for line in result.stdout.splitlines()
+                                           if line.startswith("main-directory=")))
+            for nonce in ("late-main", "different-document"):
+                # Execute the initial and replacement-token ACKs in one document. All
+                # unrelated playback hooks throw to expose accidental double delivery.
+                fixture = ("const events=[], hostLogger=null, window={};"
+                           "const CustomEvent=function(type,init){this.type=type;this.detail=init.detail};"
+                           "window.dispatchEvent=e=>events.push(e);window.__myWallpaperReceiveGeneralProperties=()=>{};"
+                           "window.wallpaperPropertyListener={userDirectoryFilesAddedOrChanged:(name,files)=>events.push({type:'files',name,files})};"
+                           "window.__myWallpaperHostFrameDocumentNonce=" + json.dumps(nonce) + ";")
+                run_main = fixture + projection + "\n".join("try {" + ack + "} catch(e) { if(e.message!=='stale-frame-hello') throw e; }"
+                                                           for ack in main_scripts)
+                if nonce == "late-main":
+                    ceiling = int(next(line.split("=")[1] for line in result.stdout.splitlines()
+                                       if line.startswith("retired-page-ceiling=")))
+                    before = "\nwindow.__mwxHostPushSequence=" + str(ceiling) + ";window.__myWallpaperHostFrameEndpointAck=false;window.__myWallpaperHostFrameEndpointToken=null;\n"
+                    run_main = fixture + projection + main_scripts[0] + main_scripts[1] + before + main_scripts[2]
+                    run_main += "\nif(window.__mwxHostPushSequence<=" + str(ceiling) + ") throw Error('restored page discarded its current ACK state');"
+                    for key in ("new-control=", "old-control="):
+                        run_main += "\n" + json.loads(next(v.removeprefix(key) for v in result.stdout.splitlines() if v.startswith(key)))
+                    run_main += "\nif(window.control!=='current') throw Error('delayed retired control replaced current value');"
+                run_main += "\nconsole.log(JSON.stringify({state:window.__myWallpaperDirectoryState,events}));"
+                main = subprocess.run(["node", "-e", run_main], capture_output=True, text=True, timeout=15)
+                self.assertEqual(main.returncode, 0, main.stderr)
+                self.assertEqual(json.loads(main.stdout), current if nonce == "late-main" else {"events": []},
+                                 "late main document receives exactly one directory snapshot and scoped error; stale document none")
             not_ready_snapshots = json.loads(next(line.removeprefix("directory-not-ready=") for line in result.stdout.splitlines()
                                                  if line.startswith("directory-not-ready=")))
             for pending_snapshot in not_ready_snapshots:
@@ -642,7 +874,7 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
         registration = foundation.split("  window.__myWallpaperReportAudioDemand =", 1)[1]
         registration = "window.__myWallpaperReportAudioDemand =" + registration.split("  window.wallpaperRegisterVolumeListener", 1)[0]
         lifecycle = method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text(), "func handleFrameEndpointHello(")
-        ack = lifecycle.split('"""', 2)[1]
+        ack = lifecycle.split('webView.evaluateJavaScript(', 1)[1].split('"""', 2)[1]
         def ack_for(nonce, token):
             return (ack.replace(r"\(nonceLiteral)", json.dumps(nonce))
                     .replace(r"\(tokenLiteral)", json.dumps(token)).replace(r"\(generalProperties)", ""))
@@ -698,7 +930,7 @@ function root(nodes, elements = []) {
 }
 function page(document) {
   const events = [], volumeCalls = [];
-  const context = { document, audioStreams: [], audioContextInstances: [], volumeListeners: [value => volumeCalls.push(value)],
+  const context = { document, audioStreams: new Set(), audioContextInstances: [], volumeListeners: [value => volumeCalls.push(value)],
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     dispatchEvent(event) { events.push(event); } };
   context.window = context; vm.createContext(context); vm.runInContext(PRODUCTION, context);
@@ -726,6 +958,10 @@ for (const target of [shared, shadow, child, detached, accessor]) {
   assert.equal(target.state.rateWrites, 1, 'one object is written once per rate invocation: ' + target.state.name);
 }
 assert.equal(accessor.state.reads, 0, 'author writeable properties do not gain a getter prerequisite');
+for (let n = 0; n < 32768; n++) main.register(detached.node);
+assert.equal(main.context.audioStreams.size ?? main.context.audioStreams.length, 3,
+             'repeat registration keeps only unique objects, not one slot per author call');
+
 assert.deepEqual(main.volumeCalls, [0.25]);
 assert.deepEqual(main.events.map(event => [event.type, event.detail]), [
   ['wallpaper-volume-changed', 0.25], ['wallpaper-playback-rate-changed', 1.5]
@@ -870,6 +1106,20 @@ editor.runTimer(0); editor.settled();
 assert.equal(edits.at(-1)[0], 'second');
 assert.deepEqual(Object.keys(edits.at(-1)[1]), ['rendering', 'color', 'enabled'],
   'a new listener object sharing the previous function consumes the complete latest snapshot');
+
+
+const retained = [], large = page({ applyUserProperties: value => retained.push(Object.keys(value)) });
+const unchanged = Object.fromEntries(Array.from({length: 45}, (_, i) =>
+  ['option' + i, {value: i, text: 'original'}]));
+function changeLarge(last) { large.context.__myWallpaperApplyProperties({ ...unchanged, value: { value: last } }); }
+changeLarge(1); large.runTimer(0); large.settled();
+vm.runInContext('globalThis.decodeCount = 0; const originalParse = JSON.parse; ' +
+  'JSON.parse = value => { decodeCount++; return originalParse(value); };', large.context);
+changeLarge(2); large.runTimer(0); large.settled();
+assert.deepEqual(retained.map(keys => keys.length), [46, 1]);
+assert.equal(retained[1][0], 'value');
+assert.equal(large.context.decodeCount, 1, 'only changed values are decoded after signature comparison');
+assert.equal(Object.keys(large.events.at(-1).detail).length, 46, 'the event still sees the complete property bag');
 
 const names = ['\u{10000}', '\uE000'], reads = [], metadata = {};
 for (const key of names.slice().reverse()) {

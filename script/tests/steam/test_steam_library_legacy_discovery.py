@@ -66,6 +66,8 @@ SCAN_CHECKS = {
     'firstInstallAllowsMissingRoot', 'missingKnownRootThrows', 'missingTypeDirectoriesAreEmpty',
     'localVideosNewestFirst', 'readableLegacyVideoIsEnumerated', 'fileRootThrowsENOTDIR', 'typeFile-Video', 'typeFile-Web',
     'typeFile-Scene', 'unreadableRootThrowsPermission',
+    'scannerRetainsBothKindsOfTombstone', 'legacyReadRequiresCallerOptIn', 'selectedMetadataIgnoresBadNeighbors',
+    'wholeStrictMetadataChecksDescriptorBeforeDTO', 'strictMetadataKeepsIdentityErrorWhenNoDecodeFailure',
 }
 CHECKS = {
     'projectPreferredHTMLAndPreviewSurvive', 'projectSceneKeepsLooseEntry', 'projectSceneKeepsExplicitNestedLooseEntry',

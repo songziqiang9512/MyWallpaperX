@@ -47,6 +47,7 @@ struct StatusBarPanelFocusChecks {
         let controller = FocusStatusBarController()
         host.contentView?.addSubview(controller.statusItem!.button)
         host.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
 
         controller.togglePanel()
         let deadline = Date().addingTimeInterval(0.6)

@@ -78,8 +78,6 @@ class SceneShaderPersistentCacheTests(unittest.TestCase):
         self.assertIn("private let retainedEntryLimit = 2_048", self.preparation)
         self.assertIn("guard let data = try? Data(contentsOf: url)", self.frontend)
         self.assertIn("guard let data = try? Data(contentsOf: url)", self.preparation)
-        self.assertIn("options: [.skipsHiddenFiles]", self.frontend)
-        self.assertIn("options: [.skipsHiddenFiles]", self.preparation)
 
 
 

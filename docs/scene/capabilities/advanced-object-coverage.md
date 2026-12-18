@@ -363,16 +363,16 @@ stock `genericimage3` 的单纹理、无光照及无雾分支可直接生成图�
 <a id="legacy-bind-mesh"></a>
 ### 旧版 Puppet 的网格与动画
 
-MDLV0013 的 52 字节顶点布局与已有 position/UV bind mesh 消费者相容；沿原 MeshReader 读取真实顶点、UV 与索引，再经原 LayerLoad、GeometryProduct、effect graph 和 compositor 输出。版本描述只选择已知存储布局，不以资源名、样本或摘要许可绘制；不增加第二 importer、资源 owner 或逐帧解析。
+MDLV0013 的 52 字节顶点布局与已有 position/UV bind mesh 消费者相容；沿原 MeshReader 借用有界原始字节查找候选并读取真实顶点、UV 与索引（同位置的多个合法顶点步幅共享一次最大索引扫描），再经原 LayerLoad、GeometryProduct、effect graph 和 compositor 输出。版本描述只选择已知存储布局，不以资源名、样本或摘要许可绘制；不增加第二 importer、资源 owner 或逐帧解析。
 
-网格与动画分别准备：MDLV0013 配对 MDLS0001 的 bind-local 矩阵、父索引与四路权重，以及 MDLA0001 的完整 TRS 轨道、frameCount+1 采样和四字节零尾；沿原 Reader、Selector/Evaluator、AnimationPlaybackRuntime 及 Surface geometry 执行。空骨名保数值骨索引，不伪造名称或重排。无 reference、alpha、event 或 morph 数据时不另建通道；各版本仍消费自己的实际 trailer，不用旧版四字节放宽其他格式。
+网格与动画分别准备：MDLV0013 配对 MDLS0001 的 bind-local 矩阵、父索引与原位置直读且按原次序验证的四路权重，以及 MDLA0001 的完整 TRS 轨道、frameCount+1 采样和四字节零尾；沿原 Reader、Selector/Evaluator、AnimationPlaybackRuntime 及 Surface geometry 执行。空骨名保数值骨索引，不伪造名称或重排。无 reference、alpha、event 或 morph 数据时不另建通道；各版本仍消费自己的实际 trailer，不用旧版四字节放宽其他格式。
 
 坏 mesh 保对应 draw 失败；坏权重/rig/clip 由原 LayerLoad 保独立 bind mesh 与明确原因，不发布假动画 metadata 或 atlas quad。验收覆盖原 Reader 的改名/偏移、矩阵/权重、轨道/下一 clip 与截断/错配反例，实际不同 phase 的 pose、动态 geometry 及所选帧最终贡献；纯 bind 正例不代替动画资格，更广旧格式和官方像素一致仍需独立验证。
 
 <a id="puppet"></a>
 ## Puppet 动画与当前 pose
 
-Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 auxiliary presence；Selector/Evaluator 决定实际可执行通道。会话 AnimationPlaybackRuntime 唯一持当前有序实例、clip 位置、rate、blend、命令和事件；每屏 Surface 持派生 selection、pose/physics 与骨骼写入，不另定实例寿命。
+MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记的首次位置；可选动画仍区分缺失、版本冲突及 MDMP 尾内的其他标记。定位后先核对轨道完整字节数，再从原缓冲直接读每个 36 字节的平移、旋转、缩放记录和可选逐骨 alpha，不将打包的三分量按带填充的 SIMD 内存布局读取。Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 auxiliary presence；Selector/Evaluator 决定实际可执行通道。会话 AnimationPlaybackRuntime 唯一持当前有序实例、clip 位置、rate、blend、命令和事件；每屏 Surface 持派生 selection、pose/physics 与骨骼写入，不另定实例寿命。
 
 - 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。
 - 新 rate 保当前 phase 后重锚，不按 `sceneTime × 新rate` 从头计算。已准备的合法参数 Timeline 与 String 条件选择使用原 typed producer，当前坏值不覆盖上一健康播放。
@@ -441,6 +441,8 @@ MDLA 和 MDMP 以四字节关联值的位模式配对，同一值按 Float32 解
 
 目标是让图片的真实 Puppet 资源可在脚本调用后播放一次并自动退出；[公开 API 合同](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IImageLayer.html)与本机桥接范围见[脚本合同](scenescript-api-coverage.md#image-single-animation)。沿原 prepared asset 的 animationSet 在冷准备期准备受支持的 Single 源，源表与当前实例分开；原 asset evaluator 的同一准备结果保各源成功/失败，同 mesh 的实际 authored ID 与可创建 Single 源只冷编译一次，各 pose 共享；必需源沿冷选择抛原失败原因，不编译无需求的其他源；没有作者 animationlayers 的有效图片也保可创建实例的 evaluator/geometry。必需 authored 源失败保原局部降级，可选源失败只失去该源，不重读资源、热 prepare 或制造假 authored 层。
 
+较密的 authored Puppet 事件表仅在会话接受 clip 后准备按源帧排列的原记录索引；短表沿原顺序扫描。普通播放按原浮点相位在一圈或跨界的两段中查找左开右闭的交叉范围，不扫描未到达的记录。同帧仍按通过时间、clip 和原记录序发布；每父预算、失败隔离、seek/暂停的资格及实际 pose 不变。
+
 原 playback runtime 的有序实例承接作者和创建实例；作者身份保原 authored ordinal/editor ID，创建身份复用原 callback epoch/command ordinal。原 journal 按 create→control 顺序准入并一次 apply，失败沿原 owner bundle 回滚。出生从本地 phase0 开始，退出 authored first-visible 的绝对场景时间规则；普通作者播放不改。自然 Single 完成由原 cadence 移除一次，与 JS ended、drawable、GPU 和 Surface 数量无关；父/会话退休沿原链释放实例，共享准备资产不随单实例释放。
 
 同一 frozen LayerFrame 给出有序成员到源的投影、samples/blends 与成员 revision。Surface 只在成员变更时采用原 selection、调整原 signature/alpha 派生存储；骨查询、physics、挂点和 geometry 共同采用，保 rig/physics/GPU 寿命。原固定 authored 数量、public stack index 等于 authored identity index、零 authored 永久 bind-only 和 callback 热准备的假设退出；不新增时钟、实例 owner、源 catalog 或 pending 状态副本。重建消费当前成员，不复活已结束实例。
@@ -476,7 +478,7 @@ main/named consumer 分别按实际 extent/MVP、target bounds 和采样密度�
 <a id="lighting"></a>
 ## 光照、材质与显示
 
-`SceneLightSnapshot` 从当前 topology/world/typed 值准备 point、spot、directional、tube，按当前预算接纳最多四灯；tube 保独立有限线段语义。所有 receiver 消费同帧 light/camera，而不是各自解另一份场景。
+`SceneLightSnapshot` 从当前 topology/world/typed 值准备 point、spot、directional、tube，按当前预算接纳最多四灯；tube 保独立有限线段语义。所有 receiver 消费同帧 light/camera，而不是各自解另一份场景。 颜色由同一 light snapshot 在可见性与灯类准入后读取，不再另造整表；原生归一化和旧式 shader 的原值准入仍分别保留。
 
 - 只有实际启用 lighting/reflection 的材质参与对应 producer；plain image 不因场景有灯而自动受光。
 - base material 光照在 layer effects 之前完成，graph 捕获该真实 source。albedo/emissive 与 normal/PBR data 分用途读取；normal、radius、锥角与世界距离使用 canonical 坐标，不随 card 非均匀 scale 错变。

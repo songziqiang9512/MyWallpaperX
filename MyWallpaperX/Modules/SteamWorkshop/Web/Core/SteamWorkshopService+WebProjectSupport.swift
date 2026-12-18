@@ -280,46 +280,39 @@ extension SteamWorkshopService {
         return relative.isEmpty ? fileURL.lastPathComponent : relative
     }
 
-    nonisolated static func extractLocalWebResourceReferences(from content: String, fileExtension _: String) -> [WebResourceReference] {
-        let pattern = #"(?:^|[\s<])(?:src|href)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s\"'=<>`]+))|url\(\s*['\"]?([^'\")]+)['\"]?\s*\)|import\s+[\"']([^\"']+)[\"']"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return []
-        }
-        let nsRange = NSRange(content.startIndex..<content.endIndex, in: content)
-        var references: [WebResourceReference] = regex.matches(in: content, options: [], range: nsRange).compactMap { match -> WebResourceReference? in
-            for index in 1..<match.numberOfRanges {
-                let range = match.range(at: index)
-                guard range.location != NSNotFound,
-                      let swiftRange = Range(range, in: content) else {
-                    continue
-                }
-                let rawValue = String(content[swiftRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !rawValue.isEmpty else { continue }
-                let lowered = rawValue.lowercased()
-                if lowered.hasPrefix("http://")
-                    || lowered.hasPrefix("https://")
-                    || lowered.hasPrefix("//")
-                    || lowered.hasPrefix("data:")
-                    || lowered.hasPrefix("javascript:")
-                    || lowered.hasPrefix("about:") {
-                    return .external(rawValue)
-                }
-                if rawValue.hasPrefix("#") { return nil }
-                return .local(rawValue)
-            }
-            return nil
-        }
+    private nonisolated static let localResourceReferencePattern = try? NSRegularExpression(
+        pattern: #"(?:^|[\s<])(?:src|href)\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s\"'=<>`]+))|url\(\s*['\"]?([^'\")]+)['\"]?\s*\)|import\s+[\"']([^\"']+)[\"']"#, options: [.caseInsensitive])
+    private nonisolated static let externalResourceReferencePattern = try? NSRegularExpression(
+        pattern: #"\bhttps?://[^\s"'`<>\\]+"#, options: [.caseInsensitive])
+    private nonisolated static let trailingExternalReferencePunctuation = CharacterSet(charactersIn: ".,;:!?)]}")
 
-        let externalURLPattern = #"\bhttps?://[^\s"'`<>\\]+"#
-        if let externalURLRegex = try? NSRegularExpression(pattern: externalURLPattern, options: [.caseInsensitive]) {
-            references += externalURLRegex.matches(in: content, options: [], range: nsRange).compactMap { match -> WebResourceReference? in
-                guard let range = Range(match.range, in: content) else { return nil }
-                let rawURL = String(content[range])
-                    .trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}"))
-                return rawURL.isEmpty ? nil : .external(rawURL)
+    // Consume matches in their original two-pass order, without retaining the
+    // NSTextCheckingResult arrays and a second external-reference array.
+    nonisolated static func enumerateWebResourceReferences(in content: String, receive: @escaping (WebResourceReference) -> Void) {
+        guard let localResourceReferencePattern else { return }
+        let fullRange = NSRange(content.startIndex..<content.endIndex, in: content)
+        localResourceReferencePattern.enumerateMatches(in: content, range: fullRange) { match, _, _ in
+            guard let match else { return }
+            for index in 1..<match.numberOfRanges {
+                let capture = match.range(at: index)
+                guard capture.location != NSNotFound, let range = Range(capture, in: content) else { continue }
+                let raw = content[range].trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !raw.isEmpty else { continue }
+                let lowered = raw.lowercased()
+                if lowered.hasPrefix("http://") || lowered.hasPrefix("https://") || lowered.hasPrefix("//")
+                    || lowered.hasPrefix("data:") || lowered.hasPrefix("javascript:") || lowered.hasPrefix("about:") {
+                    receive(.external(raw))
+                } else if !raw.hasPrefix("#") {
+                    receive(.local(raw))
+                }
+                return
             }
         }
-        return references
+        externalResourceReferencePattern?.enumerateMatches(in: content, range: fullRange) { match, _, _ in
+            guard let match, let range = Range(match.range, in: content) else { return }
+            let raw = content[range].trimmingCharacters(in: trailingExternalReferencePunctuation)
+            if !raw.isEmpty { receive(.external(raw)) }
+        }
     }
 
     nonisolated static func resolveWebResourceURL(_ path: String, relativeTo fileURL: URL, rootURL: URL) -> URL? {

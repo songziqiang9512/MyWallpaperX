@@ -28,6 +28,17 @@ nonisolated enum ThumbnailCacheKey {
     }
 }
 
+/// Identity follows one immutable encoded input, across decode sizes and consumers.
+nonisolated final class ThumbnailEncodedSource: Sendable {
+    let data: Data
+    let signature: Data
+
+    init(_ data: Data) {
+        self.data = data
+        signature = Data(SHA256.hash(data: data))
+    }
+}
+
 /// A consumer cancellation, distinct from the shared producer's task lifetime.
 nonisolated protocol ThumbnailCacheLoadCancellation: Sendable {
     var cancelled: Bool { get }
@@ -215,13 +226,13 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     /// The hook is one successful-source publication action, shared by joiners.
     /// Registration is synchronous; preparation never acquires a source slot.
     func prepare(
-        _ data: Data,
+        _ input: ThumbnailEncodedSource,
         forKey key: String,
         request target: ThumbnailRequest? = nil,
         priority: ThumbnailCacheRequestPriority = .visible,
         beforePublication: (@Sendable () async -> Bool)? = nil
     ) -> AsyncStream<NSImage?> {
-        let signature = Data(SHA256.hash(data: data))
+        let signature = input.signature
         return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let cancellation = ThumbnailCacheRequestCancellation()
             continuation.onTermination = { _ in cancellation.cancel() }
@@ -242,7 +253,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
                 }
             } else {
                 enqueue(key: requestKey, request: request, lane: .decode) { [self] done in
-                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(data), request: target) }
+                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(input.data), request: target) }
                     publishPreparation(request, key: requestKey, hasImage: image != nil, done: done) { accepted in
                         self.finishImageRequest(request, key: key, outputURL: nil,
                             image: accepted ? image : nil, target: target, signature: signature)
@@ -889,8 +900,9 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
 
         var entries: [DiskEntry] = []
         var totalSize: Int64 = 0
+        let readKeys = Set(resourceKeys)
         for case let fileURL as URL in enumerator {
-            let values = try? fileURL.resourceValues(forKeys: Set(resourceKeys))
+            let values = try? fileURL.resourceValues(forKeys: readKeys)
             guard values?.isRegularFile == true else { continue }
             if let expireBefore,
                (values?.contentModificationDate ?? .distantPast) < expireBefore {
@@ -912,12 +924,36 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
 
         let overflow = totalSize - Int64(sizeLimit)
         var reclaimed: Int64 = 0
-        for entry in entries.sorted(by: { $0.lastUsed < $1.lastUsed }) {
-            guard reclaimed < overflow else { break }
+        func remove(_ entry: DiskEntry) {
             do {
                 try fileManager.removeItem(at: entry.url)
                 reclaimed += entry.size
             } catch { /* Keep failed removals charged while trying remaining entries. */ }
+        }
+        let prefixLimit = 8
+        var oldest: [Int] = []
+        if entries.count >= 128, overflow <= totalSize / Int64(entries.count) * Int64(prefixLimit) {
+            // Small overruns usually need only a few files. Keep a stable
+            // prefix using enumeration order for ties, as the full sort does.
+            oldest.reserveCapacity(prefixLimit)
+            for index in entries.indices {
+                let used = entries[index].lastUsed
+                if oldest.count == prefixLimit {
+                    guard used < entries[oldest[prefixLimit - 1]].lastUsed else { continue }
+                    oldest.removeLast()
+                }
+                let insertion = oldest.firstIndex { used < entries[$0].lastUsed } ?? oldest.endIndex
+                oldest.insert(index, at: insertion)
+            }
+            for index in oldest {
+                remove(entries[index])
+                if reclaimed >= overflow { return true }
+            }
+        }
+        entries.sort { $0.lastUsed < $1.lastUsed }
+        for entry in entries.dropFirst(oldest.count) {
+            remove(entry)
+            if reclaimed >= overflow { break }
         }
         return true
     }

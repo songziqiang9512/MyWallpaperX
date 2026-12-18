@@ -498,10 +498,15 @@ def harness_source() -> str:
     for name in FILES:
         text = (WEB / name).read_text()
         if name == 'SteamWorkshopService+WebAuthorInput.swift':
-            marker = "var pathlikeKeys: Set<String> { Set("
+            marker = "var pathlikeKeys: Set<String> { Self.normalizedPathlikeKeys("
             assert text.count(marker) == 1
-            text = text.replace(marker, "var pathlikeKeys: Set<String> { trace.pathlikeKeys(); return Set(", 1)
-            text = text.replace('        if !revision.isCurrent { unstable = true }', '        trace.record(url, data.count, false)\n        if !revision.isCurrent { unstable = true }', 2)
+            text = text.replace(marker, "var pathlikeKeys: Set<String> { trace.pathlikeKeys(); return Self.normalizedPathlikeKeys(", 1)
+            receipt = '        if !revision.isCurrent { unstable = true }'
+            summary_receipt = '        trace.record(url, size > 1024 * 1024 ? maximum : size, false)\n' + receipt
+            project_receipt = '        trace.record(url, data.count, false)\n' + receipt
+            spans = text.split(receipt, 2)
+            assert len(spans) == 3
+            text = spans[0] + summary_receipt + spans[1] + project_receipt + spans[2]
         if name == 'SteamWorkshopWebResolvedRuntimeModels.swift':
             text = text.replace('        let sourceRoot = Self.loadWebProjectRootStatic(data:', '        trace.parse()\n        let sourceRoot = Self.loadWebProjectRootStatic(data:', 1)
         pieces.append(text)

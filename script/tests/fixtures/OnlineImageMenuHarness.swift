@@ -152,9 +152,17 @@ private typealias PixabayService = MenuOnline
     func preview(content: WallpaperContentItem) -> Bool { previews.append(content); return true }
 }
 @MainActor private final class WallpaperLibraryOnlineImages {
-    final class Selection { var selectedContent: WallpaperContentItem? }
-    let selection = Selection()
-    let wallhaven = MenuSession(), pixiv = MenuSession()
+    final class Selection {
+        let session = MenuSession()
+        var selectedContent: WallpaperContentItem?
+        var projectedArtworks: [OnlineImageArtwork] = []
+        var artworkPositions: [WallpaperReference: Int] = [:]
+        // ACTUAL_CURRENT_ARTWORK
+    }
+    let browsers: [OnlineImageSource: Selection] = [.wallhaven: .init(), .pixiv: .init()]
+    var selection: Selection { browsers[workspace.presentation.page == .wallhaven ? .wallhaven : .pixiv]! }
+    var wallhaven: MenuSession { browsers[.wallhaven]!.session }
+    var pixiv: MenuSession { browsers[.pixiv]!.session }
     let library = OnlineImageLibrary.shared, workspace = MenuWorkspace()
     let inspector = MenuInspector()
     lazy var commands = MenuCommands(workspace: workspace)
@@ -164,7 +172,6 @@ private typealias PixabayService = MenuOnline
     var isSwitching: ((WallpaperReference) -> Bool)?
     var selectedContent: WallpaperContentItem? { browser(for: workspace.presentation.page)?.selectedContent }
     func browser(for page: MenuPage) -> Selection? { page == .wallhaven || page == .pixiv ? selection : nil }
-    func session(for page: MenuPage) -> MenuSession? { page == .wallhaven ? wallhaven : page == .pixiv ? pixiv : nil }
     var authors: [OnlineImageAuthor] = []
     var authorOrigins: [WallpaperLibraryPage] = []
     func openAuthor(_ author: OnlineImageAuthor, from page: WallpaperLibraryPage) {
@@ -196,6 +203,22 @@ private typealias PixabayService = MenuOnline
                 author: "Author", authorID: "77", kind: .image)
             if source == .wallhaven { value.wallhaven.state.items = [artwork] }
             else { value.pixiv.state.items = [artwork] }
+            let browser = value.browsers[source]!
+            browser.projectedArtworks = browser.session.state.items
+            browser.artworkPositions = [artwork.firstAssetID.reference: 0]
+            var newer = artwork
+            newer.title += " newer"
+            browser.session.state.items = [newer]
+            checks["\(source)-command-uses-latest-session-before-grid-renders"] =
+                browser.currentArtwork(for: artwork.firstAssetID.reference)?.title == newer.title
+            browser.session.state.items = [newer, artwork]
+            browser.projectedArtworks = browser.session.state.items
+            browser.artworkPositions = [artwork.firstAssetID.reference: 1]
+            checks["\(source)-ambiguous-index-retains-first-live-result"] =
+                browser.currentArtwork(for: artwork.firstAssetID.reference)?.title == newer.title
+            browser.session.state.items = [artwork]
+            browser.projectedArtworks = browser.session.state.items
+            browser.artworkPositions = [artwork.firstAssetID.reference: 0]
             let content = OnlineImageContentProjection.remote(artwork)
             let idle = value.menu(content, source: source)!
             checks["\(source)-idle-menu-starts-both-original-download-intents"] = entry(idle, "下载原图").isEnabled

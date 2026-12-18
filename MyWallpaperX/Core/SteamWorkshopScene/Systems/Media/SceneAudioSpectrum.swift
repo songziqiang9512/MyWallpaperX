@@ -35,16 +35,23 @@ nonisolated struct SceneAudioSpectrumSnapshot: Equatable {
     /// 每次发布递增；相同内容也会递增，用于区分「同一帧重复读取」与「新采样」。
     let generation: UInt64
 
+    private static let zero16 = Array(repeating: Float.zero, count: bandCount)
+    private static let zero32 = Array(repeating: Float.zero, count: mediumBandCount)
+    private static let zero64 = Array(repeating: Float.zero, count: extendedBandCount)
+
     /// 采集不可用、静音或尚未产生数据时的稳定零输入。
-    static let silent = SceneAudioSpectrumSnapshot(
-        left: Array(repeating: 0, count: bandCount),
-        right: Array(repeating: 0, count: bandCount),
-        left32: Array(repeating: 0, count: mediumBandCount),
-        right32: Array(repeating: 0, count: mediumBandCount),
-        left64: Array(repeating: 0, count: extendedBandCount),
-        right64: Array(repeating: 0, count: extendedBandCount),
-        generation: 0
-    )
+    static let silent = Self(silentGeneration: 0)
+
+    /// Only retag canonical zero storage: expiration must not re-project bands.
+    init(silentGeneration: UInt64) {
+        left = Self.zero16
+        right = Self.zero16
+        left32 = Self.zero32
+        right32 = Self.zero32
+        left64 = Self.zero64
+        right64 = Self.zero64
+        generation = silentGeneration
+    }
 
     /// 全零判定。采集失败与真实静音在数值上等价，都必须是稳定零而不是假波形。
     nonisolated var isSilent: Bool {
@@ -57,10 +64,8 @@ nonisolated struct SceneAudioSpectrumSnapshot: Equatable {
         self.init(
             left: left,
             right: right,
-            left32: Array(repeating: 0, count: Self.mediumBandCount),
-            right32: Array(repeating: 0, count: Self.mediumBandCount),
-            left64: Array(repeating: 0, count: Self.extendedBandCount),
-            right64: Array(repeating: 0, count: Self.extendedBandCount),
+            left64: [],
+            right64: [],
             generation: generation
         )
     }
@@ -74,24 +79,33 @@ nonisolated struct SceneAudioSpectrumSnapshot: Equatable {
         right64: [Float],
         generation: UInt64
     ) {
-        self.left = Self.sanitized(left, count: Self.bandCount)
-        self.right = Self.sanitized(right, count: Self.bandCount)
-        self.left32 = Self.sanitized(left32, count: Self.mediumBandCount)
-        self.right32 = Self.sanitized(right32, count: Self.mediumBandCount)
-        self.left64 = Self.sanitized(left64, count: Self.extendedBandCount)
-        self.right64 = Self.sanitized(right64, count: Self.extendedBandCount)
+        self.left = Self.sanitized(left, zero: Self.zero16)
+        self.right = Self.sanitized(right, zero: Self.zero16)
+        self.left32 = Self.sanitized(left32, zero: Self.zero32)
+        self.right32 = Self.sanitized(right32, zero: Self.zero32)
+        self.left64 = Self.sanitized(left64, zero: Self.zero64)
+        self.right64 = Self.sanitized(right64, zero: Self.zero64)
         self.generation = generation
     }
 
-    /// 长度不符或含非有限值一律退化为零，避免把坏数据送进 simulation 或 shader。
-    private nonisolated static func sanitized(_ values: [Float], count: Int) -> [Float] {
-        guard values.count == count else {
-            return Array(repeating: 0, count: count)
+    /// 长度不符的单侧整组归零；错误值局部归零，不影响相邻频段。
+    private static func sanitized(_ values: [Float], zero: [Float]) -> [Float] {
+        guard values.count == zero.count else { return zero }
+        // Positive zero is already the canonical representation. Negative
+        // zero, negatives and nonfinite values still become positive zero.
+        guard let first = values.firstIndex(where: needsSanitization) else { return values }
+        var result = values
+        result.withUnsafeMutableBufferPointer { buffer in
+            buffer[first] = 0
+            for index in (first + 1)..<buffer.count where needsSanitization(buffer[index]) {
+                buffer[index] = 0
+            }
         }
-        return values.map { value in
-            guard value.isFinite, value > 0 else { return 0 }
-            return value
-        }
+        return result
+    }
+
+    private static func needsSanitization(_ value: Float) -> Bool {
+        !value.isFinite || value.sign == .minus
     }
 }
 
@@ -311,15 +325,7 @@ nonisolated final class SceneAudioSpectrumInbox: @unchecked Sendable {
             expiresStalePublication = false
         }
         let candidate = expiresStalePublication
-            ? SceneAudioSpectrumSnapshot(
-                left: SceneAudioSpectrumSnapshot.silent.left,
-                right: SceneAudioSpectrumSnapshot.silent.right,
-                left32: SceneAudioSpectrumSnapshot.silent.left32,
-                right32: SceneAudioSpectrumSnapshot.silent.right32,
-                left64: SceneAudioSpectrumSnapshot.silent.left64,
-                right64: SceneAudioSpectrumSnapshot.silent.right64,
-                generation: nextGeneration
-            )
+            ? SceneAudioSpectrumSnapshot(silentGeneration: nextGeneration)
             : snapshot
         return FrameSnapshot(
             snapshot: candidate,
@@ -342,15 +348,7 @@ nonisolated final class SceneAudioSpectrumInbox: @unchecked Sendable {
             os_unfair_lock_unlock(&lock)
             return
         }
-        snapshot = SceneAudioSpectrumSnapshot(
-            left: SceneAudioSpectrumSnapshot.silent.left,
-            right: SceneAudioSpectrumSnapshot.silent.right,
-            left32: SceneAudioSpectrumSnapshot.silent.left32,
-            right32: SceneAudioSpectrumSnapshot.silent.right32,
-            left64: SceneAudioSpectrumSnapshot.silent.left64,
-            right64: SceneAudioSpectrumSnapshot.silent.right64,
-            generation: nextGeneration
-        )
+        snapshot = SceneAudioSpectrumSnapshot(silentGeneration: nextGeneration)
         nextGeneration &+= 1
         publishedAtUptime = nil
         os_unfair_lock_unlock(&lock)
@@ -361,10 +359,10 @@ nonisolated final class SceneAudioSpectrumInbox: @unchecked Sendable {
         publish(
             left: left,
             right: right,
-            left32: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.mediumBandCount),
-            right32: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.mediumBandCount),
-            left64: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.extendedBandCount),
-            right64: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.extendedBandCount)
+            left32: [],
+            right32: [],
+            left64: [],
+            right64: []
         )
     }
 
@@ -372,8 +370,8 @@ nonisolated final class SceneAudioSpectrumInbox: @unchecked Sendable {
         publish(
             left: left,
             right: right,
-            left32: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.mediumBandCount),
-            right32: Array(repeating: 0, count: SceneAudioSpectrumSnapshot.mediumBandCount),
+            left32: [],
+            right32: [],
             left64: left64,
             right64: right64
         )

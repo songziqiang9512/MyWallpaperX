@@ -21,13 +21,73 @@ nonisolated enum SceneUtilityLayerSourceRoute {
         var allowsPerspectiveReplay: Bool { nestedReplayLayerIDs != nil }
     }
 
+    /// Frozen only for one preparation pass. Child counts are sufficient:
+    /// traversal also requires every distinct declared child to point back.
+    nonisolated private struct Topology {
+        let layers: [Int: SceneRenderDescriptor.Layer]
+        let childrenCount: [Int: Int]
+        let order: [Int]
+        let ranks: [Int: Int]
+
+        init?(_ descriptor: SceneRenderDescriptor) {
+            let order = descriptor.renderOrderLayerIDs
+            guard order.count == descriptor.layers.count else { return nil }
+            var layers: [Int: SceneRenderDescriptor.Layer] = [:]
+            var childrenCount: [Int: Int] = [:]
+            layers.reserveCapacity(order.count)
+            for layer in descriptor.layers {
+                guard layers.updateValue(layer, forKey: layer.id) == nil else { return nil }
+                if let parent = layer.parentID { childrenCount[parent, default: 0] += 1 }
+            }
+            var ranks: [Int: Int] = [:]
+            ranks.reserveCapacity(order.count)
+            for (index, id) in order.enumerated() {
+                guard layers[id] != nil, ranks.updateValue(index, forKey: id) == nil else { return nil }
+            }
+            self.layers = layers
+            self.childrenCount = childrenCount
+            self.order = order
+            self.ranks = ranks
+        }
+
+        func ordered(_ descendants: Set<Int>) -> [Int] {
+            // Small groups are normally sparse relative to the entire scene.
+            // Dense groups prefer a single linear read of the authored order.
+            if descendants.count <= order.count / 4 {
+                return descendants.sorted { ranks[$0]! < ranks[$1]! }
+            }
+            return order.filter { descendants.contains($0) }
+        }
+    }
+
+    /// A synchronous preparation can resolve multiple layers against one descriptor.
+    nonisolated final class Resolver {
+        private let descriptor: SceneRenderDescriptor
+        // Outer nil is not checked; .some(nil) is a checked rejection.
+        private var checkedTopology: Topology??
+
+        init(_ descriptor: SceneRenderDescriptor) { self.descriptor = descriptor }
+
+        func resolve(layer: SceneRenderDescriptor.Layer) -> Result<Resolution, Failure> {
+            SceneUtilityLayerSourceRoute.resolve(layer: layer, descriptor: descriptor, topology: topology())
+        }
+
+        private func topology() -> Topology? {
+            if let checkedTopology { return checkedTopology }
+            let result = Topology(descriptor)
+            checkedTopology = .some(result)
+            return result
+        }
+    }
+
     static func preparedResolutions(
         in descriptor: SceneRenderDescriptor,
         resolvedMaterialLayerIDs: Set<Int>
     ) -> [Int: Resolution] {
         var routes: [Int: Resolution] = [:]
+        let resolver = Resolver(descriptor)
         for layer in descriptor.layers where layer.utilityLayer != nil {
-            guard var route = try? resolve(layer: layer, descriptor: descriptor).get() else {
+            guard var route = try? resolver.resolve(layer: layer).get() else {
                 continue
             }
             if let nestedIDs = route.nestedReplayLayerIDs,
@@ -45,6 +105,14 @@ nonisolated enum SceneUtilityLayerSourceRoute {
         layer: SceneRenderDescriptor.Layer,
         descriptor: SceneRenderDescriptor
     ) -> Result<Resolution, Failure> {
+        resolve(layer: layer, descriptor: descriptor, topology: Topology(descriptor))
+    }
+
+    private static func resolve(
+        layer: SceneRenderDescriptor.Layer,
+        descriptor: SceneRenderDescriptor,
+        topology: @autoclosure () -> Topology?
+    ) -> Result<Resolution, Failure> {
         guard let utility = layer.utilityLayer,
               layer.contentKind == utility.kind.rawValue else {
             return .failure(.utilityShape)
@@ -59,28 +127,15 @@ nonisolated enum SceneUtilityLayerSourceRoute {
                 orderedCompositionSubtreeLayerIDs: []
             ))
         }
-        let groupedLayers = Dictionary(grouping: descriptor.layers, by: \.id)
-        let order = descriptor.renderOrderLayerIDs
-        guard groupedLayers.values.allSatisfy({ $0.count == 1 }),
-              Set(order).count == order.count,
-              order.count == descriptor.layers.count,
-              Set(order) == Set(descriptor.layers.map(\.id)) else {
-            return .failure(.compositionSubtreeShape)
-        }
-        let layersByID = groupedLayers.compactMapValues { $0.first }
-        let actualChildrenByParentID = Dictionary(
-            grouping: descriptor.layers.compactMap { candidate in
-                candidate.parentID.map { ($0, candidate.id) }
-            },
-            by: { $0.0 }
-        ).mapValues { $0.map { $0.1 } }
+        guard let topology = topology() else { return .failure(.compositionSubtreeShape) }
+        let layersByID = topology.layers
+        // A descriptor layer contributes one actual parent row. Equal counts
+        // plus distinct declared IDs with matching parent prove the same set.
         var descendants = Set<Int>()
         var pending = [layer.id]
         while let parentID = pending.popLast() {
             guard let parent = layersByID[parentID],
-                  Set(parent.childLayerIDs).count == parent.childLayerIDs.count,
-                  Set(parent.childLayerIDs)
-                    == Set(actualChildrenByParentID[parentID] ?? []) else {
+                  parent.childLayerIDs.count == topology.childrenCount[parentID, default: 0] else {
                 return .failure(.compositionSubtreeShape)
             }
             for childID in parent.childLayerIDs {
@@ -102,14 +157,19 @@ nonisolated enum SceneUtilityLayerSourceRoute {
                   descendants.allSatisfy({
                       layersByID[$0]?.utilityLayer == nil && layersByID[$0]?.usesPerspective != true
                   }) else { return .failure(.compositionSubtreeShape) }
-            let inBlock: (Int) -> Bool = { $0 == layer.id || descendants.contains($0) }
-            guard let first = order.firstIndex(where: inBlock),
-                  let last = order.lastIndex(where: inBlock),
-                  last - first == descendants.count else {
+            guard let rootRank = topology.ranks[layer.id] else { return .failure(.compositionSubtreeShape) }
+            var first = rootRank
+            var last = rootRank
+            for id in descendants {
+                let rank = topology.ranks[id]!
+                first = min(first, rank)
+                last = max(last, rank)
+            }
+            guard last - first == descendants.count else {
                 return .failure(.compositionSubtreeShape)
             }
             return .success(.init(
-                triggerLayerID: order[last],
+                triggerLayerID: topology.order[last],
                 capturesCompositionSubtree: false,
                 orderedCompositionSubtreeLayerIDs: []
             ))
@@ -165,7 +225,7 @@ nonisolated enum SceneUtilityLayerSourceRoute {
         return .success(.init(
             triggerLayerID: layer.id,
             capturesCompositionSubtree: !descendants.isEmpty,
-            orderedCompositionSubtreeLayerIDs: order.filter { descendants.contains($0) },
+            orderedCompositionSubtreeLayerIDs: topology.ordered(descendants),
             usesIsolatedGroupTarget: true,
             usesAuthoredLocalSource: localSource,
             nestedReplayLayerIDs: replayGroupIDs

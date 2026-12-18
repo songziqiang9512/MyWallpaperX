@@ -185,7 +185,9 @@ nonisolated enum SceneAuthoredShaderFrontend {
                     pruned = true
                     return true
                 }
-                if shouldPrune { prune(directory) }
+                if shouldPrune {
+                    SceneShaderCacheDiskRetention.prune(directory, retainedEntryLimit: retainedEntryLimit)
+                }
                 try data.write(
                     to: directory.appendingPathComponent("\(keySHA256).json"),
                     options: .atomic
@@ -228,25 +230,6 @@ nonisolated enum SceneAuthoredShaderFrontend {
                     "SceneShaderFrontend-v\(schemaVersion)",
                     isDirectory: true
                 )
-        }
-
-        private func prune(_ directory: URL) {
-            let keys: Set<URLResourceKey> = [.contentModificationDateKey]
-            guard let files = try? FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: Array(keys),
-                options: [.skipsHiddenFiles]
-            ), files.count > retainedEntryLimit else { return }
-            let sorted = files.sorted {
-                let lhs = try? $0.resourceValues(forKeys: keys)
-                    .contentModificationDate
-                let rhs = try? $1.resourceValues(forKeys: keys)
-                    .contentModificationDate
-                return (lhs ?? .distantPast) > (rhs ?? .distantPast)
-            }
-            for url in sorted.dropFirst(retainedEntryLimit) {
-                try? FileManager.default.removeItem(at: url)
-            }
         }
     }
 

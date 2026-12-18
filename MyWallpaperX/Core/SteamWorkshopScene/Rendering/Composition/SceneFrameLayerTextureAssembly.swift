@@ -11,7 +11,7 @@ enum SceneFrameLayerTextureAssembly {
         timing: SceneFrameTiming,
         collectsInitialVideoReadiness: Bool = false
     ) -> SceneBaseImageTextureSnapshot {
-        var textures = base.textures
+        var replacementTextures: [Int: MTLTexture] = [:]
         var publications: [Int: SceneTextureProviderPublication] = [:]
         var layerSourcePublications: [Int: SceneLayerSourcePublication] = [:]
         var pendingLayerSourceIDs: Set<Int> = []
@@ -21,7 +21,7 @@ enum SceneFrameLayerTextureAssembly {
 
         if let dynamicImage {
             for (layerID, layerSource) in dynamicImage.layerSources {
-                textures[layerID] = layerSource.texture
+                replacementTextures[layerID] = layerSource.texture
                 layerSourcePublications[layerID] = layerSource
             }
             pendingLayerSourceIDs.formUnion(
@@ -35,7 +35,7 @@ enum SceneFrameLayerTextureAssembly {
 
         if let dynamicText {
             for (layerID, layerSource) in dynamicText.layerSources where !retiredLayerIDs.contains(layerID) {
-                textures[layerID] = layerSource.texture
+                replacementTextures[layerID] = layerSource.texture
                 layerSourcePublications[layerID] = layerSource
             }
         }
@@ -49,7 +49,7 @@ enum SceneFrameLayerTextureAssembly {
                 pendingLayerSourceIDs.insert(layerID)
                 continue
             }
-            textures[layerID] = frame.texture
+            replacementTextures[layerID] = frame.texture
             if let layerSource = SceneLayerSourcePublication(
                 layerID: layerID,
                 publication: publication,
@@ -61,10 +61,12 @@ enum SceneFrameLayerTextureAssembly {
             }
         }
         return base.snapshot(
-            textures: textures,
+            replacementTextures: replacementTextures,
             explicitLayerSources: publications,
             layerSourcePublications: layerSourcePublications,
-            spriteFrames: spriteFrames.filter { textures[$0.key] === base[$0.key] },
+            spriteFrames: spriteFrames.filter { id, _ in
+                replacementTextures[id].map { $0 === base[id] } ?? true
+            },
             pendingLayerSourceIDs: pendingLayerSourceIDs,
             initialVideoReadiness: initialVideoReadiness
         )

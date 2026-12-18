@@ -68,8 +68,12 @@ nonisolated enum SceneWebMContainer {
         guard data.count <= limits.maximumPayloadBytes else {
             throw ParseError.budgetExceeded("payload bytes")
         }
-        var parser = Parser(data: data, limits: limits, cancellationCheck: cancellationCheck)
-        return try parser.parse()
+        // EBML element and packet offsets stay relative to the supplied
+        // view, including Data slices; only values/ranges escape this borrow.
+        return try data.withUnsafeBytes { bytes in
+            var parser = Parser(data: bytes, limits: limits, cancellationCheck: cancellationCheck)
+            return try parser.parse()
+        }
     }
 
     nonisolated private struct Element {
@@ -114,7 +118,7 @@ nonisolated enum SceneWebMContainer {
     }
 
     nonisolated private struct Parser {
-        let data: Data
+        let data: UnsafeRawBufferPointer
         let limits: Limits
         let cancellationCheck: @Sendable () throws -> Void
         var elementCount = 0
@@ -134,7 +138,7 @@ nonisolated enum SceneWebMContainer {
             try parseHeader(header)
             var hasSegment = false
             while cursor < data.count {
-                let child = try element(at: &cursor, end: data.count, unknownIDs: [0x18538067])
+                let child = try element(at: &cursor, end: data.count, unknownSizeID: 0x18538067)
                 switch child.id {
                 case 0x18538067:
                     guard !hasSegment else { throw ParseError.unsupported("multiple segments") }
@@ -181,7 +185,7 @@ nonisolated enum SceneWebMContainer {
             var cursor = parent.range.lowerBound
             var seen = Set<UInt64>()
             while cursor < parent.range.upperBound {
-                let child = try element(at: &cursor, end: parent.range.upperBound, unknownIDs: [0x1F43B675])
+                let child = try element(at: &cursor, end: parent.range.upperBound, unknownSizeID: 0x1F43B675)
                 switch child.id {
                 case 0x1549A966:
                     try unique(child.id, seen: &seen)
@@ -319,7 +323,7 @@ nonisolated enum SceneWebMContainer {
             var blocks: [(Element, UInt64?, Bool?)] = []
             while cursor < parent.range.upperBound {
                 let start = cursor
-                let child = try element(at: &cursor, end: parent.range.upperBound, unknownIDs: [0x1F43B675])
+                let child = try element(at: &cursor, end: parent.range.upperBound, unknownSizeID: 0x1F43B675)
                 // An unknown-size Cluster ends at the next Segment child. No
                 // byte search is used, so compressed payload cannot impersonate it.
                 if parent.unknownSize, Self.segmentChildIDs.contains(child.id) { cursor = start; break }
@@ -417,6 +421,7 @@ nonisolated enum SceneWebMContainer {
             } else { declaredDuration = nil }
             var firstHeader: VP9Header?
             var packets: [Packet] = []
+            packets.reserveCapacity(rawPackets.count)
             for (index, raw) in rawPackets.enumerated() {
                 try cancellationCheck()
                 guard raw.track == number else { throw ParseError.malformed("block references another track") }
@@ -590,14 +595,14 @@ nonisolated enum SceneWebMContainer {
             return result
         }
 
-        mutating func element(at cursor: inout Int, end: Int, unknownIDs: Set<UInt64> = []) throws -> Element {
+        mutating func element(at cursor: inout Int, end: Int, unknownSizeID: UInt64? = nil) throws -> Element {
             try cancellationCheck()
             elementCount += 1
             guard elementCount <= limits.maximumElements else { throw ParseError.budgetExceeded("elements") }
             let (id, _) = try vint(at: &cursor, end: end, isID: true)
             let (size, unknown) = try vint(at: &cursor, end: end, isID: false)
             if unknown {
-                guard unknownIDs.contains(id) else { throw ParseError.unsupported("unknown size on non-Segment/Cluster") }
+                guard id == unknownSizeID else { throw ParseError.unsupported("unknown size on non-Segment/Cluster") }
                 let result = Element(id: id, range: cursor..<end, unknownSize: true)
                 cursor = end
                 return result
@@ -638,7 +643,7 @@ nonisolated enum SceneWebMContainer {
 
         func string(_ element: Element) throws -> String {
             guard element.range.count <= 256,
-                  let string = String(data: data.subdata(in: shifted(element.range)), encoding: .utf8) else {
+                  let string = String(bytes: data[element.range], encoding: .utf8) else {
                 throw ParseError.malformed("string encoding/length")
             }
             return string
@@ -650,15 +655,11 @@ nonisolated enum SceneWebMContainer {
             }
         }
 
-        func shifted(_ range: Range<Int>) -> Range<Int> {
-            (data.startIndex + range.lowerBound)..<(data.startIndex + range.upperBound)
-        }
-
-        func byte(_ offset: Int) -> UInt8 { data[data.startIndex + offset] }
+        func byte(_ offset: Int) -> UInt8 { data[offset] }
     }
 
     nonisolated private struct Bits {
-        let data: Data
+        let data: UnsafeRawBufferPointer
         let range: Range<Int>
         var position = 0
 
@@ -667,10 +668,17 @@ nonisolated enum SceneWebMContainer {
                 throw ParseError.malformed("truncated VP9 uncompressed header")
             }
             var result: UInt32 = 0
-            for _ in 0..<count {
-                let value = data[data.startIndex + range.lowerBound + position / 8]
-                result = result << 1 | UInt32(value >> (7 - position % 8) & 1)
-                position += 1
+            // Once checked against the packet's range, consume a whole
+            // run of bits from each byte in VP9's original MSB-first order.
+            var remaining = count
+            while remaining > 0 {
+                let bitOffset = position & 7
+                let width = min(remaining, 8 - bitOffset)
+                let value = UInt32(data[range.lowerBound + position / 8])
+                let mask = (UInt32(1) << width) - 1
+                result = result << width | ((value >> (8 - bitOffset - width)) & mask)
+                position += width
+                remaining -= width
             }
             return result
         }

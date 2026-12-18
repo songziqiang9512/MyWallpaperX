@@ -767,7 +767,12 @@ enum SILThumbnailLoadResult { case image(NSImage), unavailable }
     func browserItemForDownload(id: String) -> Item? { browser.map { Item(previewImageURL: $0) } }
 }
 @MainActor final class RoutePixabay {
-    struct Content { var entries: [RouteEntry] = [] }
+    struct Content {
+        var entries: [RouteEntry] = []
+        func entry(id: Int, requiringAvailability: Bool = false) -> RouteEntry? {
+            entries.first { $0.id == id && (!requiringAvailability || $0.isAvailable) }
+        }
+    }
     var downloadedContent = Content(), activity: RouteActivity?
     func downloadActivity(for id: Int) -> RouteActivity? { activity }
 }

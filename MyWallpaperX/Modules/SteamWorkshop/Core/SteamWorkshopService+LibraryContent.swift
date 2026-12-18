@@ -45,32 +45,31 @@ extension SteamWorkshopService {
                              refreshAvailabilityFor references: Set<WallpaperReference> = [],
                              refreshAll: Bool = false) async -> [WallpaperContentItem] {
         let records = libraryContentRecords(records, account: account)
-        // Previous cards span all providers. Index only Steam positions, and only
-        // when a row is eligible for reuse. The first duplicate still wins.
-        lazy var oldItems = Dictionary(previous.indices.lazy
-            .filter { previous[$0].providerReference.provider == .steamWorkshop }
-            .map { (previous[$0].providerReference, $0) }, uniquingKeysWith: { first, _ in first })
-        lazy var oldRecords = Dictionary(previousRecords.indices.lazy.map {
-            (Self.libraryContentReference(previousRecords[$0].id), $0)
-        }, uniquingKeysWith: { first, _ in first })
+        // Only live job/progress facts belong to the main actor. The same
+        // worker can resolve reuse, check files and finish projecting rows.
         let transfers = libraryContentTransfers(from: jobs, account: account)
-        let needsFreshFacts = refreshAll || previousRecords.isEmpty || previous.isEmpty
-        let reused = needsFreshFacts ? nil : records.map { record -> WallpaperContentLocalFacts? in
-            let reference = Self.libraryContentReference(record.id)
-            guard !references.contains(reference), let itemIndex = oldItems[reference],
-                  let recordIndex = oldRecords[reference],
-                  Self.sameLibraryContentResource(previousRecords[recordIndex], record) else { return nil }
-            let item = previous[itemIndex]
-            return Self.libraryContentFacts(record: record, available: item.publishedAvailability.isAvailable,
-                                            localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
-        }
-        let worker = Task.detached(priority: .utility) { [self] in
+        let canReuse = !refreshAll && !previousRecords.isEmpty && !previous.isEmpty
+        let worker = Task.detached(priority: .utility) { [self] () -> [WallpaperContentItem] in
+            // Previous cards span all providers. Index only Steam positions,
+            // only when needed, and keep the first matching card and record.
+            lazy var oldItems = Dictionary(previous.indices.lazy
+                .filter { previous[$0].providerReference.provider == .steamWorkshop }
+                .map { (previous[$0].providerReference, $0) }, uniquingKeysWith: { first, _ in first })
+            lazy var oldRecords = Dictionary(previousRecords.indices.lazy.map {
+                (Self.libraryContentReference(previousRecords[$0].id), $0)
+            }, uniquingKeysWith: { first, _ in first })
             var facts = Dictionary<WallpaperReference, WallpaperContentLocalFacts>(minimumCapacity: records.count)
-            for index in records.indices {
-                guard !Task.isCancelled else { return facts }
-                let record = records[index]
+            for record in records {
+                guard !Task.isCancelled else { return [] }
                 let reference = Self.libraryContentReference(record.id)
-                if let reuse = reused?[index] { facts[reference] = reuse; continue }
+                if canReuse, !references.contains(reference), let itemIndex = oldItems[reference],
+                   let recordIndex = oldRecords[reference],
+                   Self.sameLibraryContentResource(previousRecords[recordIndex], record) {
+                    let item = previous[itemIndex]
+                    facts[reference] = Self.libraryContentFacts(record: record, available: item.publishedAvailability.isAvailable,
+                        localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
+                    continue
+                }
                 var launchable = false
                 var localURL = record.folderURL
                 if record.status == .ready {
@@ -88,18 +87,25 @@ extension SteamWorkshopService {
                 }
                 facts[reference] = Self.libraryContentFacts(record: record, available: launchable, localURL: localURL)
             }
-            return facts
+            // Repeated references share the last availability receipt, but
+            // each card still uses its own metadata and original row order.
+            var items: [WallpaperContentItem] = []
+            items.reserveCapacity(records.count)
+            for record in records {
+                guard !Task.isCancelled else { return [] }
+                let reference = Self.libraryContentReference(record.id)
+                guard let local = facts[reference] else { continue }
+                let transfer = transfers[reference]
+                if let item = SteamWorkshopLibraryContentProjection.project(record: record, facts: local,
+                    acquisition: local.isPublishedLocally ? nil : transfer,
+                    update: local.isPublishedLocally ? transfer : nil) {
+                    items.append(item)
+                }
+            }
+            return items
         }
-        let facts = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-        guard !Task.isCancelled else { return [] }
-        return records.compactMap { record in
-            let reference = Self.libraryContentReference(record.id)
-            guard let local = facts[reference] else { return nil }
-            let transfer = transfers[reference]
-            return SteamWorkshopLibraryContentProjection.project(record: record, facts: local,
-                acquisition: local.isPublishedLocally ? nil : transfer,
-                update: local.isPublishedLocally ? transfer : nil)
-        }
+        let items = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+        return Task.isCancelled ? [] : items
     }
 
     private func libraryContentRecords(_ records: [SteamWorkshopDownloadRecord], account: String?) -> [SteamWorkshopDownloadRecord] {

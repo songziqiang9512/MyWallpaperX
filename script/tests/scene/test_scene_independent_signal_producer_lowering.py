@@ -28,6 +28,11 @@ HARNESS = r'''
 import CryptoKit
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 private struct Output: Codable {
     let sourceTransfer: Bool
     let renamedSourceTransfer: Bool

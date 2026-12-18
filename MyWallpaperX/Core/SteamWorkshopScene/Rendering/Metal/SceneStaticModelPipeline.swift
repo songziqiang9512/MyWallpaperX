@@ -327,23 +327,23 @@ nonisolated struct SceneStaticModelPipeline {
         guard Self.hasExpectedVertexABI else { return nil }
         let vertices = model.vertices
         let indices = model.indices
-
-        let vertexLength = vertices.count
-            * MemoryLayout<SceneStaticModelGPUVertex>.stride
-        let usesWideIndices = model.indexElementSize == 4
-            && indices.contains { $0 > UInt16.max }
-        let indexData = usesWideIndices
-            ? indices.withUnsafeBytes { Data($0) }
-            : indices.map(UInt16.init).withUnsafeBytes { Data($0) }
-        guard let vertexBuffer = device.makeSceneBuffer(length: vertexLength),
-              let indexBuffer = indexData.withUnsafeBytes({ bytes in
-                  device.makeSceneBuffer(
-                      bytes: bytes.baseAddress!,
-                      length: bytes.count,
-                      options: []
-                  )
-              }) else {
-            return nil
+        let vertexLength = vertices.count * MemoryLayout<SceneStaticModelGPUVertex>.stride
+        let usesWideIndices = model.indexElementSize == 4 && indices.contains { $0 > UInt16.max }
+        guard let vertexBuffer = device.makeSceneBuffer(length: vertexLength) else { return nil }
+        let indexBuffer: MTLBuffer
+        if usesWideIndices {
+            guard let buffer = indices.withUnsafeBytes({
+                device.makeSceneBuffer(bytes: $0.baseAddress!, length: $0.count)
+            }) else { return nil }
+            indexBuffer = buffer
+        } else {
+            guard let buffer = device.makeSceneBuffer(length: indices.count * MemoryLayout<UInt16>.stride)
+            else { return nil }
+            let destination = buffer.contents().bindMemory(to: UInt16.self, capacity: indices.count)
+            for (index, value) in indices.enumerated() {
+                destination.advanced(by: index).initialize(to: UInt16(value))
+            }
+            indexBuffer = buffer
         }
         vertexBuffer.label = "Scene static model vertices"
         indexBuffer.label = "Scene static model indices"

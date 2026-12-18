@@ -98,7 +98,6 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 func screenIDForStartedNavigation(_ navigation: WKNavigation?, webView: WKWebView) -> CGDirectDisplayID? { nil }
                 func screenIDForCurrentNavigation(_ navigation: WKNavigation?, webView: WKWebView) -> CGDirectDisplayID? { nil }
                 func clearAudioSpectrumDemand(for screenID: CGDirectDisplayID) {}
-                func installDefaultInteractiveRegionsIfNeeded() {}
                 func refreshSystemMediaSubscription() {}
                 func invalidatePresentation(on surface: HostSurface) {}
                 func applyCompatibilityState(to webView: WKWebView) {}

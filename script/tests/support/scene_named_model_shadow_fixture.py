@@ -162,7 +162,7 @@ def ordered_support():
     descriptor=frame_fixture.SHELL.split('struct SceneLayerDisplayScriptOwnership',1)[1].split('struct SceneFrameContext',1)[0]
     descriptor='struct SceneLayerDisplayScriptOwnership'+descriptor
     descriptor=descriptor.replace('var utilityLayer:Bool? = false','var utilityLayer:SceneUtilityLayer? = nil')
-    descriptor=descriptor.replace('var colorBlendMode:Int? = nil','var colorBlendMode:Int? = nil;var imageMaterialRenderState:SceneMaterialRenderState? = nil\n  var colorRGB:[Double]? = nil; var clampUVs:Bool? = nil; var noInterpolation:Bool? = nil\n  struct Effect {let visible:Bool?}; var effects:[Effect]=[]')
+    descriptor=descriptor.replace('var colorBlendMode:Int? = nil','var colorBlendMode:Int? = nil;var imageMaterialRenderState:SceneMaterialRenderState? = nil\n  var clampUVs:Bool? = nil; var noInterpolation:Bool? = nil\n  struct Effect {let visible:Bool?}; var effects:[Effect]=[]')
     descriptor=descriptor.replace(' let lighting:LightingDescriptor?;let layers:[Layer];let renderOrderLayerIDs:[Int]',
         ' struct ColorTargetFormat {let metalPixelFormat:MTLPixelFormat = .bgra8Unorm}\n'
         ' let colorTargetFormat=ColorTargetFormat();var lighting:LightingDescriptor? = nil\n'

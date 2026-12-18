@@ -13,7 +13,10 @@ struct SILWallpaper { let id: String }
 struct SteamWorkshopBrowserItem { let id: String }
 struct SteamWorkshopDownloadRecord { let id: String; var displayItem: SteamWorkshopBrowserItem? }
 struct PixabayEntry { let id: Int }
-struct PixabaySnapshot { var entries: [PixabayEntry] = [] }
+struct PixabaySnapshot {
+    var entries: [PixabayEntry] = []
+    func entry(id: Int) -> PixabayEntry? { entries.first { $0.id == id } }
+}
 final class WallpaperManager { var wallpapers: [VideoWallpaper] = [] }
 final class SILService { var wallpapers: [SILWallpaper] = [] }
 final class PixabayService { var downloadedContent = PixabaySnapshot(); var items: [PixabayVideoItem] = [] }

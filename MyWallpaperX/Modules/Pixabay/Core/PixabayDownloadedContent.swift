@@ -34,9 +34,49 @@ nonisolated struct PixabayDownloadedEntry: Equatable, Sendable {
 }
 
 nonisolated struct PixabayDownloadedContentSnapshot: Equatable, Sendable {
-    let revision: UInt64
-    let entries: [PixabayDownloadedEntry]
-    let status: WallpaperSourceScanStatus
+    private(set) var revision: UInt64
+    private(set) var entries: [PixabayDownloadedEntry] = []
+    private(set) var status: WallpaperSourceScanStatus
+    private var offsets: [Int: (first: Int, available: Int?)] = [:]
+    private(set) var availableIDs: Set<Int> = []
+
+    init(revision: UInt64, entries: [PixabayDownloadedEntry], status: WallpaperSourceScanStatus) {
+        self.revision = revision
+        self.status = status
+        self.entries = entries
+        rebuildOffsets(for: entries)
+    }
+
+    mutating func update(entries: [PixabayDownloadedEntry], completedScan: Bool, status: WallpaperSourceScanStatus?) {
+        let changed = self.entries != entries
+        if changed || (completedScan && revision == 0) { revision &+= 1 }
+        if changed { rebuildOffsets(for: entries) }
+        self.entries = entries
+        if let status { self.status = status }
+    }
+
+    private mutating func rebuildOffsets(for entries: [PixabayDownloadedEntry]) {
+        // The first record and the first available record can differ. Keep both
+        // offsets without a second row buffer or consumer-side full-table scan.
+        var offsets = [Int: (first: Int, available: Int?)](minimumCapacity: entries.count)
+        var available = Set<Int>()
+        for index in entries.indices {
+            let entry = entries[index]
+            if offsets[entry.id] == nil { offsets[entry.id] = (index, nil) }
+            if entry.isAvailable, available.insert(entry.id).inserted { offsets[entry.id]?.available = index }
+        }
+        self.offsets = offsets
+        availableIDs = available
+    }
+
+    func entry(id: Int, requiringAvailability: Bool = false) -> PixabayDownloadedEntry? {
+        guard let pair = offsets[id], let index = requiringAvailability ? pair.available : pair.first else { return nil }
+        return entries[index]
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.revision == rhs.revision && lhs.entries == rhs.entries && lhs.status == rhs.status
+    }
 }
 
 nonisolated struct PixabayLocalDeletionResult: Equatable, Sendable {

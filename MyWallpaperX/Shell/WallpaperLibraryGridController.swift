@@ -49,6 +49,13 @@ import AppKit
     private static let footerID = NSUserInterfaceItemIdentifier("WallpaperLibraryPageFooter")
     private static let headerID = NSUserInterfaceItemIdentifier("WallpaperLibraryPageHeader")
     private(set) var items: [WallpaperContentItem] = []
+    // Lazily index the installed order; metadata-only changes keep positions.
+    private var itemPositions: [WallpaperReference: Int]?
+    private var positions: [WallpaperReference: Int] {
+        if let itemPositions { return itemPositions }
+        let next = Self.positions(in: items); itemPositions = next; return next
+    }
+    private func firstPosition(_ reference: WallpaperReference) -> Int? { positions[reference] }
     private(set) var selection = WallpaperLibrarySelectionState()
     private var rangeAnchor: WallpaperReference?
     private var preferredColumns = 5
@@ -242,7 +249,7 @@ import AppKit
             selectionPan.isEnabled = true
         }
         if isAnimatingChanges {
-            let indices = Self.positions(in: items)
+            let indices = orderChanged ? Self.positions(in: items) : positions
             let replacesCell = (0..<min(self.items.count, items.count)).contains {
                 self.items[$0].reference == items[$0].reference && self.items[$0].providerReference.provider != items[$0].providerReference.provider
             } || collection.visibleItems().contains { cell in
@@ -328,7 +335,9 @@ import AppKit
             replacedCells.compactMap { collection.item(at: $0) }.forEach(invalidateAccessibilityActivation)
         }
 
-        if !animateStructure { self.items = items }
+        if !animateStructure {
+            itemPositions = orderChanged ? nil : itemPositions; self.items = items
+        }
         headerContent = header
         acceptsScrollReceipts = true
         self.page = page
@@ -343,7 +352,7 @@ import AppKit
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2
                 collection.animator().performBatchUpdates({
-                    self.items = items
+                    self.items = items; self.itemPositions = incoming
                     for change in difference {
                         switch change {
                         case .remove(let source, _, let destination):
@@ -456,7 +465,7 @@ import AppKit
     private func restoreScroll(reference: WallpaperReference?, offset: Double?, atTop: Bool?) -> Bool {
         let width = scrollView.contentView.bounds.width
         guard width.isFinite, width > 0, hasRestorableViewport else { return false }
-        let index = reference.flatMap { reference in items.firstIndex { $0.reference == reference } }
+        let index = reference.flatMap(firstPosition)
         // An empty initial source snapshot must not consume a saved position.
         if reference != nil, index == nil, items.isEmpty { return false }
         let legacyTop = atTop == nil && offset == nil && (index ?? 0) == 0
@@ -492,10 +501,10 @@ import AppKit
         let side = WallpaperLibraryGridMetrics(clipWidth: scrollView.contentView.bounds.width, preferredColumns: preferredColumns).coverSide
         return scrollView.gridThumbnailRequest(coverSide: side)
     }
-    private func state(for item: WallpaperContentItem) -> CellState {
+    private func state(for item: WallpaperContentItem, request: ThumbnailRequest? = nil) -> CellState {
         CellState(isSelected: selection.references.contains(item.reference), isSelecting: selection.isSelecting,
             isFocused: selection.focusedReference == item.reference,
-            thumbnailRequest: thumbnailRequest)
+            thumbnailRequest: request ?? thumbnailRequest)
     }
     func numberOfSections(in collectionView: NSCollectionView) -> Int { 1 }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
@@ -531,12 +540,11 @@ import AppKit
         return items[index.item]
     }
     private static func positions(in rows: [WallpaperContentItem]) -> [WallpaperReference: Int] {
-        Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].reference, $0) })
+        Dictionary(rows.indices.lazy.map { (rows[$0].reference, $0) }, uniquingKeysWith: { first, _ in first })
     }
     private func refreshVisibleCells() {
         // During a native move, paths can lag and callbacks may update items.
-        let snapshot = isAnimatingChanges ? items : []
-        let indices = Self.positions(in: snapshot)
+        let (snapshot, indices) = isAnimatingChanges ? (items, positions) : ([], [:])
         for path in collection.indexPathsForVisibleItems() {
             guard let cell = collection.item(at: path) else { continue }
             let value = isAnimatingChanges ? (cell.representedObject as? WallpaperReference)
@@ -622,16 +630,14 @@ import AppKit
     private func publishViewport() {
         guard viewportIsVisible else { cancelViewport(); return }
         let indices = scrollView.gridItemIndices(in: collection, itemCount: items.count)
-        let visiblePaths = Set(indices.map { IndexPath(item: $0, section: 0) })
+        let visible = Set(indices), request = thumbnailRequest
         for cell in collection.visibleItems() {
-            let path = collection.indexPath(for: cell)
-            let visible = path.map(visiblePaths.contains) == true && item(at: path)?.reference == (cell.representedObject as? WallpaperReference)
-            if visible, let content = item(at: path) {
+            if let path = collection.indexPath(for: cell), path.section == 0, visible.contains(path.item),
+               let content = item(at: path), content.reference == (cell.representedObject as? WallpaperReference) {
                 bindAccessibilityActivation(cell, content: content)
-                setCellVisible?(cell, state(for: content))
+                setCellVisible?(cell, state(for: content, request: request))
             } else {
-                invalidateAccessibilityActivation(cell)
-                setCellVisible?(cell, nil)
+                invalidateAccessibilityActivation(cell); setCellVisible?(cell, nil)
             }
         }
         // Scroll distance comes from clip bounds; intersection may be null.
@@ -650,8 +656,7 @@ import AppKit
         let nearby = GridThumbnailPrefetchDemand.indices(visibleIndices: indices, predictedIndices: predicted, itemCount: items.count,
             neighborLimit: neighborLimit, direction: direction, forwardBias: isRemote ? 1 : 2)
         hasViewportDemand = !indices.isEmpty || !nearby.isEmpty
-        onViewport?(indices.map { items[$0] }, nearby.map { items[$0] },
-                    thumbnailRequest)
+        onViewport?(indices.map { items[$0] }, nearby.map { items[$0] }, request)
     }
     func scrollToTop(animated: Bool = true) {
         pendingScroll = nil
@@ -675,7 +680,7 @@ import AppKit
         guard let pendingCenter, !isAnimatingChanges else { return }
         defer { self.pendingCenter = nil }
         guard collection.window != nil, page == pendingCenter.page, selection.sessionID == pendingCenter.session,
-              let index = items.firstIndex(where: { $0.reference == pendingCenter.reference }) else { return }
+              let index = firstPosition(pendingCenter.reference) else { return }
         view.layoutSubtreeIfNeeded()
         layout.prepare()
         guard let item = layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0)) else { return }
@@ -747,15 +752,10 @@ import AppKit
         collection.allowsMultipleSelection = selection.isSelecting
         let selected = selection.references
         var paths = Set<IndexPath>()
-        if selected.count == 1, let reference = selected.first {
-            for i in items.indices where items[i].reference == reference {
-                paths.insert(IndexPath(item: i, section: 0))
-            }
+        if selected.count == 1, let first = selected.first.flatMap(firstPosition), positions.count == items.count {
+            paths.insert(IndexPath(item: first, section: 0))
         } else if !selected.isEmpty {
-            paths.reserveCapacity(min(selected.count, items.count))
-            for i in items.indices where selected.contains(items[i].reference) {
-                paths.insert(IndexPath(item: i, section: 0))
-            }
+            for i in items.indices where selected.contains(items[i].reference) { paths.insert(IndexPath(item: i, section: 0)) }
         }
         collection.selectionIndexPaths = paths
         applying = previousApplying
@@ -915,7 +915,7 @@ import AppKit
         case 123, 124, 125, 126:
             guard !items.isEmpty else { return true }
             let metrics = WallpaperLibraryGridMetrics(clipWidth: scrollView.contentView.bounds.width, preferredColumns: preferredColumns)
-            let current = selection.focusedReference.flatMap { ref in items.firstIndex { $0.reference == ref } }
+            let current = selection.focusedReference.flatMap(firstPosition)
             let delta = event.keyCode == 123 ? -1 : event.keyCode == 124 ? 1 : event.keyCode == 125 ? metrics.columns : -metrics.columns
             let index = current.map { min(items.count - 1, max(0, $0 + delta)) } ?? 0
             let value = items[index]
@@ -930,12 +930,11 @@ import AppKit
                 if let button = collection.window?.defaultButtonCell, button.isEnabled { button.performClick(nil) }
                 return true
             }
-            guard !selection.isSelecting, selection.references.count == 1,
-                  let value = items.first(where: { selection.references.contains($0.reference) }) else { return true }
-            onPrimaryAction?(value)
+            guard selection.references.count == 1, let index = selection.references.first.flatMap(firstPosition) else { return true }
+            onPrimaryAction?(items[index])
         case 49:
             if selection.references.count == 1,
-               let value = items.first(where: { selection.references.contains($0.reference) }) { onQuickLook?(value) }
+               let index = selection.references.first.flatMap(firstPosition) { onQuickLook?(items[index]) }
         case 51, 117: onDelete?(items.filter { selection.references.contains($0.reference) })
         case 53: onEscape?()
         default: return false

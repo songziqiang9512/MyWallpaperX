@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from script.tests.steam.test_steam_library_interactions import method
+from script.tests.web.test_web_compat_parity import source_block
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
@@ -13,16 +14,21 @@ HOST = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
 HARNESS = r'''
 #if os(Linux)
 import Foundation
+extension CGFloat { init(truncating number: NSNumber) { self.init(number.doubleValue) } }
 #else
 import AppKit
 #endif
 typealias CGDirectDisplayID = UInt32
 @MainActor final class NSEvent {
-    enum EventType { case mouseMoved, leftMouseDown, leftMouseUp, leftMouseDragged, scrollWheel }
+    enum EventType {
+        case mouseMoved, leftMouseDown, leftMouseUp, leftMouseDragged
+        case rightMouseDown, rightMouseUp, rightMouseDragged, otherMouseDown, otherMouseUp, otherMouseDragged, scrollWheel
+    }
     static var mouseLocation = NSPoint(x: 25, y: 75)
     static var pressedMouseButtons: UInt32 = 0
     let type: EventType
     let buttons: Int
+    let buttonNumber = 2
     let scrollingDeltaX: CGFloat = 1
     let scrollingDeltaY: CGFloat = 2
     init(_ type: EventType, buttons: Int = 0) { self.type = type; self.buttons = buttons }
@@ -34,23 +40,43 @@ typealias CGDirectDisplayID = UInt32
     }
 }
 struct Screen { let frame: NSRect }
-struct Window { let frame = NSRect(x: 0, y: 0, width: 100, height: 100); var screen: Screen? }
+@MainActor final class NSWindow {
+    static var hitTests = 0
+    static var targetNumber = 900
+    static var frameReads = 0
+    let windowNumber: Int
+    let screen: Screen?
+    private let bounds: NSRect
+    var frame: NSRect { Self.frameReads += 1; return bounds }
+    init(index: Int) {
+        self.windowNumber = 10 + index
+        self.bounds = NSRect(x: 100 * (index - 1), y: 0, width: 100, height: 100)
+        self.screen = nil
+    }
+    static func windowNumber(at _: NSPoint, belowWindowWithWindowNumber _: Int) -> Int {
+        hitTests += 1; return targetNumber
+    }
+}
+@MainActor enum PlaybackDesktopInputAdmission {
+    static var admits = true
+    static var checks = 0
+    static func allowsDesktopWindow(windowNumber _: Int) -> Bool { checks += 1; return admits }
+}
 @MainActor final class HostSurface {
     let id = UUID()
-    let screenID: CGDirectDisplayID = 1
-    let window = Window()
+    let screenID: CGDirectDisplayID
+    let window: NSWindow
     let webView = View()
+    init(_ index: CGDirectDisplayID = 1) { screenID = index; window = NSWindow(index: Int(index)) }
 }
 @MainActor final class Adapter {
     var surfaces: [CGDirectDisplayID: HostSurface] = [:]
     var lastPassivePointerLocation: (surfaceID: UUID, normalizedPoint: CGPoint)?
     var lastHoveredScreenID: CGDirectDisplayID?
-    var desktopAllowsInput = true
-    var hitTests = 0
-    func shouldForwardMouseEventToWallpaper(at location: NSPoint) -> Bool {
-        hitTests += 1
-        return desktopAllowsInput
-    }
+    var cachedDesktopInputWindowNumber: Int?
+    var cachedDesktopInputWindowAllowsForwarding = false
+    var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
+    var interactiveRegionsByScreen: [CGDirectDisplayID: [InteractiveRegion]] = [:]
     func eventButtonMask(_ event: NSEvent) -> Int { event.buttons }
     func pointerIdentifier(for event: NSEvent) -> Int { 1 }
     func domMouseButton(for event: NSEvent) -> Int { 0 }
@@ -60,6 +86,7 @@ struct Window { let frame = NSRect(x: 0, y: 0, width: 100, height: 100); var scr
         case .leftMouseDown: "pointerdown"
         case .leftMouseUp: "pointerup"
         case .scrollWheel: "wheel"
+        default: nil
         }
     }
     // PRODUCTION_METHODS
@@ -82,13 +109,15 @@ struct Window { let frame = NSRect(x: 0, y: 0, width: 100, height: 100); var scr
         expect(firstMove == "window.__myWallpaperSetPassiveMouseState(true, 0.250000, 0.250000, 0); " +
                "window.__myWallpaperDispatchMouseEvent('pointermove', 0.250000, 0.250000, 0, 0, 1);",
                "passive state must precede movement in one delivery")
-        expect(adapter.hitTests == 1, "poll must hit-test before rejecting duplicate position")
+        expect(NSWindow.hitTests == 1, "poll must hit-test before rejecting duplicate position")
 
-        adapter.desktopAllowsInput = false // A window covers a stationary pointer.
+        NSWindow.targetNumber = 901
+        PlaybackDesktopInputAdmission.admits = false // A window covers a stationary pointer.
         adapter.forwardPolledPointerLocationToWallpaper()
-        expect(adapter.hitTests == 2 && surface.webView.scripts.count == 2, "covering desktop clears hover at same point")
+        expect(NSWindow.hitTests == 2 && surface.webView.scripts.count == 2, "covering desktop clears hover at same point")
         expect(surface.webView.scripts.last!.contains("SetPassiveMouseState(false"), "desktop cover emits leave")
-        adapter.desktopAllowsInput = true
+        NSWindow.targetNumber = 900
+        PlaybackDesktopInputAdmission.admits = true
         adapter.forwardPolledPointerLocationToWallpaper()
         expect(surface.webView.scripts.count == 3, "desktop admission after leave must replay unchanged point")
 
@@ -135,6 +164,52 @@ struct Window { let frame = NSRect(x: 0, y: 0, width: 100, height: 100); var scr
         adapter.clearSyntheticHoverState()
         expect(adapter.lastPassivePointerLocation == nil && adapter.lastHoveredScreenID == nil,
                "teardown clears passive state even after its surface has gone")
+        let second = HostSurface(2)
+        adapter.surfaces = [1: replacement, 2: second]
+        NSWindow.targetNumber = -1
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.scrollWheel), screenLocation: NSPoint(x: 110, y: 51)) == nil
+            && adapter.cachedDesktopInputWindowNumber == nil, "unknown window resets cache and denies delivery")
+        let beforeOutside = NSWindow.hitTests
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.scrollWheel), screenLocation: NSPoint(x: 900, y: 51)) == nil
+            && NSWindow.hitTests == beforeOutside, "screen miss never asks the window server")
+        NSWindow.targetNumber = 1000
+        PlaybackDesktopInputAdmission.admits = false
+        let beforeExternal = PlaybackDesktopInputAdmission.checks
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseDown), screenLocation: NSPoint(x: 19, y: 31)) == nil,
+            "gesture must start on desktop")
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseDown), screenLocation: NSPoint(x: 19, y: 31)) == nil
+            && PlaybackDesktopInputAdmission.checks == beforeExternal + 1, "foreign window rejection uses the existing exact cached decision")
+        NSWindow.targetNumber = second.window.windowNumber
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseDragged), screenLocation: NSPoint(x: 108, y: 30)) == nil,
+            "drag originating outside remains rejected when it crosses onto wallpaper")
+        NSWindow.frameReads = 0
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseDown), screenLocation: NSPoint(x: 108, y: 30)) === second
+            && NSWindow.frameReads <= 2, "admitted own window chooses the screen once even with two surfaces")
+        NSWindow.targetNumber = 1000
+        let beforeDrag = NSWindow.hitTests
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseDragged), screenLocation: NSPoint(x: 19, y: 31)) === second
+            && NSWindow.hitTests == beforeDrag, "continuation keeps original desktop owner after crossing")
+        adapter.surfaces.removeValue(forKey: 2)
+        expect(adapter.destinationSurfaceForMouseEvent(NSEvent(.leftMouseUp), screenLocation: NSPoint(x: 19, y: 31)) == nil
+            && adapter.admittedDesktopGestureScreenByButton.isEmpty, "removed surface cannot receive the old gesture")
+
+        let regions = adapter.parseInteractiveRegions(from: ["regions": [
+            ["id": "first", "x": "0.2", "y": 0.2, "width": 0.1, "height": 0.1, "allowsClick": false, "allowsDrag": "yes"],
+            ["id": "second", "x": 0.25, "y": 0.25, "width": 0.1, "height": 0.1],
+            ["id": "invalid", "x": 0.5, "y": 0.5, "width": 0.0, "height": "invalid"],
+        ]])!
+        expect(regions.count == 2, "malformed rows remain ignored")
+        adapter.interactiveRegionsByScreen[1] = regions
+        expect(adapter.interactiveRegionHit(normalizedX: 0.28, normalizedY: 0.26, screenID: 1)?.allowsClick == false,
+            "overlap keeps first region and its original click policy")
+        expect(adapter.interactiveRegionPreheatHit(normalizedX: 0.19, normalizedY: 0.25, screenID: 1)?.allowsDrag == true
+            && adapter.interactiveRegionHit(normalizedX: 0.19, normalizedY: 0.25, screenID: 1) == nil,
+            "preheat margin does not expand true event admission")
+        expect(adapter.interactiveRegionPreheatHit(normalizedX: 0.22, normalizedY: 0.22, screenID: 2) == nil,
+            "registration is limited to its own display")
+        adapter.resetInteractiveRegions()
+        expect(adapter.interactiveRegionPreheatHit(normalizedX: 0.22, normalizedY: 0.22, screenID: 1) == nil,
+            "reset drops prior preheat geometry")
         print("passive pointer checks passed")
     }
 }
@@ -149,9 +224,22 @@ class WebPassivePointerDeliveryTests(unittest.TestCase):
             "func forwardPolledPointerLocationToWallpaper(", "func clearSyntheticHoverState(",
             "func admitPassivePointerMove(", "func forwardPassiveMouseEvent(", "func passiveMouseScript(",
         ])
-        methods += "\n" + "\n".join(method(hit_testing, marker) for marker in [
-            "func targetSurface(", "func normalizedPoint(",
+        methods += "\n" + "\n".join(method(forwarding, marker) for marker in [
+            "func destinationSurfaceForMouseEvent(", "func desktopGestureButtonNumber(",
+            "func isDesktopGestureStart(", "func isDesktopGestureContinuation(",
         ])
+        methods += "\n" + "\n".join(method(hit_testing, marker) for marker in [
+            "func targetSurface(", "func normalizedPoint(", "func admittedPointerSurface(",
+            "func resetDesktopInputEligibilityCache(",
+        ])
+        interactive = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+InteractiveRegions.swift").read_text()
+        methods += "\n" + "\n".join(method(interactive, marker) for marker in [
+            "func resetInteractiveRegions(", "func interactiveRegionHit(", "func interactiveRegionPreheatHit(",
+            "func parseInteractiveRegions(", "func normalizedCGFloat(", "func normalizedBool(",
+        ])
+        declarations = (HOST / "WebWallpaperHostTypes.swift").read_text()
+        methods += "\n" + source_block(declarations, "struct InteractiveRegion {")
+        methods += "\n" + next(line for line in declarations.splitlines() if "static let hoverPreheatInset:" in line)
         with tempfile.TemporaryDirectory(prefix="mwx-web-passive-pointer-") as temporary:
             source = Path(temporary) / "Harness.swift"
             binary = Path(temporary) / "harness"

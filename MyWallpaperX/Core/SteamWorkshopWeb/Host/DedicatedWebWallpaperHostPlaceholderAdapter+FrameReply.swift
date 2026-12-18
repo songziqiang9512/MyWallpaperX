@@ -21,7 +21,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let volumeLiteral = String(format: "%.6f", effectiveVolume)
         let playbackRateLiteral = String(format: "%.6f", currentPlaybackRate)
         let pausedLiteral = paused ? "true" : "false"
-        let spectrumLiteral: String
+        let spectrumLiteral: Substring
         let now = ProcessInfo.processInfo.systemUptime
         let hasAudioDemand = frameEndpointRegistry.endpoints(in: webView).contains {
             $0.audioDemandActive && $0.isLeaseValid(now: now)
@@ -31,11 +31,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // runtime spectrum may still update the transport cache after the
             // final consumer retires; it cannot restore bars in a passive page.
             spectrumLiteral = "new Array(128).fill(0)"
-        } else if let levels = currentSpectrumLevels {
-            let joinedLevels = WebWallpaperSpectrumPush.literals(for: levels)
-            spectrumLiteral = "[\(joinedLevels)]"
         } else {
-            spectrumLiteral = "null"
+            spectrumLiteral = currentSpectrumPush?.arrayLiteral() ?? "null"
         }
         return """
         (() => {
@@ -70,7 +67,20 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint,
         webView: WKWebView
     ) {
-        var script = compatibilityStateScript(for: webView)
+        let script = compatibilityStateScript(for: webView) + directoryReplayScript(for: webView)
+        let sequence = endpoint.advancePushSequence()
+        webView.evaluateJavaScript(
+            sequencedPushScript(script, sequence: sequence),
+            in: endpoint.frameInfo,
+            in: .page
+        ) { _ in }
+    }
+
+    /// Committed directory state is shared by the first main-document ACK and
+    /// the complete child-frame snapshot. Neither route starts a new scan.
+    func directoryReplayScript(for webView: WKWebView) -> String {
+        guard !directorySnapshotsByProperty.isEmpty || !directoryAccessErrorsByProperty.isEmpty else { return "" }
+        var script = ""
         // A new document may register after the request's directory scan has
         // completed. Replay the committed snapshot to this frame without
         // enumerating the same directories again for every screen/hello.
@@ -82,7 +92,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                   let snapshot = directorySnapshotsByProperty[directory.name],
                   snapshot.sourceDirectoryPath == current.path else { continue }
             let property = WebWallpaperHostSupport.javaScriptQuotedString(directory.name)
-            let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: snapshot.filesByPath.keys.sorted())
+            let files = snapshot.replayFileArray()
             script += "\nwindow.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(files), []);"
         }
         let currentPropertyNames = Set(directoryProperties.map(\.name))
@@ -93,12 +103,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let message = WebWallpaperHostSupport.javaScriptQuotedString(error)
             script += "\nwindow.__myWallpaperNotifyDirectoryAccessError(\(property), \(message));"
         }
-        let sequence = endpoint.advancePushSequence()
-        webView.evaluateJavaScript(
-            sequencedPushScript(script, sequence: sequence),
-            in: endpoint.frameInfo,
-            in: .page
-        ) { _ in }
+        return script
     }
 
     /// D5 唯一推送投递面：逐已注册 endpoint 定向 evaluateJavaScript（.page

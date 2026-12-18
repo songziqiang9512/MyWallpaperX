@@ -209,13 +209,13 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
             await pixabayCache.clearAll()
             let epoch = await pixabayCache.publicationGeneration()
             let target = ThumbnailRequest(width: 512, height: 288, mode: .fit)
-            await pixabayCache.store(data: original, for: remote, generation: epoch)
+            await pixabayCache.store(ThumbnailEncodedSource(original), for: remote, generation: epoch)
             let first = await pixabayCache.image(for: remote, request: target, priority: .visible)
             checks["onlineReadyPixelsAvailableSynchronously"] = first != nil && pixabayCache.readyImage(for: remote, request: target) === first
             let explicitURL = remote.appendingPathComponent("same-generation-new-data")
             let inputs = ThumbnailCache(namespace: "known-online-input-" + UUID().uuidString)
             func prepare(_ bytes: Data) async -> NSImage? {
-                for await image in inputs.prepare(bytes, forKey: explicitURL.absoluteString, request: target) { return image }
+                for await image in inputs.prepare(ThumbnailEncodedSource(bytes), forKey: explicitURL.absoluteString, request: target) { return image }
                 return nil
             }
             let explicitRed = await prepare(stillBytes(width: 160, height: 160))
@@ -231,7 +231,7 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
                 && (color(readyBlue)?.blueComponent ?? 0) > 0.9 && (color(readyBlue)?.redComponent ?? 1) < 0.1
             let warmHook = ReuseCounter()
             var deniedWarm: NSImage?
-            for await image in inputs.prepare(blueBytes,
+            for await image in inputs.prepare(ThumbnailEncodedSource(blueBytes),
                 forKey: explicitURL.absoluteString, request: target, beforePublication: {
                     warmHook.increment("calls"); return false
                 }) { deniedWarm = image }
@@ -247,12 +247,12 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
             await pixabayCache.clearAll()
             try? Data().write(to: root.appendingPathComponent("online-http-release"))
             let late = await stale.value
-            await pixabayCache.store(data: original, for: remote, generation: epoch)
-            let raw = await pixabayCache.cachedData(for: remote)
+            await pixabayCache.store(ThumbnailEncodedSource(original), for: remote, generation: epoch)
+            let raw = await pixabayCache.cachedEncodedSource(for: remote)
             checks["onlineClearRejectsOldVisibleAndPrefetchPublication"] = late == nil && raw == nil
                 && pixabayCache.readyImage(for: remote, request: target) == nil
             let next = await pixabayCache.publicationGeneration()
-            await pixabayCache.store(data: original, for: remote, generation: next)
+            await pixabayCache.store(ThumbnailEncodedSource(original), for: remote, generation: next)
             let fresh = await pixabayCache.image(for: remote, request: target, priority: .visible)
             checks["onlineNewGenerationStillPublishesNormally"] = fresh != nil
             await pixabayCache.clearAll()

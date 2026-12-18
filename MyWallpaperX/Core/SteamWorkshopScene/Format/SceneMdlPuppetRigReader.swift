@@ -509,48 +509,42 @@ nonisolated enum SceneMdlPuppetRigReader {
         }
         let indexOffset = layout.vertexStride - 40
         let weightOffset = layout.vertexStride - 24
-        var result: [SceneMdlPuppetRig.VertexWeights] = []
-        result.reserveCapacity(layout.vertexCount)
-        for vertexIndex in 0..<layout.vertexCount {
-            let base = vertexDataOffset + vertexIndex * layout.vertexStride
-            let indices = SIMD4<UInt32>(
-                readUInt32(data, at: base + indexOffset),
-                readUInt32(data, at: base + indexOffset + 4),
-                readUInt32(data, at: base + indexOffset + 8),
-                readUInt32(data, at: base + indexOffset + 12)
-            )
-            let weights = SIMD4<Float>(
-                readFloat(data, at: base + weightOffset),
-                readFloat(data, at: base + weightOffset + 4),
-                readFloat(data, at: base + weightOffset + 8),
-                readFloat(data, at: base + weightOffset + 12)
-            )
-            var sum: Float = 0
-            var hasWeight = false
-            for influence in 0 ..< 4 {
-                let weight = weights[influence]
-                guard indices[influence] < UInt32(boneCount),
-                      weight.isFinite,
-                      weight >= 0,
-                      weight <= 1 + weightTolerance
-                else {
+        return try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            var result: [SceneMdlPuppetRig.VertexWeights] = []
+            result.reserveCapacity(layout.vertexCount)
+            for vertexIndex in 0..<layout.vertexCount {
+                let base = vertexDataOffset + vertexIndex * layout.vertexStride
+                let indices = lanes(bytes, at: base + indexOffset)
+                let rawWeights = lanes(bytes, at: base + weightOffset)
+                let weights = SIMD4(Float(bitPattern: rawWeights.x), Float(bitPattern: rawWeights.y),
+                                    Float(bitPattern: rawWeights.z), Float(bitPattern: rawWeights.w))
+                var sum: Float = 0
+                var hasWeight = false
+                for influence in 0 ..< 4 {
+                    let weight = weights[influence]
+                    guard indices[influence] < UInt32(boneCount),
+                          weight.isFinite,
+                          weight >= 0,
+                          weight <= 1 + weightTolerance
+                    else {
+                        throw SceneMdlPuppetRigReadError.invalidVertexWeights(vertexIndex)
+                    }
+                    sum += weight
+                    hasWeight = hasWeight || weight > weightTolerance
+                }
+                guard hasWeight, abs(sum - 1) <= weightTolerance else {
                     throw SceneMdlPuppetRigReadError.invalidVertexWeights(vertexIndex)
                 }
-                sum += weight
-                hasWeight = hasWeight || weight > weightTolerance
+                result.append(.init(boneIndices: indices, boneWeights: weights))
             }
-            guard hasWeight, abs(sum - 1) <= weightTolerance else {
-                throw SceneMdlPuppetRigReadError.invalidVertexWeights(vertexIndex)
-            }
-            result.append(.init(boneIndices: indices, boneWeights: weights))
+            return result
         }
-        guard result.count == layout.vertexCount else {
-            throw SceneMdlPuppetRigReadError.vertexCountMismatch(
-                expected: layout.vertexCount,
-                actual: result.count
-            )
-        }
-        return result
+    }
+
+    private static func lanes(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> SIMD4<UInt32> {
+        let words = bytes.loadUnaligned(fromByteOffset: offset, as: SIMD4<UInt32>.self)
+        return SIMD4(UInt32(littleEndian: words.x), UInt32(littleEndian: words.y),
+                     UInt32(littleEndian: words.z), UInt32(littleEndian: words.w))
     }
 
     private static func readMatrix(

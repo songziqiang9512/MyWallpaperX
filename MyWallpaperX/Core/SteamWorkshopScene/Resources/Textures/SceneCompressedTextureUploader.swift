@@ -102,14 +102,14 @@ nonisolated struct SceneCompressedTextureUploader {
         ) else {
             return .decodeFailed("TEX container has an invalid mip chain")
         }
-        var selectedImages = selectedMips.enumerated().compactMap { level, mip in
+        let selectedInputs = selectedMips.enumerated().compactMap { level, mip in
             let imageWidth = purpose.preservesSourceChannels
                 ? mip.width
                 : max(1, container.imageWidth >> level)
             let imageHeight = purpose.preservesSourceChannels
                 ? mip.height
                 : max(1, container.imageHeight >> level)
-            return SceneBCTextureDecoder.decode(
+            return SceneBCTextureDecoder.Input(
                 blockData: mip.data,
                 storedWidth: mip.width,
                 storedHeight: mip.height,
@@ -118,9 +118,9 @@ nonisolated struct SceneCompressedTextureUploader {
                 format: format
             )
         }
-        guard selectedImages.count == selectedMips.count,
-              let width = selectedImages.first?.width, let height = selectedImages.first?.height,
-              SceneTexContainer.valid2DMipDimensions(selectedImages.map { ($0.width, $0.height) }) else {
+        guard selectedInputs.count == selectedMips.count,
+              let width = selectedInputs.first?.width, let height = selectedInputs.first?.height,
+              SceneTexContainer.valid2DMipDimensions(selectedInputs.map { ($0.width, $0.height) }) else {
             return .decodeFailed("BC mip data does not match its stored block layout")
         }
         guard SceneImageTextureUploader.supports2DExtent(width: width, height: height) else {
@@ -133,19 +133,16 @@ nonisolated struct SceneCompressedTextureUploader {
             height: height,
             mipmapped: false
         )
-        descriptor.mipmapLevelCount = selectedImages.count
+        descriptor.mipmapLevelCount = selectedInputs.count
         descriptor.usage = .shaderRead
         descriptor.storageMode = .shared
         guard let texture = device.makeSceneTexture(descriptor: descriptor) else {
             return .textureAllocationFailed(width: width, height: height)
         }
 
-        for level in selectedImages.indices {
-            if !purpose.preservesSourceChannels {
-                // Mutate the only CPU copy after the same allocation and mip checks.
-                selectedImages[level].premultiplyAlpha(format: format)
-            }
-            let image = selectedImages[level]
+        for (level, input) in selectedInputs.enumerated() {
+            var image = input.decode()
+            if !purpose.preservesSourceChannels { image.premultiplyAlpha(format: format) }
             image.rgba.withUnsafeBytes { rawBuffer in
                 texture.replace(
                     region: MTLRegionMake2D(0, 0, image.width, image.height),

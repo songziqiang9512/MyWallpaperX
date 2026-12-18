@@ -313,6 +313,20 @@ class ScenePkgReaderTests(unittest.TestCase):
     def test_duplicate_fd_outlives_caller_and_has_independent_lifetime(self):
         self.assert_case("duplicate-fd")
 
+    def test_index_records_cross_read_windows_without_consuming_neighbor_fields(self):
+        # Boundaries include a split path-length or offset/size pair, UTF-8
+        # bytes across the boundary, and a single record larger than a window.
+        for adjustment in (-4, -2, 0, 2, 4):
+            prefix = "p" * (16384 - 27 + adjustment)
+            entries = [(prefix, b"first"), ("images/跨页.png", b"second"),
+                       ("long/" + "外" * 6000 + ".bin", b"third"), ("last", b"fourth")]
+            with self.subTest(adjustment=adjustment):
+                result = self.run_case("equivalence", entries=entries)
+                self.assertEqual(result["paths"], [name for name, _ in entries])
+                self.assertEqual([base64.b64decode(value) for value in result["payloads"]],
+                                 [payload for _, payload in entries])
+                self.assertTrue(result["newFDParsesSameTableAndRevision"])
+
     def test_index_budget_boundaries_and_explicit_compatibility_policy(self):
         # These are caller budgets, not PKGV format limits. Playback's explicit
         # compatibility policy still accepts the same structurally valid tables.

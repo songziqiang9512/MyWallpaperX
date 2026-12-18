@@ -74,7 +74,12 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
 // generic action dispatcher and real Steam discard/JobStore execute unchanged.
 @MainActor final class PixabayActions {
     struct Entry { let id: Int; let localURL: URL; let isAvailable: Bool }
-    struct Content { var entries: [Entry] = [] }
+    struct Content {
+        var entries: [Entry] = []
+    func entry(id: Int, requiringAvailability: Bool = false) -> Entry? {
+        entries.first { $0.id == id && (!requiringAvailability || $0.isAvailable) }
+    }
+    }
     var downloadedContent = Content()
     func retryDownload(id: Int, tierCode: String?, replacedRevision: String? = nil) {}
     func cancelDownload(id: Int, attemptID: UUID) {}

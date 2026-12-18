@@ -148,14 +148,16 @@
 - Pixabay 浏览网格重建时仍发原下载扫描状态，再由原后台检查资源。同步投影按下载记录名称、在线作品标题、当前本地路径（最后为 ID）的原优先级按需读取，下载徽标直接从此批可用条目构成；扫描代次、真实权限及状态和徽标的发布顺序不变。
 - Video复用现有在途SQLite初载、失败完整fallback与startup journal合并；首份内容只等待索引读取，不再等待媒体stat/metadata。不把当前索引塞入旧迁移冻结结果，不重复读取SQLite，不新增全局ready状态。目录直接订阅 VideoLibraryIndex。已确认的相同 ID 与路径沿用上次可用性和资源版本，仅标题或元数据变化时同步发布一次。新增或换路径的行交给 VideoLibraryLocalFiles 在后台探测。显式刷新或上次检查未完成时重查，不能用首屏暂存的值冒充已确认结果。可见项仍按原节奏检查同路径换版。 [Video 详情源更新](wallpaper-quality-settings-plan.md#video-inspector-source-recovery)
   [视频目录投影](../../MyWallpaperX/App/WallpaperLibraryCatalogController.swift)只从同一原始 ID 的首条旧记录读取可用性和资源版本，路径也须逐字节相同。位置表只记录 ID 与行号：仅当键数等于新行数、每个键都只有一个位置且与新行号逐项一致时才复用。重复 ID、增删或换序仍按来源顺序重新分组。位置未变不代表文件已确认，换路径仍交给后台核实。Video 卡片与 locator 共用本次求得的同一标题；原记录缺标题时仍沿用文件名回退。
+  [视频元数据补齐](../../MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex%2BMetadata.swift)在主线程找到首个缺字段行后复用已发布快照，不复制待检查视频。后台仍先发布可取得的大小，再读取需要的 AV 轨道；只传递同一快照内有文件且缺时长或分辨率的行号。已知字段、旧行重导入、新回执和取消检查按原边界处理。
   启动期间的变更按每次发布的新旧行各解析一次路径，删除按旧序记录，同路径更新对照第一条旧记录。`WallpaperIndexStartupChanges` 回放时只为受影响路径保留首个基线位置，只改全库标签或清空预览时跳过基线路径解析。SQLite 批量读写在语句内复用标签编解码器，空标签仍存为 `[]`。
 - SIL直接使用已读JSON行，缺失文件对账移到原服务后台；只在当前记录仍匹配时提交，保现用户操作/关系和源文件。未完成检查不等于文件丢失。
-  静图也只在每个原始 ID 唯一且行号完全相同时复用位置表。目录按首条旧记录和逐字节相同的路径取得可用性；只有上轮检查已完成、没有显式刷新时，才把结果与本次有序图片快照一起交给[文件检查](../../MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift)。逐行的已知可用、已知不可用或未知不能跨快照使用。未知项仍在后台逐行探测，文件回执按原顺序返回。整库沿用本次首发的位置表，可见子集与重新定位只对自己的输入分组。唯一 ID 直接读取对应行，同 ID 只共享最后一条的文件结果，各行的标题和元数据仍独立。取消或过期的回执不发布。
+  静图也只在每个原始 ID 唯一且行号完全相同时复用位置表。目录按首条旧记录和逐字节相同的路径取得可用性；只有上轮检查已完成、没有显式刷新时，才把结果与本次有序图片快照一起交给[文件检查](../../MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift)。逐行的已知可用、已知不可用或未知不能跨快照使用。未知项仍逐行探测；同一 utility 任务直接消费 Sendable 图片快照并生成有序条目，主线程不另收集路径或重跑最终投影。整库沿用本次首发的位置表，可见子集与重新定位只对自己的输入分组。唯一 ID 直接把文件结果交给对应行；只有重复 ID 才保留中间文件回执，按最后一条的文件结果投影，但各行标题和元数据仍独立。取消或过期的回执不发布。
   SIL 的首份临时条目只投影 Foundation 的 URL 路径文本，不消费 URL 的目录标记。普通绝对路径直接指定非目录构造，避免主线程逐条判断文件类型；相对路径、特殊根部及尾分隔符等仍走原构造。[Foundation 的 path 合同](https://developer.apple.com/documentation/foundation/nsurl/path?language=objc)不保留目录尾斜杠。此结果不是文件事实或授权；真实文件存在性、目录、可读性、代次与后继路径的选择保持原后台链路。Linux 配对基准只测真实 JSON 读取至首份目录发布，不等于 AppKit 首屏像素或 macOS 冷盘时延。
   图片尺寸修复只提交缺宽或高的行，回写时核对加载代次、记录 ID、路径和待补字段，保留已补齐的值。整批导入没有合格候选时仍返回逐项结果，跳过为去重而解析全库路径。
 - 本地持久关系的缺行只有在相关来源完成初载后才可成为缺失卡；已有内容保持，初始交付沿现loadedProviders/索引回调，不以固定延迟掩盖。后台确认不可用时沿原能力/提示更新，不向播放路径授予缓存许可。
 - Steam 仅在当前资料库根目录匹配时恢复展示快照，登录状态和临时下载意图不入快照，不另建目录缓存。后台[安装记录扫描](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BDownloadLibrarySync.swift)按更新时间从新到旧稳定排列行号，同一时刻保持发现顺序，未换序时复用原数组。
   写入和恢复各自只保留 `.ready` 且没有账号意图的本地行；全部合格时无需复制筛选结果。恢复只标记解码得到的展示行，不代表完整扫描成功，也不触发自动恢复播放。原有单次在途扫描与代次检查继续对账；读取失败明确提示并保留旧基线，不按成功空库处理。见[扫描排序](../../script/tests/steam/test_steam_library_legacy_discovery.py)和[快照恢复与竞态用例](../../script/tests/steam/test_steam_library_reload_coalescing.py)。
+  [Steam 已载目录](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BLibraryContent.swift)在原主线程边界过滤账号并捕获任务进度；同一个可取消的资料库后台任务复用旧可用性、核对实际文件并输出按源顺序的卡片。复用仍按首个旧卡和首条旧记录，重复引用的结果仍由最后一条可用性回执决定、各行保留自己的内容元数据。首次暂存展示和显式播放前的来源校验不变。
 
 **缩略图方案。** 复用原ThumbnailCache、严格LRU与磁盘派生图，不另建全库位图副本、轮询或第二缓存owner。
 

@@ -38,7 +38,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         ) throws {
             guard SceneResolvedMaterialProgramDerivation.validPreparedStages(preparedShader),
                   (0 ..< 31).contains(frontend.uniformBufferIndex),
-                  SceneResolvedMaterialProgramDerivation.uniqueAndValid(frontend.uniformLayout) else {
+                  frontend.uniformLayout.validate(requiresProgramOrder: true) else {
                 throw Failure(phase: .frontend, code: .shaderFrontendFailed)
             }
             let slots = frontend.textureBindings.map(\.slot)
@@ -330,29 +330,6 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
         ]
     }
 
-    static func uniqueAndValid(
-        _ layout: SceneAuthoredShaderUniformLayout
-    ) -> Bool {
-        guard layout.byteSize >= 0,
-              layout.byteSize <= 4_096,
-              layout.byteSize.isMultiple(of: 16),
-              Set(layout.fields.map(\.name)).count == layout.fields.count else {
-            return false
-        }
-        var end = 0
-        for field in layout.fields {
-            guard !field.name.isEmpty,
-                  field.offset >= end,
-                  field.offset.isMultiple(of: field.type.alignment),
-                  field.arrayCount.map({ (1 ... 64).contains($0) }) ?? true,
-                  field.offset <= layout.byteSize - field.storageByteSize else {
-                return false
-            }
-            end = field.offset + field.storageByteSize
-        }
-        return end <= layout.byteSize
-    }
-
     private static func resolveTextures(
         _ slots: [Program.TextureSlot?],
         prepared: Program.PreparedAssembly
@@ -453,23 +430,27 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
         guard resolved.count == bindings.count else { return nil }
         var bytes = Data(count: prepared.frontendProgram.uniformLayout.byteSize)
         var dynamic: [Program.ExactDynamicUniformIdentity] = []
-        for (binding, value) in zip(bindings, resolved) {
-            let field = binding.field
-            guard value.encodedValue.count == field.storageByteSize else { return nil }
-            bytes.replaceSubrange(
-                field.offset ..< field.offset + field.storageByteSize,
-                with: value.encodedValue
-            )
-            if case let .dynamic(prepared) = binding.source {
-                guard let resolvedSource = value.resolvedSource else { return nil }
-                dynamic.append(.init(
-                    target: prepared.declaration.target,
-                    declaredSource: prepared.contributor,
-                    resolvedSource: resolvedSource,
-                    scriptAttachments: prepared.declaration.scriptAttachments
-                ))
+        let filled = bytes.withUnsafeMutableBytes { (destination: UnsafeMutableRawBufferPointer) -> Bool in
+            for (binding, value) in zip(bindings, resolved) {
+                let field = binding.field
+                guard value.encodedValue.count == field.storageByteSize else { return false }
+                value.encodedValue.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
+                    let range = field.offset ..< field.offset + field.storageByteSize
+                    destination[range].copyBytes(from: source)
+                }
+                if case let .dynamic(prepared) = binding.source {
+                    guard let resolvedSource = value.resolvedSource else { return false }
+                    dynamic.append(.init(
+                        target: prepared.declaration.target,
+                        declaredSource: prepared.contributor,
+                        resolvedSource: resolvedSource,
+                        scriptAttachments: prepared.declaration.scriptAttachments
+                    ))
+                }
             }
+            return true
         }
+        guard filled else { return nil }
         return UniformProjection(bytes: bytes, dynamic: dynamic)
     }
 }

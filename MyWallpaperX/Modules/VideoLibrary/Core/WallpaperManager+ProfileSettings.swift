@@ -12,6 +12,7 @@ extension WallpaperManager {
         guard patches.contains(where: { $0.target.reference.provider == .videoLibrary }) else { return }
         var target = wallpapers
         var lookup = PersonalSettingsSourcePatch.RowLookup()
+        var appendPaths = PersonalSettingsSourcePatch.AppendPaths()
         for patch in patches where patch.target.reference.provider == .videoLibrary {
             let ref = patch.target.reference
             let index = lookup.firstIndex(of: ref, count: target.count) { target[$0].id }
@@ -24,9 +25,8 @@ extension WallpaperManager {
                     lastUsed: old.lastUsed, tags: old.tags, fileSize: old.fileSize, duration: old.duration, resolution: old.resolution,
                     firstIndexedAt: old.firstIndexedAt ?? patch.target.firstIndexedAt)
             } else {
-                guard !target.contains(where: { normalizedPath($0.path) == normalizedPath(patch.target.path) }) else {
-                    throw PersonalSettingsError.sourceChanged
-                }
+                try appendPaths.check(patch.target.path, count: target.count, pathAt: { target[$0].path },
+                                      normalize: normalizedPath)
                 target.append(VideoWallpaper(id: ref.sourceID, title: patch.target.title, path: patch.target.path, lastUsed: .distantPast,
                                              firstIndexedAt: patch.target.firstIndexedAt))
             }

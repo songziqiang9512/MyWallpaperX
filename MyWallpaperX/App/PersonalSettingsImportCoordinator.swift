@@ -56,14 +56,15 @@ import ImageIO
         let state = collections.snapshot
         let covers = try await collections.playlistCoverAssets(ids: Set(state.playlists.compactMap(\.customCoverAssetID)),
                                                                expectedEpoch: state.resetEpoch)
-        let payload = try LibraryPersonalSettings.export(sources: sources, preferences: preferences,
-                                                        state: state, coverAssets: covers)
-        let worker = Task.detached(priority: .utility) {
+        let exportedAt = Date()
+        let worker = Task.detached(priority: .utility) { [preferences] in
+            let payload = try LibraryPersonalSettings.export(sources: sources, preferences: preferences,
+                state: state, coverAssets: covers, at: exportedAt)
             try LibraryPersonalSettings.encode(payload).write(to: url, options: .atomic)
+            return PersonalSettingsExportSummary(wallpaperCount: payload.collections.favoriteStates.count,
+                tagCount: payload.collections.playlists.count)
         }
-        try await worker.value
-        return .init(wallpaperCount: payload.collections.favoriteStates.count,
-                     tagCount: payload.collections.playlists.count)
+        return try await worker.value
     }
 
     func importPersonalSettings(from url: URL) async throws -> PersonalSettingsImportSummary {

@@ -136,6 +136,35 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
             directory: lru, sizeLimit: 8, interval: 0, expireBefore: cutoff)
             && !fileManager.fileExists(atPath: leastUsed.path) && fileManager.fileExists(atPath: recent.path)
 
+        // Equal dates use the actual enumerator order even on the short
+        // prefix. Zero-byte oldest files force continuation into the rest.
+        for emptyPrefix in [false, true] {
+            let bulk = try directory(emptyPrefix ? "trim-bulk-fallback" : "trim-bulk-prefix")
+            for index in 0..<160 {
+                _ = try file(bulk, "entry-\(index)", bytes: emptyPrefix && index < 12 ? 0 : 4,
+                             modified: now, used: emptyPrefix && index < 12 ? expired : now)
+            }
+            let keys: Set<URLResourceKey> = [.fileSizeKey, .contentAccessDateKey, .contentModificationDateKey]
+            let enumeration = fileManager.enumerator(at: bulk, includingPropertiesForKeys: Array(keys),
+                                                      options: [.skipsHiddenFiles, .skipsPackageDescendants])!
+            let entries = try enumeration.compactMap { value -> (URL, Int, Date)? in
+                guard let url = value as? URL else { return nil }
+                let values = try url.resourceValues(forKeys: keys)
+                return (url, values.fileSize ?? 0, values.contentAccessDate ?? values.contentModificationDate ?? .distantPast)
+            }
+            let total = entries.reduce(0) { $0 + $1.1 }
+            var expected = Set<String>()
+            var removedBytes = 0
+            for (url, bytes, _) in entries.sorted(by: { $0.2 < $1.2 }) where removedBytes < 8 {
+                expected.insert(url.path)
+                removedBytes += bytes
+            }
+            let trimmed = ThumbnailCache.trimDiskCache(directory: bulk, sizeLimit: UInt64(total - 8), interval: 0)
+            let removed = Set(entries.compactMap { fileManager.fileExists(atPath: $0.0.path) ? nil : $0.0.path })
+            checks[emptyPrefix ? "trimBulkZeroBytePrefixContinuesStableOrder" : "trimBulkNearCapPreservesEnumerationTies"] =
+                trimmed && removed == expected
+        }
+
         let throttled = try directory("throttled")
         checks["trimInitialDirectoryScanRuns"] = ThumbnailCache.trimDiskCache(
             directory: throttled, sizeLimit: 8, interval: 86400, expireBefore: cutoff)

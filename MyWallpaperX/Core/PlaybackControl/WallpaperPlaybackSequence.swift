@@ -483,19 +483,40 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             position = snapshot.entries.firstIndex { $0.reference == session.reference }
         }
         if !snapshot.entries.isEmpty, position == nil {
-            let references = snapshot.entries.map(\.reference), members = Set(references)
-            let old = session.snapshot.entries
-            let cursor = session.cursor
-            func survivingOrder(_ direction: Direction) -> [WallpaperReference] {
-                guard let cursor else { return direction == .next ? session.removedNext : session.removedPrevious }
-                return orderedIndices(after: cursor, count: old.count, direction: direction).map { old[$0].reference }
+            let members = Set(snapshot.entries.lazy.map(\.reference))
+            func surviving(_ order: some Swift.Sequence<WallpaperReference>) -> ([WallpaperReference], Set<WallpaperReference>) {
+                var unplaced = members
+                var result: [WallpaperReference] = []
+                for reference in order where unplaced.remove(reference) != nil {
+                    result.append(reference)
+                    if unplaced.isEmpty { break }
+                }
+                return (result, unplaced)
             }
-            let next = survivingOrder(.next), previous = survivingOrder(.previous)
-            session.removedNext = next.filter { members.contains($0) }
-            session.removedPrevious = previous.filter { members.contains($0) }
-            var nextSeen = Set(session.removedNext), previousSeen = Set(session.removedPrevious)
-            session.removedNext += references.filter { nextSeen.insert($0).inserted }
-            session.removedPrevious += references.reversed().filter { previousSeen.insert($0).inserted }
+            var (next, nextNew): ([WallpaperReference], Set<WallpaperReference>)
+            var (previous, previousNew): ([WallpaperReference], Set<WallpaperReference>)
+            if let cursor = session.cursor {
+                let old = session.snapshot.entries
+                (next, nextNew) = surviving(orderedIndices(after: cursor, count: old.count, direction: .next).lazy.map {
+                    old[$0].reference
+                })
+                // The removed current item is absent from the new membership.
+                // Traversing the old ring backwards reverses its survivors.
+                (previous, previousNew) = (Array(next.reversed()), nextNew)
+            } else {
+                // Earlier insertions may give the stored directions different
+                // boundaries. Filter each, rather than reversing either one.
+                (next, nextNew) = surviving(session.removedNext)
+                (previous, previousNew) = surviving(session.removedPrevious)
+            }
+            if !nextNew.isEmpty {
+                for entry in snapshot.entries where nextNew.contains(entry.reference) { next.append(entry.reference) }
+            }
+            if !previousNew.isEmpty {
+                for entry in snapshot.entries.reversed() where previousNew.contains(entry.reference) { previous.append(entry.reference) }
+            }
+            session.removedNext = next
+            session.removedPrevious = previous
         } else { session.removedNext = []; session.removedPrevious = [] }
         session.snapshot = snapshot
         session.cursor = position

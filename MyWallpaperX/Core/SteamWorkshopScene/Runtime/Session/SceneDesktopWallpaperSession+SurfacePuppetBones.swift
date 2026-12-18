@@ -138,40 +138,31 @@ extension SceneDesktopWallpaperSession.Surface {
 #endif
         for (layerID, pose) in poseFrame.posesByLayerID {
             guard let layer = layersByID[layerID] else { continue }
-            let bones = pose.bones
+            let locals = pose.scriptLocals()
             let meshToWorld = pose.meshToWorld
-            let transform = [meshToWorld.columns.0, meshToWorld.columns.1,
-                             meshToWorld.columns.2, meshToWorld.columns.3]
-                .flatMap { [Double($0.x), Double($0.y), Double($0.z), Double($0.w)] }
             let configured = try context.configurePuppetBones(
-                layerID: layerID, localMatrices: pose.queryLocalMatrices,
-                renderLocalMatrices: bones.localMatrices,
-                queryWorldAnchor: pose.queryWorldAnchor,
+                layerID: layerID, localMatrices: locals.query,
+                renderLocalMatrices: locals.render,
+                queryWorldAnchor: pose.queryAnchor?.index,
                 // Names were installed at launch; frame refresh never reallocates them.
-                names: [], parents: bones.parentIndices.map(Int32.init),
-                layerToWorld: transform)
+                names: [], parents: pose.parentIndices,
+                layerToWorld: SceneScriptLayerWorldTransformProjection.columnMajorValues(meshToWorld))
             published = published || configured
 #if DEBUG
             if configured, SceneDesktopWallpaperHost.usesDebugEvidenceWindow,
                recordedPuppetPoseLayerIDs.insert(layerID).inserted,
-               bones.worldMatrices.count >= 16 {
-                let root = meshToWorld * SIMD4(Float(bones.worldMatrices[12]),
-                    Float(bones.worldMatrices[13]), Float(bones.worldMatrices[14]), 1)
+               let first = pose.boneWorldMatrices.first {
+                let root = meshToWorld * SIMD4(first.columns.3.x, first.columns.3.y, first.columns.3.z, 1)
                 NSLog("MWX DEBUG SCENE: phase=puppet-owner-pose layer=%d bones=%d rootWorld=%.6f,%.6f,%.6f frame=%llu",
-                    layerID, bones.parentIndices.count, root.x, root.y, root.z, timing.frameIndex)
+                    layerID, pose.parentIndices.count, root.x, root.y, root.z, timing.frameIndex)
                 if ScenePuppetBoneEvidence.isEnabled(for: layerID) {
                     // Qualification only: project the already-published pose,
                     // without exposing names or evaluating another hierarchy.
                     let model = SceneLayerCursorGeometry.authoredWorldTransform(meshToWorld,
                         sceneOrthoHeight: metalView.renderer.renderDescriptor.camera.orthoHeight)
                     let projection = camera.viewProjection(for: layer) * model
-                    let count = min(bones.parentIndices.count, bones.worldMatrices.count / 16)
-                    for index in 0..<count {
-                        let offset = index * 16
-                        let origin = SIMD4(
-                            Float(bones.worldMatrices[offset + 12]),
-                            Float(bones.worldMatrices[offset + 13]),
-                            Float(bones.worldMatrices[offset + 14]), 1)
+                    for (index, matrix) in pose.boneWorldMatrices.enumerated() {
+                        let origin = SIMD4(matrix.columns.3.x, matrix.columns.3.y, matrix.columns.3.z, 1)
                         let world = meshToWorld * origin
                         let clip = projection * origin
                         guard [world.x, world.y, world.z, clip.x, clip.y, clip.z, clip.w]

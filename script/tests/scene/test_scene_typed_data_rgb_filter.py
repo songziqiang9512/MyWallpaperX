@@ -33,6 +33,11 @@ SWIFT_SOURCES = [
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 
 /// The exact typed-data lowering did not claim the drifted compiler output:
 /// preparation failed, or the product default straight-color boundary took

@@ -81,31 +81,27 @@ nonisolated struct SceneScriptPuppetBoneMutation: Equatable, Sendable {
     let operation: Operation
     let callbackEpoch: UInt64
     let ordinal: UInt32
-
-    init(layerID: Int, boneIndex: Int, matrix: [Double],
-         callbackEpoch: UInt64 = 0, ordinal: UInt32 = 0) {
-        self.init(layerID: layerID, boneIndex: boneIndex, operation: .matrix(matrix),
-            callbackEpoch: callbackEpoch, ordinal: ordinal)
-    }
-
-    init(layerID: Int, boneIndex: Int, operation: Operation,
-         callbackEpoch: UInt64 = 0, ordinal: UInt32 = 0) {
-        self.layerID = layerID
-        self.boneIndex = boneIndex
-        self.operation = operation
-        self.callbackEpoch = callbackEpoch
-        self.ordinal = ordinal
-    }
 }
 
 nonisolated enum SceneScriptPuppetBoneMutationBridge {
-    /// Restore execution order after the shared domain's owner bundles have
-    /// been admitted. Grouping callbacks by owner must not reorder bone writes.
-    static func orderedMutations(in effects: [SceneScriptOwnerEffects]) -> [SceneScriptPuppetBoneMutation] {
-        effects.flatMap(\.puppetBoneMutations).sorted {
-            if $0.callbackEpoch != $1.callbackEpoch { return $0.callbackEpoch < $1.callbackEpoch }
-            return $0.ordinal < $1.ordinal
+    /// Restore callback order within each layer after owner admission.
+    /// Cross-layer commands never share a playback or physics state.
+    static func orderedMutationsByLayer(
+        in effects: [SceneScriptOwnerEffects]
+    ) -> [Int: [SceneScriptPuppetBoneMutation]] {
+        var layers: [Int: [SceneScriptPuppetBoneMutation]] = [:]
+        for owner in effects {
+            for command in owner.puppetBoneMutations {
+                layers[command.layerID, default: []].append(command)
+            }
         }
+        for id in Array(layers.keys) {
+            layers[id]?.sort {
+                if $0.callbackEpoch != $1.callbackEpoch { return $0.callbackEpoch < $1.callbackEpoch }
+                return $0.ordinal < $1.ordinal
+            }
+        }
+        return layers
     }
 
     static func mutations(owner: OpaquePointer) -> Result<[SceneScriptPuppetBoneMutation], SceneScriptScalarRuntimeFailure> {

@@ -8,7 +8,7 @@ private func failureCode(
 }
 
 private func launchEnvelopeFailureCode(
-    _ result: Result<[UInt8], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>
+    _ result: Result<[UInt16], SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure>
 ) -> String {
     switch result {
     case .success: return "success"

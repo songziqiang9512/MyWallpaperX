@@ -35,16 +35,10 @@ nonisolated struct SceneGraphRenderTargetLease {
     let fullFramePairGeneration: UInt64
 
     var generation: UInt64 { allocation.generation }
-    /// State reduction owns authored FBOs only. Pair endpoints remain on the
-    /// lease for full-frame publication and never enter persistent graph state.
-    var framebufferAllocation: State.Allocation {
-        .init(
-            generation: allocation.generation,
-            resources: allocation.resources.filter {
-                $0.key.kind == .framebuffer
-            }
-        )
-    }
+    /// Both projections belong to this immutable lease. The reducer sees only
+    /// authored FBOs, and publication reaches physical descriptors by token.
+    let framebufferAllocation: State.Allocation
+    let descriptorsByToken: [State.PhysicalToken: State.ResourceDescriptor]
 
     init(
         table: SceneGraphRenderTargetTable,
@@ -56,6 +50,18 @@ nonisolated struct SceneGraphRenderTargetLease {
     ) {
         self.table = table
         self.allocation = allocation
+        var framebuffers: [Graph.TextureIdentity: State.Resource] = [:]
+        var descriptors: [State.PhysicalToken: State.ResourceDescriptor] = [:]
+        framebuffers.reserveCapacity(table.plan.logicalTargets.count)
+        descriptors.reserveCapacity(allocation.resources.count)
+        for (identity, resource) in allocation.resources {
+            if identity.kind == .framebuffer { framebuffers[identity] = resource }
+            // Avoid a new trap for raw fixture leases. Actual aliases have
+            // already been rejected or are the two legal pair endpoints.
+            if descriptors[resource.token] == nil { descriptors[resource.token] = resource.descriptor }
+        }
+        framebufferAllocation = .init(generation: allocation.generation, resources: framebuffers)
+        descriptorsByToken = descriptors
         self.texturesByToken = texturesByToken
         self.fullFramePairStorage = fullFramePairStorage
         self.fullFramePairGeneration = fullFramePairGeneration ?? allocation.generation

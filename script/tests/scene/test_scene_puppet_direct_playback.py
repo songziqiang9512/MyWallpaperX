@@ -97,6 +97,7 @@ class ScenePuppetDirectPlaybackTests(unittest.TestCase):
 
     def test_frozen_frame_and_independent_cpu_instances_keep_their_values(self):
         self.check("frozenFrameValueSurvivesLaterPrepare")
+        self.check("frozenScriptPoseRetainsItsMatrixAndABI")
         self.check("cpuInstanceIsolation")
         self.check("factoryCount")
 

@@ -47,11 +47,11 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 逻辑 path/purpose identity 在[SceneTextureLookupIdentity](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureLookupIdentity.swift)；物理解码、上传、Candidate 和 publication 留在各资源 owner。路径归一与资源访问在实际入口检查，内部不重复解析 identity。TEX 的 LZ4 同步消费快照已校验的输入区间，按原总账和精确输出长度接纳新 Data。后随条件记录按压缩输入的存储长度定位。普通根色预检沿原索引保存快照，包含高性能物理门内可投影的原始 RGBA。实际覆盖选级后解包所用级；精确消费者和需要原级的同源请求由原读取者展开完整链。声明映射无法索引时沿原完整读取。
 
-**CPU BC 颜色规范化。** [单图 BC 上传](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift)仍先解出所选作者 mip，完整核对裁剪后的尺寸并成功分配原设备纹理。只有预乘色用途才在旧上传位置原位处理独占 RGBA：BC1 只产生不透明或透明黑，不另乘；BC2/3 用与原始 RGBA 一致的整数舍入，连续片段并行且只写互不重叠的字节，再按原级上传。保通道、原生 BC、GPU 规范化、大图集与原始 RGBA 不变。省去全尺寸瞬态副本，不改变资源准入、租约、mip 或真实就绪。合成 TEX 的 Linux 文件读取至受控上传不代表 Metal、App 首帧或系统内存。
+**CPU BC 颜色规范化。** [单图 BC 上传](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift)先核对所有已选作者 mip 的块字节数及裁剪前后的链尺寸，再分配原设备纹理；每次只解码、上传并释放一级 RGBA。裁剪只遍历输出可见块列，源行步幅保持原储存宽度。只有预乘色用途才原位处理独占 RGBA；BC1 仍跳过，BC2/3 仍使用与原始 RGBA 相同的舍入。未被选中的级、保通道的值、原生 BC、大图 GPU 规范化、资源准入和可见就绪边界均不变。合成 TEX 的 Linux 受控上传不代表 Metal、App 首帧或系统内存。
 
 <a id="mp4-tex-snapshot"></a> **普通 MP4 TEX 的有效载荷。** 受管资源已完整读取并核定 revision。格式 0 的无附加元数据单图、单 mip、非体积、非精灵图条目中，未压缩 MP4 的记录恰到条目末尾时，容器读取保留快照的 Data 区间。其它未压缩 mip 保留独立 Data。外部文件可能映射原文件，仍复制剪出的载荷。解码缓存为所持整条快照计费，媒体写者只写有效区间。缓存沿原准备结束退役，材质媒体声明可沿既有使用期继续持该区间。实测归[工作卡](../../development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial)。
 
-<a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)
+<a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。 VP9 WebM 的 EBML/VP9 解析同步借用源字节，返回相对该 Data 视图的包范围；仍按原元素、时序和取消边界验证，重封装写者不借用跨解析寿命的指针。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)
 
 格式明确的 2D RGBA8 mip 按宽高乘四的精确字节、原容器总额与设备上传资格接纳，覆盖超过通用单项上限的大图集。RGBA8 PNG 按像素与过滤行的实际解码容量接纳，zlib 从经校验的 IDAT 区间增量读取，省去输入副本和拼接缓冲。完整解包后，每行只分派一次原滤波器：连续行在像素结果重建，Adam7 稀疏行在相应解包区间重建后再散写，且每个 pass 重新起算上一行。保持区间、CRC、完整流、精确解码长度、透明像素 RGB 和 APNG 转交。原容器仍核对各级标记、尺寸和布局，只有实际选中的作者级才重建像素；不保留新的 TEX 快照、不改原生 BC 路线。用大尺寸原包、移除图集依赖的同域变体及额度、错误长度和坏流反例验证，画面结论以原样本 GPU 捕获为准。
 
@@ -99,7 +99,9 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 资源 reader 对文件、数组、索引及工作量有自己的输入预算。当前静态 MDL reader 限总 vertex bytes 256 MiB、index bytes 32 MiB，并检查实际索引/范围；这是解析与工作预算，不是样本白名单。父 resident 账另在实际分配时准入。模型/材质/纹理路径沿同一 ResourceView 根解析，不新增模型专属来源或借无关资源改变资格。
 
-PKGV 同一已打开包的索引字段与所选条目由 [包 reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift) 以至多 64 KiB 的单次读取直接填入返回块。正短读按实际字节推进，取消、提前 EOF 或 revision 改变沿原入口拒绝。ResourceView 负责条目范围和消费，完整 snapshot 仍等待原读循环成功，流式消费者按原事务暂存。 [范围与性能证据](../../development/wallpaper-quality-work-card.md#scene-package-read-copy)
+[PKGV 包 reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift) 在同一已打开 FD 上为连续索引字段保留一个 16 KiB 的短读窗口，跨界时从当前字段补页，长记录仍按原范围读取。每字段仍先核对文件和表预算；页内未消费的字节不建立条目，也不传给调用者。索引窗口在发布索引时释放。所选条目的原读取循环仍以至多 64 KiB 的单次读直接填入返回块。正短读按实际字节推进，取消、提前 EOF 或 revision 改变沿原入口拒绝。ResourceView 负责条目范围和消费，完整 snapshot 仍等待原读循环成功，流式消费者按原事务暂存。 [范围与性能证据](../../development/wallpaper-quality-work-card.md#scene-package-read-copy)
+
+静态／bind 几何在有界 Reader 内直接展开原顶点通道；旧格式无作者 bounds 时在同一次解码合并顶点范围。GPU 上传按原条件选择 16／32 位索引：窄索引直接写入预算内最终 buffer，宽索引借原数组完成同步拷贝，不创建额外 `Data`。实际顶点的 GPU 紧 bounds、顶点索引字节、上传顺序和资源失败半径不变。
 
 不可变 bind 顶点可共享；skinning 完整成功才发布当前顶点，失败使用完整 bind，不发布半写 scratch。精确 bounds、device、generation、command buffer 与 storage lease 留在实际消费者。具体格式、几何与动画范围归[模型合同](../capabilities/advanced-object-coverage.md#models)。
 

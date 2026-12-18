@@ -24,7 +24,7 @@ enum SILThumbnailStore {
 
 // MARK: - 数据模型
 
-struct SILWallpaper: Identifiable, Codable, Hashable {
+struct SILWallpaper: Identifiable, Codable, Hashable, Sendable {
     var id: String
     var path: String
     var title: String

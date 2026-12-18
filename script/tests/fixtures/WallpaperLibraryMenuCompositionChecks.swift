@@ -41,9 +41,16 @@ private struct WallpaperContentItem {
     }
     var relationships = Relationships()
     var presentation = Presentation()
-    func isPlaying(_ reference: WallpaperReference) -> Bool { false }
-    func capturePlaybackSnapshot(for reference: WallpaperReference) throws -> UUID { UUID() }
-    func play(_ reference: WallpaperReference, from source: UUID?) {}
+    var playingReference: WallpaperReference?
+    var renderedSnapshot = UUID()
+    var snapshotCaptures = [WallpaperReference]()
+    var plays: [(WallpaperReference, UUID?)] = []
+    func isPlaying(_ reference: WallpaperReference) -> Bool { playingReference == reference }
+    func capturePlaybackSnapshot(for reference: WallpaperReference) throws -> UUID {
+        snapshotCaptures.append(reference)
+        return renderedSnapshot
+    }
+    func play(_ reference: WallpaperReference, from source: UUID?) { plays.append((reference, source)) }
 }
 @MainActor private final class LibraryMenuManager {
     struct Commit { let ticket: UUID }
@@ -114,7 +121,8 @@ private extension SteamWorkshopService {
         favoriteRequests.append((references, expectingRemoval))
         favoriteTracksSelection = tracksSelection
     }
-    func stop(_ reference: WallpaperReference, expectedTicket: UUID) {}
+    var stops: [(WallpaperReference, UUID)] = []
+    func stop(_ reference: WallpaperReference, expectedTicket: UUID) { stops.append((reference, expectedTicket)) }
     func makePlaylistMenu(_ references: [WallpaperReference], tracksSelection: Bool = true) -> NSMenu? { NSMenu() }
     func reveal(_ items: [WallpaperContentItem]) { revealed.append(items.compactMap(\.fileURL)) }
     func removalTitle(for page: LibraryMenuWorkspace.Page) -> String { "移除" }
@@ -185,11 +193,34 @@ private extension SteamWorkshopService {
     invoke(playbackMenu.items.first { $0.title == String(localized: "Favorite") }!)
     precondition(commands.favoriteRequests.last?.0 == [local] && commands.favoriteTracksSelection == false)
     commands.favoriteRequests.removeLast()
+    let beforeMixed = commands.workspace.snapshotCaptures.count
     let mixed = commands.contextMenu(for: [downloaded, video])!
+    precondition(commands.workspace.snapshotCaptures.count == beforeMixed
+        && !mixed.items.contains { $0.title == String(localized: "Set as Wallpaper") },
+        "multi-selection has no playback entry and must not capture the full page")
     precondition(revealItems(mixed).count == 1, "multi-provider selection exposes one shared reveal")
     invoke(revealItems(mixed)[0])
     precondition(commands.revealed.last == [downloaded.fileURL!, video.fileURL!], "multi-selection reveal retains both fixed targets")
     precondition(commands.contextMenu(for: []) == nil, "empty selection never produces a context menu")
+
+    let ticket = UUID()
+    commands.workspace.playingReference = local
+    commands.manager.playbackSwitch.committed = .init(ticket: ticket)
+    let beforeStop = commands.workspace.snapshotCaptures.count
+    let stop = commands.contextMenu(for: [video])!.items.first { $0.title == String(localized: "Stop Playback") }!
+    precondition(commands.workspace.snapshotCaptures.count == beforeStop, "Stop needs only its current ticket")
+    invoke(stop)
+    precondition(commands.stops.last?.0 == local && commands.stops.last?.1 == ticket)
+    commands.workspace.playingReference = nil
+    commands.manager.playbackSwitch.committed = nil
+
+    let snapshot = commands.workspace.renderedSnapshot
+    let apply = commands.contextMenu(for: [video])!.items.first { $0.title == String(localized: "Set as Wallpaper") }!
+    precondition(commands.workspace.snapshotCaptures.count == beforeStop + 1
+        && commands.workspace.snapshotCaptures.last == local, "Apply freezes the page at menu creation")
+    commands.workspace.renderedSnapshot = UUID()
+    invoke(apply)
+    precondition(commands.workspace.plays.last?.0 == local && commands.workspace.plays.last?.1 == snapshot)
 
     commands.canOrganize = false
     let readOnly = commands.contextMenu(for: [downloaded])!

@@ -381,36 +381,35 @@ extension SteamWorkshopService {
 
     nonisolated static func scanManagedDownloadSnapshots(requireComplete: Bool, matchingItemID: String?,
         includeLegacy: Bool = false, libraryRoot: URL) throws -> [String: SteamWorkshopDownloadMetadataSnapshot] {
-        let entries = try SteamWorkshopLibraryTransaction.publishedMetadata(
-            libraryRoot: libraryRoot,
-            requireComplete: requireComplete,
-            matchingItemID: matchingItemID
-        )
+        typealias Transaction = SteamWorkshopLibraryTransaction
+        let decoder = JSONDecoder()
         var result: [String: SteamWorkshopDownloadMetadataSnapshot] = [:]
-        for (itemID, data) in entries {
-            guard let snapshot = try? JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data) else {
-                if requireComplete { throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download index is incomplete, so version reclamation is paused.")) }
-                continue
+        var invalidPayload = false, invalidIdentity = false
+        try Transaction.visitPublishedMetadata(libraryRoot: libraryRoot, requireComplete: requireComplete,
+                                                matchingItemID: matchingItemID) { itemID, data in
+            // Let the descriptor reader finish: in complete mode, its errors
+            // still take precedence over decoding/identity failures.
+            guard let snapshot = try? decoder.decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data) else {
+                invalidPayload = true
+                return
             }
-            guard let commit = snapshot.commit else {
-                if includeLegacy || snapshot.legacyRemoved == true {
-                    guard snapshot.item.id == itemID else {
-                        if requireComplete { throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download index identity is invalid, so version reclamation is paused.")) }
-                        continue
-                    }
-                    result[itemID] = snapshot
+            if let commit = snapshot.commit {
+                guard commit.version == 3 else { return }
+                guard itemID == commit.workshopId, commit.workshopId == snapshot.item.id,
+                      let content = try? Transaction.contentURL(for: commit, libraryRoot: libraryRoot),
+                      snapshot.legacyFolderURL == content else {
+                    invalidIdentity = true
+                    return
                 }
-                continue
+            } else {
+                guard includeLegacy || snapshot.legacyRemoved == true else { return }
+                guard snapshot.item.id == itemID else { invalidIdentity = true; return }
             }
-            guard commit.version == 3 else { continue }
-            guard commit.workshopId == snapshot.item.id,
-                  itemID == commit.workshopId,
-                  let content = try? SteamWorkshopLibraryTransaction.contentURL(for: commit, libraryRoot: libraryRoot),
-                  snapshot.legacyFolderURL == content else {
-                if requireComplete { throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download index identity is invalid, so version reclamation is paused.")) }
-                continue
-            }
-            result[commit.workshopId] = snapshot
+            result[itemID] = snapshot
+        }
+        if requireComplete {
+            if invalidPayload { throw Transaction.Failure(message: String(localized: "The download index is incomplete, so version reclamation is paused.")) }
+            if invalidIdentity { throw Transaction.Failure(message: String(localized: "The download index identity is invalid, so version reclamation is paused.")) }
         }
         return result
     }

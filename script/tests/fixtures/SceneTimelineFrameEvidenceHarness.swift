@@ -2,6 +2,77 @@ import Foundation
 
 /// Diagnostic input boundary: real parser, Program DTO, playback and resolver.
 enum SceneTimelineFrameEvidenceChecks {
+    static func sparseCommandsAndDenseEvents() throws -> [String: Bool] {
+        let root = SceneDynamicTarget.layer(layerID: 7, field: .alpha)
+        let alias = SceneDynamicTarget.layer(layerID: 8, field: .alpha)
+        let peer = SceneDynamicTarget.layer(layerID: 10, field: .alpha)
+        let invalid = SceneDynamicTarget.layer(layerID: 17, field: .alpha)
+        // Deliberately unordered, with multiple authored events at one frame.
+        var events: [[String: Any]] = (1...60).reversed().map { ["frame": $0, "name": "event-\($0)"] }
+        events.insert(["frame": 47, "name": "tie"], at: 0)
+        events.append(["frame": 1, "name": "first-tie"])
+        events.append(["frame": 80, "name": "out-of-range"])
+        let parsed = SceneTimelineAnimationParser.parse(host: ["value": 0.0, "animation": [
+            "options": ["fps": 1, "length": 60, "mode": "single", "events": events],
+            "c0": [["frame": 0, "value": 0.0], ["frame": 60, "value": 1.0]]]])
+        guard let animation = parsed.animation, parsed.diagnostics.isEmpty else {
+            throw NSError(domain: "dense Timeline events did not parse", code: 1)
+        }
+        func binding(_ target: SceneDynamicTarget, owner: SceneDynamicTarget? = nil) -> SceneTimelineBinding {
+            .init(definition: .init(target: target, valueType: .scalar, authoredValue: .scalar(0)),
+                animation: animation, composition: .absolute, playbackOwner: owner)
+        }
+        let program = SceneTimelineProgram(bindings: [binding(root), binding(alias, owner: root), binding(peer)],
+            diagnostics: [])
+        let runtime = SceneTimelinePlaybackRuntime(program: program)
+        let first = runtime.sample(sceneTime: 1)
+        runtime.acceptPublishedEvents(from: first)
+        let middle = runtime.sample(sceneTime: 46)
+        runtime.acceptPublishedEvents(from: middle)
+        let atBoundary = runtime.sample(sceneTime: 47)
+        let repeated = runtime.sample(sceneTime: 47)
+        runtime.acceptPublishedEvents(from: atBoundary)
+        let endpoint = runtime.sample(sceneTime: 60)
+        runtime.acceptPublishedEvents(from: endpoint)
+        let commands: [SceneTimelinePlaybackMutation] = [
+            .init(target: alias, command: .setFrame(36)), .init(target: peer, command: .pause),
+            .init(target: root, command: .setFrame(46)), .init(target: peer, command: .setFrame(12)),
+            .init(target: alias, command: .setRate(-2)),
+        ]
+        let snapshot = runtime.observationSnapshot()
+        let before = runtime.values(sceneTime: 60)
+        let preview = try runtime.preview(commands, sceneTime: 60).get()
+        let invalidBatch = commands + [.init(target: invalid, command: .play)]
+        let noPartialCommit = (try? runtime.apply(invalidBatch, sceneTime: 60).get()) == nil
+            && runtime.values(sceneTime: 60) == before && runtime.rate(for: root) == 1
+        let dryRun = snapshot == runtime.observationSnapshot()
+        try runtime.validate(commands, sceneTime: 60).get()
+        try runtime.apply(commands, sceneTime: 60).get()
+        let applied = runtime.values(sceneTime: 60)
+        let reversed = runtime.sample(sceneTime: 60.5)
+        runtime.acceptPublishedEvents(from: reversed)
+        runtime.retire(targets: [root])
+        try runtime.apply([.init(target: alias, command: .setRate(1))], sceneTime: 60.5).get()
+        let afterRetirement = runtime.sample(sceneTime: 62.5)
+        runtime.acceptPublishedEvents(from: afterRetirement)
+        return [
+            "firstAndTie": first.animationEvents.map(\.name) == ["event-1", "first-tie", "event-1", "first-tie"],
+            "denseBoundaryWithoutDuplicateAlias": atBoundary.animationEvents.map(\.name) == ["tie", "event-47", "tie", "event-47"],
+            "retryBeforeAcknowledgement": repeated.animationEvents == atBoundary.animationEvents,
+            "strictlyThroughEndpoint": endpoint.animationEvents.count == 26
+                && endpoint.animationEvents.allSatisfy { $0.frame > 47 && $0.frame <= 60 },
+            "orderedSharedOwnerAndIndependentPeer": preview == applied && applied[root] == applied[alias]
+                && applied[root] != before[root] && applied[peer] != applied[alias],
+            "atomicAndDry": noPartialCommit && dryRun,
+            "reverseHasNoEvents": reversed.animationEvents.isEmpty,
+            "retiredRootDoesNotRetireAliasOrCursor": afterRetirement.values[root] == nil
+                && afterRetirement.values[alias] != nil && afterRetirement.values[peer] == applied[peer]
+                && afterRetirement.animationEvents.map(\.target) == [root, root, root]
+                && afterRetirement.animationEvents.map(\.name) == ["event-46", "tie", "event-47"],
+            "noReplayAfterPublish": runtime.sample(sceneTime: 62.5).animationEvents.isEmpty,
+        ]
+    }
+
     static func frameEvidence(_ inputProgram: SceneTimelineProgram) throws -> [String: Bool] {
         let cameraTarget = SceneDynamicTarget.camera(.zoom)
         let cameraParsed = SceneTimelineAnimationParser.parse(host: ["value": 3, "animation": [
@@ -261,6 +332,9 @@ enum TimelineFrameEvidenceHarness {
                 authoredValue: .scalar(1)), animation: try animation(vector: false), composition: .absolute))
             results[String(layerID)] = try SceneTimelineFrameEvidenceChecks.frameEvidence(
                 .init(bindings: bindings, diagnostics: []))
+            if layerID == 71 {
+                results["densePlayback"] = try SceneTimelineFrameEvidenceChecks.sparseCommandsAndDenseEvents()
+            }
         }
         print(String(decoding: try JSONSerialization.data(withJSONObject: results, options: [.sortedKeys]), as: UTF8.self))
     }

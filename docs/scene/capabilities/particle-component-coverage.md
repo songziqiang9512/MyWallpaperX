@@ -276,6 +276,8 @@ General 世界粒子沿原参考坐标。无控制点的根球形发射器显式
 
 原 ChildRuntime 处理已准入的 static、spawn、natural-death 和 follow child 及其局部时间。child 不是克隆父 RNG/clock 的另一个全局系统；父末帧/自然死亡与显式 stop/destroy 分开，不能擅自给未接入的碰撞/delete 事件生成 child。
 
+现存 Follow 子系统只从自己父实例的本帧存活区间按 ID 读取位置、颜色、大小和透明度。出生按 ID 入列、退休保留顺序，因此连续 ID 直接定位，存在空洞时二分；缺失的父粒子仍按原路径解绑。嵌套 scope 只索引父帧位置，不重建整群粒子字典；父流的采样顺序、事件分派、绘制与回滚不变。
+
 当前 strict 计划最多 depth two，每深度系统数和粒子容量分别受原 64/65,536 预算约束；static Rope 另有 template/扩张预算。带后代的一级静态子系统只创建一个实例，主线夹具证实缺省上限 512 会按模板放大预算，可能使 Rope 绘制降级；同一形状的显式低上限实测可绘制。预算是当前实现限制，不能冒充所有作者格式的永久语义。
 
 hidden/dormant child 的实例和潜在 renderer 需求保持。已提交销毁 root 时，由实际归属退休其 CPU root 与独占 ChildRuntime；健康 root 的 RNG、clock 和状态不变。冻结 DrawBatch 继续是值，不被退休操作追写。
@@ -327,8 +329,10 @@ Sprite、SpriteTrail、RopeTrail、refraction 与 depth 复用原几何、材质
 
 [RopeTrail 历史](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift)直接读取录制器的 `SceneParticleStepParticle` 数组，当前活粒子仍按相同字段逐项转为 Float。整批有效时只读原数组；遇到首个无效值才复制有效前缀，再按原序校验并收录余项。被拒绝的粒子不参与活动 ID、轨迹更新或复活。复活处理后只收集本次新退役的轨迹，按 ID 升序追加到原队尾；既有队列不重排。见[混合输入与退役检查](../../../script/tests/scene/test_scene_particle_rendering.py)。
 
-RopeTrail 每次历史更新只从校验通过的粒子生成一份活动 ID 集，最终绘制复用该集合判断退役轨迹；活粒子仍按原输入顺序绘制。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
-每次 RopeTrail 准备共用一份局部节点并直接写出实例批，不复制每轨历史。末点仍按同一时间边界插值，原采样间隔、裁剪保留点、静止段合并和退休顺序不变，过期前缀一次移除。
+RopeTrail 从校验通过的粒子生成一份活动 ID 集；活粒子按输入顺序绘制，退役段直接沿已移除复活 ID 的原队列绘制。原字典原位更新已有轨迹；帧快照仍通过值语义隔离历史。当前时刻与已提交的末样本相同时，直接读取历史更新时已覆盖的最新位置；两次提交之间的临时头点只参与绘制，不写回历史。复活、退役排空、同帧回滚和原有采样预算不变。
+每次 RopeTrail 准备共用一份局部节点并直接写出实例批；同轨只转换一次外观，相接两段共用同一 UV 端点。末点仍按同一时间边界插值，原采样间隔、裁剪保留点、静止段合并和退休顺序不变，过期前缀一次移除。
+
+根 Sprite/SpriteTrail 透叠的局部 Z 顺序在达到现有门槛时先检查；已按非降序排列的实例不建立排序索引，逆序和不可比较深度沿原稳定排序及局部重排。
 
 原Metal上传key扩展为layer、child-template与renderer ordinal，避免prepare多batch时覆写同一可变buffer/count；不按kind合并重复组件，不新增GPU owner、缓存或compositor。原command completion、cancel、在途slot和按layer退休释放承接所有ordinal。root与child已有Sprite/SpriteTrail/Rope消费者一并退出scalar选择；未实现的几何/纹理/child组合仍只在其真实消费处失败，不新增组件数量或名称许可。
 

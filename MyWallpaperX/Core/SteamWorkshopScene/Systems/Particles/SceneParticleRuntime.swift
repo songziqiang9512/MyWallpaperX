@@ -21,6 +21,7 @@ nonisolated final class SceneParticleRuntime {
 
     private let device: MTLDevice
     private(set) var layers: [SceneParticleLayerRuntime] = []
+    private(set) var layerIndices: [Int: Int] = [:]
     private var retainedColorMipLayerIDs: Set<Int> = []
     private var reducedColorMipLayerIDs: Set<Int> = []
     var hasPreparedOrdinaryColor: Bool { !retainedColorMipLayerIDs.isEmpty || hasPreparedReducedColor }
@@ -29,7 +30,7 @@ nonisolated final class SceneParticleRuntime {
     private(set) var diagnostics: [SceneParticleRuntimeDiagnostic] = []
 #endif
     /// Active world-space roots and their authored transform chains.
-    private var worldSpaceChains: [Int: Set<Int>]
+    private var worldSpaceChains: [Int: Set<Int>] = [:]
     private(set) var rootWorldTranslationPlans: [Int: SceneParticleRootWorldTranslationPlan] = [:]
     /// Only these root/child consumers freeze on a missing world frame;
     /// local-space peers still advance because their frame matters only at draw.
@@ -57,7 +58,7 @@ nonisolated final class SceneParticleRuntime {
     /// its simulator and visibility checkpoint together, without a second reset.
     func installPlaybackCandidate(layerID: Int, state: SceneParticleSimulator.FrameSnapshot,
                                   visibility: SceneParticlePlaybackVisibility?) {
-        guard let index = layers.firstIndex(where: { $0.layerID == layerID }),
+        guard let index = layerIndices[layerID],
               var root = layers[index].rootRender else {
             preconditionFailure("validated particle instance disappeared during install")
         }
@@ -91,7 +92,7 @@ nonisolated final class SceneParticleRuntime {
     /// Session validates the complete surface set before applying any command.
     func applyPlaybackTransitions(_ transitions: [SceneParticlePlaybackTransition]) {
         for transition in transitions {
-            guard let index = layers.firstIndex(where: { $0.layerID == transition.layerID }),
+            guard let index = layerIndices[transition.layerID],
                   var root = layers[index].rootRender,
                   transition.revision > root.simulator.playback.revision else { continue }
             root.simulator.applyPlaybackTransition(transition)
@@ -103,6 +104,10 @@ nonisolated final class SceneParticleRuntime {
     }
 
     var activeLayerIDs: [Int] { layers.map(\.layerID) }
+
+    private func rebuildLayerIndices() {
+        layerIndices = Dictionary(uniqueKeysWithValues: layers.enumerated().map { ($0.element.layerID, $0.offset) })
+    }
     var hasAudioConsumer: Bool {
         layers.contains {
             $0.definition.hasBoundedAudioConsumer
@@ -211,7 +216,7 @@ nonisolated final class SceneParticleRuntime {
         staticWorldSpaceChains: [Int: Set<Int>]? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
         initialDynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
-        initialWorldFrames: [Int: simd_float4x4]? = nil,
+        authoredWorldFrames: [Int: simd_float4x4]? = nil, initialWorldFrames: [Int: simd_float4x4]? = nil,
         initialPlayback: [Int: SceneParticlePlaybackSnapshot] = [:],
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
@@ -221,42 +226,48 @@ nonisolated final class SceneParticleRuntime {
     ) {
         self.device = device
         self.descriptor = descriptor
-        visibilityLayersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        visibilityLayersByID = layersByID
         let layerImageEmissionMaps = layerImage.mapsByLayerID
 #if DEBUG
         diagnostics = layerImage.diagnostics
 #endif
-        let staticWorldSpaceFrames = staticWorldSpaceFrames
-            ?? descriptor.staticParticleWorldSpaceFrames
-        worldSpaceChains = (staticWorldSpaceChains
-            ?? descriptor.staticParticleWorldSpaceChains).filter { !destroyedAuthoredLayerIDs.contains($0.key) }
-        let preparedTranslations = descriptor.particleRootWorldTranslations(initialDynamicValues: initialDynamicValues)
         let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
-        let particleLayers = Self.orderedLayers(in: descriptor).filter {
-            !destroyedAuthoredLayerIDs.contains($0.id)
-                && (visibleIDs.contains($0.id) || preparedParticleVisibilityLayerIDs.contains($0.id))
-                && $0.contentKind == "particle"
-                && $0.particlePath != nil
+        let particleLayers = Self.orderedLayers(in: descriptor).compactMap { layer
+            -> (layer: SceneRenderDescriptor.Layer, path: String)? in
+            guard !destroyedAuthoredLayerIDs.contains(layer.id),
+                  visibleIDs.contains(layer.id) || preparedParticleVisibilityLayerIDs.contains(layer.id),
+                  layer.contentKind == "particle", let path = layer.particlePath else { return nil }
+            return (layer, SceneParticleAssetGraphLoader.normalizedPath(path))
         }
         let needsInitialPointFrames = graph.assetsByPath.values.contains {
             $0.definition.controlPoints.contains { $0.rawFlags & 2 != 0 }
         }
-        // Production supplies the pose already used for its initial batches.
-        var prewarmWorldFrames = initialWorldFrames
-        func prewarmWorldFrame(for layerID: Int) -> simd_float4x4? {
-            if prewarmWorldFrames == nil {
-                prewarmWorldFrames = SceneLayerDynamicWorldFrameResolver.resolve(
-                    descriptor: descriptor, byID: visibilityLayersByID,
-                    snapshot: initialDynamicValues,
-                    staticFrames: SceneLayerWorldFrameResolver.compute(
-                        descriptor: descriptor, byID: visibilityLayersByID))
-            }
-            return prewarmWorldFrames?[layerID]
+        // Reuse the exact launch poses for prewarm and the playback owner's first batch.
+        var authored = authoredWorldFrames
+        var initial = initialWorldFrames
+        func authoredFrames() -> [Int: simd_float4x4] {
+            if let authored { return authored }
+            let frames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)
+            authored = frames
+            return frames
         }
+        func initialFrames() -> [Int: simd_float4x4] {
+            if let initial { return initial }
+            let frames = SceneLayerDynamicWorldFrameResolver.resolve(descriptor: descriptor,
+                byID: layersByID, snapshot: initialDynamicValues, staticFrames: authoredFrames())
+            initial = frames
+            return frames
+        }
+        let candidates = particleLayers.map { $0.layer }
+        let authoredChains = staticWorldSpaceChains == nil || staticWorldSpaceFrames == nil
+            ? descriptor.staticParticleWorldSpaceChains(candidates: Set(candidates.map(\.id)), layersByID: layersByID) : [:]
+        let preparedTranslations = descriptor.particleRootWorldTranslations(candidates: candidates,
+            layersByID: layersByID, authoredFrames: authoredFrames, initialFrames: initialFrames)
 #if DEBUG
         let layersByPath = Dictionary(
             grouping: particleLayers,
-            by: { SceneParticleAssetGraphLoader.normalizedPath($0.particlePath ?? "") }
+            by: { $0.path }
         )
         for value in graph.diagnostics {
             let matchingLayers = layersByPath[value.assetPath] ?? []
@@ -268,7 +279,7 @@ nonisolated final class SceneParticleRuntime {
                     detail: value.detail
                 )
             } else {
-                for layer in matchingLayers {
+                for (layer, _) in matchingLayers {
                     addDiagnostic(
                         kind: Self.runtimeKind(value.kind),
                         layerID: layer.id,
@@ -289,19 +300,7 @@ nonisolated final class SceneParticleRuntime {
 #if DEBUG
         var rootDiagnosticLayers: [(index: Int, handlesAllChildren: Bool)] = []
 #endif
-        for layer in particleLayers {
-            guard let rawPath = layer.particlePath else {
-#if DEBUG
-                addDiagnostic(
-                    kind: .missingDefinition,
-                    layerID: layer.id,
-                    path: "",
-                    detail: "particle layer has no definition reference"
-                )
-#endif
-                continue
-            }
-            let path = SceneParticleAssetGraphLoader.normalizedPath(rawPath)
+        for (layer, path) in particleLayers {
             guard let asset = graph.assetsByPath[path] else {
 #if DEBUG
                 addDiagnostic(
@@ -317,10 +316,14 @@ nonisolated final class SceneParticleRuntime {
             let renderers = supportedRenderers(in: asset.definition, layerID: layer.id, path: path)
             let forceEnvironment = descriptor.particleControlPointForceEnvironment(
                 for: layer, definition: asset.definition)
-            let translation = staticWorldSpaceFrames[layer.id] == nil
-                && asset.definition.flags.isWorldSpace && !asset.definition.flags.usesPerspective
-                ? preparedTranslations[layer.id] : nil
-            let worldSpaceFrame = staticWorldSpaceFrames[layer.id] ?? translation?.frame
+            let authoredFrame: SceneParticleWorldSpaceFrame? = if let staticWorldSpaceFrames {
+                staticWorldSpaceFrames[layer.id]
+            } else if authoredChains[layer.id] != nil, let world = authoredFrames()[layer.id] {
+                SceneParticleWorldSpaceFrame(worldFrame: world)
+            } else { nil }
+            let translation = authoredFrame == nil && asset.definition.flags.isWorldSpace
+                && !asset.definition.flags.usesPerspective ? preparedTranslations[layer.id] : nil
+            let worldSpaceFrame = authoredFrame ?? translation?.frame
             guard !asset.definition.flags.isWorldSpace || worldSpaceFrame != nil else {
 #if DEBUG
                 addDiagnostic(
@@ -345,7 +348,7 @@ nonisolated final class SceneParticleRuntime {
                 continue
             }
             let initialControlPointFrame = needsInitialPointFrames ? SceneParticleControlPointFrame(
-                worldFrame: prewarmWorldFrame(for: layer.id), sceneOrthoHeight: descriptor.camera.orthoHeight) : nil
+                worldFrame: initialFrames()[layer.id], sceneOrthoHeight: descriptor.camera.orthoHeight) : nil
             let childRuntime = SceneParticleChildRuntime(
                 layerID: layer.id,
                 rootAsset: asset,
@@ -417,7 +420,7 @@ nonisolated final class SceneParticleRuntime {
             let defersInitialWarmup = (asset.definition.startTime ?? 0) > 0
             let initialBoundsFrame: SceneParticleCollisionBoundsFrame?
             if defersInitialWarmup, let boundsExtent,
-               let worldFrame = prewarmWorldFrame(for: layer.id) {
+               let worldFrame = initialFrames()[layer.id] {
                 initialBoundsFrame = .init(extent: boundsExtent, worldFrame: worldFrame)
             } else {
                 initialBoundsFrame = nil
@@ -509,8 +512,12 @@ nonisolated final class SceneParticleRuntime {
                 layerID: layer.layerID, path: layer.particlePath, handlesAllChildren: entry.handlesAllChildren)
         }
 #endif
+        rebuildLayerIndices()
         pointerControlPointDemands = pointerDemands
         worldSpaceRequiringLayerIDs = worldSpaceDemandLayerIDs
+        worldSpaceChains = (staticWorldSpaceChains ?? authoredChains).filter {
+            worldSpaceDemandLayerIDs.contains($0.key)
+        }
         let canUseSceneDepth = SceneParticleCameraFrame.acceptsNativePerspectiveProjection(camera: descriptor.camera)
         pipelineVariants = layers.reduce(into: ([], [])) { variants, layer in
             var layerVariants = layer.childRuntime?.requiredPipelineVariants ?? []
@@ -559,14 +566,14 @@ nonisolated final class SceneParticleRuntime {
                 if frozenWorldSpaceLayerIDs.remove(layerID) != nil {
 #if DEBUG
                     addDiagnostic(kind: .simulationLimitation, layerID: layerID,
-                        path: layers.first { $0.layerID == layerID }?.particlePath ?? "",
+                        path: layerIndices[layerID].map { layers[$0].particlePath } ?? "",
                         detail: "world-space root translation resumed")
 #endif
                 }
             } else if frozenWorldSpaceLayerIDs.insert(layerID).inserted {
 #if DEBUG
                 addDiagnostic(kind: .simulationLimitation, layerID: layerID,
-                    path: layers.first { $0.layerID == layerID }?.particlePath ?? "",
+                    path: layerIndices[layerID].map { layers[$0].particlePath } ?? "",
                     detail: "world-space root translation frozen: invalid current frame")
 #endif
             }
@@ -574,12 +581,11 @@ nonisolated final class SceneParticleRuntime {
         guard !worldSpaceChains.isEmpty else { return liveFrames }
         let transformLayerIDs = dynamicValues.dynamicTransformLayerIDsForFrame
         guard !transformLayerIDs.isEmpty || !frozenWorldSpaceLayerIDs.isEmpty else { return liveFrames }
-        for (layerID, chain) in worldSpaceChains
-        where worldSpaceRequiringLayerIDs.contains(layerID)
-            && (frozenWorldSpaceLayerIDs.contains(layerID)
-                || !chain.isDisjoint(with: transformLayerIDs)) {
+        for (layerID, chain) in worldSpaceChains {
+            let followsTransform = !chain.isDisjoint(with: transformLayerIDs)
+            guard followsTransform || frozenWorldSpaceLayerIDs.contains(layerID) else { continue }
 #if DEBUG
-            let path = layers.first { $0.layerID == layerID }?.particlePath ?? ""
+            let path = layerIndices[layerID].map { layers[$0].particlePath } ?? ""
 #endif
             if let current = layerWorldFrames[layerID],
                let frame = SceneParticleWorldSpaceFrame(worldFrame: current) {
@@ -595,7 +601,7 @@ nonisolated final class SceneParticleRuntime {
                 }
                 // A vanished write returns this chain to its prepared static
                 // frame. Other chains' active lanes must not prevent recovery.
-                guard !chain.isDisjoint(with: transformLayerIDs) else { continue }
+                guard followsTransform else { continue }
 #if DEBUG
                 if liveWorldSpaceAdoptedLayerIDs.insert(layerID).inserted {
                     addDiagnostic(
@@ -699,7 +705,6 @@ nonisolated final class SceneParticleRuntime {
 #endif
                 births = root.simulator.consumeBirthEvents()
                 deaths = root.simulator.consumeDeathEvents()
-                layers[index].rootRender = root
             }
             if let childRuntime = layers[index].childRuntime {
                 let parentParticles = layers[index].rootRender?.simulator.particles.liveParticles ?? []
@@ -743,9 +748,12 @@ nonisolated final class SceneParticleRuntime {
                 }
 #endif
             }
-            guard isVisible, var root = layers[index].rootRender else { continue }
-            let referenceWorldFrame = root.simulator.rootWorldTranslation?.referenceWorldFrame
-            root.rebuildInstances(worldFrame: referenceWorldFrame ?? layerWorldFrames[layerID])
+            guard isVisible, let simulator = layers[index].rootRender?.simulator else { continue }
+            let referenceWorldFrame = simulator.rootWorldTranslation?.referenceWorldFrame
+            layers[index].rootRender?.rebuildInstances(
+                worldFrame: referenceWorldFrame ?? layerWorldFrames[layerID]
+            )
+            guard let root = layers[index].rootRender else { continue }
             for output in root.outputs {
                 batches.append(output.renderer.drawBatch(
                     layerID: layerID, particlePath: layers[index].particlePath,
@@ -754,7 +762,6 @@ nonisolated final class SceneParticleRuntime {
                     sizeIsWorldSpace: root.definition.flags.isWorldSpace
                 ))
             }
-            layers[index].rootRender = root
         }
         return batches
     }
@@ -815,11 +822,13 @@ nonisolated final class SceneParticleRuntime {
 #endif
 
     func retire(layerIDs: Set<Int>) {
+        let previousCount = layers.count
         layers.removeAll { layer in
             guard layerIDs.contains(layer.layerID) else { return false }
             layer.childRuntime?.teardown()
             return true
         }
+        if layers.count != previousCount { rebuildLayerIndices() }
         for layerID in layerIDs {
             worldSpaceChains.removeValue(forKey: layerID)
             rootWorldTranslationPlans.removeValue(forKey: layerID)
@@ -850,7 +859,7 @@ nonisolated final class SceneParticleRuntime {
     }
 
     func teardown() {
-        retire(layerIDs: Set(activeLayerIDs))
+        retire(layerIDs: Set(layerIndices.keys))
         layers.removeAll(keepingCapacity: false)
     }
 

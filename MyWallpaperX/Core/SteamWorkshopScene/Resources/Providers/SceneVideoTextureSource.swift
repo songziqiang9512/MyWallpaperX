@@ -517,21 +517,23 @@ final class SceneVideoTextureSource {
 
         let itemTime = boundedItemTime(plan.itemTime)
         guard preparePlayerPosition(for: itemTime) else { return fallback }
-        if lifecycle.isAdvancingPlayback && (needsPlayerAnchor || player.rate == 0) {
+        let requestedAnchor = lifecycle.isAdvancingPlayback && (needsPlayerAnchor || player.rate == 0)
+        if requestedAnchor {
             player.setRate(
                 Float(lifecycle.rate),
                 time: itemTime,
                 atHostTime: hostTime(plan.hostTime)
             )
-            needsPlayerAnchor = player.rate == 0
-            if !needsPlayerAnchor {
-                playerEventState.didAnchorPlayback()
-                // Once playback leaves the positioned target, a later same-
-                // value seek must qualify again, even if this frame is rejected.
-                if case .ready = playerPositionState { playerPositionState = .unchanged }
-            }
+            // AVPlayer can expose the requested rate only after the host time
+            // arrives. A requested anchor is not a failed anchor; retrying it
+            // each frame would keep moving the future host time and starve playback.
+            needsPlayerAnchor = false
+            playerEventState.didAnchorPlayback()
+            // Once playback leaves the positioned target, a later same-
+            // value seek must qualify again, even if this frame is rejected.
+            if case .ready = playerPositionState { playerPositionState = .unchanged }
         }
-        if lifecycle.isAdvancingPlayback && player.rate == 0 {
+        if lifecycle.isAdvancingPlayback && player.rate == 0 && !requestedAnchor {
             needsPlayerAnchor = true
             return fallback
         }

@@ -350,7 +350,7 @@ import QuickLookUI
             return source.firstMatchingSource(in: steam.downloads, id: { $0.id }) != nil ? view is AppKitSteamWorkshopItemDetailView : view is NSStackView
         case .pixabay:
             let id = Int(source.sourceID)
-            let found = id.map { id in String(id).utf8.elementsEqual(source.sourceID.utf8) && pixabay.downloadedContent.entries.contains { $0.id == id } } ?? false
+            let found = id.map { id in String(id).utf8.elementsEqual(source.sourceID.utf8) && pixabay.downloadedContent.entry(id: id) != nil } ?? false
             return found || content.publishedAvailability == .remote ? view is PixabayDownloadsInspectorView : view is NSStackView
         case .wallhaven, .pixiv: return view is OnlineImageInspectorView
         }
@@ -380,7 +380,7 @@ import QuickLookUI
                 return PixabayDownloadsInspectorView(itemID: pixabayItem.id, service: pixabay, libraryActions: actions, remoteItem: pixabayItem)
             }
             if let id = Int(source.sourceID), String(id).utf8.elementsEqual(source.sourceID.utf8),
-               pixabay.downloadedContent.entries.contains(where: { $0.id == id }) {
+               pixabay.downloadedContent.entry(id: id) != nil {
                 return PixabayDownloadsInspectorView(itemID: id, service: pixabay, libraryActions: actions)
             }
         case .wallhaven, .pixiv: break // Constructed above with the page-aware image identity.

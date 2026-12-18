@@ -273,7 +273,7 @@ enum Harness {
         if shutil.which("swiftc") is None:
             self.skipTest("swiftc is unavailable")
         snapshot = BASE_IMAGE_TEXTURE_LOAD.read_text(encoding="utf-8").split(
-            "struct SceneBaseImageTextureStore", maxsplit=1
+            "nonisolated enum SceneBaseImageTextureLoad", maxsplit=1
         )[0]
         harness = snapshot + r'''
 
@@ -284,28 +284,22 @@ enum SceneFrameTextureIdentity: Equatable {
 }
 
 struct SceneGeometryProduct {
-    func matchesInstalledSource(
-        layerID: Int,
-        texture: MTLTexture
-    ) -> Bool {
-        _ = layerID
-        _ = texture
-        return false
-    }
+    let samplingTexture: MTLTexture? = nil
+    func installing(resourceGeneration: UInt64, samplingTexture: MTLTexture) -> Self { self }
+    func matchesInstalledSource(layerID: Int, texture: MTLTexture) -> Bool { false }
 }
 
 struct SceneTextureCandidate {
     let texture: MTLTexture
+    var directTextureLane = true
 }
 
 struct SceneTextureProviderPublication {
     let requestIdentity: SceneFrameTextureIdentity
-    let texture: MTLTexture
-    let isComplete: Bool
-
-    var candidate: SceneTextureCandidate {
-        SceneTextureCandidate(texture: texture)
-    }
+    let candidate: SceneTextureCandidate
+    let contentGeneration: UInt64
+    var isComplete = true
+    var texture: MTLTexture { candidate.texture }
 }
 
 struct SceneLayerSourcePublication {
@@ -319,7 +313,7 @@ struct SceneLayerSourcePublication {
         layerID: Int,
         publication: SceneTextureProviderPublication
     ) -> Bool {
-        publication.requestIdentity == .layerSource(layerID)
+        publication.requestIdentity == .layerSource(layerID) && publication.candidate.directTextureLane
     }
 
     func isComplete(layerID: Int, matching texture: MTLTexture) -> Bool {
@@ -345,13 +339,11 @@ enum Harness {
         let replacement = device.makeTexture(descriptor: descriptor)!
         let unresolvedVideo = SceneTextureProviderPublication(
             requestIdentity: .layerSource(13),
-            texture: video,
-            isComplete: false
+            candidate: .init(texture: video), contentGeneration: 11, isComplete: false
         )
-        let videoSnapshot = SceneBaseImageTextureSnapshot(
-            textures: [13: video],
-            explicitLayerSources: [13: unresolvedVideo],
-            candidates: [:]
+        let videoSnapshot = SceneBaseImageTextureStore().snapshot(
+            replacementTextures: [13: video],
+            explicitLayerSources: [13: unresolvedVideo]
         )
         guard videoSnapshot[13] === video,
               videoSnapshot.layerSourceRenderSize(for: 13) == nil,
@@ -363,18 +355,16 @@ enum Harness {
 
         let completeText = SceneTextureProviderPublication(
             requestIdentity: .layerSource(13),
-            texture: replacement,
-            isComplete: true
+            candidate: .init(texture: replacement), contentGeneration: 12
         )
         let textAtom = SceneLayerSourcePublication(
             publication: completeText,
             renderSizeWH: [640, 320]
         )
-        let textSnapshot = SceneBaseImageTextureSnapshot(
-            textures: [13: replacement],
+        let textSnapshot = SceneBaseImageTextureStore().snapshot(
+            replacementTextures: [13: replacement],
             explicitLayerSources: [13: unresolvedVideo],
-            layerSourcePublications: [13: textAtom],
-            candidates: [:]
+            layerSourcePublications: [13: textAtom]
         )
         guard textSnapshot[13] === replacement,
               textSnapshot.layerSourceRenderSize(for: 13) == [640, 320],
@@ -393,23 +383,49 @@ enum Harness {
               videoSnapshot[13] === video else {
             fatalError("source replacement was not atomic or changed its input snapshot")
         }
-        let mismatchedAtomSnapshot = SceneBaseImageTextureSnapshot(
-            textures: [13: video],
-            layerSourcePublications: [13: textAtom],
-            candidates: [:]
+        let mismatchedAtomSnapshot = SceneBaseImageTextureStore().snapshot(
+            replacementTextures: [13: video], layerSourcePublications: [13: textAtom],
+            initialVideoReadiness: [13: .ready]
         )
         guard mismatchedAtomSnapshot[13] == nil,
-              mismatchedAtomSnapshot.layerSourceRenderSize(for: 13) == nil else {
+              mismatchedAtomSnapshot.layerSourceRenderSize(for: 13) == nil,
+              mismatchedAtomSnapshot.initialVideoReadiness == [13: .pending] else {
             fatalError("mismatched atom did not fail closed")
         }
-        let pendingVideoSnapshot = SceneBaseImageTextureSnapshot(
-            textures: [:],
-            candidates: [:],
-            pendingLayerSourceIDs: [21]
-        )
+        let pendingVideoSnapshot = SceneBaseImageTextureStore().snapshot(pendingLayerSourceIDs: [21])
         guard pendingVideoSnapshot.isLayerSourcePending(21),
               !pendingVideoSnapshot.isLayerSourcePending(22) else {
             fatalError("pending layer-source identity was not preserved")
+        }
+        var base = SceneBaseImageTextureStore()
+        base.set(video, candidate: .init(texture: video), layerID: 13)
+        base.set(video, candidate: .init(texture: video, directTextureLane: false), layerID: 14)
+        base.setPuppetGeometry(.init(), samplingAtlas: video,
+            samplingCandidate: .init(texture: video), layerID: 15)
+        let installed = base.snapshot()
+        let unchanged = base.snapshot(replacementTextures: [13: video])
+        let overrides = base.snapshot(replacementTextures: [13: replacement, 14: replacement, 15: replacement])
+        guard installed[13] === video, installed.explicitLayerSources[13]?.contentGeneration == 1,
+              unchanged.explicitLayerSources[13]?.contentGeneration == 1,
+              installed[14] == nil, installed.geometryProducts[15] != nil,
+              overrides[13] === replacement, overrides.explicitLayerSources[13] == nil,
+              overrides.candidate(for: 13, matching: replacement) == nil,
+              overrides[14] === replacement, overrides.geometryProducts[15] != nil,
+              overrides.candidate(for: 15, matching: replacement) == nil else {
+            fatalError("a frame override must preserve unaffected installs and carry no stale candidate")
+        }
+        let allowedExplicit = SceneTextureProviderPublication(requestIdentity: .layerSource(14),
+                    candidate: .init(texture: video), contentGeneration: 20)
+        let inPlace = base.snapshot(explicitLayerSources: [14: allowedExplicit])
+        guard inPlace[14] === video, inPlace.explicitLayerSources[14]?.contentGeneration == 20,
+              base.snapshot()[14] == nil else {
+            fatalError("a same-texture explicit request may replace the rejected base only for its frame")
+        }
+        base[13] = nil
+        base.set(video, candidate: .init(texture: replacement), layerID: 14)
+        guard installed[13] === video, base.snapshot()[13] == nil, base.snapshot()[14] === video,
+              base.snapshot().explicitLayerSources[14] == nil else {
+            fatalError("an earlier frame must not inherit later fallback or retirement")
         }
         print("preserved")
     }

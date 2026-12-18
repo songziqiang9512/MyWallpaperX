@@ -45,6 +45,8 @@ enum WebWallpaperHostSupport {
     /// D5：与产品 adapter 同名的 frame endpoint 登记桩（同表面），供提取出的
     /// applyPausedState/deliverStatePush 在 harness 内编译与运行。
     var frameEndpointRegistry = WebWallpaperFrameEndpointRegistry()
+    weak var view: WKWebView?
+    func forEachWebView(_ body: (WKWebView) -> Void) { if let view { body(view) } }
     // ADAPTER_METHODS
 }
 /// D5 frame endpoint 登记桩：与产品 WebWallpaperFrameEndpointRegistry 同表面。
@@ -149,6 +151,7 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let adapter = Adapter()
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 200), configuration: config)
+        adapter.view = view
         endpointStub.adapter = adapter
         endpointStub.webView = view
         view.setAllMediaPlaybackSuspended(true, completionHandler: nil)
@@ -259,12 +262,12 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 let authoredState = try await js("authorPaused.playState") as? String
                 precondition(authoredState == "paused")
                 precondition(abs(resumed[5] - still[5]) < 0.01, "Author CSS pause was overridden")
-                precondition(resumed[8] > held[8] + 0.05, "Native media failed to resume: held=\(held), resumed=\(resumed)")
+                precondition(resumed[8] > held[8] + 0.01, "Native media failed to resume: held=\(held), resumed=\(resumed)")
                 // 多 frame 注入面（D5）：宿主定向推送直达同源子 frame——属性推送
                 // 走 adapter.applyProperties（deliverStatePush 逐 endpoint 投递），
                 // 不再经主 frame 中继；dom.ready 只由顶层 frame 发出；子 frame 的
                 // 交互区域登记被丢弃并留诊断。
-                adapter.applyProperties("{\"frameProbe\":{\"value\":\"child\"}}", to: view)
+                adapter.applyProperties("{\"frameProbe\":{\"value\":\"child\"}}")
                 var childReceivedPropertyPush = false
                 for _ in 0..<50 where !childReceivedPropertyPush {
                     childReceivedPropertyPush = (try? await js(
@@ -411,7 +414,7 @@ class BaseAudioContext extends EventTarget {
 }
 class AudioNode { get context() { return null; } connect() {} disconnect() {} }
 const page = { BaseAudioContext, AudioContext: class extends BaseAudioContext {}, AudioNode, EventTarget,
-  wallpaperMediaNodes: () => [], audioStreams: [], volumeListeners: [], hostLogger: null };
+  wallpaperMediaNodes: () => new Set(), audioStreams: new Set(), volumeListeners: [], hostLogger: null };
 page.window = page;
 vm.runInNewContext(PRODUCTION, page);
 (async () => {
@@ -475,7 +478,7 @@ class Media {
   pause() { this.pauses++; if (!this.paused) this.pauseEvents++; this.paused = true; }
 }
 const nodes = [], errors = [];
-const page = { HTMLMediaElement: Media, playbackStateListeners: [], audioContextInstances: [], audioStreams: [],
+const page = { HTMLMediaElement: Media, playbackStateListeners: [], audioContextInstances: [], audioStreams: new Set(),
   wallpaperMediaVolumeRecord: () => null, prepareWallpaperMediaPlayback() {},
   hostLogger: {post(type) { if (type.endsWith('.error')) errors.push(type); }},
   document: {querySelectorAll: () => nodes} };

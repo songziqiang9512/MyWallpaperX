@@ -9,27 +9,6 @@ import CoreGraphics
 extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func resetInteractiveRegions() {
         interactiveRegionsByScreen.removeAll()
-        interactiveRegionRegistrationByScreen.removeAll()
-        lastPreheatedRegionIDByScreen.removeAll()
-    }
-
-    func installDefaultInteractiveRegionsIfNeeded() {
-        for screenID in surfaces.keys where interactiveRegionsByScreen[screenID] == nil {
-            interactiveRegionsByScreen[screenID] = []
-        }
-    }
-
-    func updateInteractiveRegions(
-        _ regions: [InteractiveRegion],
-        source: String,
-        screenID: CGDirectDisplayID
-    ) {
-        interactiveRegionsByScreen[screenID] = regions
-        interactiveRegionRegistrationByScreen[screenID] = InteractiveRegionRegistration(
-            regions: regions,
-            source: source
-        )
-        lastPreheatedRegionIDByScreen.removeValue(forKey: screenID)
     }
 
     func interactiveRegionHit(
@@ -37,9 +16,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         normalizedY: CGFloat,
         screenID: CGDirectDisplayID
     ) -> InteractiveRegion? {
-        interactiveRegionsByScreen[screenID]?.first(where: {
-            $0.normalizedRect.contains(CGPoint(x: normalizedX, y: normalizedY))
-        })
+        let point = CGPoint(x: normalizedX, y: normalizedY)
+        return interactiveRegionsByScreen[screenID]?.first { $0.normalizedRect.contains(point) }
     }
 
     func interactiveRegionPreheatHit(
@@ -47,10 +25,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         normalizedY: CGFloat,
         screenID: CGDirectDisplayID
     ) -> InteractiveRegion? {
-        interactiveRegionsByScreen[screenID]?.first(where: { region in
-            region.normalizedRect.insetBy(dx: -Self.hoverPreheatInset, dy: -Self.hoverPreheatInset)
-                .contains(CGPoint(x: normalizedX, y: normalizedY))
-        })
+        let point = CGPoint(x: normalizedX, y: normalizedY)
+        return interactiveRegionsByScreen[screenID]?.first { $0.preheatRect.contains(point) }
     }
 
     func parseInteractiveRegions(from body: Any) -> [InteractiveRegion]? {
@@ -60,7 +36,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
 
         let regions = rawRegions.compactMap { rawRegion -> InteractiveRegion? in
-            let id = String(describing: rawRegion["id"] ?? UUID().uuidString)
             guard let x = normalizedCGFloat(rawRegion["x"]),
                   let y = normalizedCGFloat(rawRegion["y"]),
                   let width = normalizedCGFloat(rawRegion["width"]),
@@ -72,8 +47,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let allowsClick = normalizedBool(rawRegion["allowsClick"], default: true)
             let allowsDrag = normalizedBool(rawRegion["allowsDrag"], default: false)
             return InteractiveRegion(
-                id: id,
                 normalizedRect: rect,
+                preheatRect: rect.insetBy(dx: -Self.hoverPreheatInset, dy: -Self.hoverPreheatInset),
                 allowsClick: allowsClick,
                 allowsDrag: allowsDrag
             )

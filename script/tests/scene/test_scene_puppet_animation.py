@@ -628,6 +628,25 @@ class SceneMdlPuppetAnimationReaderTests(unittest.TestCase):
             cls.fixtures[f"bad-post-bounds-{label}.mdl"] = build_mdl([
                 animation_record(9201, "Malformed channel", 2, 2, **(post | options)), following])
         cls.fixtures["bad-post-bounds-truncated.mdl"] = build_mdl([first[:-7], following])
+        # Same-version repeats keep the first offset. A foreign recognized version
+        # is still an error, even at EOF; near matches never create an animation.
+        for n in range(9):
+            cls.fixtures[f"unaligned-markers-{n}.mdl"] = build_mdl(mesh_prefix=b"MMDL" + b"X" * n)
+        cls.fixtures["first-mdla-and-mdls.mdl"] = build_mdl() + b"MDLA0006\0MDLS0004\0"
+        cls.fixtures["foreign-last-byte.mdl"] = build_mdl() + b"MDLA0004\0"
+        cls.fixtures["unknown-and-partial-markers.mdl"] = b"MDLV0099MDLA0002\0MDLA0006?"
+        cls.fixtures["known-final-marker-unknown-magic.mdl"] = b"MDLV0099MDLA0006\0"
+        # Deliberately unaligned track starts; include the last lane/sample of the last bone.
+        packed = (-1_000_000, 2, -3, 4, -5, 6, -7, 8, 1_000_000)
+        def packed_fixture(last_sample):
+            return build_mdl([animation_record(953, "packed", 2, 2,
+                track_samples={1: [packed, packed, last_sample]})], mesh_prefix=b"XY")
+        cls.fixtures["packed-limits.mdl"] = packed_fixture(packed)
+        for lane in range(9):
+            for label, invalid in (("nan", math.nan), ("negative", -1_000_001), ("positive", math.inf)):
+                changed = list(packed)
+                changed[lane] = invalid
+                cls.fixtures[f"packed-{label}-{lane}.mdl"] = packed_fixture(changed)
         for name, blob in cls.fixtures.items():
             (tmp / name).write_bytes(blob)
 
@@ -669,6 +688,17 @@ class SceneMdlPuppetAnimationReaderTests(unittest.TestCase):
         self.assertAlmostEqual(entry["animations"][0]["lastTransform"][1], 4, places=6)
         self.assertAlmostEqual(entry["animations"][0]["lastTransform"][3], 0.2, places=6)
         self.assertAlmostEqual(entry["animations"][1]["duration"], 0.05, places=6)
+
+    def test_marker_search_preserves_absence_first_occurrence_and_version_conflicts(self):
+        for n in range(9):
+            self.assertTrue(self.results[f"unaligned-markers-{n}.mdl"]["ok"])
+        self.assertEqual(self.results["first-mdla-and-mdls.mdl"]["animations"],
+                         self.results["unaligned-markers-0.mdl"]["animations"])
+        self.assertEqual(self.results["foreign-last-byte.mdl"]["error"],
+                         "unsupported animation mdl magic MDLV0023")
+        self.assertTrue(self.results["unknown-and-partial-markers.mdl"]["absent"])
+        self.assertEqual(self.results["known-final-marker-unknown-magic.mdl"]["error"],
+                         "unsupported animation mdl magic MDLV0099")
 
     def test_absent_block_returns_no_animation_set(self):
         self.assertEqual(self.results["absent.mdl"].get("absent"), True)
@@ -957,6 +987,15 @@ class SceneMdlPuppetAnimationReaderTests(unittest.TestCase):
 
     def test_non_finite_transform_fails_closed(self):
         self.assertIn("invalid animation 101 transform", self.results["nan-transform.mdl"]["error"])
+
+    def test_packed_transform_reads_xyz_without_padding_or_dropping_the_final_lane(self):
+        track = self.results["packed-limits.mdl"]["animations"][0]["selectedTracks"][1]
+        self.assertEqual(track["last"], [-1_000_000, 2, -3, 4, -5, 6, -7, 8, 1_000_000])
+        for lane in range(9):
+            for label in ("nan", "negative", "positive"):
+                with self.subTest(lane=lane, label=label):
+                    self.assertEqual(self.results[f"packed-{label}-{lane}.mdl"]["error"],
+                                     "invalid animation 953 transform at bone 1 frame 2")
 
     def test_auxiliary_linkage_is_not_a_format_key(self):
         entry = self.results["renamed-auxiliary-linkage.mdl"]

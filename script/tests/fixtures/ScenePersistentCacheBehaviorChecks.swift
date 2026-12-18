@@ -626,8 +626,13 @@ private func runPreparationProbe(rejected: Bool, denied: Bool = false) throws ->
             throw ProbeFailure(description: "preparation memory result was not shared")
         }
         if !denied {
-            _ = try waitForPublication(tierDirectory(root: try cacheRoot(), name: "SceneShaderPreparation-v1")) {
-                publishedProgram($0, as: SceneShaderPreparedProgram.self) == program
+            _ = try waitForPublication(tierDirectory(root: try cacheRoot(), name: "SceneShaderPreparation-v1")) { entry in
+                // A stale-schema entry may still decode to the same program.
+                // Wait for the healed envelope, not just for any existing file.
+                guard let data = try? Data(contentsOf: entry),
+                      let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      envelope["schemaVersion"] as? Int == 1 else { return false }
+                return publishedProgram(entry, as: SceneShaderPreparedProgram.self) == program
             }
         }
     }

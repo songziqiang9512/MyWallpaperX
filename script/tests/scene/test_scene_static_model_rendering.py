@@ -62,7 +62,6 @@ class SceneStaticModelRenderingTests(unittest.TestCase):
         self.assertIn("let frameLightSnapshot = SceneLightSnapshot.make(", renderer)
         self.assertIn("layersByID: frameLayersByID", renderer)
         self.assertIn("worldFramesByLayerID: frameWorldFrames", renderer)
-        self.assertIn("dynamicLayerColors: dynamicLightColors", renderer)
         self.assertIn("entryPath: entryPath, camera: camera, lighting: lighting", topology)
         self.assertIn("worldFrames[layer.id]", model_stage)
         self.assertIn("cameraFrame.resolvesPerspective(", model_stage)

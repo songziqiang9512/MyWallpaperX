@@ -36,11 +36,16 @@ extension SteamWorkshopService {
         for record: SteamWorkshopDownloadRecord,
         definitions: [SteamWorkshopWebPropertyDefinition]? = nil,
         valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
     ) -> String? {
         let resolvedDefinitions = definitions ?? webPropertyDefinitions(for: record)
-        let effectiveValues = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: resolvedDefinitions)
-        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys
+        lazy var authoredPresets = presets() ?? Self.webPresetValues(for: record)
+        let effectiveValues = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: resolvedDefinitions,
+            presets: authoredPresets)
+        lazy var pathlikePresetValues = bindingContext?.pathlikePresetValues
+            ?? webShellResourcePathLikePresetValues(for: record, presets: authoredPresets)
+        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys ?? WebAuthorBindingContext.normalizedPathlikeKeys(pathlikePresetValues)
         var runtimeProperties = Dictionary(uniqueKeysWithValues: resolvedDefinitions.map { definition in
             let rawValue = effectiveValues[definition.key] ?? definition.defaultValue
             return (
@@ -54,9 +59,7 @@ extension SteamWorkshopService {
             )
         })
 
-        let pathlikePresetValues = bindingContext?.pathlikePresetValues ?? webShellResourcePathLikePresetValues(for: record)
-        let pathlikePresetKeys = Set(pathlikePresetValues.keys)
-        let missingPathlikePresetKeys = pathlikePresetKeys.filter { runtimeProperties[$0] == nil }
+        let missingPathlikePresetKeys = pathlikePresetValues.keys.filter { runtimeProperties[$0] == nil }
         for key in missingPathlikePresetKeys {
             guard let rawValue = effectiveValues[key] ?? pathlikePresetValues[key] else { continue }
             let binding = resolvedWebResourceBinding(

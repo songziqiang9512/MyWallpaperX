@@ -438,9 +438,9 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         }
         let reopenedInterface = WallpaperInterfaceSettings(defaults: defaults).values
         precondition(!reopenedInterface.playbackBar.enabled && reopenedInterface.playbackBar.requiresWallpaper
-            && reopenedInterface.playbackBar.followsScrolling && reopenedInterface.playbackBar.automaticallyCompacts
+            && reopenedInterface.playbackBar.followsScrolling && !reopenedInterface.playbackBar.automaticallyCompacts
             && reopenedInterface.statusIcon == .icon,
-            "a saved playback bar configuration without the compaction key keeps the previous settings")
+            "a saved playback bar configuration without the compaction key inherits the current default")
         preferences.update {
             $0.playbackBar.enabled = true
             $0.playbackBar.automaticallyCompacts = false
@@ -469,7 +469,8 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(NSApp.sendAction(master.action!, to: master.target, from: master))
         precondition(subordinate.allSatisfy { !$0.isHiddenOrHasHiddenAncestor } && compact.state == .off)
         preferences.reset()
-        precondition(preferences.values.playbackBar == .init() && compact.state == .on && master.state == .on)
+        precondition(preferences.values.playbackBar == .init() && compact.state == .off && master.state == .on,
+            "resetting restores the current playback-bar defaults")
         let changes = preferences.publisher(for: \.statusPanelTitle).sink {
             panel.applyTitle($0 ?? WallpaperInterfaceSettings.defaultStatusPanelTitle)
         }
@@ -571,7 +572,8 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
             playback.layer?.sublayers?.contains { $0.animation(forKey: "stop-progress") != nil } == true
         }
         playback.mouseDown(with: mouse(.leftMouseDown))
-        precondition(progressVisible() && (playback.layer?.transform.m11 ?? 1) == 1)
+        precondition(progressVisible(), "holding the playback control shows stop progress")
+        precondition((playback.layer?.transform.m11 ?? 1) == 1, "holding the playback control does not scale it")
         playback.mouseUp(with: mouse(.leftMouseUp, delay: 0.49))
         precondition(actions.last == "playback" && stopped.isEmpty && !progressVisible())
         let firstTap = actions.count

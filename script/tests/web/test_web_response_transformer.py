@@ -233,6 +233,16 @@ class WebResponseTransformerTests(unittest.TestCase):
             expect(transformedProtocolRelativeLink.contains(#"rel="preload""#), "href-before-rel links should still replace rel correctly")
             expect(markerCount(transformedProtocolRelativeLink) == 1, "protocol-relative Google Fonts links should transform once")
 
+
+            let fixtureLocal = #"<link rel='stylesheet' href='images/本地.css' title='&amp;'> "#
+            let fixtureFont = #"<link rel='stylesheet' href='http://fonts.googleapis.com/css2?family=One'/>"#
+            let fixtureResult = #"<link rel='preload' href='https://fonts.googleapis.com/css2?family=One' as="style" data-mwx-deferred-stylesheet="stylesheet"/>"#
+            let middle = "\u{feff}\r\n<!--作者 🦋--><style>.demo{color:red}</style>"
+            let mixed = "🥁" + fixtureLocal + fixtureFont + middle + fixtureFont + "</head>\n"
+            expect(WebWallpaperHTMLTransformer.transform(mixed).utf8.elementsEqual(
+                ("🥁" + fixtureLocal + fixtureResult + middle + fixtureResult + "</head>\n").utf8),
+                "multiple rewritten spans preserve the untouched UTF-8 document bytes and order")
+
             let quotedGreaterThan = #"<link title='a > b' rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Roboto'>"#
             let transformedQuotedGreaterThan = WebWallpaperHTMLTransformer.transform(quotedGreaterThan)
             expect(transformedQuotedGreaterThan.contains("title='a > b'"), "quoted greater-than should not truncate a tag")

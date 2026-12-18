@@ -232,6 +232,17 @@ nonisolated struct SceneParticleRootRenderRuntime {
     /// covers most of the array, replacing the whole buffer avoids a second copy.
     static func translucentOrder(for instances: [SceneParticleGPUInstance]) -> ArraySlice<Int>? {
         guard instances.count >= 256 else { return nil }
+        // Planar sprites often share Z, and some already arrive in draw order.
+        // An unordered pair (including NaN) keeps the original comparator path.
+        var nextZ = instances[instances.count - 1].positionAndSize.z
+        var index = instances.count - 1
+        while index > 0 {
+            let z = instances[index - 1].positionAndSize.z
+            if !(z <= nextZ) { break }
+            nextZ = z
+            index -= 1
+        }
+        guard index > 0 else { return nil }
         let order = instances.indices.sorted { lhs, rhs in
             let lhsZ = instances[lhs].positionAndSize.z
             let rhsZ = instances[rhs].positionAndSize.z
@@ -268,12 +279,11 @@ nonisolated struct SceneParticleRootRenderRuntime {
                 )
                 continue
             }
-            if var history = outputs[index].ropeTrailHistory {
-                outputs[index].instances = history.advance(
-                    snapshots: renderer.snapshotPolicy.flatMap { streams[$0] } ?? [],
-                    currentParticles: simulator.particles.liveParticles, layerAlpha: 1
-                )
-                outputs[index].ropeTrailHistory = history
+            if let instances = outputs[index].ropeTrailHistory?.advance(
+                snapshots: renderer.snapshotPolicy.flatMap { streams[$0] } ?? [],
+                currentParticles: simulator.particles.liveParticles, layerAlpha: 1
+            ) {
+                outputs[index].instances = instances
                 continue
             }
             if spriteParticles == nil { spriteParticles = simulator.renderParticlesForCurrentAdvance() }

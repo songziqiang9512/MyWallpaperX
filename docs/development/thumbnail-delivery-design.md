@@ -21,6 +21,8 @@ R122稳定bar留在原卡片Root，保封面hover、命令、alpha、卸载、�
 
 尺寸需求补齐裁决（2026-11-05）：混合页/Picker的Steam预取改用既有实际request对应的256/512/800档，并把该档纳入原需求身份；同档几何变化不重启，保原来源、版本、fallback及取消。Pixabay下载卡/详情把实际request交原store，按同一AVAsset的真实旋转尺寸生成未裁母版，仍取0.5秒；像素构图、兼容复用、磁盘与负缓存继续归原ThumbnailCache。复用原Pixabay元数据尺寸读取，不新增媒体/任务聚合owner；改变目标时保留同源当前图，换源沿原撤销。旧nil入口保520×300行为，旧磁盘小图不足时沿原生成链升级；大目标可更清晰也更耗像素，预算不扩大。不同目标同时冷请求仍可能各自取帧，先不加跨请求聚合状态。Video缩略图候选帧及桌面0秒静帧用途不同，退出直接共用文件的候选；隐藏动画是否消耗CPU另需运行证据，不能只凭animates标志加观察者。验收覆盖真实目标传递、暖复用/变档、native小源/旋转、源替换/clear与取消，并保帧选择及原交互；计数不外推全App FPS。
 
+[Wallhaven / Pixiv 视口交接](../../MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift)直接处理近邻、再处理可见行，不合并全量的卡片值。清理只补入已有预取租约的可见身份，近邻开始顺序、已入屏接续、同身份重复行原事实与取消规则保持；分页仍由可见行而非近邻触发。
+
 Steam资源寿命裁决：非显示预取在同一State中完成原image→fallback→video与有界重试，成功交付缓存后解除取消闭包对临时State的强持有，原展示State仍保图。真实多图、缓存淘汰及显示State验证回收；不增加预取模式或新cache/任务owner，也不直接迁入缺video/retry/reload语义的旧PrefetchController。保当前Steam完成后的best-effort兴趣，不在每次viewport里强补全部已淘汰项；未约束字节与方向预算时，大于cache容量的近邻集可能循环解码。来源/档位/reload token变化仍由原assets撤旧。
 
 Pixabay 在线网格按同一视口快照直接准备近邻位置、候选 URL 和保留集合。仅当前预取票据的原始缩略图地址逐字节相同时复用其已解析 URL；换源仍重新解析，首次非空地址的缺失或解析失败规则不变。保原近邻顺序、近邻进入视口的请求续接、来源替换、负缓存代次与过期回执，不追加跨视口的图片缓存或网络权限。
@@ -152,7 +154,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
    [共享缩略图队列](../../MyWallpaperX/Shared/UI/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift)。
    静图和原图字节各用自己的请求键，登记消费者时在锁内按键查一次在途表。已交付但尚在写盘的静图请求不能再接新消费者；若需重新登记，先将旧请求移出表，迟到的写盘结果不能覆盖新任务。仍在等待的请求沿用首个获取任务和原有缓存权限，单个消费者取消不能撤销其他消费者的需求。
 4. **先复用兼容就绪图。** 源版本、有效像素和完整构图足够就同步交付；足够大的未裁图可给小方卡沿原UI裁切，已经裁掉边缘的方图不能假充宽详情。相同构图只保必要质量；完整图已覆盖方图时不额外常驻重复结果。
-   同一来源的不同构图按变体淘汰，保留仍可用的其他构图。移除整源时一次取出该组，清空时断开 LRU 链并归零条目数和成本。
+   同一来源的不同构图按变体淘汰，保留仍可用的其他构图。移除整源时一次取出该组，清空时断开 LRU 链并归零条目数和成本。 磁盘裁剪仍先删过期文件，再按最后使用时间和枚举顺序淘汰。大目录仅略超字节预算时先找最旧的少数文件；如移除失败或未回收足够字节，再按原顺序从未尝试位置继续。目录限频、读取权限和失败字节计费不变。
 5. **不同最终需求共用来源工作。** 编码母版/原始字节仍由原磁盘owner复用；已有准备好的JPEG文件、原始图片文件、编码数据与就绪像素是不同输入，不能先全部转为JPEG或再复制一份已存在的派生文件。目标不同不能重新开启一整套读源/下载/AV。确实更大的需求才升级，不能承诺任意尺寸永远不再解码。升级保原有效结果，不把旧小结果当作新请求最终清晰图。
 6. **本地与在线分获取预算，统一交付规则。** 在线保现有网络与账户边界；本地盘读、解码和AV保持后台有界。可见消费者提升同一任务，撤掉一个不影响其他；最后消费者退出时取消尚未开始的工作，正在解码的结果按原身份决定能否发布。
 7. **预取服务真实浏览。** 在原需求owner内比较近邻、预计落点与反向回访；不再用被高速跳过的连续区填满预算。就绪成员查询与真正取图的LRU使用区分；不先加第二缓存或两套调度。调整须证明正常小位移、快跳、反向都未退化。
@@ -177,7 +179,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 
 ## 迁移与旧链退出
 
-R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。已取得Data仅在冷准备入口计算一次32B内容签名，挂到原请求键和LRU Entry以免同URL不同Data误合并或旧大图吞新图；暖peek不哈希，不另建revision索引。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
+R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。一次成功 HTTP 回执或一次原盘读取各生成原字节与 32B 内容签名的同一不可变值；同传输消费者和压缩数据内存命中直接复用，尺寸变化不再哈希同一份 bytes。冷 decode 与 LRU 仍按签名隔离同 URL 的不同内容；暖图、缓存格式、账户范围、成功原字节写权与取消准入不变。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
 
 [在线缩略图原始缓存](../../MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift)。
 

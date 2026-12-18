@@ -189,6 +189,7 @@ import SQLite3
                                               expectedEpoch: liveStart.resetEpoch)
         checks["repeatedKeySeesAnAliasAddedDuringTheBatch"] = redirected.members.map(\.reference) == [a, b]
             && redirected.locators.first { $0.reference == b }?.locator == secondHint.locator
+        checks.merge(try await referenceWrites(root: root, a: a, b: b, date: date)) { _, second in second }
         let concurrent = UserCollectionsStore(url: root.appendingPathComponent("concurrent.sqlite3"))
         let concurrentEpoch = try await concurrent.snapshot().resetEpoch
         try await withThrowingTaskGroup(of: Bool.self) { group in
@@ -411,4 +412,46 @@ import SQLite3
         } catch { checks["corruptDatabaseIsNotReinterpretedAsEmpty"] = try Data(contentsOf: corrupt) == Data("invalid database".utf8) }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
+    static func referenceWrites(root: URL, a: WallpaperReference, b: WallpaperReference, date: Date) async throws -> [String: Bool] {
+        var checks: [String: Bool] = [:]
+        let keyURL = root.appendingPathComponent("reference-writes.sqlite3")
+        let keys = UserCollectionsStore(url: keyURL)
+        let keyStart = try await keys.snapshot()
+        let keyToken = try await keys.startHistorySession(expectedEpoch: keyStart.resetEpoch)
+        _ = try await keys.recordSuccessfulUse(a, locator: nil, token: keyToken, sequence: 1, at: date)
+        _ = try await keys.recordSuccessfulUse(b, locator: nil, token: keyToken, sequence: 2, at: date)
+        var keyDB: OpaquePointer?
+        precondition(sqlite3_open(keyURL.path, &keyDB) == SQLITE_OK)
+        defer { sqlite3_close(keyDB) }
+        func keySQL(_ statement: String) {
+            precondition(sqlite3_exec(keyDB, statement, nil, nil, nil) == SQLITE_OK)
+        }
+        for (index, entry) in [
+            (UserCollectionsCommand.removeRecent([a, a]), "recent", "DELETE", "OLD"),
+            (.setLibraryExcluded([a, a], true), "library_exclusions", "INSERT", "NEW")
+        ].enumerated() {
+            let (command, table, action, row) = entry
+            // First write changes the exact lookup for the duplicate second input.
+            keySQL("CREATE TRIGGER redirect_key AFTER \(action) ON \(table) WHEN \(row).ref_key='\(a.storageKey)' BEGIN INSERT INTO aliases VALUES('\(a.storageKey)','\(b.storageKey)','publishedDownload'); END")
+            keySQL("CREATE TRIGGER fail_second BEFORE \(action) ON \(table) WHEN \(row).ref_key='\(b.storageKey)' BEGIN SELECT RAISE(ABORT,'blocked after redirect'); END")
+            let before = try await keys.snapshot()
+            do {
+                _ = try await keys.apply(command, expectedEpoch: before.resetEpoch)
+                checks["live-key-write-rolls-back-an-earlier-write-and-alias-\(index)"] = false
+            } catch UserCollectionsError.database(let message) {
+                let durable = try await UserCollectionsStore(url: keyURL, allowCreate: false).snapshot()
+                checks["live-key-write-rolls-back-an-earlier-write-and-alias-\(index)"] =
+                    message.contains("blocked after redirect") && durable == before
+            }
+            keySQL("DROP TRIGGER fail_second")
+            let result = try await keys.apply(command, expectedEpoch: before.resetEpoch)
+            checks["live-key-write-rebinds-duplicate-after-trigger-redirect-\(index)"] =
+                result.revision == before.revision + 1 && result.aliases.count == 1
+                && (index == 0 ? result.recent.isEmpty : Set(result.excludedLibraryReferences.map(\.reference)) == [a,b])
+            keySQL("DROP TRIGGER redirect_key")
+            keySQL("DELETE FROM aliases")
+        }
+        return checks
+    }
+
 }

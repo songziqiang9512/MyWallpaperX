@@ -79,6 +79,19 @@ enum WKContentWorld { case page }
         let expected = "[\"\",\"" + title + "\"," + quoted + "," + quoted + "]"
         expect(WebWallpaperHostSupport.javaScriptQuotedString(path).utf8.elementsEqual(quoted.utf8),
                "retain the six ordered escapes for individual frame values")
+        let ascii = String(repeating: "A\\B\"C /&", count: 30)
+        expect(WebWallpaperHostSupport.javaScriptQuotedString(ascii).utf8.elementsEqual(
+            ("\"" + String(repeating: "A\\\\B\\\"C /&", count: 30) + "\"").utf8),
+            "ASCII backslash and quote escape in one buffer without changing bytes")
+        let unicode = "\u{2028}\u{20E3}e\u{301}\"\u{301} 🎵\n"
+        let original = unicode.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        expect(WebWallpaperHostSupport.javaScriptQuotedString(unicode).utf8.elementsEqual(("\"" + original + "\"").utf8),
+               "Unicode combining behavior remains the same as Foundation at the host")
         expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: []) == "[]", "no phantom empty path")
         expect(WebWallpaperHostSupport.javaScriptArrayLiteral(from: [""]) == "[\"\"]", "one empty path")
         let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: ["", title, path, path])
@@ -159,6 +172,8 @@ enum WKContentWorld { case page }
         adapter.frameEndpointRegistry.revokeAll(in: first)
         let replacement = adapter.frameEndpointRegistry.register(documentNonce: "replacement", frameInfo: WKFrameInfo(5), in: first)!
         replacement.audioDemandActive = true
+        let retiredMaximum = max(endpoint1.pushSequence, endpoint2.pushSequence)
+        expect(replacement.pushSequence == retiredMaximum, "new route must start past all retired pushes")
         let replacementInitial = WebWallpaperSpectrumPush(Array(repeating: 0.5, count: 128))
         adapter.pushAudioSpectrum(replacementInitial, to: first)
         adapter.pushAudioSpectrum(silence, to: first)
@@ -175,7 +190,7 @@ enum WKContentWorld { case page }
         await settle()
         expect(first.sent.count == beforeRevoke + 2 && first.sent.last!.script.contains(silence.scriptBody()),
                "the current endpoint still flushes its own latest values")
-        expect(replacement.pushSequence == 2 && formattedValueCount == 384,
+        expect(replacement.pushSequence == retiredMaximum + 2 && formattedValueCount == 384,
                "current endpoint sequence and shared prepared body remain independent")
         adapter.frameEndpointRegistry.revokeAll(in: first)
         let beforeExpired = first.sent.count
@@ -204,6 +219,23 @@ enum WKContentWorld { case page }
             let body = WebWallpaperSpectrumPush(values).scriptBody()
             expect(body.utf8.elementsEqual(expected.utf8) && formattedValueCount - prior == count,
                    "fixed precision, sign, order and non-frame lengths must match individual conversions")
+        }
+        for length in [0, 127, 128, 129] {
+            let values = (0..<length).map { edges[$0 % edges.count] }
+            let expected = "[" + values.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]"
+            let initial = formattedValueCount
+            let liveFirst = WebWallpaperSpectrumPush(values)
+            let liveBody = liveFirst.scriptBody()
+            let replayFirst = WebWallpaperSpectrumPush(values)
+            expect(liveFirst.arrayLiteral().utf8.elementsEqual(expected.utf8), "live-to-replay preserves literal")
+            expect(replayFirst.arrayLiteral().utf8.elementsEqual(expected.utf8), "replay-first literal")
+            expect(replayFirst.scriptBody().utf8.elementsEqual(liveBody.utf8), "replay and live share the same value")
+            expect(liveFirst.levels.map(\.bitPattern) == values.map(\.bitPattern),
+                   "debug and IPC-side original Float bits are not reconstructed from the formatted literal")
+            for _ in 0..<64 {
+                expect(liveFirst.arrayLiteral() == expected && replayFirst.scriptBody() == liveBody, "both caches are stable")
+            }
+            expect(formattedValueCount == initial + 2 * length, "each observed value formats once, in either order")
         }
         print("spectrum delivery checks passed")
     }

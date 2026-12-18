@@ -207,24 +207,25 @@ extension WallpaperEngine {
     }
 }
 
-/// One command's immutable values and lazily prepared body. Endpoints retain
-/// only their latest pending push; no history or cross-command cache is kept.
+/// One command's immutable values and lazily prepared JavaScript. Snapshots
+/// and live delivery reuse the same array literal; none is built before use.
 @MainActor
 final class WebWallpaperSpectrumPush {
-    private let levels: [Float]
+    let levels: [Float]
     private var preparedBody: String?
+    private static let bodyPrefix = "window.__myWallpaperPushAudioSpectrum("
 
     init(_ levels: [Float]) { self.levels = levels }
 
-    static func literals(for levels: [Float]) -> String {
-        // macOS Foundation overflows when one variadic call receives all 128 bins.
-        levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+    func arrayLiteral() -> Substring {
+        scriptBody().dropFirst(Self.bodyPrefix.count).dropLast(2)
     }
 
     func scriptBody() -> String {
         if let preparedBody { return preparedBody }
-        let literals = Self.literals(for: levels)
-        let body = "window.__myWallpaperPushAudioSpectrum([\(literals)]);"
+        // macOS Foundation overflows when one variadic call receives all 128 bins.
+        let values = levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+        let body = "\(Self.bodyPrefix)[\(values)]);"
         preparedBody = body
         return body
     }
@@ -257,7 +258,7 @@ final class WebWallpaperFrameEndpointRegistry {
         /// acknowledgement/challenge completions cannot retire that newer route.
         private(set) var routingGeneration: UInt64 = 0
         /// 逐 endpoint 单调推送序号：属性/暂停等推送按此有序，接收端丢弃乱序。
-        private(set) var pushSequence: Int64 = 0
+        private(set) var pushSequence: Int64
         /// 频谱每 endpoint 同时至多一个在途定向调用；期间只保留最新一份。
         private(set) var isSpectrumDeliveryInFlight = false
         var pendingSpectrumPush: WebWallpaperSpectrumPush?
@@ -279,7 +280,8 @@ final class WebWallpaperFrameEndpointRegistry {
         }
         var deliveredMediaArtworkKey: MediaArtworkKey?
 
-        init(token: String, documentNonce: String, frameInfo: WKFrameInfo, now: TimeInterval) {
+        init(token: String, documentNonce: String, frameInfo: WKFrameInfo, now: TimeInterval, after lastSequence: Int64 = 0) {
+            pushSequence = lastSequence
             self.token = token
             self.documentNonce = documentNonce
             self.frameInfo = frameInfo
@@ -310,6 +312,10 @@ final class WebWallpaperFrameEndpointRegistry {
     }
 
     private var endpointsByWebView: [ObjectIdentifier: [String: Endpoint]] = [:]
+    // A BFCache document outlives its lease and retains its JS push cursor.
+    // One high-water mark per registry protects restores without keeping old
+    // nonces, frames or views, or touching the active spectrum delivery path.
+    private var retiredSequenceCeiling: Int64 = 0
 
     // A values view keeps snapshot semantics across revocation without copying every delivery.
     func endpoints(in webView: WKWebView) -> Dictionary<String, Endpoint>.Values {
@@ -349,7 +355,7 @@ final class WebWallpaperFrameEndpointRegistry {
             token: UUID().uuidString,
             documentNonce: documentNonce,
             frameInfo: frameInfo,
-            now: ProcessInfo.processInfo.systemUptime
+            now: ProcessInfo.processInfo.systemUptime, after: retiredSequenceCeiling
         )
         endpointsByWebView[key, default: [:]][endpoint.token] = endpoint
         return endpoint
@@ -362,12 +368,16 @@ final class WebWallpaperFrameEndpointRegistry {
 
     func revoke(token: String, in webView: WKWebView) {
         let key = ObjectIdentifier(webView)
-        guard endpointsByWebView[key]?.removeValue(forKey: token) != nil else { return }
+        guard let retired = endpointsByWebView[key]?.removeValue(forKey: token) else { return }
+        retiredSequenceCeiling = max(retiredSequenceCeiling, retired.pushSequence)
         if endpointsByWebView[key]?.isEmpty == true { endpointsByWebView.removeValue(forKey: key) }
     }
 
     func revokeAll(in webView: WKWebView) {
-        endpointsByWebView.removeValue(forKey: ObjectIdentifier(webView))
+        guard let retired = endpointsByWebView.removeValue(forKey: ObjectIdentifier(webView)) else { return }
+        for endpoint in retired.values {
+            retiredSequenceCeiling = max(retiredSequenceCeiling, endpoint.pushSequence)
+        }
     }
 }
 
@@ -456,14 +466,42 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let generation: UInt64
     }
 
-    struct DirectorySnapshot {
+    nonisolated final class DirectorySnapshot: Sendable {
         let sourceDirectoryPath: String?
         let filesByPath: [String: TimeInterval]
+        @MainActor private var preparedFiles: String?
+        @MainActor private var selectablePaths: [String]?
+        private static let indexedRandomChoiceMinimumCount = 64
 
         init(sourceDirectoryPath: String? = nil, filesByPath: [String: TimeInterval]) {
             self.sourceDirectoryPath = sourceDirectoryPath
             self.filesByPath = filesByPath
         }
+
+        // Read by document replay only; scans/random pools never pay to format it.
+        @MainActor func replayFileArray() -> String {
+            if let preparedFiles { return preparedFiles }
+            let files = WebWallpaperHostSupport.javaScriptArrayLiteral(from: filesByPath.keys.sorted())
+            preparedFiles = files
+            return files
+        }
+
+        @MainActor func randomFilePath() -> String? {
+            if let selectablePaths { return selectablePaths.randomElement() }
+            guard filesByPath.count >= Self.indexedRandomChoiceMinimumCount else {
+                return filesByPath.keys.randomElement()
+            }
+            // Dictionary.Keys is not random access. Build at most one index
+            // for a sufficiently large snapshot that actually serves a draw.
+            let paths = Array(filesByPath.keys)
+            selectablePaths = paths
+            return paths.randomElement()
+        }
+    }
+
+    struct RandomFilePool {
+        let paths: [String]
+        let refreshedAt: TimeInterval
     }
 
     struct DirectorySyncStatus {
@@ -477,10 +515,18 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let path: String
     }
 
-    struct FetchAllDirectoryNotification {
+    // Prepare the potentially large body on the scan queue, not once per display.
+    nonisolated struct FetchAllDirectoryNotification: Sendable {
         let propertyName: String
-        let addedOrChangedFiles: [String]
-        let removedFiles: [String]
+        let scriptBody: String
+
+        init(propertyName: String, addedOrChangedFiles: [String], removedFiles: [String]) {
+            self.propertyName = propertyName
+            let property = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
+            let added = WebWallpaperHostSupport.javaScriptArrayLiteral(from: addedOrChangedFiles)
+            let removed = WebWallpaperHostSupport.javaScriptArrayLiteral(from: removedFiles)
+            scriptBody = "window.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(added), \(removed));"
+        }
     }
 
     struct FetchAllDirectoryAccessNotification {
@@ -495,8 +541,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
 
     struct FetchAllDirectorySyncResult {
-        let seenPropertyNames: Set<String>
-        let watchedDirectoriesByProperty: [String: String]
+        let watchedDirectoryPaths: Set<String>
         let snapshotsByProperty: [String: DirectorySnapshot]
         let accessNotifications: [FetchAllDirectoryAccessNotification]
         let changeNotifications: [FetchAllDirectoryNotification]
@@ -504,15 +549,10 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
 
     struct InteractiveRegion {
-        let id: String
         let normalizedRect: CGRect
+        let preheatRect: CGRect
         let allowsClick: Bool
         let allowsDrag: Bool
-    }
-
-    struct InteractiveRegionRegistration {
-        let regions: [InteractiveRegion]
-        let source: String
     }
 
     final class DirectoryWatcher {
@@ -549,9 +589,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
                     || oldValue?.resourceRevision != currentRequest?.resourceRevision else { return }
             directoryResourceCancellation.cancel()
             directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
-            directorySyncRequestID &+= 1
-            deferredDirectorySyncWorkItem?.cancel()
-            deferredDirectorySyncWorkItem = nil
+            invalidateFetchAllDirectorySync()
             randomFileEnumeratingDirectoryPaths.removeAll()
             if oldValue?.id != currentRequest?.id || oldValue?.resourceGrants != currentRequest?.resourceGrants {
                 stopAllDirectoryWatchers()
@@ -562,7 +600,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     }
     var currentVolume: Float = 0.5
     var currentPlaybackRate: Float = 1.0
-    var currentSpectrumLevels: [Float]?
+    var currentSpectrumPush: WebWallpaperSpectrumPush?
     var currentFrameRateSuggestion: Int?
     // Other general-property updates still reach paused pages with their last FPS.
     var appliedFrameRateSuggestion: Int?
@@ -591,12 +629,13 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var directorySnapshotsByProperty: [String: DirectorySnapshot] = [:]
     // 键含屏幕维度：目录访问错误通知按屏去重，多显示器各自收到状态迁移。
     var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
-    var randomFileSnapshotsByDirectoryPath: [String: DirectorySnapshot] = [:]
-    var randomFileSnapshotRefreshedAtByDirectoryPath: [String: TimeInterval] = [:]
+    var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     var randomFileEnumeratingDirectoryPaths = Set<String>()
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     let directorySyncQueue = DispatchQueue(label: "com.songziqiang.MyWallpaperX.web-directory-sync", qos: .utility)
+    enum DirectoryScanState { case idle, scanning, scanAgain }
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     var deferredDirectorySyncWorkItem: DispatchWorkItem?
@@ -611,10 +650,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var cachedDesktopInputWindowAllowsForwarding = false
     var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
     var interactiveRegionsByScreen: [CGDirectDisplayID: [InteractiveRegion]] = [:]
-    var interactiveRegionRegistrationByScreen: [CGDirectDisplayID: InteractiveRegionRegistration] = [:]
     var transientCaptureReleaseWorkItems: [CGDirectDisplayID: DispatchWorkItem] = [:]
     var transientCaptureActiveScreenID: CGDirectDisplayID?
-    var lastPreheatedRegionIDByScreen: [CGDirectDisplayID: String] = [:]
     #if DEBUG
     var debugSnapshotLumaSamplesByScreen: [CGDirectDisplayID: [String: [Double]]] = [:]
     var debugStartupSurfaceTimings: [CGDirectDisplayID: WebDaemonStartupSurfaceTimingObservation]?

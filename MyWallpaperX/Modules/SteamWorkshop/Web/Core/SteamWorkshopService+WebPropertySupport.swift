@@ -58,27 +58,20 @@ extension SteamWorkshopService {
 
     func effectiveWebPropertyValues(
         for record: SteamWorkshopDownloadRecord,
-        definitions: [SteamWorkshopWebPropertyDefinition]
+        definitions: [SteamWorkshopWebPropertyDefinition],
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
     ) -> [String: SteamWorkshopWebPropertyValue] {
-        var values = webPropertyBaselineValues(for: record, definitions: definitions)
+        var values = Dictionary(uniqueKeysWithValues: definitions.map { ($0.key, $0.defaultValue) })
+        for (key, value) in presets() ?? Self.webPresetValues(for: record) {
+            values[key] = value
+        }
         for (key, value) in webPropertyOverrides(for: record) {
             values[key] = value
         }
         return values
     }
 
-    nonisolated func webPropertyBaselineValues(
-        for record: SteamWorkshopDownloadRecord,
-        definitions: [SteamWorkshopWebPropertyDefinition]
-    ) -> [String: SteamWorkshopWebPropertyValue] {
-        var values = Dictionary(uniqueKeysWithValues: definitions.map { ($0.key, $0.defaultValue) })
-        for (key, value) in Self.webPresetValues(for: record) {
-            values[key] = value
-        }
-        return values
-    }
-
-    // Callers may share only the pure key set derived from this bindingContext.
+    // Share authored membership within a projection; bookmarks and target URLs always resolve live.
     func resolvedWebResourceBinding(
         forKey key: String,
         definition: SteamWorkshopWebPropertyDefinition?,
@@ -235,10 +228,14 @@ extension SteamWorkshopService {
         definitions: [SteamWorkshopWebPropertyDefinition],
         valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
         effectiveRootURL: URL? = nil,
-        bindingContext: WebAuthorBindingContext? = nil
+        bindingContext: WebAuthorBindingContext? = nil,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
     ) -> [WebWallpaperResourceGrant] {
-        let values = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: definitions)
-        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys
+        lazy var authoredPresets = presets() ?? Self.webPresetValues(for: record)
+        let values = valuesOverride ?? effectiveWebPropertyValues(for: record, definitions: definitions, presets: authoredPresets)
+        lazy var pathlikePresetValues = bindingContext?.pathlikePresetValues
+            ?? webShellResourcePathLikePresetValues(for: record, presets: authoredPresets)
+        lazy var knownPathlikeKeys = bindingContext?.pathlikeKeys ?? WebAuthorBindingContext.normalizedPathlikeKeys(pathlikePresetValues)
         var bindings: [ResolvedWebResourceBinding] = []
         for definition in definitions {
             if let binding = resolvedWebResourceBinding(forKey: definition.key, definition: definition,
@@ -248,7 +245,7 @@ extension SteamWorkshopService {
             }
         }
         let definitionKeys = Set(definitions.map(\.key))
-        for (key, value) in (bindingContext?.pathlikePresetValues ?? webShellResourcePathLikePresetValues(for: record)) where !definitionKeys.contains(key) {
+        for (key, value) in pathlikePresetValues where !definitionKeys.contains(key) {
             if let binding = resolvedWebResourceBinding(forKey: key, definition: nil,
                 rawValue: values[key] ?? value, record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys) { bindings.append(binding) }
         }

@@ -220,15 +220,17 @@ final class SteamWorkshopDownloadProgressStore {
 
     private func notify(itemID: String, snapshot: Snapshot?) {
         removeReleasedObservers()
-        let handlers = observers.values
-            .filter { $0.itemID == itemID }
-            .map(\.handler)
+        let handlers = Array(observers.values.lazy.filter { $0.itemID == itemID }.map(\.handler))
+        // Callbacks may remove/rebind observers or emit a newer receipt. Only
+        // the captured matching handlers receive this notification.
         handlers.forEach { $0(snapshot) }
     }
 
     private func removeReleasedObservers() {
-        observers = observers.filter { _, observer in
-            !observer.requiresOwner || observer.owner != nil
+        // The common tick has no retired observers. If a weak owner has
+        // expired, preserve the old cleanup-before-snapshot boundary.
+        if observers.values.contains(where: { $0.requiresOwner && $0.owner == nil }) {
+            observers = observers.filter { _, observer in !observer.requiresOwner || observer.owner != nil }
         }
     }
 }

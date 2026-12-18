@@ -183,7 +183,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let screenID = screenIDForCurrentNavigation(navigation, webView: webView) else { return }
-        installDefaultInteractiveRegionsIfNeeded()
         applyCompatibilityState(to: webView)
         startSyntheticInputForwardingIfNeeded()
         finishWebContentRecovery(for: screenID, webView: webView)

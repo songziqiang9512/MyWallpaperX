@@ -37,7 +37,7 @@ struct SceneParticleCameraFrame {
 struct SceneRenderDescriptor {
     struct Camera {
         let orthoHeight: Float?
-        var default2DOriginInputLayerID: Int? { nil }
+        var default2DOriginInputLayerID: Int? = nil
     }
     struct Layer {
         var cameraPath: Bool? = nil
@@ -422,11 +422,75 @@ func traversalOrder() -> [String: Any] {
     return ["calls": calls, "existing": existing, "x": rows]
 }
 
+// The full-resolution oracle disables static reuse by supplying a no-op
+// attachment callback, which must still see the canonical prefix ordering.
+func dynamicBranchCases() -> [String: Bool] {
+    func layer(
+        _ id: Int, _ parent: Int?, attach: String? = nil
+    ) -> SceneRenderDescriptor.Layer {
+        .init(id: id, parentID: parent, attachmentName: attach,
+            originXYZ: [Float(id), 4, -3], scaleXYZ: [2,-1.5,0.75], anglesXYZ: [0.1,-0.5,0.75],
+            parentAttachmentBindFrame: attach == nil ? nil : attachmentFrame(x: 2, y: 3))
+    }
+    let layers = [layer(3, 2), layer(2, 1, attach: "hand"), layer(5, 4), layer(6, 77),
+                  layer(8, 7), layer(7, 8), layer(9, 9), layer(4, nil), layer(1, nil)]
+    let descriptor = SceneRenderDescriptor(layers: layers,
+        camera: .init(orthoHeight: 1_000, default2DOriginInputLayerID: 4))
+    let index = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
+    let staticFrames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: index)
+    let rootAngle: SceneDynamicTarget = .layer(layerID: 1, field: .angles)
+    let orphan: SceneDynamicTarget = .layer(layerID: 6, field: .scale)
+    let loop: SceneDynamicTarget = .layer(layerID: 7, field: .origin)
+    let camOrigin: SceneDynamicTarget = .camera(.origin)
+    let targets = [rootAngle, orphan, loop, camOrigin]
+    let inputs: [SceneDynamicTarget: SceneDynamicValue] = [
+        rootAngle: .vector3(-1, 0.3, 0.8), orphan: .vector3(0.75, 2, -0.375),
+        loop: .vector3(2, 3, 4), camOrigin: .vector3(11, 12, 13),
+    ]
+    let definitions = targets.map {
+        SceneDynamicTargetDefinition(target: $0, valueType: .vector3, authoredValue: .vector3(1, 1, 1))
+    }
+    func exact(_ a: simd_float4x4?, _ b: simd_float4x4?) -> Bool {
+        guard let a, let b else { return false }
+        let left = SceneScriptLayerWorldTransformProjection.columnMajorValues(a).map(\.bitPattern)
+        let right = SceneScriptLayerWorldTransformProjection.columnMajorValues(b).map(\.bitPattern)
+        return left == right
+    }
+    var invalid = matrix_identity_float4x4
+    invalid.columns.3.x = .infinity
+    let liveAttachment = SceneMatrix.translation(SIMD3<Float>(13, 19, 23))
+    func compare(
+        _ values: [SceneDynamicTarget: SceneDynamicValue] = [:],
+        _ attachments: ScenePuppetAttachmentFrameSnapshot = .empty, affected: Set<Int>
+    ) -> Bool {
+        let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 1, generation: 1,
+            definitions: definitions, sceneScriptValues: values).snapshot
+        let resolved = SceneLayerDynamicWorldFrameResolver.resolve(descriptor: descriptor,
+            byID: index, snapshot: snapshot, staticFrames: staticFrames, puppetAttachmentFrames: attachments)
+        let full = SceneLayerDynamicWorldFrameResolver.resolve(descriptor: descriptor, byID: index,
+            snapshot: snapshot, staticFrames: staticFrames, puppetAttachmentFrames: attachments,
+            prepareLayerAttachments: { _, _ in nil })
+        return resolved.count == layers.count && layers.allSatisfy {
+            exact(resolved[$0.id], full[$0.id])
+                && (exact(resolved[$0.id], staticFrames[$0.id]) != affected.contains($0.id))
+        }
+    }
+    return [
+        "oneSubtree": compare([rootAngle: inputs[rootAngle]!], affected: [1, 2, 3]),
+        "cameraAndMissingParent": compare([camOrigin: inputs[camOrigin]!, orphan: inputs[orphan]!], affected: [4, 5, 6]),
+        "cycleEntrypoint": compare([loop: inputs[loop]!], affected: [7, 8]),
+        "sameNameLiveAttachment": compare([:], .init(framesByParentLayerID: [1: ["hand": liveAttachment]]), affected: [2, 3]),
+        "invalidLiveUsesBind": compare([:], .init(framesByParentLayerID: [1: ["hand": invalid]]), affected: []),
+        "unusedAttachmentDoesNotAffectLayer": compare([:], .init(framesByParentLayerID: [1: ["elsewhere": liveAttachment]]), affected: []),
+    ]
+}
+
 @main
 enum Harness {
     static func main() throws {
         let result: [String: Any] = [
             "traversalOrder": traversalOrder(),
+            "dynamicBranchCases": dynamicBranchCases(),
             "reflectedStatic": reflectedHierarchyResult(dynamic: false, orthoHeight: 1000),
             "reflectedDynamic": reflectedHierarchyResult(dynamic: true, orthoHeight: 1000),
             "unreflectedDynamic": reflectedHierarchyResult(dynamic: true, orthoHeight: nil),
@@ -498,6 +562,11 @@ class SceneLayerWorldFrameTests(unittest.TestCase):
         self.assertEqual(result["existing"], [[1], [1, 2], [1, 2, 8], [1, 2, 6, 8],
             [1, 2, 6, 7, 8], [1, 2, 4, 6, 7, 8], [1, 2, 4, 6, 7, 8], [1, 2, 3, 4, 6, 7, 8]])
         self.assertEqual(result["x"], {"1": 1, "2": 8, "3": 4, "4": 8, "6": 6, "7": 13, "8": 8})
+
+    def test_dynamic_branch_and_puppet_attachments_match_full_frame_resolution(self) -> None:
+        facts = self.result["dynamicBranchCases"]
+        self.assertEqual(len(facts), 6)
+        self.assertTrue(all(facts.values()), facts)
 
     def test_mixed_axis_hierarchy_preserves_points_under_y_basis_conversion(self) -> None:
         self.assertLess(self.result["reflectedStatic"], 0.0002)

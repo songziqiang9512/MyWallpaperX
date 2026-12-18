@@ -134,15 +134,17 @@ nonisolated struct PixivArtworkDTO: Decodable {
         createdAt = string("createDate")
     }
 
-    func artwork() -> OnlineImageArtwork {
+    var isAIGenerated: Bool? {
+        switch aiType?.value { case 1: false; case 2: true; default: nil }
+    }
+
+    func artwork(parseDate: (String) -> Date? = { ISO8601DateFormatter().date(from: $0) }) -> OnlineImageArtwork {
         let kind: OnlineImageKind
         switch type?.value { case 0, 1: kind = .image; case 2: kind = .animation; default: kind = .unknown }
         // xRestrict == 0 excludes age restriction, but does not establish a
         // potentially-sensitive work's rating. Do not guess sl thresholds.
         let rating: WallpaperContentRating = [1, 2].contains(xRestrict?.value ?? -1) ? .adult : .unknown
         let mask = masked == true || locationMask == true
-        let isAI: Bool?
-        switch aiType?.value { case 1: isAI = false; case 2: isAI = true; default: isAI = nil }
         return OnlineImageArtwork(source: .pixiv, artworkID: id, title: title ?? "Pixiv #\(id)",
             sourceURL: URL(string: "https://www.pixiv.net/artworks/\(id)")!,
             thumbnailURL: PixivRequestURL.imageURL(urls?["thumb"] ?? urls?["mini"] ?? thumbnail),
@@ -152,8 +154,8 @@ nonisolated struct PixivArtworkDTO: Decodable {
             width: width?.value.flatMap { $0 > 0 ? $0 : nil },
             height: height?.value.flatMap { $0 > 0 ? $0 : nil },
             pageCount: pageCount?.value.flatMap { $0 > 0 ? $0 : nil }, kind: kind,
-            rating: rating, isAIGenerated: isAI, isMasked: mask ? true : masked,
-            createdAt: createdAt.flatMap { ISO8601DateFormatter().date(from: $0) })
+            rating: rating, isAIGenerated: isAIGenerated, isMasked: mask ? true : masked,
+            createdAt: createdAt.flatMap(parseDate))
     }
 }
 

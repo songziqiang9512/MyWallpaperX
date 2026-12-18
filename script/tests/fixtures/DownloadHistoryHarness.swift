@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 @main @MainActor struct DownloadHistoryHarness {
@@ -77,14 +76,40 @@ import Foundation
         let storedJSON = "{\"entries\":" + String(decoding: encodedEntries, as: UTF8.self) + "}"
         try Data(storedJSON.utf8).write(to: replacementURL)
         let replacement = try DownloadHistoryStore(persistenceURL: replacementURL)
+        // Loading, replaying the first receipt or failing a write must not normalize
+        // unrelated entries. A later successful write must still repair the raw list.
+        try replacement.record(success)
+        try replacement.remove(unknownSecond.id)
+        let afterRemoval = duplicates.filter { $0.id != unknownSecond.id }
+        precondition(replacement.entries == afterRemoval)
+        try replacement.remove(unknownSecond.id)
+        let beforeFailure = try Data(contentsOf: replacementURL)
+        try FileManager.default.removeItem(at: replacementURL)
+        try FileManager.default.createDirectory(at: replacementURL, withIntermediateDirectories: false)
+        do { try replacement.record(unknownSecond); preconditionFailure("failed normalization cannot publish") }
+        catch { precondition(replacement.entries == afterRemoval) }
+        try FileManager.default.removeItem(at: replacementURL)
+        try beforeFailure.write(to: replacementURL)
+        try replacement.record(unknownSecond)
         let updated = DownloadTerminalReceipt(id: success.id, title: "updated terminal", outcome: .failed,
             recordedAt: nextAttempt.recordedAt, failureMessage: "updated failure")
         try replacement.record(updated)
-        let expected = [updated, tiedProvider, nextAttempt, unknownFirst, unknownSecond]
+        let expected = [updated, tiedProvider, nextAttempt, unknownSecond, unknownFirst]
         precondition(replacement.entries == expected,
                      "the new identity value wins; other attempts/providers and tied/unknown date order survive deduplication")
         let replacementReloaded = try DownloadHistoryStore(persistenceURL: replacementURL)
         precondition(replacementReloaded.entries == expected, "replacement must persist the complete winning terminal values")
+
+        // Change the timestamp in both directions, including nil. New equal dates
+        // insert first, but replaying the identical receipt retains its position.
+        try replacement.record(success)
+        precondition(replacement.entries == [success, tiedProvider, nextAttempt, unknownSecond, unknownFirst])
+        let undated = receipt(.pixabay, "7", "actual-first", .cancelled)
+        try replacement.record(undated)
+        try replacement.record(unknownFirst)
+        precondition(replacement.entries == [tiedProvider, nextAttempt, undated, unknownSecond, unknownFirst])
+        let final = try DownloadHistoryStore(persistenceURL: replacementURL)
+        precondition(final.entries == replacement.entries)
 
         let pixabayID = success.id, wallhavenID = receipt(.wallhaven, "7", "actual-first", .completed).id
         let pixivID = failed.id

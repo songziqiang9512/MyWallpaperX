@@ -172,6 +172,7 @@ struct SceneRenderDescriptor {
     }
     var camera = Camera()
     struct TextStyle {
+        var horizontalAlignment: String? = nil
         let fontPath: String?
         let colorRGB: [Float]?
         let pointSize: Float?

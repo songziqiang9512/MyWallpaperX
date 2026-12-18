@@ -464,14 +464,14 @@ final class TCP {
         check(resourceIOTrace.count("open") == 2 && resourceIOTrace.count("fstat") == 1,
             "ENOTDIR also performs at most one fresh candidate open")
 
-        // HEAD/304 use the same fallback only after their existing metadata
-        // validation fails, and still never open a body descriptor.
+        // Recover a stale location, but don't reuse the old file's validator
+        // when its replacement happens to have the same size and mtime.
         let metadataBody = Data("metadata-current".utf8)
         let metadataDate = Date(timeIntervalSince1970: 1_700_000_000)
-        let metadataTag = WebWallpaperLocalSchemeHandler.responseValidators(for:
-            .init(fileSize: Int64(metadataBody.count), modificationDate: metadataDate)).entityTag
         for method in ["HEAD", "GET"] {
-            try fm.removeItem(at: directImage); try Data("metadata-old".utf8).write(to: fallbackImage)
+            try fm.removeItem(at: directImage); try Data(repeating: 92, count: metadataBody.count).write(to: fallbackImage)
+            try fm.setAttributes([.modificationDate: metadataDate], ofItemAtPath: fallbackImage.path)
+            let metadataTag = WebWallpaperLocalSchemeHandler.responseValidators(for: WebWallpaperLocalSchemeHandler.fileStat(for: fallbackImage)!).entityTag
             let metadataHandler = WebWallpaperLocalSchemeHandler(rootURL: root)
             let metadataCandidate = metadataHandler.resolveResource(for: imageURL).resource!
             check(metadataCandidate.fileURL == fallbackImage, "metadata path starts from original fallback")
@@ -482,9 +482,10 @@ final class TCP {
             }
             let metadataTask = SchemeTask(imageURL, method: method, etag: method == "GET" ? metadataTag : nil)
             metadataHandler.webView(view, start: metadataTask); spin { metadataTask.done }
-            check(metadataTask.failure == nil && metadataTask.response?.statusCode == (method == "HEAD" ? 200 : 304)
-                && metadataTask.bytes.isEmpty && resourceIOTrace.count("open") == 0,
-                "stale metadata candidate keeps lightweight HEAD/304 recovery")
+            check(metadataTask.failure == nil && metadataTask.response?.statusCode == 200
+                && metadataTask.bytes == (method == "HEAD" ? Data() : metadataBody)
+                && resourceIOTrace.count("open") == (method == "HEAD" ? 0 : 1),
+                "stale metadata candidate keeps lightweight HEAD and delivers changed GET")
             if method == "HEAD" {
                 check(metadataTask.response?.value(forHTTPHeaderField: "Content-Length") == String(metadataBody.count),
                     "refreshed HEAD describes the current candidate")
@@ -681,7 +682,9 @@ final class TCP {
             check(small.response().status == 304 && resourceIOTrace.count("open") == 0,
                 "TCP reusable 304 does not create a body FD")
             for method in ["HEAD", "GET"] {
-                try! fm.removeItem(at: directImage); try! Data("TCP-metadata-old".utf8).write(to: fallbackImage)
+                try! fm.removeItem(at: directImage); try! Data(repeating: 92, count: metadataBody.count).write(to: fallbackImage)
+                try! fm.setAttributes([.modificationDate: metadataDate], ofItemAtPath: fallbackImage.path)
+                let metadataTag = WebWallpaperLocalSchemeHandler.responseValidators(for: WebWallpaperLocalSchemeHandler.fileStat(for: fallbackImage)!).entityTag
                 _ = handler.resolveResource(for: imageURL, refreshCachedResolution: true)
                 resourceIOTrace.reset()
                 resourceIOTrace.arm("revalidate", at: fallbackImage) {
@@ -691,9 +694,10 @@ final class TCP {
                 small.request(prefix + "background.png", method: method,
                     extra: method == "GET" ? "If-None-Match: \(metadataTag)\r\n" : "")
                 let refreshedMetadata = small.response(head: method == "HEAD")
-                check(refreshedMetadata.status == (method == "HEAD" ? 200 : 304)
-                    && refreshedMetadata.body.isEmpty && resourceIOTrace.count("open") == 0,
-                    "TCP stale metadata keeps HEAD/304 response without a body FD")
+                check(refreshedMetadata.status == 200
+                    && refreshedMetadata.body == (method == "HEAD" ? Data() : metadataBody)
+                    && resourceIOTrace.count("open") == (method == "HEAD" ? 0 : 1),
+                    "TCP stale metadata keeps lightweight HEAD and delivers changed GET")
             }
             try! fm.removeItem(at: directImage); try! Data("TCP-old-fallback".utf8).write(to: fallbackImage)
             _ = handler.resolveResource(for: imageURL, refreshCachedResolution: true)

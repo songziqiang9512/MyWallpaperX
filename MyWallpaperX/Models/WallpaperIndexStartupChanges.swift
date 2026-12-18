@@ -16,6 +16,41 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
     struct Batch: Codable {
         var order: [String] = []
         var changes: [String: Change] = [:]
+
+        mutating func record(path: String, old: VideoWallpaper?, new: VideoWallpaper?,
+                             fields explicit: Set<Field> = [], tags explicitTags: [String: Bool] = [:]) {
+            let previous = changes[path]
+            if previous == nil { order.append(path) }
+            else if previous?.wallpaper == nil, new != nil {
+                order.removeAll { $0 == path }
+                order.append(path)
+            }
+            guard let new else {
+                changes[path] = Change(wallpaper: nil)
+                return
+            }
+            var change = previous ?? Change(wallpaper: new)
+            if change.wallpaper == nil { change = Change(wallpaper: new, replacesExisting: true) }
+            change.wallpaper = new
+            change.fields.formUnion(explicit)
+            change.tags.merge(explicitTags) { _, latest in latest }
+            if let old {
+                if old.title != new.title { change.fields.insert(.title) }
+                if old.isFavorite != new.isFavorite { change.fields.insert(.favorite) }
+                if old.lastUsed != new.lastUsed { change.fields.insert(.lastUsed) }
+                if old.firstIndexedAt != new.firstIndexedAt { change.fields.insert(.firstIndexedAt) }
+                if old.thumbnailPath != new.thumbnailPath { change.fields.insert(.thumbnail) }
+                if old.staticFramePath != new.staticFramePath { change.fields.insert(.staticFrame) }
+                if old.fileSize != new.fileSize { change.fields.insert(.fileSize) }
+                if old.duration != new.duration { change.fields.insert(.duration) }
+                if old.resolution != new.resolution { change.fields.insert(.resolution) }
+                for tag in old.tags where !new.tags.contains(tag) { change.tags[tag] = false }
+                for tag in new.tags where !old.tags.contains(tag) { change.tags[tag] = true }
+            }
+            change.insertsIfMissing = change.insertsIfMissing || old == nil
+                || !change.fields.isDisjoint(with: [.title, .favorite, .lastUsed]) || !change.tags.isEmpty
+            changes[path] = change
+        }
     }
     enum Step: Codable {
         case changes(Batch)
@@ -58,46 +93,23 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
         return paths
     }
 
-    mutating func record(path: String, old: VideoWallpaper?, new: VideoWallpaper?,
-                         fields explicit: Set<Field> = [], tags explicitTags: [String: Bool] = [:]) {
+    /// Take ownership of the tail before writing multiple row changes.
+    /// Global steps remain boundaries; the persisted representation is unchanged.
+    mutating func recordBatch(_ update: (inout Batch) -> Void) {
         var batch = Batch()
-        if let last = steps.last, case .changes(let existing) = last {
-            batch = existing
+        let hadBatch: Bool
+        if case .changes(let last)? = steps.last {
+            batch = last
             steps.removeLast()
-        }
-        let previous = batch.changes[path]
-        if previous == nil { batch.order.append(path) }
-        else if previous?.wallpaper == nil, new != nil {
-            batch.order.removeAll { $0 == path }
-            batch.order.append(path)
-        }
-        guard let new else {
-            batch.changes[path] = Change(wallpaper: nil)
-            steps.append(.changes(batch))
-            return
-        }
-        var change = previous ?? Change(wallpaper: new)
-        if change.wallpaper == nil { change = Change(wallpaper: new, replacesExisting: true) }
-        change.wallpaper = new
-        change.fields.formUnion(explicit)
-        change.tags.merge(explicitTags) { _, latest in latest }
-        if let old {
-            if old.title != new.title { change.fields.insert(.title) }
-            if old.isFavorite != new.isFavorite { change.fields.insert(.favorite) }
-            if old.lastUsed != new.lastUsed { change.fields.insert(.lastUsed) }
-            if old.firstIndexedAt != new.firstIndexedAt { change.fields.insert(.firstIndexedAt) }
-            if old.thumbnailPath != new.thumbnailPath { change.fields.insert(.thumbnail) }
-            if old.staticFramePath != new.staticFramePath { change.fields.insert(.staticFrame) }
-            if old.fileSize != new.fileSize { change.fields.insert(.fileSize) }
-            if old.duration != new.duration { change.fields.insert(.duration) }
-            if old.resolution != new.resolution { change.fields.insert(.resolution) }
-            for tag in old.tags where !new.tags.contains(tag) { change.tags[tag] = false }
-            for tag in new.tags where !old.tags.contains(tag) { change.tags[tag] = true }
-        }
-        change.insertsIfMissing = change.insertsIfMissing || old == nil
-            || !change.fields.isDisjoint(with: [.title, .favorite, .lastUsed]) || !change.tags.isEmpty
-        batch.changes[path] = change
-        steps.append(.changes(batch))
+            hadBatch = true
+        } else { hadBatch = false }
+        update(&batch)
+        if hadBatch || !batch.order.isEmpty { steps.append(.changes(batch)) }
+    }
+
+    mutating func record(path: String, old: VideoWallpaper?, new: VideoWallpaper?,
+                         fields: Set<Field> = [], tags: [String: Bool] = [:]) {
+        recordBatch { $0.record(path: path, old: old, new: new, fields: fields, tags: tags) }
     }
 
     func merged(with baseline: [VideoWallpaper], materializePatches: Bool = false,

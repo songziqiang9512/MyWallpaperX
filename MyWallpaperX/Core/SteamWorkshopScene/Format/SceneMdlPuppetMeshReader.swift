@@ -183,54 +183,53 @@ nonisolated enum SceneMdlPuppetMeshReader {
         allowsUnusedTail: Bool = true
     ) throws -> MeshBlock? {
         guard bound > markerSize + meshHeaderSize + 4 else { return nil }
-        var unusedTailCandidate: MeshBlock?
-        var unusedTailIsAmbiguous = false
-        for offset in markerSize ..< (bound - meshHeaderSize - 4) {
-            if let requiredFormat, readUInt32(data, at: offset) != requiredFormat { continue }
-            let vertexBytes = Int(readUInt32(data, at: offset + 4))
-            guard vertexBytes > 0 else { continue }
-            let verticesOffset = offset + meshHeaderSize
-            let indexLengthOffset = verticesOffset + vertexBytes
-            guard indexLengthOffset + 4 <= bound else { continue }
-            let indexBytes = Int(readUInt32(data, at: indexLengthOffset))
-            guard indexBytes > 0,
-                  indexBytes % 6 == 0,
-                  indexLengthOffset + 4 + indexBytes <= bound else { continue }
-            let strides = vertexStrides.filter { stride in
-                vertexBytes % stride == 0 && vertexBytes / stride >= 3
-            }
-            guard strides.isEmpty == false else { continue }
-            let indicesOffset = indexLengthOffset + 4
-            guard let maxIndex = maxUInt16(
-                data, at: indicesOffset, count: indexBytes / 2
-            ) else { continue }
-            for stride in strides {
-                let vertexCount = vertexBytes / stride
-                // The old terminal-index proof implicitly bounded the vertex
-                // count to UInt16's address space. Keep that allocation bound.
-                guard vertexCount <= Int(UInt16.max) + 1,
-                      Int(maxIndex) < vertexCount else { continue }
-                let candidate = MeshBlock(
-                    offset: offset,
-                    stride: stride,
-                    vertexCount: vertexCount,
-                    vertexBytesOffset: verticesOffset,
-                    indexCount: indexBytes / 2,
-                    indexBytesOffset: indicesOffset
-                )
-                if Int(maxIndex) == vertexCount - 1 { return candidate }
-                guard allowsUnusedTail else { continue }
-                if unusedTailCandidate == nil {
-                    unusedTailCandidate = candidate
-                } else {
-                    unusedTailIsAmbiguous = true
+        return try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            var unusedTailCandidate: MeshBlock?
+            var unusedTailIsAmbiguous = false
+            for offset in markerSize ..< (bound - meshHeaderSize - 4) {
+                if let requiredFormat, readUInt32(bytes, at: offset) != requiredFormat { continue }
+                let vertexBytes = Int(readUInt32(bytes, at: offset + 4))
+                guard vertexBytes > 0 else { continue }
+                let verticesOffset = offset + meshHeaderSize
+                let indexLengthOffset = verticesOffset + vertexBytes
+                guard indexLengthOffset + 4 <= bound else { continue }
+                let indexBytes = Int(readUInt32(bytes, at: indexLengthOffset))
+                guard indexBytes > 0,
+                      indexBytes % 6 == 0,
+                      indexLengthOffset + 4 + indexBytes <= bound else { continue }
+                // Test candidate strides as before, but only scan the index
+                // block once and only after a stride can use it.
+                let indicesOffset = indexLengthOffset + 4
+                var largestIndex: Int?
+                for stride in vertexStrides where vertexBytes % stride == 0 {
+                    let vertexCount = vertexBytes / stride
+                    guard (3 ... Int(UInt16.max) + 1).contains(vertexCount) else { continue }
+                    if largestIndex == nil {
+                        largestIndex = strideMaximumIndex(bytes, at: indicesOffset, count: indexBytes / 2)
+                    }
+                    guard let largestIndex, largestIndex < vertexCount else { continue }
+                    let candidate = MeshBlock(
+                        offset: offset,
+                        stride: stride,
+                        vertexCount: vertexCount,
+                        vertexBytesOffset: verticesOffset,
+                        indexCount: indexBytes / 2,
+                        indexBytesOffset: indicesOffset
+                    )
+                    if largestIndex == vertexCount - 1 { return candidate }
+                    guard allowsUnusedTail else { continue }
+                    if unusedTailCandidate == nil {
+                        unusedTailCandidate = candidate
+                    } else {
+                        unusedTailIsAmbiguous = true
+                    }
                 }
             }
+            // Ambiguity is an existing rejection, not permission to try a newly
+            // admitted layout. Only a genuinely absent candidate returns nil.
+            if unusedTailIsAmbiguous { throw SceneMdlPuppetMeshReadError.meshBlockNotFound }
+            return unusedTailCandidate
         }
-        // Ambiguity is an existing rejection, not permission to try a newly
-        // admitted layout. Only a genuinely absent candidate returns nil.
-        if unusedTailIsAmbiguous { throw SceneMdlPuppetMeshReadError.meshBlockNotFound }
-        return unusedTailCandidate
     }
 
     private static func decode(
@@ -239,33 +238,36 @@ nonisolated enum SceneMdlPuppetMeshReader {
         data: Data,
         meshBound: Int
     ) throws -> SceneMdlPuppetMesh {
-        var vertices: [SceneMdlPuppetMesh.Vertex] = []
-        vertices.reserveCapacity(block.vertexCount)
-        let uvOffset = block.stride - 8
-        for index in 0 ..< block.vertexCount {
-            let base = block.vertexBytesOffset + index * block.stride
-            let x = readFloat(data, at: base)
-            let y = readFloat(data, at: base + 4)
-            let z = readFloat(data, at: base + 8)
-            let u = readFloat(data, at: base + uvOffset)
-            let v = readFloat(data, at: base + uvOffset + 4)
-            guard x.isFinite, y.isFinite, z.isFinite, u.isFinite, v.isFinite else {
-                throw SceneMdlPuppetMeshReadError.nonFiniteVertexData(vertexIndex: index)
+        let (vertices, indices) = try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            var vertices: [SceneMdlPuppetMesh.Vertex] = []
+            vertices.reserveCapacity(block.vertexCount)
+            let uvOffset = block.stride - 8
+            for index in 0 ..< block.vertexCount {
+                let base = block.vertexBytesOffset + index * block.stride
+                let x = readFloat(bytes, at: base)
+                let y = readFloat(bytes, at: base + 4)
+                let z = readFloat(bytes, at: base + 8)
+                let u = readFloat(bytes, at: base + uvOffset)
+                let v = readFloat(bytes, at: base + uvOffset + 4)
+                guard x.isFinite, y.isFinite, z.isFinite, u.isFinite, v.isFinite else {
+                    throw SceneMdlPuppetMeshReadError.nonFiniteVertexData(vertexIndex: index)
+                }
+                guard abs(x) <= maxAbsolutePosition,
+                      abs(y) <= maxAbsolutePosition,
+                      abs(z) <= maxAbsolutePosition,
+                      abs(u) <= maxAbsoluteUV,
+                      abs(v) <= maxAbsoluteUV
+                else {
+                    throw SceneMdlPuppetMeshReadError.vertexDataOutOfRange(vertexIndex: index)
+                }
+                vertices.append(.init(x: x, y: y, z: z, u: u, v: v))
             }
-            guard abs(x) <= maxAbsolutePosition,
-                  abs(y) <= maxAbsolutePosition,
-                  abs(z) <= maxAbsolutePosition,
-                  abs(u) <= maxAbsoluteUV,
-                  abs(v) <= maxAbsoluteUV
-            else {
-                throw SceneMdlPuppetMeshReadError.vertexDataOutOfRange(vertexIndex: index)
+            var indices: [UInt16] = []
+            indices.reserveCapacity(block.indexCount)
+            for index in 0 ..< block.indexCount {
+                indices.append(readUInt16(bytes, at: block.indexBytesOffset + index * 2))
             }
-            vertices.append(.init(x: x, y: y, z: z, u: u, v: v))
-        }
-        var indices: [UInt16] = []
-        indices.reserveCapacity(block.indexCount)
-        for index in 0 ..< block.indexCount {
-            indices.append(readUInt16(data, at: block.indexBytesOffset + index * 2))
+            return (vertices, indices)
         }
         let metadata = try readClippingMetadata(
             data: data, magic: magic,
@@ -448,32 +450,27 @@ nonisolated enum SceneMdlPuppetMeshReader {
         return range.lowerBound
     }
 
-    private static func maxUInt16(_ data: Data, at offset: Int, count: Int) -> UInt16? {
-        guard count > 0, offset + count * 2 <= data.count else { return nil }
-        var maxValue: UInt16 = 0
+    private static func strideMaximumIndex(_ bytes: UnsafeRawBufferPointer, at offset: Int, count: Int) -> Int {
+        var highest: UInt16 = 0
         for index in 0 ..< count {
-            maxValue = max(maxValue, readUInt16(data, at: offset + index * 2))
+            highest = max(highest, readUInt16(bytes, at: offset + index * 2))
         }
-        return maxValue
+        return Int(highest)
+    }
+
+    private static func readUInt32(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> UInt32 {
+        UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+    }
+
+    private static func readUInt16(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> UInt16 {
+        UInt16(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
+    }
+
+    private static func readFloat(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> Float {
+        Float(bitPattern: readUInt32(bytes, at: offset))
     }
 
     private static func readUInt32(_ data: Data, at offset: Int) -> UInt32 {
-        var value: UInt32 = 0
-        _ = withUnsafeMutableBytes(of: &value) { buffer in
-            data.copyBytes(to: buffer, from: offset ..< (offset + 4))
-        }
-        return UInt32(littleEndian: value)
-    }
-
-    private static func readUInt16(_ data: Data, at offset: Int) -> UInt16 {
-        var value: UInt16 = 0
-        _ = withUnsafeMutableBytes(of: &value) { buffer in
-            data.copyBytes(to: buffer, from: offset ..< (offset + 2))
-        }
-        return UInt16(littleEndian: value)
-    }
-
-    private static func readFloat(_ data: Data, at offset: Int) -> Float {
-        Float(bitPattern: readUInt32(data, at: offset))
+        data.withUnsafeBytes { readUInt32($0, at: offset) }
     }
 }

@@ -77,6 +77,11 @@ void main() {
 
 HARNESS = r'''
 import Foundation
+
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
 import Metal
 
 private struct Output: Codable {

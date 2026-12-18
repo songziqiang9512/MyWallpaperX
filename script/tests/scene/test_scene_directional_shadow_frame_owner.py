@@ -77,6 +77,7 @@ struct SceneRenderDescriptor {
   var authoredLightIntensity:Float? {
    pointLight?.intensity ?? spotLight?.intensity ?? directionalLight?.intensity ?? tubeLight?.intensity
   }
+  var colorRGB: [Float]? = nil
   var dependencyLayerIDs:[Int]=[];var childLayerIDs:[Int]=[]
   var parentID:Int? = nil;var displayScriptOwnership:SceneLayerDisplayScriptOwnership? = nil
   var utilityLayer:Bool? = false;var usesPerspective:Bool? = false
@@ -86,7 +87,7 @@ struct SceneRenderDescriptor {
   var alpha:Double? = 1;var contentKind:String = "model"
   var modelShadowCastIntent:SceneShadowCastIntent? = nil;var colorBlendMode:Int? = nil
   var anglesXYZ:[Float]? = nil
-  struct TextStyle {let screenAnchor:String}
+  struct TextStyle {let screenAnchor:String;var horizontalAlignment:String? = nil}
   var textStyle:TextStyle? = nil
   var puppetAnimationLayers:[ScenePuppetAnimationLayer] = []
  }

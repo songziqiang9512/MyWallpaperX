@@ -270,7 +270,8 @@ extension SceneDesktopWallpaperSession {
                     from: pendingProviderUpdate.dynamicValues,
                     dynamicLayers: pendingProviderUpdate.dynamicLayers,
                     destroyedAuthoredLayerIDs: pendingProviderUpdate.destroyedAuthoredLayerIDs,
-                    dynamicTextFieldsByLayerID: pendingProviderUpdate.dynamicTextFieldsByLayerID
+                    dynamicTextFieldsByLayerID: pendingProviderUpdate.dynamicTextFieldsByLayerID,
+                    topologyRevision: pendingProviderUpdate.textTopologyRevision
                 )
                 mediaThumbnailTextures?.update(from: pendingProviderUpdate.mediaInput)
             }

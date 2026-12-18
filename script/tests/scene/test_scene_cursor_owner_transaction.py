@@ -200,11 +200,11 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
                 names:["root"],parents:[-1])
         }
         let r = dispatch(p,click(10))
-        let ordered = SceneScriptPuppetBoneMutationBridge.orderedMutations(in:r.ownerEffects)
+        let ordered = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in:r.ownerEffects)[1, default: []]
         // This is the same owner exclusion applied before the host's shared
         // ordered projection, without inventing a second bone consumer.
         let admitted = r.ownerEffects.filter{$0.ownerTarget != target(.scale)}
-        let filtered = SceneScriptPuppetBoneMutationBridge.orderedMutations(in:admitted)
+        let filtered = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in:admitted)[1, default: []]
         func payload(_ mutation:SceneScriptPuppetBoneMutation) -> Double {
             switch mutation.operation {
             case let .matrix(matrix): return matrix[12]
@@ -225,6 +225,27 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
             "filteredEpochs":filtered.map{$0.callbackEpoch}]
         p.finalizeLayerMutations(committing:true)
         return output
+    }
+    static func boneLayerRouting() -> [String:[Int]] {
+        func m(_ layer: Int, _ value: Int, _ epoch: UInt64, _ ordinal: UInt32) -> SceneScriptPuppetBoneMutation {
+            .init(layerID: layer, boneIndex: 0, operation: .impulse(SIMD3(Double(value), 0, 0)),
+                callbackEpoch: epoch, ordinal: ordinal)
+        }
+        func bundle(_ id: Int, _ field: SceneDynamicLayerField,
+                    _ writes: [SceneScriptPuppetBoneMutation]) -> SceneScriptOwnerEffects {
+            .init(ownerTarget: .layer(layerID: id, field: field),
+                materialFunctionMutations: [], animationMutations: [], layerMutations: [],
+                mediaPlaybackCommands: [], puppetBoneMutations: writes)
+        }
+        let effects = [
+            bundle(8, .origin, [m(8, 80, 8, 0), m(8, 30, 3, 0), m(8, 84, 8, 1)]),
+            bundle(9, .origin, [m(9, 90, 9, 0), m(9, 10, 1, 0)]),
+            bundle(8, .scale, [m(8, 31, 3, 0), m(8, 32, 3, 1)]),
+        ]
+        let routed = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in: effects)
+        return Dictionary(uniqueKeysWithValues: routed.map { id, mutations in
+            (String(id), mutations.map { if case let .impulse(v) = $0.operation { return Int(v.x) }; return -1 })
+        })
     }
     static func puppetCursorCases() throws -> [String:Any] {
         var out:[String:Any] = [:]
@@ -545,6 +566,7 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         _ = dispatch(ended,click(10));ended.finalizeLayerMutations(committing:true,rejectedOwnerTargets:[target()])
         _ = ended.teardown(frame:frame,userPropertiesJSON:"{}")
         out["teardownPendingEmpty"] = ended.edgeStateSnapshot().pendingEvents.isEmpty
+        out["boneLayerRouting"] = boneLayerRouting()
         print(String(data:try JSONSerialization.data(withJSONObject:out,options:[.sortedKeys]),encoding:.utf8)!)
     }
 }
@@ -668,6 +690,9 @@ class CursorOwnerTransactionTests(unittest.TestCase):
 
     def test_invalidate_and_teardown_clear_pending_input(self):
         self.assertTrue(self.result["invalidatedQuiet"]);self.assertTrue(self.result["teardownPendingEmpty"])
+
+    def test_admitted_bone_journal_routes_only_to_target_layer_and_keeps_equal_keys_stable(self):
+        self.assertEqual(self.result["boneLayerRouting"], {"8": [30, 31, 32, 80, 84], "9": [10, 90]})
 
     def test_bone_matrix_journal_preserves_cross_owner_callback_order(self):
         facts = self.result["boneOrder"]

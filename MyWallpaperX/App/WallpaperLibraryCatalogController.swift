@@ -25,6 +25,8 @@ import Foundation
     private var steamRefreshReferences = Set<WallpaperReference>()
     private var projectedSteamRecords: [SteamWorkshopDownloadRecord] = []
     private var latestSteamJobs: [SteamDownloadJob] = []
+    private var projectedOnlineImages: [OnlineImageSource: (records: OnlineImageLocalSnapshot.Records?,
+        unavailable: Set<OnlineImageAssetID>)] = [:]
     // Both local projections preserve source order. Availability changes replace rows in place.
     private typealias Positions = [WallpaperReference: [Int]]
     private var localPositions: [WallpaperProvider: Positions] = [:]
@@ -478,21 +480,25 @@ import Foundation
     }
 
     private func replaceOnlineImages(_ snapshot: OnlineImageLocalSnapshot) {
-        let recordIndices = Dictionary(grouping: snapshot.records.indices) { snapshot.records[$0].assetID.source }
         var replacements: [WallpaperProvider: [WallpaperContentItem]] = [:]
         var next = catalog
         for source in OnlineImageSource.allCases {
             guard let status = snapshot.sourceStatuses[source] else { continue }
-            replacements[source.provider] = (recordIndices[source] ?? []).compactMap { index -> WallpaperContentItem? in
-                let record = snapshot.records[index]
-                guard let path = onlineImages.catalogPath(for: record) else { return nil }
-                return OnlineImageContentProjection.local(record, path: path, available: !snapshot.unavailable.contains(record.id))
+            let records = snapshot.recordSets[source]
+            let unavailable = snapshot.unavailable.filter { $0.source == source }
+            let projected = projectedOnlineImages[source]
+            if projected?.records !== records || projected?.unavailable != unavailable {
+                replacements[source.provider] = (records?.values ?? []).compactMap { record in
+                    guard let path = onlineImages.catalogPath(for: record) else { return nil }
+                    return OnlineImageContentProjection.local(record, path: path, available: !unavailable.contains(record.id))
+                }
+                projectedOnlineImages[source] = (records, unavailable)
             }
             publishedRevisions[source.provider] = nextRevision(source.provider)
             if status.hasSuccessfulScan { next.loadedProviders.insert(source.provider) }
             next.sourceScanStatuses[source.provider] = status
         }
-        install(next, replacing: replacements)
+        install(next, replacing: replacements.isEmpty ? nil : replacements)
     }
 
     private enum Availability { case provisional, reused, checked }

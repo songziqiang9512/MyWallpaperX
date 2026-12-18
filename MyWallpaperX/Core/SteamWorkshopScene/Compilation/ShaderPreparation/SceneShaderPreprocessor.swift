@@ -97,7 +97,6 @@ nonisolated extension SceneShaderPreprocessor {
             let annotationLines = Dictionary(grouping: parsed.annotations, by: \.line)
             let declarationLines = Dictionary(grouping: parsed.declarations, by: \.line)
             let lines = node.source.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline })
-            let recoverableEndifLines = Self.recoverableRedundantEndifLines(in: lines)
             var inBlockComment = false
             var expansion: SceneShaderLexicalExpander.Stream?
             for (offset, substring) in lines.enumerated() {
@@ -126,9 +125,9 @@ nonisolated extension SceneShaderPreprocessor {
                             )
                         }
                     }
-                    if case .endif = directive,
-                       recoverableEndifLines.contains(lineNumber),
-                       conditions.count == floor {
+                    // Preserve diagnostic order; only a real mismatch needs the lookahead.
+                    if case .endif = directive, conditions.count == floor,
+                       Self.recoverableRedundantEndifLine(in: lines) == lineNumber {
                         continue
                     }
                     try handle(directive, node: node, line: lineNumber, floor: floor, stack: stack)
@@ -372,7 +371,7 @@ nonisolated extension SceneShaderPreprocessor {
                 var parser = ExpressionParser(
                     tokens: tokens,
                     macros: conditionMacros,
-                    definedNames: Set(conditionMacros.keys).union(functionMacros.keys)
+                    functionMacros: functionMacros
                 )
                 return try parser.parse() != 0
             } catch let failure as Failure {

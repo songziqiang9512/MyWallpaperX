@@ -324,10 +324,6 @@ extension SceneDesktopWallpaperSession {
             )
         // Unavailable storage rejects its own callbacks; unrelated owners still advance.
         _ = launchContext.sceneScriptStorageSession?.beginFrameTransaction()
-        let sceneScriptVideoSnapshots = videoTextureSourceRegistry?
-            .sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty
-        let sceneScriptTextureAnimationSnapshots = launchContext.textureAnimationPlaybackRuntime.snapshots(
-            sceneTime: timing.sceneTime)
         let sceneScriptTopology = surfaces.values.first!.metalView.renderer
             .resolveFrameTopology(layerTopology: layerMutationSnapshot)
         let puppetPoseFrames = surfaces.mapValues {
@@ -359,13 +355,14 @@ extension SceneDesktopWallpaperSession {
         let sceneScriptPuppetPoseFrame = cursor.surfaceID.flatMap { puppetPoseFrames[$0] } ?? .empty
         let worldFrames = cursor.surfaceID.flatMap { scriptWorldFrames[$0] } ?? [:]
         let sceneScriptFrame = prepareSceneScriptFrame(launchContext, timing: timing, surface: cursor.surface)
+        let particleLayerIDs = launchContext.particleLayerIDs
+        let particleInstanceLayerIDs = preparedParticleLayers(in: launchContext)
         let particleObservations = particlePlaybackObservations(
-            context: launchContext,
-            committed: layerMutationSnapshot.particlePlayback
-        )
-        let particleInstanceLayerIDs = Set(launchContext.particleLayerIDs.filter {
-            particleVisibilityResourcesPrepared(layerID: $0, context: launchContext)
-        })
+            layerIDs: particleInstanceLayerIDs, committed: layerMutationSnapshot.particlePlayback)
+        func visibilityResourcesPrepared(_ layerID: Int) -> Bool {
+            layerVisibilityResourcesPrepared(layerID: layerID, requirements: launchContext.particleVisibilityRequirements,
+                particleLayerIDs: particleLayerIDs, preparedParticles: particleInstanceLayerIDs)
+        }
         let sceneScriptLayerSnapshotFailure: SceneScriptScalarRuntimeFailure?
         do {
             launchContext.propertyVectorScriptProgram.domain?.bindPuppetAnimationSources(
@@ -375,10 +372,10 @@ extension SceneDesktopWallpaperSession {
             try launchContext.propertyVectorScriptProgram.domain?.publishLayerSnapshot(
                     preliminaryForSceneScript,
                     descriptor: launchContext.runtimeInput.renderDescriptor,
-                    videoSnapshots: sceneScriptVideoSnapshots,
+                    videoSnapshots: videoTextureSourceRegistry?.sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty,
                     soundPlaybackSnapshots: soundPlaybackRegistry?.sceneScriptSnapshots() ?? [:],
                     textureAnimationSnapshots:
-                        sceneScriptTextureAnimationSnapshots,
+                        launchContext.textureAnimationPlaybackRuntime.snapshots(sceneTime: timing.sceneTime),
                     particlePlaybackObservations: particleObservations,
                     particleInstanceLayerIDs: particleInstanceLayerIDs,
                     puppetAttachmentFrames:
@@ -606,7 +603,7 @@ extension SceneDesktopWallpaperSession {
         for values in [sceneScriptVectorResult.values, sceneScriptStringResult.values, sceneScriptResult.values] {
             for (target, value) in values {
                 guard case let .layer(layerID, .visibility) = target, case .bool(true) = value,
-                      !layerVisibilityResourcesPrepared(layerID: layerID, context: launchContext) else { continue }
+                      !visibilityResourcesPrepared(layerID) else { continue }
                 executionFailedOwners.insert(target)
             }
         }
@@ -763,12 +760,10 @@ extension SceneDesktopWallpaperSession {
                     guard owner.layerMutations.contains(where: { mutation in
                         guard !mutation.isDynamic, mutation.kind == .upsert else { return false }
                         if !mutation.fields.intersection(.particleInstance).isEmpty,
-                           launchContext.particleLayerIDs.contains(mutation.layerID),
+                           particleLayerIDs.contains(mutation.layerID),
                            !particleInstanceLayerIDs.contains(mutation.layerID) { return true }
                         return mutation.fields.contains(.visibility) && mutation.visible
-                            && !self.layerVisibilityResourcesPrepared(
-                                layerID: mutation.layerID, context: launchContext
-                            )
+                            && !visibilityResourcesPrepared(mutation.layerID)
                     }) else { return nil }
                     return owner.ownerTarget
                 }
@@ -825,7 +820,7 @@ extension SceneDesktopWallpaperSession {
         }
 #endif
         let animationMutations = SceneScriptAnimationHandleBridge.orderedMutations(in: admittedOwnerEffects)
-        let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutations(in: admittedOwnerEffects)
+        let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in: admittedOwnerEffects)
         let mediaPlaybackCommands = SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: admittedOwnerEffects)
         let textureAnimationCommands = admittedOwnerEffects.flatMap(
             \.textureAnimationCommands
@@ -901,6 +896,7 @@ extension SceneDesktopWallpaperSession {
             dynamicLayers: layerTopology.dynamicLayers,
             destroyedAuthoredLayerIDs: layerTopology.destroyedAuthoredLayerIDs,
             dynamicTextFieldsByLayerID: launchContext.frameSchema.dynamicTextFieldsByLayerID,
+            textTopologyRevision: layerTopology.topologyRevision,
             mediaInput: mediaInput
         )
         let spriteLayerIDs = surfaces.values.reduce(into: Set<Int>()) {
@@ -932,7 +928,7 @@ extension SceneDesktopWallpaperSession {
                 spriteTimes: spriteTimes,
                 layerTopology: layerTopology,
                 materialFunctionMutations: materialFunctionMutations,
-                puppetBoneMutations: puppetBoneMutations,
+                puppetBoneMutationsByLayer: puppetBoneMutations,
                 mediaThumbnail: mediaThumbnailSnapshot,
                 mediaInputGeneration: mediaInput.generation,
                 audioSpectrum: audioSpectrum,

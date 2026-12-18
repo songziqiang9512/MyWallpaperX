@@ -488,7 +488,7 @@ private final class ProgressProbeWindow: NSWindow {
             card.view.cacheDisplay(in: card.view.bounds, to: bitmap)
             try! bitmap.representation(using: .png, properties: [:])!.write(to: proof.appendingPathComponent(name + ".png"))
         }
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         let activeDeadline = Date().addingTimeInterval(2)
         while !NSApp.isActive, Date() < activeDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
         precondition(NSApp.isActive && window.isVisible, "native button hit tests need a visible active App")

@@ -157,7 +157,7 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
             self.variant_cache,
         )
         self.assertIn("readinessComboSlotMask(template)", self.shader_reachability)
-        self.assertIn("Array(UInt8.min ... UInt8.max)", self.shader_reachability)
+        self.assertTrue("Array(0 ... UInt16((1 << template.textureSlots.count) - 1))" in self.shader_reachability)
 
     def test_launch_availability_projection_preserves_fail_closed_fallback(self) -> None:
         """Unknown or out-of-range schema metadata keeps exhaustive rejection semantics."""
@@ -166,8 +166,9 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
             "nonisolated static func launchAvailabilityMasks(",
         )
         self.assertIn("guard let readinessSlots = readinessComboSlotMask(template)", projection)
-        self.assertIn("guard (0 ..< 8).contains(slot.index)", projection)
-        self.assertGreaterEqual(projection.count("Array(UInt8.min ... UInt8.max)"), 2)
+        self.assertTrue("guard SceneResolvedMaterialTemplate.samplerSlots.contains(slot.index)" in projection)
+        self.assertGreaterEqual(projection.count(
+            "Array(0 ... UInt16((1 << template.textureSlots.count) - 1))"), 2)
         self.assertIn("availability & ~relevantSlots == 0", projection)
 
 

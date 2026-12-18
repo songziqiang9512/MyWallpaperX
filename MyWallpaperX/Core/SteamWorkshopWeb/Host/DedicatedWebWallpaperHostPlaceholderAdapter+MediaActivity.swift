@@ -18,11 +18,25 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 
     var presentationSurfaceIdentities: [WebDaemonSurfaceIdentity] {
-        surfaces.values.map { surface in
-            .init(displayID: surface.screenID, surfaceID: surface.id,
-                  navigationGeneration: navigationOwnershipByScreen[surface.screenID]?.generation ?? 0,
-                  windowID: UInt32(exactly: surface.window.windowNumber) ?? 0)
-        }.sorted { $0.displayID < $1.displayID }
+        surfaces.values.map { presentationSurfaceIdentity(for: $0) }.sorted { $0.displayID < $1.displayID }
+    }
+
+    func matchesPresentationSurfaces(_ expected: [WebDaemonSurfaceIdentity]) -> Bool {
+        guard surfaces.count == expected.count else { return false }
+        var previousDisplay: UInt32?
+        for surface in expected {
+            guard previousDisplay.map({ $0 < surface.displayID }) ?? true,
+                  let current = surfaces[surface.displayID],
+                  presentationSurfaceIdentity(for: current) == surface else { return false }
+            previousDisplay = surface.displayID
+        }
+        return true
+    }
+
+    private func presentationSurfaceIdentity(for surface: HostSurface) -> WebDaemonSurfaceIdentity {
+        .init(displayID: surface.screenID, surfaceID: surface.id,
+              navigationGeneration: navigationOwnershipByScreen[surface.screenID]?.generation ?? 0,
+              windowID: UInt32(exactly: surface.window.windowNumber) ?? 0)
     }
 
     /// Activity is an execution grant. It does not overwrite the user's paused,
@@ -56,7 +70,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 guard let self else { return }
                 succeeded = succeeded && accepted && self.outputActivityRevision == revision
                     && self.effectiveMediaSuspended == suspended
-                    && self.presentationSurfaceIdentities == identity
+                    && self.matchesPresentationSurfaces(identity)
                 remaining -= 1
                 if remaining == 0 { completion(succeeded) }
             }

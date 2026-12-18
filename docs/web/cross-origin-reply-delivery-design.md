@@ -33,7 +33,7 @@
 3. 不用 URL、origin 或 WKFrameInfo 的对象相等性作为 frame 主键。保存 generation+endpointToken、最新 frameInfo、文档 nonce 和订阅；每个请求的 reply context 捕获其发送时 frameInfo 与 request ID，body 中自称 frame ID 不能替换它。hello 不得凭 body 中的旧 token 覆写已有 endpoint；续约由宿主向已有 endpoint 的 frame 发 challenge，receiver 确认本地 nonce/token 后才更新 lease。上限先定每 webView 128 个 endpoint、256 个在途请求，作为项目初始预算接受压力门后冻结。
 4. 采用 `.page` world 调用页面兼容 receiver，使用结构化参数或既有安全 JSON quoting。接收端验证 nonce、generation、单调序号和请求 ID；旧文档迟到回复不结算新文档同名请求。
 5. 主导航、web content process termination、surface teardown 撤销所有 endpoint 与未完成请求；子导航产生新 hello。无公开稳定子 frame ID 时不猜旧/新映射：旧记录在 invalid-frame、受限 lease 失效或容量回收时撤销；新 hello 重放当前快照。lease 初值 60 秒、存活文档每 20 秒续约，暂停状态续约由宿主调度，不依赖冻结的页面 RAF。
-6. 请求回复不广播；状态推送逐 endpoint 投递。属性/暂停保持序号有序，频谱只保留最新一份并限制每 endpoint 一个在途调用，禁止慢 frame 形成无界积压。hello 完成先重放完整快照，随后收增量。
+6. 请求回复不广播；状态推送逐 endpoint 投递。属性/暂停保持序号有序；已退役端点只留下共享的序号上界，恢复的缓存页即使换了 token，第一条新控制仍晚于旧消息。不为历史页面保留端点或定时器。频谱只保留最新一份并限制每 endpoint 一个在途调用，禁止慢 frame 形成无界积压。hello 完成先重放完整快照，随后收增量。
 7. 对跨源 frame 仍用现役网络目的地/可读资源根策略；frame 定向只修回包，不授予任意文件、私网网络或主 frame 特权。
 
 ## fallback / route

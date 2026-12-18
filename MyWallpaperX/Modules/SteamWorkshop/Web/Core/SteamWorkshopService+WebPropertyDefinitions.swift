@@ -103,27 +103,26 @@ extension SteamWorkshopService {
         return step
     }
 
-    nonisolated func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] {
+    nonisolated func webShellResourcePathLikePresetValues(
+        for record: SteamWorkshopDownloadRecord,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
+    ) -> [String: SteamWorkshopWebPropertyValue] {
         guard record.isDependencyBackedWeb else { return [:] }
-        let presetValues = Self.webPresetValues(for: record)
-        var values: [String: SteamWorkshopWebPropertyValue] = [:]
-        for (key, value) in presetValues {
-            guard let raw = value.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { continue }
-            let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            guard Self.fallbackResourceSemantic(forKey: normalizedKey, rawPath: raw) != nil else {
-                continue
-            }
-            values[key] = value
+        return Self.webResourcePathLikePresetValues(presets() ?? Self.webPresetValues(for: record))
+    }
+
+    nonisolated static func webResourcePathLikePresetValues(
+        _ presets: [String: SteamWorkshopWebPropertyValue]
+    ) -> [String: SteamWorkshopWebPropertyValue] {
+        presets.filter {
+            guard let path = $0.value.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !path.isEmpty else { return false }
+            return Self.fallbackResourceSemantic(forKey: $0.key, rawPath: path) != nil
         }
-        return values
     }
 
     nonisolated func webShellResourcePathLikeKeys(for record: SteamWorkshopDownloadRecord) -> Set<String> {
-        Set(
-            webShellResourcePathLikePresetValues(for: record)
-                .keys
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        )
+        WebAuthorBindingContext.normalizedPathlikeKeys(webShellResourcePathLikePresetValues(for: record))
     }
 
     nonisolated static func trimmedNonEmptyString(_ rawValue: String?) -> String? {

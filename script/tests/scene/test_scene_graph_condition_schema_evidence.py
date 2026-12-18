@@ -63,9 +63,9 @@ private struct HarnessOutput: Codable {
 
 private typealias Graph = SceneAuthoredEffectRenderPlan
 
-private let layerID = 71
+private let fixtureLayerID = 71
 private let effectKey = Graph.EffectKey(
-    layerID: layerID,
+    layerID: fixtureLayerID,
     effectIndex: 0,
     descriptorID: "condition-instance"
 )
@@ -148,7 +148,10 @@ private func contract(
     )
 }
 
-private func graph(materialCount: Int) -> Graph {
+private func graph(
+    materialCount: Int, layerID: Int = fixtureLayerID, key: Graph.EffectKey = effectKey
+) -> Graph {
+    let effectKey = key
     let source = Graph.TextureIdentity(
         kind: .layerSource,
         layerID: layerID,
@@ -221,7 +224,7 @@ private func compile(
     }
     let descriptor = SceneRenderDescriptor(
         layers: [.init(
-            id: layerID,
+            id: fixtureLayerID,
             effects: [.init(
                 id: effectKey.descriptorID,
                 passes: sources.indices.map { .init(passIndex: $0, combos: [:]) }
@@ -245,6 +248,47 @@ private func compile(
         authoredPlans: [plan],
         shaderContracts: contracts
     )[effectKey]?.keysProvenZeroWhenMissing ?? []
+}
+
+private func sharedContractCases(_ stableZero: String) throws {
+    let fallback = graph(materialCount: 2)
+    let peerKey = Graph.EffectKey(layerID: 88, effectIndex: 0, descriptorID: "peer")
+    let peer = graph(materialCount: 1, layerID: 88, key: peerKey)
+    let layers = [effectKey, peerKey].map {
+        SceneRenderDescriptor.Layer(id: $0.layerID, effects: [.init(id: $0.descriptorID, passes: [])])
+    }
+    let materials = [0, 1].map {
+        SceneRenderDescriptor.MaterialPassDescriptor(id: "material-\($0)", materialPath: "materials/\($0).json",
+                                                  shaderPath: $0 == 0 ? "SHADERS\\shared" : "shaders/shared", combos: [:])
+    }
+    let shared = contract(identity: "shaders/shared", fragmentSource: stableZero)
+    // An orphan node from the same layer in a different plan must not become
+    // another owner of the unique effect's geometry.
+    let unrelated = Graph(layerID: fallback.layerID, effects: [], renderTargets: [],
+        nodes: graph(materialCount: 3).nodes, finalOutput: fallback.finalOutput, blockers: [])
+    func run(_ plans: [Graph], _ rows: [SceneRenderDescriptor.MaterialPassDescriptor],
+             _ levels: [SceneRenderDescriptor.Layer], _ shaders: [SceneShaderContract]) -> [Graph.EffectKey: Set<String>] {
+        SceneGraphConditionSchemaEvidenceCompiler.compile(
+            descriptor: .init(layers: levels, materialPasses: rows), authoredPlans: plans, shaderContracts: shaders
+        ).mapValues(\.keysProvenZeroWhenMissing)
+    }
+    try expect(run([peer, fallback], materials, layers.reversed(), [shared])
+        == [effectKey: ["LIGHTING"], peerKey: ["LIGHTING"]], "Shared normalized contract lost either consumer.")
+    try expect(run([fallback, peer, fallback], materials, layers, [shared]) == [peerKey: ["LIGHTING"]],
+               "Duplicate effect key affected an unrelated consumer.")
+    try expect(run([fallback, peer], materials, layers + [layers[1]], [shared]) == [effectKey: ["LIGHTING"]],
+               "Duplicate layer was chosen or poisoned neighboring evidence.")
+    try expect(run([unrelated, fallback, peer], materials, layers, [shared])
+        == [effectKey: ["LIGHTING"], peerKey: ["LIGHTING"]],
+               "Orphan material nodes from a separate plan were consulted.")
+    try expect(run([fallback, peer], materials + [materials[1]], layers, [shared]) == [peerKey: ["LIGHTING"]],
+               "Duplicate material ID gained evidence or masked valid peer.")
+    let alias = contract(identity: "SHADERS\\shared", fragmentSource: stableZero)
+    try expect(run([fallback, peer], materials, layers, [shared, alias]).isEmpty,
+               "Case-equivalent shader contracts must remain ambiguous from both nodes.")
+    let rejected = contract(identity: "shaders/shared", fragmentSource: stableZero, malformed: true)
+    try expect(run([fallback, peer], materials, layers, [rejected]).isEmpty,
+               "A reusable rejection produced evidence.")
 }
 
 private func runFixtures() throws -> [String] {
@@ -389,7 +433,9 @@ private func runFixtures() throws -> [String] {
         "Shader identity mismatch produced evidence."
     )
 
+    try sharedContractCases(stableZero)
     return [
+        "shared_contract", "duplicate_material_and_layer", "duplicate_effect", "plan_boundary", "shared_rejection",
         "stable_zero", "stable_zero_then_requirement", "zero_without_options",
         "zero_excluded_by_options", "nonzero", "readiness", "texture_format",
         "disabled", "malformed", "conditional_ambiguity",
@@ -462,7 +508,7 @@ class SceneGraphConditionSchemaEvidenceTests(unittest.TestCase):
             )
         output = json.loads(completed.stdout)
         self.assertIsNone(output.get("failure"), output.get("failure"))
-        self.assertEqual(len(output["checks"]), 22)
+        self.assertEqual(len(output["checks"]), 27)
 
 
 if __name__ == "__main__":

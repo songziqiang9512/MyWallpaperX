@@ -38,6 +38,11 @@ SWIFT_SOURCES = [
 HARNESS = r'''
 import Foundation
 
+nonisolated enum SceneResolvedMaterialTemplate {
+    static let samplerSlots = 0..<10
+}
+
+
 private struct Output: Codable {
     let status: String
     let code: String?

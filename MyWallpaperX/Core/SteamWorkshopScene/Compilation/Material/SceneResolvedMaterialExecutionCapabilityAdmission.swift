@@ -76,26 +76,42 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
         candidates: Set<SceneDynamicTarget>,
         hasScriptLayerAccess: Bool = false
     ) -> Set<SceneDynamicTarget> {
+        var admitted: Set<SceneDynamicTarget> = []
+        visitTargets(in: descriptor, candidates: candidates, hasScriptLayerAccess: hasScriptLayerAccess) {
+            target, _, _ in admitted.insert(target)
+        }
+        return admitted
+    }
+
+    private static func visitTargets(
+        in descriptor: SceneRenderDescriptor,
+        candidates: Set<SceneDynamicTarget>,
+        hasScriptLayerAccess: Bool = false,
+        admitted: (SceneDynamicTarget, Int, Set<Int>?) -> Void
+    ) {
+        guard !candidates.isEmpty || hasScriptLayerAccess else { return }
+        let utilityRoutes = SceneUtilityLayerSourceRoute.Resolver(descriptor)
         let descriptorGroups = Dictionary(grouping: descriptor.layers, by: \.id)
         let children = childrenByParent(in: descriptor)
         // A malformed identity must not reach the visibility owner's unique-ID
         // map. Ordinary targets still validate their own tree below.
-        let hasUniqueLayerIDs = descriptorGroups.values.allSatisfy { $0.count == 1 }
+        lazy var hasUniqueLayerIDs = descriptorGroups.values.allSatisfy { $0.count == 1 }
         // SceneScript can resolve a layer by a computed name or index. Prepare
         // supported roots without guessing JavaScript source reachability;
         // their committed visibility still gates actual frame execution.
         let reachable = hasScriptLayerAccess
-            ? candidates.union(descriptor.layers.map {
+            ? candidates.union(descriptor.layers.lazy.map {
                 SceneDynamicTarget.layer(layerID: $0.id, field: .visibility)
             }) : candidates
-        var admitted = Set<SceneDynamicTarget>()
         for target in reachable {
             guard case let .layer(layerID, .visibility) = target,
                   let layers = descriptorGroups[layerID],
                   layers.count == 1,
                   let layer = layers.first else { continue }
-            if visibilitySubtree(layerID: layerID, descriptor: descriptor, groups: descriptorGroups, children: children) != nil {
-                admitted.insert(target)
+            if let subtree = visibilitySubtree(
+                layerID: layerID, groups: descriptorGroups, children: children, utilityRoutes: utilityRoutes
+            ) {
+                admitted(target, layerID, subtree)
                 continue
             }
             guard layer.parentID == nil, layer.childLayerIDs.isEmpty,
@@ -113,13 +129,9 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
                     && layer.dependencyLayerIDs.isEmpty
                     && layer.authoredDependencies.isEmpty)
             else { continue }
-            guard (try? SceneUtilityLayerSourceRoute.resolve(
-                layer: layer, descriptor: descriptor
-            ).get()) != nil
-            else { continue }
-            admitted.insert(target)
+            guard case .success = utilityRoutes.resolve(layer: layer) else { continue }
+            admitted(target, layerID, nil)
         }
-        return admitted
     }
 
     /// Preparation includes descendants a parent can reveal. This does not
@@ -128,14 +140,12 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
         in descriptor: SceneRenderDescriptor,
         candidates: Set<SceneDynamicTarget>
     ) -> Set<Int> {
-        let groups = Dictionary(grouping: descriptor.layers, by: \.id)
-        let children = childrenByParent(in: descriptor)
-        return layerIDs(in: descriptor, candidates: candidates).reduce(into: Set<Int>()) {
-            result, layerID in
-            result.formUnion(visibilitySubtree(
-                layerID: layerID, descriptor: descriptor, groups: groups, children: children
-            ) ?? [layerID])
+        var preparation: Set<Int> = []
+        visitTargets(in: descriptor, candidates: candidates) { _, layerID, subtree in
+            if let subtree { preparation.formUnion(subtree) }
+            else { preparation.insert(layerID) }
         }
+        return preparation
     }
 
     /// Launch-only resource requirements for each visibility target. Frame
@@ -144,16 +154,16 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
         in descriptor: SceneRenderDescriptor,
         candidates: Set<SceneDynamicTarget>
     ) -> [Int: Set<Int>] {
+        guard !candidates.isEmpty else { return [:] }
+        let particleIDs = Set(descriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
+        guard !particleIDs.isEmpty else { return [:] }
         let groups = Dictionary(grouping: descriptor.layers, by: \.id)
         let children = childrenByParent(in: descriptor)
-        let particleIDs = Set(descriptor.layers.filter {
-            $0.contentKind == "particle"
-        }.map(\.id))
+        let utilityRoutes = SceneUtilityLayerSourceRoute.Resolver(descriptor)
         return Dictionary(uniqueKeysWithValues: candidates.compactMap { target in
             guard case let .layer(layerID, .visibility) = target,
                   let subtree = visibilitySubtree(
-                    layerID: layerID, descriptor: descriptor,
-                    groups: groups, children: children
+                    layerID: layerID, groups: groups, children: children, utilityRoutes: utilityRoutes
                   ) else { return nil }
             let required = subtree.intersection(particleIDs)
             return required.isEmpty ? nil : (layerID, required)
@@ -172,9 +182,9 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
 
     private static func visibilitySubtree(
         layerID: Int,
-        descriptor: SceneRenderDescriptor,
         groups: [Int: [SceneRenderDescriptor.Layer]],
-        children: [Int: [Int]]
+        children: [Int: [Int]],
+        utilityRoutes: SceneUtilityLayerSourceRoute.Resolver
     ) -> Set<Int>? {
         func supportedLayer(_ id: Int) -> SceneRenderDescriptor.Layer? {
             guard let group = groups[id], group.count == 1,
@@ -185,9 +195,7 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
                 guard utility.kind != .fullscreen || (id == layerID && layer.parentID == nil),
                       layer.dependencyLayerIDs.isEmpty,
                       layer.authoredDependencies.isEmpty,
-                      let sourceRoute = try? SceneUtilityLayerSourceRoute.resolve(
-                        layer: layer, descriptor: descriptor
-                      ).get(),
+                      case let .success(sourceRoute) = utilityRoutes.resolve(layer: layer),
                       !utility.passthrough || sourceRoute.usesAuthoredLocalSource
                 else { return nil }
             } else {
@@ -297,6 +305,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             Set<SceneDynamicTarget> = [],
         conditionSchemaEvidence: [Graph.EffectKey: SceneGraphConditionSchemaEvidence] = [:]
     ) -> [Candidate] {
+        let utilityRoutes = SceneUtilityLayerSourceRoute.Resolver(descriptor)
         let descriptorGroups = Dictionary(grouping: descriptor.layers, by: \.id)
         let rawGroups = Dictionary(grouping: authoredPlans, by: \.layerID)
         let visibleLayerIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
@@ -325,6 +334,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                 structuralUtilityDependencyConsumerLayerIDs,
             admittedResolvedMaterialReferences: productDependencyReferences
         )
+        lazy var definitionsByPath = Dictionary(grouping: descriptor.effectDefinitions) { normalized($0.relativePath) }
         let potentialBindingsByConsumerLayerID = SceneDependencyRenderPlan
             .potentialNamedBindings(
             descriptor: descriptor,
@@ -365,6 +375,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             $0.layerID
         })
         let candidateLayerIDs = activeLayerIDs.union(rawGroups.keys).union(dynamicLayerIDs)
+        lazy var referencesByConsumerID = Dictionary(grouping: dependencyPlan.references, by: \.consumerLayerID)
         return candidateLayerIDs.sorted().map { layerID in
             let layers = descriptorGroups[layerID] ?? []
             guard layers.count == 1, let layer = layers.first else {
@@ -372,9 +383,6 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layerID: layerID,
                     result: .failure(failure("descriptor-layer-count"))
                 )
-            }
-            let layerReferences = dependencyPlan.references.filter {
-                $0.consumerLayerID == layerID
             }
             let binding = dependencyPlan.bindingsByConsumerLayerID[layerID]
             // Candidates prepare sources, not reads. Program compilation decides
@@ -387,7 +395,9 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layer: layer,
                     graph: (rawGroups[layerID]?.count == 1)
                         ? rawGroups[layerID]?.first : nil,
-                    references: layerReferences,
+                    references: candidateLayerIDs.count == 1
+                        ? dependencyPlan.references.filter { $0.consumerLayerID == layerID }
+                        : referencesByConsumerID[layerID] ?? [],
                     binding: binding,
                     aggregate: dependencyPlan
                         .multiProviderAggregatesByConsumerLayerID[layerID]
@@ -397,7 +407,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             let sourceRoute: SceneResolvedMaterialAdmittedLayer.SourceRoute
             switch executionSourceRoute(
                 layer,
-                descriptor: descriptor,
+                utilityRoutes: utilityRoutes,
                 visibleLayerIDs: executableVisibleRootLayerIDs,
                 graphOutputProviderLayerIDs: graphOutputProviderLayerIDs
             ) {
@@ -461,6 +471,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
                     layer: layer,
                     plannedEffects: plannedEffects,
                     descriptor: descriptor,
+                    definitionsByPath: definitionsByPath,
                     dependencyOwnership: dependencyOwnership,
                     potentialExternalPrimaryBindings:
                         potentialExternalPrimaryBindings,
@@ -481,7 +492,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
 
     private static func executionSourceRoute(
         _ layer: SceneRenderDescriptor.Layer,
-        descriptor: SceneRenderDescriptor,
+        utilityRoutes: SceneUtilityLayerSourceRoute.Resolver,
         visibleLayerIDs: Set<Int>,
         graphOutputProviderLayerIDs: Set<Int>
     ) -> Result<SceneResolvedMaterialAdmittedLayer.SourceRoute, Failure> {
@@ -490,10 +501,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             return .failure(failure("execution-route-layer-hidden"))
         }
         if let _ = layer.utilityLayer {
-            switch SceneUtilityLayerSourceRoute.resolve(
-                layer: layer,
-                descriptor: descriptor
-            ) {
+            switch utilityRoutes.resolve(layer: layer) {
             case .success:
                 return .success(.capturedMainTargetTexture)
             case let .failure(routeFailure):
@@ -515,6 +523,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         layer: SceneRenderDescriptor.Layer,
         plannedEffects: [(offset: Int, element: SceneRenderDescriptor.EffectDescriptor)],
         descriptor: SceneRenderDescriptor,
+        definitionsByPath: [String: [SceneEffectDefinition]],
         dependencyOwnership: SceneResolvedMaterialDependencyOwnership,
         potentialExternalPrimaryBindings: [SceneDependencyRenderPlan.Binding],
         initiallyInactiveEffectKeys: Set<Graph.EffectKey>,
@@ -541,7 +550,6 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
             let nodesByIndex = Dictionary(grouping: graph.nodes, by: \.nodeIndex)
             let targetsByEffect = Dictionary(grouping: graph.renderTargets, by: \.texture.effect)
             let blockersByEffect = Dictionary(grouping: graph.blockers, by: \.effect)
-            let definitionsByPath = Dictionary(grouping: descriptor.effectDefinitions, by: { normalized($0.relativePath) })
             for effect in graph.effects {
                 let definitions = definitionsByPath[normalized(effect.definitionPath)] ?? []
                 guard definitions.count == 1, let definition = definitions.first else {

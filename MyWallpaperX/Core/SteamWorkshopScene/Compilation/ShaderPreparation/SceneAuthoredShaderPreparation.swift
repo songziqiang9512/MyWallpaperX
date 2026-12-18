@@ -314,7 +314,7 @@ nonisolated enum SceneAuthoredShaderPreparation {
                         withIntermediateDirectories: true
                     )
                     if !pruned {
-                        prune(directory)
+                        SceneShaderCacheDiskRetention.prune(directory, retainedEntryLimit: retainedEntryLimit)
                         pruned = true
                     }
                     try data.write(
@@ -384,25 +384,6 @@ nonisolated enum SceneAuthoredShaderPreparation {
                 colorContract: program.colorContract
             )
             return program.cacheKey == SceneShaderStableDigest.hash(identity)
-        }
-
-        private func prune(_ directory: URL) {
-            let keys: Set<URLResourceKey> = [.contentModificationDateKey]
-            guard let files = try? FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: Array(keys),
-                options: [.skipsHiddenFiles]
-            ), files.count > retainedEntryLimit else { return }
-            let sorted = files.sorted {
-                let lhs = try? $0.resourceValues(forKeys: keys)
-                    .contentModificationDate
-                let rhs = try? $1.resourceValues(forKeys: keys)
-                    .contentModificationDate
-                return (lhs ?? .distantPast) > (rhs ?? .distantPast)
-            }
-            for url in sorted.dropFirst(retainedEntryLimit) {
-                try? FileManager.default.removeItem(at: url)
-            }
         }
     }
 

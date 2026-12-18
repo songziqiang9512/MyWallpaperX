@@ -557,6 +557,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         transport = (ROOT / "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift").read_text()
         host = process.parent / "Host"
         host_types = (host / "WebWallpaperHostTypes.swift").read_text()
+        frame_reply = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         host_activity = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+MediaActivity.swift").read_text()
         host_bridge = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         host_lifecycle = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text()
@@ -588,8 +589,14 @@ protocol PlaybackResourceLifetime: AnyObject {}
         ).replace("    // PRODUCTION_RUNTIME_COMMAND", declaration(host_types, "    nonisolated enum WebWallpaperRuntimeCommand")).replace(
             "    // PRODUCTION_EFFECTIVE_VOLUME", declaration(host_types, "    var effectiveVolume:"),
         ).replace("            // PRODUCTION_VOLUME_COMMAND", host_lifecycle[volume_case:volume_end]).replace(
+            "    // PRODUCTION_SEQUENCED_PUSH", declaration(frame_reply, "    func sequencedPushScript("),
+        ).replace(
             "    // PRODUCTION_HOST_ACTIVITY", declaration(host_activity, "    func setOutputActivity("),
-        ).replace("    // PRODUCTION_APPLY_VOLUME", declaration(host_bridge, "    func applyVolume(")).replace(
+        ).replace("    // PRODUCTION_SURFACE_IDENTITIES", "\n".join(
+            declaration(host_activity, marker).replace("HostSurface", "Surface")
+            for marker in ("    var presentationSurfaceIdentities:", "    func matchesPresentationSurfaces(",
+                           "    private func presentationSurfaceIdentity(")
+        )).replace("    // PRODUCTION_APPLY_VOLUME", declaration(host_bridge, "    func applyVolume(")).replace(
             "        // PRODUCTION_INVALIDATION",
             declaration(runtime, "        host.presentationInvalidationHandler ="),
         ).replace("    // PRODUCTION_PREPARATION", methods(("preparePresentation", "confirmPreparationMedia"))).replace(

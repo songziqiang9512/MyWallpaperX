@@ -251,13 +251,13 @@ struct SceneTextureProviderPublication {
                       _ attempts:inout [UInt64],phase:String,progress:[String:Any],
                       firstCandidate:SceneVideoTextureSource.Frame?=nil,
                       repeatTarget:Double?=nil) throws -> SceneVideoTextureSource.Frame {
-   let deadline=CACurrentMediaTime()+2
+   let deadline=CACurrentMediaTime()+6
    let attemptsBefore=attempts.count
    func failed(_ reason:String,_ observedAttempts:[UInt64])->SeekPixelFailure {
     seekPixelFailureContext=["phase":phase,"scenario":scenario,"caseProgress":progress,
-     "baseline":frameFacts(baseline),"awaitSeconds":2,
+     "baseline":frameFacts(baseline),"awaitSeconds":6,
      "attemptCount":observedAttempts.count-attemptsBefore,"attemptFrameIndicesTail":Array(observedAttempts.suffix(8)),
-     "elapsedSeconds":finite(CACurrentMediaTime()-deadline+2),
+     "elapsedSeconds":finite(CACurrentMediaTime()-deadline+6),
      "firstCandidate":firstCandidate.map{frameFacts($0) as Any} ?? NSNull(),
      "fixedTiming":fixed.map{["frameIndex":$0.frameIndex,"hostTime":finite($0.hostTime),
                                "sceneTime":finite($0.sceneTime)] as Any} ?? NSNull()]

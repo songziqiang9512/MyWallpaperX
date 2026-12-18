@@ -11,15 +11,17 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
     private let device: MTLDevice
     private let onPublication: (@Sendable (SceneDynamicTextTextureStore) -> Void)?
     private let authoredLayerIDs: Set<Int>
-    private var dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>]
+    private var authoredFields: [Int: Set<SceneDynamicTextField>]
+    private var cloneIDs: Set<Int> = []
+    private var topologyRevision: UInt64?
     private var layersByID: [Int: SceneRenderDescriptor.Layer]
+    private var activeText: [(SceneRenderDescriptor.Layer, Set<SceneDynamicTextField>)] = []
     private let queue = DispatchQueue(label: "com.mywallpaperx.scene.dynamic-text", qos: .userInitiated)
     private let lock = NSLock()
     private var closed = false
-    private var generationState = SceneDynamicTextGenerationState()
+    private let generationState = SceneDynamicTextGenerationState()
     private var currentRasters: [Int: SceneTextTextureLoader.RasterizedTexture]
-    private var cachedSnapshot: Snapshot?
-    private var snapshotDirty = true
+    private var layerSources: [Int: SceneLayerSourcePublication] = [:]
 #if DEBUG
     private var debugLoggedDynamicLayers: Set<Int> = []
 #endif
@@ -44,7 +46,7 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
         self.onPublication = onPublication
         self.layersByID = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
         authoredLayerIDs = Set(layers.map(\.id))
-        self.dynamicTextFieldsByLayerID = dynamicTextFieldsByLayerID
+        self.authoredFields = dynamicTextFieldsByLayerID
         self.currentRasters = initialRasters
         for layer in layers {
             generationState.registerInitial(
@@ -55,77 +57,76 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
                 ),
                 isReady: initialRasters[layer.id] != nil
             )
+            if let raster = initialRasters[layer.id] {
+                layerSources[layer.id] = Self.layerSource(layer.id, raster: raster, generation: 0)
+            }
         }
+        refreshActiveText()
     }
 
     func update(
         from snapshot: SceneDynamicSnapshot,
         dynamicLayers: [SceneRenderDescriptor.Layer] = [],
         destroyedAuthoredLayerIDs: Set<Int> = [],
-        dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>] = [:]
+        dynamicTextFieldsByLayerID: [Int: Set<SceneDynamicTextField>] = [:],
+        topologyRevision: UInt64? = nil
     ) {
         lock.lock()
         guard !closed else { lock.unlock(); return }
-        for layerID in destroyedAuthoredLayerIDs where layersByID[layerID] != nil {
-            retireLocked(layerID: layerID)
-        }
-        // A static authored scene has no provider work to perform after the
-        // initial publication. Consume adopted retirements before this path;
-        // prepared field interest must not reactivate a destroyed source.
-        let incomingHasDynamicTextFields = dynamicTextFieldsByLayerID.contains {
-            layersByID[$0.key] != nil && !$0.value.isEmpty
-        }
-        if dynamicLayers.isEmpty && !incomingHasDynamicTextFields {
-            let hasAdmittedDynamicLayer = layersByID.keys.contains {
-                !authoredLayerIDs.contains($0)
-            }
-            let hasActiveDynamicTextFields = layersByID.keys.contains {
-                !(self.dynamicTextFieldsByLayerID[$0] ?? []).isEmpty
-            }
-            if !hasAdmittedDynamicLayer && !hasActiveDynamicTextFields {
-                lock.unlock()
-                return
+        let topologyChanged = topologyRevision.map { $0 != self.topologyRevision } ?? true
+        if topologyChanged { self.topologyRevision = topologyRevision }
+        var needsRefresh = false
+        if topologyChanged && !destroyedAuthoredLayerIDs.isEmpty {
+            for layerID in destroyedAuthoredLayerIDs where layersByID[layerID] != nil {
+                retireLocked(layerID: layerID)
+                needsRefresh = true
             }
         }
 
-        let admittedDynamic = dynamicLayers.filter {
-            $0.contentKind == "text" && $0.text != nil && $0.textStyle != nil
+        if !needsRefresh, activeText.isEmpty, cloneIDs.isEmpty && (dynamicLayers.isEmpty || !topologyChanged),
+            authoredFields.isEmpty && dynamicTextFieldsByLayerID.isEmpty {
+            lock.unlock()
+            return
         }
-        let admittedIDs = Set(admittedDynamic.map(\.id))
-        var signatureRefreshLayerIDs: Set<Int> = []
-        for layerID in layersByID.keys where authoredLayerIDs.contains(layerID) {
-            let nextFields = dynamicTextFieldsByLayerID[layerID] ?? []
-            if self.dynamicTextFieldsByLayerID[layerID] != nextFields {
-                signatureRefreshLayerIDs.insert(layerID)
-                self.dynamicTextFieldsByLayerID[layerID] = nextFields
+
+        // The frame schema already shares this map until its authored definition
+        // revision changes. Only fields losing their last writer need one final
+        // authored signature; steady frames walk only actual dynamic text.
+        var restoringAuthored: Set<Int> = []
+        if authoredFields != dynamicTextFieldsByLayerID {
+            for (id, oldFields) in authoredFields where !oldFields.isEmpty
+                && dynamicTextFieldsByLayerID[id, default: []].isEmpty {
+                if layersByID[id] != nil, authoredLayerIDs.contains(id) { restoringAuthored.insert(id) }
             }
+            authoredFields = dynamicTextFieldsByLayerID
+            needsRefresh = true
         }
-        let retired = Set(layersByID.keys).subtracting(authoredLayerIDs).subtracting(admittedIDs)
-        for layerID in retired {
-            retireLocked(layerID: layerID)
-        }
-        for layer in admittedDynamic {
-            if layersByID[layer.id] == nil {
-                layersByID[layer.id] = layer
-                self.dynamicTextFieldsByLayerID[layer.id] = Self.allTextFields
-                let signature = Self.signature(
-                    for: layer, snapshot: snapshot,
-                    dynamicFields: Self.allTextFields
-                )
-                if let request = generationState.registerDynamic(
-                    layerID: layer.id, signature: signature
-                ) {
-                    scheduleLocked(request)
+
+        if topologyChanged && (!dynamicLayers.isEmpty || !cloneIDs.isEmpty) {
+            let admitted = dynamicLayers.filter {
+                $0.contentKind == "text" && $0.text != nil && $0.textStyle != nil
+                    && !authoredLayerIDs.contains($0.id)
+            }
+            let ids = Set(admitted.lazy.map(\.id))
+            if ids != cloneIDs {
+                for id in cloneIDs where !ids.contains(id) {
+                    retireLocked(layerID: id)
                 }
+                for layer in admitted where layersByID[layer.id] == nil {
+                    layersByID[layer.id] = layer
+                    let signature = Self.signature(for: layer, snapshot: snapshot, dynamicFields: Self.allTextFields)
+                    if let request = generationState.registerDynamic(layerID: layer.id, signature: signature) {
+                        scheduleLocked(request)
+                    }
+                }
+                cloneIDs = ids
+                needsRefresh = true
             }
         }
-        let layers = layersByID.map { layerID, layer in
-            (layer, dynamicTextFieldsByLayerID[layerID] ?? [])
-        }
+        if needsRefresh { refreshActiveText() }
+        let layers = restoringAuthored.isEmpty ? activeText : activeRows(restoringAuthored)
         lock.unlock()
         for (layer, dynamicFields) in layers {
-            guard !dynamicFields.isEmpty
-                || signatureRefreshLayerIDs.contains(layer.id) else { continue }
             let signature = Self.signature(
                 for: layer, snapshot: snapshot, dynamicFields: dynamicFields
             )
@@ -137,13 +138,22 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
         }
     }
 
+    private func refreshActiveText() {
+        activeText = activeRows([])
+    }
+
+    private func activeRows(_ restoringAuthored: Set<Int>) -> [(SceneRenderDescriptor.Layer, Set<SceneDynamicTextField>)] {
+        layersByID.compactMap { id, layer in
+            let fields = authoredLayerIDs.contains(id) ? authoredFields[id, default: []] : Self.allTextFields
+            return !fields.isEmpty || restoringAuthored.contains(id) ? (layer, fields) : nil
+        }
+    }
+
     private func retireLocked(layerID: Int) {
         layersByID.removeValue(forKey: layerID)
         currentRasters.removeValue(forKey: layerID)
-        dynamicTextFieldsByLayerID.removeValue(forKey: layerID)
         generationState.unregister(layerID: layerID)
-        cachedSnapshot = nil
-        snapshotDirty = true
+        layerSources.removeValue(forKey: layerID)
     }
 
     /// The tail runs after every admitted render has returned and released its
@@ -161,51 +171,31 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
         guard !closed else { return }
         closed = true
         generationState.reset()
+        // A previously returned snapshot remains valid; the closed store
+        // owns no new frame publication.
+        layerSources.removeAll()
     }
 
     func snapshot() -> Snapshot {
         lock.lock()
         defer { lock.unlock() }
-        return makeSnapshotLocked()
+        return .init(layerSources: layerSources)
     }
 
-    private func makeSnapshotLocked() -> Snapshot {
-        if !snapshotDirty, let cachedSnapshot { return cachedSnapshot }
-        let pairs: [(Int, SceneLayerSourcePublication)] = currentRasters.compactMap {
-            layerID, raster in
-            guard let generation = generationState.readyGeneration(layerID: layerID) else {
-                return nil
-            }
-            let texture = raster.texture
-            let size = CGSize(width: texture.width, height: texture.height)
-            let publication = SceneTextureProviderPublication(
-                requestIdentity: .layerSource(layerID),
-                candidate: SceneTextureCandidate(
-                    texture: texture,
-                    identity: .provider(.dynamicText(layerID: layerID)),
-                    generation: .provider(contentGeneration: generation),
-                    purpose: .premultipliedColor,
-                    content: .color(.resolved(.premultipliedAlpha)),
-                    physicalSize: size,
-                    mappedSize: size,
-                    uvTransform: .identity,
-                    sampling: .linearClamp,
-                ),
-                contentGeneration: generation
-            )
-            guard let layerSource = SceneLayerSourcePublication(
-                layerID: layerID,
-                publication: publication,
-                renderSizeWH: raster.renderSizeWH,
-                textPlacement: (raster.centerOffsetY, raster.rasterOffsetY)
-            ) else { return nil }
-            return (layerID, layerSource)
-        }
-        let layerSources = Dictionary(uniqueKeysWithValues: pairs)
-        let snapshot = Snapshot(layerSources: layerSources)
-        cachedSnapshot = snapshot
-        snapshotDirty = false
-        return snapshot
+    private static func layerSource(
+        _ layerID: Int, raster: SceneTextTextureLoader.RasterizedTexture, generation: UInt64
+    ) -> SceneLayerSourcePublication? {
+        let texture = raster.texture
+        let size = CGSize(width: texture.width, height: texture.height)
+        return SceneLayerSourcePublication(layerID: layerID, publication: .init(
+            requestIdentity: .layerSource(layerID),
+            candidate: .init(texture: texture,
+                identity: .provider(.dynamicText(layerID: layerID)),
+                generation: .provider(contentGeneration: generation),
+                purpose: .premultipliedColor, content: .color(.resolved(.premultipliedAlpha)),
+                physicalSize: size, mappedSize: size, uvTransform: .identity, sampling: .linearClamp),
+            contentGeneration: generation),
+            renderSizeWH: raster.renderSizeWH, textPlacement: (raster.centerOffsetY, raster.rasterOffsetY))
     }
 
     deinit {
@@ -220,7 +210,7 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
 
     private func render(_ request: SceneDynamicTextGenerationState.RenderRequest) {
         lock.lock()
-        let layer = closed ? nil : layersByID[request.layerID]
+        let layer = !closed && generationState.isRendering(request) ? layersByID[request.layerID] : nil
         let preparedFont = currentRasters[request.layerID]?.sourceFont
         lock.unlock()
         guard let layer else { return }
@@ -264,7 +254,8 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
         let completion = generationState.finish(request, succeeded: rendered != nil)
         if completion.accepted, let rendered {
             currentRasters[request.layerID] = rendered
-            snapshotDirty = true
+            layerSources[request.layerID] = Self.layerSource(request.layerID, raster: rendered,
+                generation: request.generation)
 #if DEBUG
             if debugLoggedDynamicLayers.insert(request.layerID).inserted {
                 debugPublication = (

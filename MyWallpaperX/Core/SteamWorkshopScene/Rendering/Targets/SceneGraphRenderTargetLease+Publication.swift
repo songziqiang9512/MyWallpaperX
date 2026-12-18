@@ -104,13 +104,11 @@ nonisolated extension SceneGraphRenderTargetLease {
         }
         guard versionedResource.token != fullFramePair.first,
               versionedResource.token != fullFramePair.second,
-              let physical = allocation.resources.values.first(where: {
-                  $0.token == versionedResource.token
-              }) else {
+              let physicalDescriptor = descriptorsByToken[versionedResource.token] else {
             return .failure(.unknownPhysicalToken)
         }
         guard logical.descriptor == versionedResource.descriptor,
-              physical.descriptor == versionedResource.descriptor else {
+              physicalDescriptor == versionedResource.descriptor else {
             return .failure(.descriptorMismatch)
         }
         guard Self.storageContent(

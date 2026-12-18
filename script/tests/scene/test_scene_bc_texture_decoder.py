@@ -169,6 +169,15 @@ class SceneBCTextureDecoderTests(unittest.TestCase):
             # Cropping must retain source row stride while changing alpha representation.
             requests.append({"name": name, "format": fmt, "blocks": _b64(payload),
                              "storedWidth": 4, "storedHeight": 4, "imageWidth": 3, "imageHeight": 4})
+        # Keep the first two blocks of each physical row, including widths
+        # ending inside a block, and make excluded columns distinguishable.
+        shades = (255, 199, 127, 63, 31, 15, 7, 0)
+        padded = b"".join(bc1_block(rgb565(shade, shade, shade), 0, [0] * 4)
+                          for shade in shades)
+        requests.extend({"name": f"horizontal-crop-{width}", "format": "bc1",
+                         "blocks": _b64(padded), "storedWidth": 16, "storedHeight": 8,
+                         "imageWidth": width, "imageHeight": 5} for width in (1, 4, 5, 8, 13))
+        cls.crop_shades = [expand565(rgb565(shade, shade, shade)) for shade in shades]
         cls.original_names = [case["name"] for case in requests if case["name"] != "size-mismatch"]
         requests += [dict(case, name="premultiplied-" + case["name"], premultiplyAlpha=True)
                      for case in requests]
@@ -232,6 +241,16 @@ class SceneBCTextureDecoderTests(unittest.TestCase):
         self.assertEqual(pixels[5][:3], expand565(rgb565(199, 199, 199)))
         # Row 5 comes from the bottom block row.
         self.assertEqual(pixels[30][:3], expand565(rgb565(127, 127, 127)))
+
+    def test_horizontal_block_crop_uses_the_stored_row_stride(self):
+        for width in (1, 4, 5, 8, 13):
+            with self.subTest(width=width):
+                name = f"horizontal-crop-{width}"
+                self.assertEqual((self.results[name]["width"], self.results[name]["height"]),
+                                 (width, 5))
+                self.assertEqual(self.pixels(name),
+                                 [(*self.crop_shades[y // 4 * 4 + x // 4], 255)
+                                  for y in range(5) for x in range(width)])
 
     def test_premultiplication_is_byte_exact_for_all_formats(self):
         for name in self.original_names:

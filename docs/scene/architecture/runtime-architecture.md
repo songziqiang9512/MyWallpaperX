@@ -44,7 +44,7 @@ Session cadence
 | 视频与声音 | Session 的 Video/Sound registry 及原 source | source/voice 状态独立；stop 与 AV borrower 最终释放分别判断 |
 | 来源与资源 identity | `SceneResourceView`、typed lookup identity、各 producer | 路径解析、来源租约、purpose、publication 分开；不另造资源注册中心 |
 | 资源总额 | `SceneResourceBudget.shared` | 只管字节租约；cache/pool 子额度和真实对象使用期仍归原 owner |
-| 每屏资源发布 | Renderer 的 `SceneFrameTextureRegistry` | prepared/current/previous、提交/丢弃按本 Surface 结果处理 |
+| 每屏资源发布 | Renderer 的 `SceneFrameTextureRegistry` | 当前帧同时使用同一 typed lookup 表做读取、选择摘要和快照；不可变纹理发布首次写入归类，快照无需整表转换，原持有、代次、提交/丢弃仍属本 Surface |
 | 每屏图、history 与 GPU 完成 | Bridge 的 `SceneResolvedMaterialSubmissionCoordinator` | ledger、target、pin 和 terminal 回执使用原身份 |
 | 最终输出 | `SceneMetalRenderer` / `SceneMetalView` | 作者顺序合成与唯一 drawable 输出 |
 
@@ -96,7 +96,7 @@ Direct model 的冷 MaterialPlan 从 descriptor 已准备材料链接固定首�
 验收先沿真实 parser → 原 producers → typed generalZoom/zoom 各自 source → CameraFrame 验静态、缺省、原 single 曲线、合法属性/Script 与失败/回滚；必须覆盖同帧 General3与getter1，以及普通作者完整record只改eye/center的往返回写不锁住General轨。保旧 path 的显隐、命名、暂停与 setter/play/rollback 反例，以及 HDR 开启仍消费 General。真实 LaunchFrameSchema/FrameDriver 消费不能仅由手工 Fixture merge替代。再核宽窄viewport、非零origin、parallax与同帧cursor/particle，普通image/effect、local composition和fullscreen仍只消费原camera结果。Swift变更须Debug build与隔离首段/终段画面；接线或粗尺度控制不关闭黑纹问题。需要新camera owner、未定混合规则或第二输出时停止扩张。
 
 <a id="dynamic-layers"></a>
-动态层沿 `SceneScriptDynamicLayerRuntime`、原 C handle/journal、typed mutation 和原 compositor 接入。Layer 保存出生资源、尺寸、根关系和 seed；完整 upsert 更新当前值。资源在出生准备，值变化不伪造 topology revision。C authored/dynamic 共享总 layer slots，Swift owner 工作界限是另一种输入预算；具体常量以 [C 头](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h)与[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptDynamicLayerRuntime.swift)为准。槽位只在原事务/快照寿命结束后回收，旧 handle 不能提前复用；journal 按需增长，不给所有 owner 预分配最大 payload。
+动态层沿 `SceneScriptDynamicLayerRuntime`、原 C handle/journal、typed mutation 和原 compositor 接入。Layer 保存出生资源、尺寸、根关系和 seed；完整 upsert 更新当前值。资源在出生准备，值变化不伪造 topology revision。C authored/dynamic 共享总 layer slots，Swift owner 工作界限是另一种输入预算；具体常量以 [C 头](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h)与[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptDynamicLayerRuntime.swift)为准。槽位只在原事务/快照寿命结束后回收，旧 handle 不能提前复用；journal 按需增长，不给所有 owner 预分配最大 payload。 空脚本域不采样媒体/TEX 的脚本观测。普通图层复用 C 快照已写入的粒子缺省值，粒子层、实例或播放消费者仍接收原字段。 值修改不重验未改的图层顺序；原事务拥有无重复顺序及动态成员完整性，改成员或 VM 候选顺序才校验一次。退休从已不存在的 creator 层追踪其后代，仅此时移除实际相关定义与值。
 
 <a id="script-model-data"></a>
 ### SceneScript 模型数据
@@ -128,6 +128,8 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 6. 任一屏提交后，Session 消费唯一 pending provider 输入，文字与封面各请求一次；一个 attempt 的所有屏仍消费循环前固定的 publication。全未提交保留到重试或下一 cadence 覆盖。
 7. 原 commit/finalize 接纳 typed mutation、动画/媒体命令、storage 与 topology；下一 cadence 不重放已消费的 VM 或事件。
 
+粒子参与资格在当前 VM 准备阶段按已发布屏集合与脚本代次检查一次，取全部当前屏已准备粒子层的交集。同帧 instance 字段、直接显隐与父容器资源检查共用该交集，不跨帧保存；播放观察仍只发布全部屏根实例意图、版本一致的层。Surface 保实际粒子实例，粒子 Runtime 以同一个层索引服务资格、播放观察、命令和显隐；索引只在构造与实际退休后跟随有序模拟数组重建，不改绘制顺序或跨屏共享状态。
+
 前置与最终 snapshot 有不同消费者，不能合成一个阶段来省调用。camera、visibility、particle、texture command 的当帧/next-frame 边界由各自实际语义决定，不能统一改为立即或下一帧。
 
 `SceneDesktopWallpaperSession` 只在 Debug 汇总日志用的图层修改数和诊断明细。Release 仍合并光标与脚本执行失败的目标，并排除请求显示但资源尚未准备好的图层，避免它们的修改进入当前帧。
@@ -146,6 +148,8 @@ General基准与CameraTransforms相对倍率共用此值求解顺序但保独立
 `GraphAdmission → Template / Variant → PreparedAssembly → ExecutionCapabilityCatalog → bindFrame → PassEncoder / GraphExecutor` 是材质主链。Compilation 构造能力；`Runtime/Frame/SceneResolvedMaterialExecutionCapabilityCatalog`持运行声明、私有 identity/map 和 claim。Bridge 只取得实际资源 demands，不持整份 compiler catalog。
 
 PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state identity；帧只附当前资源、值和设备/附件事实。HostUniformSchema 做准备分类，UniformEncoder 编码已分类输入。图 TextureIdentity 自带 layer-source 与 input-role 值语义，准备和实际 target/transition 共用。
+
+普通底图 Store 在安装时确认其同层直接发布资格；未改变的已安装资源随帧读取同一份值。帧只处理实际覆盖的动态图像、文字、视频及 source material；原子发布仍须与本批纹理和图层匹配，不把未完整视频发布伪装成 typed ready。被拒绝的替换不得借原候选复活；原 snapshot、Geometry/Sprite 路由和 GPU 生命周期不改。
 
 终端 Compositor 从原 DrawRequest 取得尚未被 Program 消费的依赖，不另传同一依赖的单数投影。正常绘制与延后复用共用最终合成；延后复用沿原 ticket 记账已消费的输入，即使当前 request 的依赖向量为空。
 
@@ -244,9 +248,9 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 |---|---|---|
 | 属性 / Timeline | `Systems/Properties/`、`Systems/Timeline/` | prepared definitions/曲线与实例 current/anchor 分开 |
 | SceneScript | `Systems/Script/` | 同场景 VM domain；typed mutation、owner、job 与 handle 各有实际寿命 |
-| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer、每屏 prepared/submitted 几何；clone 模板与活动 raster 分开 |
+| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；作者字段或拓扑改动才重排动态更新对象，移除字段时用作者值恢复一次。已就绪纹理和定位在实际完成或退休时更新一条发布，普通帧借同一份值快照；失败保原 raster。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
 | 粒子 | `Systems/Particles/`、`Rendering/Particles/` | Surface CPU 实例/RNG/child 与 GPU buffer/slot 分开；批次是值 |
-| Puppet / 模型 | `Systems/Puppet/`、`Rendering/Geometry/` | CPU 准备共享；Surface pose/physics/RenderFrame；View GPU 几何 |
+| Puppet / 模型 | `Systems/Puppet/`、`Rendering/Geometry/` | 准入的骨命令按层保留回调顺序，各 Surface 只消费自己层，并直接拆出 Float 矩阵列，保原实例级骨索引、物理与 RenderFrame。View 持 GPU 几何 |
 | 图片 / Sprite | `Resources/Textures/`、`Systems/Animation/` | 原 loader 准备和共享上传；动画 clock 与 GPU 更新事务分开 |
 | 视频 / Sound | `Systems/Media/`、`Resources/Providers/` | source/voice 与播放意图、当前帧、借用文件寿命 |
 | camera / lighting | `Rendering/Frame/SceneMetalRenderer+Camera`、`Rendering/Lighting/` | 当前成员、顺序、world/camera frame；真实 light/shadow pass |
@@ -286,7 +290,7 @@ ChildGraphExpansion 在原声明中一次准备实际需要的父粒子控制点
 
 世界空间粒子的层级平移沿原 `SceneLayerWorldFrameResolver → SceneLayerDynamicWorldFrameResolver → SceneParticleRootWorldTranslationPlan → Simulator / ChildRuntime → DrawBatch → particleModelMatrix` 供货。reference 是作者静态世界矩阵，current 是同一 typed 帧解析的实际矩阵；平移只改变新生位置，存量世界粒子和 Trail 历史留在 reference。相机/parallax 仍由原 renderer 消费。不另建坐标树、时钟、出生历史或状态 owner。
 
-准备沿完整祖先链识别 origin writer，不能再以 parentless、childless 或 renderer 名称判断该平移能否执行。当前切片只接已有固定线性基下的画布平移：附件、perspective、角度/缩放 writer 及改变 basis/z 的当前值不借平移适配器授新行为；实际当前矩阵仍由原 plan 在消费处判断。renderer/材质/组件各自的真实准备与空间消费者保原职责，不借此放开尚未实现的空间操作或作者 child flags。
+准备沿完整祖先链识别 origin writer，不能再以 parentless、childless 或 renderer 名称判断该平移能否执行。当前切片只接已有固定线性基下的画布平移：附件、perspective、角度/缩放 writer 及改变 basis/z 的当前值不借平移适配器授新行为；实际当前矩阵仍由原 plan 在消费处判断。renderer/材质/组件各自的真实准备与空间消费者保原职责，不借此放开尚未实现的空间操作或作者 child flags。 Scene 启动仅为准入候选粒子准备完整祖先链，固定方向和祖先平移共用同一作者世界矩阵；只保会消费世界空间的运行层链供普通帧检查，初始 typed 位姿仍只计算一次，不新增帧状态。
 
 Root 新生沿原 birthPositionOffset 进入 reference。Child 复用原系统 origin 和 birth-origin 表：world child 的 origin 以 reference 表达，静态系统的 current origin 随本帧层平移，存量保原出生 origin；local child 的系统 origin 仍以当前层本地空间表达，事件/follow 入厂先将 parent 的 reference 位置转换为本地值，组装实例时再投到 reference，不能重复加层平移。depth-two 读取 world parent 的存量或死亡事件时复用其原 birth-origin，不能一律借当前 system origin。child batch 使用与 root 一致的 reference；点转换用匹配的参考或当前 frame 和该 child origin/scale。构造预热、事件/follow 新建模拟器和普通 advance 都接对应调用时的 typed frame，不能偷用模板初始帧。原 child 预热 population 已初始化 birth-origin 表，复用即可。
 

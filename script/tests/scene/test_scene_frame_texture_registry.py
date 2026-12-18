@@ -90,6 +90,9 @@ class SceneFrameTextureRegistryTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
 
+    def test_retained_snapshot_isolated_from_unsubmitted_edits_and_retirement(self) -> None:
+        self.assertTrue(self.result["snapshotTableIsolated"])
+
     def test_environment_publication_identifies_consumer_and_completed_source(self) -> None:
         for key, passed in self.result["environmentPublication"].items():
             self.assertTrue(passed, key)

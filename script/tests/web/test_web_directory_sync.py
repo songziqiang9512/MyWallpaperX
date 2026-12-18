@@ -1,6 +1,7 @@
 """Directory snapshots and shared real filesystem watcher lifetimes; no App."""
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,9 @@ HOST = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
 
 HARNESS = r'''
 import Foundation
+#if os(macOS)
 import Darwin
+#endif
 // RESOURCE TYPES
 typealias CGDirectDisplayID = UInt32
 enum WallpaperEngine {
@@ -29,6 +32,7 @@ final class Host {
     enum Phase { case ready, launching }
     var phase = Phase.ready
     var enumerationCount = 0
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     let directorySyncQueue = DispatchQueue(label: "web-directory-sync-test")
@@ -38,19 +42,39 @@ final class Host {
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     var randomFileEnumeratingDirectoryPaths = Set<String>()
-    var changes: [FetchAllDirectoryNotification] = []
     var access: [FetchAllDirectoryAccessNotification] = []
-    func resetRandomFileSnapshots() {}
+    var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
+    static let randomFileSnapshotRefreshInterval: TimeInterval = 10
     func forEachWebView(_ body: (Int) -> Void) { body(0) }
-    func notifyFetchAllDirectoryChanges(propertyName: String, addedOrChangedFiles: [String],
-                                       removedFiles: [String], webView: Int) {
-        changes.append(.init(propertyName: propertyName, addedOrChangedFiles: addedOrChangedFiles,
-                             removedFiles: removedFiles))
-    }
+    func notifyFetchAllDirectoryChanges(_ body: String, webView: Int) { delivered.append(body) }
+    var delivered: [String] = []
+    var changes: [ChangeReceipt] { delivered.map(ChangeReceipt.init) }
     func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: Int) {
         access.append(.init(propertyName: propertyName, errorMessage: errorMessage))
     }
 // PRODUCT
+}
+// Production now sends one fixed JavaScript body per change. Decode its
+// complete argument list to keep the original checks on the actual callback.
+struct ChangeReceipt {
+    let propertyName: String
+    let addedOrChangedFiles: [String]
+    let removedFiles: [String]
+
+    init(_ body: String) {
+        let prefix = "window.__myWallpaperNotifyDirectoryFilesChanged("
+        check(body.hasPrefix(prefix) && body.hasSuffix(");"), "directory callback shape")
+        let values = try! JSONSerialization.jsonObject(
+            with: Data(("[" + body.dropFirst(prefix.count).dropLast(2) + "]").utf8)
+        ) as! [Any]
+        propertyName = values[0] as! String
+        addedOrChangedFiles = values[1] as! [String]
+        removedFiles = values[2] as! [String]
+    }
+}
+extension Host.FetchAllDirectoryNotification {
+    var addedOrChangedFiles: [String] { ChangeReceipt(scriptBody).addedOrChangedFiles }
+    var removedFiles: [String] { ChangeReceipt(scriptBody).removedFiles }
 }
 func check(_ value: @autoclosure () -> Bool, _ message: String) {
     if !value() { fatalError(message) }
@@ -64,6 +88,157 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(condition(), "directory lifecycle \(phase) did not settle")
     }
 
+    @MainActor static func randomPool(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let project = root.appendingPathComponent("random-project"), directory = root.appendingPathComponent("random-list")
+        for folder in [project, directory] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let allowed = directory.appendingPathComponent("live one.png")
+        try Data([9]).write(to: allowed)
+        let alias = root.appendingPathComponent("random-alias")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: directory)
+        let id = UUID(), grant = WebWallpaperResourceGrant(kind: .directory, url: directory)
+        let bag = ["one": ["type": "directory", "mode": "random", "value": directory.path],
+                   "two": ["type": "directory", "mode": "random", "value": alias.path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        func install(_ revision: UInt64, _ grants: [WebWallpaperResourceGrant]) {
+            host.currentRequest = .init(id: id, rootURL: project, propertiesJSON: json,
+                                        resourceGrants: grants, resourceRevision: revision)
+            host.refreshRandomFileSnapshots()
+        }
+        let gate = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { gate.wait() }
+        install(1, [grant])
+        check(host.resolveRandomFilePath(forPropertyNamed: "one") == nil, "cold random pool never blocks for a scan")
+        check(host.randomFileEnumeratingDirectoryPaths.count == 1, "aliases share the in-flight directory read")
+        gate.signal()
+        spin("random pool ready") { host.randomFileEnumeratingDirectoryPaths.isEmpty }
+        for key in bag.keys {
+            for _ in 0..<32 {
+                check(host.resolveRandomFilePath(forPropertyNamed: key) == host.absoluteLocalSchemeURL(for: allowed),
+                      "warm random choices preserve exact escaping and alias identity")
+            }
+        }
+        check(host.enumerationCount == 1, "warm hits do not rescan")
+        try fm.removeItem(at: allowed)
+        check(host.resolveRandomFilePath(forPropertyNamed: "two") == nil, "removed file is not served from a warm list")
+        let forbidden = root.appendingPathComponent("outside-random-pool.txt")
+        try Data([0]).write(to: forbidden)
+        try fm.createSymbolicLink(at: allowed, withDestinationURL: forbidden)
+        check(host.resolveRandomFilePath(forPropertyNamed: "one") == nil, "retargeted candidate is checked at use")
+        install(2, [])
+        check(host.randomFilePoolsByDirectoryPath.isEmpty && host.randomFileEnumeratingDirectoryPaths.isEmpty
+              && host.resolveRandomFilePath(forPropertyNamed: "one") == nil, "revocation retires resident paths")
+        let late = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { late.wait() }
+        install(3, [grant]); install(4, [])
+        // Drain disk work, then drain all main-queue receipts submitted before this sentinel.
+        late.signal()
+        host.directorySyncQueue.sync {}
+        var drained = false
+        DispatchQueue.main.async { drained = true }
+        spin("retired random scan") { drained }
+        check(host.randomFilePoolsByDirectoryPath.isEmpty && host.randomFileEnumeratingDirectoryPaths.isEmpty,
+              "a queued old scan cannot restore revoked paths")
+    }
+
+    @MainActor static func fetchAllRandomPool(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let project = root.appendingPathComponent("fetch-project"), directory = root.appendingPathComponent("fetch-album")
+        for folder in [project, directory] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let allowed = (0..<96).map { directory.appendingPathComponent("图片 \($0) 🎞️.png") }
+        for file in allowed { try Data([42]).write(to: file) }
+        let allPaths = Set(allowed.map { host.absoluteLocalSchemeURL(for: $0) })
+        let id = UUID(), grant = WebWallpaperResourceGrant(kind: .directory, url: directory)
+        let bag = ["slides": ["type":"directory", "mode":"fetchall", "value":directory.path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        func install(_ revision: UInt64, _ grants: [WebWallpaperResourceGrant]) {
+            host.currentRequest = .init(id: id, rootURL: project, propertiesJSON: json,
+                                        resourceGrants: grants, resourceRevision: revision)
+            host.syncFetchAllDirectoryProperties()
+        }
+        install(1, [grant])
+        spin("fetchall index ready") { host.directorySnapshotsByProperty["slides"]?.filesByPath.count == 96 }
+        let snapshot = host.directorySnapshotsByProperty["slides"]!
+        for _ in 0..<128 {
+            check(host.resolveRandomFilePath(forPropertyNamed: "slides").map(allPaths.contains) == true,
+                  "all warm choices are byte-preserving members of the current authorized snapshot")
+        }
+        check(host.enumerationCount == 1, "repeated draws do not re-enumerate")
+        host.syncFetchAllDirectoryProperties()
+        spin("unchanged palette settlement") { host.directoryScanState == .idle }
+        check(host.directorySnapshotsByProperty["slides"] === snapshot && host.changes.count == 1,
+            "an unchanged poll keeps the current snapshot and its prepared values")
+        let outside = root.appendingPathComponent("outside-\(id).png")
+        try Data([1]).write(to: outside)
+        for file in allowed {
+            try fm.removeItem(at: file)
+            try fm.createSymbolicLink(at: file, withDestinationURL: outside)
+        }
+        for _ in 0..<16 {
+            check(host.resolveRandomFilePath(forPropertyNamed: "slides") == nil,
+                  "cached paths are not grants after symlink retarget")
+        }
+        install(2, [])
+        spin("revoked fetchall settlement") { host.directorySnapshotsByProperty["slides"]?.filesByPath.isEmpty == true }
+        check(host.directorySnapshotsByProperty["slides"] !== snapshot
+            && host.resolveRandomFilePath(forPropertyNamed: "slides") == nil,
+            "a changed or revoked snapshot retires its earlier index")
+        host.currentRequest = nil
+    }
+
+    // Put an actual serial-queue barrier after the first scan so its publication
+    // must reach the page before the coalesced pass is allowed to read the disk.
+    static func slowScanAndChurn(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let requestID = UUID()
+        let folder = root.appendingPathComponent("slow")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let first = folder.appendingPathComponent("before.png"), next = folder.appendingPathComponent("after.png")
+        try Data([1]).write(to: first)
+        let bag = ["slides": ["type": "directory", "mode": "fetchall", "value": folder.path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        func install(_ revision: UInt64) {
+            host.currentRequest = .init(id: requestID, rootURL: root, propertiesJSON: json,
+                                        resourceGrants: [], resourceRevision: revision)
+            host.syncFetchAllDirectoryProperties()
+        }
+        let firstGate = DispatchSemaphore(value: 0), nextGate = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { firstGate.wait() }
+        install(1)
+        host.directorySyncQueue.async { nextGate.wait() }
+        host.pollFetchAllDirectoryProperties()
+        let firstEvent = host.deferredDirectorySyncWorkItem!
+        for _ in 0..<96 { host.pollFetchAllDirectoryProperties() }
+        check(firstEvent === host.deferredDirectorySyncWorkItem, "continuous churn cannot postpone the first deadline")
+        firstEvent.perform()
+        firstEvent.cancel()
+        for _ in 0..<96 { host.syncFetchAllDirectoryProperties() }
+        firstGate.signal()
+        spin("publish first result while follow-up is blocked") {
+            host.changes.first?.addedOrChangedFiles == [first.path]
+        }
+        try fm.removeItem(at: first)
+        try Data([2]).write(to: next)
+        nextGate.signal()
+        spin("publish follow-up diff") { host.changes.contains { $0.addedOrChangedFiles == [next.path] && $0.removedFiles == [first.path] } }
+        check(host.enumerationCount == 2 && host.changes.count == 2, "a burst costs two scans and two real deltas")
+        let stale = folder.appendingPathComponent("stale.png")
+        try Data([3]).write(to: stale)
+        let cutoverGate = DispatchSemaphore(value: 0)
+        host.directorySyncQueue.async { cutoverGate.wait() }
+        host.syncFetchAllDirectoryProperties()
+        for revision in 2...42 { install(UInt64(revision)) }
+        // Final revision deselects the directory. No superseded revision may publish.
+        host.currentRequest = .init(id: requestID, rootURL: root, propertiesJSON: "{}", resourceGrants: [], resourceRevision: 43)
+        host.syncFetchAllDirectoryProperties()
+        cutoverGate.signal()
+        spin("latest authority after repeated cutover") { host.directorySnapshotsByProperty.isEmpty }
+        check(!host.changes.contains { $0.addedOrChangedFiles.contains(stale.path) } && host.directoryWatchTimer == nil,
+              "retired filesystem results do not publish or restart polling")
+        host.currentRequest = nil
+    }
+
+#if os(macOS)
     static func directoryFDs(_ directory: URL) -> Set<Int32> {
         let expected = directory.resolvingSymlinksInPath().standardizedFileURL.path
         var descriptors = Set<Int32>()
@@ -178,7 +353,9 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(directoryFDs(other).isEmpty && host.directoryWatchTimer == nil, "request teardown closes the final watcher")
     }
 
-    static func main() throws {
+#endif
+
+    @MainActor static func main() throws {
         let host = Host()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
         try Data("must not be disclosed".utf8).write(to: cwd.appendingPathComponent("cwd-secret.txt"))
@@ -196,7 +373,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             check(status.snapshot.filesByPath.isEmpty, "empty path must not expose cwd")
             let result = try scan(payload(path, key: "renamed\(index)"))
             check(result.snapshotsByProperty.values.allSatisfy { $0.filesByPath.isEmpty }, "empty snapshot")
-            check(result.watchedDirectoriesByProperty.isEmpty && !result.hasFetchAllDirectory, "no empty-directory polling")
+            check(result.watchedDirectoryPaths.isEmpty && !result.hasFetchAllDirectory, "no empty-directory polling")
             check(result.changeNotifications.isEmpty, "no spurious files")
         }
         let directory = cwd.appendingPathComponent("selected directory")
@@ -205,13 +382,13 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         try Data([1]).write(to: file)
         let json = try payload(directory.path)
         let initial = scan(json)
-        check(initial.hasFetchAllDirectory && initial.watchedDirectoriesByProperty.count == 1, "selected directory watched")
+        check(initial.hasFetchAllDirectory && initial.watchedDirectoryPaths.count == 1, "selected directory watched")
         check(initial.changeNotifications.first?.addedOrChangedFiles == [file.path], "initial contents")
         check(initial.snapshotsByProperty["slides"]?.sourceDirectoryPath == directory.path, "snapshot records its canonical source")
         for invalid in ["{", "[]", "{}", #"{"slides":{"type":"directory","mode":"fetchall","value":42}}"#] {
             let lost = scan(invalid, previous: initial.snapshotsByProperty)
             check(lost.changeNotifications.first?.removedFiles == [file.path], "invalid selection retires prior files")
-            check(!lost.hasFetchAllDirectory && lost.watchedDirectoriesByProperty.isEmpty, "invalid bag cannot keep watchers")
+            check(!lost.hasFetchAllDirectory && lost.watchedDirectoryPaths.isEmpty, "invalid bag cannot keep watchers")
         }
         let aliasForSharedScan = cwd.appendingPathComponent("shared-alias")
         try FileManager.default.createSymbolicLink(at: aliasForSharedScan, withDestinationURL: directory)
@@ -226,18 +403,30 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(shared.snapshotsByProperty.values.allSatisfy { $0.sourceDirectoryPath == directory.path && $0.filesByPath.count == 1 && $0.filesByPath[file.path] != nil }, "shared value keeps source and files")
         let unchanged = scan(json, previous: initial.snapshotsByProperty)
         check(unchanged.changeNotifications.isEmpty, "unchanged directory sends no duplicate list")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: file.path)
+        let modified = scan(json, previous: unchanged.snapshotsByProperty)
+        check(unchanged.snapshotsByProperty["slides"] === initial.snapshotsByProperty["slides"],
+              "a quiet poll preserves the prepared snapshot")
+        check(modified.snapshotsByProperty["slides"] !== initial.snapshotsByProperty["slides"]
+              && modified.changeNotifications.first?.addedOrChangedFiles == [file.path],
+              "metadata changes replace the snapshot and still report that file")
         let alias = cwd.appendingPathComponent("selected-alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
-        let aliasResult = try scan(payload(alias.path), previous: initial.snapshotsByProperty)
+        let aliasResult = try scan(payload(alias.path), previous: modified.snapshotsByProperty)
         check(aliasResult.changeNotifications.isEmpty, "legal alias uses same canonical file identity without duplicate notifications")
-        check(aliasResult.watchedDirectoriesByProperty == initial.watchedDirectoriesByProperty, "alias preserves watcher identity")
+        check(aliasResult.watchedDirectoryPaths == initial.watchedDirectoryPaths, "alias preserves watcher identity")
         let cleared = try scan(payload(""), previous: initial.snapshotsByProperty)
         check(cleared.changeNotifications.first?.removedFiles == [file.path], "clearing removes prior contents")
         check(cleared.changeNotifications.first?.addedOrChangedFiles.isEmpty == true, "clearing never adds cwd")
-        check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoriesByProperty.isEmpty, "clearing stops polling")
+        check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoryPaths.isEmpty, "clearing stops polling")
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
-        check(missing.hasFetchAllDirectory && missing.watchedDirectoriesByProperty.isEmpty, "missing explicit directory retains retry")
+        check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
+        try randomPool(cwd)
+        try fetchAllRandomPool(cwd)
+        try slowScanAndChurn(cwd)
+#if os(macOS)
         try watcherLifecycle(host, root: cwd, directory: directory, alias: aliasForSharedScan)
+#endif
         print("web-directory-sync-pass")
     }
 }
@@ -336,32 +525,47 @@ assert.deepEqual(seen.splice(0), ['']);
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
         source = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         watchers = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift").read_text()
+        runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         resource_types = source_block(types, "struct WebWallpaperResourceGrant")
         handler = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift").read_text()
         resource_types += "\nenum WebWallpaperLocalSchemeHandler {\n" + source_block(handler, "class RequestCancellation") + "\n}"
         declarations = [source_block(types, "struct " + name) for name in (
-            "DirectorySnapshot", "DirectorySyncStatus", "FetchAllDirectoryProperty",
+            "RandomFilePool", "DirectorySyncStatus", "FetchAllDirectoryProperty",
             "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification", "DirectoryAccessErrorKey",
             "FetchAllDirectorySyncResult")]
-        declarations += [source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
-        declarations += [source_block(types, "class DirectoryWatcher"), source_block(types, "var currentRequest:")]
+        declarations += [source_block(types, "class DirectorySnapshot"), source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
+        declarations += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
+        declarations += [method(runtime, name) for name in (
+            "func resolveRandomFilePath(", "func refreshRandomFileSnapshots(", "func resetRandomFileSnapshots(",
+            "private func scheduleRandomFileSnapshotRefresh(", "func absoluteLocalSchemeURL(")]
         declarations += [line.strip() for line in types.splitlines() if "static let directorySyncDebounceInterval:" in line]
         declarations += [method(source, signature) for signature in (
-            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func invalidateFetchAllDirectorySync(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(", "func stopDirectoryWatchTimer(",
             "func reconfigureDirectoryWatchers(")]
         declarations += [method(watchers, signature) for signature in (
-            "func startDirectoryWatcher(", "func stopDirectoryWatcher(",
             "func stopAllDirectoryWatchers(", "func pollFetchAllDirectoryProperties(")]
+        if sys.platform == "darwin":
+            declarations += [source_block(types, "class DirectoryWatcher"),
+                             method(watchers, "func startDirectoryWatcher("), method(watchers, "func stopDirectoryWatcher(")]
+        else:
+            # Linux exercises the real scheduler, file enumeration and publication,
+            # not Darwin file-descriptor notification. macOS above uses real watchers.
+            declarations += ["final class DirectoryWatcher {}",
+                             "func startDirectoryWatcher(at path: String) { directoryWatchersByDirectory[path] = DirectoryWatcher() }",
+                             "func stopDirectoryWatcher(at path: String) { directoryWatchersByDirectory[path] = nil }"]
         # Count the real enumeration boundary; product code keeps no counter.
         declarations = [value.replace("        guard let enumerator = FileManager.default.enumerator(",
                                       "        enumerationCount += 1\n        guard let enumerator = FileManager.default.enumerator(")
+                        .replace("func resolveRandomFilePath(", "@MainActor func resolveRandomFilePath(")
                         for value in declarations]
         with tempfile.TemporaryDirectory(prefix="mwx-web-directory-sync-") as temporary:
             root = Path(temporary)
             (root / "Harness.swift").write_text(HARNESS.replace("// PRODUCT", "\n".join(declarations)).replace("// RESOURCE TYPES", resource_types))
-            compile_result = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(root / "Harness.swift"),
+            compiler = ["xcrun", "swiftc"] if sys.platform == "darwin" else ["swiftc"]
+            support = HOST.parent / "Support/WebWallpaperHostSupport.swift"
+            compile_result = subprocess.run([*compiler, "-parse-as-library", str(root / "Harness.swift"), str(support),
                 "-o", str(root / "harness")], capture_output=True, text=True, timeout=60)
             self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
             run = subprocess.run([str(root / "harness")], cwd=root, capture_output=True, text=True, timeout=30)

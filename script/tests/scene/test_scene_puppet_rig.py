@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import struct
 import subprocess
@@ -35,7 +36,9 @@ enum Harness {
     static func main() throws {
         var results: [[String: Any]] = []
         for path in CommandLine.arguments.dropFirst() {
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let file = try Data(contentsOf: URL(fileURLWithPath: path))
+            let data = path.hasSuffix("-unaligned.mdl")
+                ? (Data([0xA5]) + file).dropFirst() : file
             var entry: [String: Any] = ["file": (path as NSString).lastPathComponent]
             do {
                 let mesh = try SceneMdlPuppetMeshReader.read(data: data)
@@ -207,6 +210,17 @@ class SceneMdlPuppetRigReaderTests(unittest.TestCase):
             "bad-bone-index.mdl": build_rig_mdl(bad_bone_index=True),
             "nan-weight.mdl": build_rig_mdl(nan_weight=True),
         }
+        def weight_probe(lane=None, value=None):
+            prefix = b"x" * 25
+            blob = bytearray(build_rig_mdl(prefix_noise=prefix))
+            last = 9 + len(prefix) + 8 + 2 * 80
+            struct.pack_into("<4I4f", blob, last + 40, 1, 0, 1, 0, 0.125, 0.25, 0.375, 0.25)
+            if lane is not None:
+                struct.pack_into("<f", blob, last + 56 + lane * 4, value)
+            return blob
+        cls.fixtures["weight-tail-unaligned.mdl"] = weight_probe()
+        for lane in range(4):
+            cls.fixtures[f"bad-weight-lane-{lane}-unaligned.mdl"] = weight_probe(lane, math.nan)
         legacy13 = dict(magic=b"MDLV0013", stride=52, skeleton_marker=b"MDLS0001\0",
                         animation_marker=b"MDLA0001\0", bone_names=("", ""), bone_metadata=b"")
         cls.legacy13_matrices = [matrix(-14.25, 3.5), matrix(6.75, 12.125)]
@@ -308,6 +322,16 @@ class SceneMdlPuppetRigReaderTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls._tmp.cleanup()
+
+    def test_unaligned_weight_stream_preserves_lane_order_and_rejects_bad_tail(self):
+        entry = self.results["weight-tail-unaligned.mdl"]
+        self.assertTrue(entry["ok"], entry)
+        self.assertEqual(entry["weights"][-1], {
+            "indices": [1, 0, 1, 0], "weights": [0.125, 0.25, 0.375, 0.25]})
+        for lane in range(4):
+            with self.subTest(lane=lane):
+                self.assertEqual(self.results[f"bad-weight-lane-{lane}-unaligned.mdl"]["error"],
+                                 "invalid puppet vertex weights at index 2")
 
     def test_stride_80_reads_hierarchy_and_normalized_weights(self):
         entry = self.results["stride80.mdl"]

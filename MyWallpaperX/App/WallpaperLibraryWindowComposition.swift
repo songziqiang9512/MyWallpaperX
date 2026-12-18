@@ -20,7 +20,6 @@ import Combine
     private var lastPage: WallpaperLibraryPage?
     var isSuspended = false
     var lastDirectoryRevision: WallpaperLibraryPresentationState.DirectoryRevision?
-    var allEntries: [WallpaperPlaylistDirectoryEntry] = []
     var covers: [UUID: WallpaperPlaylistArtwork] = [:]
     let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
     private var sourceSnapshot: WallpaperPlaybackSequence.Snapshot?

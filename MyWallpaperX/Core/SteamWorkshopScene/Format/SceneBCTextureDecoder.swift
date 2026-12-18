@@ -49,48 +49,54 @@ nonisolated enum SceneBCTextureDecoder {
         }
     }
 
-    /// Decodes the stored block grid, then crops to `imageWidth`/`imageHeight`
-    /// when the authored image is smaller than the padded storage.
-    static func decode(
-        blockData: Data,
-        storedWidth: Int,
-        storedHeight: Int,
-        imageWidth: Int,
-        imageHeight: Int,
-        format: Format
-    ) -> DecodedImage? {
-        guard storedWidth > 0, storedHeight > 0 else { return nil }
-        let blocksWide = (storedWidth + 3) / 4
-        let blocksHigh = (storedHeight + 3) / 4
-        guard blockData.count == blocksWide * blocksHigh * format.bytesPerBlock else {
-            return nil
-        }
-        let targetWidth = (1 ... storedWidth).contains(imageWidth) ? imageWidth : storedWidth
-        let targetHeight = (1 ... storedHeight).contains(imageHeight) ? imageHeight : storedHeight
+    /// A checked block payload, with its effective cropped extent, but no RGBA allocation.
+    nonisolated struct Input {
+        let width: Int
+        let height: Int
+        private let blockData: Data
+        private let blocksWide: Int
+        private let format: Format
 
-        var rgba = Data(count: targetWidth * targetHeight * 4)
-        let decoded = rgba.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) -> Bool in
-            guard let outputBase = output.bindMemory(to: UInt8.self).baseAddress else {
-                return false
-            }
-            return blockData.withUnsafeBytes { (input: UnsafeRawBufferPointer) -> Bool in
-                guard let inputBase = input.bindMemory(to: UInt8.self).baseAddress else {
-                    return false
-                }
-                decodeGrid(
-                    input: inputBase,
-                    output: outputBase,
-                    blocksWide: blocksWide,
-                    blocksHigh: blocksHigh,
-                    targetWidth: targetWidth,
-                    targetHeight: targetHeight,
-                    format: format
-                )
-                return true
-            }
+        init?(blockData: Data, storedWidth: Int, storedHeight: Int,
+              imageWidth: Int, imageHeight: Int, format: Format) {
+            guard storedWidth > 0, storedHeight > 0 else { return nil }
+            let blocksWide = (storedWidth - 1) / 4 + 1
+            let blocksHigh = (storedHeight - 1) / 4 + 1
+            let blockCount = blockData.count / format.bytesPerBlock
+            guard blockData.count % format.bytesPerBlock == 0, blockCount % blocksWide == 0,
+                  blockCount / blocksWide == blocksHigh else { return nil }
+            width = (1...storedWidth).contains(imageWidth) ? imageWidth : storedWidth
+            height = (1...storedHeight).contains(imageHeight) ? imageHeight : storedHeight
+            self.blockData = blockData
+            self.blocksWide = blocksWide
+            self.format = format
         }
-        guard decoded else { return nil }
-        return DecodedImage(width: targetWidth, height: targetHeight, rgba: rgba)
+
+        func decode() -> DecodedImage {
+            var rgba = Data(count: width * height * 4)
+            rgba.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
+                blockData.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
+                    // Checked positive extent and a nonempty exact block payload.
+                    decodeGrid(
+                        input: input.bindMemory(to: UInt8.self).baseAddress!,
+                        output: output.bindMemory(to: UInt8.self).baseAddress!,
+                        blocksWide: blocksWide,
+                        targetWidth: width,
+                        targetHeight: height,
+                        format: format
+                    )
+                }
+            }
+            return DecodedImage(width: width, height: height, rgba: rgba)
+        }
+    }
+
+    static func decode(
+        blockData: Data, storedWidth: Int, storedHeight: Int,
+        imageWidth: Int, imageHeight: Int, format: Format
+    ) -> DecodedImage? {
+        Input(blockData: blockData, storedWidth: storedWidth, storedHeight: storedHeight,
+              imageWidth: imageWidth, imageHeight: imageHeight, format: format)?.decode()
     }
 
     /// Non-Sendable pointers handed to the row-parallel loop. Rows write
@@ -133,12 +139,12 @@ nonisolated enum SceneBCTextureDecoder {
         input: UnsafePointer<UInt8>,
         output: UnsafeMutablePointer<UInt8>,
         blocksWide: Int,
-        blocksHigh: Int,
         targetWidth: Int,
         targetHeight: Int,
         format: Format
     ) {
-        let visibleBlockRows = min(blocksHigh, (targetHeight + 3) / 4)
+        let visibleBlockRows = (targetHeight + 3) / 4
+        let visibleBlockColumns = (targetWidth + 3) / 4
         let bytesPerBlock = format.bytesPerBlock
         let pointers = GridPointers(input: input, output: output)
         // Block rows write disjoint output regions, so they decode in
@@ -152,9 +158,8 @@ nonisolated enum SceneBCTextureDecoder {
                 let palette = block + 64
                 let pixelY = blockY * 4
                 let rowBase = pointers.input + blockY * blocksWide * bytesPerBlock
-                for blockX in 0 ..< blocksWide {
+                for blockX in 0 ..< visibleBlockColumns {
                     let pixelX = blockX * 4
-                    if pixelX >= targetWidth { continue }
                     decodeBlock(
                         source: rowBase + blockX * bytesPerBlock,
                         format: format,

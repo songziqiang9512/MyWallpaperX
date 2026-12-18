@@ -728,6 +728,21 @@ struct SceneDependencyRenderPlan {
         output["dependencyCompositionPreparation"] = SceneDynamicLayerVisibilityRouteAdmission.preparationLayerIDs(
             in: dependencyGroup, candidates: [target(420)]).sorted()
 #endif
+#if PREPARATION_API
+        let mixed = SceneRenderDescriptor(layers: [
+            .init(id: 510, dependencyLayerIDs: [800], contentKind: "composition", utilityLayer: .init(kind: .composition)),
+            .init(id: 520, childLayerIDs: [521], contentKind: "container"),
+            .init(id: 521, parentID: 520, contentKind: "particle", particlePath: "particles/real.json"),
+            .init(id: 530, childLayerIDs: [531, 531], contentKind: "container"),
+            .init(id: 531, parentID: 530, contentKind: "text"),
+            .init(id: 800, contentKind: "text"),
+        ])
+        let mixedCandidates: Set<SceneDynamicTarget> = [target(510), target(520), target(521), target(530), target(900),
+            .layer(layerID: 800, field: .alpha)]
+        output["mixedPreparation"] = SceneDynamicLayerVisibilityRouteAdmission.preparationLayerIDs(
+            in: mixed, candidates: mixedCandidates).sorted()
+        output["mixedParticleRequirements"] = particleRequirements(mixed, candidates: mixedCandidates)
+#endif
         output["quadFacts"] = quadFacts()
         print(String(data: try JSONSerialization.data(withJSONObject: output), encoding: .utf8)!)
     }
@@ -807,6 +822,10 @@ class ScriptVisibleRootTests(unittest.TestCase):
 
     def test_ordinary_parent_and_parented_leaf_are_typed_candidates(self):
         self.assertEqual(self.result['nestedTargets'], [10, 12])
+
+    def test_preparation_keeps_fallback_and_exact_descendants_without_admitting_rejected_peers(self):
+        self.assertEqual(self.result['mixedPreparation'], [510, 520, 521])
+        self.assertEqual(self.result['mixedParticleRequirements'], {'520': [521], '521': [521]})
 
     def test_preparation_includes_the_complete_hidden_subtree(self):
         self.assertEqual(self.result['nestedPreparation'], [10, 11, 12, 13, 14])

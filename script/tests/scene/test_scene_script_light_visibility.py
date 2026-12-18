@@ -80,6 +80,7 @@ HARNESS = r'''
                 light.directionalLight = .init(colorRGB: [1, 1, 1], intensity: 1,
                                               shadowCastIntent: .enabled)
             }
+            light.authoredLightIntensity = 1
             light.displayScriptOwnership = .init(visible: true, alpha: false)
             let parent = SceneRenderDescriptor.Layer(id: 90, layerIndex: 1, name: "parent",
                 visible: true, originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], alpha: 1,
@@ -175,7 +176,7 @@ def lighting_fixture(work: Path) -> tuple[str, tuple[Path, ...]]:
     preamble = preamble.replace("struct SceneRenderDescriptor {",
             "struct SceneRenderDescriptor {\n    struct LightingDescriptor {" + lighting
             + "    var lighting: LightingDescriptor? = nil\n")
-    preamble = preamble.replace("struct TextStyle {", "struct TextStyle {\n        var limitWidth = false")
+    preamble = preamble.replace("struct TextStyle {", "struct TextStyle {\n        var limitWidth = false\n        var horizontalAlignment: String? = nil")
     preamble = preamble.replace("enum Kind {\n            case composition\n        }",
                                     "enum Kind: String { case composition, fullscreen }")
     preamble = preamble.replace("var spotLight: Int? = nil",

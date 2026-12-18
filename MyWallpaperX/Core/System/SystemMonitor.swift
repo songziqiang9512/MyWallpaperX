@@ -105,17 +105,22 @@ final class SystemMonitor {
         var processes: [Int32] = []
         var seen = Set<Int32>()
         for pid in roots where pid > 0 && seen.insert(pid).inserted { processes.append(pid) }
+        var childBuffer: [Int32] = []
         var index = 0
         while index < processes.count {
             let parent = processes[index]
             index += 1
             let count = proc_listchildpids(parent, nil, 0)
             guard count > 0 else { continue }
-            var children = [Int32](repeating: 0, count: Int(count))
-            let returned = children.withUnsafeMutableBytes {
-                proc_listchildpids(parent, $0.baseAddress, Int32($0.count))
+            // Consume each fill immediately; the previous parent's results
+            // never escape this discovery pass. Keep the original bound even
+            // when the reused buffer has a larger capacity.
+            let needed = Int(count)
+            if childBuffer.count < needed { childBuffer = [Int32](repeating: 0, count: needed) }
+            let returned = childBuffer.withUnsafeMutableBytes {
+                proc_listchildpids(parent, $0.baseAddress, Int32(needed * MemoryLayout<Int32>.stride))
             }
-            for pid in children.prefix(Int(max(0, returned))) where pid > 0 && seen.insert(pid).inserted {
+            for pid in childBuffer.prefix(min(needed, Int(max(0, returned)))) where pid > 0 && seen.insert(pid).inserted {
                 processes.append(pid)
             }
         }
@@ -185,24 +190,31 @@ final class SystemMonitor {
                 IOObjectRelease(service)
                 service = IOIteratorNext(iter)
             }
-            var props: Unmanaged<CFMutableDictionary>? = nil
-            guard IORegistryEntryCreateCFProperties(service, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
-                  let dict = props?.takeRetainedValue() as? [String: Any] else { continue }
-
-            // Apple Silicon / AMD: PerformanceStatistics 字典内含 GPU Core Utilization
-            if let perfStats = dict["PerformanceStatistics"] as? [String: Any] {
-                // Apple Silicon
-                if let util = perfStats["GPU Core Utilization"] as? Double {
-                    let pct = util / 1_000_000.0   // 单位是 millipercent (1e-6)
-                    maxUsage = max(maxUsage ?? 0, min(1.0, pct))
-                } else if let util = perfStats["Device Utilization %"] as? Double {
-                    maxUsage = max(maxUsage ?? 0, min(1.0, util / 100.0))
-                } else if let util = perfStats["Accelerator Utilization"] as? Int {
-                    maxUsage = max(maxUsage ?? 0, min(1.0, Double(util) / 100.0))
-                }
+            guard let perfStats = gpuStatistics(for: service) else { continue }
+            // Apple Silicon / AMD: keep the original metric precedence and units.
+            if let util = perfStats["GPU Core Utilization"] as? Double {
+                maxUsage = max(maxUsage ?? 0, min(1.0, util / 1_000_000.0))
+            } else if let util = perfStats["Device Utilization %"] as? Double {
+                maxUsage = max(maxUsage ?? 0, min(1.0, util / 100.0))
+            } else if let util = perfStats["Accelerator Utilization"] as? Int {
+                maxUsage = max(maxUsage ?? 0, min(1.0, Double(util) / 100.0))
             }
         }
         return maxUsage
+    }
+
+    private func gpuStatistics(for service: io_service_t) -> [String: Any]? {
+        // Read only the property used by healthy services. A driver or
+        // sandbox can expose different data through the table API, so keep
+        // the original snapshot path only when the named read is unavailable.
+        let key = "PerformanceStatistics"
+        if let stats = IORegistryEntryCreateCFProperty(
+            service, key as CFString, kCFAllocatorDefault, 0
+        )?.takeRetainedValue() as? [String: Any] { return stats }
+        var props: Unmanaged<CFMutableDictionary>? = nil
+        guard IORegistryEntryCreateCFProperties(service, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+              let dict = props?.takeRetainedValue() as? [String: Any] else { return nil }
+        return dict[key] as? [String: Any]
     }
 }
 

@@ -192,9 +192,9 @@ struct SteamWorkshopDownloadRecord {
                 && manager.libraryPlaybackSequence.committed?.reference == record.id.reference
                 && DesktopLeaf.screens.allSatisfy { DesktopLeaf.shared.urls[$0.id] == imageURL }
                 && manager.wallpapers.count == 1 && images.wallpapers.count == 1
-            library.snapshot.records = [.init(assetID: record.id, title: record.title, sourceURL: record.sourceURL,
+            library.snapshot.setRecordsForFixture([.init(assetID: record.id, title: record.title, sourceURL: record.sourceURL,
                 author: nil, authorID: nil, tags: [], relativePath: "image.png", pixelWidth: 3, pixelHeight: 3,
-                fileSizeBytes: 1, firstDownloadedAt: record.firstDownloadedAt, revision: UUID())]
+                fileSizeBytes: 1, firstDownloadedAt: record.firstDownloadedAt, revision: UUID())])
             let (staleManager, staleSteam, stalePixabay, staleImages) = setup()
             staleManager.libraryPlaybackDispatcher = { pending in
                 WallpaperLibraryPlaybackRouting.dispatch(pending, content: imageContent, manager: staleManager,

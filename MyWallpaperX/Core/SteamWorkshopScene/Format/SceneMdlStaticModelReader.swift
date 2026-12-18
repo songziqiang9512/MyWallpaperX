@@ -142,7 +142,7 @@ nonisolated enum SceneMdlStaticModelReader {
             }
             totalVertexBytes += vertexBytes
             let vertexDataOffset = cursor.offset
-            let vertices = try readVertices(
+            let geometry = try readVertices(
                 cursor: &cursor, byteCount: vertexBytes, authoredBounds: bounds,
                 stride: header.vertexStride
             )
@@ -189,8 +189,8 @@ nonisolated enum SceneMdlStaticModelReader {
                 version: header.version, headerFormat: Int(header.headerFormat),
                 vertexFormat: Int(format), vertexStride: header.vertexStride,
                 indexElementSize: elementSize, materialPath: materialPath,
-                bounds: bounds ?? derivedBounds(vertices: vertices),
-                vertices: vertices, indices: indices,
+                bounds: geometry.bounds,
+                vertices: geometry.vertices, indices: indices,
                 geometryState: header.geometryState, rig: rig
             ))
         }
@@ -290,69 +290,82 @@ nonisolated enum SceneMdlStaticModelReader {
         byteCount: UInt32,
         authoredBounds: SceneMdlStaticModel.Bounds?,
         stride: Int
-    ) throws -> [SceneMdlStaticModel.Vertex] {
+    ) throws -> (vertices: [SceneMdlStaticModel.Vertex], bounds: SceneMdlStaticModel.Bounds) {
         let count = Int(byteCount) / stride
         let bytes = try cursor.readBuffer(count: Int(byteCount), section: "vertex data")
         var vertices: [SceneMdlStaticModel.Vertex] = []
         vertices.reserveCapacity(count)
-        var values = [Float](repeating: 0, count: 12)
-        for index in 0..<count {
-            for component in values.indices {
-                // Position/normal/tangent retain their first forty bytes in
-                // both profiles; UV follows the rig fields only in the 80B one.
-                let componentOffset = component < 10 ? component * 4
-                    : stride - 8 + (component - 10) * 4
-                let word = bytes.loadUnaligned(
-                    fromByteOffset: index * stride + componentOffset,
-                    as: UInt32.self
-                )
-                values[component] = Float(bitPattern: UInt32(littleEndian: word))
+        let uvOffset = stride - 8
+        let contiguousUV = uvOffset == 40
+        let lower = SIMD4(repeating: -maximumAbsoluteValue)
+        let upper = SIMD4(repeating: maximumAbsoluteValue)
+        var minimum = SIMD3<Float>.zero
+        var maximum = SIMD3<Float>.zero
+        for index in 0 ..< count {
+            let base = index * stride
+            // Position/normal/tangent retain their first 40 bytes in both
+            // profiles; only the UV lane moves past the optional rig fields.
+            let first = readVertexLanes(bytes, offset: base)
+            let second = readVertexLanes(bytes, offset: base + 16)
+            // With rig fields present, the tangent Z/W and UV pairs are
+            // distinct byte lanes. Never read the rig fields as Float.
+            let tangentUV = contiguousUV ? readVertexLanes(bytes, offset: base + 32)
+                : SIMD4(word(bytes, base + 32), word(bytes, base + 36),
+                        word(bytes, base + uvOffset), word(bytes, base + uvOffset + 4))
+            guard all(first .>= lower), all(first .<= upper),
+                  all(second .>= lower), all(second .<= upper),
+                  all(tangentUV .>= lower), all(tangentUV .<= upper) else {
+                // A nonfinite channel anywhere on this vertex still wins over
+                // an earlier finite channel outside the supported range.
+                guard lanesAreFinite(first), lanesAreFinite(second), lanesAreFinite(tangentUV) else {
+                    throw SceneMdlStaticModelReadError.nonFiniteVertexData(vertexIndex: index)
+                }
+                throw SceneMdlStaticModelReadError.vertexDataOutOfRange(vertexIndex: index)
             }
-            guard values.allSatisfy({ $0.isFinite }) else {
-                throw SceneMdlStaticModelReadError.nonFiniteVertexData(
-                    vertexIndex: index
-                )
-            }
-            let position = SIMD3<Float>(values[0], values[1], values[2])
-            guard values.allSatisfy(isAcceptedFiniteValue) else {
-                throw SceneMdlStaticModelReadError.vertexDataOutOfRange(
-                    vertexIndex: index
-                )
-            }
-            if let bounds = authoredBounds,
-               !(position.x >= bounds.minimum[0]
-                   && position.y >= bounds.minimum[1]
-                   && position.z >= bounds.minimum[2]
-                   && position.x <= bounds.maximum[0]
-                   && position.y <= bounds.maximum[1]
-                   && position.z <= bounds.maximum[2]) {
-                throw SceneMdlStaticModelReadError.vertexDataOutOfRange(
-                    vertexIndex: index
-                )
+            let position = SIMD3(first.x, first.y, first.z)
+            if let bounds = authoredBounds {
+                guard position.x >= bounds.minimum[0], position.y >= bounds.minimum[1],
+                      position.z >= bounds.minimum[2], position.x <= bounds.maximum[0],
+                      position.y <= bounds.maximum[1], position.z <= bounds.maximum[2] else {
+                    throw SceneMdlStaticModelReadError.vertexDataOutOfRange(vertexIndex: index)
+                }
+            } else if index == 0 {
+                minimum = position
+                maximum = position
+            } else {
+                minimum = simd.min(minimum, position)
+                maximum = simd.max(maximum, position)
             }
             vertices.append(.init(
                 position: position,
-                normal: SIMD3<Float>(values[3], values[4], values[5]),
-                tangent: SIMD4<Float>(values[6], values[7], values[8], values[9]),
-                uv: SIMD2<Float>(values[10], values[11])
+                normal: SIMD3(first.w, second.x, second.y),
+                tangent: SIMD4(second.z, second.w, tangentUV.x, tangentUV.y),
+                uv: SIMD2(tangentUV.z, tangentUV.w)
             ))
         }
-        return vertices
+        let bounds = authoredBounds ?? .init(
+            minimum: [minimum.x, minimum.y, minimum.z], maximum: [maximum.x, maximum.y, maximum.z]
+        )
+        return (vertices, bounds)
     }
 
-    private static func derivedBounds(
-        vertices: [SceneMdlStaticModel.Vertex]
-    ) -> SceneMdlStaticModel.Bounds {
-        var minimum = vertices[0].position
-        var maximum = minimum
-        for vertex in vertices.dropFirst() {
-            minimum = simd.min(minimum, vertex.position)
-            maximum = simd.max(maximum, vertex.position)
-        }
-        return .init(
-            minimum: [minimum.x, minimum.y, minimum.z],
-            maximum: [maximum.x, maximum.y, maximum.z]
+    private static func word(_ bytes: UnsafeRawBufferPointer, _ offset: Int) -> Float {
+        let value = bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+        return Float(bitPattern: UInt32(littleEndian: value))
+    }
+
+    private static func readVertexLanes(_ bytes: UnsafeRawBufferPointer, offset: Int) -> SIMD4<Float> {
+        let values = bytes.loadUnaligned(fromByteOffset: offset, as: SIMD4<UInt32>.self)
+        return SIMD4(
+            Float(bitPattern: UInt32(littleEndian: values.x)),
+            Float(bitPattern: UInt32(littleEndian: values.y)),
+            Float(bitPattern: UInt32(littleEndian: values.z)),
+            Float(bitPattern: UInt32(littleEndian: values.w))
         )
+    }
+
+    private static func lanesAreFinite(_ values: SIMD4<Float>) -> Bool {
+        values.x.isFinite && values.y.isFinite && values.z.isFinite && values.w.isFinite
     }
 
     private static func readIndices(

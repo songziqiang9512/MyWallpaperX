@@ -42,7 +42,7 @@ struct SceneLayerDisplayScriptOwnership {
 }
 
 struct SceneRenderDescriptor {
-    struct TextStyle { var limitWidth = false }
+    struct TextStyle { var limitWidth = false; var horizontalAlignment: String? = nil }
     struct AnimationLayer { var id: Int?; var visibilityBinding: Bool? }
     struct Camera {
         struct Bloom {

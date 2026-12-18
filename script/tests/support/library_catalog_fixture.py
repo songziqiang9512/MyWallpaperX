@@ -91,15 +91,30 @@ def write_catalog_sources(work, paths):
         if path.endswith(("VideoLibraryLocalFiles.swift", "SILService+LibraryContent.swift")):
             original = (ROOT / path).read_text()
             marker = ("        var items: [WallpaperContentItem] = []" if path.endswith("VideoLibraryLocalFiles.swift")
-                      else "            var receipts: [(available: Bool, url: URL)] = []")
+                      else "            let confirmed = snapshot?.confirmed ?? []")
             if original.count(marker) != 1:
                 raise AssertionError("Provider worker instrumentation is no longer exact: " + path)
             instrumented = original.replace(marker, "            let observed = CatalogFileProbe.shared.begin()\n            defer { CatalogFileProbe.shared.end(observed) }\n" + marker)
-            if path.endswith("VideoLibraryLocalFiles.swift"):
-                read = "            let file = readableFile(at: value.path)"
-                instrumented = instrumented.replace(read, '            CatalogFileProbe.shared.noteScan("video-stat")\n' + read)
+            seam, tag = (("            let file = readableFile(at: value.path)", "video-stat")
+                if path.endswith("VideoLibraryLocalFiles.swift")
+                else ("                items.append(StaticImageLibraryContentProjection.project(value,", "image-projection"))
+            if original.count(seam) != 1:
+                raise AssertionError("Provider work observation entry must be unique: " + path)
+            prefix = seam[:len(seam) - len(seam.lstrip())]
+            instrumented = instrumented.replace(seam, prefix + f'CatalogFileProbe.shared.noteScan("{tag}")\n' + seam)
             copy = work / Path(path).name
             copy.write_text(instrumented)
+            compiled.append(str(copy))
+        elif path.endswith("SteamWorkshopLibraryContentProjection.swift"):
+            original = (ROOT / path).read_text()
+            seam = "        let browser = browserItem ?? record?.browserItem"
+            if original.count(seam) != 1:
+                raise AssertionError("Unique real Steam row projection observation entry required")
+            copy = work / Path(path).name
+            copy.write_text(original.replace(seam,
+                '        if record?.title == "catalog-steam-off-main-fixture" {\n'
+                '            CatalogFileProbe.shared.noteScan("catalog-steam-off-main-fixture")\n'
+                '        }\n' + seam, 1))
             compiled.append(str(copy))
         elif path.endswith("SteamWorkshopModels.swift"):
             original = (ROOT / path).read_text()

@@ -102,6 +102,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     struct Surface { let schemeHandler: WebWallpaperLocalSchemeHandler }
     var surfaces: [Int: Surface] = [:]
     var views: [WKWebView] = []
+    var directoryScanState = DirectoryScanState.idle
     var directorySyncRequestID: UInt64 = 0
     var directoryResourceCancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
     let directorySyncQueue = DispatchQueue(label: "resource-grant-directory-test")
@@ -110,8 +111,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
-    var randomFileSnapshotsByDirectoryPath: [String: DirectorySnapshot] = [:]
-    var randomFileSnapshotRefreshedAtByDirectoryPath: [String: TimeInterval] = [:]
+    var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     var randomFileEnumeratingDirectoryPaths = Set<String>()
     static let randomFileSnapshotRefreshInterval: TimeInterval = 0.01
     // Tests invoke the captured work item directly; wall-clock scheduling must
@@ -120,8 +120,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var published = 0
     var randomFilePreparations = 0
     func forEachWebView(_ body: (WKWebView) -> Void) { for view in views { body(view) } }
-    func applyProperties(_ value: String, to view: WKWebView) {}
-    func notifyFetchAllDirectoryChanges(propertyName: String, addedOrChangedFiles: [String], removedFiles: [String], webView: WKWebView) { published += 1 }
+    func applyProperties(_ value: String) {}
+    func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) { published += 1 }
     func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: WKWebView) {}
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         switch command {
@@ -131,11 +131,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 // HOST MEMBERS
 }
-enum WebWallpaperHostSupport {
-    static let localScheme = "mwx-local"
-}
 @main enum Harness {
-    static func main() throws {
+    @MainActor static func main() throws {
         let fm = FileManager.default
         let base = URL(fileURLWithPath: fm.currentDirectoryPath).resolvingSymlinksInPath()
         let root = base.appendingPathComponent("project")
@@ -354,7 +351,7 @@ enum WebWallpaperHostSupport {
         check(host.directoryWatchersByDirectory[watchedDirectoryPath] === preservedWatcher, "ordinary updates retain watcher")
         ordinaryGate.signal()
         spin { host.directorySnapshotsByProperty["renamedSlides"]?.filesByPath[afterOrdinaryFile.path] != nil }
-        check(host.randomFileSnapshotsByDirectoryPath.isEmpty, "fetchall publishes only its original shared snapshot")
+        check(host.randomFilePoolsByDirectoryPath.isEmpty, "fetchall publishes only its original shared snapshot")
         check(host.resolveRandomFilePath(forPropertyNamed: "renamedSlides") != nil, "fetchall random selection consumes that committed snapshot")
         check(host.directoryWatchersByDirectory[watchedDirectoryPath] === preservedWatcher, "ordinary updates do not starve directory work")
         let queueGate = DispatchSemaphore(value: 0)
@@ -377,7 +374,7 @@ enum WebWallpaperHostSupport {
         revokedDirectoryEvent.perform()
         revokedDirectoryEvent.cancel()
         check(host.directorySyncRequestID == syncAfterClear, "deferred directory event must reject revoked resource authority")
-        check(host.directoryWatchersByDirectory.isEmpty && host.randomFileSnapshotsByDirectoryPath.isEmpty, "clear immediately revokes producers")
+        check(host.directoryWatchersByDirectory.isEmpty && host.randomFilePoolsByDirectoryPath.isEmpty, "clear immediately revokes producers")
         queueGate.signal()
         spin { host.directorySnapshotsByProperty["renamedSlides"]?.filesByPath.isEmpty == true }
         check(host.directoryWatchersByDirectory.isEmpty, "late fetchall cannot reinstall watcher")
@@ -398,7 +395,7 @@ enum WebWallpaperHostSupport {
         let unauthorized = host.computeFetchAllDirectorySyncResult(
             using: DedicatedWebWallpaperHostPlaceholderAdapter.ResourceProperties(json).fetchAll,
             previousSnapshots: [:], rootURL: root, grants: [])
-        check(unauthorized.watchedDirectoriesByProperty.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
+        check(unauthorized.watchedDirectoryPaths.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
         check(host.resolveRandomFilePath(forPropertyNamed: "renamedSlides") == nil, "cleared random producer")
         host.pollFetchAllDirectoryProperties()
         let oldRequestEvent = host.deferredDirectorySyncWorkItem!
@@ -433,7 +430,7 @@ enum WebWallpaperHostSupport {
         shared.syncFetchAllDirectoryProperties()
         spin { shared.directorySnapshotsByProperty["renamedSlides"]?.sourceDirectoryPath == directory.path }
         check(shared.resolveRandomFilePath(forPropertyNamed: "renamedSlides") != nil, "initial fetchall snapshot can serve random selection")
-        check(shared.randomFileSnapshotsByDirectoryPath.isEmpty && shared.randomFileEnumeratingDirectoryPaths.isEmpty,
+        check(shared.randomFilePoolsByDirectoryPath.isEmpty && shared.randomFileEnumeratingDirectoryPaths.isEmpty,
               "fetchall random selection has no second pool or pending enumeration")
         let nextJSON = try payload(nextDirectory.path)
         shared.currentRequest = request(1, nextJSON, [directoryGrant, nextGrant])
@@ -468,7 +465,7 @@ enum WebWallpaperHostSupport {
         randomOnly.currentRequest = request(0, randomJSON, [directoryGrant])
         randomOnly.refreshReadableResourceRoots()
         let randomPrimePreparationCount = randomOnly.randomFilePreparations
-        spin { randomOnly.randomFileSnapshotsByDirectoryPath[directory.path]?.sourceDirectoryPath == directory.path }
+        spin { randomOnly.randomFilePoolsByDirectoryPath[directory.path] != nil }
         check(randomOnly.resolveRandomFilePath(forPropertyNamed: "renamedSlides") != nil,
               "non-fetchall directory retains its original random pool")
         print("random-file-preparations=" + String(decoding: try JSONSerialization.data(withJSONObject: [
@@ -520,7 +517,9 @@ final class SteamWorkshopService {
     var definitions: [SteamWorkshopWebPropertyDefinition] = []
     func webPropertyDefinitions(for record: SteamWorkshopDownloadRecord) -> [SteamWorkshopWebPropertyDefinition] { definitions }
     static func webPresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] { record.presets }
-    func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] { record.presets }
+    func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord,
+        presets: @autoclosure () -> [String: SteamWorkshopWebPropertyValue]? = nil
+    ) -> [String: SteamWorkshopWebPropertyValue] { presets() ?? record.presets }
     func webShellResourcePathLikeKeys(for record: SteamWorkshopDownloadRecord) -> Set<String> { Set(record.presets.keys.map { $0.lowercased() }) }
     static func normalizedWebColorRuntimeString(from raw: String) -> String? { nil }
     static func trimmedNonEmptyString(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }
@@ -640,13 +639,13 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
         ipc_types = "\n".join(source_block(ipc, name) for name in (
             "enum WebDaemonProtocol", "struct WebDaemonEnvelope", "struct WebDaemonLaunch"))
         members = [source_block(types, name) for name in (
-            "struct DirectorySnapshot", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
+            "class DirectorySnapshot", "struct RandomFilePool", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
             "struct FetchAllDirectoryNotification", "struct FetchAllDirectoryAccessNotification",
             "struct DirectoryAccessErrorKey", "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
         members += [source_block(directory, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
-        members += [source_block(types, "var currentRequest:")]
+        members += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
         members += [method(directory, name) for name in (
-            "func currentResourceProperties(", "func syncFetchAllDirectoryProperties(",
+            "func currentResourceProperties(", "func invalidateFetchAllDirectorySync(", "func syncFetchAllDirectoryProperties(",
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(",
             "func stopDirectoryWatchTimer(", "func reconfigureDirectoryWatchers(")]
@@ -654,17 +653,20 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
             "func startDirectoryWatcher(", "func stopDirectoryWatcher(",
             "func stopAllDirectoryWatchers(", "func pollFetchAllDirectoryProperties(")]
         members += [method(runtime, name) for name in (
-            "func refreshReadableResourceRoots(", "func resolveRandomFilePath(", "func randomFileURL(",
+            "func refreshReadableResourceRoots(", "func resolveRandomFilePath(",
             "func resetRandomFileSnapshots(", "func refreshRandomFileSnapshots(",
-            "private func randomFileCacheKey(", "private func scheduleRandomFileSnapshotRefresh(",
+            "private func scheduleRandomFileSnapshotRefresh(",
             "func absoluteLocalSchemeURL(")]
+        members = [member.replace("func resolveRandomFilePath(", "@MainActor func resolveRandomFilePath(")
+                   for member in members]
         branch = lifecycle[lifecycle.index("            case let .applyProperties(update):"):
                            lifecycle.index("            case .stop:", lifecycle.index("            case let .applyProperties(update):"))]
         source = RESOURCE_HARNESS.replace("// DECLARATIONS", declarations).replace(
             "// ENGINE TYPES", engine).replace("// IPC TYPES", ipc_types).replace(
             "// HOST MEMBERS", "\n".join(members)).replace("// APPLY BRANCH", branch)
-        run = compile_and_run(source, TRANSFORMER_SOURCES + [SUPPORT / "WebWallpaperLoopbackServer.swift",
-            SUPPORT / "WebWallpaperLoopbackServer+Connection.swift"], "web-resource-grants-pass")
+        run = compile_and_run(source, TRANSFORMER_SOURCES + [SUPPORT / "WebWallpaperHostSupport.swift",
+            SUPPORT / "WebWallpaperLoopbackServer.swift", SUPPORT / "WebWallpaperLoopbackServer+Connection.swift"],
+            "web-resource-grants-pass")
         preparations = json.loads(next(line.removeprefix("random-file-preparations=") for line in run.stdout.splitlines()
                                        if line.startswith("random-file-preparations=")))
         self.assertEqual(set(preparations), {"ordinary", "resourceRevision", "randomPrime"})

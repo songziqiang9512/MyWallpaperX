@@ -196,8 +196,12 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
     controller.replaceImages(repeated)
     await controller.imageTask?.value
     let catalog = controller.catalog.images
+    CatalogFileProbe.shared.resetScans("image-projection")
     let subset = await controller.images.libraryContentItems(from: repeated)
-    return ["image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
+    let projections = CatalogFileProbe.shared.scans
+    return ["image-outcomes-project-on-original-file-worker":
+                projections.visits["image-projection"] == repeated.count && !projections.onMain.contains("image-projection"),
+            "image-repeated-reference-shares-only-last-receipt-in-catalog-and-subset":
                 catalog == subset && catalog.map(\.title) == repeated.map(\.title)
                 && catalog.map(\.publishedAvailability) == [.available, .unavailable, .available]
                 && catalog.map(\.locator.path) == [picture.path, directory.path, picture.path],
@@ -207,4 +211,33 @@ func checkCatalogProvisionalImagePaths(_ controller: WallpaperLibraryCatalogCont
                 && checked.map(\.providerReference.sourceID) == values.map(\.id)
                 && checked.map(\.publishedAvailability) == [.available, .unavailable, .unavailable, .unavailable, .unavailable]
                 && checked.map { $0.capabilities.contains(.play) } == [true, false, false, false, false]]
+}
+
+
+@MainActor
+func checkCatalogSteamDuplicateFacts(root: URL, video: URL) async -> [String: Bool] {
+    let steam = SteamWorkshopService(), probe = "catalog-steam-off-main-fixture"
+    let composed = "é", separate = "e\u{301}", missing = root.appendingPathComponent("missing-duplicate.mp4")
+    func record(id: String, video: URL, title: String) -> SteamWorkshopDownloadRecord {
+        SteamWorkshopDownloadRecord(id: id, title: title, description: "", tags: [],
+            folderURL: video.deletingLastPathComponent(), projectFileURL: nil, ownEntryHTMLURL: nil,
+            dependencyHostEntryHTMLURL: nil, dependencyHostFolderURL: nil, entryHTMLURL: nil,
+            resolvedWebRootURL: nil, previewURL: nil, sourceVideoURL: video, exportedVideoURL: nil,
+            updatedAt: Date(timeIntervalSince1970: 30), sizeText: "", status: .ready, browserItem: nil,
+            contentType: .video, dependencyItemID: nil, dependencyStatus: .none,
+            createdAt: Date(timeIntervalSince1970: 20), sizeBytes: nil, intentAccountSteamID: nil)
+    }
+    let rows = [record(id: composed, video: video, title: probe),
+                record(id: separate, video: video, title: "separate"),
+                record(id: composed, video: missing, title: "last")]
+    CatalogFileProbe.shared.resetScans(probe)
+    let result = await steam.libraryContentItems(from: rows, jobs: [], account: nil, reusing: [], previousRecords: [])
+    let scans = CatalogFileProbe.shared.scans
+    return ["steam-cards-project-on-original-file-worker":
+                scans.visits[probe] == 1 && !scans.onMain.contains(probe),
+            "steam-repeated-reference-shares-only-last-facts-and-preserves-byte-distinct-id":
+                result.map(\.title) == rows.map(\.title) && result.map(\.providerReference) == rows.map {
+                    WallpaperReference(provider: .steamWorkshop, sourceID: $0.id)
+                } && result.map(\.publishedAvailability) == [.unavailable, .available, .unavailable]
+                && result.map(\.locator.path) == [missing.path, video.path, missing.path]]
 }

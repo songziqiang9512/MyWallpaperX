@@ -38,11 +38,12 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
         initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
         composition_chrome = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition+PageChrome.swift"
+        artwork = ROOT / "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"
         inspector_container = ROOT / "MyWallpaperX/Shell/InspectorDetailContainerViewController.swift"
         tint = ROOT / "MyWallpaperX/Shell/AppKitListBackgroundTint.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
         actions = ROOT / "MyWallpaperX/Shell/PlaylistOrganizationActions.swift"
-        observed = [*paths, fixture, catalog, initialization, composition, composition_chrome, inspector_container, tint, presentation, actions, Path(__file__),
+        observed = [*paths, fixture, catalog, initialization, composition, composition_chrome, inspector_container, tint, presentation, actions, artwork, Path(__file__),
                     ROOT / "script/tests/support/native_app_harness.py", ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                     ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
@@ -53,6 +54,7 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
             "// ACTUAL_DIRECTORY_ACTION": declaration(actions.read_text(), "nonisolated enum PlaylistOrganizationAction:"),
             "// ACTUAL_FEEDBACK": declaration(composition_chrome.read_text(), "    func updatePageChrome("),
             "// ACTUAL_HEADER_UPDATE": declaration(composition_chrome.read_text(), "    func updateHeader("),
+            "// ACTUAL_DIRECTORY_ENTRY": declaration(artwork.read_text(), "    func directoryEntry("),
             "// ACTUAL_INPUT_PERMISSION": declaration(composition.read_text(), "    var permitsInput:"),
             "// ACTUAL_INSPECTOR_HOST": inspector_container.read_text(),
             "// ACTUAL_TINT_SURFACE": declaration(tint.read_text(), "final class AppKitListTintSurface:"),

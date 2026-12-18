@@ -51,7 +51,14 @@ extension Notification.Name {
     let grid: WallpaperLibraryGridController
     let directory: AppKitPlaylistDirectoryController
     let header = WallpaperPlaylistHeaderView()
-    var allEntries: [WallpaperPlaylistDirectoryEntry] = []
+    private struct ArtworkFacts {
+        var entries: [UUID: WallpaperPlaylistDirectoryEntry] = [:]
+        // ACTUAL_DIRECTORY_ENTRY
+    }
+    private var artwork = ArtworkFacts()
+    func setHeaderEntries(_ entries: [WallpaperPlaylistDirectoryEntry]) {
+        artwork.entries = Dictionary(entries.lazy.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
     var covers: [UUID: WallpaperPlaylistArtwork] = [:]
     private var split: NSViewController { chrome }
     var navigations: [WallpaperLibraryPage] = [], pickers: [UUID] = []
@@ -797,8 +804,9 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == importsBeforeWheel + 1
 
         let headerPlaylist = lists[0]
-        probe.allEntries = [.init(id: headerPlaylist.id, name: headerPlaylist.name,
-            count: values.count, coverReference: nil)]
+        probe.setHeaderEntries([.init(id: headerPlaylist.id, name: headerPlaylist.name,
+            count: values.count, coverReference: nil),
+            .init(id: headerPlaylist.id, name: "Unexpected duplicate header", count: 0, coverReference: nil)])
         var headerState = state(.playlist(headerPlaylist.id))
         headerState.queryResult = .init(items: values, unfilteredCount: values.count)
         probe.applyHeader(headerState)
@@ -806,6 +814,8 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             permitsDragging: false, scrollAnchor: nil, scrollAtTop: true,
             header: (probe.header, { probe.header.preferredHeight(forWidth: $0) }))
         settle()
+        checks["header-resolves-the-first-directory-entry-for-its-id"] =
+            descendants(probe.header, NSTextField.self).contains { $0.stringValue == headerPlaylist.name }
         let headerButtons = descendants(probe.header, NSButton.self)
         let retainedPlay = headerButtons.first { $0.tag == 0 }!
         let retainedRandom = headerButtons.first { $0.tag == 1 }!

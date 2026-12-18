@@ -193,6 +193,12 @@ class SceneDeferredPropertyIntentTests(unittest.TestCase):
         self.assertEqual(result["final"]["level"], 0.7)
         self.assert_committed(result["final"], [False, False], [])
 
+    def test_particle_frame_uses_shared_resources_only_for_the_current_surfaces(self) -> None:
+        self.assertEqual(self.result["particleFrameCohort"], {
+            "all": [42, 43], "shared": [42], "visibility": [False, True, False, True],
+            "wrongMembership": [], "stale": [], "recovered": [42],
+        })
+
     def test_prepared_particle_and_image_cohort_commit_together(self) -> None:
         result = self.result["preparedParticleCohort"]
         self.assertTrue(result["accepted"])

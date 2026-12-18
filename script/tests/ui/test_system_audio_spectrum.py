@@ -369,6 +369,41 @@ assert.equal(loggedEvents.filter(name => name === 'audio.listener.error').length
             expect(!history.copyLatestFrames(1,to:windowCopy),"teardown clears incomplete history")
             expect(!windowCopy.copyLatestFrames(1,to:windowCopy),"self-copy refused")
 
+            // A small copied window can hold a larger source stride even
+            // when that stride is not legal for future appends to the target.
+            // The copy's capacity check owns this exact extent, not its ring's
+            // per-frame default. Failed later copies retain the same bytes.
+            do {
+                let input = SystemAudioCaptureBuffer(maximumFrameCount: 4)
+                let target = SystemAudioCaptureBuffer(maximumFrameCount: 8, maximumBytesPerFrame: 2)
+                let insufficient = SystemAudioCaptureBuffer(maximumFrameCount: 8, maximumBytesPerFrame: 1)
+                let list = AudioBufferList.allocate(maximumBuffers: 1)
+                defer { list.unsafeMutablePointer.deallocate() }
+                list.count = 1
+                var layout = format(flags: kAudioFormatFlagIsFloat, bits: 32, channelCount: 2, interleaved: true)
+                layout.mBytesPerFrame = 12
+                layout.mBytesPerPacket = 12
+                func append(_ source: [Float], reportedBytes: UInt32) -> Bool {
+                    var data = source
+                    return data.withUnsafeMutableBufferPointer { buffer in
+                        list[0] = AudioBuffer(mNumberChannels: 2, mDataByteSize: reportedBytes, mData: buffer.baseAddress)
+                        return input.append(list.unsafePointer, streamDescription: layout)
+                    }
+                }
+                expect(append([.infinity, 0.75, 99, -.zero, -1.5, 77, 0.5, .nan, 66], reportedBytes: 35),
+                       "partial padded frame is never admitted as a sample")
+                expect(input.decodedFrame!.signedChannels.map { $0.map(\.bitPattern) } ==
+                    [[Float.zero, -.zero].map(\.bitPattern), [Float(0.75), -1.5].map(\.bitPattern)], "partial frame does not bleed")
+                expect(input.copyLatestFrames(1, to: target), "one padded frame fits the byte capacity")
+                let bits = [[(-Float.zero).bitPattern], [(-Float(1.5)).bitPattern]]
+                expect(target.decodedFrame!.signedChannels.map { $0.map(\.bitPattern) } == bits,
+                       "copied padded frame preserves Float sign and channel identity")
+                expect(!input.copyLatestFrames(2, to: target) && !input.copyLatestFrames(1, to: insufficient),
+                       "larger PCM payloads respect the destination allocation")
+                expect(target.decodedFrame!.signedChannels.map { $0.map(\.bitPattern) } == bits && insufficient.decodedFrame == nil,
+                       "failed padded transfer cannot change worker bytes")
+            }
+
             func sine(frequency: Float, amplitude: Float = 0.8, phase: Float = 0) -> [Float] {
                 (0..<sampleCount).map { index in
                     amplitude * sin(2 * .pi * frequency * Float(index) / sampleRate + phase)

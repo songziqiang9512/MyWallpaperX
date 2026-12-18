@@ -129,7 +129,7 @@ nonisolated struct SceneRenderDescriptor: Sendable {
         }
         var effects: [Effect] = []
         var alpha: Double? = nil
-        struct TextStyle: Sendable { let fontPath: String?; var colorRGB: [Float]? = nil; var pointSize: Float? = nil }
+        struct TextStyle: Sendable { var horizontalAlignment: String? = nil; let fontPath: String?; var colorRGB: [Float]? = nil; var pointSize: Float? = nil }
         let id: Int
         let visible: Bool?
         let originXYZ: [Float]?

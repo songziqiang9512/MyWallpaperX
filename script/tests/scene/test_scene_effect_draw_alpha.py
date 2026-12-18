@@ -20,7 +20,12 @@ from script.tests.scene.test_scene_property_live_routing import method_body
 def runtime_frame_support() -> str:
     """Use the real typed input/copy implementation within the existing graph fixture."""
     source = (finalizer_fixture.SCENE_ROOT / "Rendering/Graph/SceneResolvedMaterialRuntimeBridge.swift").read_text()
-    frame = source.split("    struct FrameInputs {", 1)[1].split("\n    enum FramePreparationResult", 1)[0]
+    marker = "    nonisolated struct FrameInputs {"
+    if marker not in source: marker = "    struct FrameInputs {"
+    terminator = "\n    nonisolated enum FramePreparationResult"
+    if terminator not in source:
+        terminator = "\n    enum FramePreparationResult"
+    frame = source.split(marker, 1)[1].split(terminator, 1)[0]
     support = graph_fixture.SUPPORT
     start = support.index("final class SceneResolvedMaterialRuntimeBridge {")
     end = support.index("\nstruct SceneDependencyEffectInput", start)

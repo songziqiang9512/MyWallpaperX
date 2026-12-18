@@ -82,7 +82,7 @@ actor OnlineImageThumbnailRequestCoordinator {
         let task: Task<Void, Never>
         let priority: OnlineImageThumbnailPriorityState
         let scopeID: String?
-        var consumers: [UUID: CheckedContinuation<Data?, Never>]
+        var consumers: [UUID: CheckedContinuation<ThumbnailEncodedSource?, Never>]
     }
 
     static let shared = OnlineImageThumbnailRequestCoordinator()
@@ -101,11 +101,7 @@ actor OnlineImageThumbnailRequestCoordinator {
         self.session = WallpaperNetworkSession(configuration: configuration)
     }
 
-    func loadData(from url: URL, priority: OnlineImageThumbnailRequestPriority) async -> Data? {
-        await loadData(for: OnlineImageThumbnailRequest(url: url), priority: priority)
-    }
-
-    func loadData(for source: OnlineImageThumbnailRequest, priority: OnlineImageThumbnailRequestPriority) async -> Data? {
+    func loadEncodedSource(for source: OnlineImageThumbnailRequest, priority: OnlineImageThumbnailRequestPriority) async -> ThumbnailEncodedSource? {
         guard source.hasValidTransport else { return nil }
         let consumerID = UUID()
         let key = source.cacheURL.absoluteString
@@ -127,7 +123,7 @@ actor OnlineImageThumbnailRequestCoordinator {
                 let transport = source.session ?? session
                 let task = Task { [scheduler] in
                     let result = await scheduler.run(id: requestID, priority: priority,
-                        currentPriority: { priorityState.current() }) {
+                        currentPriority: { priorityState.current() }) { () async -> Data? in
                         do {
                             var request = URLRequest(url: source.url)
                             request.timeoutInterval = priorityState.current().timeoutInterval
@@ -139,11 +135,12 @@ actor OnlineImageThumbnailRequestCoordinator {
                             let (data, response) = try await transport.data(for: request, delegate: policy)
                             guard !Task.isCancelled,
                                   let http = response as? HTTPURLResponse,
-                                  (200..<300).contains(http.statusCode) else { return nil as Data? }
+                                  (200..<300).contains(http.statusCode) else { return nil }
                             return data
-                        } catch { return nil as Data? }
+                        } catch { return nil }
                     }
-                    finish(key: key, requestID: requestID, data: result ?? nil)
+                    let input = Task.isCancelled ? nil : (result ?? nil).map(ThumbnailEncodedSource.init)
+                    finish(key: key, requestID: requestID, input: input)
                 }
                 inFlight[key] = InFlightRequest(id: requestID, task: task, priority: priorityState, scopeID: source.scopeID,
                     consumers: [consumerID: continuation])
@@ -171,10 +168,10 @@ actor OnlineImageThumbnailRequestCoordinator {
         } else { inFlight[key] = request }
     }
 
-    private func finish(key: String, requestID: UUID, data: Data?) {
+    private func finish(key: String, requestID: UUID, input: ThumbnailEncodedSource?) {
         guard let request = inFlight[key], request.id == requestID else { return }
         inFlight.removeValue(forKey: key)
-        request.consumers.values.forEach { $0.resume(returning: data) }
+        request.consumers.values.forEach { $0.resume(returning: input) }
     }
 }
 
@@ -263,8 +260,8 @@ actor OnlineImageThumbnailCache {
     /// 磁盘缓存字节上限：超过后由 ThumbnailCache 共享 trim 按 LRU 淘汰最旧文件
     private let diskSizeLimit: UInt64 = 128 * 1024 * 1024
     /// 内存缓存（NSCache，自动响应内存压力，上限 60MB / 300 条）
-    private let memCache: NSCache<NSString, NSData> = {
-        let c = NSCache<NSString, NSData>()
+    private let memCache: NSCache<NSString, ThumbnailEncodedSource> = {
+        let c = NSCache<NSString, ThumbnailEncodedSource>()
         c.countLimit = 300
         c.totalCostLimit = 60 * 1024 * 1024
         return c
@@ -307,18 +304,19 @@ actor OnlineImageThumbnailCache {
     }
 
     /// 取缓存（内存 → 磁盘），返回 nil 表示无缓存
-    func cachedData(for url: URL, scopeID: String? = nil) -> Data? {
+    func cachedEncodedSource(for url: URL, scopeID: String? = nil) -> ThumbnailEncodedSource? {
         let key = url.absoluteString as NSString
-        if let data = memCache.object(forKey: key) { registerRaw(url, scopeID: scopeID); return data as Data }
+        if let input = memCache.object(forKey: key) { registerRaw(url, scopeID: scopeID); return input }
         let file = cacheFile(for: url)
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
               let modified = attrs[.modificationDate] as? Date,
               Date().timeIntervalSince(modified) < maxAge,
               let data = try? Data(contentsOf: file)
         else { return nil }
-        memCache.setObject(data as NSData, forKey: key, cost: data.count)
+        let input = ThumbnailEncodedSource(data)
+        memCache.setObject(input, forKey: key, cost: data.count)
         registerRaw(url, scopeID: scopeID)
-        return data
+        return input
     }
 
     func publicationGeneration() -> Int { cacheGeneration }
@@ -373,13 +371,13 @@ actor OnlineImageThumbnailCache {
     }
 
     /// Requests capture this generation before waiting for the network.
-    func store(data: Data, for url: URL, generation: Int, scopeID: String? = nil) {
+    func store(_ input: ThumbnailEncodedSource, for url: URL, generation: Int, scopeID: String? = nil) {
         guard generation == cacheGeneration else { return }
         let key = url.absoluteString as NSString
-        memCache.setObject(data as NSData, forKey: key, cost: data.count)
+        memCache.setObject(input, forKey: key, cost: input.data.count)
         registerRaw(url, scopeID: scopeID)
         let file = cacheFile(for: url)
-        try? data.write(to: file, options: .atomic)
+        try? input.data.write(to: file, options: .atomic)
         // 同次限频扫描先删除过期文件，再对剩余缓存执行原容量淘汰。
         ThumbnailCache.trimDiskCache(directory: cacheDir, sizeLimit: diskSizeLimit,
             expireBefore: Date().addingTimeInterval(-maxAge))
@@ -408,27 +406,27 @@ actor OnlineImageThumbnailCache {
         let generation = cacheGeneration
         guard !Task.isCancelled else { return nil }
         if let image = readyImage(for: source, request: request) { return image }
-        if let data = cachedData(for: url, scopeID: scope?.id),
-           let image = await prepare(data, for: url, request: request, generation: generation,
+        if let input = cachedEncodedSource(for: url, scopeID: scope?.id),
+           let image = await prepare(input, for: url, request: request, generation: generation,
                priority: priority, scope: scope, persistsSourceData: false) { return image }
         guard !Task.isCancelled, generation == cacheGeneration, isCurrent(scope),
-              let data = await requestCoordinator.loadData(for: source, priority: priority) else { return nil }
-        return await prepare(data, for: url, request: request, generation: generation,
+              let input = await requestCoordinator.loadEncodedSource(for: source, priority: priority) else { return nil }
+        return await prepare(input, for: url, request: request, generation: generation,
             priority: priority, scope: scope, persistsSourceData: true)
     }
 
-    private func prepare(_ data: Data, for url: URL, request: ThumbnailRequest, generation: Int,
+    private func prepare(_ input: ThumbnailEncodedSource, for url: URL, request: ThumbnailRequest, generation: Int,
                          priority: OnlineImageThumbnailRequestPriority, scope: ScopeStamp?,
                          persistsSourceData: Bool) async -> NSImage? {
         guard !Task.isCancelled, generation == cacheGeneration, isCurrent(scope) else { return nil }
         let publish: (@Sendable () async -> Bool)?
         if persistsSourceData {
             publish = { [weak self] in
-                await self?.publishSource(data, for: url, generation: generation, scope: scope) ?? false
+                await self?.publishSource(input, for: url, generation: generation, scope: scope) ?? false
             }
         } else { publish = nil }
         // No actor suspension separates the freshness check and registration.
-        let images = preparedImages.prepare(data, forKey: url.absoluteString, request: request,
+        let images = preparedImages.prepare(input, forKey: url.absoluteString, request: request,
             priority: priority == .visible ? .visible : .prefetch, beforePublication: publish)
         for await image in images {
             return !Task.isCancelled && generation == cacheGeneration && isCurrent(scope) ? image : nil
@@ -436,9 +434,9 @@ actor OnlineImageThumbnailCache {
         return nil
     }
 
-    private func publishSource(_ data: Data, for url: URL, generation: Int, scope: ScopeStamp?) -> Bool {
+    private func publishSource(_ input: ThumbnailEncodedSource, for url: URL, generation: Int, scope: ScopeStamp?) -> Bool {
         guard !Task.isCancelled, generation == cacheGeneration, isCurrent(scope) else { return false }
-        store(data: data, for: url, generation: generation, scopeID: scope?.id)
+        store(input, for: url, generation: generation, scopeID: scope?.id)
         return true
     }
 

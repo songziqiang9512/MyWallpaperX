@@ -30,7 +30,6 @@ nonisolated final class SystemAudioCaptureBuffer {
     private let maximumBufferCount: Int
     private let maximumBytesPerBuffer: Int
     private let storage: [UnsafeMutableRawPointer]
-    private var byteCounts: [Int]
     private var channelCounts: [Int]
     private var frameStrides: [Int]
     private var capturedBufferCount = 0
@@ -56,7 +55,6 @@ nonisolated final class SystemAudioCaptureBuffer {
                 alignment: 16
             )
         }
-        self.byteCounts = Array(repeating: 0, count: maximumBufferCount)
         self.channelCounts = Array(repeating: 0, count: maximumBufferCount)
         self.frameStrides = Array(repeating: 0, count: maximumBufferCount)
     }
@@ -121,7 +119,6 @@ nonisolated final class SystemAudioCaptureBuffer {
             }
             frameStrides[index] = stride
             channelCounts[index] = channels
-            byteCounts[index] = maximumFrameCount * stride
         }
         writeFrameIndex = (writeFrameIndex + count) % maximumFrameCount
         capturedFrameCount = min(maximumFrameCount, capturedFrameCount + count)
@@ -153,7 +150,6 @@ nonisolated final class SystemAudioCaptureBuffer {
             }
             destination.frameStrides[index] = stride
             destination.channelCounts[index] = channelCounts[index]
-            destination.byteCounts[index] = count * stride
         }
         destination.capturedBufferCount = capturedBufferCount
         destination.capturedFrameCount = count
@@ -179,21 +175,29 @@ nonisolated final class SystemAudioCaptureBuffer {
         // The oldest frame can precede slot zero by at most one ring.
         let start = writeFrameIndex - capturedFrameCount
         let firstFrame = start < 0 ? start + maximumFrameCount : start
-        let framesUntilWrap = maximumFrameCount - firstFrame
+        let firstCount = min(capturedFrameCount, maximumFrameCount - firstFrame)
+        let secondCount = capturedFrameCount - firstCount
         let sampleBytes = sampleFormat.byteCount
         for bufferIndex in 0..<capturedBufferCount {
             let bytes = storage[bufferIndex]
-            let byteCount = byteCounts[bufferIndex]
             let stride = frameStrides[bufferIndex]
             for channelIndex in 0..<channelCounts[bufferIndex] {
                 let channelOffset = channelIndex * sampleBytes
+                // Admission/copy ensure complete frames, including every
+                // channel. Both spans lie within bytes owned by this buffer.
                 func decode(_ load: (Int) -> Float) -> [Float] {
-                    (0..<capturedFrameCount).map { frameIndex in
-                        let physicalFrame = frameIndex < framesUntilWrap
-                            ? firstFrame + frameIndex : frameIndex - framesUntilWrap
-                        let offset = physicalFrame * stride + channelOffset
-                        guard offset + sampleBytes <= byteCount else { return 0 }
-                        return load(offset)
+                    Array(unsafeUninitializedCapacity: capturedFrameCount) { output, initialized in
+                        var offset = firstFrame * stride + channelOffset
+                        for index in 0..<firstCount {
+                            output.initializeElement(at: index, to: load(offset))
+                            offset += stride
+                        }
+                        offset = channelOffset
+                        for index in 0..<secondCount {
+                            output.initializeElement(at: firstCount + index, to: load(offset))
+                            offset += stride
+                        }
+                        initialized = capturedFrameCount
                     }
                 }
                 let channel: [Float]

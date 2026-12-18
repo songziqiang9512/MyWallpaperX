@@ -168,6 +168,17 @@ class DirectModelBindGeometryTests(unittest.TestCase):
                                 self.assertAlmostEqual(actual,value,places=6)
             self.assertEqual(rows["equivalent-renamed.mdl"]["material"], "renamed/geometries/other.json")
 
+    def test_80_byte_uv_tail_preserves_vertex_failure_precedence(self):
+        values = bytearray(build_bind_model())
+        vertex_base = 21 + len(b"materials/own/body.json") + 1 + 36
+        struct.pack_into("<f", values, vertex_base + 2 * 80 + 0, 1_000_001.0)
+        struct.pack_into("<f", values, vertex_base + 2 * 80 + 76, float("nan"))
+        expected = "non-finite static mdl vertex data at index 2"
+        for sliced in (False, True):
+            result = self.run_inputs({"mixed-80.mdl": values}, sliced=sliced)["mixed-80.mdl"]
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"], expected)
+
     def test_unknown_flags_parts_and_required_rig_reject_all_read_entries(self):
         good = build_bind_model()
         vertex_start = 21+len(b"materials/own/body.json")+1+4+24+8

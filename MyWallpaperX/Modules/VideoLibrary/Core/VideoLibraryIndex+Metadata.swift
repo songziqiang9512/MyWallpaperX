@@ -21,23 +21,27 @@ extension VideoLibraryIndex {
     // Publish sizes for sorting before waiting for AVFoundation. The same stat
     // excludes offline rows from the slower track reads.
     @concurrent
-    nonisolated static func initialFileSizes(_ missing: [VideoWallpaper]) async -> ([(RowKey, Metadata)], [VideoWallpaper]) {
+    nonisolated static func initialFileSizes(_ rows: [VideoWallpaper], startingAt first: Int = 0) async
+        -> ([(RowKey, Metadata)], [Int]) {
         var sizes: [(RowKey, Metadata)] = []
-        var media: [VideoWallpaper] = []
-        for row in missing {
+        var media: [Int] = []
+        for index in first..<rows.endIndex {
             guard !Task.isCancelled else { break }
-            guard let size = fileSize(row.path) else { continue }
+            let row = rows[index]
+            let needsMedia = row.duration == nil || row.resolution == nil
+            guard row.fileSize == nil || needsMedia, let size = fileSize(row.path) else { continue }
             if row.fileSize == nil { sizes.append((RowKey(row), Metadata(size: size))) }
-            if row.duration == nil || row.resolution == nil { media.append(row) }
+            if needsMedia { media.append(index) }
         }
         return (sizes, media)
     }
 
     @concurrent
-    nonisolated static func readInitialMetadata(_ rows: [VideoWallpaper]) async -> [(RowKey, Metadata)] {
+    nonisolated static func readInitialMetadata(_ rows: [VideoWallpaper], offsets: [Int]) async -> [(RowKey, Metadata)] {
         var updates: [(RowKey, Metadata)] = []
-        for row in rows {
+        for index in offsets {
             guard !Task.isCancelled else { break }
+            let row = rows[index]
             let url = URL(fileURLWithPath: row.path, isDirectory: false)
             let facts = await readMedia(url, needsDuration: row.duration == nil, needsResolution: row.resolution == nil)
             if facts.duration != nil || facts.resolution != nil { updates.append((RowKey(row), facts)) }

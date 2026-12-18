@@ -638,6 +638,27 @@ import simd
         }
     }
 
+    static func followerIdentityLookup() -> [Bool] {
+        let simulator = make(source(capacity: 96, start: 0, rate: 0, burst: 96))
+        simulator.advance(by: step)
+        let before = simulator.frameSnapshot()
+        let original = before.particles.liveParticles
+        let expired = [0, 1, 2, 17, 39, 95]
+        for index in expired { simulator.particles[index].lifetime = step }
+        simulator.advance(by: step, allowsEmission: false)
+        let live = simulator.particles.liveParticles
+        let survivors = original.filter { !expired.contains(Int($0.id)) }.map(\.id)
+        let range = Array(0...96).map(UInt64.init) + [.max]
+        func agrees(_ particles: ArraySlice<SceneParticleState>) -> Bool {
+            let expected = Dictionary(uniqueKeysWithValues: particles.map { ($0.id, $0) })
+            return range.allSatisfy { SceneParticleBuffer.particle(id: $0, in: particles) == expected[$0] }
+        }
+        simulator.restoreFrame(before)
+        let restored = simulator.particles.liveParticles
+        return [live.map(\.id) == survivors, agrees(live), agrees(original), agrees(restored),
+                SceneParticleBuffer.particle(id: 0, in: []) == nil]
+    }
+
     static func main() throws {
         let result: [String: Any] = ["sparse": sparse(), "workload": workload(),
             "emptySystems": emptySystems(), "bounds": boundaries(),
@@ -649,7 +670,8 @@ import simd
                 ["name": "oscillatealpha", "scalemin": 0.5, "scalemax": 0.5, "blendoutstart": 0, "blendoutend": 1],
                 ["name": "oscillatesize", "scalemin": 2, "scalemax": 2, "blendinstart": 0, "blendinend": 1]
             ]),
-            "liveRenderStorage": liveRenderStorage(), "birthStep": birthStep()]
+            "liveRenderStorage": liveRenderStorage(), "birthStep": birthStep(),
+            "followerIdentityLookup": followerIdentityLookup()]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }

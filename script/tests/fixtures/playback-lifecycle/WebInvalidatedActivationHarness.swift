@@ -1,10 +1,14 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 // PRODUCTION_PROTOCOL
 struct WindowLevel { let rawValue = 0 }
 @MainActor final class Window {
     var visible = false
+    var windowNumber = 0
+
     private(set) var outCalls = 0
     func orderOut(_ ignored: Any?) { outCalls += 1 }
 }
@@ -14,7 +18,6 @@ final class WKSnapshotConfiguration { var rect=CGRect.zero; var afterScreenUpdat
     let bounds=CGRect(x:0,y:0,width:10,height:10)
     var pending: [((Int?,Error?)->Void)] = []
     var volumeCommands: [String] = []
-    var generalVolumes: [Float] = []
     let endpoint = FrameEndpoint()
     func takeSnapshot(with config:WKSnapshotConfiguration, completion: @escaping (Int?,Error?)->Void) {
         precondition(config.afterScreenUpdates)
@@ -26,7 +29,8 @@ typealias WKWebView = WebView
     let screenID: UInt32
     let window=Window()
     let webView=WebView()
-    init(_ screenID: UInt32) {self.screenID=screenID}
+    let id = UUID()
+    init(_ screenID: UInt32) { self.screenID = screenID; window.windowNumber = Int(screenID) + 99 }
 }
 nonisolated enum PlaybackSurfaceVisibility {
     struct Evidence { let visible: Bool }
@@ -48,18 +52,23 @@ struct WebDaemonLaunch: Codable {
     let state: WallpaperEngine.WebWallpaperRuntimeState
     func request(id: UUID) -> UUID { id }
 }
+enum WebWallpaperHostSupport {
+    static func javaScriptQuotedString(_ value: String) -> String { "\"" + value + "\"" }
+}
 struct WebDaemonMediaSnapshot: Codable {
     func resolve(previous: Int?) -> Int? { previous }
 }
 @MainActor final class FrameEndpoint {
-    private var sequence: UInt64 = 0
-    func advancePushSequence() -> UInt64 { sequence &+= 1; return sequence }
+    let documentNonce = "current-test-document"
+    private var sequence: Int64 = 0
+    func advancePushSequence() -> Int64 { sequence &+= 1; return sequence }
 }
 @MainActor final class Host {
     enum Phase { case ready, launching }
     var surfaces = [UInt32(1):Surface(1), UInt32(2):Surface(2)]
-    var presentationSurfaceIdentities = [WebDaemonSurfaceIdentity(displayID:1,surfaceID:UUID(),navigationGeneration:3,windowID:100),
-                                         WebDaemonSurfaceIdentity(displayID:2,surfaceID:UUID(),navigationGeneration:4,windowID:101)]
+    struct Nav { var generation: UInt64 }
+    var navigationOwnershipByScreen: [UInt32: Nav] = [1: .init(generation: 3), 2: .init(generation: 4)]
+    // PRODUCTION_SURFACE_IDENTITIES
     var presentationInvalidationHandler:(()->Void)?
     var phase=Phase.ready
     var defersPresentation = true
@@ -101,8 +110,15 @@ struct WebDaemonMediaSnapshot: Codable {
     func deliverStatePush(to view: WebView, _ script: (FrameEndpoint) -> String) {
         view.volumeCommands.append(script(view.endpoint))
     }
-    func sequencedPushScript(_ body: String, sequence: UInt64) -> String { body }
-    func applyGeneralProperties(to view: WebView) { view.generalVolumes.append(effectiveVolume) }
+    // The outer reply wrapper is extracted from production. This leaf
+    // represents only the window's screen-dependent general-property data.
+    // PRODUCTION_SEQUENCED_PUSH
+    func generalPropertiesPushBody(for view: WebView) -> String {
+        "window.__myWallpaperReceiveGeneralProperties({volume:\(effectiveVolume)});"
+    }
+    func applyGeneralProperties(to view: WebView) {
+        view.volumeCommands.append(generalPropertiesPushBody(for: view))
+    }
     // PRODUCTION_HOST_ACTIVITY
     // PRODUCTION_APPLY_VOLUME
     func awaitNativeMediaPolicy(completion: @escaping (Bool) -> Void) {
@@ -179,6 +195,21 @@ enum Event {
 
 @main @MainActor enum Test {
     static func main() {
+        let matcher = Host()
+        let identities = matcher.presentationSurfaceIdentities
+        precondition(matcher.matchesPresentationSurfaces(identities), "same prepared cohort")
+        precondition(!matcher.matchesPresentationSurfaces(Array(identities.reversed())), "cohort order remains canonical")
+        precondition(!matcher.matchesPresentationSurfaces([identities[0], identities[0]]), "duplicates cannot replace a screen")
+        matcher.navigationOwnershipByScreen[2]?.generation += 1
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a changed navigation rejects a prepared cohort")
+        matcher.navigationOwnershipByScreen[2]?.generation -= 1
+        matcher.surfaces[2]?.window.windowNumber += 1
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a reused screen with a different window rejects")
+        matcher.surfaces[2]?.window.windowNumber -= 1
+        matcher.surfaces[2] = Surface(2)
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a replacement surface UUID is not admitted")
+        matcher.surfaces.removeValue(forKey: 2)
+        precondition(!matcher.matchesPresentationSurfaces(identities), "a removed screen invalidates previously prepared work")
         let child=Child()
         let id=WebDaemonActivationIdentity(generation:9,activationID:UUID())
         child.start(id)
@@ -288,7 +319,11 @@ enum Event {
         func hasSuffix(_ child: Child, _ volumes: [Float]) -> Bool {
             child.host.surfaces.values.allSatisfy { surface in
                 let actual = surface.webView.volumeCommands.suffix(volumes.count)
-                return actual.count == volumes.count && zip(actual, commands(volumes)).allSatisfy { $0.contains($1) }
+                return actual.count == volumes.count && zip(actual, commands(volumes)).allSatisfy { script, volume in
+                    guard let v = script.range(of: volume),
+                          let g = script.range(of: "window.__myWallpaperReceiveGeneralProperties") else { return false }
+                    return v.lowerBound < g.lowerBound && script.contains(surface.webView.endpoint.documentNonce)
+                }
             }
         }
         precondition(child.host.currentVolume == 0 && hasSuffix(child, [0, 0.375, 0])
@@ -299,7 +334,7 @@ enum Event {
         child.deliver(.finalize(id)); child.deliver(.finalize(id))
         let confirmed = child.events.filter { if case .activationConfirmed = $0 { return true }; return false }
         precondition(confirmed.count == 1 && child.finalized && child.host.currentVolume == 0
-                     && anyView(child).generalVolumes.last == 0 && hasSuffix(child, [0, 0.375, 0]))
+                     && hasSuffix(child, [0, 0.375, 0]))
         print("typed activation volume 0 -> 0.375 -> 0 reaches both outputs before confirmation and remains mute")
 
         let revoked = Child()

@@ -174,22 +174,40 @@ extension WallpaperDaemon {
            spectrumLevels.allSatisfy({ $0 == 0 }), spectrumColumns.allSatisfy({ $0.peakLevel == 0 }),
            (spectrumColumns.first?.barHeight ?? 0) == 0 { return }
 
-        if levels.isEmpty {
-            spectrumLevels = Array(repeating: 0, count: spectrumBarCount)
-        } else if levels.count == spectrumBarCount {
-            spectrumLevels = levels.map { min(max($0, 0), 1) }
-        } else {
-            let scale = Double(levels.count) / Double(spectrumBarCount)
-            spectrumLevels = (0..<spectrumBarCount).map { index in
-                let sourceIndex = min(levels.count - 1, Int((Double(index) * scale).rounded(.down)))
-                return min(max(levels[sourceIndex], 0), 1)
-            }
-        }
-        if spectrumLevels.allSatisfy({ $0 == 0 }) {
+        let frame = Self.preparedSpectrumLevels(levels, barCount: spectrumBarCount)
+        spectrumLevels = frame.levels
+        if frame.isSilent {
             // Capture revocation can be a single zero frame followed by no ticks.
             for index in spectrumColumns.indices { spectrumColumns[index].peakLevel = 0 }
         }
-        applySpectrumLevels()
+        applySpectrumLevels(hasPositiveLevel: frame.hasPositiveLevel)
+    }
+
+    nonisolated static func preparedSpectrumLevels(_ levels: [Float], barCount: Int)
+        -> (levels: [Float], isSilent: Bool, hasPositiveLevel: Bool) {
+        if levels.count == barCount {
+            // Positive IEEE Float encodings are ordered. This also distinguishes
+            // negative zero, which the existing clamp normalizes to positive zero.
+            let maximum = Float(1).bitPattern
+            var bits: UInt32 = 0
+            let normalized = levels.allSatisfy { level in
+                let encoded = level.bitPattern
+                bits |= encoded
+                return encoded <= maximum
+            }
+            if normalized { return (levels, bits == 0, bits != 0) }
+        }
+        guard !levels.isEmpty else { return (Array(repeating: 0, count: barCount), true, false) }
+        let scale = Double(levels.count) / Double(barCount)
+        var isSilent = true, hasPositiveLevel = false
+        let adjusted = (0..<barCount).map { index in
+            let sourceIndex = min(levels.count - 1, Int((Double(index) * scale).rounded(.down)))
+            let value = min(max(levels[sourceIndex], 0), 1)
+            isSilent = isSilent && value == 0
+            hasPositiveLevel = hasPositiveLevel || value > 0
+            return value
+        }
+        return (adjusted, isSilent, hasPositiveLevel)
     }
 
     func updateSpectrumLayout(on knownScreen: NSScreen? = nil) {
@@ -221,10 +239,10 @@ extension WallpaperDaemon {
         applySpectrumLevels()
     }
 
-    func applySpectrumLevels() {
+    func applySpectrumLevels(hasPositiveLevel: Bool? = nil) {
         guard !spectrumColumns.isEmpty else { return }
         let maximumHeight = max(20, spectrumContainerLayer.bounds.height - 6)
-        let hasActiveSpectrum = spectrumEnabled && spectrumLevels.contains { $0 > 0 }
+        let hasActiveSpectrum = spectrumEnabled && (hasPositiveLevel ?? spectrumLevels.contains { $0 > 0 })
 
         let now = CACurrentMediaTime()
         let elapsed = lastSpectrumPresentationAt > 0 ? max(0, now - lastSpectrumPresentationAt) : 0

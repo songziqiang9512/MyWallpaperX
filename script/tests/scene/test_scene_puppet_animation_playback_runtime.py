@@ -40,6 +40,10 @@ class PuppetAnimationPlaybackRuntimeTests(unittest.TestCase):
             run = subprocess.run([str(binary)], capture_output=True, text=True, check=True, timeout=30)
             cls.result = json.loads(run.stdout)
 
+    def test_stored_layer_updates_do_not_mutate_retained_multiclip_cadences(self) -> None:
+        results = self.result["retainedLayerCadences"]
+        self.assertTrue(all(results.values()), results)
+
     def test_source_frame_crossings_survive_same_cadence_republication_and_late_registration(self) -> None:
         result = self.result["animationEvents"]["crossing"]
         self.assertEqual(result["initial"], [])
@@ -59,6 +63,15 @@ class PuppetAnimationPlaybackRuntimeTests(unittest.TestCase):
                          ["fast-first", "authored-first", "authored-second", "fast-tie"])
         self.assertEqual([event["sequence"] for event in result["ordering"]], [1, 1, 2, 2])
         self.assertEqual([event["name"] for event in result["wrapOrder"]], ["late", "renamed-early"])
+
+    def test_dense_unordered_event_records_cross_one_wrap_and_keep_original_ties(self) -> None:
+        result = self.result["animationEvents"]["denseUnordered"]
+        self.assertEqual([event["name"] for event in result["wrap"]],
+                         ["trailing", "first-early", "second-early"])
+        self.assertEqual([event["name"] for event in result["middle"]],
+                         [f"middle-{i}" for i in range(30)])
+        self.assertEqual([event["sequence"] for event in result["middle"]], list(range(4, 34)))
+        self.assertEqual(result["failure"], 0)
 
     def test_controls_hidden_and_stationary_cadences_never_synthesize_seek_events(self) -> None:
         result = self.result["animationEvents"]

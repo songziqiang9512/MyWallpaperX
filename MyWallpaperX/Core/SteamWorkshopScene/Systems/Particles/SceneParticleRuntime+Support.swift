@@ -115,7 +115,7 @@ nonisolated extension SceneParticleRuntime {
     }
     func playbackVisibility(layerID: Int, dynamicValues: SceneDynamicSnapshot)
         -> SceneParticlePlaybackVisibility? {
-        guard let index = layers.firstIndex(where: { $0.layerID == layerID }) else { return nil }
+        guard let index = layerIndices[layerID] else { return nil }
         let visible = SceneLayerVisibility.isEffectivelyVisible(layerID: layerID, in: descriptor,
             layersByID: visibilityLayersByID, snapshot: dynamicValues)
         return .init(isVisible: visible, resetsPopulation: !visible
@@ -124,7 +124,7 @@ nonisolated extension SceneParticleRuntime {
     func emissionContext(layerID: Int, sceneTime: Double = 0, dynamicValues: SceneDynamicSnapshot,
                          pointerLocalPosition: SIMD3<Double>?, audio: SceneParticleAudioInput,
                          worldFrame: simd_float4x4?) throws -> SceneParticleSimulator.EmissionContext {
-        guard let layer = layers.first(where: { $0.layerID == layerID }), let root = layer.rootRender else {
+        guard let index = layerIndices[layerID], let root = layers[index].rootRender else {
             throw SceneParticleEmissionFailure.unavailable
         }
         var points = dynamicValues.particleControlPoints(layerID: layerID)
@@ -152,7 +152,7 @@ nonisolated extension SceneParticleRuntime {
                 ? .init(worldFrame: worldFrame, sceneOrthoHeight: descriptor.camera.orthoHeight) : nil)
     }
     func playbackObservation(layerID: Int) -> SceneParticlePlaybackObservation? {
-        layers.first { $0.layerID == layerID }?.rootRender?.simulator.playbackObservation
+        layerIndices[layerID].flatMap { layers[$0].rootRender?.simulator.playbackObservation }
     }
 
     func adoptPlayback(_ states: [Int: SceneParticlePlaybackSnapshot]) {

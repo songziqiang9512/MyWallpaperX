@@ -42,6 +42,29 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
         var publishedFrame: Double = 0
         var rate: Double = 1
     }
+    nonisolated private struct Candidate {
+        /// The common one-owner command batch never allocates a table.
+        var first: (index: Int, state: State)?
+        var additional: [Int: State] = [:]
+        var additionalOrder: [Int] = []
+
+        subscript(index: Int) -> State? {
+            first?.index == index ? first?.state : additional[index]
+        }
+
+        mutating func update(_ state: State, at index: Int) {
+            if first == nil || first?.index == index {
+                first = (index, state)
+            } else if additional.updateValue(state, forKey: index) == nil {
+                additionalOrder.append(index)
+            }
+        }
+
+        func forEach(_ body: (Int, State) -> Void) {
+            if let first { body(first.index, first.state) }
+            for index in additionalOrder { body(index, additional[index]!) }
+        }
+    }
     nonisolated fileprivate struct PublicationPosition {
         let stateIndex: Int
         let end: Double
@@ -211,7 +234,7 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
             // Events are in stable frame order. Always advance the proposed cursor,
             // even when the published interval contains no occurrence.
             let table = animation.options.events
-            if let first = table.firstIndex(where: { $0.frame > state.publishedFrame }),
+            if let first = Self.firstEvent(in: table, after: state.publishedFrame),
                table[first].frame <= end {
                 let target = orderedBindings[stateMembers[index][0][0]].playbackOwnerTarget
                 if events.isEmpty, table[table.count - 1].frame <= end {
@@ -226,6 +249,22 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
             positions.append(.init(stateIndex: index, end: end))
         }
         return .init(values: values, animationEvents: events, publicationPositions: positions)
+    }
+
+    private static func firstEvent(
+        in events: [SceneTimelineAnimationEvent], after frame: Double
+    ) -> Int? {
+        guard let last = events.last, last.frame > frame else { return nil }
+        if let first = events.first, first.frame > frame { return 0 }
+        if events.count < 32 { return events.firstIndex { $0.frame > frame } }
+        // The prepared table has a nonmatching first and matching last event.
+        var lower = 1, upper = events.count - 1
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if events[middle].frame > frame { upper = middle }
+            else { lower = middle + 1 }
+        }
+        return lower
     }
 
     /// The host publishes and accepts synchronously before any callback can change playback.
@@ -254,22 +293,14 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
         sceneTime: Double
     ) -> Result<[SceneDynamicTarget: SceneDynamicValue], SceneTimelinePlaybackFailure> {
         guard !mutations.isEmpty else { return .success([:]) }
-        let candidate: [State]
-        switch candidateStates(for: mutations, sceneTime: sceneTime) {
-        case let .success(states): candidate = states
-        case let .failure(failure): return .failure(failure)
-        }
-        var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
-        var projected: Set<Int> = []
-        for mutation in mutations {
-            guard let index = stateIndices[mutation.target] else {
-                return .failure(.unknownTarget(mutation.target))
+        return candidateStates(for: mutations, sceneTime: sceneTime).map { candidate in
+            var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
+            candidate.forEach { index, state in
+                project(stateIndex: index, elapsed: elapsedFrames(state: state,
+                    animation: ownerAnimations[index], sceneTime: sceneTime), into: &values, observe: false)
             }
-            guard projected.insert(index).inserted else { continue }
-            project(stateIndex: index, elapsed: elapsedFrames(state: candidate[index],
-                animation: ownerAnimations[index], sceneTime: sceneTime), into: &values, observe: false)
+            return values
         }
-        return .success(values)
     }
 
     func apply(
@@ -278,16 +309,11 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
     ) -> Result<Void, SceneTimelinePlaybackFailure> {
         switch candidateStates(for: mutations, sceneTime: sceneTime) {
         case let .success(candidate):
-            orderedStates = candidate
-            // Commands ran in order above. Only observation work is shared by consecutive aliases.
-            var previousIndex: Int?
-            for mutation in mutations {
-                guard let index = stateIndices[mutation.target], index != previousIndex else { continue }
-                previousIndex = index
-                for group in stateMembers[index] {
-                    for member in group {
-                        pendingNextFrameObservations.insert(orderedBindings[member].target)
-                    }
+            // Command order has already settled the final state for each touched owner.
+            candidate.forEach { index, state in
+                orderedStates[index] = state
+                for member in stateMembers[index].joined() {
+                    pendingNextFrameObservations.insert(orderedBindings[member].target)
                 }
             }
             return .success(())
@@ -299,17 +325,17 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
     private func candidateStates(
         for mutations: [SceneTimelinePlaybackMutation],
         sceneTime: Double
-    ) -> Result<[State], SceneTimelinePlaybackFailure> {
+    ) -> Result<Candidate, SceneTimelinePlaybackFailure> {
         guard sceneTime.isFinite, sceneTime >= 0 else {
             return .failure(.invalidSceneTime)
         }
-        var candidate = orderedStates
+        var candidate = Candidate()
         for mutation in mutations {
             guard let stateIndex = stateIndices[mutation.target] else {
                 return .failure(.unknownTarget(mutation.target))
             }
             let animation = ownerAnimations[stateIndex]
-            let state = candidate[stateIndex]
+            let state = candidate[stateIndex] ?? orderedStates[stateIndex]
             let elapsed = elapsedFrames(
                 state: state,
                 animation: animation,
@@ -360,9 +386,9 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
                     next = state.playback
                 }
             }
-            candidate[stateIndex] = .init(playback: next,
+            candidate.update(.init(playback: next,
                 publishedFrame: resetsEventCursor ? position : state.publishedFrame,
-                rate: rate)
+                rate: rate), at: stateIndex)
         }
         return .success(candidate)
     }

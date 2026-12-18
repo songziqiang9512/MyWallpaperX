@@ -288,6 +288,13 @@ CACHE_CHECKS = r'''
             && (fullOn["pick"]?["options"] as? [[String: Any]])?.compactMap { $0["value"] as? String } == ["a", "b"],
             "full property update restores condition-dependent options without another publication")
         updateObservations["fullOnPayload"] = fullOn
+        let beforePreview = engine.payloads.count
+        optionReads.reset()
+        service.previewWebPropertyValue(.string("b"), for: pick, record: optionRecord)
+        let optionPreview = try JSONSerialization.jsonObject(with: Data(engine.payloads.last!.utf8)) as! [String: [String: Any]]
+        check(optionReads.urls.count == 2 && engine.payloads.count == beforePreview + 1
+            && optionPreview["pick"]?["value"] as? String == "b" && service.overrides["pick"] == nil,
+            "preview shares definitions and current defaults but must not persist the preview value")
         optionReads.reset(); let beforeDelta = engine.payloads.count
         service.updateWebPropertyValue(.string("b"), for: pick, record: optionRecord)
         updateObservations["deltaProjectReads"] = optionReads.urls.count
@@ -296,6 +303,15 @@ CACHE_CHECKS = r'''
             && service.overrides["pick"] == .string("b") && delta["pick"]?["value"] as? String == "b",
             "delta property update still reads the committed value and publishes once")
         updateObservations["deltaPayload"] = delta
+        service.savesWebPropertyOverrides = false
+        let expectedBeforeFailedSave = service.overrides
+        let beforeFailedSave = engine.payloads.count
+        service.updateWebPropertyValue(.string("other"), for: pick, record: optionRecord)
+        let failed = try JSONSerialization.jsonObject(with: Data(engine.payloads.last!.utf8)) as! [String: [String: Any]]
+        check(engine.payloads.count == beforeFailedSave + 1 && service.overrides == expectedBeforeFailedSave
+            && failed["pick"]?["value"] as? String == "b",
+            "an uncommitted edit cannot replace the published value")
+        service.savesWebPropertyOverrides = true
         engine.targets.removeAll()
         optionReads.reset(); let beforeInactive = engine.payloads.count
         service.updateWebPropertyValue(.number(0), for: mode, record: optionRecord)
@@ -426,6 +442,35 @@ BINDING_CHECKS = r'''
         url: folder.appendingPathComponent("bundled.png"), prepared: context, expectedReads: 0)
     try run("prepared-preset", key: "renamedMedia", kind: nil, raw: "images/alternate.png", expectedKind: .pathlikePreset,
         url: images.appendingPathComponent("alternate.png"), prepared: context, expectedReads: 0)
+    let liveDefinitions = (0..<120).map { index in
+        SteamWorkshopWebPropertyDefinition(key: "note\(index)", title: "Note", kind: .text,
+            runtimeType: "text", order: index, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .string("淡水 Lake"), options: [])
+    }
+    try Data("swap".utf8).write(to: images.appendingPathComponent("updated.png"))
+    let authoredPaths = ["images/alternate.png", "images/updated.png"]
+    for (index, path) in authoredPaths.enumerated() {
+        try Data("{\"preset\":{\"renamedMedia\":\"\(path)\",\"note0\":\"Current note \(index)\"}}".utf8).write(to: project, options: .atomic)
+        let expectedFile = folder.appendingPathComponent(path)
+        for overrides in [nil, ["note0": SteamWorkshopWebPropertyValue.string("Preview")]] {
+            optionReads.reset()
+            let json = service.effectiveWebPropertiesJSONString(for: record, definitions: liveDefinitions, valuesOverride: overrides)!
+            check(optionReads.urls == [project], "whole live property bag reads the authored shell only once")
+            let object = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: [String: Any]]
+            check(object.count == 121 && object["renamedMedia"]?["value"] as? String == expectedFile.path
+                && object["note0"]?["value"] as? String == (overrides?["note0"]?.stringValue ?? "Current note \(index)"),
+                "preserve authored resource, a later edit and ordinary overrides together")
+            optionReads.reset()
+            let grants = service.resolvedWebResourceGrants(for: record, definitions: liveDefinitions,
+                valuesOverride: overrides, effectiveRootURL: folder)
+            check(optionReads.urls == [project],
+                "whole live grant projection reads the authored shell only once")
+            check(grants.contains { $0.kind == .file && $0.url == expectedFile }
+                && !grants.contains { $0.allowsCanonicalURL(sibling) },
+                "only the actual current bundled target is granted")
+        }
+    }
     print("web-binding-projection:" + String(decoding: try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys]), as: UTF8.self))
     print("web-binding-reads:" + String(decoding: try JSONSerialization.data(withJSONObject: reads, options: [.sortedKeys]), as: UTF8.self))
     return rows
@@ -438,7 +483,10 @@ def harness_source() -> str:
     source = source.replace('import Foundation\n', 'import Foundation\nimport Combine\n', 1)
     source = source.replace('@MainActor final class SteamWorkshopService {', r'''@MainActor final class SteamWorkshopService {
     let objectWillChange = ObservableObjectPublisher()
-    func saveWebPropertyOverrides(_ values: [String: SteamWorkshopWebPropertyValue], for record: SteamWorkshopDownloadRecord) { overrides = values }
+    var savesWebPropertyOverrides = true
+    func saveWebPropertyOverrides(_ values: [String: SteamWorkshopWebPropertyValue], for record: SteamWorkshopDownloadRecord) {
+        if savesWebPropertyOverrides { overrides = values }
+    }
     func updateWebPropertyBookmark(for definition: SteamWorkshopWebPropertyDefinition,
         value: SteamWorkshopWebPropertyValue, record: SteamWorkshopDownloadRecord) {}
     func clearWebPropertyBookmarks(for record: SteamWorkshopDownloadRecord) { bookmarks.removeAll() }
@@ -527,8 +575,8 @@ class WebRuntimeCacheTests(unittest.TestCase):
         output = run_harness(self, harness_source(), 'web-runtime-cache-pass')
         observations = json.loads(next(line.removeprefix('web-property-update-observations:')
             for line in output.splitlines() if line.startswith('web-property-update-observations:')))
-        for name, expected in {'fullOffProjectReads': 3, 'fullOnProjectReads': 3,
-                               'deltaProjectReads': 5, 'inactiveProjectReads': 1}.items():
+        for name, expected in {'fullOffProjectReads': 2, 'fullOnProjectReads': 2,
+                               'deltaProjectReads': 2, 'inactiveProjectReads': 1}.items():
             with self.subTest(observation=name):
                 self.assertEqual(observations[name], expected, output)
 

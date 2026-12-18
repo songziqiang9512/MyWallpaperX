@@ -68,6 +68,7 @@ let testPlaybackScript = webWallpaperPlaybackScript
     func recordDiagnostic(type: String, severity: Severity, message: String, screenID: CGDirectDisplayID?, url: String?) {}
     func ensureFrameEndpointLeaseRenewalTimer() {}
     func refreshAudioSpectrumDemand() {}
+    func directoryReplayScript(for webView: WKWebView) -> String { "" }
     func applyCompatibilitySnapshot(to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint, webView: WKWebView) {}
     private func publishNavigationDecision(_ decision: NavigationDecision, targetURL: URL?, webView: WKWebView) {}
     static func webWallpaperPlaybackScript(paused: Bool) -> String {

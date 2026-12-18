@@ -140,6 +140,18 @@ nonisolated final class InspectorMetadataWorkProbe: @unchecked Sendable {
             checks["initial-index-preserves-known-fields-and-offline-rows"] = rows.count == 6
                 && rows.map(\.duration) == [3, 12, 1, 1, 14, nil]
                 && rows.map(\.resolution) == ["kept", "68 × 68", "original", "64 × 32", nil, "offline"]
+            let candidates = [
+                VideoWallpaper(title: "prefix", path: missing.path, fileSize: 1, duration: 2, resolution: "kept"),
+                VideoWallpaper(title: "known-size", path: opposite.path, fileSize: 1, duration: 2),
+                VideoWallpaper(title: "size-only", path: h264.path, duration: 2, resolution: "kept"),
+                VideoWallpaper(title: "missing", path: missing.path),
+                VideoWallpaper(title: "known", path: original.path, fileSize: 3, duration: 2, resolution: "kept"),
+                VideoWallpaper(title: "missing-meta", path: audioOnly.path, duration: 14)
+            ]
+            let (early, offsets) = await VideoLibraryIndex.initialFileSizes(candidates, startingAt: 1)
+            checks["startup-size-receipts-and-media-offsets-use-the-captured-snapshot"] =
+                early.map { $0.0.id } == [candidates[2].id, candidates[5].id]
+                && offsets == [1, 5]
             let work = [diagonal, opposite, h264, original, audioOnly, missing].map { InspectorMetadataWorkProbe.shared.snapshot($0.path) }
             for (stage, counts) in [("library-asset", [0,1,1,1,1,0]), ("library-duration", [0,0,1,1,0,0]),
                                     ("library-track", [0,1,0,1,1,0])] {

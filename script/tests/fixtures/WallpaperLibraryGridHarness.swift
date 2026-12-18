@@ -44,29 +44,6 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
     }
 }
 
-@MainActor final class GridDropInfo: NSObject, NSDraggingInfo {
-    let draggingPasteboard: NSPasteboard
-    let source: NSView?
-    var draggingSource: Any? { source }
-    var draggingDestinationWindow: NSWindow? { source?.window }
-    var draggingSourceOperationMask: NSDragOperation { [.copy, .move] }
-    var draggingLocation = NSPoint.zero
-    var draggedImageLocation = NSPoint.zero
-    var draggedImage: NSImage? { nil }
-    var draggingSequenceNumber = 1
-    var draggingFormation: NSDraggingFormation = .default
-    var animatesToDestination = false
-    var numberOfValidItemsForDrop = 1
-    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
-    init(source: NSView?, board: NSPasteboard) { self.source = source; draggingPasteboard = board }
-    func slideDraggedImage(to screenPoint: NSPoint) {}
-    override func namesOfPromisedFilesDropped(atDestination dropDestination: URL) -> [String]? { nil }
-    func resetSpringLoading() {}
-    func enumerateDraggingItems(options enumOpts: NSDraggingItemEnumerationOptions, for view: NSView?,
-        classes classArray: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any],
-        using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
-}
-
 @main struct WallpaperLibraryGridHarness {
     static func pump() {
         let until = Date().addingTimeInterval(0.03)
@@ -302,6 +279,19 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let nextRowFrame = flow.layoutAttributesForItem(at: IndexPath(item: 5, section: 0))!.frame
         checks["native-grid-default-five-and-steam-spacing"] = metrics.columns == 5
             && secondFrame.minX - firstFrame.maxX >= 8 && nextRowFrame.minY - firstFrame.maxY == 10
+        // Exercise a warm positional lookup before and after a native move.
+        var nativeSelection = WallpaperLibrarySelectionState()
+        nativeSelection.references = [values[2].reference]
+        nativeSelection.focusedReference = values[2].reference
+        update(selection: nativeSelection)
+        let originalIndex = collection.selectionIndexPaths == [IndexPath(item: 2, section: 0)]
+        var reordered = values
+        reordered.swapAt(2, 3)
+        update(selection: nativeSelection, items: reordered)
+        let movedIndex = collection.selectionIndexPaths == [IndexPath(item: 3, section: 0)]
+        update(selection: .init())
+        checks["native-selection-uses-new-positions-after-reorder"] = originalIndex && movedIndex
+            && collection.selectionIndexPaths.isEmpty
         let factoriesBeforeMetadata = factoryCalls, hidesBeforeMetadata = hiddenCells
         let metadataCell = controller.collection.item(at: IndexPath(item: 0, section: 0))!
         let old = values[0]

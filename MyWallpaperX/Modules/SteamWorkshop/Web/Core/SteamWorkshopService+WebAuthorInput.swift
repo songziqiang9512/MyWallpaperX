@@ -13,6 +13,7 @@ nonisolated final class WebAuthorFileReader {
     private var attemptedProjects = Set<URL>()
     private var revisions: [URL: WebAuthorFileRevision] = [:]
     private var references: [WebAuthorDependencyReference] = []
+    private var referenceKeys = Set<DependencyReceiptKey>()
     private(set) var unstable = false
 
     private func key(_ url: URL) -> URL { url.resolvingSymlinksInPath().standardizedFileURL }
@@ -38,8 +39,27 @@ nonisolated final class WebAuthorFileReader {
         observe(url).state != nil
     }
 
+    // Swift String equality folds canonically equivalent spellings. File
+    // systems need not: compare the exact path bytes before removing a receipt.
+    private struct DependencyReceiptKey: Hashable {
+        let path: Data
+        let source: Data
+        let root: Data
+        let resolved: Data?
+
+        init(_ receipt: WebAuthorDependencyReference) {
+            path = Data(receipt.path.utf8)
+            source = Data(receipt.sourceURL.absoluteString.utf8)
+            root = Data(receipt.rootURL.absoluteString.utf8)
+            resolved = receipt.resolvedURL.map { Data($0.absoluteString.utf8) }
+        }
+    }
+
     func recordDependency(_ path: String, source: URL, root: URL, resolved: URL?) {
-        references.append(.init(path: path, sourceURL: source, rootURL: root, resolvedURL: resolved))
+        let receipt = WebAuthorDependencyReference(path: path, sourceURL: source, rootURL: root, resolvedURL: resolved)
+        // Warm validation needs each actual resolver observation once. Keep
+        // both receipts if the same spelling changed target during capture.
+        if referenceKeys.insert(DependencyReceiptKey(receipt)).inserted { references.append(receipt) }
     }
 
     private func openRegular(_ url: URL) -> (FileHandle, stat)? {
@@ -53,20 +73,23 @@ nonisolated final class WebAuthorFileReader {
         return (FileHandle(fileDescriptor: fd, closeOnDealloc: true), before)
     }
 
-    func summary(_ supplied: URL) -> Observation? {
+    func summary(_ supplied: URL, needsWholeFileServiceWorkerSignal: Bool) -> Observation? {
         let url = key(supplied)
         let revision = observe(url)
         guard !Task.isCancelled, let (handle, before) = openRegular(url) else { return nil }
         defer { try? handle.close() }
         let size = Int(before.st_size)
         let maximum = SteamWorkshopService.webStaticAnalysisMaximumFileBytes
-        let data: Data
+        let scan: (content: String, isTruncated: Bool)?
         var extraServiceWorker = false
         do {
             if size <= 1024 * 1024 {
-                data = try handle.read(upToCount: size + 1) ?? Data()
+                let data = try handle.read(upToCount: size + 1) ?? Data()
                 guard data.count == size else { unstable = true; return nil }
-                extraServiceWorker = size > maximum && WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
+                scan = SteamWorkshopService.webStaticAnalysisContent(data: data)
+                if needsWholeFileServiceWorkerSignal, size > maximum {
+                    extraServiceWorker = WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
+                }
             } else {
                 let half = maximum / 2
                 let prefix = try handle.read(upToCount: half) ?? Data()
@@ -74,17 +97,10 @@ nonisolated final class WebAuthorFileReader {
                 try handle.seek(toOffset: UInt64(size - half))
                 let suffix = try handle.read(upToCount: half) ?? Data()
                 guard prefix.count == half, suffix.count == half else { unstable = true; return nil }
-                data = prefix + suffix
+                scan = (SteamWorkshopService.webTruncatedStaticAnalysisContent(prefix: prefix, suffix: suffix), true)
             }
         } catch { return nil }
         if !revision.isCurrent { unstable = true }
-        let scan: (content: String, isTruncated: Bool)?
-        if size > 1024 * 1024 {
-            let half = maximum / 2
-            scan = (String(decoding: data.prefix(half), as: UTF8.self)
-                + "\n/* static analysis truncated */\n"
-                + String(decoding: data.suffix(half), as: UTF8.self), true)
-        } else { scan = SteamWorkshopService.webStaticAnalysisContent(data: data) }
         return scan.map { Observation(content: $0.content, isTruncated: $0.isTruncated,
             containsServiceWorker: extraServiceWorker) }
     }
@@ -124,14 +140,16 @@ extension SteamWorkshopService {
         }
         let candidateRoots: [Root]
         let pathlikePresetValues: [String: SteamWorkshopWebPropertyValue]
-        var pathlikeKeys: Set<String> { Set(pathlikePresetValues.keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }) }
+        var pathlikeKeys: Set<String> { Self.normalizedPathlikeKeys(pathlikePresetValues) }
+
+        static func normalizedPathlikeKeys(_ presets: [String: SteamWorkshopWebPropertyValue]) -> Set<String> {
+            Set(presets.keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        }
 
         nonisolated static func make(record: SteamWorkshopDownloadRecord,
             presets: [String: SteamWorkshopWebPropertyValue], roots: [Root]) -> Self {
-            Self(candidateRoots: roots, pathlikePresetValues: record.isDependencyBackedWeb ? presets.filter {
-                guard let path = $0.value.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return false }
-                return SteamWorkshopService.fallbackResourceSemantic(forKey: $0.key, rawPath: path) != nil
-            } : [:])
+            Self(candidateRoots: roots,
+                pathlikePresetValues: record.isDependencyBackedWeb ? SteamWorkshopService.webResourcePathLikePresetValues(presets) : [:])
         }
     }
 

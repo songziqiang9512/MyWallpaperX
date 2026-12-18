@@ -9,15 +9,15 @@ nonisolated extension SceneShaderPreprocessor.State {
     /// from a later conditional block by code still fails: the author may
     /// have lost an opening directive, and the following block would then
     /// change which lines execute.
-    nonisolated static func recoverableRedundantEndifLines(
+    nonisolated static func recoverableRedundantEndifLine(
         in lines: [Substring]
-    ) -> Set<Int> {
+    ) -> Int? {
         var depth = 0
         var inBlockComment = false
         var justClosedTopLevel = false
         var pendingCandidate: Int?
         var codeAfterCandidate = false
-        var recovered: [Int] = []
+        var recovered: Int?
 
         for (offset, substring) in lines.enumerated() {
             let lexical = SceneShaderLexicalScanner.scan(
@@ -40,8 +40,8 @@ nonisolated extension SceneShaderPreprocessor.State {
                     // block means the duplicate may have closed a lost
                     // opening directive; only a directly adjacent block
                     // keeps the duplicate provably inert.
-                    if codeAfterCandidate { return [] }
-                    recovered.append(candidate)
+                    if codeAfterCandidate { return nil }
+                    recovered = candidate
                     pendingCandidate = nil
                 }
                 depth += 1
@@ -52,14 +52,14 @@ nonisolated extension SceneShaderPreprocessor.State {
                     justClosedTopLevel = depth == 0
                 } else if justClosedTopLevel,
                           pendingCandidate == nil,
-                          recovered.isEmpty {
+                          recovered == nil {
                     pendingCandidate = offset + 1
                     justClosedTopLevel = false
                 } else {
-                    return []
+                    return nil
                 }
             case .elifExpression, .elseDirective:
-                guard depth > 0, pendingCandidate == nil else { return [] }
+                guard depth > 0, pendingCandidate == nil else { return nil }
                 justClosedTopLevel = false
             default:
                 justClosedTopLevel = false
@@ -68,12 +68,8 @@ nonisolated extension SceneShaderPreprocessor.State {
         // Exactly one recovery is accepted: the between-blocks duplicate, or
         // the trailing duplicate whose following lines are unconditionally
         // live (an inert `#endif` there cannot change which lines execute).
-        if let pendingCandidate {
-            guard depth == 0, recovered.isEmpty else { return [] }
-            return Set([pendingCandidate])
-        }
-        guard depth == 0, recovered.count == 1 else { return [] }
-        return Set(recovered)
+        guard depth == 0 else { return nil }
+        return pendingCandidate ?? recovered
     }
 
     nonisolated mutating func handle(

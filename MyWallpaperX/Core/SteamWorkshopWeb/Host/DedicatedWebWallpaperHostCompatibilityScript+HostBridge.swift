@@ -384,7 +384,12 @@ let webCompatibilityScriptHostBridge = #"""
     const { signatures, properties } = snapshot;
     const previous = state.applied?.listener === listener && state.applied.callback === callback
       ? state.applied.signatures : null;
-    const changed = Array.from(signatures).filter(([key, value]) => previous?.get(key) !== value);
+    const changed = [];
+    // Compare entries in the prepared order. Parse only changed values to
+    // preserve isolation without copying the complete signature map.
+    for (const entry of signatures) {
+      if (previous?.get(entry[0]) !== entry[1]) changed.push(entry);
+    }
     const consume = function(notify) {
       state.applied = { listener, callback, signatures };
       if (state.pending === snapshot) {
@@ -401,9 +406,10 @@ let webCompatibilityScriptHostBridge = #"""
       return;
     }
     // The prepared comparison values also isolate nested data from author mutations.
-    const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(
-      changed.map(([key, value]) => [key, JSON.parse(value)[0]])
-    ));
+    for (const entry of changed) {
+      entry[1] = JSON.parse(entry[1])[0];
+    }
+    const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(changed));
     const applyResult = myWallpaperInvokeUserPropertyCallback(listener, callback, authorProperties);
     if (applyResult.completed === true) {
       consume(true);
@@ -627,7 +633,10 @@ let webCompatibilityScriptHostBridge = #"""
     for (const context of audioContextInstances) {
       if (context.__mwxAudioOutput) context.__mwxAudioOutput.gain.gain.value = volume;
     }
-    for (const node of new Set(wallpaperMediaNodes().concat(audioStreams, wallpaperActiveMediaNodes()))) {
+    const mediaNodes = wallpaperMediaNodes();
+    for (const stream of audioStreams) mediaNodes.add(stream);
+    for (const node of wallpaperActiveMediaNodes()) mediaNodes.add(node);
+    for (const node of mediaNodes) {
       if (!node) continue;
       try { applyWallpaperMediaVolume(node, volume); } catch (_) {}
     }
@@ -641,7 +650,8 @@ let webCompatibilityScriptHostBridge = #"""
   window.__myWallpaperSetPlaybackRate = function(value, overridesUnregisteredMedia = false) {
     const playbackRate = Math.max(0.25, Math.min(2, Number(value) || 1));
     window.__myWallpaperLastHostPlaybackRate = playbackRate;
-    const registeredMedia = new Set(wallpaperMediaNodes().concat(audioStreams));
+    const registeredMedia = wallpaperMediaNodes();
+    for (const stream of audioStreams) registeredMedia.add(stream);
     for (const node of registeredMedia) {
       if (!node) continue;
       try { applyWallpaperMediaRate(node, playbackRate); } catch (_) {}
@@ -725,8 +735,9 @@ let webCompatibilityScriptHostBridge = #"""
         hostLogger?.post('audio.context-state.error', error && error.message ? error.message : error);
       }
     }
-    const mediaNodes = Array.from(document.querySelectorAll('audio,video'));
-    for (const node of new Set(mediaNodes.concat(audioStreams))) {
+    const mediaNodes = new Set(document.querySelectorAll('audio,video'));
+    for (const stream of audioStreams) mediaNodes.add(stream);
+    for (const node of mediaNodes) {
       if (!node) continue;
       try {
         if (paused) {

@@ -200,6 +200,42 @@ enum Harness {
         return value
     }
 
+    static func warmAllocationChecks(
+        staticHistory: State.PreparedExecution, initial: State.Transition, allocation historyAllocation: State.Allocation,
+        graph historyGraph: Graph, plan historyPlan: Plan, pair historyPair: Pair.EffectStep,
+        repeatGraph repeatHistoryGraph: Graph, repeatPlan repeatHistoryPlan: Plan, repeatPair repeatHistoryPair: Pair.EffectStep,
+        firstIdentity q1: Graph.TextureIdentity, secondIdentity q2: Graph.TextureIdentity,
+        rawPrevious: State
+    ) -> [String: Bool] {
+        let preparedHistory2 = require(State.reduce(preparedExecution: staticHistory,
+            allocation: historyAllocation, effectGeneration: 1, resetGeneration: 1,
+            previous: initial.nextState))
+        let historyWarm = require(State.reduce(
+            graph: historyGraph, targetPlan: historyPlan, pairStep: historyPair,
+            allocation: historyAllocation, effectGeneration: 1, resetGeneration: 1,
+            previous: rawPrevious))
+        let repeatPrepared = prepared(repeatHistoryGraph, repeatHistoryPlan, repeatHistoryPair)
+        let mixedInvalidAllocations: [(State.Allocation, String)] = [
+            (.init(generation: 1, resources: historyAllocation.resources.filter { $0.key != q1 }), "missingIdentity"),
+            (allocation(plan: historyPlan, generation: 1, prefix: "bad", tokenOverrides: [q1: " \n "]), "missingIdentity"),
+            (allocation(plan: historyPlan, generation: 1, prefix: "bad",
+                tokenOverrides: [q1: "same-physical", q2: "same-physical"]), "physicalAlias"),
+            (allocation(plan: repeatHistoryPlan, generation: 1, prefix: "bad"), "descriptorMismatch"),
+        ]
+        return [
+            "unchanged-history-warm": preparedHistory2 == historyWarm,
+            "same-generation-changed-plan-retains-descriptor-priority": failureCode(State.reduce(
+                preparedExecution: repeatPrepared, allocation: historyAllocation,
+                effectGeneration: 1, resetGeneration: 1,
+                previous: initial.nextState)) == "descriptorMismatch",
+            "warm-invalid-maps-retain-failure-order": mixedInvalidAllocations.allSatisfy { allocation, failure in
+                failureCode(State.reduce(preparedExecution: staticHistory, allocation: allocation,
+                    effectGeneration: 1, resetGeneration: 1,
+                    previous: initial.nextState)) == failure
+            }
+        ]
+    }
+
     static func failureCode<T>(_ result: Result<T, State.Failure>) -> String {
         if case let .failure(failure) = result { return failure.rawValue }
         return "accepted"

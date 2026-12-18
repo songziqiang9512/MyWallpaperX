@@ -282,7 +282,7 @@ fragment Output f(texture2d<float> g_Texture0 [[texture(0)]],
             for reflected in (
                 {"name": "unknownTexture", "binding": slot},
                 {"name": f"g_Texture{slot}", "binding": slot + 1},
-                {"name": "g_Texture8", "binding": 8},
+                {"name": "g_Texture10", "binding": 10},
             ):
                 with self.subTest(slot=slot, reflected=reflected):
                     self.assertEqual(build(slot, reflected=reflected), {"builderFailure": "texture"})

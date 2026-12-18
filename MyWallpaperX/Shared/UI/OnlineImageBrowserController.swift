@@ -31,8 +31,9 @@ import Combine
     private var browseRenderPending = false
     private var projectedItems: [WallpaperContentItem] = []
     private var projectedArtworks: [OnlineImageArtwork] = []
-    private var artworkByReference: [WallpaperReference: OnlineImageArtwork] = [:]
-    private var contentByReference: [WallpaperReference: WallpaperContentItem] = [:]
+    // Share one offset index unless a local record has a byte-distinct source ID.
+    private var artworkPositions: [WallpaperReference: Int] = [:]
+    private var contentPositions: [WallpaperReference: Int] = [:]
     private var localRevision: UInt64?
     private var cardTransitions: GridCardTransitionController { grid.cardTransitionController }
     private var previousAuthorIdentifier: String?
@@ -74,7 +75,7 @@ import Combine
     var selectedContent: WallpaperContentItem? {
         let state = currentSelection()
         guard !state.isSelecting, state.references.count == 1, let reference = state.references.first else { return nil }
-        return contentByReference[reference]
+        return contentPositions[reference].map { projectedItems[$0] }
     }
     var orderedSelection: [WallpaperReference] {
         let references = currentSelection().references
@@ -211,18 +212,21 @@ import Combine
 
     private var page: WallpaperLibraryPage { session.source == .wallhaven ? .wallhaven : .pixiv }
     private func values() -> [WallpaperContentItem] {
-        if projectedArtworks != session.state.items || localRevision != library.snapshot.revision {
-            projectedArtworks = session.state.items; localRevision = library.snapshot.revision
-            var artworks = Dictionary<WallpaperReference, OnlineImageArtwork>(minimumCapacity: projectedArtworks.count)
-            var contents = Dictionary<WallpaperReference, WallpaperContentItem>(minimumCapacity: projectedArtworks.count)
-            projectedItems = projectedArtworks.map { artwork in
+        let rows = session.state.items, revision = library.snapshot.revision
+        if projectedArtworks != rows || localRevision != revision {
+            var artworks = Dictionary<WallpaperReference, Int>(minimumCapacity: rows.count)
+            var distinctContents: [WallpaperReference: Int]?
+            let items = rows.enumerated().map { offset, artwork in
                 let item = library.localBrowserContent(for: artwork) ?? OnlineImageContentProjection.remote(artwork)
-                artworks[artwork.firstAssetID.reference] = artwork
-                contents[item.reference] = item
+                let key = artwork.firstAssetID.reference
+                if distinctContents == nil, key != item.reference { distinctContents = artworks }
+                artworks[key] = offset
+                distinctContents?[item.reference] = offset
                 return item
             }
-            artworkByReference = artworks
-            contentByReference = contents
+            projectedArtworks = rows; projectedItems = items; localRevision = revision
+            artworkPositions = artworks
+            contentPositions = distinctContents ?? artworks
         }
         return projectedItems
     }
@@ -257,8 +261,8 @@ import Combine
         }
         grid.scrollView.applyRefreshLoading(state.isLoading)
         var selection = currentSelection()
-        let retained = selection.references.filter { contentByReference[$0] != nil }
-        let focus = selection.focusedReference.flatMap { contentByReference[$0] != nil ? $0 : nil }
+        let retained = selection.references.filter { contentPositions[$0] != nil }
+        let focus = selection.focusedReference.flatMap { contentPositions[$0] != nil ? $0 : nil }
         if retained != selection.references || focus != selection.focusedReference {
             selection.references = retained
             selection.focusedReference = focus ?? items.first { retained.contains($0.reference) }?.reference
@@ -323,10 +327,12 @@ import Combine
     // Ready rows reveal during render; a queued native batch gets another
     // chance before drawing and on the existing viewport delivery, not a poll.
     private func revealAuthorGridIfReady() {
+        let visibleItems = grid.items
         guard let ticket = authorTransitionTicket, !projectedItems.isEmpty,
               session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
               projectedArtworks == session.state.items,
-              grid.items.elementsEqual(projectedItems, by: { $0.reference == $1.reference }),
+              (visibleItems.span.isIdentical(to: projectedItems.span)
+                  || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })),
               !grid.collection.visibleItems().isEmpty else { return }
         cardTransitions.commit(ticket, collection: grid.collection)
         authorTransitionTicket = nil
@@ -345,7 +351,16 @@ import Combine
     }
 
     private func artwork(_ content: WallpaperContentItem) -> OnlineImageArtwork? {
-        artworkByReference[content.providerReference]
+        artworkPositions[content.providerReference].map { projectedArtworks[$0] }
+    }
+
+    /// App commands follow the session already published, even before its queued grid render.
+    func currentArtwork(for reference: WallpaperReference) -> OnlineImageArtwork? {
+        let rows = session.state.items
+        if projectedArtworks.span.isIdentical(to: rows.span), artworkPositions.count == rows.count {
+            return artworkPositions[reference].map { rows[$0] }
+        }
+        return rows.first { $0.firstAssetID.reference == reference }
     }
     private func inspect(_ content: WallpaperContentItem) {
         guard acceptsInput, let artwork = artwork(content) else { return }
@@ -371,8 +386,9 @@ import Combine
             busy: artwork.map { library.progress[$0.firstAssetID] != nil } == true,
             fraction: artwork.flatMap { library.progress[$0.firstAssetID] }, refreshToken: session.state.refreshToken, thumbnailRequest: state.thumbnailRequest,
             onPrimary: primary(content), onInspect: { [weak self] in
-                guard let self, acceptsInput, let current = contentByReference[content.reference],
-                      grid.select([current.reference], focus: current.reference) else { return }
+                guard let self, acceptsInput, let position = contentPositions[content.reference] else { return }
+                let current = projectedItems[position]
+                guard grid.select([current.reference], focus: current.reference) else { return }
                 inspect(current)
             })
         card.setOriginalPreviewLoading(isPreviewLoading?(content.providerReference) == true)
@@ -388,59 +404,77 @@ import Combine
     private func refreshVisibleTransfers() {
         guard isViewLoaded, shown else { return }
         for case let card as OnlineImageGridItem in grid.collection.visibleItems() {
-            guard let reference = card.reference, let artwork = artworkByReference[reference] else { continue }
-            let fraction = library.progress[artwork.firstAssetID]
+            guard let reference = card.reference, let position = artworkPositions[reference] else { continue }
+            let fraction = library.progress[projectedArtworks[position].firstAssetID]
             card.applyTransfer(busy: fraction != nil, fraction: fraction)
         }
     }
 
     private func viewport(_ visible: [WallpaperContentItem], _ nearby: [WallpaperContentItem], request: ThumbnailRequest) {
         guard shown else { cancelPrefetch(); return }
-        let nearbyReferences = Set(nearby.map(\.reference))
-        let wanted = nearbyReferences.union(visible.map(\.reference))
-        for key in Array(prefetched.keys) where !wanted.contains(key) { prefetched.removeValue(forKey: key)?.cancel() }
-        for content in nearby + visible {
-            let startsIfMissing = nearbyReferences.contains(content.reference)
-            guard startsIfMissing || prefetched[content.reference] != nil else { continue }
-            if content.publishedAvailability.isAvailable, let path = content.locator.path {
-                let revision = content.metadata.resourceRevision
-                if let old = prefetched[content.reference], old.source.utf8.elementsEqual(path.utf8),
-                   old.revision == revision, old.request == request, !startsIfMissing || old.isWarm() { continue }
-                prefetched.removeValue(forKey: content.reference)?.cancel()
-                guard startsIfMissing else { continue }
-                let cancellation = ThumbnailCacheRequestCancellation()
-                let demand = Prefetch(source: path, revision: revision, request: request, cancel: { cancellation.cancel() })
-                prefetched[content.reference] = demand
-                localThumbnails.load(path: path, request: request, priority: .prefetch, cancellation: cancellation) { [weak demand, cache = localThumbnails.cache] result in
-                    if case .image = result {
-                        demand?.isWarm = { !cancellation.cancelled && cache.hasCachedResult(forKey: path, request: request) }
-                    }
-                }
-            } else if !content.publishedAvailability.isAvailable, let art = artwork(content), let url = art.thumbnailURL ?? art.previewURL {
-                let remote = library.thumbnailRequest(url: url, source: art.source)
-                if let old = prefetched[content.reference], old.source == remote.cacheURL.absoluteString,
-                   old.request == request, !startsIfMissing || old.isWarm() { continue }
-                prefetched.removeValue(forKey: content.reference)?.cancel()
-                guard startsIfMissing else { continue }
-                let task = Task { [weak self] in
-                    let image = await OnlineImageThumbnailCache.shared.image(for: remote, request: request, priority: .prefetch)
-                    guard !Task.isCancelled, image != nil else { return }
-                    self?.prefetched[content.reference]?.isWarm = {
-                        OnlineImageThumbnailCache.shared.hasReadyImage(for: remote, request: request)
-                    }
-                }
-                prefetched[content.reference] = Prefetch(source: remote.cacheURL.absoluteString, revision: nil,
-                    request: request, cancel: { task.cancel() })
-            } else {
-                prefetched.removeValue(forKey: content.reference)?.cancel()
+        let nearbyReferences = Set(nearby.lazy.map(\.reference))
+        if !prefetched.isEmpty {
+            var retained = nearbyReferences
+            // Include only visible keys that actually have an existing lease.
+            // Copy keys, not leases: cancellation still releases each entry now.
+            let before = Array(prefetched.keys)
+            for row in visible where prefetched[row.reference] != nil { retained.insert(row.reference) }
+            for key in before where !retained.contains(key) { prefetched.removeValue(forKey: key)?.cancel() }
+        }
+        // Neighbor order determines start priority. A visible copy of the
+        // same reference still processes its own current facts afterwards.
+        for content in nearby { refreshPrefetch(content, request: request, startsIfMissing: true) }
+        if !prefetched.isEmpty || !nearbyReferences.isEmpty {
+            for content in visible {
+                refreshPrefetch(content, request: request, startsIfMissing: nearbyReferences.contains(content.reference))
             }
         }
         if !session.state.isLoading, !session.state.hasFirstPageFailure,
-           let next = session.state.next, autoLoadedCursor?.request != next,
-           (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
+           let next = session.state.next, autoLoadedCursor?.request != next {
+            if let last = session.state.items.last {
+                let reference = last.firstAssetID.reference
+                guard visible.contains(where: { $0.reference == reference }) else { return }
+            }
             autoLoadedCursor = (next, grid.scrollView.isGridScrolling)
             autoLoadRequestInFlight = true
             session.loadMore()
+        }
+    }
+
+    private func refreshPrefetch(_ content: WallpaperContentItem, request: ThumbnailRequest, startsIfMissing: Bool) {
+        let reference = content.reference, existing = prefetched[reference]
+        guard startsIfMissing || existing != nil else { return }
+        if content.publishedAvailability.isAvailable, let path = content.locator.path {
+            let revision = content.metadata.resourceRevision
+            if let old = existing, old.source.utf8.elementsEqual(path.utf8),
+               old.revision == revision, old.request == request, !startsIfMissing || old.isWarm() { return }
+            prefetched.removeValue(forKey: reference)?.cancel()
+            guard startsIfMissing else { return }
+            let cancellation = ThumbnailCacheRequestCancellation()
+            let demand = Prefetch(source: path, revision: revision, request: request, cancel: { cancellation.cancel() })
+            prefetched[reference] = demand
+            localThumbnails.load(path: path, request: request, priority: .prefetch, cancellation: cancellation) { [weak demand, cache = localThumbnails.cache] result in
+                if case .image = result {
+                    demand?.isWarm = { !cancellation.cancelled && cache.hasCachedResult(forKey: path, request: request) }
+                }
+            }
+        } else if !content.publishedAvailability.isAvailable, let art = artwork(content), let url = art.thumbnailURL ?? art.previewURL {
+            let remote = library.thumbnailRequest(url: url, source: art.source)
+            if let old = existing, old.source == remote.cacheURL.absoluteString,
+               old.request == request, !startsIfMissing || old.isWarm() { return }
+            prefetched.removeValue(forKey: reference)?.cancel()
+            guard startsIfMissing else { return }
+            let task = Task { [weak self] in
+                let image = await OnlineImageThumbnailCache.shared.image(for: remote, request: request, priority: .prefetch)
+                guard !Task.isCancelled, image != nil else { return }
+                self?.prefetched[reference]?.isWarm = {
+                    OnlineImageThumbnailCache.shared.hasReadyImage(for: remote, request: request)
+                }
+            }
+            prefetched[reference] = Prefetch(source: remote.cacheURL.absoluteString, revision: nil,
+                request: request, cancel: { task.cancel() })
+        } else {
+            prefetched.removeValue(forKey: reference)?.cancel()
         }
     }
 

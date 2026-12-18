@@ -344,17 +344,11 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         case .float3x3:
             let values = components.map(Float.init)
             guard values.allSatisfy(\.isFinite) else { return nil }
-            var data = Data(count: type.byteSize)
-            for column in 0 ..< 3 {
-                for row in 0 ..< 3 {
-                    guard write(
-                        values[column * 3 + row],
-                        at: (column * 4 + row) * MemoryLayout<Float>.stride,
-                        into: &data
-                    ) else { return nil }
-                }
-            }
-            return data
+            return packed([
+                SIMD4(values[0], values[1], values[2], 0),
+                SIMD4(values[3], values[4], values[5], 0),
+                SIMD4(values[6], values[7], values[8], 0),
+            ], byteSize: type.byteSize)
         }
     }
 
@@ -371,24 +365,19 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         type: SceneAuthoredShaderValueType
     ) -> Data? {
         guard type == .float4x4 else { return nil }
-        return encodeComponents([
-            matrix.columns.0.x, matrix.columns.0.y,
-            matrix.columns.0.z, matrix.columns.0.w,
-            matrix.columns.1.x, matrix.columns.1.y,
-            matrix.columns.1.z, matrix.columns.1.w,
-            matrix.columns.2.x, matrix.columns.2.y,
-            matrix.columns.2.z, matrix.columns.2.w,
-            matrix.columns.3.x, matrix.columns.3.y,
-            matrix.columns.3.z, matrix.columns.3.w,
-        ].map(Double.init), as: type)
+        let columns = [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
+        guard columns.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }) else {
+            return nil
+        }
+        return packed(columns, byteSize: type.byteSize)
     }
 
     private static func encodeScalar(
         _ value: Float,
         type: SceneAuthoredShaderValueType
     ) -> Data? {
-        guard type == .float else { return nil }
-        return encodeComponents([Double(value)], as: type)
+        guard type == .float, value.isFinite else { return nil }
+        return withUnsafeBytes(of: value) { Data($0) }
     }
 
     private static func encodePointer(
@@ -420,15 +409,7 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         default: return nil
         }
         guard values.count == count, values.allSatisfy(\.isFinite) else { return nil }
-        var data = Data(count: type.byteSize * count)
-        for (index, value) in values.enumerated() {
-            guard write(
-                value,
-                at: index * MemoryLayout<Float>.stride,
-                into: &data
-            ) else { return nil }
-        }
-        return data
+        return packed(values, byteSize: type.byteSize * count)
     }
 
     private static func encodeVectorArray(
@@ -447,28 +428,11 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
     }
 
     private static func packed<T>(_ values: [T], byteSize: Int) -> Data? {
-        var data = Data(count: byteSize)
-        for (index, value) in values.enumerated() {
-            guard write(
-                value,
-                at: index * MemoryLayout<T>.stride,
-                into: &data
-            ) else { return nil }
-        }
-        return data
-    }
-
-    private static func write<T>(
-        _ value: T,
-        at offset: Int,
-        into data: inout Data
-    ) -> Bool {
-        var value = value
-        return withUnsafeBytes(of: &value) { source in
-            guard offset >= 0, offset <= data.count,
-                  source.count <= data.count - offset else { return false }
-            data.replaceSubrange(offset ..< offset + source.count, with: source)
-            return true
+        values.withUnsafeBytes { source in
+            guard source.count <= byteSize else { return nil }
+            var data = Data(source)
+            if source.count < byteSize { data.count = byteSize }
+            return data
         }
     }
 

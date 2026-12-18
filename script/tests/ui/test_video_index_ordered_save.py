@@ -101,7 +101,7 @@ extension WallpaperIndexStore {
     asset_path = Path(cache_assets_override) if cache_assets_override is not None else core / "WallpaperManager+CacheAssets.swift"
     fixture = fixture.replace(declaration(fixture, "    func normalizedPath("), declaration(manager, "    func normalizedPath("))
     if published_assets:
-        start = "            let (sizes, media) = await Self.initialFileSizes(missing)"
+        start = "            let (sizes, media) = await Self.initialFileSizes(rows, startingAt: first)"
         if startup.count(start) != 1:
             raise AssertionError("one initial metadata task required")
         startup = startup.replace(start, "            defer { self?.auditInitialSizeCallbacks += 1 }\n" + start)

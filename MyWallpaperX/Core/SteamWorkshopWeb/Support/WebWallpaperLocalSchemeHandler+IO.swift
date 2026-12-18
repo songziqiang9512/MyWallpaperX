@@ -429,9 +429,7 @@ recordDeny(denied)
             }
             let current = ResolvedResource(fileURL: actualURL, didTraverseSymlink: didTraverseSymlink,
                 matchedRootPath: matchedRootPath, authorizationGeneration: generation)
-            let fileStat = FileStat(fileSize: Int64(facts.st_size), modificationDate: Date(
-                timeIntervalSince1970: Double(facts.st_mtimespec.tv_sec)
-                    + Double(facts.st_mtimespec.tv_nsec) / 1_000_000_000))
+            let fileStat = FileStat(facts)
             let range = WebWallpaperResponseTransformer.supportsTransformation(for: actualURL)
                 ? nil : try Self.byteRange(for: request, totalSize: fileStat.fileSize)
             if let range { try handle.seek(toOffset: UInt64(range.lowerBound)) }

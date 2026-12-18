@@ -144,11 +144,9 @@ import Combine
             if inspector.previewReference != nil { inspector.closePreview() }
             else { inspector.closeInspector() }
         }
-        browser.onSelectionChange = { [weak self, weak session] content in
+        browser.onSelectionChange = { [weak self, weak browser] content in
             guard let self else { return }
-            let artwork = content.flatMap { content in
-                session?.state.items.first { $0.firstAssetID.reference == content.providerReference }
-            }
+            let artwork = content.flatMap { browser?.currentArtwork(for: $0.providerReference) }
             inspector.syncSelection(content: content, artwork: artwork, onAuthor: { [weak self] author in
                 self?.openAuthor(author, from: page)
             })
@@ -191,8 +189,8 @@ import Combine
     }
     var selectedContent: WallpaperContentItem? { browser(for: workspace.presentation.page)?.selectedContent }
     func inspectSelected() {
-        guard let content = selectedContent, let session = session(for: workspace.presentation.page),
-              let artwork = session.state.items.first(where: { $0.firstAssetID.reference == content.providerReference }) else { return }
+        guard let browser = browser(for: workspace.presentation.page), let content = browser.selectedContent,
+              let artwork = browser.currentArtwork(for: content.providerReference) else { return }
         inspector.inspectOnlineArtwork(artwork, onAuthor: { [weak self] author in
             guard let self else { return }
             self.openAuthor(author, from: self.workspace.presentation.page)
@@ -200,13 +198,14 @@ import Combine
     }
     func previewSelected() { if let content = selectedContent { _ = inspector.preview(content: content) } }
     func selectedPrimaryAction() -> (title: String, action: () -> Void)? {
-        guard let content = selectedContent, isSwitching?(content.reference) != true else { return nil }
+        guard let browser = browser(for: workspace.presentation.page), let content = browser.selectedContent,
+              isSwitching?(content.reference) != true else { return nil }
         if content.publishedAvailability.isPublishedLocally {
             let title = workspace.isPlaying(content.reference) ? String(localized: "Stop Playback") : content.capabilities.contains(.play) ? String(localized: "Set as Wallpaper") : String(localized: "Redownload")
             return commands.makePrimaryAction(for: content).map { (title, $0) }
         }
-        guard content.capabilities.contains(.download), let session = session(for: workspace.presentation.page),
-              let artwork = session.state.items.first(where: { $0.firstAssetID.reference == content.providerReference }),
+        guard content.capabilities.contains(.download),
+              let artwork = browser.currentArtwork(for: content.providerReference),
               library.progress[artwork.firstAssetID] == nil else { return nil }
         return (String(localized: "Download Original"), { [weak self] in self?.library.downloadArtwork(artwork) })
     }
@@ -312,9 +311,8 @@ import Combine
     }
 
     private func menu(_ content: WallpaperContentItem, source: OnlineImageSource) -> NSMenu? {
-        let session = source == .wallhaven ? wallhaven : pixiv
         let selectionSession = workspace.presentation.selectionState.sessionID
-        guard let artwork = session.state.items.first(where: { $0.firstAssetID.reference == content.providerReference }) else { return nil }
+        guard let artwork = browsers[source]?.currentArtwork(for: content.providerReference) else { return nil }
         let menu = content.publishedAvailability.isPublishedLocally
             ? commands.contextMenu(for: [content], includeRecoverySourcePage: false) ?? NSMenu() : NSMenu()
         menu.autoenablesItems = false

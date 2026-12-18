@@ -38,13 +38,17 @@ nonisolated struct SceneShaderCompletedCacheStorage<Key: Hashable, Value> {
         }
         guard maximumEntries > 0, cost >= 0, cost <= maximumBytes else { return false }
         if entries.count >= maximumEntries || cost > maximumBytes - retainedBytes {
-            let oldest = entries.sorted {
-                $0.value.lastAccess < $1.value.lastAccess
-            }.map(\.key)
-            for victim in oldest {
-                guard entries.count >= maximumEntries || cost > maximumBytes - retainedBytes else { break }
-                if let removed = entries.removeValue(forKey: victim) {
-                    retainedBytes -= removed.cost
+            // When one victim is enough, find it without
+            // materializing and sorting every key under the owner lock.
+            if let victim = entries.min(by: { $0.value.lastAccess < $1.value.lastAccess }),
+               cost <= maximumBytes - retainedBytes + victim.value.cost {
+                entries.removeValue(forKey: victim.key)
+                retainedBytes -= victim.value.cost
+            } else {
+                for (victim, entry) in entries.sorted(by: { $0.value.lastAccess < $1.value.lastAccess }) {
+                    entries.removeValue(forKey: victim)
+                    retainedBytes -= entry.cost
+                    if cost <= maximumBytes - retainedBytes { break }
                 }
             }
         }
@@ -52,6 +56,24 @@ nonisolated struct SceneShaderCompletedCacheStorage<Key: Hashable, Value> {
         entries[key] = .init(value: value, cost: cost, lastAccess: access)
         retainedBytes += cost
         return true
+    }
+}
+
+nonisolated enum SceneShaderCacheDiskRetention {
+    /// Frontend and preparation historically count all nonhidden entries in
+    /// their private directories, and treat unavailable dates as oldest.
+    static func prune(_ directory: URL, retainedEntryLimit: Int) {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+        ), files.count > retainedEntryLimit else { return }
+        let ordered = files.map { url in
+            (url, (try? url.resourceValues(forKeys: keys).contentModificationDate) ?? .distantPast)
+        }.sorted { $0.1 > $1.1 }
+        for (url, _) in ordered.dropFirst(retainedEntryLimit) {
+            try? manager.removeItem(at: url)
+        }
     }
 }
 

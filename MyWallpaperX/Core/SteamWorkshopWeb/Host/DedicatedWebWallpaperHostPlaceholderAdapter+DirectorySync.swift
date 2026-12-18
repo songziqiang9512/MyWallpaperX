@@ -45,8 +45,22 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         return properties
     }
 
+    // Retire the old result, but keep its queue slot until completion. A rapid
+    // sequence of request/revision changes therefore schedules only the latest.
+    func invalidateFetchAllDirectorySync() {
+        directorySyncRequestID &+= 1
+        deferredDirectorySyncWorkItem?.cancel()
+        deferredDirectorySyncWorkItem = nil
+        if directoryScanState == .scanAgain { directoryScanState = .scanning }
+    }
+
     func syncFetchAllDirectoryProperties() {
         guard let request = currentRequest else { return }
+        guard directoryScanState == .idle else {
+            directoryScanState = .scanAgain
+            return
+        }
+        directoryScanState = .scanning
         // A watch event after a slider edit must not force a cold decode on the main thread.
         let fetchAll = cachedResourceProperties?.fetchAll
         directorySyncRequestID &+= 1
@@ -61,14 +75,16 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 rootURL: request.rootURL, grants: request.resourceGrants, cancellation: cancellation
             )
             DispatchQueue.main.async { [weak self] in
-                guard let self,
-                      requestID == self.directorySyncRequestID,
-                      self.phase == .ready || self.phase == .launching,
-                      self.currentRequest?.id == request.id,
-                      self.currentRequest?.resourceRevision == request.resourceRevision else {
-                    return
+                guard let self else { return }
+                // A filesystem event is not a new authority: publish this usable
+                // result first. The follow-up diffs against the committed snapshot.
+                let scanAgain = self.directoryScanState == .scanAgain
+                self.directoryScanState = .idle
+                guard self.phase == .ready || self.phase == .launching else { return }
+                if requestID == self.directorySyncRequestID {
+                    self.applyFetchAllDirectorySyncResult(result)
                 }
-                self.applyFetchAllDirectorySyncResult(result)
+                if scanAgain { self.syncFetchAllDirectoryProperties() }
             }
         }
     }
@@ -79,8 +95,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         rootURL: URL, grants: [WebWallpaperResourceGrant],
         cancellation: WebWallpaperLocalSchemeHandler.RequestCancellation? = nil
     ) -> FetchAllDirectorySyncResult {
-        var seenPropertyNames = Set<String>()
-        var watchedDirectoriesByProperty: [String: String] = [:]
+        var watchedDirectoryPaths = Set<String>()
         var snapshotsByProperty: [String: DirectorySnapshot] = [:]
         var hasFetchAllDirectory = false
         var changeNotifications: [FetchAllDirectoryNotification] = []
@@ -92,7 +107,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let directoryPath = property.path
             // An unselected directory cannot change through filesystem events.
             // Property updates will trigger the next synchronization themselves.
-            seenPropertyNames.insert(propertyName)
             let canonicalPath = directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? nil : WebWallpaperResourceGrant.authorizedURL(URL(fileURLWithPath: directoryPath),
                     kind: .directory, rootURL: rootURL, grants: grants)?.path
@@ -110,15 +124,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             hasFetchAllDirectory = hasFetchAllDirectory || (!directoryPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && nextStatus.errorMessage != "directory_not_authorized" && cancellation?.isCancelled != true)
             let nextSnapshot = nextStatus.snapshot
-            snapshotsByProperty[propertyName] = nextSnapshot
+            let previousSnapshot = previousSnapshots[propertyName]
 
             if nextStatus.isAccessible, let sourcePath = nextSnapshot.sourceDirectoryPath {
                 // Watch the same canonical directory that produced the value.
                 // A later symlink retarget is resolved by the next synchronization.
-                watchedDirectoriesByProperty[propertyName] = sourcePath
+                watchedDirectoryPaths.insert(sourcePath)
             }
 
-            let previousFiles = previousSnapshots[propertyName]?.filesByPath ?? [:]
+            let previousFiles = previousSnapshot?.filesByPath ?? [:]
             let nextFiles = nextSnapshot.filesByPath
 
             let addedOrChanged = nextFiles.compactMap { path, modifiedAt -> String? in
@@ -134,6 +148,14 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // 的语义是"发生了变更"。首次同步 previousFiles 为空，非空目录的
             // added 即全量必然非空，初始投递不受影响（零文件目录首同步无事件，
             // 与 access 事件 nil==nil 去重的既有口径一致）。
+            if addedOrChanged.isEmpty, removed.isEmpty,
+               let previousSnapshot, previousSnapshot.sourceDirectoryPath == nextSnapshot.sourceDirectoryPath {
+                // No replay or random draw needs to rebuild its index because
+                // the new scan delivered the same file facts for this source.
+                snapshotsByProperty[propertyName] = previousSnapshot
+            } else {
+                snapshotsByProperty[propertyName] = nextSnapshot
+            }
             if addedOrChanged.isEmpty == false || removed.isEmpty == false {
                 changeNotifications.append(
                     FetchAllDirectoryNotification(
@@ -151,7 +173,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             )
         }
 
-        let obsoletePropertyNames = Set(previousSnapshots.keys).subtracting(seenPropertyNames)
+        let obsoletePropertyNames = previousSnapshots.keys.filter { snapshotsByProperty[$0] == nil }
         for propertyName in obsoletePropertyNames {
             let removed = previousSnapshots[propertyName]?.filesByPath.keys.sorted() ?? []
             changeNotifications.append(
@@ -164,8 +186,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
 
         return FetchAllDirectorySyncResult(
-            seenPropertyNames: seenPropertyNames,
-            watchedDirectoriesByProperty: watchedDirectoriesByProperty,
+            watchedDirectoryPaths: watchedDirectoryPaths,
             snapshotsByProperty: snapshotsByProperty,
             accessNotifications: accessNotifications.sorted { $0.propertyName < $1.propertyName },
             changeNotifications: changeNotifications.sorted { $0.propertyName < $1.propertyName },
@@ -176,13 +197,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func applyFetchAllDirectorySyncResult(_ result: FetchAllDirectorySyncResult) {
         directorySnapshotsByProperty = result.snapshotsByProperty
         let obsoleteErrorKeys = directoryAccessErrorsByProperty.keys.filter {
-            result.seenPropertyNames.contains($0.propertyName) == false
+            result.snapshotsByProperty[$0.propertyName] == nil
         }
         for key in obsoleteErrorKeys {
             directoryAccessErrorsByProperty.removeValue(forKey: key)
         }
 
-        reconfigureDirectoryWatchers(with: result.watchedDirectoriesByProperty)
+        reconfigureDirectoryWatchers(with: result.watchedDirectoryPaths)
 
         if result.hasFetchAllDirectory {
             startDirectoryWatchTimer()
@@ -193,12 +214,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
         forEachWebView { webView in
             for notification in result.changeNotifications {
-                notifyFetchAllDirectoryChanges(
-                    propertyName: notification.propertyName,
-                    addedOrChangedFiles: notification.addedOrChangedFiles,
-                    removedFiles: notification.removedFiles,
-                    webView: webView
-                )
+                notifyFetchAllDirectoryChanges(notification.scriptBody, webView: webView)
             }
             for notification in result.accessNotifications {
                 notifyFetchAllDirectoryAccessState(
@@ -292,8 +308,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         directoryWatchTimer = nil
     }
 
-    func reconfigureDirectoryWatchers(with watchedDirectoriesByProperty: [String: String]) {
-        let paths = Set(watchedDirectoriesByProperty.values)
+    func reconfigureDirectoryWatchers(with paths: Set<String>) {
         let obsoletePaths = Set(directoryWatchersByDirectory.keys).subtracting(paths)
         for path in obsoletePaths {
             stopDirectoryWatcher(at: path)

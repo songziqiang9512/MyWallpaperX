@@ -35,6 +35,24 @@ nonisolated struct SceneParticleBuffer: RandomAccessCollection, Equatable, Senda
     /// isolation when a later simulation step changes the storage.
     var liveParticles: ArraySlice<SceneParticleState> { storage[head...] }
 
+    /// IDs are issued at birth and retirement preserves order. Use the live
+    /// slice itself for follower lookups, including gaps and a nonzero head.
+    static func particle(id: UInt64, in particles: ArraySlice<SceneParticleState>) -> SceneParticleState? {
+        guard let first = particles.first else { return nil }
+        let offset = id &- first.id
+        if offset < UInt64(particles.count) {
+            let candidate = particles.startIndex + Int(offset)
+            if particles[candidate].id == id { return particles[candidate] }
+        }
+        var lower = particles.startIndex, upper = particles.endIndex
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if particles[middle].id &- first.id < offset { lower = middle + 1 }
+            else { upper = middle }
+        }
+        return lower < particles.endIndex && particles[lower].id == id ? particles[lower] : nil
+    }
+
     @inline(__always) nonisolated mutating func append(_ value: SceneParticleState) {
         storage.append(value)
     }

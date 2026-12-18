@@ -9,6 +9,7 @@ extension SILService {
         guard patches.contains(where: { $0.target.reference.provider == .staticImageLibrary }) else { return }
         var target = wallpapers
         var lookup = PersonalSettingsSourcePatch.RowLookup()
+        var appendPaths = PersonalSettingsSourcePatch.AppendPaths()
         for patch in patches where patch.target.reference.provider == .staticImageLibrary {
             let reference = patch.target.reference
             let index = lookup.firstIndex(of: reference, count: target.count) { target[$0].id }
@@ -17,9 +18,8 @@ extension SILService {
             if let index {
                 target[index].title = patch.target.title
             } else {
-                let path = URL(fileURLWithPath: patch.target.path).resolvingSymlinksInPath().standardizedFileURL.path
-                guard !target.contains(where: { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().standardizedFileURL.path == path }) else {
-                    throw PersonalSettingsError.sourceChanged
+                try appendPaths.check(patch.target.path, count: target.count, pathAt: { target[$0].path }) {
+                    URL(fileURLWithPath: $0).resolvingSymlinksInPath().standardizedFileURL.path
                 }
                 target.append(SILWallpaper(personalSettingsSource: patch.target, at: date))
             }

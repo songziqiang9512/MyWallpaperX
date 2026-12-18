@@ -56,6 +56,11 @@ struct SteamWorkshopGridItems {
         return sharesRows(rows, current) || rows.indices.allSatisfy { rows[$0].id == current[$0].id }
     }
 
+    /// A metadata-only delivery need not compare any offscreen values.
+    func sharesRowStorage(with other: Self) -> Bool {
+        rows.count == other.rows.count && Self.sharesRows(rows, other.rows)
+    }
+
     private static func sharesRows(_ rows: [SteamWorkshopBrowserItem], _ current: [SteamWorkshopBrowserItem]) -> Bool {
         rows.withUnsafeBufferPointer { buffer in
             current.withUnsafeBufferPointer { buffer.baseAddress == $0.baseAddress }

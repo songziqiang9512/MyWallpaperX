@@ -104,7 +104,12 @@ struct ToolbarActivity {
     var searches: [PixabaySearchParams] = []
     var refreshes = 0
     struct Record { let id: Int; let isAvailable: Bool; let thumbnailSourceKey: String?; let localURL: URL }
-    struct Content { var entries: [Record] = [] }
+    struct Content {
+        var entries: [Record] = []
+    func entry(id: Int, requiringAvailability: Bool = false) -> Record? {
+        entries.first { $0.id == id && (!requiringAvailability || $0.isAvailable) }
+    }
+    }
     var downloadedContent = Content()
     var downloadActivities: [ToolbarActivity] = []
     var downloadProgressByID: [Int: Double] = [:]
@@ -136,16 +141,17 @@ struct ToolbarActivity {
     let steam = SteamWorkshopService.shared
     let pixabay = PixabayService.shared
     let images = ToolbarImages()
-    let history: DownloadHistoryStore?
+    let historyURL: URL?
+    // ACTUAL_LAZY_HISTORY
     var historyError: String?
     let changed = PassthroughSubject<Void, Never>()
     var changes: AnyPublisher<Void, Never> { changed.eraseToAnyPublisher() }
     private var subscriptions = Set<AnyCancellable>()
     private(set) var progressLeases = 0
     private(set) var endedProgressLeases = 0
-    init() throws {
-        history = try DownloadHistoryStore(persistenceURL: URL(fileURLWithPath: CommandLine.arguments[0])
-            .deletingLastPathComponent().appendingPathComponent("download-history/history.json"))
+    init(historyURL: URL? = nil) {
+        self.historyURL = historyURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+            .deletingLastPathComponent().appendingPathComponent("download-history/history.json")
         let publishers = [steam.downloadJobStore.$jobs.map { _ in () }.eraseToAnyPublisher(),
             steam.downloadJobStore.$history.map { _ in () }.eraseToAnyPublisher(),
             steam.steamAuth.$steamId.map { _ in () }.eraseToAnyPublisher()]
@@ -244,7 +250,7 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         window.toolbar = toolbar
         let steam = SteamWorkshopToolbarController(toolbar: toolbar, window: window)
         let pixabay = PixabayToolbarController(window: window)
-        let taskCommands = try ToolbarTaskCommands()
+        let taskCommands = ToolbarTaskCommands()
         let downloadController = taskCommands.makePopoverController()
         let downloadItem = NSToolbarItem(itemIdentifier: .downloadTasks)
         let taskAction = ActionMenuItem(title: "下载任务", symbol: "arrow.down.to.line") { [weak downloadItem, weak window] in

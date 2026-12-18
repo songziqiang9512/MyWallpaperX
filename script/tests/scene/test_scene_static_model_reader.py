@@ -454,6 +454,12 @@ def reader_fixtures():
                           tuple(fields[6:10]), tuple(fields[10:12]))
                 fixtures[f"nonfinite-{profile}-{name}-{label}.mdl"] = builder(
                     vertices=[*DEFAULT_VERTICES[:-1], vertex])
+        fields = list(sum(DEFAULT_VERTICES[-1], ()))
+        fields[0], fields[-1] = 1_000_001.0, float("inf")
+        mixed = (tuple(fields[:3]), tuple(fields[3:6]), tuple(fields[6:10]), tuple(fields[10:12]))
+        fixtures[f"mixed-nonfinite-{profile}.mdl"] = builder(vertices=[*DEFAULT_VERTICES[:-1], mixed])
+        earlier = ((-1.0, -1.0, 0.0), (1_000_001.0, 0.0, 1.0), *DEFAULT_VERTICES[0][2:])
+        fixtures[f"earliest-invalid-{profile}.mdl"] = builder(vertices=[earlier, DEFAULT_VERTICES[1], mixed])
     return fixtures, posix_material_paths
 
 
@@ -783,6 +789,18 @@ class SceneMdlStaticModelReaderTests(unittest.TestCase):
                         self.assertFalse(result["ok"], result)
                         self.assertIn("non-finite", result["error"])
                         self.assertEqual(self.sliced_results[name], result)
+
+    def test_first_invalid_vertex_and_nonfinite_precedence_survive_typed_loads(self) -> None:
+        for profile in ("0023", "0016"):
+            for case, diagnostic in (
+                ("mixed-nonfinite", "non-finite static mdl vertex data at index 2"),
+                ("earliest-invalid", "static mdl vertex data out of range at index 0"),
+            ):
+                name = f"{case}-{profile}.mdl"
+                with self.subTest(profile=profile, case=case):
+                    self.assertFalse(self.results[name]["ok"])
+                    self.assertEqual(self.results[name]["error"], diagnostic)
+                    self.assertEqual(self.sliced_results[name], self.results[name])
 
     def test_empty_or_invalid_geometry_fails_closed(self) -> None:
         for name, token in (

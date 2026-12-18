@@ -114,10 +114,38 @@ nonisolated struct OnlineImageLocalRecord: Codable, Equatable, Sendable, Identif
 }
 
 nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {
-    var records: [OnlineImageLocalRecord] = []
+    final class Records: Sendable {
+        let values: [OnlineImageLocalRecord]
+        private let indices: [OnlineImageAssetID: Int]
+
+        init(_ values: [OnlineImageLocalRecord]) {
+            self.values = values
+            indices = Dictionary(values.indices.lazy.map { (values[$0].id, $0) }, uniquingKeysWith: { _, last in last })
+        }
+
+        subscript(_ id: OnlineImageAssetID) -> OnlineImageLocalRecord? { indices[id].map { values[$0] } }
+    }
+
+    private(set) var records: [OnlineImageLocalRecord] = []
+    private(set) var recordSets: [OnlineImageSource: Records] = [:]
     var unavailable: Set<OnlineImageAssetID> = []
     var sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:]
     var revision: UInt64 = 0
+
+    init(unavailable: Set<OnlineImageAssetID> = [], sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:], revision: UInt64 = 0) {
+        self.unavailable = unavailable; self.sourceStatuses = sourceStatuses; self.revision = revision
+    }
+
+    mutating func replaceRecords(_ values: [OnlineImageLocalRecord], in source: OnlineImageSource) {
+        recordSets[source] = Records(values)
+        let wallhaven = recordSets[.wallhaven]?.values ?? [], pixiv = recordSets[.pixiv]?.values ?? []
+        records = wallhaven.isEmpty ? pixiv : pixiv.isEmpty ? wallhaven : wallhaven + pixiv
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.revision == rhs.revision && lhs.sourceStatuses == rhs.sourceStatuses
+            && lhs.unavailable == rhs.unavailable && lhs.records == rhs.records
+    }
 
     var status: WallpaperSourceScanStatus {
         guard !sourceStatuses.isEmpty else { return .initial }

@@ -849,7 +849,7 @@ class PuppetMeshWorldGeometryContractTests(unittest.TestCase):
             "effectSourceExtentContract: .exactSamplingTexture", recomposer
         )
         self.assertNotIn("var renderSize:", load)
-        self.assertIn("let geometryProducts: [Int: SceneGeometryProduct]", base)
+        self.assertIn("private(set) var geometryProducts: [Int: SceneGeometryProduct]", base)
         self.assertIn("func setPuppetGeometry(", base)
         self.assertIn("samplingAtlas: MTLTexture", base)
         self.assertIn("samplingCandidate: SceneTextureCandidate?", base)

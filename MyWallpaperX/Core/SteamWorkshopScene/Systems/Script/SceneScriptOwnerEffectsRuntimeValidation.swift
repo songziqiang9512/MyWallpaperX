@@ -133,10 +133,7 @@ nonisolated enum SceneScriptOwnerEffectsRuntimeValidation {
             })
         } else {
             for owner in textureAnimationOwners {
-                if case let .failure(failure) = textureAnimationRuntime.validate(
-                    owner.textureAnimationCommands,
-                    sceneTime: timing.sceneTime
-                ) {
+                if case let .failure(failure) = textureAnimationRuntime.validate(owner.textureAnimationCommands) {
                     failures.append(.init(
                         ownerTarget: owner.ownerTarget,
                         subsystem: .textureAnimation,
