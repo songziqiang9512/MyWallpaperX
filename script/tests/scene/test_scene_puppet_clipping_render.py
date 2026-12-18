@@ -133,7 +133,7 @@ final class Allocations {
         func render(_ mesh: Mesh, _ clipping: ScenePuppetClipping, posed: [SceneQuadVertex]? = nil,
                     points: [String: SIMD2<Float>] = standardPoints,
                     vertexCoverageVaries: Bool = true, extent: Int = 64,
-                    followup: SIMD4<Float>? = nil,
+                    followup: SIMD4<Float>? = nil, preboundMask: MTLTexture? = nil,
                     prepared: ((Int) -> Void)? = nil) -> [String: [UInt8]] {
             let posed = posed ?? vertices(mesh), (vb, ib) = buffers(mesh, posed)
             let command = queue.makeCommandBuffer()!
@@ -157,6 +157,10 @@ final class Allocations {
             encoder.setVertexBytes(&mvp, length: MemoryLayout<simd_float4x4>.stride, index: 1)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SceneLayerFragmentUniforms>.stride, index: 0)
             encoder.setFragmentTexture(atlas, index: 0); encoder.setFragmentTexture(atlas, index: 1)
+            if let preboundMask {
+                SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: preboundMask,
+                    transform: SIMD4(0.5, 0.5, 0.5, -0.5))
+            }
             clipping.draw(encoder: encoder, sourceTexture: atlas, indexBuffer: ib)
             if let rect = followup {
                 var ordinary = [SIMD2(rect.x, rect.y), SIMD2(rect.z, rect.y),
@@ -192,6 +196,18 @@ final class Allocations {
         staticAlloc.denyAll = true
         let staticFailedFrame = render(basic, staticOwner, vertexCoverageVaries: false)
         let staticScans = CoverageScanProbe.partScans
+        // Two adjacent ordinary parts must use zero scale even when their
+        // caller previously bound a black mask. The following clipped part
+        // must still read its own sampled coverage, not that reused zero.
+        let mixedBindings = fixture([healthy, left, full], colors: [2, 0, 1],
+                                    records: [record(2, [0, 1])])
+        let mixedBindingFrame = render(mixedBindings,
+            owner(mixedBindings, [0: white], Allocations(device)), preboundMask: black)
+        // Even drawing no parts must leave the ordinary encoder defaults.
+        let emptyDraw = fixture([full], colors: [1], records: [record(0, [0])], emptyParts: [0])
+        let emptyBindingFrame = render(emptyDraw, owner(emptyDraw, [0: white], Allocations(device)),
+            points: ["followup": SIMD2(0, -0.75)], followup: SIMD4(-0.1, -0.85, 0.1, -0.65),
+            preboundMask: black)
         let movement = Allocations(device), moving = owner(basic, [0: white], movement)
         let leftFrame = render(basic, moving)
         var moved = vertices(basic)
@@ -354,6 +370,7 @@ final class Allocations {
         let chainAlloc = Allocations(device)
         let chainFrame = render(chain, owner(chain, [:], chainAlloc))
         let result: [String: Any] = [
+            "mixedBindings": mixedBindingFrame, "emptyBindings": emptyBindingFrame,
             "staticCoverage": staticFrame, "staticCoverageResized": staticResizedFrame,
             "staticCoverageFailed": staticFailedFrame, "staticCoverageScans": staticScans,
             "staticCoverageAttempts": staticAlloc.attempts,
@@ -573,6 +590,12 @@ class ScenePuppetClippingRenderTests(unittest.TestCase):
         self.assert_pixel("multiState", "secondTop", [0, 200, 0, 255])
         self.assert_pixel("multiState", "secondBottom", [0, 0, 0, 0])
         self.assert_pixel("multiState", "followup", [0, 200, 0, 255])
+
+    def test_ordinary_draw_runs_and_empty_draw_replace_inherited_state(self):
+        self.assert_pixel("mixedBindings", "left", [160, 80, 40, 255])
+        self.assert_pixel("mixedBindings", "right", [0, 0, 0, 0])
+        self.assert_pixel("mixedBindings", "healthy", [0, 200, 0, 255])
+        self.assert_pixel("emptyBindings", "followup", [0, 200, 0, 255])
 
     def test_perspective_roi_bounds_interior_sampling_density(self):
         requests = self.result["roiAttempts"]

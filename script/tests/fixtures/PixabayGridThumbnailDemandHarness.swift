@@ -163,7 +163,7 @@ final class SILThumbnailProvider {
 enum SteamWorkshopDownloadGridSupport {
     static func fallbackDisplayItem(for record: SteamWorkshopDownloadRecord) -> SteamWorkshopBrowserItem { .init(id: record.id) }
 }
-func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem, record: SteamWorkshopDownloadRecord) -> (primary: URL?, fallback: URL?) { (nil, nil) }
+func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem? = nil, record: SteamWorkshopDownloadRecord) -> (primary: URL?, fallback: URL?) { (nil, nil) }
 final class SteamWorkshopPreviewState {
     struct Loaders { static func live(priority: ThumbnailCacheRequestPriority) -> Loaders { .init() } }
     var onChange: (() -> Void)?

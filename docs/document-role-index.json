@@ -994,10 +994,10 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fcb0ff22f2ace3782a4ed51bff00add81883506e5f8638298500a801e885415b",
+        "sourceSHA256": "c5577f955d60e3088fd7eae14ff0269911d52ca71382cbcb9c6621e8a299c4f3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入；本轮复核整棵层级的视差深度继承、断开传播与循环原停止位置。",
-        "limitations": "Linux 解析器、视差 CPU 继承及前后差分；未在 macOS 验证真实作品的首帧、视差画面、蒙皮或 GPU。"
+        "scope": "核对有界 Mesh/Rig 读取、裁剪与权重顺序，以及已复核的 MDLA 定位/解码边界、光照 snapshot 的颜色取值与准入；本轮复核每条 Puppet 裁剪共享源、nested 依赖边界与同一编码器重复零裁剪绑定。",
+        "limitations": "Linux 解析器、裁剪 CPU 命令/状态差分；未在 macOS 验证真实作品的首帧、裁剪像素、蒙皮或 GPU。"
       }
     },
     {

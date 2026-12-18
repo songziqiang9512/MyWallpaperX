@@ -23,7 +23,10 @@ struct SteamWorkshopDownloadRecord: Equatable {
     enum Status { case ready, downloading, failed, queued }
     let id: String; let title: String; let status: Status
     var displayItem: SteamWorkshopBrowserItem? = nil
-    var videoURL: URL? = nil
+    static var fallbackVideoReads = 0
+    static var previewTitles: [String] = []
+    var videoURL: URL? { Self.fallbackVideoReads += 1; return fallbackVideo }
+    var fallbackVideo: URL? = nil
     var previewURL: URL? = nil
 }
 final class SteamWorkshopDownloadProgressStore {}
@@ -91,8 +94,11 @@ enum PixabayDownloadedThumbnailStore {
         cancellation: ThumbnailCacheRequestCancellation,
                          completion: @escaping (String, NSImage?) -> Void) { requests.append((entry.id, cancellation)); requestedURLs.append(entry.localURL); completions.append(completion) }
 }
-func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem, record: SteamWorkshopDownloadRecord)
-    -> (primary: URL?, fallback: URL?) { (record.previewURL ?? URL(string: "https://fixture.invalid/" + item.id), nil) }
+func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem? = nil, record: SteamWorkshopDownloadRecord)
+    -> (primary: URL?, fallback: URL?) {
+    SteamWorkshopDownloadRecord.previewTitles.append(record.title)
+    return (record.previewURL ?? URL(string: "https://fixture.invalid/" + (item?.id ?? record.id)), nil)
+}
 final class SteamWorkshopPreviewState {
     struct Loaders { static func live(priority: ThumbnailCacheRequestPriority) -> Loaders { Loaders() } }
     static var configured: [SteamWorkshopPreviewState] = []
@@ -105,10 +111,11 @@ final class SteamWorkshopPreviewState {
     var resets = 0
     var pixelSize: Int?
     var previewURL: URL?
+    var fallbackVideoURL: URL?
     var refreshToken: Int?
     init(loaders: Loaders) {}
     func configure(previewURL: URL?, fallbackImageURL: URL?, fallbackVideoURL: URL?, refreshToken: Int, maxPixelSize: Int) {
-        pixelSize = maxPixelSize; self.previewURL = previewURL; self.refreshToken = refreshToken
+        pixelSize = maxPixelSize; self.previewURL = previewURL; self.fallbackVideoURL = fallbackVideoURL; self.refreshToken = refreshToken
         Self.configurationCount += 1; Self.configured.append(self)
         if Self.completesSynchronously { deliver(NSImage(size: NSSize(width: 48, height: 48))) }
     }
@@ -726,7 +733,7 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
             content(.pixabay, "7"), content(.pixabay, "-7"), content(.pixabay, "07"), content(.pixabay, "+7"),
             content(.pixabay, "-0"), content(.pixabay, "9223372036854775808")]
         let imageStart = SILThumbnailProvider.requests.count, urlStart = PixabayDownloadedThumbnailStore.requestedURLs.count
-        let titleStart = SteamWorkshopDownloadGridSupport.fallbackTitles.count
+        let titleStart = SteamWorkshopDownloadRecord.previewTitles.count, fallbackStart = SteamWorkshopDownloadGridSupport.fallbackTitles.count
         resetSourceReads()
         adapter.updateViewport(visible: [requested[0]], prefetch: requested + [requested[0], requested[2]])
         checks["batch-reads-each-requested-source-at-most-once"] =
@@ -734,9 +741,10 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
         checks["batch-video-first-record-and-request-order-multiplicity"] = AppKitThumbnailProvider.batchPaths.last?.0 == ["/batch/v0", "/batch/v1", "/batch/v0"]
             && AppKitThumbnailProvider.batchPaths.last?.1 == ["/batch/v0"]
         checks["batch-image-first-record-order-and-missing"] = SILThumbnailProvider.requests.dropFirst(imageStart).map { $0.0 } == ["/batch/i0", "/batch/i1"]
-        let resolvedTitles = Array(SteamWorkshopDownloadGridSupport.fallbackTitles.dropFirst(titleStart))
-        checks["batch-steam-first-record-and-missing"] = resolvedTitles.contains("batch-first-s0")
-            && resolvedTitles.contains("batch-first-s1") && !resolvedTitles.contains("batch-later-s0")
+        let resolvedTitles = SteamWorkshopDownloadRecord.previewTitles.dropFirst(titleStart)
+        checks["batch-steam-first-record-and-missing"] = resolvedTitles.count == 2
+            && resolvedTitles.contains("batch-first-s0") && resolvedTitles.contains("batch-first-s1")
+        checks["batch-steam-preview-sources-do-not-create-browser-items"] = SteamWorkshopDownloadGridSupport.fallbackTitles.count == fallbackStart
         checks["batch-pixabay-canonical-int-first-record-and-invalid-aliases"] = PixabayDownloadedThumbnailStore.requestedURLs.dropFirst(urlStart).map(\.path)
             == ["/batch/p7", "/batch/p-minus7"]
         resetSourceReads()
@@ -761,13 +769,13 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
             .init(id: "e\u{301}", title: "steam-NFD", status: .ready),
             .init(id: "é", title: "steam-NFC-later", status: .ready)]
         let opaqueImageStart = SILThumbnailProvider.requests.count
-        let opaqueTitleStart = SteamWorkshopDownloadGridSupport.fallbackTitles.count
+        let opaqueTitleStart = SteamWorkshopDownloadRecord.previewTitles.count
         resetSourceReads()
         adapter.updateViewport(visible: [], prefetch: [content(.staticImageLibrary, "é"), content(.staticImageLibrary, "e\u{301}"),
             content(.steamWorkshop, "é"), content(.steamWorkshop, "e\u{301}")])
         checks["batch-image-opaque-UTF8-and-duplicate-first"] = SILThumbnailProvider.requests.dropFirst(opaqueImageStart).map { $0.0 }
             == ["/batch/nfc", "/batch/nfd"]
-        let opaqueTitles = Array(SteamWorkshopDownloadGridSupport.fallbackTitles.dropFirst(opaqueTitleStart))
+        let opaqueTitles = SteamWorkshopDownloadRecord.previewTitles.dropFirst(opaqueTitleStart)
         checks["batch-steam-opaque-UTF8-and-duplicate-first"] = opaqueTitles.contains("steam-NFC") && opaqueTitles.contains("steam-NFD")
             && !opaqueTitles.contains("steam-NFC-later")
         checks["batch-opaque-sources-obey-one-read-budget"] = manager.sourceReads == 0 && pixabayService.sourceReads == 0
@@ -867,17 +875,19 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
         for (surface, subject) in [("mixed", adapter), ("picker", pickerAdapter)] {
             subject.updateViewport(visible: [], prefetch: [])
             let source = URL(string: "https://fixture.invalid/steam-sized-\(surface)")!
-            var record = SteamWorkshopDownloadRecord(id: "steam-sized", title: "Steam sized", status: .ready, previewURL: source)
+            let video = URL(fileURLWithPath: "/steam-preview.mp4")
+            var record = SteamWorkshopDownloadRecord(id: "steam-sized", title: "Steam sized", status: .ready, fallbackVideo: video, previewURL: source)
             steam.downloads = [record]
             let steamContent = content(.steamWorkshop, record.id)
             var previous: SteamWorkshopPreviewState?
             var previousTier: Int?
             for (width, tier) in [(256, 256), (257, 512), (512, 512), (513, 800), (900, 800)] {
                 let before = SteamWorkshopPreviewState.configured.count
+                SteamWorkshopDownloadRecord.fallbackVideoReads = 0
                 subject.updateViewport(visible: [], prefetch: [steamContent], request: .init(width: width, height: width, mode: .fill))
                 let current = SteamWorkshopPreviewState.configured.last!
                 checks["\(surface)-steam-\(width)-backing-pixels-prefetches-\(tier)-tier"] = current.pixelSize == tier
-                    && current.previewURL == source
+                    && current.previewURL == source && current.fallbackVideoURL == video && SteamWorkshopDownloadRecord.fallbackVideoReads == 1
                 if let previous, previousTier == tier {
                     checks["\(surface)-steam-same-\(tier)-tier-geometry-keeps-one-prefetch"] = current === previous
                         && previous.resets == 0 && SteamWorkshopPreviewState.configured.count == before

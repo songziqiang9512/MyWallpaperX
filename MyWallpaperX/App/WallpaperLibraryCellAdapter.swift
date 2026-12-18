@@ -8,6 +8,10 @@ import Combine
     private enum Source: Equatable {
         case video(VideoWallpaper), image(SILWallpaper)
         case steam(SteamWorkshopDownloadRecord), pixabay(PixabayDownloadedEntry), onlineImage(OnlineImageLocalRecord), missing
+        struct SteamPreview {
+            let primary, fallback, video: URL?
+            let refresh: Int
+        }
         var reuseIdentifier: NSUserInterfaceItemIdentifier {
             switch self {
             case .video: return AppKitWallpaperItem.reuseIdentifier
@@ -121,7 +125,7 @@ import Combine
             let source = sources[reference, default: .missing]
             if case .video = source { return }
             guard isNearby || prefetches[reference] != nil else { return }
-            let assets = prefetchAssets(content, source: source, requestKey: requestKey, steamPixelLimit: steamPixelLimit)
+            let (assets, steamSources) = prefetchAssets(content, source: source, requestKey: requestKey, steamPixelLimit: steamPixelLimit)
             if let old = prefetches[reference], old.matches(assets), old.isWarm() { return }
             prefetches.removeValue(forKey: reference)?.cancel()
             guard isNearby else { return }
@@ -143,17 +147,16 @@ import Combine
                     guard !cancellation.cancelled else { return }
                     demand?.isWarm = { !cancellation.cancelled && PixabayDownloadedThumbnailStore.sharedCache.hasCachedResult(forKey: key, request: request) }
                 }
-            case .steam(let value):
-                let item = value.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: value)
-                let urls = steamWorkshopPreviewSources(item: item, record: value)
+            case .steam:
+                guard let steamSources else { return }
                 let preview = SteamWorkshopPreviewState(loaders: .live(priority: .prefetch))
                 demand.cancel = { preview.reset() }
                 preview.onChange = { [weak preview, weak demand] in
                     // Ready pixels belong to the bounded cache; this consumer never displays them.
                     if preview?.image != nil { demand?.cancel = {} }
                 }
-                preview.configure(previewURL: urls.primary, fallbackImageURL: urls.fallback, fallbackVideoURL: value.videoURL,
-                    refreshToken: steam.previewReloadToken, maxPixelSize: steamPixelLimit)
+                preview.configure(previewURL: steamSources.primary, fallbackImageURL: steamSources.fallback,
+                    fallbackVideoURL: steamSources.video, refreshToken: steamSources.refresh, maxPixelSize: steamPixelLimit)
             case .onlineImage(let record):
                 guard let url = OnlineImageLibrary.shared.localURL(for: record) else { return }
                 let cancellation = ThumbnailCacheRequestCancellation()
@@ -173,26 +176,28 @@ import Combine
 
     func repairVisiblePreviews() { videoThumbnails.repairVisiblePreviews() }
 
-    private func prefetchAssets(_ content: WallpaperContentItem, source: Source, requestKey: String, steamPixelLimit: Int) -> [String] {
+    private func prefetchAssets(_ content: WallpaperContentItem, source: Source, requestKey: String, steamPixelLimit: Int) -> ([String], Source.SteamPreview?) {
         var values = [content.locator.path ?? "", content.metadata.thumbnailPath ?? "",
             content.metadata.previewURL?.absoluteString ?? "", content.metadata.previewVideoURL?.absoluteString ?? "",
             content.metadata.resourceRevision ?? "", content.metadata.fileSizeBytes.map(String.init) ?? "",
             String(describing: content.metadata.modifiedAt)]
         let extra: [String]
+        var steamPreview: Source.SteamPreview?
         switch source {
         case .image(let value): extra = [value.path, requestKey]
         case .pixabay(let value): extra = [value.localURL.absoluteString, value.thumbnailSourceKey ?? "", requestKey]
         case .steam(let value):
-            let item = value.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: value)
-            let urls = steamWorkshopPreviewSources(item: item, record: value)
+            let urls = steamWorkshopPreviewSources(record: value)
+            let video = value.videoURL, refresh = steam.previewReloadToken
+            steamPreview = .init(primary: urls.primary, fallback: urls.fallback, video: video, refresh: refresh)
             extra = [urls.primary?.absoluteString ?? "", urls.fallback?.absoluteString ?? "",
-                value.videoURL?.absoluteString ?? "", String(steam.previewReloadToken), String(steamPixelLimit)]
+                video?.absoluteString ?? "", String(refresh), String(steamPixelLimit)]
         case .onlineImage(let record): extra = [record.revision.uuidString, requestKey]
-        case .video, .missing: return values
+        case .video, .missing: return (values, nil)
         }
         values.reserveCapacity(values.count + extra.count)
         values.append(contentsOf: extra)
-        return values
+        return (values, steamPreview)
     }
 
     func makeCell(collection: NSCollectionView, indexPath: IndexPath, content: WallpaperContentItem,
@@ -355,7 +360,6 @@ import Combine
             }
             card.applySwitchingState(isSwitching: switching)
         case (.steam(let row), let card as AppKitSteamWorkshopBrowserItem):
-            let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
             let canDownload = !content.capabilities.intersection([.download, .retryDownload, .retryUpdate]).isEmpty
             // Favorite commands belong to the source/Commands menus, not the card controls.
             let presentation = AppKitSteamWorkshopBrowserItem.OrganizationPresentation(
@@ -367,6 +371,7 @@ import Combine
                     isMultiSelectMode: state.isSelecting, isKeyboardFocused: state.isSelected)
                 return
             }
+            let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
             card.configure(displayContext: .downloads, isPlaying: playing, item: item,
                 downloadRecord: row, downloadProgressStore: steam.downloadProgressStore,
                 isDownloading: row.status == .downloading, isDownloaded: content.publishedAvailability.isAvailable,

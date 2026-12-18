@@ -63,7 +63,11 @@ nonisolated final class ScenePuppetClipping {
     nonisolated private struct Target {
         let recordIndex: Int
         let partOrdinal: Int
-        let sourceParts: [Int]
+    }
+    nonisolated private struct Sources {
+        let parts: [Int]
+        let nestedDescending: [Int]
+        let lastPart: Int?
     }
     private let mesh: SceneMdlPuppetMesh
     private let pipeline: MTLRenderPipelineState?
@@ -73,6 +77,7 @@ nonisolated final class ScenePuppetClipping {
     private let preparationOrder: [Int]
     private let colorOrder: [SceneMdlPuppetMesh.DrawPart]?
     private let targets: [Target]
+    private let sourcesByRecord: [Sources]
     private var prepared: [Int: Mask] = [:]
     private var opaqueSources: [Int: Bool] = [:]
 
@@ -83,27 +88,30 @@ nonisolated final class ScenePuppetClipping {
         self.paintTextures = paintTextures
         self.allocate = allocate
         let targets = mesh.clipRecords.enumerated().flatMap { index, record in
-            var seen: Set<Int> = []
-            let sources = record.sourcePartOrdinals.filter {
-                mesh.drawParts[$0].indexCount > 0 && seen.insert($0).inserted
-            }
-            return record.targetPartOrdinals.map { target in
-                Target(recordIndex: index, partOrdinal: target,
-                       sourceParts: sources.filter { $0 != target })
-            }
+            record.targetPartOrdinals.map { Target(recordIndex: index, partOrdinal: $0) }
         }
         self.targets = targets
-        // Each target belongs to exactly one authored record. Project its
-        // execution once, while sharing that record's paint resource.
+        // Hold one ordered source list per record, not one copy per target.
+        // Only the currently executing target can exclude itself.
         let byTarget = Dictionary(uniqueKeysWithValues:
             targets.enumerated().map { ($0.element.partOrdinal, $0.offset) })
         targetIndexByPart = byTarget
+        let sourcesByRecord = mesh.clipRecords.map { record in
+            var seen: Set<Int> = []
+            let parts = record.sourcePartOrdinals.filter {
+                mesh.drawParts[$0].indexCount > 0 && seen.insert($0).inserted
+            }
+            return Sources(parts: parts, nestedDescending: parts.filter { byTarget[$0] != nil }.sorted(by: >),
+                lastPart: parts.max())
+        }
+        self.sourcesByRecord = sourcesByRecord
         var indegrees = Array(repeating: 0, count: targets.count)
         var consumers: [Int: [Int]] = [:]
-        for index in targets.indices {
-            let dependencies = Set(targets[index].sourceParts.compactMap { byTarget[$0] })
-            indegrees[index] = dependencies.count
-            for dependency in dependencies { consumers[dependency, default: []].append(index) }
+        for (index, target) in targets.enumerated() {
+            for source in sourcesByRecord[target.recordIndex].nestedDescending where source != target.partOrdinal {
+                indegrees[index] += 1
+                consumers[byTarget[source]!, default: []].append(index)
+            }
         }
         // Iterative topological traversal bounds stack use by a constant even
         // for deeply nested authored inputs. Cycles and their dependents stay
@@ -122,8 +130,12 @@ nonisolated final class ScenePuppetClipping {
         var movedParts: [Int: Int] = [:]
         for index in order {
             let part = targets[index]
-            let anchor = part.sourceParts.reduce(part.partOrdinal) { latest, source in
-                max(latest, movedParts[source] ?? source)
+            let sources = sourcesByRecord[part.recordIndex]
+            var anchor = max(part.partOrdinal, sources.lastPart ?? part.partOrdinal)
+            // Ordinary sources keep their original ordinal. Only a nested
+            // producer can move the anchor later than the recorded maximum.
+            for source in sources.nestedDescending {
+                if let moved = movedParts[source] { anchor = max(anchor, moved) }
             }
             if anchor > part.partOrdinal {
                 movedParts[part.partOrdinal] = anchor
@@ -147,7 +159,8 @@ nonisolated final class ScenePuppetClipping {
                 } else if visited.insert(step.ordinal).inserted {
                     stack.append((step.ordinal, true))
                     let target = targets[byTarget[step.ordinal]!]
-                    for source in target.sourceParts.sorted(by: >) where movedParts[source] == part.ordinal {
+                    for source in sourcesByRecord[target.recordIndex].nestedDescending
+                        where source != target.partOrdinal && movedParts[source] == part.ordinal {
                         stack.append((source, false))
                     }
                 }
@@ -172,12 +185,14 @@ nonisolated final class ScenePuppetClipping {
             count: mesh.vertices.count)
         for index in preparationOrder {
             let targetPart = targets[index]
-            let sources = targetPart.sourceParts
+            let targetOrdinal = targetPart.partOrdinal
+            let sources = sourcesByRecord[targetPart.recordIndex]
             // Reject a missing dependency before allocating any target, so
             // unavailable nested components cannot consume healthy parts' budget.
             guard let paint = paintTextures[targetPart.recordIndex],
-                  sources.allSatisfy({ targetIndexByPart[$0] == nil || prepared[$0] != nil }),
-                  (!vertexCoverageVaries || sources.allSatisfy({ ordinal in
+                  sources.nestedDescending.allSatisfy({ $0 == targetOrdinal || prepared[$0] != nil }),
+                  (!vertexCoverageVaries || sources.parts.allSatisfy({ ordinal in
+                      if ordinal == targetOrdinal { return true }
                       if let opaque = opaqueSources[ordinal] { return opaque }
                       let part = mesh.drawParts[ordinal]
                       let opaque = (part.indexOffset ..< part.indexOffset + part.indexCount).allSatisfy {
@@ -186,7 +201,7 @@ nonisolated final class ScenePuppetClipping {
                       opaqueSources[ordinal] = opaque
                       return opaque
                   })),
-                  let roi = region(part: mesh.drawParts[targetPart.partOrdinal],
+                  let roi = region(part: mesh.drawParts[targetOrdinal],
                                    vertices: vertices, extent: extent, mvp: mvp),
                   let allocation = allocate(index, roi.width, roi.height, commandBuffer) else { continue }
             let target = allocation.texture
@@ -205,19 +220,23 @@ nonisolated final class ScenePuppetClipping {
                 continue
             }
             retainAuxiliary(allocation.release)
-            encoder.label = "Puppet part clipping \(targetPart.partOrdinal)"
+            encoder.label = "Puppet part clipping \(targetOrdinal)"
             encoder.setRenderPipelineState(pipeline)
             encoder.setCullMode(.none)
             encoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
             var transform = roi.transform
             encoder.setVertexBytes(&transform, length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
             encoder.setFragmentTexture(paint, index: 0)
-            for ordinal in sources {
-                let nested = prepared[ordinal]
-                var nestedTransform = nested?.transform ?? .zero
-                encoder.setFragmentTexture(nested?.texture ?? paint, index: 1)
-                encoder.setFragmentBytes(&nestedTransform,
-                    length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+            var hasOrdinaryMaskBinding = false
+            for ordinal in sources.parts where ordinal != targetOrdinal {
+                let nested = sources.nestedDescending.isEmpty ? nil : prepared[ordinal]
+                if nested != nil || !hasOrdinaryMaskBinding {
+                    var nestedTransform = nested?.transform ?? .zero
+                    encoder.setFragmentTexture(nested?.texture ?? paint, index: 1)
+                    encoder.setFragmentBytes(&nestedTransform,
+                        length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+                    hasOrdinaryMaskBinding = nested == nil
+                }
                 let part = mesh.drawParts[ordinal]
                 encoder.drawIndexedPrimitives(type: .triangle, indexCount: part.indexCount,
                     indexType: .uint16, indexBuffer: indexBuffer,
@@ -227,17 +246,26 @@ nonisolated final class ScenePuppetClipping {
                 #endif
             }
             encoder.endEncoding()
-            prepared[targetPart.partOrdinal] = Mask(texture: target, transform: roi.transform)
+            prepared[targetOrdinal] = Mask(texture: target, transform: roi.transform)
         }
     }
 
     func draw(encoder: MTLRenderCommandEncoder, sourceTexture: MTLTexture, indexBuffer: MTLBuffer) {
+        var hasOrdinaryMaskBinding = false
         for part in colorOrder ?? mesh.drawParts where part.indexCount > 0 {
-            let mask = prepared[part.ordinal]
-            // Ordinary auxiliary failure hides only the dependent target.
-            if targetIndexByPart[part.ordinal] != nil && mask == nil { continue }
-            SceneImageLayerPipeline.bindClipMask(encoder: encoder,
-                texture: mask?.texture ?? sourceTexture, transform: mask?.transform ?? .zero)
+            let mask: Mask?
+            if targetIndexByPart[part.ordinal] == nil {
+                mask = nil
+            } else {
+                // Auxiliary failure hides only the dependent target.
+                guard let published = prepared[part.ordinal] else { continue }
+                mask = published
+            }
+            if mask != nil || !hasOrdinaryMaskBinding {
+                SceneImageLayerPipeline.bindClipMask(encoder: encoder,
+                    texture: mask?.texture ?? sourceTexture, transform: mask?.transform ?? .zero)
+                hasOrdinaryMaskBinding = mask == nil
+            }
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: part.indexCount,
                 indexType: .uint16, indexBuffer: indexBuffer,
                 indexBufferOffset: part.indexOffset * MemoryLayout<UInt16>.stride)
@@ -246,7 +274,9 @@ nonisolated final class ScenePuppetClipping {
                         ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: true)
 #endif
         }
-        SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: sourceTexture)
+        if !hasOrdinaryMaskBinding {
+            SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: sourceTexture)
+        }
     }
 
     nonisolated private struct Region {
