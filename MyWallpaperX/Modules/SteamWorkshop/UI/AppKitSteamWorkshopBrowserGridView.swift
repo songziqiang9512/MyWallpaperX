@@ -479,7 +479,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         if let ticket {
             guard !orderedIDs.isEmpty || service.browserState == .loaded else { return }
             if orderedIDs.isEmpty { cardTransitions.cancel(ticket) }
-            else { cardTransitions.commit(ticket, collection: collectionView) }
+            else { cardTransitions.commit(ticket, visibleItems: collectionView.visibleItems()) }
             cardTransitionTicket = nil
         }
         onContentCommitted?()

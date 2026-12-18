@@ -264,31 +264,27 @@ recordDeny(error)
     }
 
     private func optionalMissingMediaDiagnostic(for requestURL: URL) -> (type: String, message: String)? {
-        // 解码合同见 +Resolve.decodedRequestPath；split 按段边界，段内字面
-        // `%2F` 不会被拆成分隔符。
+        // 以同一轨道解码诊断路径，只在音频需要时查看父目录。
         let normalizedPath = Self.decodedRequestPath(for: requestURL).lowercased()
-        let components = normalizedPath.split(separator: "/").map(String.init)
+        let components = normalizedPath.split(separator: "/")
         let fileName = components.last ?? ""
-        let directoryNames = Set(components.dropLast())
         if Self.isPlaceholderMediaPath(normalizedPath, fileName: fileName) {
             return ("local-resource.placeholder", "placeholder_media_source")
         }
         if fileName == "performance.layout.user.js" {
             return ("local-resource.optional-user-layout", "optional_performance_layout_user")
         }
-        guard Self.isAudioPath(normalizedPath) else {
-            return nil
-        }
+        guard Self.isAudioPath(normalizedPath) else { return nil }
         if fileName.hasPrefix("0-") || fileName.hasPrefix("00-") {
             return ("local-resource.optional-audio", "optional_audio_none_placeholder")
         }
-        if directoryNames.contains("sound") || directoryNames.contains("sounds") {
+        if components.dropLast().contains(where: { $0 == "sound" || $0 == "sounds" }) {
             return ("local-resource.optional-audio", "optional_audio_missing")
         }
         return nil
     }
 
-    private static func isPlaceholderMediaPath(_ normalizedPath: String, fileName: String) -> Bool {
+    private static func isPlaceholderMediaPath(_ normalizedPath: String, fileName: Substring) -> Bool {
         if fileName == "null" || fileName == "undefined" || fileName == "(null)" || fileName == "about:blank" {
             return true
         }

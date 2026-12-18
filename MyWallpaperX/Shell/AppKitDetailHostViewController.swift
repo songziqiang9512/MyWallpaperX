@@ -165,8 +165,9 @@ final class AppKitDetailHostViewController: NSViewController {
         let collection = collection ?? pendingCollection ?? firstCollection(in: root)
         guard let collection, collection === root || collection.isDescendant(of: root) else { return }
         let displayed = pendingCollection === collection ? displayedItems : []
-        guard !collection.visibleItems().isEmpty || !displayed.isEmpty else { return }
-        currentTransitionController.commit(ticket, collection: collection, displayedItems: displayed)
+        let visible = collection.visibleItems()
+        guard !visible.isEmpty || !displayed.isEmpty else { return }
+        currentTransitionController.commit(ticket, visibleItems: visible, displayedItems: displayed)
         transitionTicket = nil
         clearPendingHandoff()
         contentRevealTimer?.invalidate(); contentRevealTimer = nil
@@ -208,7 +209,7 @@ final class AppKitDetailHostViewController: NSViewController {
             let collection = pendingCollection ?? firstCollection(in: root)
             if let collection, collection === root || collection.isDescendant(of: root) {
                 let displayed = pendingCollection === collection ? pendingDisplayedItems : []
-                currentTransitionController.commit(ticket, collection: collection,
+                currentTransitionController.commit(ticket, visibleItems: collection.visibleItems(),
                                                    displayedItems: displayed)
             } else {
                 currentTransitionController.cancel(ticket)

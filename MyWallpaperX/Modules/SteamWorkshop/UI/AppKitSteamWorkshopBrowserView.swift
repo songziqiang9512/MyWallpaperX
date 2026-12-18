@@ -60,6 +60,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     private let contentHost = NSView()
     private var cancellables = Set<AnyCancellable>()
     private var currentState: ContentState?
+    private var contentSyncPending = false
     private var authorTransitionPending = false
     private var authorTransitionWatchdog: DispatchWorkItem?
     private var overlayView: NSView?
@@ -209,24 +210,18 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         let syncPublishers: [AnyPublisher<Void, Never>] = [
             service.$displayedBrowserItems.map { _ in () }.eraseToAnyPublisher(),
             service.$browserState.map { _ in () }.eraseToAnyPublisher(),
-            service.$isRefreshingBrowserFeed.map { _ in () }.eraseToAnyPublisher(),
-            service.$isLoadingMoreBrowserItems.map { _ in () }.eraseToAnyPublisher(),
             service.$hasMoreBrowserItems.map { _ in () }.eraseToAnyPublisher(),
             service.$browserContentMode.map { _ in () }.eraseToAnyPublisher(),
             service.$browserQuery.map { _ in () }.eraseToAnyPublisher(),
             service.$source.map { _ in () }.eraseToAnyPublisher(),
-            service.$currentPageTitle.map { _ in () }.eraseToAnyPublisher(),
             service.$isBrowsingAuthorWorkshop.map { _ in () }.eraseToAnyPublisher(),
             service.$activeAuthorWorkshopName.map { _ in () }.eraseToAnyPublisher(),
             service.steamAuth.$steamId.map { _ in () }.eraseToAnyPublisher()
         ]
 
-        syncPublishers.forEach { publisher in
-            publisher
-                .receive(on: DispatchQueue.main)
-                .sink { [weak self] in self?.syncContent() }
-                .store(in: &cancellables)
-        }
+        Publishers.MergeMany(syncPublishers)
+            .sink { [weak self] in self?.scheduleContentSync() }
+            .store(in: &cancellables)
 
         service.$selectedBrowserItem
             .receive(on: DispatchQueue.main)
@@ -235,6 +230,18 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
                 self.syncSelectedInspectorItem(self.service.selectedBrowserItem)
             }
             .store(in: &cancellables)
+    }
+
+    // MainActor publishers can emit several facts for one navigation. Read
+    // them once after that turn, not separately for every willSet.
+    private func scheduleContentSync() {
+        guard !contentSyncPending else { return }
+        contentSyncPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.contentSyncPending = false
+            self.syncContent()
+        }
     }
 
     private func clearGridForAuthorTransition(allowRestoredRows: Bool, watchdog: DispatchWorkItem) {

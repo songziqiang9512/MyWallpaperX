@@ -404,7 +404,7 @@ Geometry 的 primary named 输入表示 provider 自身的 authored-local 色图
 
 来源的资源预约与内容就绪是两件事。读取 enclosing attachment 的 raw 来源只能在原作者捕获位置取得 prefix；独立图像、solid 和透明来源可以提前准备。同帧路径在真实前缀就绪后、合法读者编码前执行 P。过早的同帧读者局部缺 P，晚 D 仍取得正确结果；不提前发布降级 P。已资格的跨帧槽见[后置 Composition](#forward-composition-named-epoch)。
 
-冷准备的前向独立性按完整 primary 输入集合判定，不按上游数量授许可。较早 C 读取普通 hidden image graph P，P 的每条已选 reference 仍须属于实际 effect/pass/slot、指向原 active dependency 集合中的 primary provider，所有来源由原完整 ownership 闭包接纳。多边拓扑、来源最早位置和同截点排序复用原 Plan，缺一来源仍沿原局部 previous-current 处理；真实 self/cycle、未知 provider、secondary及可见 graph 作者位期限保持。
+冷准备的前向独立性按完整 primary 输入集合判定，不按上游数量授许可。冷编译按 consumer 复用实际 reference 桶，保留原 slot 顺序、重复值及潜在来源的精确准入；已知 provider 的 reference 本身使 consumer 成为候选，不因隐藏层再反复扫描全图。较早 C 读取普通 hidden image graph P，P 的每条已选 reference 仍须属于实际 effect/pass/slot、指向原 active dependency 集合中的 primary provider，所有来源由原完整 ownership 闭包接纳。多边拓扑、来源最早位置和同截点排序复用原 Plan，缺一来源仍沿原局部 previous-current 处理；真实 self/cycle、未知 provider、secondary及可见 graph 作者位期限保持。
 
 潜在 Binding 只表达现有来源可准备，不能把 material default 与 instance override 的候选并集当作实际背景读取。原冷候选入口只保已有来源种类、primary结构和前向期限；已支持的可见 graph 不因有活动效果而失去 carrier，退出把可见性作为前向整项禁令的旧关卡。最终 ProgramFirstStagesBackground 消费原 Loader/Finalizer 选中的 launch-active slot/candidate，决定 graph provider 是否真读背景；原完整依赖闭包、来源独立性及实际截点继续约束main/prefix时序，保secondary、自引用及cycle的拒绝。被更高优先实例资产替换的 `_rt_FullFrameBuffer` 不产生实际顺序依赖；真正选中它的 graph provider 继续局部拒绝。原 raw aggregate仍在相同结构 Binding 之后核完整 authored-order 独立性，legacy/staticModel、raw renderOrder、utility和background graph执行范围保持。不加阶段开关、第二套候选选择、持久状态或普通帧计算；原 activeTexturePaths并集及其重复准入退出。
 

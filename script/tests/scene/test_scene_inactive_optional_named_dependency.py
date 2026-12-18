@@ -195,7 +195,7 @@ enum Harness {
         let edges = SceneDependencyRenderPlan.productDependencyEdges(
             layers: descriptor.layers,
             references: direct,
-            productReferences: direct,
+            productReferencesByConsumer: Dictionary(grouping: direct, by: \.consumerLayerID),
             potentialReferences: Set(potential),
             admittedPotentialReferences: []
         )
@@ -542,6 +542,27 @@ enum Harness {
                 consumerID: [outward], providerID: [inward]])
         payload["preparedCycle"] = ["hasCycle": cyclicPlan.issues.contains { $0.kind == .cyclicDependency },
             "providers": cyclicPlan.requiredProviderLayerIDs.sorted()]
+        let directStage = effect(id: "repeated-live", visible: true, kind: nil)
+        let repeated = descriptor(effects: [
+            directStage, directStage, effect(id: "inactive-sibling", kind: .property),
+        ])
+        let rawDirect = SceneDependencyGraphAnalysis.references(in: repeated.layers)
+        let optional = Set(SceneDependencyGraphAnalysis.potentialNamedReferences(in: repeated.layers))
+        let repeatedPlan = SceneDependencyRenderPlan(descriptor: repeated, visibleLayerIDs: [consumerID],
+            admittedResolvedMaterialReferences: optional.union(rawDirect))
+        payload["referenceMultiplicity"] = ["slots": repeatedPlan.references.map { $0.slot.effectID }]
+        let missingID = 9999
+        let hiddenMissing = SceneRenderDescriptor.Layer(id: 303, contentKind: "image",
+            utilityLayer: nil, dependencyLayerIDs: [missingID], childLayerIDs: [], visible: false,
+            effects: [effect(id: "hidden-missing", visible: true, kind: nil, namedProviderID: missingID)])
+        let missingPlan = SceneDependencyRenderPlan(descriptor: .init(layers: repeated.layers + [hiddenMissing],
+            renderOrderLayerIDs: repeated.renderOrderLayerIDs + [303]), visibleLayerIDs: [consumerID])
+        payload["hiddenMissingEndpoint"] = [
+            "candidate": missingPlan.namedReferenceConsumerLayerIDs.contains(303),
+            "diagnostic": missingPlan.issues.contains {
+                $0.kind == .missingProvider && $0.layerID == 303 && $0.providerLayerID == missingID
+            },
+        ]
         let declarations = descriptor(effects: [
             effect(id: "live", visible: true, kind: nil, namedProviderID: 401),
             effect(id: "hidden", kind: nil, namedProviderID: 402, variant: "b"),
@@ -611,6 +632,14 @@ class SceneInactiveOptionalNamedDependencyTests(unittest.TestCase):
             "direct": [401], "allDirect": [401, 402], "potential": [402, 403, 404],
             "participants": [202, 401], "allParticipants": [202, 401, 402, 403, 404],
             "providers": [401, 402, 403, 404],
+        })
+
+    def test_consumer_buckets_preserve_direct_multiplicity_and_missing_endpoint_issue(self) -> None:
+        self.assertEqual(self.results["referenceMultiplicity"]["slots"], [
+            "repeated-live", "repeated-live", "inactive-sibling",
+        ])
+        self.assertEqual(self.results["hiddenMissingEndpoint"], {
+            "candidate": False, "diagnostic": True,
         })
 
     def test_inactive_optional_stage_keeps_exact_potential_carrier(self) -> None:

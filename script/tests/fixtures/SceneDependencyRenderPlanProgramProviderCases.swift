@@ -235,7 +235,7 @@ extension Harness {
         let isolatedEdges = SceneDependencyRenderPlan.productDependencyEdges(
             layers: isolationLayers,
             references: [isolatedReference],
-            productReferences: [],
+            productReferencesByConsumer: [:],
             potentialReferences: isolationPotentials,
             admittedPotentialReferences: [isolatedReference]
         )
