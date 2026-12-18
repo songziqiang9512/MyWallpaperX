@@ -107,6 +107,7 @@ Program 保轨道、作者 key、FPS/length、曲线、relative/Combined 关系�
 - 非文字对象的绝对 `color` 三通道动画发布原 `.layer(.color)`/vector3，由既有 source tint/模型/灯消费者读取。冷准备复用 `colorRGB` 白缺省及原类型、来源优先级和关系检查，无新颜色状态；粒子 `instanceoverride.colorn` 保出生语义，文字 `.text(.color)` 保字形资源 owner。relative、错 lane 与未支持 host 继续局部拒绝。
 - 灯对象的绝对单 lane `intensity` 轨道发布原 `.layer(.intensity)`。Program 与 canonical 光快照共用作者强度。正交点体积、表面光与聚光锥读当前强度，强度无法表示时原快照入口保上一个合格来源。曲线有限负过冲作零贡献。已发布的 Script、Timeline 和用户属性按原优先级，无有效轨道样本时使用当前合格的低优先级值，缺失才用作者基值，关联组仍按原准入。 [设计与原作验收](../../development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline)
 - target 与 playback owner 不同。Combined/peer 可共享时间 anchor；销毁一个 target 只撤该活动轨道，幸存成员仍保 clock/命令/事件。
+- 冷编译由原关系命名域选出可引用同名轨道；每个实际被引用的键只连接一次其别名组。成员和各组首条仍按原作者顺序，完全没有关系的同名 pass 独立；请求目标缺失、重边和相互性错误仍经原准入诊断，不从连通本身推导播放资格。 Puppet rate/blend 仅在存在参数轨时统计 animation-layer ID，仍将同 ID 的无参数 clip 计入冲突，诊断不因缺轨而省略。
 - 稳定 Program/C/named 索引不因压缩活动数组而改义；隐藏与暂停不退休轨道。
 - 事件按实际时间区间与原确认边界派发，同 cadence 重读或无 drawable 不重复消费。
 - 无真实 target/control owner 的 event-only 及部分类型组合仍有限制；不能只因解析到 track 就声称可播放。

@@ -134,7 +134,10 @@ struct SteamWorkshopBrowserItem: Equatable { let id: String }
 struct SteamWorkshopDownloadRecord: Equatable {
     let id: String; var displayItem: SteamWorkshopBrowserItem? = nil; var videoURL: URL? = nil
 }
-struct DownloadedSnapshot { var entries: [PixabayDownloadedEntry] = [] }
+struct DownloadedSnapshot {
+    var entries: [PixabayDownloadedEntry] = []
+    func entry(id: Int) -> PixabayDownloadedEntry? { entries.first { $0.id == id } }
+}
 final class WallpaperManager { var wallpapers: [VideoWallpaper] = [] }
 final class SILService { var wallpapers: [SILWallpaper] = [] }
 final class SteamWorkshopService { var downloads: [SteamWorkshopDownloadRecord] = []; var previewReloadToken = 0 }

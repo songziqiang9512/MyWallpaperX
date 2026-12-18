@@ -228,7 +228,12 @@ nonisolated enum SceneTimelineTargetCompiler {
         into candidates: inout [(binding: SceneTimelineBinding, label: String)],
         diagnostics: inout [String]
     ) {
-        let identities = Dictionary(grouping: layer.puppetAnimationLayers, by: \.id)
+        var identityCounts: [Int: Int] = [:]
+        if layer.puppetAnimationLayers.contains(where: { $0.rateTimeline != nil || $0.blendTimeline != nil }) {
+            for entry in layer.puppetAnimationLayers {
+                if let id = entry.id { identityCounts[id, default: 0] += 1 }
+            }
+        }
         for entry in layer.puppetAnimationLayers {
             let label = "layer \(layer.id) animationlayer \(entry.id.map(String.init) ?? "unknown")"
             diagnostics.append(contentsOf: (entry.parameterTimelineDiagnostics ?? []).map {
@@ -239,7 +244,7 @@ nonisolated enum SceneTimelineTargetCompiler {
                 ("blend", entry.blendTimeline, entry.blend),
             ] {
                 guard let animation else { continue }
-                guard let id = entry.id, identities[id]?.count == 1,
+                guard let id = entry.id, identityCounts[id] == 1,
                       let authored, authored.isFinite, authored >= 0 else {
                     diagnostics.append("\(label) \(field): \(Diagnostic.invalidAuthoredValue.rawValue)")
                     continue
@@ -260,36 +265,59 @@ nonisolated enum SceneTimelineTargetCompiler {
         _ tracks: [(key: String, options: SceneTimelineOptions?)],
         referenceTargets: [Int]
     ) -> [(members: [Int], root: Int?)] {
+        // Referencing a key connects all of that key's selectable aliases.
+        // Connect that fanout once instead of storing every (referrer, alias) edge.
         let byKey = Dictionary(grouping: referenceTargets, by: { tracks[$0].key })
-        var links: [Int: Set<Int>] = [:]
-        for index in tracks.indices {
-            guard let options = tracks[index].options else { continue }
-            var keys = options.children.map(\.key)
-            if let parent = options.parent { keys.append(parent.key) }
-            guard !keys.isEmpty else { continue }
-            links[index] = links[index] ?? []
-            for key in keys {
-                for other in byKey[key] ?? [] {
-                    links[index, default: []].insert(other)
-                    links[other, default: []].insert(index)
-                }
+        var representatives: [String: Int] = [:]
+        var parents = Array(tracks.indices)
+        func root(of index: Int) -> Int {
+            var index = index
+            while parents[index] != index {
+                parents[index] = parents[parents[index]]
+                index = parents[index]
             }
+            return index
         }
-        var visited: Set<Int> = []
+        func connect(_ left: Int, _ right: Int) {
+            let first = root(of: left), second = root(of: right)
+            if first < second { parents[second] = first }
+            else if second < first { parents[first] = second }
+        }
+
+        var linked: Set<Int> = []
+        func connect(_ index: Int, to key: String) {
+            if let first = representatives[key] { connect(index, first); return }
+            guard let aliases = byKey[key], let first = aliases.first else { return }
+            representatives[key] = first
+            linked.insert(first)
+            for alias in aliases.dropFirst() {
+                linked.insert(alias)
+                connect(first, alias)
+            }
+            connect(index, first)
+        }
+        for index in tracks.indices {
+            guard let options = tracks[index].options,
+                  options.parent != nil || !options.children.isEmpty else { continue }
+            // A request whose target is absent is still a linked singleton
+            // and must pass the later reciprocal-relation check.
+            linked.insert(index)
+            for child in options.children { connect(index, to: child.key) }
+            if let parent = options.parent { connect(index, to: parent.key) }
+        }
+        var components: [Int: [Int]] = [:]
+        for index in tracks.indices where linked.contains(index) {
+            components[root(of: index), default: []].append(index)
+        }
         var groups: [(members: [Int], root: Int?)] = []
-        for index in tracks.indices where !visited.contains(index) {
-            guard links[index] != nil else {
+        for index in tracks.indices {
+            guard linked.contains(index) else {
                 groups.append(([index], index))
                 continue
             }
-            var pending = [index]
-            var component: Set<Int> = []
-            while let current = pending.popLast() {
-                guard component.insert(current).inserted else { continue }
-                pending.append(contentsOf: links[current] ?? [])
-            }
-            visited.formUnion(component)
-            let members = component.sorted()
+            // Roots are the earliest original index, and members were
+            // appended in author order; no component traversal/sort remains.
+            guard let members = components[index] else { continue }
             let aliases = Dictionary(grouping: members, by: { tracks[$0].key })
             var parents: [String: String] = [:]
             var children: [String: Set<String>] = [:]

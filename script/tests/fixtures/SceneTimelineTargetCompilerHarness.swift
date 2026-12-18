@@ -576,6 +576,8 @@ enum Harness {
             default: "particle:\(layerID):other"
             }
         case let .text(layerID, field): "text:\(layerID):\(field.rawValue)"
+        case let .scriptInstanceProperty(layerID, path):
+            "instance:\(layerID):\(path.joined(separator: ":"))"
         default: "other"
         }
     }

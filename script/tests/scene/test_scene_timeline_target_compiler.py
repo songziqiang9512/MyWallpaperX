@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import test_scene_particle_simulator as particle_simulator
 from script.tests.support.scene_initial_video_resource_readiness_fixture import declaration
-from script.tests.fixtures.scene_timeline_combined_cases import accepted_combined_scenes, combined_scene, rejected_combined_scenes
+from script.tests.fixtures.scene_timeline_combined_cases import accepted_combined_scenes, combined_scene, linked_effect_constants, rejected_combined_scenes
 from script.tests.fixtures.scene_timeline_layer_color_cases import assert_layer_color_result, layer_color_cases
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -804,6 +804,57 @@ class SceneTimelineTargetCompilerTests(unittest.TestCase):
         self.assertEqual([b["target"] for b in duplicate["bindings"]], ["layer:202:alpha"], duplicate)
         self.assertTrue(any("duplicateTarget" in line for line in duplicate["diagnostics"]), duplicate)
         self.assertFalse(any("responseOptionsUnmodeled" in line for line in duplicate["diagnostics"]), duplicate)
+
+    def test_combined_effect_aliases_share_one_owner_without_capturing_plain_peers(self) -> None:
+        for root, child in (("master", "follower"), ("drive", "step")):
+            root_value, child_value = linked_effect_constants(
+                root_key=root, child_key=child, fps=10, length=20, startpaused=True,
+                root_lane=[keyframe(0, 0.2), keyframe(20, 0.8)],
+                child_lane=[keyframe(0, 0.9), keyframe(20, 0.3)])
+            passes = [{"constantshadervalues": {key: copy.deepcopy(root_value if key == root else child_value)}}
+                      for key in [root, child, root, child, root, child]]
+            passes.append({"constantshadervalues": {root: {"value": 0.3,
+                          "animation": animation([[keyframe(0, 0), keyframe(60, 1)]])}}})
+            obj = {"id": 821, "name": "aliases", "image": "models/aliases.json", "size": "100 100",
+                   "effects": [{"file": "effects/alias/effect.json", "passes": passes}]}
+            fixture = {"version": 3, "objects": [obj]}
+            result = self.compile_fixture(fixture, "alias-drive-" + root)
+            expected = [f"constant:821:0:{idx}:{key}" for idx, key in enumerate([root, child] * 3)]
+            bindings = result["bindings"]
+            self.assertEqual([b["target"] for b in bindings], expected + [f"constant:821:0:6:{root}"])
+            self.assertEqual([b["playbackOwner"] for b in bindings[:-1]], [expected[0]] * 6)
+            self.assertEqual(bindings[-1]["playbackOwner"], "self")
+            self.assertFalse(result["diagnostics"], result)
+            malformed = copy.deepcopy(fixture)
+            duplicate = malformed["objects"][0]["effects"][0]["passes"][2]["constantshadervalues"][root]
+            duplicate["animation"]["options"]["children"].append({"key": child})
+            result = self.compile_fixture(malformed, "alias-duplicate-" + root)
+            self.assertEqual([b["target"] for b in result["bindings"]], [f"constant:821:0:6:{root}"])
+            self.assertEqual(len(result["diagnostics"]), 6, result)
+            self.assertTrue(all("combinedAnimationUnsupported" in line for line in result["diagnostics"]))
+
+    def test_puppet_parameter_identity_counts_clips_without_animated_fields(self) -> None:
+        lane = [[keyframe(0, 0), keyframe(1, 1)]]
+        for field in ("rate", "blend"):
+            clip = {"id": 7, "name": "animated", "animation": 100, "visible": True,
+                    field: {"value": 1, "animation": animation(lane, mode="single", fps=1, length=2)}}
+            other = {"id": 8, "name": "peer", "animation": 101, "visible": True, field: 1}
+            layer = {"id": 882, "name": "puppet", "image": "models/puppet.json", "size": "100 100",
+                     "animationlayers": [clip, other]}
+            fixture = {"version": 3, "objects": [layer]}
+            result = self.compile_fixture(fixture, "puppet-unique-" + field)
+            self.assertEqual(len(result["bindings"]), 1, result)
+            self.assertEqual(result["bindings"][0]["target"], f"instance:882:puppetAnimationLayer:7:{field}")
+            self.assertEqual(result["diagnostics"], [], result)
+            other["id"] = 7
+            result = self.compile_fixture(fixture, "puppet-plain-duplicate-" + field)
+            self.assertEqual(result["bindings"], [], result)
+            self.assertEqual(result["diagnostics"], [f"layer 882 animationlayer 7 {field}: invalidAuthoredValue"])
+            other["id"] = 8
+            clip[field] = {"value": 1, "animation": {"c0": [{"frame": 0, "value": 0}]}}
+            result = self.compile_fixture(fixture, "puppet-diagnostic-only-" + field)
+            self.assertEqual(result["bindings"], [], result)
+            self.assertTrue(any(field in line for line in result["diagnostics"]), result)
 
     def test_camera_group_rejects_incoming_peer_but_preserves_unlinked_timelines(self) -> None:
         original = next(item for item in SCENE_FIXTURE["objects"] if item["id"] == 66)
