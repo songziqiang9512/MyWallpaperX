@@ -38,7 +38,10 @@ final class SteamWorkshopService {
     func cancelDownload(itemID: String) { cancellations.append(itemID) }
 }
 struct PixabayDownloadedEntry: Equatable { let id: Int; let localURL: URL; var thumbnailSourceKey: String? = nil }
-struct DownloadedSnapshot { var entries: [PixabayDownloadedEntry] = [] }
+struct DownloadedSnapshot {
+    var entries: [PixabayDownloadedEntry] = []
+    func entry(id: Int) -> PixabayDownloadedEntry? { entries.first { $0.id == id } }
+}
 final class PixabayService {
     var sourceReads = 0
     private var content = DownloadedSnapshot()
@@ -736,6 +739,9 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
             && resolvedTitles.contains("batch-first-s1") && !resolvedTitles.contains("batch-later-s0")
         checks["batch-pixabay-canonical-int-first-record-and-invalid-aliases"] = PixabayDownloadedThumbnailStore.requestedURLs.dropFirst(urlStart).map(\.path)
             == ["/batch/p7", "/batch/p-minus7"]
+        resetSourceReads()
+        adapter.updateViewport(visible: [], prefetch: [content(.pixabay, "07"), content(.pixabay, "+7"), content(.pixabay, "-0")])
+        checks["batch-pixabay-noncanonical-ids-do-not-read-the-source-snapshot"] = pixabayService.sourceReads == 0
         manager.wallpapers.reverse()
         resetSourceReads()
         adapter.updateViewport(visible: [], prefetch: [requested[0], requested[2]])

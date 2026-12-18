@@ -269,9 +269,16 @@ import Combine
         collect(manager.wallpapers, provider: .videoLibrary, id: { rows, index in rows[index].id }, source: Source.video)
         collect(images.wallpapers, provider: .staticImageLibrary, id: { rows, index in rows[index].id }, source: Source.image)
         collect(steam.downloads, provider: .steamWorkshop, id: { rows, index in rows[index].id }, source: Source.steam)
-        collect(pixabay.downloadedContent.entries, provider: .pixabay, id: { rows, index in String(rows[index].id) }, source: Source.pixabay)
-        for reference in references where reference.provider == .wallhaven || reference.provider == .pixiv {
-            sources[reference] = OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing
+        lazy var downloaded = pixabay.downloadedContent
+        for reference in references {
+            switch reference.provider {
+            case .pixabay:
+                if let id = Int(reference.sourceID), reference.matchesSourceID(String(id)),
+                   let row = downloaded.entry(id: id) { sources[reference] = .pixabay(row) }
+            case .wallhaven, .pixiv:
+                sources[reference] = OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing
+            default: break
+            }
         }
         return sources
     }
@@ -283,9 +290,7 @@ import Combine
         case .steamWorkshop: return reference.firstMatchingSource(in: steam.downloads, id: { $0.id }).map(Source.steam) ?? .missing
         case .pixabay:
             guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)) else { return .missing }
-            let rows = pixabay.downloadedContent.entries
-            for index in rows.indices where rows[index].id == id { return .pixabay(rows[index]) }
-            return .missing
+            return pixabay.downloadedContent.entry(id: id).map(Source.pixabay) ?? .missing
         case .wallhaven, .pixiv:
             return OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing
         }
