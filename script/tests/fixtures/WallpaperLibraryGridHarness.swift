@@ -292,6 +292,15 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         update(selection: .init())
         checks["native-selection-uses-new-positions-after-reorder"] = originalIndex && movedIndex
             && collection.selectionIndexPaths.isEmpty
+        let multi = WallpaperLibrarySelectionState(references: [values[0].reference, values[2].reference], isSelecting: true)
+        update(selection: multi)
+        let sparsePaths = collection.selectionIndexPaths
+        update(selection: multi, items: [values[0]] + values, reset: true)
+        let duplicatePaths = collection.selectionIndexPaths
+        update(selection: .init(), reset: true)
+        checks["warm-sparse-selection-mirrors-exact-indices-and-retains-duplicates"] = sparsePaths
+            == Set([0, 2].map { IndexPath(item: $0, section: 0) }) && duplicatePaths
+            == Set([0, 1, 3].map { IndexPath(item: $0, section: 0) })
         let factoriesBeforeMetadata = factoryCalls, hidesBeforeMetadata = hiddenCells
         let metadataCell = controller.collection.item(at: IndexPath(item: 0, section: 0))!
         let old = values[0]

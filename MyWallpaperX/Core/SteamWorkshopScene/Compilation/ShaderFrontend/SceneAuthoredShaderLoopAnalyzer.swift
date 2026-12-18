@@ -41,15 +41,16 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
 
     static func analyze(
         functions: [SceneAuthoredShaderSyntaxUnit.Function],
+        calleeFirst: [Int],
+        indicesByName: [String: [Int]],
         tokens: [SceneAuthoredShaderToken],
         defines: [String: String],
         declarations: [SceneAuthoredShaderSyntaxUnit.Declaration],
         provenRuntimeLoopBounds: [String: SceneAuthoredShaderExactScalarFact],
         stage: SceneShaderContract.StageKind
     ) -> Output {
-        let indicesByName = Dictionary(grouping: functions.indices) {
-            functions[$0].name
-        }
+        let globalConstants = SceneAuthoredShaderStaticLoopAdmission.GlobalIntegerConstants(
+            tokens: tokens, defines: defines)
         let mutableFacts = Dictionary(uniqueKeysWithValues: functions.indices.map {
             ($0, mutableParameterFacts(for: functions[$0], tokens: tokens))
         })
@@ -61,11 +62,9 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
                 functionIndicesByName: indicesByName,
                 mutableFactsByFunctionIndex: mutableFacts
             )
-            let loopConstants = SceneAuthoredShaderStaticLoopAdmission.globalIntegerConstants(
-                tokens: tokens,
-                before: functions[index].headerRange.lowerBound,
+            let loopConstants = globalConstants.values(
+                tokens: tokens, before: functions[index].headerRange.lowerBound,
                 functionBody: functions[index].bodyRange,
-                defines: defines,
                 mutableArgumentNames: mutableNames
             ).merging(defines) { _, defined in defined }
             let result = functionWork(
@@ -107,11 +106,7 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
                 diagnostics: []
             )
         }
-        let total = expandedWork(
-            for: mainIndex,
-            directWork: directWork,
-            path: []
-        )
+        let total = expandedWork(for: mainIndex, directWork: directWork, calleeFirst: calleeFirst)
         guard total <= maximumStaticLoopWork else {
             return Output(
                 work: total,
@@ -259,29 +254,28 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
     }
 
     private static func expandedWork(
-        for index: Int,
-        directWork: [Int: FunctionWork],
-        path: Set<Int>
+        for main: Int, directWork: [Int: FunctionWork], calleeFirst: [Int]
     ) -> Int {
-        guard !path.contains(index), let direct = directWork[index] else {
-            return maximumStaticLoopWork + 1
-        }
-        var total = max(1, direct.loopWork)
-        let nextPath = path.union([index])
-        for (callee, count) in direct.calls {
-            let expanded = expandedWork(
-                for: callee,
-                directWork: directWork,
-                path: nextPath
-            )
-            let (weighted, productOverflow) = count.multipliedReportingOverflow(by: expanded)
-            let (next, sumOverflow) = total.addingReportingOverflow(weighted)
-            if productOverflow || sumOverflow || next > maximumStaticLoopWork {
-                return maximumStaticLoopWork + 1
+        let overBudget = maximumStaticLoopWork + 1
+        var totals = [Int](repeating: overBudget, count: calleeFirst.count)
+        for index in calleeFirst {
+            guard let direct = directWork[index] else { continue }
+            var total = max(1, direct.loopWork)
+            // A zero-iteration call contributes zero even when its callee
+            // independently exceeded the budget.
+            for (callee, count) in direct.calls where count > 0 {
+                let (weighted, productOverflow) = count.multipliedReportingOverflow(by: totals[callee])
+                let (sum, sumOverflow) = total.addingReportingOverflow(weighted)
+                if productOverflow || sumOverflow || sum > maximumStaticLoopWork {
+                    total = overBudget
+                    break
+                }
+                total = sum
             }
-            total = next
+            totals[index] = total
+            if index == main { return total }
         }
-        return total
+        return overBudget
     }
 
     private static func add(_ value: Int, to target: inout Int) -> Bool {
