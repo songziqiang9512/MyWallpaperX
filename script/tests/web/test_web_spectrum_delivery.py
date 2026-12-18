@@ -245,11 +245,11 @@ enum WKContentWorld { case page }
 
 class WebSpectrumDeliveryTests(unittest.TestCase):
     def test_shared_body_latest_values_sequences_and_retired_documents(self):
-        types = (HOST / "WebWallpaperHostTypes.swift").read_text()
-        payload = source_block(types, "final class WebWallpaperSpectrumPush")
+        endpoints = (HOST / "WebWallpaperFrameEndpointRegistry.swift").read_text()
+        payload = source_block(endpoints, "final class WebWallpaperSpectrumPush")
         # Count actual formatting calls without adding a product diagnostic seam.
         payload = payload.replace("String(format:", "recordSpectrum(format:")
-        registry = source_block(types, "final class WebWallpaperFrameEndpointRegistry")
+        registry = source_block(endpoints, "final class WebWallpaperFrameEndpointRegistry")
         delivery = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         methods = "\n".join(method(delivery, marker) for marker in [
             "func sequencedPushScript(", "func pushAudioSpectrum(", "private func deliverAudioSpectrum(",

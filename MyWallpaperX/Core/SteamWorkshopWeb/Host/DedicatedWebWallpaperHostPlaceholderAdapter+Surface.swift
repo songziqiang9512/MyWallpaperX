@@ -132,7 +132,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         configuration.userContentController = controller
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.allowsAirPlayForMediaPlayback = false
-        configuration.websiteDataStore = websiteDataStore(for: request, screenID: screenID)
+        let websiteData = websiteDataStore(for: request, screenID: screenID)
+        configuration.websiteDataStore = websiteData.store
         configuration.setURLSchemeHandler(schemeHandler, forURLScheme: WebWallpaperHostSupport.localScheme)
         Self.enableCanvasFilters(configuration.preferences)
         let webView = WKWebView(frame: contentView.bounds, configuration: configuration)
@@ -159,7 +160,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             audioDemandMessageHandler: audioDemandMessageHandler,
             schemeHandler: schemeHandler,
             originMode: request?.runtimeProfile.originMode ?? .customScheme,
-            persistentDataStoreIdentifier: persistentDataStoreIdentifier(for: request, screenID: screenID)
+            persistentDataStoreIdentifier: websiteData.identifier
         )
 #if DEBUG
         debugStartupSurfaceTimings?[screenID]?.surfaceID = surface.id
@@ -393,56 +394,29 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         return behavior
     }
 
-    func websiteDataStore(for request: WallpaperEngine.WebWallpaperLaunchRequest?, screenID: CGDirectDisplayID) -> WKWebsiteDataStore {
-        switch request?.runtimeProfile.dataStorePolicy ?? .sharedPersistent {
+    /// Derive the identifier once per Surface. The live-use receipt describes
+    /// the store actually passed to WebKit, even if the root is later retargeted.
+    func websiteDataStore(for request: WallpaperEngine.WebWallpaperLaunchRequest?,
+                          screenID: CGDirectDisplayID) -> (store: WKWebsiteDataStore, identifier: UUID?) {
+        guard let request else { return (.default(), nil) }
+        let profile = request.runtimeProfile
+        let identity: String
+        switch profile.dataStorePolicy {
         case .sharedPersistent:
-            return .default()
+            return (.default(), nil)
         case .ephemeral:
-            return .nonPersistent()
-        case .workshopPersistent, .scopedPersistent:
-            if let identifier = persistentDataStoreIdentifier(for: request, screenID: screenID) {
-                return WKWebsiteDataStore(forIdentifier: identifier)
-            }
-            return .nonPersistent()
-        }
-    }
-
-    /// 该 request/screen 实际使用的持久化 store 标识（default/nonPersistent 没有
-    /// 标识，返回 nil）。创建路径与回收路径共用它，surface 也持有同一标识，
-    /// 使「WKWebView 仍在用该 store 时不得删除」可被显式校验。
-    func persistentDataStoreIdentifier(
-        for request: WallpaperEngine.WebWallpaperLaunchRequest?,
-        screenID: CGDirectDisplayID
-    ) -> UUID? {
-        switch request?.runtimeProfile.dataStorePolicy ?? .sharedPersistent {
+            return (.nonPersistent(), nil)
         case .workshopPersistent:
-            return workshopDataStoreUUID(for: request)
+            identity = Self.workshopDataStoreIdentity(
+                recordID: request.recordID ?? "workshop", rootPath: Self.resolvedRootPath(request.rootURL),
+                profileID: profile.id)
         case .scopedPersistent:
-            return Self.persistentDataStoreIdentifier(
-                for: dataStoreIdentity(for: request, screenID: screenID)
-            )
-        case .sharedPersistent, .ephemeral:
-            return nil
+            identity = Self.scopedDataStoreIdentity(
+                recordID: request.recordID ?? "diagnostic", screenID: screenID,
+                rootPath: Self.resolvedRootPath(request.rootURL), profileID: profile.id)
         }
-    }
-
-    func workshopDataStoreUUID(for request: WallpaperEngine.WebWallpaperLaunchRequest?) -> UUID {
-        Self.persistentDataStoreIdentifier(
-            for: Self.workshopDataStoreIdentity(
-                recordID: request?.recordID ?? "workshop",
-                rootPath: Self.resolvedRootPath(request?.rootURL),
-                profileID: request?.runtimeProfile.id ?? "standard"
-            )
-        )
-    }
-
-    func dataStoreIdentity(for request: WallpaperEngine.WebWallpaperLaunchRequest?, screenID: CGDirectDisplayID) -> String {
-        Self.scopedDataStoreIdentity(
-            recordID: request?.recordID ?? "diagnostic",
-            screenID: screenID,
-            rootPath: Self.resolvedRootPath(request?.rootURL),
-            profileID: request?.runtimeProfile.id ?? "standard"
-        )
+        let identifier = Self.persistentDataStoreIdentifier(for: identity)
+        return (WKWebsiteDataStore(forIdentifier: identifier), identifier)
     }
 
     /// 持久化 WebKit store 标识（UUID）的唯一派生：SHA256 前 16 字节 + RFC 4122

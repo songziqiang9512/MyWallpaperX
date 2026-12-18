@@ -706,8 +706,9 @@ for (const [value, expected] of [[style, rewritten], [raw, local], ['0.5', '0.5'
 
     def test_native_registration_retirement_multidisplay_and_old_callbacks(self):
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
-        registry = source_block(types, "final class WebWallpaperFrameEndpointRegistry")
-        payload = source_block(types, "final class WebWallpaperSpectrumPush")
+        endpoints = (HOST / "WebWallpaperFrameEndpointRegistry.swift").read_text()
+        registry = source_block(endpoints, "final class WebWallpaperFrameEndpointRegistry")
+        payload = source_block(endpoints, "final class WebWallpaperSpectrumPush")
         delivery = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         lifecycle = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text()
         navigation = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift").read_text()

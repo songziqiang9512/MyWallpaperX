@@ -784,6 +784,7 @@ class WebSystemMediaTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory(prefix="mwx-web-system-media-")
         cls.directory = Path(cls.temporary.name)
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
+        endpoints = (HOST / "WebWallpaperFrameEndpointRegistry.swift").read_text()
         base = PARITY_HARNESS[:PARITY_HARNESS.index("@MainActor\nenum Scenarios")]
         # Keep the real WK layout/run loop away from the user's desktop.
         base = base.replace("        window.orderFrontRegardless()",
@@ -792,8 +793,8 @@ class WebSystemMediaTests(unittest.TestCase):
         base = base.replace(source_block(base, "final class Adapter"), ADAPTER)
         base = base.replace("var propertiesJSON: String? }", "var propertiesJSON: String?; var id = UUID(); var language = \"zh-cn\" }")
         base = base.replace(source_block(base, "final class WebWallpaperFrameEndpointRegistry"),
-                            source_block(types, "final class WebWallpaperSpectrumPush") + "\n"
-                            + source_block(types, "final class WebWallpaperFrameEndpointRegistry"))
+                            source_block(endpoints, "final class WebWallpaperSpectrumPush") + "\n"
+                            + source_block(endpoints, "final class WebWallpaperFrameEndpointRegistry"))
         base = base.replace(source_block(base, "final class FrameEndpointHelloStub"), HANDLER)
         base = base.replace("    // RUNTIME_HELPERS", "")
         base = base.replace("// RUNTIME_HELPERS", SERVICE)

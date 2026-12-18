@@ -37,9 +37,17 @@ nonisolated extension SteamWorkshopDownloadRecord {
     static var rootPathPreparations = 0
     // APP_ROOT_PRODUCER
 }
-@MainActor enum DedicatedWebWallpaperHostPlaceholderAdapter {
+@MainActor final class DedicatedWebWallpaperHostPlaceholderAdapter {
     static var derivations = 0
+    static var surfaceRootReads = 0
     // STORE_DECLARATIONS
+}
+nonisolated extension WallpaperEngine {
+    struct WebWallpaperLaunchRequest {
+        let recordID: String?
+        let rootURL: URL
+        let runtimeProfile: WebRuntimeProfile
+    }
 }
 @MainActor final class WKWebsiteDataStore {
     static let instance = WKWebsiteDataStore()
@@ -48,7 +56,15 @@ nonisolated extension SteamWorkshopDownloadRecord {
     static var fetches = 0
     static var defersCompletion = false
     static var pending: [(Set<UUID>) -> Void] = []
+    static var afterOpen: (() -> Void)?
+    let identifier: UUID?
+    init() { identifier = nil }
+    init(forIdentifier identifier: UUID) {
+        self.identifier = identifier
+        Self.afterOpen?()
+    }
     static func `default`() -> WKWebsiteDataStore { instance }
+    static func nonPersistent() -> WKWebsiteDataStore { WKWebsiteDataStore() }
     static func fetchAllDataStoreIdentifiers(_ completion: @escaping (Set<UUID>) -> Void) {
         fetches += 1
         if defersCompletion { pending.append(completion) } else { completion(identifiers) }
@@ -92,6 +108,51 @@ nonisolated extension SteamWorkshopDownloadRecord {
         let changedIDs = identifiers(changed, [2, 3])
         let firstIDs = identifiers(a, [1])
         let liveIDs = identifiers(b, [3])
+        let host = Adapter()
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let first = scratch.appendingPathComponent("first")
+        let second = scratch.appendingPathComponent("second")
+        let link = scratch.appendingPathComponent("root-link")
+        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: first)
+        let request = WallpaperEngine.WebWallpaperLaunchRequest(recordID: "106", rootURL: link,
+            runtimeProfile: .standard)
+        let expected = Adapter.persistentDataStoreIdentifier(for: Adapter.workshopDataStoreIdentity(
+            recordID: "106", rootPath: first.resolvingSymlinksInPath().standardizedFileURL.path,
+            profileID: request.runtimeProfile.id))
+        let replacement = Adapter.persistentDataStoreIdentifier(for: Adapter.workshopDataStoreIdentity(
+            recordID: "106", rootPath: second.resolvingSymlinksInPath().standardizedFileURL.path,
+            profileID: request.runtimeProfile.id))
+        precondition(expected != replacement)
+        Store.afterOpen = {
+            try! FileManager.default.removeItem(at: link)
+            try! FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)
+        }
+        let opened = host.websiteDataStore(for: request, screenID: 3)
+        Store.afterOpen = nil
+        let reopened = host.websiteDataStore(for: request, screenID: 4)
+        precondition(opened.store.identifier == expected && opened.identifier == expected
+            && reopened.store.identifier == replacement && reopened.identifier == replacement)
+        let scoped = WallpaperEngine.WebWallpaperLaunchRequest(recordID: "scoped", rootURL: second,
+            runtimeProfile: .highCompatibility)
+        let screenA = host.websiteDataStore(for: scoped, screenID: 3)
+        let screenB = host.websiteDataStore(for: scoped, screenID: 4)
+        precondition(screenA.identifier == screenA.store.identifier
+                     && screenB.identifier == screenB.store.identifier && screenA.identifier != screenB.identifier)
+        for policy: WallpaperEngine.WebRuntimeProfile.DataStorePolicy in [.sharedPersistent, .ephemeral] {
+            let profile = WallpaperEngine.WebRuntimeProfile(id: "custom", originMode: .customScheme,
+                dataStorePolicy: policy, strictLocalResourcePolicy: false)
+            let value = host.websiteDataStore(for: .init(recordID: nil, rootURL: link, runtimeProfile: profile), screenID: 3)
+            precondition(value.identifier == nil && value.store.identifier == nil)
+            precondition((value.store === Store.instance) == (policy == .sharedPersistent))
+        }
+        let defaultStore = host.websiteDataStore(for: nil, screenID: 0)
+        precondition(defaultStore.store === Store.instance && defaultStore.identifier == nil)
+        precondition(Adapter.surfaceRootReads == 4, "one path resolution per named store, none for unscoped stores")
+        print("web-surface-store-receipt-pass")
         Adapter.derivations = 0
         let owner = Reclaimer()
         update(owner, [a, b])
@@ -244,7 +305,8 @@ class WebLaunchProfileTests(unittest.TestCase):
             ("enum WebRuntimeOriginMode", "struct WebRuntimeProfile")) + "\n}"
         markers = ("struct WebPersistentDataStoreRecord", "static let persistableWebRuntimeProfiles:",
             "static func persistentDataStoreIdentifiers(", "static func persistentDataStoreIdentifier(for identity:",
-            "static func workshopDataStoreIdentity(", "static func scopedDataStoreIdentity(")
+            "static func workshopDataStoreIdentity(", "static func scopedDataStoreIdentity(",
+            "static func resolvedRootPath(", "func websiteDataStore(for request:")
         # The immutable profile array has no brace body; copy its exact statement.
         profile_start = surface.index(markers[1])
         profile_end = surface.index("    ]", profile_start) + len("    ]")
@@ -252,6 +314,9 @@ class WebLaunchProfileTests(unittest.TestCase):
             else source_block(surface, marker) for marker in markers)
         declarations = declarations.replace("        var identifiers = Set<UUID>()",
             "        derivations += 1\n        var identifiers = Set<UUID>()", 1)
+        declarations = declarations.replace(
+            '        rootURL?.resolvingSymlinksInPath().standardizedFileURL.path ?? "root"',
+            '        surfaceRootReads += 1\n        return rootURL?.resolvingSymlinksInPath().standardizedFileURL.path ?? "root"', 1)
         # Shorten only the existing scheduling interval; run the real deletion,
         # restoration, usage-provider and orphan logic against a fake WebKit leaf.
         reclaimer = source_block(types, "final class WebWallpaperDataStoreReclaimer")
@@ -285,6 +350,7 @@ class WebLaunchProfileTests(unittest.TestCase):
             run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn("web-store-reclaimer-pass", run.stdout)
+            self.assertIn("web-surface-store-receipt-pass", run.stdout)
             preparations = json.loads(next(line.removeprefix("WEB_ROOT_PREPARATIONS ")
                 for line in run.stdout.splitlines() if line.startswith("WEB_ROOT_PREPARATIONS ")))
             budgets = {"shared": 1, "aliases": 3, "independent": 4, "missing": 1}

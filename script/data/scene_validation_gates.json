@@ -499,6 +499,7 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationIdentity.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperFrameEndpointRegistry.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaper*.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebPropertyModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebDisplayConditionParsing.swift",
@@ -5165,11 +5166,13 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperFrameEndpointRegistry.swift",
         "MyWallpaperX/App/Debug/DebugWebNavigationIdentityProbe.swift"
       ],
       "modules": [
         "test_web_audio_demand",
         "test_web_spectrum_delivery",
+        "test_web_system_media",
         "test_web_navigation_policy"
       ]
     },

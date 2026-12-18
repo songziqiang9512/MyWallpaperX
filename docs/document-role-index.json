@@ -1176,7 +1176,7 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "389c735883421a13ca5fd170eb85409df36c8d947556c07f29e92a8601c856ee",
+        "sourceSHA256": "34fa7c20f9640c3e86ca06e3750f0d6712bff0c1ae0259d5cf4cd680d1ab77cc",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对资源转换、自动交互区域、被动鼠标转发、桥接字符串转义与按屏撤销频谱需求的入口。复核显式暂停意图、失败源处理与恢复路径。核对随机文件回调与子 frame 的定向回包，以及 DOM 自动区快照、去重与作者事件顺序、资源请求无转义快路径。 复核两种输入源的跨屏离开。 复核不相关节点不参与失败媒体清理。 核对系统歌曲回调和十进制序号比较。 核对 fetchall 首候选、已提交重放及逐屏访问错误，保持实时路径复核。 核对两种本地入口实际 FD 的 MIME、Range 与转换类型，以及宿主入口和 randomFile 的原段路径编码。 核对 If-None-Match 优先级和 Last-Modified 文本复用。",
         "limitations": "按当前实现核对入口，隔离输入和脚本序列化检查不代表 AppKit、WebKit 实机交互或全部作者内容验收。"
@@ -1190,7 +1190,7 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ce0f46d88c3d8ec6ef95bfaeed5ba39155a5cca4206c6ccf4b92c5a0220b51a9",
+        "sourceSHA256": "14e4320de436f0f2178fe1b83b3a52601ce42b3061fd608671b4e9d2ab8357ff",
         "method": "document_registry --audit + document_health --check",
         "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
