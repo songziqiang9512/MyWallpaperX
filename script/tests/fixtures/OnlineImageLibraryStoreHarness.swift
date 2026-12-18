@@ -107,7 +107,19 @@ nonisolated private struct SourceImageIndex: Encodable {
         do { _ = try await store.load([.wallhaven]) }
         catch OnlineImageLibraryStore.StoreError.invalidManifest { rejected = true }
         let afterFailure = await store.failed(.wallhaven, message: "record also listed as retired")
+        var staged = joint
+        let duplicate = record(.wallhaven, wall[0].id.artworkID, "later duplicate.jpg")
+        staged.replaceRecords(wall + [duplicate], in: .wallhaven)
+        var bothEmpty = OnlineImageLocalSnapshot(), absent = bothEmpty
+        bothEmpty.replaceRecords([], in: .wallhaven); bothEmpty.replaceRecords([], in: .pixiv)
+        absent.replaceRecords([], in: .pixiv)
         return [
+            "aggregate-first-row-does-not-change-last-owner-or-held-partition":
+                staged.firstRecord(for: duplicate.id) == wall[0]
+                && staged.recordSets[.wallhaven]?[duplicate.id] == duplicate
+                && joint.firstRecord(for: duplicate.id) == wall[0]
+                && staged.recordSets[.pixiv] === joint.recordSets[.pixiv],
+            "empty-partition-and-absent-partition-compare-as-the-original-ordered-snapshot": bothEmpty == absent,
             "manifest-first-request-only-reads-pixiv-and-does-not-confirm-a-scan": pixivReadFirst
                 && firstPixiv.records == pix && firstPixiv.sourceStatuses[.wallhaven] == nil
                 && firstPixiv.sourceStatuses[.pixiv] == .initial,

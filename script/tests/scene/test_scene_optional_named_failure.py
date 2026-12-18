@@ -33,7 +33,7 @@ enum Producer {
         let graph = G(layerID: 22, effects: [.init(key: key, definitionPath: authoredEffect.file,
             input: input, output: output, nodeIndices: [0])], renderTargets: [], nodes: [node],
             finalOutput: output, blockers: [])
-        let resolved = SceneAuthoredMaterialResolver.resolve(node: node, graph: graph, descriptor: descriptor)
+        let resolved = SceneAuthoredMaterialResolver.resolve(node: node, graph: graph, prepared: .init(descriptor))
         guard let material = resolved.node, resolved.issues.isEmpty else { fatalError("real material producer failed") }
         let tokens = material.textureSlots[1]!.candidates.map { candidate -> String in
             let source: String

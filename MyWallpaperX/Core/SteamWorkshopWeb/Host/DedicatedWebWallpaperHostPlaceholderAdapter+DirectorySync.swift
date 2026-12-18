@@ -135,12 +135,17 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             let previousFiles = previousSnapshot?.filesByPath ?? [:]
             let nextFiles = nextSnapshot.filesByPath
 
+            var inserted = 0
             let addedOrChanged = nextFiles.compactMap { path, modifiedAt -> String? in
-                guard previousFiles[path] != modifiedAt else { return nil }
+                if let previousTime = previousFiles[path] { return previousTime == modifiedAt ? nil : path }
+                inserted += 1
                 return path
             }.sorted()
 
-            let removed = previousFiles.keys.filter { nextFiles[$0] == nil }.sorted()
+            // Count the common keys while finding additions and edits. A
+            // quiet or append-only directory has no removed keys to discover.
+            let removed = previousFiles.count == nextFiles.count - inserted
+                ? [] : previousFiles.keys.filter { nextFiles[$0] == nil }.sorted()
 
             // 变更事件只在有真实差异时投递（与 access 通知的
             // previousError != nextError 去重同纪律）：静止目录的 10s 轮询

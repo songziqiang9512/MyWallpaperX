@@ -236,3 +236,51 @@ func declaredFramebufferBindingChecks(shader: SceneShaderContract) -> [String: B
     }
     return checks
 }
+
+func preparedMaterialPairChecks() -> [String: Bool] {
+    typealias Descriptor = SceneRenderDescriptor
+    typealias Graph = SceneAuthoredEffectRenderPlan
+    let key = Graph.EffectKey(layerID: 17, effectIndex: 0, descriptorID: "effect")
+    let output = Graph.TextureIdentity(kind: .effectOutput, layerID: 17, effect: key, name: nil)
+    let graph = Graph(layerID: 17, effects: [], renderTargets: [], nodes: [], finalOutput: output, blockers: [])
+    let source = Descriptor.MaterialPassDescriptor(id: "material", materialPath: "materials/source.json",
+        shaderPath: "shader/effect", textureSlots: [], userTextureInputs: [], combos: ["mode": 1],
+        constantShaderValues: [:], userShaderValues: [:],
+        blending: nil, depthTest: nil, depthWrite: nil, cullMode: nil, alphaWriting: nil)
+    func layer(_ mode: Int) -> Descriptor.Layer {
+        .init(id: 17, effects: [.init(id: "effect", passes: [.init(passIndex: 8,
+            textureSlots: [], userTextureInputs: [], combos: ["mode": mode], constantShaderValues: [:])])])
+    }
+    func resolve(_ layers: [Descriptor.Layer], _ materials: [Descriptor.MaterialPassDescriptor],
+                 path: String = "MATERIALS\\SOURCE.JSON", pass: Int = 8, indexed: Bool = false) -> SceneAuthoredMaterialResolution {
+        let node = Graph.Node(nodeIndex: 11, effect: key, definitionPassIndex: 0, materialOrdinal: 0,
+            instancePassIndex: pass, kind: .material, materialPath: path, materialPassID: "material",
+            target: output, bindings: [], commandSource: nil, commandTarget: nil, compose: nil, conditions: nil)
+        let materials = indexed ? materials + (0..<65).map { _ in
+            Descriptor.MaterialPassDescriptor(id: "unrelated", materialPath: "materials/other.json",
+                shaderPath: nil, textureSlots: [], userTextureInputs: [], combos: [:],
+                constantShaderValues: [:], userShaderValues: [:],
+                blending: nil, depthTest: nil, depthWrite: nil, cullMode: nil, alphaWriting: nil)
+        } : materials
+        return SceneAuthoredMaterialResolver.resolve(node: node, graph: graph,
+            prepared: .init(.init(layers: layers, materialPasses: materials), passCount: indexed ? 24 : 1))
+    }
+    let matching = resolve([layer(3), layer(4)], [source])
+    return [
+        "preparedMaterialFirstLayerAndNormalizedPath": matching.isResolved && matching.node?.combos == ["mode": 3]
+            && resolve([layer(3), layer(4)], [source], indexed: true).node?.combos == ["mode": 3],
+        "preparedMaterialReportsCollisionCount": resolve([layer(3)], [source, source, source]).issues
+            == ["Expected one material pass for material, found 3."]
+            && resolve([layer(3)], [source, source, source], indexed: true).issues
+                == ["Expected one material pass for material, found 3."],
+        "preparedMaterialReportsZeroMatches": resolve([layer(3)], []).issues
+            == ["Expected one material pass for material, found 0."],
+        "preparedMaterialRetainsPathAndInstanceBoundaries":
+            resolve([layer(3)], [source], path: "materials/different.json").issues
+                == ["Material path does not match the graph node."]
+            && resolve([layer(3)], [source], pass: 9).issues
+                == ["Effect instance pass does not match the graph ordinal."]
+            && resolve([], [source]).issues
+                == ["Effect instance pass does not match the graph ordinal."],
+    ]
+}

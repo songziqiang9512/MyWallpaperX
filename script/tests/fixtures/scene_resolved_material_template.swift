@@ -944,6 +944,7 @@ enum Harness {
         ]
         result.merge(namedScalarClassifierContracts()) { _, new in new }
         result.merge(sourceContracts()) { _, new in new }
+        result.merge(preparedMaterialPairChecks()) { _, new in new }
         result.merge(declaredTextureInputChecks(shader: contract("images/renamed"))) { _, new in new }
         result.merge(declaredFramebufferBindingChecks(shader: contract("images/renamed"))) { _, new in new }
         var payload: [String: Any] = result

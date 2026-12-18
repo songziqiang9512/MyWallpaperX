@@ -410,6 +410,22 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(modified.snapshotsByProperty["slides"] !== initial.snapshotsByProperty["slides"]
               && modified.changeNotifications.first?.addedOrChangedFiles == [file.path],
               "metadata changes replace the snapshot and still report that file")
+        let removedFile = directory.appendingPathComponent("new then removed.png")
+        let replacement = directory.appendingPathComponent("new then retained 🌊.png")
+        try Data([5]).write(to: removedFile)
+        let onlyInserted = scan(json, previous: modified.snapshotsByProperty)
+        check(onlyInserted.changeNotifications.first?.addedOrChangedFiles == [removedFile.path]
+              && onlyInserted.changeNotifications.first?.removedFiles.isEmpty == true, "append-only scan finds additions without removals")
+        try FileManager.default.removeItem(at: removedFile)
+        try Data([6]).write(to: replacement)
+        let equalSize = scan(json, previous: onlyInserted.snapshotsByProperty)
+        check(equalSize.changeNotifications.first?.addedOrChangedFiles == [replacement.path]
+              && equalSize.changeNotifications.first?.removedFiles == [removedFile.path],
+              "equal-sized scan still finds a deleted key when its replacement was inserted")
+        try FileManager.default.removeItem(at: replacement)
+        let deletionOnly = scan(json, previous: equalSize.snapshotsByProperty)
+        check(deletionOnly.changeNotifications.first?.addedOrChangedFiles.isEmpty == true
+              && deletionOnly.changeNotifications.first?.removedFiles == [replacement.path], "deletion-only still publishes its sorted keys")
         let alias = cwd.appendingPathComponent("selected-alias")
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
         let aliasResult = try scan(payload(alias.path), previous: modified.snapshotsByProperty)
