@@ -4189,7 +4189,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemon*Media*.swift",
         "MyWallpaperX/App/Debug/DebugSystemMediaRunner.swift",
         "script/tests/scene/test_scene_system_media_ipc.py",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+MediaState.swift",
         "script/tests/web/test_web_system_media.py",
+        "script/tests/web/test_web_system_media_state_js.py",
         "script/tests/fixtures/SceneSystemMediaIPCChecks.swift",
         "script/tests/fixtures/SceneMediaThumbnail*.swift"
       ],
@@ -4201,7 +4203,8 @@
         "test_scene_media_observer",
         "test_scene_media_artwork_palette",
         "test_scene_system_media_ipc",
-        "test_web_system_media"
+        "test_web_system_media",
+        "test_web_system_media_state_js"
       ]
     },
     {

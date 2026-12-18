@@ -5,17 +5,14 @@ extension SteamWorkshopService {
         afterUpdating key: String,
         definitions: [SteamWorkshopWebPropertyDefinition]
     ) -> Bool {
-        definitions.contains { definition in
-            if let condition = definition.displayCondition,
-               Self.webDisplayConditionReferencesKey(condition, key: key) {
-                return true
-            }
-
-            return definition.options.contains { option in
-                guard let condition = option.displayCondition else { return false }
-                return Self.webDisplayConditionReferencesKey(condition, key: key)
+        guard let reference = WebDisplayConditionRefreshKey(key) else { return false }
+        for definition in definitions {
+            if let condition = definition.displayCondition, reference.occurs(in: condition) { return true }
+            for option in definition.options {
+                if let condition = option.displayCondition, reference.occurs(in: condition) { return true }
             }
         }
+        return false
     }
 
     func isMeaningfulWebPropertyStaticText(_ rawTitle: String) -> Bool {

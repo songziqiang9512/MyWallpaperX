@@ -9,24 +9,27 @@ let webCompatibilityScriptMediaState = #"""
   let wallpaperSystemMediaCursor = null;
   let wallpaperPendingSystemMediaState = null;
   const wallpaperCompareMediaCounter = (first, second) => {
-    const a = String(first).replace(/^0+(?=\d)/, '');
-    const b = String(second).replace(/^0+(?=\d)/, '');
+    let a = String(first), b = String(second);
+    // Native UInt64 values are decimal without leading zeros. Replays or
+    // authored probes that provide padding retain the original ordering.
+    if (a.length > 1 && a.charCodeAt(0) === 48) a = a.replace(/^0+(?=\d)/, '');
+    if (b.length > 1 && b.charCodeAt(0) === 48) b = b.replace(/^0+(?=\d)/, '');
     return a.length === b.length ? (a === b ? 0 : (a < b ? -1 : 1)) : (a.length < b.length ? -1 : 1);
   };
+  const wallpaperSystemMediaChannels = [
+    ['status', 'updateMediaStatus', mediaStatusListeners],
+    ['properties', 'updateMediaProperties', mediaPropertiesListeners],
+    ['thumbnail', 'updateMediaThumbnail', mediaThumbnailListeners],
+    ['timeline', 'updateMediaTimeline', mediaTimelineListeners],
+    ['playback', 'updateMediaPlayback', mediaPlaybackListeners]
+  ];
   const wallpaperPublishSystemMediaState = (next) => {
     const previous = window.__myWallpaperMediaState;
     // Replace the entire session before invoking any author callback. A callback
     // inspecting another channel never sees artwork/properties from two tracks.
     window.__myWallpaperMediaIntegrationEnabled = next.status.enabled;
     window.__myWallpaperMediaState = next;
-    const channels = [
-      ['status', 'updateMediaStatus', mediaStatusListeners],
-      ['properties', 'updateMediaProperties', mediaPropertiesListeners],
-      ['thumbnail', 'updateMediaThumbnail', mediaThumbnailListeners],
-      ['timeline', 'updateMediaTimeline', mediaTimelineListeners],
-      ['playback', 'updateMediaPlayback', mediaPlaybackListeners]
-    ];
-    for (const [key, callback, listeners] of channels) {
+    for (const [key, callback, listeners] of wallpaperSystemMediaChannels) {
       // Thumbnail objects are reused when the host omits unchanged artwork, so
       // timeline updates never scan/base64-serialize the cover on the JS thread.
       const changed = key === 'thumbnail'

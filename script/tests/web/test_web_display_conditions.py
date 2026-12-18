@@ -163,6 +163,24 @@ enum Harness {
         let large = SteamWorkshopService.WebDisplayConditionInputs(
             values: ["large": .number(1e100)], definitions: []
         )
+        func refresh(_ key: String, _ authored: String?) -> Bool {
+            let row = SteamWorkshopWebPropertyDefinition(
+                key: "controlled", title: "Controlled", kind: .combo, runtimeType: "combo", order: 0,
+                minimumValue: nil, maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
+                displayCondition: nil, directoryMode: nil, fileType: nil, defaultValue: .string(""),
+                options: [.init(label: "Visible", value: .string("value"), displayCondition: authored)]
+            )
+            return service.shouldRefreshFullWebPropertyPayload(afterUpdating: key, definitions: [row])
+        }
+        result["refreshKeyRetainsIndependentLegacyRules"] =
+            refresh(" Mode ", "MODE.TEXT == 'Automatic'")
+            && refresh("mode.text", "Mode.Text.Value")
+            && refresh("mode", "mode.value &&")
+            && !refresh("mode", "'mode.value' == unrelated")
+            && !refresh("mode", "mode.value ??")
+            && !refresh(" \u{00a0}", "mode.value")
+            && !refresh("mode", "model.text")
+            && refresh(" É ", "e\u{0301}.Text")
         result["largeNumberComparisonDoesNotTrap"] = SteamWorkshopService.WebDisplayConditionProgram(
             "large.value != 'ordinary'"
         ).evaluate(inputs: large) && SteamWorkshopService.WebDisplayConditionProgram(
@@ -396,6 +414,7 @@ class WebDisplayConditionTests(unittest.TestCase):
             "renamedKeyAndOptionKeepsSemantics", "currentOptionsAndHiddenText", "lazyInputs",
             "suppressionUsesNormalizedKeysOnly", "programMatchesCurrentAndDefault", "invalidProgramDoesNotInventDependencies",
             "identifierReferencesKeepCaseAndIgnoreLiterals", "largeNumberComparisonDoesNotTrap",
+            "refreshKeyRetainsIndependentLegacyRules",
         ]:
             with self.subTest(name=name):
                 self.assertTrue(result[name])
