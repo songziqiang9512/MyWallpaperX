@@ -118,6 +118,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let cause: WallpaperPlaybackCause
         var visited: Set<WallpaperReference> = []
         var after: Int?
+        var randomRetries: (positions: [Int], chosen: Int)?
     }
     static let historyLimit = 10
     private(set) var committed: Session?
@@ -247,14 +248,17 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     /// unrelated provider failure. Visited belongs to this generation/revision.
     mutating func retryAfterFailure(_ ticket: PlaybackSwitchTicket, chooseIndex: (Int) -> Int) -> Proposal? {
         guard let pending, pending.ticket == ticket else { return nil }
-        guard var traversal, traversal.snapshot.revision == pending.proposal.snapshot.revision,
+        guard traversal?.snapshot.revision == pending.proposal.snapshot.revision,
               pending.proposal.rotationGeneration == rotationGeneration else {
             _ = fail(ticket)
             return nil
         }
-        traversal.visited.insert(pending.proposal.entry.reference)
-        traversal.after = pending.proposal.position
-        self.traversal = traversal
+        if let rank = traversal?.randomRetries?.chosen {
+            traversal?.randomRetries?.positions.remove(at: rank)
+        } else {
+            traversal?.visited.insert(pending.proposal.entry.reference)
+        }
+        traversal?.after = pending.proposal.position
         self.pending = nil
         pendingSnapshot = nil
         pendingDetached = false
@@ -389,7 +393,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             || historical && traversal.direction == .next)
         let entries = traversal.snapshot.entries
         var target: Int?, history: HistoryChange = .append
-        if historical {
+        if historical, traversal.randomRetries == nil {
             let values = traversal.direction == .previous ? backHistory : forwardHistory
             if !values.isEmpty {
                 // A repeated visit uses its newest history position. Index the
@@ -407,10 +411,13 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             }
         }
         if target == nil, random {
-            let options = entries.indices.filter { eligible(entries[$0]) }
+            let options = traversal.randomRetries?.positions ?? entries.indices.filter { eligible(entries[$0]) }
             guard !options.isEmpty else { return nil }
             let index = chooseIndex(options.count)
             guard options.indices.contains(index) else { return nil }
+            // A failed prepare can only remove choices from this fixed snapshot.
+            // Once history falls through, it cannot regain an eligible entry.
+            if !traversal.visited.isEmpty { self.traversal?.randomRetries = (options, index) }
             target = options[index]
         } else if target == nil {
             if let start = traversal.after {

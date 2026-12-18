@@ -28,6 +28,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 function fixture(topFrame, hasRAF = true) {
   const messages = [], frames = [], timers = [];
+  let authorRegistration = null;
   let queries = 0, rafCalls = 0, timerCalls = 0, mediaDemand = 0;
   let rect = { left: 100, top: 160, right: 300, bottom: 240, width: 200, height: 80 };
   let draggable = false;
@@ -42,9 +43,9 @@ function fixture(topFrame, hasRAF = true) {
     innerWidth: 1000, innerHeight: 800,
     getComputedStyle() { return { display: 'block', visibility: 'visible', pointerEvents: 'auto' }; },
     __myWallpaperInteractiveRegionState: { lastSignature: '', lastAutoRegisterAt: 0 },
-    webkit: { messageHandlers: { wallpaperHostInteractiveRegions: { postMessage(payload) { messages.push(payload); } } } },
+    webkit: { messageHandlers: { wallpaperHostInteractiveRegions: { postMessage(payload) { messages.push(JSON.parse(JSON.stringify(payload))); } } } },
     CustomEvent: class { constructor(name, options) { this.name = name; this.detail = options.detail; } },
-    dispatchEvent() {},
+    dispatchEvent(event) { authorRegistration?.(event.detail); },
     wallpaperRefreshMediaDemand() { mediaDemand++; },
     setTimeout(callback, delay) { timerCalls++; timers.push({callback, delay}); }
   };
@@ -64,6 +65,7 @@ function fixture(topFrame, hasRAF = true) {
     mediaDemand: () => mediaDemand,
     lifecycle: () => vm.runInContext('wallpaperScheduleLifecycleRefresh()', context),
     project: () => { schedule(); flush(); },
+    onRegistration: callback => { authorRegistration = callback; },
     move: () => { rect = { ...rect, left: 100.00005, right: 300.00005 }; },
     drag: () => { draggable = true; }
   };
@@ -111,6 +113,19 @@ assert.equal(regions.length, 23, 'tiny first node is not replaced by match 25');
 assert.equal(regions[0].id, 'button-default-2');
 assert.equal(regions[22].id, 'canvas-default-24');
 assert.equal(regions[22].allowsDrag, true);
+
+// Host delivery precedes the page's event. As before, the current signature
+// includes synchronous edits made by the page's registration listener.
+capped.onRegistration(payload => payload.regions.reverse());
+capped.context.document.querySelectorAll = () => [canvas, sample];
+capped.project();
+assert.deepEqual(capped.messages[1].regions.map(region => region.id), ['canvas-default-1', 'button-default-2']);
+assert.match(capped.context.__myWallpaperInteractiveRegionState.lastSignature, /^button-default-2:/);
+capped.onRegistration(null);
+capped.project();
+assert.equal(capped.messages.length, 3, 'the next native-order scan restores the original projection');
+capped.project();
+assert.equal(capped.messages.length, 3, 'an unmodified author receipt deduplicates the next scan');
 
 const child = fixture(false);
 for (let i = 0; i < 20; i++) child.project();
