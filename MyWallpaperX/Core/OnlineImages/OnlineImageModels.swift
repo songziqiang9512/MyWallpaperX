@@ -160,6 +160,34 @@ nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {
             && lhs.unavailable == rhs.unavailable && lhs.records == rhs.records
     }
 
+    /// Borrow the source owner's immutable partitions used by this projection.
+    /// A status or unrepresented provider cannot invalidate the cards.
+    struct BrowserProjectionFacts {
+        let source: OnlineImageSource
+        let wallhaven, pixiv: Records?
+        let includesBoth: Bool
+        let unavailable: Set<OnlineImageAssetID>
+
+        func matches(_ snapshot: OnlineImageLocalSnapshot) -> Bool {
+            let checksWallhaven = includesBoth || source == .wallhaven
+            let checksPixiv = includesBoth || source == .pixiv
+            guard !checksWallhaven || wallhaven === snapshot.recordSets[.wallhaven],
+                  !checksPixiv || pixiv === snapshot.recordSets[.pixiv] else { return false }
+            let next = snapshot.unavailable
+            if unavailable == next { return true }
+            if includesBoth { return false }
+            return next.allSatisfy { $0.source != source || unavailable.contains($0) }
+                && unavailable.allSatisfy { $0.source != source || next.contains($0) }
+        }
+    }
+
+    func browserProjectionFacts(source: OnlineImageSource, includesBoth: Bool) -> BrowserProjectionFacts {
+        .init(source: source,
+              wallhaven: includesBoth || source == .wallhaven ? recordSets[.wallhaven] : nil,
+              pixiv: includesBoth || source == .pixiv ? recordSets[.pixiv] : nil,
+              includesBoth: includesBoth, unavailable: unavailable)
+    }
+
     var status: WallpaperSourceScanStatus {
         guard !sourceStatuses.isEmpty else { return .initial }
         let values = OnlineImageSource.allCases.map { sourceStatuses[$0] ?? .initial }

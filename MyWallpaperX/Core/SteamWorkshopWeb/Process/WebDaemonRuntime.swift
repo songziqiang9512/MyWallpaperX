@@ -367,31 +367,50 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
               host.matchesPresentationSurfaces(preparedSurfaces), host.phase == .ready else {
             failActivation(identity, reason: "web-activation-cohort-changed"); return
         }
-        let evidence = host.surfaces.values.sorted { $0.screenID < $1.screenID }.map {
-            PlaybackSurfaceVisibility.observe(window: $0.window, displayID: $0.screenID,
-                                               expectedLevel: host.surfaceWindowLevel.rawValue)
+        // The preceding match already established the exact live cohort in
+        // canonical display order. Observe each window once in that order.
+        var evidence: [PlaybackSurfaceVisibility.Evidence] = []
+        evidence.reserveCapacity(preparedSurfaces.count)
+        var allConfirmed = true
+        var deferredOffSpace = false
+#if DEBUG
+        var firstRetryReason: String?
+#endif
+        for expected in preparedSurfaces {
+            guard let surface = host.surfaces[expected.displayID] else {
+                failActivation(identity, reason: "web-activation-cohort-changed"); return
+            }
+            let value = PlaybackSurfaceVisibility.observe(window: surface.window, displayID: surface.screenID,
+                                                           expectedLevel: host.surfaceWindowLevel.rawValue)
+            evidence.append(value)
+            let decision = PlaybackSurfaceVisibility.evaluate(value)
+            switch decision {
+            case .confirmed: break
+            case .deferredOffSpace:
+                deferredOffSpace = true
+                allConfirmed = false
+            case .retry:
+                allConfirmed = false
+#if DEBUG
+                if firstRetryReason == nil, case let .retry(reason) = decision { firstRetryReason = reason }
+#endif
+            }
         }
 #if DEBUG
         if startupTiming?.identity == identity {
-            if startupTiming?.visibilityFirstConfirmedAt == nil,
-               evidence.allSatisfy({ PlaybackSurfaceVisibility.evaluate($0) == .confirmed }) {
+            if startupTiming?.visibilityFirstConfirmedAt == nil, allConfirmed {
                 startupTiming?.visibilityFirstConfirmedAt = ProcessInfo.processInfo.systemUptime
             }
-            if startupTiming?.firstVisibilityRetryReason == nil {
-                for value in evidence {
-                    if case let .retry(reason) = PlaybackSurfaceVisibility.evaluate(value) {
-                        startupTiming?.firstVisibilityRetryAt = ProcessInfo.processInfo.systemUptime
-                        startupTiming?.firstVisibilityRetryReason = reason
-                        break
-                    }
-                }
+            if startupTiming?.firstVisibilityRetryReason == nil, let reason = firstRetryReason {
+                startupTiming?.firstVisibilityRetryAt = ProcessInfo.processInfo.systemUptime
+                startupTiming?.firstVisibilityRetryReason = reason
             }
         }
 #endif
-        if evidence.contains(where: { PlaybackSurfaceVisibility.evaluate($0) == .deferredOffSpace }) {
+        if deferredOffSpace {
             failActivation(identity, reason: "inactive-space", deferred: true); return
         }
-        if host.outputActivityAllowed && activationMediaReady && evidence.allSatisfy({ PlaybackSurfaceVisibility.evaluate($0) == .confirmed }) {
+        if host.outputActivityAllowed && activationMediaReady && allConfirmed {
             committed = true
             activationDeadline?.cancel(); activationDeadline = nil
 #if DEBUG

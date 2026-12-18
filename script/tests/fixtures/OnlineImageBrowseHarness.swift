@@ -885,9 +885,78 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.leave()
 }
 
+/// The real browser value projection receives locally published partitions
+/// before the next queued render; no AppKit geometry or network is needed.
+@MainActor private final class BrowseProjectionProbe {
+    struct Library {
+        var snapshot = OnlineImageLocalSnapshot()
+    }
+    struct Session {
+        let source: OnlineImageSource
+        var state: OnlineImageBrowserSession.State
+    }
+    var library = Library()
+    var session: Session
+    var projectedArtworks: [OnlineImageArtwork] = []
+    var projectedItems: [WallpaperContentItem] = []
+    var artworkPositions: [WallpaperReference: Int] = [:]
+    var contentPositions: [WallpaperReference: Int] = [:]
+    // PRODUCTION_LOCAL_FACTS
+    var probes = 0
+    init(_ source: OnlineImageSource) {
+        session = .init(source: source, state: .init(query: source == .wallhaven ? .wallhaven(.init()) : .pixiv(.init())))
+    }
+    func localBrowserContent(for artwork: OnlineImageArtwork) -> WallpaperContentItem? {
+        probes += 1
+        let id = artwork.firstAssetID
+        guard let record = library.snapshot.recordSets[id.source]?[id] else { return nil }
+        return OnlineImageContentProjection.local(record, path: record.relativePath, available: !library.snapshot.unavailable.contains(id))
+    }
+    // PRODUCTION_PROJECTED_ARTWORKS
+    // PRODUCTION_BROWSER_VALUES
+}
+
+@MainActor private func browseProjectionInvalidation(_ checks: inout [String: Bool], source: OnlineImageSource) {
+    let peer: OnlineImageSource = source == .wallhaven ? .pixiv : .wallhaven
+    let fixture = BrowseProjectionProbe(source)
+    let same = artwork(source, "Café", "real"), other = artwork(peer, "Café", "other source")
+    func record(_ item: OnlineImageArtwork, _ name: String) -> OnlineImageLocalRecord {
+        .init(assetID: item.firstAssetID, title: name, sourceURL: item.sourceURL, author: nil, authorID: nil, tags: [],
+            relativePath: "/fixtures/" + name + ".png", pixelWidth: 1, pixelHeight: 2, fileSizeBytes: 8,
+            firstDownloadedAt: .distantPast, revision: UUID())
+    }
+    let key = source.rawValue + ":"
+    let rows = [same] + (1...128).map { artwork(source, "id-\($0)") }
+    let size = rows.count
+    fixture.session.state.items = rows
+    let initial = fixture.values()
+    fixture.library.snapshot.replaceRecords([record(other, "other")], in: peer)
+    fixture.library.snapshot.unavailable = [other.firstAssetID]
+    fixture.library.snapshot.revision += 1
+    checks[key + "other-source-scan-does-not-rebuild-long-grid"] = fixture.values() == initial && fixture.probes == size
+    fixture.library.snapshot.replaceRecords([record(same, "current")], in: source)
+    fixture.library.snapshot.revision += 1
+    checks[key + "new-local-file-reprojects-only-current-browser-input"] =
+        fixture.values()[0].publishedAvailability == .available && fixture.probes == size*2
+    fixture.library.snapshot.unavailable.insert(same.firstAssetID)
+    fixture.library.snapshot.revision += 1
+    checks[key + "same-source-unavailable-revokes-play-and-quicklook"] =
+        fixture.values()[0].publishedAvailability == .unavailable
+        && fixture.projectedItems[0].capabilities.intersection([.play, .quickLook]).isEmpty && fixture.probes == size*3
+    fixture.session.state.items.append(other)
+    checks[key + "mixed-controlled-response-still-receives-both-sources"] = fixture.values().count == size+1 && fixture.probes == size*4+1
+    fixture.library.snapshot.unavailable.remove(other.firstAssetID)
+    fixture.library.snapshot.revision += 1
+    checks[key + "mixed-view-local-file-recovery-updates-only-peer-fact"] =
+        fixture.values().first?.publishedAvailability == .unavailable
+        && fixture.projectedItems.last?.publishedAvailability == .available && fixture.probes == size*5+2
+}
+
 @main private struct OnlineImageBrowseHarness {
     @MainActor static func main() async throws {
         var checks: [String: Bool] = [:]
+        browseProjectionInvalidation(&checks, source: .wallhaven)
+        browseProjectionInvalidation(&checks, source: .pixiv)
         try await cacheAndPagination(&checks, source: .wallhaven)
         try await cacheAndPagination(&checks, source: .pixiv)
         try await queryAndCancellation(&checks)

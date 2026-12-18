@@ -476,6 +476,7 @@ final class ImageSelectionBrowserLeaf {
     }
 }
 final class ImageSelectionSessionLeaf {
+    let source: OnlineImageSource = .pixiv
     struct State { var items: [OnlineImageArtwork] = [] }
     var state = State()
     var authors: [OnlineImageAuthor] = []

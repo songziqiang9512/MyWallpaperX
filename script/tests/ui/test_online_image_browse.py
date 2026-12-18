@@ -71,6 +71,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
             "MyWallpaperX/Models/WallpaperReference.swift",
             "MyWallpaperX/Models/WallpaperContent.swift",
             "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
+            "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
             "MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift",
             "MyWallpaperX/Modules/Wallhaven/Core/WallhavenQuery.swift",
             "MyWallpaperX/Modules/Pixiv/Core/PixivQuery.swift",
@@ -99,6 +100,15 @@ class OnlineImageBrowseTests(unittest.TestCase):
                     for name, signature in (("OBSERVER", "    private func observeBrowseState()"),
                                             ("SCHEDULER", "    private func scheduleBrowseRender()")):
                         fixture = fixture.replace("// PRODUCTION_BROWSE_" + name, declaration(browser, signature))
+                    facts = "\n".join(line for line in browser.splitlines()
+                                      if "private var projectedLocal:" in line or "private var localRevision:" in line)
+                    self.assertEqual(len(facts.splitlines()), 2)
+                    fixture = fixture.replace("// PRODUCTION_LOCAL_FACTS", facts)
+                    for name, signature in (("PROJECTED_ARTWORKS", "    private func matchesProjectedArtworks("),
+                                            ("BROWSER_VALUES", "    private func values()")):
+                        method = declaration(browser, signature).replace("private func", "func", 1)
+                        fixture = fixture.replace("// PRODUCTION_" + name,
+                            method.replace("library.localBrowserContent(for:", "localBrowserContent(for:"))
                     target.write_text(fixture)
                 frozen.append(str(target))
             home = work / "home"; home.mkdir()

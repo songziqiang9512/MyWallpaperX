@@ -7,6 +7,7 @@ import CoreGraphics
 struct WindowLevel { let rawValue = 0 }
 @MainActor final class Window {
     var visible = false
+    var onActiveSpace = true
     var windowNumber = 0
 
     private(set) var outCalls = 0
@@ -34,12 +35,17 @@ typealias WKWebView = WebView
     init(_ screenID: UInt32) { self.screenID = screenID; window.windowNumber = Int(screenID) + 99 }
 }
 nonisolated enum PlaybackSurfaceVisibility {
-    struct Evidence { let visible: Bool }
+    struct Evidence { let display: UInt32; let visible: Bool; let onSpace: Bool }
     enum Decision: Equatable { case confirmed, deferredOffSpace, retry(String) }
+    @MainActor static var observedDisplays: [UInt32] = []
     @MainActor static func observe(window: Window, displayID: UInt32, expectedLevel: Int) -> Evidence {
-        .init(visible: window.visible)
+        observedDisplays.append(displayID)
+        return .init(display: displayID, visible: window.visible, onSpace: window.onActiveSpace)
     }
-    static func evaluate(_ e: Evidence) -> Decision { e.visible ? .confirmed : .retry("controlled-window-awaiting-visible") }
+    static func evaluate(_ e: Evidence) -> Decision {
+        if !e.visible { return .retry("controlled-window-awaiting-visible") }
+        return e.onSpace ? .confirmed : .deferredOffSpace
+    }
 }
 // HostActivity tests initiation separately from the held process receipt.
 @MainActor final class NativeMediaArming {
@@ -74,6 +80,9 @@ struct WebDaemonMediaSnapshot: Codable {
     var surfaces = [UInt32(1):Surface(1), UInt32(2):Surface(2)]
     struct Nav { var generation: UInt64 }
     var navigationOwnershipByScreen: [UInt32: Nav] = [1: .init(generation: 3), 2: .init(generation: 4)]
+#if DEBUG
+    var debugStartupSurfaceTimings: [UInt32: WebDaemonStartupSurfaceTimingObservation]?
+#endif
     // PRODUCTION_SURFACE_IDENTITIES
     var presentationInvalidationHandler:(()->Void)?
     var phase=Phase.ready
@@ -176,6 +185,20 @@ enum Event {
     let requestID=UUID()
     let inbox=WebDaemonMailbox<WebDaemonCommand>(), outbox=IO()
     var mediaReplayPending=false
+#if DEBUG
+    let startupTimingEnabled = true
+    var startupTiming: WebDaemonStartupTimingObservation?
+    var preparationTiming: WebDaemonPreparationTimingObservation?
+    var preparedStartupTiming: WebDaemonPreparationTimingObservation?
+    var pendingHostReadyObservedAt: TimeInterval?
+    var debugPauseTransitions = 0
+    var diagnosticObserver: NSObjectProtocol?
+    var debugSpectrumFrames = 0
+    var debugNonSilentSpectrumFrames = 0
+    func emitObservation() {}
+    func measureDebugContinuity() {}
+    func exerciseDebugFailure() {}
+#endif
     var events:[Event]=[]
     @discardableResult func enqueue(_ command: WebDaemonCommand, requestID: UUID? = nil) -> Bool {
         let encoded = try! JSONEncoder().encode(WebDaemonEnvelope(requestID: requestID ?? self.requestID, payload: command))
@@ -301,6 +324,59 @@ enum Event {
         guard case let .activationCancelled(got) = normal.events.last, got==live else {fatalError("normal media acknowledgement")}
         print("normal cancel waits for native receipt")
         checkActivationVolume()
+        checkVisibilityCohortOrder()
+    }
+
+    static func checkVisibilityCohortOrder() {
+        func prepare(_ child: Child) {
+            // Populate dictionary in noncanonical order; the real snapshot
+            // owner imposes display order, not hash or insertion order.
+            child.host.surfaces = [5: Surface(5), 1: Surface(1), 9: Surface(9)]
+            child.forcePrepare()
+            for surface in child.host.surfaces.values {
+                for reply in surface.webView.pending { reply(1, nil) }
+            }
+            let ready = child.host.media
+            child.host.media.removeAll()
+            for receipt in ready { receipt(true) }
+        }
+        let deferred = Child(); prepare(deferred)
+        deferred.host.surfaces[5]!.window.visible = true
+        deferred.host.surfaces[5]!.window.onActiveSpace = false
+        PlaybackSurfaceVisibility.observedDisplays.removeAll()
+        let wanted = WebDaemonActivationIdentity(generation: deferred.preparationGeneration, activationID: UUID())
+        deferred.start(wanted)
+        guard case let .activationDeferred(identity, reason) = deferred.events.last,
+              identity == wanted && reason == "inactive-space" else { fatalError("one off-Space display wins over a pending display") }
+        precondition(PlaybackSurfaceVisibility.observedDisplays == [1, 5, 9],
+                     "collect full ordered per-display evidence even when one defers")
+#if DEBUG
+        precondition(deferred.startupTiming?.firstVisibilityRetryReason == "controlled-window-awaiting-visible"
+                     && deferred.startupTiming?.firstVisibilityRetryAt != nil
+                     && deferred.startupTiming?.visibilityFirstConfirmedAt == nil)
+#endif
+
+        let ready = Child(); prepare(ready)
+        for surface in ready.host.surfaces.values { surface.window.visible = true }
+        let id = WebDaemonActivationIdentity(generation: ready.preparationGeneration, activationID: UUID())
+        PlaybackSurfaceVisibility.observedDisplays.removeAll()
+        ready.start(id)
+        precondition(!ready.committed && PlaybackSurfaceVisibility.observedDisplays == [1, 5, 9],
+                     "window visibility alone cannot grant media activation")
+#if DEBUG
+        let firstObservation = ready.startupTiming?.visibilityFirstConfirmedAt
+        precondition(firstObservation != nil && ready.startupTiming?.nativePolicyAcceptedAt == nil)
+#endif
+        for receipt in ready.host.media { receipt(true) }
+        guard case let .activationConfirmed(identity, evidence) = ready.events.last,
+              identity == id && evidence.map(\.display) == [1, 5, 9]
+        else { fatalError("confirmation carries the same prepared display order") }
+        precondition(PlaybackSurfaceVisibility.observedDisplays == [1, 5, 9, 1, 5, 9])
+#if DEBUG
+        precondition(ready.startupTiming?.visibilityFirstConfirmedAt == firstObservation
+                     && ready.startupTiming?.nativePolicyAcceptedAt != nil
+                     && ready.startupTiming?.firstVisibilityRetryReason == nil)
+#endif
     }
 
     static func checkActivationVolume() {

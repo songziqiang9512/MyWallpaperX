@@ -35,6 +35,7 @@ import Combine
     private var artworkPositions: [WallpaperReference: Int] = [:]
     private var contentPositions: [WallpaperReference: Int] = [:]
     private var localRevision: UInt64?
+    private var projectedLocal: OnlineImageLocalSnapshot.BrowserProjectionFacts?
     private var cardTransitions: GridCardTransitionController { grid.cardTransitionController }
     private var previousAuthorIdentifier: String?
     private var authorTransitionTicket: GridCardTransitionController.Ticket?
@@ -212,8 +213,10 @@ import Combine
 
     private var page: WallpaperLibraryPage { session.source == .wallhaven ? .wallhaven : .pixiv }
     private func values() -> [WallpaperContentItem] {
-        let rows = session.state.items, revision = library.snapshot.revision
-        if projectedArtworks != rows || localRevision != revision {
+        let rows = session.state.items, snapshot = library.snapshot
+        let localInputsChanged = localRevision != snapshot.revision
+            && (projectedLocal?.matches(snapshot) != true)
+        if localInputsChanged || !matchesProjectedArtworks(rows) {
             var artworks = Dictionary<WallpaperReference, Int>(minimumCapacity: rows.count)
             var distinctContents: [WallpaperReference: Int]?
             let items = rows.enumerated().map { offset, artwork in
@@ -224,10 +227,16 @@ import Combine
                 distinctContents?[item.reference] = offset
                 return item
             }
-            projectedArtworks = rows; projectedItems = items; localRevision = revision
+            projectedArtworks = rows; projectedItems = items
+            // The default page is small; only a long session benefits
+            // from carrying extra local facts to avoid rebuilding old cards.
+            let source = session.source
+            projectedLocal = rows.count >= 128
+                ? snapshot.browserProjectionFacts(source: source, includesBoth: rows.contains { $0.source != source }) : nil
             artworkPositions = artworks
             contentPositions = distinctContents ?? artworks
         }
+        localRevision = snapshot.revision
         return projectedItems
     }
 
@@ -330,7 +339,7 @@ import Combine
         let visibleItems = grid.items
         guard let ticket = authorTransitionTicket, !projectedItems.isEmpty,
               session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
-              projectedArtworks == session.state.items,
+              matchesProjectedArtworks(session.state.items),
               (visibleItems.span.isIdentical(to: projectedItems.span)
                   || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })) else { return }
         let visible = grid.collection.visibleItems()
@@ -349,6 +358,10 @@ import Combine
             cardTransitions.cancel(ticket)
             authorTransitionTicket = nil
         }
+    }
+
+    private func matchesProjectedArtworks(_ rows: [OnlineImageArtwork]) -> Bool {
+        projectedArtworks.span.isIdentical(to: rows.span) || projectedArtworks == rows
     }
 
     private func artwork(_ content: WallpaperContentItem) -> OnlineImageArtwork? {

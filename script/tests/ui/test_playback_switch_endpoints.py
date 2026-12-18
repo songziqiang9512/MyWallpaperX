@@ -574,6 +574,12 @@ protocol PlaybackResourceLifetime: AnyObject {}
             "nonisolated enum WebDaemonProtocol {", "nonisolated struct WebDaemonEnvelope<",
             "nonisolated enum WebDaemonCommand:",
         ))
+        declarations += "\n#if DEBUG\n" + "\n".join(
+            declaration(protocol, f"nonisolated struct {name}") for name in (
+                "WebDaemonStartupTimingObservation", "WebDaemonStartupSurfaceTimingObservation",
+                "WebDaemonPreparationTimingObservation",
+            )
+        ) + "\n#endif\n"
         declarations += "\n" + declaration(daemon_io, "nonisolated final class WebDaemonMailbox<")
         declarations += "\n" + "\n".join(declaration(transport, signature) for signature in (
             "nonisolated struct DaemonCommandBuffer<", "nonisolated enum DaemonCommandBufferLimits",
@@ -611,11 +617,11 @@ protocol PlaybackResourceLifetime: AnyObject {}
             directory = Path(temporary)
             source = directory / "Harness.swift"
             source.write_text(harness)
-            for optimization in ("-Onone", "-O"):
+            for optimization, flags in (("-Onone", ["-D", "DEBUG"]), ("-O", [])):
                 with self.subTest(optimization=optimization):
                     binary = directory / f"harness{optimization}"
                     built = subprocess.run([*swift, "-parse-as-library", "-default-isolation", "MainActor",
-                        optimization, str(source), "-o", str(binary)], capture_output=True, text=True, timeout=60)
+                        optimization, *flags, str(source), "-o", str(binary)], capture_output=True, text=True, timeout=60)
                     self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
                     run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
                     self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
