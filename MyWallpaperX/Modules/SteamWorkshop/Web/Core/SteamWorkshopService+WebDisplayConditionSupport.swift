@@ -117,22 +117,29 @@ extension SteamWorkshopService {
         tokenizeWebDisplayCondition(condition) != nil
     }
 
-    static func webDisplayConditionReferencesKey(_ condition: String, key: String) -> Bool {
-        let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !normalizedKey.isEmpty,
-              let tokens = tokenizeWebDisplayCondition(condition) else {
-            return false
+    struct WebDisplayConditionRefreshKey {
+        private let value: String
+        private let valueMember: String
+        private let textMember: String
+
+        init?(_ key: String) {
+            let value = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !value.isEmpty else { return nil }
+            self.value = value
+            valueMember = "\(value).value"
+            textMember = "\(value).text"
         }
 
-        for token in tokens {
-            guard case let .identifier(identifier) = token else { continue }
-            let normalizedIdentifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if normalizedIdentifier == normalizedKey
-                || normalizedIdentifier == "\(normalizedKey).value"
-                || normalizedIdentifier == "\(normalizedKey).text" {
-                return true
+        func occurs(in condition: String) -> Bool {
+            guard let tokens = SteamWorkshopService.tokenizeWebDisplayCondition(condition) else { return false }
+            for token in tokens {
+                // Identifier tokens contain no surrounding whitespace. Do not
+                // validate the expression here: this is the legacy refresh signal.
+                guard case let .identifier(identifier) = token else { continue }
+                let normalized = identifier.lowercased()
+                if normalized == value || normalized == valueMember || normalized == textMember { return true }
             }
+            return false
         }
-        return false
     }
 }
