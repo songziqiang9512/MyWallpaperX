@@ -121,12 +121,14 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let token = WebWallpaperHostSupport.javaScriptQuotedString(endpoint.token)
         let nonce = WebWallpaperHostSupport.javaScriptQuotedString(endpoint.documentNonce)
         let requestID = currentRequest?.id
+        let epoch = snapshot.epoch, revision = snapshot.revision
         endpoint.isMediaDeliveryInFlight = true
         webView.evaluateJavaScript(
             "window.__myWallpaperApplySystemMedia(\(json), \(token), \(nonce));",
             in: endpoint.frameInfo, in: .page
-        ) { [weak self, weak webView] result in
+        ) { [weak self, weak webView, weak endpoint] result in
             Task { @MainActor in
+                guard let endpoint else { return }
                 endpoint.isMediaDeliveryInFlight = false
                 guard let self, let webView, self.currentRequest?.id == requestID,
                       self.isSystemMediaEndpointCurrent(endpoint, in: webView) else {
@@ -135,8 +137,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 }
                 if case .success(let accepted) = result, accepted as? Bool == true,
                    endpoint.mediaDemandNeedsContent == needsContent {
-                    endpoint.deliveredMediaEpoch = snapshot.epoch
-                    endpoint.deliveredMediaRevision = snapshot.revision
+                    endpoint.deliveredMediaEpoch = epoch
+                    endpoint.deliveredMediaRevision = revision
                     endpoint.deliveredMediaArtworkKey = artworkKey
                 }
                 if let latest = endpoint.pendingMediaSnapshot {

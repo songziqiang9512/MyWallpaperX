@@ -504,9 +504,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             """,
             in: frameInfo,
             in: .page
-        ) { [weak self] result in
+        ) { [weak self, weak webView, weak endpoint] result in
             Task { @MainActor in
-                guard let self,
+                guard let self, let webView, let endpoint,
                       self.frameEndpointRegistry.contains(endpoint, in: webView),
                       endpoint.routingGeneration == routingGeneration else { return }
                 if case .failure = result {
