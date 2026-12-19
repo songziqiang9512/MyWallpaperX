@@ -4,6 +4,40 @@ import Foundation
 import Metal
 
 extension Harness {
+    static func workingGridPressure(_ device: MTLDevice) -> Bool {
+        let pool = SceneOffscreenTexturePool(device: device, pixelFormat: .bgra8Unorm, residentByteBudget: 5_200)
+        // Keep the pool alive across requests so a fallback cannot stick after pressure falls.
+        for (preferred, expected) in [([16, 22, 16], [16, 8, 16]), ([25, 22, 25], [8, 8, 8]),
+                                      ([16, 18, 16], [16, 18, 16])] {
+            let candidates = preferred.enumerated().map { ($0.offset, SIMD2<Int>(repeating: $0.element), $0.offset == 0) }
+            let reduced = SceneOffscreenResolutionPolicy.reducedWorkingSets(candidates)
+            let more = candidates + [(3, SIMD2<Int>(repeating: 12), false)]
+            guard reduced == [Set([0, 2])],
+                  SceneOffscreenResolutionPolicy.reducedWorkingSets(more) == [Set([0, 1, 2]), Set([0, 2])],
+                  SceneOffscreenResolutionPolicy.reducedWorkingSets(candidates.map { ($0.0, $0.1, false) })
+                    == [preferred[0] > preferred[1] ? Set([0, 2]) : Set([1])]
+            else { return false }
+            var admitted: [Int] = []
+            for keep in [Set(preferred.indices)] + reduced + [Set<Int>()] {
+                let plans = preferred.indices.compactMap { index in
+                    let fixture = directFixture(effectIndex: 70 + index, layerID: 500 + index)
+                    let edge = keep.contains(index) ? preferred[index] : 8
+                    return pool.framePlanForPersistentGraphTargets(admittedGraphs: admittedGraphs([fixture]),
+                        pairPlan: pairPlan([fixture]), requestedWidth: edge, requestedHeight: edge,
+                        usesSharedFullFrameWorkingPair: true)
+                }
+                guard plans.count == preferred.count else { return false }
+                if pool.preflightPersistentGraphTargets(plans) == .ready,
+                   let ready = pool.preparePreflightedPersistentGraphTargets(framePlans: plans) {
+                    admitted = ready.compactMap { $0.leases.last?.table.outputTexture.width }
+                    break
+                }
+            }
+            if admitted != expected { return false }
+        }
+        return true
+    }
+
     static func retainedOutputPixelChecks(_ device: MTLDevice) -> [String: Any] {
         let fixtures = (0..<3).map { directFixture(effectIndex: 950 + $0, layerID: 901 + $0) }
         let colors = [MTLClearColorMake(1, 0, 0, 1), MTLClearColorMake(0, 1, 0, 1),
@@ -154,6 +188,7 @@ extension Harness {
         case .success: rejectedBudget = false
         }
         return ["staticPlanMemo": [
+            "working-grid-priority-and-recovery": workingGridPressure(device),
             "same-input-reuses-static-execution": firstExecution === againExecution,
             "resize-prepares-new-execution": firstExecution !== resizedExecution
                 && resizedExecution.plan.inputExtent.width == 16,

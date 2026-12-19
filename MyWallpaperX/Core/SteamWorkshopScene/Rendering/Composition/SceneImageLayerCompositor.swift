@@ -536,6 +536,13 @@ nonisolated struct SceneImageLayerCompositor {
                         graphExecutionTicket.consumesExternalPrimaryDependency
                 )
             }
+            if let next = request.resolvedMaterialFrameTargetPlan?.nextScreenCapture,
+               let ticket = graphExecutionTicket, ticket.finalContent == .color(.resolved(.opaque)),
+               let runtime = resolvedMaterialRuntime,
+               runtime.submissions.forwardScreenColor(ticket, texture: finalTexture, main: mainPass.colorTarget, to: next) {
+                guard case .consumed = runtime.markOutputReady(ticket, texture: finalTexture) else { return .failed }
+                return .normal(consumedDependency: false)
+            }
             return compositeOffscreenOutput(
                 request, texture: finalTexture, ticket: graphExecutionTicket,
                 hasDependencyInput: hasDependencyInput,

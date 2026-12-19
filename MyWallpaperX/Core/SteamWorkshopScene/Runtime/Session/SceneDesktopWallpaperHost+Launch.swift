@@ -834,7 +834,7 @@ extension SceneDesktopWallpaperHost {
         let particleLayerIDs = Set(runtimeInput.renderDescriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
         let hasNoTierSensitiveTextures = !preparedDeviceResources.baseImages.hasPotentialBaseImageMips
             && !runtimeInput.renderDescriptor.layers.contains {
-                !$0.effects.isEmpty && ($0.contentKind == "project" || $0.contentKind == "image")
+                !$0.effects.isEmpty && ($0.contentKind == "project" || $0.contentKind == "fullscreen" || $0.contentKind == "image")
             }
             && ordinaryModelAlbedo.isEmpty && modelMaterialPlan.shadowConstrainedAlbedoAssets.isEmpty
             && particleLayerIDs.isEmpty && userTextures.demands.isEmpty

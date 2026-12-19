@@ -148,6 +148,12 @@
 3. 在[目标尺寸策略](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneOffscreenResolutionPolicy.swift)统一选择工作尺寸。可在主画面按原位置直接执行末端着色的普通图像，默认和首选两条分配路径都按实绑纹理有效宽高限制工作尺寸。只调整使用共享工作纹理的普通颜色链。连续等比例 Pass 在同一尺寸工作，优先直接在最终网格执行末端。投影放置、UV、作者坐标、光标和逻辑尺寸不随档位改变。保留作者显式缩放、模糊金字塔、精确采样图集、独立命名输出、跨帧历史、数据图和深度的合同。跨层存在混合、可见中间结果或其他消费者时保留必要的合成边界。
 4. 沿原目标池和提交租约分配。首选尺寸超限时在编码前回到可用规格，不能丢整层或改变主屏尺寸。不对所有中间图生成 mip，不加全屏锐化、第二合成器或逐帧诊断。若等密度输出仍有独立的细线闪烁，再单测缩小过滤与几何覆盖。
 
+**相邻整屏效果和预算回退**
+
+- 只在图层绘制顺序和本帧已准备的事务顺序均连续时交接工作纹理。两层须读取同一主画面，覆盖整个视口，取样与回写位置一致，工作尺寸和格式相同，且两层输出均已证明不透明。前一层完成离屏输出。若后一层的输入正好是这张纹理，直接使用，否则只做一次等尺寸复制。最后一层写回主画面。沿用原提交租约，不跨帧保存。
+- 中间有绘制、裁切超出视口、透明混合、独立发布、历史或深度用途时保留原合成边界。3745828537 的两次大幅投影之间有其他图层绘制，用于验证边界保留。用[连续效果测试](../../script/tests/scene/test_scene_composition_effect_visibility_integration.py)分别检查直接复用、等尺寸复制、开关、透明度和插入绘制后的像素与抓取次数。
+- 整帧首选规格不可用时才按共享纹理对的宽高分组，最多尝试两组中间方案。有多组主画面目标时依次保留全部主画面组和面积最大的主画面组。只有一组主画面目标时先尝试同时保留最大的图像组。没有主画面组时优先保留最大图像组。跳过与首选重复的方案，最后回退到标准规格。每次由[原目标池](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneResolvedMaterialFramePreflight+Admission.swift)按整帧决定能否分配，只提交成功的整组租约。[目标池测试](../../script/tests/fixtures/SceneOffscreenPoolSharedBatchChecks.swift)覆盖同尺寸共享、部分保留、全部回退和压力解除后的恢复。
+
 **验收与回退**
 
 - 用[尺寸测试](../../script/tests/scene/test_scene_texture_quality_projection.py)和 [Metal 动态测试](../../script/tests/scene/test_scene_composition_effect_visibility_integration.py)验证。覆盖高低预算、横竖屏、奇数尺寸、已足够的小图、作者显式比例、精确图集及更名的独立场景。比较全部关闭与仍有活动效果、具名消费的相邻情况。

@@ -61,13 +61,19 @@ final class SceneResolvedMaterialRuntimeBridge {
  // New admission signatures typecheck; any attempted consumption must trap.
  enum ClaimedExecution {
   enum DependencyOwnership: Equatable {case none}
+  enum SourceRoute {case capturedMainTargetTexture}
+  var layerID:Int {fatalError("graph claim outside sizing probe")}
+  var sourceRoute:SourceRoute {fatalError("graph claim outside sizing probe")}
   var supportsTerminalMaterialReplay:Bool {fatalError("graph claim outside sizing probe")}
   var supportsPlacementSpaceTerminalReplay:Bool {fatalError("graph claim outside sizing probe")}
   var sceneBackgroundRequirement:Never? {fatalError("graph claim outside sizing probe")}
   var dependencyOwnership:DependencyOwnership {fatalError("graph claim outside sizing probe")}
   var admittedGraphs:[SceneAuthoredEffectRenderPlan] {fatalError("graph claim outside sizing probe")}
  }
- struct FramePreparationRequest {var targetPlan:SceneResolvedMaterialFrameTargetPlan}
+ struct FramePreparationRequest {
+  var targetPlan:SceneResolvedMaterialFrameTargetPlan
+  var claim:ClaimedExecution {fatalError("graph claim outside sizing probe")}
+ }
  // This prepared-profile fixture has no authored environment sampler demand.
  func requiresSceneEnvironment(layerID:Int)->Bool {false}
  func prepareFrameResourceBundle(plans:[SceneResolvedMaterialFrameTargetPlan],pool:SceneOffscreenTexturePool,commandBuffer:MTLCommandBuffer)->SceneResolvedMaterialFrameResourceBundle.PreparationResult {fatalError("resource phase outside admission sizing probe")}

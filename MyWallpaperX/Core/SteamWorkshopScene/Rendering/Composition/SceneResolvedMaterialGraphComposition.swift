@@ -5,6 +5,7 @@ nonisolated struct SceneResolvedMaterialFrameTargetPlan {
     let token: SceneResolvedMaterialExecutionCapabilityCatalog.Token
     let allocation: ScenePersistentGraphTargetFramePlan
     let consumesExternalPrimaryDependency: Bool
+    var nextScreenCapture: Int?
     /// Resolved once during frame preflight from the prepared geometry source.
     /// Only transparent direct-draw products carry this compositor placement.
     let directDrawOutputModelViewProjection: simd_float4x4?
@@ -24,6 +25,25 @@ nonisolated struct SceneResolvedMaterialFrameTargetPlan {
         self.directDrawOutputModelViewProjection =
             directDrawGeometry?.outputModelViewProjection ?? directDrawOutputModelViewProjection
         self.directDrawGeometry = directDrawGeometry
+    }
+}
+
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
+    // The next prepared transaction must be the next authored draw too. Both
+    // outputs must overwrite the background, including the final blend.
+    func forwardScreenColor(_ ticket: Bridge.ExecutionTicket, texture: MTLTexture,
+                            main: MTLTexture, to layerID: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let id = preparedLedgerByLayerID[layerID], id == ticket.identity + 1,
+              var next = activeByID[id], next.phase == .allocationCommitted,
+              next.prepared.terminalMaterialReplay == nil,
+              next.prepared.compositionContent == .color(.resolved(.opaque)),
+              case var .resource(capture) = next.prepared.sourceCommand,
+              capture.replaceScreenCapture(main: main, with: texture) else { return false }
+        next.prepared.sourceCommand = capture.writtenTexture === texture ? nil : .resource(capture)
+        activeByID[id] = next
+        return true
     }
 }
 

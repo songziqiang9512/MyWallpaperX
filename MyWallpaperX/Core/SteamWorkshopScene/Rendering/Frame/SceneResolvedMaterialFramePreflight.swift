@@ -10,6 +10,7 @@ nonisolated extension SceneMetalRenderer {
         let scaledFramebufferBase: SceneGraphRenderTargetPlan.ScaledFramebufferBase?
         let extentPolicy: SceneFullFrameExtentPolicy
         let preferredExtent: SIMD2<Int>?
+        let wholeScreenColor: Bool
         let materialFunctionTargetsByEffect: [SceneAuthoredEffectRenderPlan.EffectKey:
             Set<SceneAuthoredEffectRenderPlan.TextureIdentity>]
         let materialFunctionInvocations: [SceneGraphMaterialFunctionInvocationRequest]
@@ -203,7 +204,7 @@ nonisolated extension SceneMetalRenderer {
             )
             let desiredSize: CGSize
             var preferredExtent: SIMD2<Int>?
-            var isPlainProject = false
+            var isPlainCapture = false
             var terminalReplayTarget = initialResolvedTerminalReplayTarget(
                 claim: claim, layer: layer, cameraFrame: cameraFrame,
                 imageTextures: imageTextures, isVisible: frameVisibleLayerIDs.contains(layerID),
@@ -373,7 +374,8 @@ nonisolated extension SceneMetalRenderer {
                 utilityCaptureGeometry = source.geometry
                 framebufferSourceMaterial = source.material
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
-                isPlainProject = utility.kind == .project && utility.copyBackground && !utility.passthrough
+                isPlainCapture = (utility.kind == .fullscreen || (utility.kind == .project && utility.copyBackground))
+                    && !utility.passthrough && utility.framebufferSource == nil
                     && source.material == nil && selectedMainSource === mainTarget && !publishesGraphOutput
                     && layer.childLayerIDs.isEmpty && memberLayerIDs?.isEmpty != false
                     && layer.parentID == nil && !usesPerspective
@@ -764,14 +766,21 @@ SceneBaseMaterialLitCaptureMissLog.record(
 
                 }
             }
+            var wholeScreenColor = false
             if let runtime = imageCompositor.resolvedMaterialRuntime {
                 let activation = runtime.resolveStageActivations(claim: claim, frameInputs: &frameInputs)
                 excludedSlotsByConsumerLayerID[layerID] = activation.excluded
-                if activation.allInactive, isPlainProject, effectDrawAlpha == 1, effectDrawColor == SIMD3(repeating: 1),
-                   let geometry = utilityCaptureGeometry, geometry.sourceMatchesOutputPixels(
-                       rasterOutputMVP: geometry.outputMVP, viewportSize: viewportSize) { continue }
+                if isPlainCapture, effectDrawAlpha == 1, effectDrawColor == SIMD3(repeating: 1),
+                   let geometry = utilityCaptureGeometry,
+                   activation.allInactive || !utilityExecution.adjacentCaptures.isEmpty,
+                   geometry.sourceMatchesOutputPixels(rasterOutputMVP: geometry.outputMVP, viewportSize: viewportSize) {
+                    if activation.allInactive && layer.utilityLayer?.kind == .project { continue }
+                    wholeScreenColor = !activation.allInactive && geometry.sourceProjection == nil
+                        && geometry.sourceUV == .identity && frameVisibleLayerIDs.contains(layerID)
+                        && invocations.isEmpty && terminalReplayTarget == nil
+                }
             }
-            if pixelLimit > 0, isPlainProject || isPlainImage, let pool = offscreenTexturePool {
+            if pixelLimit > 0, isPlainCapture || isPlainImage, let pool = offscreenTexturePool {
                 preferredExtent = SceneOffscreenResolutionPolicy.preferredWorkingExtent(
                     width: requestedWidth, height: requestedHeight, hardLimit: pool.maxDimension, pixelLimit: pixelLimit)
             }
@@ -779,7 +788,7 @@ SceneBaseMaterialLitCaptureMissLog.record(
                 claim: claim, requestedWidth: requestedWidth, requestedHeight: requestedHeight,
                 scaledFramebufferBase: scaledFramebufferBase,
                 extentPolicy: effectSourceExtentContract.targetPolicy,
-                preferredExtent: preferredExtent,
+                preferredExtent: preferredExtent, wholeScreenColor: wholeScreenColor,
                 materialFunctionTargetsByEffect: materialFunctionTargetsByEffect,
                 materialFunctionInvocations: invocations,
                 directDrawOutputModelViewProjection: directDrawOutputModelViewProjection,
@@ -936,6 +945,11 @@ SceneBaseMaterialLitCaptureMissLog.record(
                     graphTargetFallbacks[provider] = "named-provider-target-unavailable"
                 }
             }
+        }
+        for (layerID, next) in utilityExecution.adjacentCaptures
+            where sources[layerID]?.wholeScreenColor == true && sources[next]?.wholeScreenColor == true {
+            byLayerID[layerID]?.nextScreenCapture = next
+            preferredPlans[layerID]?.nextScreenCapture = next
         }
         var preparationRequests: [SceneResolvedMaterialRuntimeBridge.FramePreparationRequest] = []
         var pendingGraphLayerIDs = Set(sourcePlan.preparationLayerIDs)

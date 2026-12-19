@@ -106,6 +106,23 @@ def fixture_entries(*, particle_subtree=False, renamed=False, utility_kind="comp
     return project, entries
 
 
+def screen_pair(boundary=None, **kwargs):
+    project, entries = _BASE_ENTRIES(**kwargs)
+    scene = json.loads(entries["scene.json"])
+    first = scene["objects"][1]
+    scene["objects"].insert(2, dict(first, id=87, name="Second gain", visible=True,
+        effects=[{"id": 990, "file": "effects/own_dim/effect.json"}]))
+    if boundary == "draw":
+        scene["objects"].insert(2, dict(scene["objects"][0], id=99, name="White divider"))
+    if boundary == "alpha":
+        first["alpha"] = 0.5
+    entries["shaders/own_dim.frag"] = (
+        b"uniform sampler2D g_Texture0;\nvarying vec2 v_TexCoord;\n"
+        b"void main(){gl_FragColor=vec4(texSample2D(g_Texture0,v_TexCoord).rgb*0.5,1.0);}\n")
+    entries["scene.json"] = encoded(scene)
+    return project, entries
+
+
 class SceneCompositionEffectVisibilityIntegrationTests(unittest.TestCase):
     setUpClass = classmethod(fullscreen.SceneFullscreenVisibilityIntegrationTests.setUpClass.__func__)
     run_case = fullscreen.SceneFullscreenVisibilityIntegrationTests.run_case
@@ -140,6 +157,51 @@ class SceneCompositionEffectVisibilityIntegrationTests(unittest.TestCase):
                           # is the existing no-op, without requiring a shader.
                           sequence=[{"fx": True}, {"fx": False}], expected_dims=[False, False],
                           expected_accepted=[False, True])
+
+    def check_screen_pair(self, boundary=None):
+        value = {None: 64, "alpha": 96, "draw": 128}[boundary]
+        log, _ = self.run_case(launch={"mode": "on"}, sequence=[{"mode": "off"}, {"mode": "on"}],
+                               expected_backgrounds=[(value,) * 3, fullscreen.GRAY, (value,) * 3], fixture=partial(screen_pair, boundary))
+        reasons = ("ready", "series-0002", "after")
+        events = fullscreen.SceneFullscreenVisibilityIntegrationTests.capture_events(self, log, reasons)
+        for reason, event in events.items():
+            rows = [r for r in event["rows"] if r.get("layerID") in (20, 87)]
+            hidden = reason == "series-0002"
+            self.assertEqual([r["layerID"] for r in rows if r["kind"] == "sourceCapture"],
+                             [87] if hidden else [20, 87] if boundary else [20])
+            self.assertEqual([r["layerID"] for r in rows if r["kind"] == "ordinary"],
+                             [20, 87] if boundary and not hidden else [87])
+
+    def test_adjacent_opaque_screen_effects_share_the_working_grid(self):
+        self.check_screen_pair()
+
+    def test_intervening_draw_retains_both_screen_captures(self):
+        self.check_screen_pair("draw")
+
+    def test_translucent_screen_layer_still_blends_with_background(self):
+        self.check_screen_pair("alpha")
+
+    def test_performance_pair_reuses_matching_texture_without_copy(self):
+        from . import test_scene_texture_quality_integration as textures
+
+        self.exe = self.app
+        project, entries = screen_pair()
+        scene = json.loads(entries["scene.json"])
+        first = scene["objects"][1]
+        first["visible"] = True
+        scene["objects"][2]["effects"].append({"id": 701, "file": "effects/own_dim/effect.json"})
+        entries["scene.json"] = encoded(scene)
+        rows, image, _ = textures.SceneTextureQualityIntegrationTests.run_sample(self, project, entries)
+        chain = [r for r in rows if r.get("layerID") in (20, 87)]
+        self.assertFalse([r for r in chain if r["kind"] == "copy"])
+        sources = [r for r in chain if r["kind"] == "sourceCapture"]
+        self.assertEqual({r["layerID"] for r in sources}, {20})
+        self.assertEqual({r["layerID"] for r in chain if r["kind"] == "ordinary"}, {87})
+        for capture in sources:
+            self.assertLessEqual(max(capture["target"]["width"], capture["target"]["height"]), 2048)
+        with textures.Image.open(image) as bitmap:
+            rgb = bitmap.convert("RGB").getpixel((bitmap.width // 2, bitmap.height // 2))
+            self.assertTrue(all(abs(channel - 32) <= 2 for channel in rgb), rgb)
 
     def test_project_and_image_working_sizes_follow_texture_quality(self):
         from . import test_scene_texture_quality_integration as textures

@@ -23,7 +23,7 @@ nonisolated final class SceneGraphResourcePassEncoder {
             case copy
         }
 
-        let kind: Kind
+        private(set) var kind: Kind
 #if DEBUG
         var compositionTrace: SceneEffectExecutionFrameTrace?
         var compositionLayerID: Int?
@@ -46,6 +46,20 @@ nonisolated final class SceneGraphResourcePassEncoder {
         fileprivate let resetGeneration: UInt64
         fileprivate var operation: Operation
         fileprivate var puppetAtlasSurface: ScenePuppetAtlasSurface? = nil
+
+        mutating func replaceScreenCapture(main: MTLTexture, with texture: MTLTexture) -> Bool {
+            guard case let .sourceCapture(source, target, _, _, nil, nil) = operation,
+                  source === main, puppetAtlasSurface == nil,
+                  texture.width == target.width, texture.height == target.height,
+                  texture.pixelFormat == target.pixelFormat, texture.pixelFormat == main.pixelFormat else {
+                return false
+            }
+            if texture !== target {
+                operation = .copy(source: texture, target: target)
+                kind = .copy
+            }
+            return true
+        }
 
         func retargetingPlainSourceCapture(toEquivalentTarget target: MTLTexture) -> Self? {
             guard case let .sourceCapture(source, _, uniforms, pipeline, nil, nil) = operation,

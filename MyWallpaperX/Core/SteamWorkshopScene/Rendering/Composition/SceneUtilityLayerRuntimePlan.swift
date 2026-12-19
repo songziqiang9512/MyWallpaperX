@@ -43,6 +43,7 @@ nonisolated enum SceneUtilityLayerRuntimePlanner {
         let membersByRootID: [Int: [Int]]
         let orderedRootIDs: [Int]
         let backgroundSourcesByRootID: [Int: BackgroundSource]
+        var adjacentCaptures: [Int: Int] = [:]
         var localSourceRootIDs: Set<Int> = []
         var perspectiveReplayRootIDs: Set<Int> = []
 
@@ -94,14 +95,22 @@ nonisolated enum SceneUtilityLayerRuntimePlanner {
                 } == true
             result[layer.id] = readsPrefix ? .scenePrefix : .enclosing
         }
+        let captureIDs = Set(captures.map(\.layerID))
+        var adjacent: [Int: Int] = [:]
+        if captureIDs.count > 1 {
+            for (a, b) in zip(ordered, ordered.dropFirst()) where captureIDs.contains(a) && captureIDs.contains(b) {
+                adjacent[a] = b
+            }
+        }
         return Execution(
             orderedLayerIDs: ordered,
             plansByTriggerLayerID: Dictionary(grouping: captures, by: \.triggerLayerID),
-            captureLayerIDs: Set(captures.map(\.layerID)),
+            captureLayerIDs: captureIDs,
             memberRootsByLayerID: membership.memberRootsByLayerID,
             membersByRootID: membership.membersByRootID,
             orderedRootIDs: ordered.filter { membership.membersByRootID[$0] != nil },
             backgroundSourcesByRootID: backgroundSources,
+            adjacentCaptures: adjacent,
             localSourceRootIDs: Set(captures.filter(\.usesAuthoredLocalSource).map(\.layerID)),
             perspectiveReplayRootIDs: perspectiveReplayRootIDs
         )
