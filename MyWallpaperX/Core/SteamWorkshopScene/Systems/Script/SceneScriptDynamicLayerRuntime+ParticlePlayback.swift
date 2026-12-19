@@ -8,8 +8,9 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
         observations: [Int: SceneParticlePlaybackObservation],
         layerPlan: SceneScriptLayerMutationPlan
     ) -> SceneScriptLayerMutationPlan {
-        var plan = layerPlan
         let owners = effects.filter { !$0.particlePlaybackCommands.isEmpty }
+        guard !owners.isEmpty else { return layerPlan }
+        var plan = layerPlan
         let count = owners.reduce(0) { $0 + $1.particlePlaybackCommands.count }
         let bundles = Dictionary(grouping: effects, by: \.ownerTarget)
         var failures: [SceneScriptLayerMutationOwnerFailure] = []

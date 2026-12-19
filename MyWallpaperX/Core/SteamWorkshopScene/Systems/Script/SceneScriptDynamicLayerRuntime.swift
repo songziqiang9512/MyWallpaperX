@@ -697,7 +697,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             candidateLayers: dynamicLayersByID
         )
         let publishCandidate = !outcome.failures.contains { $0.ownerTarget == nil }
-        let rejectedOwners = Set(outcome.failures.compactMap(\.ownerTarget))
+        let rejectedOwners = Set(outcome.failures.lazy.compactMap(\.ownerTarget))
         let plan = SceneScriptLayerMutationPlan(
             particlePlayback: particlePlayback,
             modelGeometryByID: publishCandidate ? modelGeometryByID : originalMeshes,
@@ -711,9 +711,11 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             authoredDefinitionsByTarget: publishCandidate ? authoredDefinitionsByTarget : originalDefinitions,
             dynamicTopologyChanged: publishCandidate && dynamicTopologyChanged,
             textTemplateIdentitiesByLayerID: publishCandidate ? textTemplateIdentitiesByLayerID : originalTextTemplates,
-            retiredDynamicLayerIDs: publishCandidate ? Set(originalLayers.keys).subtracting(dynamicLayersByID.keys) : [],
+            retiredDynamicLayerIDs: publishCandidate && !originalLayers.isEmpty
+                ? Set(originalLayers.keys.lazy.filter { self.dynamicLayersByID[$0] == nil }) : [],
             createdPreparedTextValues: publishCandidate ? Dictionary(uniqueKeysWithValues:
-                textTemplateIdentitiesByLayerID.keys.filter { originalLayers[$0] == nil }.compactMap { layerID in
+                textTemplateIdentitiesByLayerID.keys.lazy.compactMap { [self] layerID in
+                    guard originalLayers[layerID] == nil else { return nil }
                     let target = SceneDynamicTarget.text(layerID: layerID, field: .content)
                     let value = authoredLayerValues[target]
                         ?? dynamicLayersByID[layerID]?.text.map(SceneDynamicValue.string)
@@ -813,7 +815,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         var externallyRejected = excludingOwners
         var dependencySeedFailures: [SceneScriptLayerMutationOwnerFailure] = []
         while true {
-            let candidates = effects.filter {
+            let candidates = externallyRejected.isEmpty ? effects : effects.filter {
                 !externallyRejected.contains($0.ownerTarget)
             }
             let admission = preflightOwnerEffects(candidates, particleObservations: particleObservations)
@@ -839,7 +841,9 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             // the list of owners that emitted layer/command effects.
             let rejected = externallyRejected.union(admission.rejectedOwners.compactMap(\.ownerTarget))
             let expanded = rejectingDependents(rejected).union(rejected)
-            guard !expanded.subtracting(rejected).isEmpty else {
+            // The union already includes every rejected owner. Its count
+            // proves expansion without materializing a difference set.
+            guard expanded.count > rejected.count else {
                 return .init(admission: .init(
                     admittedEffects: admission.admittedEffects,
                     rejectedOwners: dependencySeedFailures + admission.rejectedOwners,

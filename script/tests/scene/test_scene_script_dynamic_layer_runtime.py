@@ -39,6 +39,7 @@ DECLARATION_SUPPORT = Path(__file__).parent / "test_scene_prepared_script_resour
 HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [String: Any] = [').replace(
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])',
     '        payload["ownerCallbacks"] = callbackCoalescing()\n'
+    '        payload["quietOwnerPlan"] = quietOwnerPlan()\n'
     '        payload["ownerCapacity"] = ownerCapacity()\n'
     '        payload["dynamicPreparedValues"] = dynamicPreparedValues()\n'
     '        payload["rawLayerColors"] = rawLayerColors()\n'
@@ -49,6 +50,53 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])')
 HARNESS += r'''
 extension Harness {
+    static func quietOwnerPlan() -> [String: Bool] {
+        final class Trace: @unchecked Sendable { var orders: [Set<UInt64>] = [] }
+        let trace = Trace()
+        let layer = SceneRenderDescriptor.Layer(id: 10, visible: true,
+            originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], anglesXYZ: [0, 0, 0])
+        let owner = SceneDynamicTarget.layer(layerID: 10, field: .origin)
+        let peer = SceneDynamicTarget.layer(layerID: 10, field: .visibility)
+        let runtime = SceneScriptDynamicLayerRuntime(
+            descriptor: .init(layers: [layer], renderOrderLayerIDs: [10]),
+            authoredMutationLayerIDs: [10],
+            layerOrderProjection: { receipts in trace.orders.append(receipts); return .success([10]) })
+        let effects = [
+            SceneScriptOwnerEffects(ownerTarget: owner, layerMutations: [
+                mutation(10, dynamic: false, fields: [.origin], origin: SIMD3(3, 5, 7), ownerTarget: owner),
+            ], layerTopologyOwnerIdentity: 10),
+            SceneScriptOwnerEffects(ownerTarget: peer, layerMutations: [], layerTopologyOwnerIdentity: 20),
+        ]
+        let before = runtime.snapshot()
+        let absent = runtime.preflightOwnerEffectsToFixedPoint([], rejectingExternally: { _, _ in [] })
+        let settled = runtime.preflightOwnerEffectsToFixedPoint(effects,
+            rejectingDependents: { rejected in rejected }, rejectingExternally: { _, _ in [] })
+        let filtered = runtime.preflightOwnerEffectsToFixedPoint(effects, excludingOwners: [peer],
+            rejectingDependents: { _ in [peer] }, rejectingExternally: { _, _ in [] })
+        let expanded = runtime.preflightOwnerEffectsToFixedPoint(effects, excludingOwners: [peer],
+            rejectingDependents: { _ in [owner, peer] }, rejectingExternally: { _, _ in [] })
+        let hasNoParticleSideEffects = [absent, settled, filtered, expanded].allSatisfy {
+            $0.admission.layerPlan.particleTransitions.isEmpty
+                && $0.admission.rejectedOwners.isEmpty
+        }
+        let remainsUnchanged = runtime.snapshot().authoredLayerValues == before.authoredLayerValues
+        runtime.commit(settled.admission.layerPlan)
+        return [
+            "quietPlanUsesTheSameProjection": trace.orders == [[], [10,20], [10], [10], []],
+            "quietPlanRemainsReadOnly": remainsUnchanged,
+            "noParticleSideEffect": hasNoParticleSideEffects,
+            "preservesOrderOrFiltersInOriginalOrder":
+                settled.admission.admittedEffects.map(\.ownerTarget) == [owner, peer]
+                && filtered.admission.admittedEffects.map(\.ownerTarget) == [owner]
+                && filtered.externallyRejectedOwners == [peer]
+                && expanded.admission.admittedEffects.isEmpty
+                && expanded.externallyRejectedOwners == [owner, peer],
+            "initiallyUnfilteredOwnerCanBeCommitted":
+                runtime.snapshot().authoredLayerValues[owner] == .vector3(3, 5, 7)
+                && runtime.snapshot().topologyRevision == before.topologyRevision,
+        ]
+    }
+
     static func retirementWorklist() -> [String: Bool] {
         let layers: [SceneRenderDescriptor.Layer] = [11, 21].map {
             .init(id: $0, visible: true, originXYZ: nil, scaleXYZ: nil, anglesXYZ: nil)
@@ -685,6 +733,10 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_quiet_owner_plans_preserve_vm_projection_and_fixed_point(self) -> None:
+        for behavior, passed in self.result["quietOwnerPlan"].items():
+            self.assertTrue(passed, behavior)
 
     def test_model_data_uses_the_existing_owner_transaction(self) -> None:
         for behavior, passed in self.result["scriptModel"].items():
