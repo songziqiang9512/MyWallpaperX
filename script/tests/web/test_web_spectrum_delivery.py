@@ -123,6 +123,35 @@ enum WKContentWorld { case page }
         registry.revoke(token: sibling.token, in: second)
         expect(!registry.hasAnyEndpoints, "the last revocation empties the registry")
     }
+    @MainActor static func checkLateReplyLifetime() async {
+        var host: Adapter? = Adapter()
+        var view: WKWebView? = WKWebView()
+        var endpoint = host!.frameEndpointRegistry.register(
+            documentNonce: "discarded", frameInfo: WKFrameInfo(30), in: view!
+        )
+        endpoint?.audioDemandActive = true
+        host!.pushAudioSpectrum(WebWallpaperSpectrumPush([0.2]), to: view!)
+        var latest: WebWallpaperSpectrumPush? = WebWallpaperSpectrumPush([0.7])
+        host!.pushAudioSpectrum(latest!, to: view!)
+        weak var goneLatest = latest
+        weak var goneEndpoint = endpoint
+        weak var goneView = view
+        weak var goneHost = host
+        let late = view!.pending.removeFirst().finish
+        view!.sent.removeAll()
+        host!.frameEndpointRegistry.revokeAll(in: view!)
+        latest = nil
+        endpoint = nil
+        view = nil
+        host = nil
+        expect(goneView == nil && goneHost == nil && goneEndpoint == nil && goneLatest == nil,
+               "a delayed WebKit spectrum reply must not keep a retired view, host or queued spectrum alive")
+        late(.success(nil))
+        await settle()
+        expect(goneView == nil && goneHost == nil && goneEndpoint == nil && goneLatest == nil,
+               "delayed completion cannot restore retired ownership")
+    }
+
     @MainActor static func main() async {
         checkRegistryLifetime()
         checkBridgeLiterals()
@@ -237,6 +266,7 @@ enum WKContentWorld { case page }
             }
             expect(formattedValueCount == initial + 2 * length, "each observed value formats once, in either order")
         }
+        await checkLateReplyLifetime()
         print("spectrum delivery checks passed")
     }
 }

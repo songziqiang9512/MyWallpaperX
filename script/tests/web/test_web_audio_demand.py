@@ -104,7 +104,34 @@ CHECKS = r'''
         adapter.surfaces[screen]!.audioDemandMessageHandler.userContentController(
             WKUserContentController(), didReceive: WKScriptMessage(name: "wallpaperHostAudioDemand", body: body))
     }
+    @MainActor static func checkLateChallengeLifetime() async {
+        var owner: Adapter? = Adapter()
+        var view: WKWebView? = WKWebView()
+        owner!.surfaces[1] = .init(webView: view!, audioDemandMessageHandler: WebAudioDemandMessageHandler(adapter: owner!, screenID: 1))
+        var endpoint = owner!.frameEndpointRegistry.register(
+            documentNonce: "retired-challenge", frameInfo: WKFrameInfo(42), in: view!
+        )
+        owner!.renewFrameEndpointLeases()
+        weak var goneOwner = owner
+        weak var goneView = view
+        weak var goneEndpoint = endpoint
+        let reply = view!.pending.removeFirst().finish
+        view!.sent.removeAll()
+        owner!.frameEndpointRegistry.revokeAll(in: view!)
+        owner!.surfaces.removeAll()
+        endpoint = nil
+        view = nil
+        owner = nil
+        expect(goneOwner == nil && goneView == nil && goneEndpoint == nil,
+               "an unanswered challenge must not keep a retired document or host alive")
+        reply(.success(true))
+        for _ in 0..<8 { await Task.yield() }
+        expect(goneOwner == nil && goneView == nil && goneEndpoint == nil,
+               "a late challenge cannot restore the retired route")
+    }
+
     @MainActor static func main() async {
+        await checkLateChallengeLifetime()
         let adapter = Adapter(), first = WKWebView(), second = WKWebView()
         let firstHandler = WebAudioDemandMessageHandler(adapter: adapter, screenID: 1)
         adapter.surfaces[1] = .init(webView: first, audioDemandMessageHandler: firstHandler)

@@ -215,13 +215,14 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             push.scriptBody(),
             sequence: endpoint.advancePushSequence()
         )
-        webView.evaluateJavaScript(script, in: endpoint.frameInfo, in: .page) { _ in
+        webView.evaluateJavaScript(script, in: endpoint.frameInfo, in: .page) { [weak self, weak webView, weak endpoint] _ in
             Task { @MainActor in
+                guard let endpoint else { return }
                 endpoint.endSpectrumDelivery()
                 // An old WebKit completion may arrive after navigation, teardown
                 // or lease expiry retired its endpoint. It cannot flush that
                 // document's pending values into a later delivery generation.
-                guard endpoint.audioDemandActive,
+                guard let self, let webView, endpoint.audioDemandActive,
                       endpoint.isLeaseValid(now: ProcessInfo.processInfo.systemUptime),
                       self.frameEndpointRegistry.contains(endpoint, in: webView) else {
                     endpoint.pendingSpectrumPush = nil
@@ -282,9 +283,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                     "window.__myWallpaperHostFrameEndpointChallenge(\(tokenLiteral));",
                     in: endpoint.frameInfo,
                     in: .page
-                ) { result in
+                ) { [weak self, weak webView, weak endpoint] result in
                     Task { @MainActor in
-                        guard self.frameEndpointRegistry.contains(endpoint, in: webView),
+                        guard let self, let webView, let endpoint,
+                              self.frameEndpointRegistry.contains(endpoint, in: webView),
                               endpoint.routingGeneration == routingGeneration else { return }
                         switch result {
                         case .success:
