@@ -296,7 +296,9 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
     ) -> [ResidentKey: Entry]? {
         var view = residents
         var protected = Set<UInt64>()
-        var selectedDependencies = Set<UInt64>()
+        // Every selected input already contributes to protected below.
+        // Record a second set only when some inputs may be skipped.
+        var selectedDependencies: Set<UInt64>? = selected.count == inputs.count ? nil : []
         for (index, input) in inputs.enumerated() {
             let original = input.reservation
             let dependencies = [
@@ -305,7 +307,9 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                 original.replacedCurrentGeneration, original.consumedRetiredGeneration
             ].compactMap { $0 }
             protected.formUnion(dependencies)
-            if selected.contains(index) { selectedDependencies.formUnion(dependencies) }
+            if selectedDependencies != nil, selected.contains(index) {
+                selectedDependencies?.formUnion(dependencies)
+            }
             if original.cachedAllocation == nil && original.reusableAllocation == nil {
                 guard case .layerGraph(let graph) = input.candidate.allocation,
                       let entry = view.removeValue(forKey: .pending(handle.identity, graph.plan.key)),
@@ -315,22 +319,39 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                       !entry.isResetInvalidated else { return nil }
             }
         }
+        // Keep tiny cohorts on direct lookup. Larger fixed-location
+        // cohorts can index once while this lock and working view are held.
+        var keys: [UInt64: ResidentKey]?
+        if protected.count > 3, selectedDependencies == nil || selectedDependencies == protected {
+            var index: [UInt64: ResidentKey] = [:]
+            index.reserveCapacity(protected.count)
+            for (key, entry) in view {
+                let generation = entry.allocation.generation
+                guard protected.contains(generation) else { continue }
+                guard index.updateValue(key, forKey: generation) == nil else { return nil }
+            }
+            keys = index
+        }
         for generation in protected {
-            let matches = view.filter { $0.value.allocation.generation == generation }
-            guard matches.count == 1, let found = matches.first,
-                  !found.value.isResetInvalidated,
-                  found.value.preparationPins.contains(handle.identity) else { return nil }
-            var entry = found.value
-            entry.preparationPins.remove(handle.identity)
-            if selectedDependencies.contains(generation) {
-                // Selected reservation refresh still sees its original locations.
-                view[found.key] = entry
+            var match: ResidentKey?
+            if let keys {
+                match = keys[generation]
             } else {
-                // An omitted seed may have lost its external history pin while
-                // preparation retained storage. Apply the ordinary release rule,
-                // not selected-candidate history validation or a zombie entry.
-                view.removeValue(forKey: found.key)
-                storeAfterPinRelease(entry, key: found.key, into: &view)
+                for (key, entry) in view where entry.allocation.generation == generation {
+                    guard match == nil else { return nil }
+                    match = key
+                }
+            }
+            guard let key = match, var entry = view[key], !entry.isResetInvalidated,
+                  entry.preparationPins.remove(handle.identity) != nil else { return nil }
+            if selectedDependencies?.contains(generation) ?? true {
+                // The selected refresh still sees its original location.
+                view[key] = entry
+            } else {
+                // An omitted seed may have lost its last external pin and
+                // can move or disappear. Therefore look up in the live view.
+                view.removeValue(forKey: key)
+                storeAfterPinRelease(entry, key: key, into: &view)
             }
         }
         // A retained dependency outside this exact complete set is a bug, not

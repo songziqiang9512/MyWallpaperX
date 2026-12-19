@@ -706,6 +706,45 @@ enum SceneGraphAllocationRecoveryHarness {
         return rows
     }
 
+    static func warmSelectedDependencies(_ device: MTLDevice, _ queue: MTLCommandQueue)
+        throws -> [[String: Bool]] {
+        try [2, 6].flatMap { count in
+            try [false, true].map { alias in
+                let pool = makePool(device), cache = pool.allocationCache
+                defer { pool.reset() }
+                let buffer = try need(queue.makeCommandBuffer(), "selected buffer")
+                let frames = try (0..<count).map { try framePlan(pool, layer: 880 + $0, shared: false) }
+                let initial = try need(pool.preparePersistentGraphTargets(framePlans: frames), "selected seed")
+                let seed = try need(pool.commitAndPinPersistentGraphTargets(
+                    initial, historyTokensByTarget: frames.map { _ in [:] }, commandBuffer: buffer), "selected seed commit")
+                seed.forEach { $0.releaseAll() }
+                let originals = try frames.map { frame in
+                    try need(currentGraph(cache, frame.graphPlan), "original for selected stage")
+                }
+                let prepared = try need(pool.preparePersistentGraphTargets(framePlans: frames), "selected prepare")
+                let admission = try need(cache.admitPreparedTargets(prepared), "selected admission")
+                if alias {
+                    cache.locked {
+                        var next = cache.residents
+                        next[.retired(991_101)] = next[.current(.layerGraph(frames[1].graphPlan.key))]
+                        cache.apply((next, cache.accessCounter))
+                    }
+                }
+                let result = admission.finalize(historyTokensByTarget: frames.map { _ in [:] }, commandBuffer: buffer)
+                result?.forEach { $0.releaseAll() }
+                return [
+                    "expectedPublication": alias ? result == nil : result?.count == count,
+                    "sameResourceGenerations": zip(frames, originals).allSatisfy { frame, original in
+                        currentGraph(cache, frame.graphPlan).map {
+                            $0.generation == original.generation && objects($0) == objects(original)
+                        } == true
+                    },
+                    "pinsCleared": cache.locked { cache.residents.values.allSatisfy { $0.preparationPins.isEmpty } },
+                ]
+            }
+        }
+    }
+
     /// Opt-in local experiment: native textures and the unchanged pool/cache
     /// entry points; no command buffer is encoded, enqueued or submitted.
     static func warmFinalizeBenchmark(_ device: MTLDevice, _ queue: MTLCommandQueue,
@@ -796,6 +835,7 @@ enum SceneGraphAllocationRecoveryHarness {
         }
         result["residentQueryVariants"] = try residentQueryVariants(device, queue)
         result["workingViewMutations"] = try workingViewMutationChecks(device, queue)
+        result["selectedDependencies"] = try warmSelectedDependencies(device, queue)
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }

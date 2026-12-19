@@ -77,6 +77,17 @@ class SceneGraphAllocationRecoveryTests(unittest.TestCase):
                 with self.subTest(variant=index, key=key):
                     self.assertTrue(passed)
 
+    def test_small_and_large_warm_cohorts_reject_late_alias_and_keep_current_resources(self) -> None:
+        values = self.result["selectedDependencies"]
+        self.assertEqual(len(values), 4)
+        for index, row in enumerate(values):
+            with self.subTest(index=index):
+                self.assertEqual(row, {
+                    "expectedPublication": True,
+                    "sameResourceGenerations": True,
+                    "pinsCleared": True,
+                })
+
     def test_cached_targets_survive_completion_without_allocation_or_identity_drift(self) -> None:
         for row in self.result["cachedCompletion"]:
             for key, value in row.items():
