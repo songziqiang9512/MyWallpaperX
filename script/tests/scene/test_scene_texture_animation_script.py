@@ -39,6 +39,7 @@ SWIFT_SOURCES = [
 
 HARNESS = r'''
 import Foundation
+import Metal
 
 @main
 enum Harness {
@@ -284,6 +285,8 @@ enum Harness {
         let payload: [String: Any] = [
             "retirement": retirementChecks(animation: atlasAnimation, conflicting: conflictingAnimation),
             "batchAdmission": batchAdmissionChecks(animation: atlasAnimation),
+            "surfaceCollections": surfaceCollectionChecks(animation: atlasAnimation),
+            "sourceEncoding": sourceEncodingChecks(animation: atlasAnimation),
             "inputChecks": inputChecks,
             "parsedCount": parsed.count,
             "invalidTimelinesRejected": invalidTimelinesRejected,
@@ -421,6 +424,46 @@ enum Harness {
         facts["joinRestoresSharedFrame"] = isSuccess(joined)
             && shared?.currentFrame == 0 && shared?.sharedCurrentFrame == 0
         return facts
+    }
+
+    static func sourceEncodingChecks(animation: SceneSpriteAnimation) -> [String: Bool] {
+        final class Source: SceneSpriteTexturePlayback {
+            func encode(playbackTime: Float, commandBuffer: MTLCommandBuffer,
+                        transaction: SceneSourceUpdateTransaction) {}
+            func discardPreparedFrame() {}
+        }
+        let source = Source()
+        let frame = spriteFrame(originX: 0)
+        let multi = SceneSpriteAnimation(frames: [frame], texturePlayback: source)!
+        return [
+            "atlasDoesNotEncodeSource": !animation.requiresSourceEncoding,
+            "attachedTextureSourceEncodesEvenForImageZero": multi.requiresSourceEncoding
+                && multi.frames.first?.imageIndex == 0,
+        ]
+    }
+
+    static func surfaceCollectionChecks(animation: SceneSpriteAnimation) -> [String: Bool] {
+        let runtime = SceneTextureAnimationPlaybackRuntime()
+        let first = runtime.register(layerID: 7, sourceIdentity: "surface", animation: animation)
+        let next = runtime.register(layerID: 8, sourceIdentity: "surface", animation: animation)
+        let setup = isSuccess(first) && isSuccess(next)
+        let order = [7: true, 8: true, 22: true]
+        let cohort = Set(order.keys)
+        let paused = runtime.apply([.init(layerID: 8, action: .pause)], sceneTime: 0.4)
+        let time = 8.375
+        let single = runtime.playbackTimes(layerIDs: order.keys, sceneTime: time)
+        let composite = runtime.playbackTimes(layerIDs: cohort, sceneTime: time)
+        let emptyKeyView = runtime.playbackTimes(layerIDs: [Int: Bool]().keys, sceneTime: time)
+        let emptySet = runtime.playbackTimes(layerIDs: Set<Int>(), sceneTime: time)
+        runtime.retire(layerIDs: [7])
+        let after = runtime.playbackTimes(layerIDs: order.keys, sceneTime: time)
+        return [
+            "setup": setup && isSuccess(paused),
+            "timeIdenticalAcrossCollectionShapes": single == composite && single.count == 2,
+            "unknownNeverPublishes": single[22] == nil,
+            "noRequestsRemainEmpty": emptyKeyView.isEmpty && emptySet.isEmpty,
+            "retirementKeepsOtherClock": after.count == 1 && after[8] == single[8],
+        ]
     }
 
     static func batchAdmissionChecks(animation: SceneSpriteAnimation) -> [String: Bool] {
@@ -616,6 +659,8 @@ class SceneTextureAnimationScriptTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertTrue(all(payload["retirement"].values()), payload["retirement"])
         self.assertTrue(all(payload["batchAdmission"].values()), payload["batchAdmission"])
+        self.assertTrue(all(payload["surfaceCollections"].values()), payload["surfaceCollections"])
+        self.assertTrue(all(payload["sourceEncoding"].values()), payload["sourceEncoding"])
         self.assertTrue(all(payload["inputChecks"].values()), payload["inputChecks"])
         self.assertEqual(payload["parsedCount"], 1)
         self.assertEqual(payload["invalidTimelinesRejected"], [True, True])

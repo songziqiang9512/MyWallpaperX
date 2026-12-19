@@ -27,7 +27,7 @@
 <a id="frame"></a>
 ## 一次 cadence
 
-Session 先冻结时间、完整 wall date、属性、音频和媒体，按已提交成员采样 Puppet 动画、推进原 pose/physics 并准备 VM 可读的骨骼与 cursor 投影。执行真实 VM 和 typed mutation 后，应用骨骼写入并完成 skinning/attachment，准备各 Surface 的当前投影、粒子与冻结帧。Sprite 时间在现有 Surface 循环前由同一会话 clock 求值一次。Surface 只推进属于自己的屏幕相关模拟。
+Session 先冻结时间、完整 wall date、属性、音频和媒体，按已提交成员采样 Puppet 动画、推进原 pose/physics 并准备 VM 可读的骨骼与 cursor 投影。执行真实 VM 和 typed mutation 后，应用骨骼写入并完成 skinning/attachment，准备各 Surface 的当前投影、粒子与冻结帧。Sprite 时间在现有 Surface 循环前由同一会话 clock 求值一次。单屏按现有图层键视图取时，无需构造去重集合；多屏仍合并实际图层，未请求 Sprite 时不进入取样锁。Surface 只推进属于自己的屏幕相关模拟。 Surface 的 Sprite 资源表在加载／退休时记录 GPU 源数量；只有普通 Atlas 时跳过无效的源编码扫描，不跳过 UV 采样。有多图 TEX 时沿原字典顺序编码，不改变纹理持有者、Puppet 顺序或提交与回滚。
 
 频谱快照沿入口校验各声道 16/32/64 档。正确尺寸、规范的频段数组按值共享；尺寸错只清对应声道档位，非有限、负值与负零仍改为正零。过期候选与提交沿原代次推进，复用规范静音数组，不重新清洗或分配各档；新采集和原 scope 拒绝优先级不变。
 

@@ -22,6 +22,7 @@ class SceneMetalView: NSView {
     private var userPropertyVideoSources: [SceneUserPropertyTextureIdentity: SceneVideoTextureSource] = [:]
     var imageTextures = SceneBaseImageTextureStore()
     private var spriteAnimations: [Int: SceneSpriteAnimation] = [:]
+    private var spriteTextureSourceCount = 0
     var spriteAnimationLayerIDs: Dictionary<Int, SceneSpriteAnimation>.Keys { spriteAnimations.keys }
     private var specializedBaseTextureSamplings: [Int: SceneTextureSampling] = [:]
     private var videoSourceRegistry: SceneVideoTextureSourceRegistry?
@@ -500,6 +501,9 @@ class SceneMetalView: NSView {
         imageTextures = loaded
         refreshOrdinaryTextureObservations()
         spriteAnimations = loadedSpriteAnimations
+        spriteTextureSourceCount = loadedSpriteAnimations.values.reduce(into: 0) {
+            if $1.requiresSourceEncoding { $0 += 1 }
+        }
         specializedBaseTextureSamplings = loadedSpecializedBaseTextureSamplings
 #if DEBUG
         report.append(contentsOf: renderer.runtimeReportLines())
@@ -547,7 +551,9 @@ class SceneMetalView: NSView {
 
     func retireSpriteAnimations(layerIDs: Set<Int>) {
         for layerID in layerIDs {
-            guard spriteAnimations.removeValue(forKey: layerID) != nil else { continue }
+            guard let encodedSource = spriteAnimations.removeValue(forKey: layerID)
+                .map(\.requiresSourceEncoding) else { continue }
+            if encodedSource { spriteTextureSourceCount -= 1 }
             imageTextures[layerID] = nil
             specializedBaseTextureSamplings.removeValue(forKey: layerID)
         }
@@ -878,14 +884,18 @@ performanceTelemetry?.recordPreparation(
             onReflectionSnapshotPublished: onReflectionSnapshotPublished,
             cameraFrame: cameraFrame,
             freeBackdrop: freeBackdropRGB.flatMap { rgb in solidLayerTexture.map { (rgb, $0) } },
-            encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in
-                for (layerID, animation) in spriteAnimations {
-                    guard let playbackTime =
-                        spriteAnimationPlaybackTimes[layerID] else { continue }
-                    animation.encode(
-                        playbackTime: playbackTime,
-                        commandBuffer: commandBuffer, transaction: transaction
-                    )
+            encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteTextureSourceCount, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in
+                // Atlas UVs are already produced above; only a multi-image
+                // TEX can encode source work. Keep the original producer order.
+                if spriteTextureSourceCount > 0 {
+                    for (layerID, animation) in spriteAnimations {
+                        guard let playbackTime =
+                            spriteAnimationPlaybackTimes[layerID] else { continue }
+                        animation.encode(
+                            playbackTime: playbackTime,
+                            commandBuffer: commandBuffer, transaction: transaction
+                        )
+                    }
                 }
                 for (layerID, frame) in puppetRenderFrames {
                     guard let geometry = puppetGeometries[layerID],

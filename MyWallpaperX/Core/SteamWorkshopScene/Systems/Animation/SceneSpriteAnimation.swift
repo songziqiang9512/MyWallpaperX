@@ -23,6 +23,7 @@ nonisolated struct SceneSpriteAnimation {
     let frameEndTimes: [Float]
     private let frameAspectRatios: [Float]
     private let texturePlayback: SceneSpriteTexturePlayback?
+    var requiresSourceEncoding: Bool { texturePlayback != nil }
 
     init?(
         frames: [SceneTexContainer.SpriteFrame],

@@ -144,10 +144,11 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         return output
     }
 
-    func playbackTimes<LayerIDs: Sequence>(
+    func playbackTimes<LayerIDs: Collection>(
         layerIDs: LayerIDs,
         sceneTime: TimeInterval
     ) -> [Int: Float] where LayerIDs.Element == Int {
+        guard !layerIDs.isEmpty else { return [:] }
         lock.lock()
         defer { lock.unlock() }
         return layerIDs.reduce(into: [:]) { output, layerID in

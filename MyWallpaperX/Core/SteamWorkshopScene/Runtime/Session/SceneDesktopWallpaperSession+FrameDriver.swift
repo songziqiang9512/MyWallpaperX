@@ -899,11 +899,17 @@ extension SceneDesktopWallpaperSession {
             textTopologyRevision: layerTopology.topologyRevision,
             mediaInput: mediaInput
         )
-        let spriteLayerIDs = surfaces.values.reduce(into: Set<Int>()) {
-            $0.formUnion($1.metalView.spriteAnimationLayerIDs)
+        let animation = launchContext.textureAnimationPlaybackRuntime
+        let spriteTimes: [Int: Float]
+        if surfaces.count == 1, let surface = surfaces.values.first {
+            spriteTimes = animation.playbackTimes(
+                layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime)
+        } else {
+            let spriteLayerIDs = surfaces.values.reduce(into: Set<Int>()) {
+                $0.formUnion($1.metalView.spriteAnimationLayerIDs)
+            }
+            spriteTimes = animation.playbackTimes(layerIDs: spriteLayerIDs, sceneTime: timing.sceneTime)
         }
-        let spriteTimes = launchContext.textureAnimationPlaybackRuntime.playbackTimes(
-            layerIDs: spriteLayerIDs, sceneTime: timing.sceneTime)
         for (displayID, surface) in surfaces {
 #if DEBUG
             logDebugDynamicLayerVisibilityIfChanged(
