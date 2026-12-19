@@ -217,6 +217,19 @@ nonisolated enum WallpaperPlaybackSequence {
             checks["tagCodecKeepsRowOrderAndIsolatesMalformedJSON"] = loaded == [a, middle, last]
             checks["followingTagsKeepExactUnicodeBytesAndDuplicates"] =
                 loaded.last?.tags.map { Array($0.utf8) } == last.tags.map { Array($0.utf8) }
+        case "wide-duration-write", "wide-duration-read":
+            let values: [Int?] = [nil, Int(Int32.min) - 1, Int(Int32.max), Int(Int32.max) + 1, Int.min, Int.max]
+            let expected = values.enumerated().map { index, duration in
+                var row = record("duration-\(index)")
+                row.duration = duration
+                row.tags = ["ordinary", "é", "e\u{301}"]
+                return row
+            }
+            if mode == "wide-duration-write" { try store.saveWallpapers(expected) }
+            let actual = try store.loadWallpapers()
+            checks["durableSQLitePreservesFullWidthDurationAndOtherValues"] = actual == expected
+            checks["durableSQLiteRetainsRowOrderAndDistinctUnicodeTagSpellings"] =
+                actual.map(\.id) == expected.map(\.id) && actual.last?.tags.map { Array($0.utf8) } == expected.last?.tags.map { Array($0.utf8) }
         case "first-indexed-sql-write":
             var dated = b; dated.firstIndexedAt = Date(timeIntervalSinceReferenceDate: 800_000_000.0000001)
             try store.saveWallpapers([a, dated])

@@ -160,7 +160,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
                           ["startup-open-retry-wal"], ["startup-open-retry-rollback"],
                           ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
                           ["first-indexed"], ["first-indexed-sql-write", "first-indexed-sql-read"],
-                          ["tag-json-write", "tag-json-read"],
+                          ["tag-json-write", "tag-json-read"], ["wide-duration-write", "wide-duration-read"],
                           ["first-indexed-fallback-write", "first-indexed-fallback-read"]]:
                 home = work / modes[0]
                 home.mkdir()

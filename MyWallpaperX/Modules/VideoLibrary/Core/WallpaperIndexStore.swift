@@ -96,7 +96,7 @@ final class WallpaperIndexStore {
                 ? sqlite3_column_int64(statement, 8)
                 : nil
             let duration: Int? = sqlite3_column_type(statement, 9) != SQLITE_NULL
-                ? Int(sqlite3_column_int(statement, 9))
+                ? Int(sqlite3_column_int64(statement, 9))
                 : nil
             let resolution = stringColumn(statement, index: 10)
             let firstIndexedAt = sqlite3_column_type(statement, 11) == SQLITE_NULL ? nil
@@ -260,7 +260,7 @@ final class WallpaperIndexStore {
                 sqlite3_bind_null(statement, 10)
             }
             if let duration = wallpaper.duration {
-                sqlite3_bind_int(statement, 11, Int32(duration))
+                sqlite3_bind_int64(statement, 11, Int64(duration))
             } else {
                 sqlite3_bind_null(statement, 11)
             }

@@ -36,7 +36,7 @@ extension WallpaperEngine {
         guard displaySessions[session.displayID] === session else { return }
         for line in session.outputFrames.append(data) {
             do {
-                let event = try JSONDecoder().decode(DaemonEvent.self, from: line)
+                let event = try session.outputDecoder.decode(DaemonEvent.self, from: line)
                 handleDaemonEvent(event, for: session)
             } catch {
             }

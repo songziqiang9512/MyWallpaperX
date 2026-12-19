@@ -44,8 +44,10 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
                 if old.fileSize != new.fileSize { change.fields.insert(.fileSize) }
                 if old.duration != new.duration { change.fields.insert(.duration) }
                 if old.resolution != new.resolution { change.fields.insert(.resolution) }
-                for tag in old.tags where !new.tags.contains(tag) { change.tags[tag] = false }
-                for tag in new.tags where !old.tags.contains(tag) { change.tags[tag] = true }
+                if old.tags != new.tags {
+                    for tag in old.tags where !new.tags.contains(tag) { change.tags[tag] = false }
+                    for tag in new.tags where !old.tags.contains(tag) { change.tags[tag] = true }
+                }
             }
             change.insertsIfMissing = change.insertsIfMissing || old == nil
                 || !change.fields.isDisjoint(with: [.title, .favorite, .lastUsed]) || !change.tags.isEmpty
@@ -144,8 +146,11 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
                         }
                         continue
                     }
-                    var tags = existing.tags.filter { change.tags[$0] != false }
-                    for tag in incoming.tags where change.tags[tag] == true && !tags.contains(tag) { tags.append(tag) }
+                    var tags = existing.tags
+                    if !change.tags.isEmpty {
+                        tags = tags.filter { change.tags[$0] != false }
+                        for tag in incoming.tags where change.tags[tag] == true && !tags.contains(tag) { tags.append(tag) }
+                    }
                     rows[index] = VideoWallpaper(
                         id: existing.id, title: change.fields.contains(.title) ? incoming.title : existing.title,
                         path: existing.path,

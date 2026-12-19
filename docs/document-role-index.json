@@ -132,8 +132,8 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "58c4436353b1932543fee1ae0441215d182618cc96f6e067549f2427016346b9",
-        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。",
+        "sourceSHA256": "025848927f0069a02b7eb786f36c7578d71cd73fbe64963ad863de38a8688af7",
+        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。 核对物理 Video 会话的单一收件身份、解码与分片错帧后续回执。",
         "limitations": "Linux 双屏协议回放使用进程与媒体平台替身，未验证原生 AVFoundation、WindowServer 和物理双屏。"
       }
     },
@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bb41925374f3fd3be13847ab0b892c7ce1fb931deff775e019a7b8f4ca2e357d",
+        "sourceSHA256": "f9a851476191e574fc7ffa0cff97e4c84a800eb335afe02e6a3a0f43ef43be32",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。 复核静图已检查原路径、单个改址的后台合入与重复 ID 保守路径。",
+        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。 复核静图已检查原路径、单个改址的后台合入与重复 ID 保守路径。 核对视频时长 64 位 SQLite 往返及启动日志无标签差分。",
         "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
       }
     },

@@ -532,8 +532,15 @@ func checkMixedVideoDisplayScope() throws {
                 requestID: nil, message: nil, videoPath: nil, contentKind: nil)
             let staleAccepted = DaemonEvent(type: "accepted", displayID: session.displayID,
                 requestID: session.nextRequestID + 1, message: nil, videoPath: a.path, contentKind: "video")
-            engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(launched)
-                + DaemonNewlineJSON.encode(staleAccepted), for: session)
+            let partial = try DaemonNewlineJSON.encode(launched)
+            let middle = partial.count / 2
+            engine.consumeDaemonEvents(from: Data(partial.prefix(middle)), for: session)
+#if DEBUG
+            precondition(!session.launched, "an incomplete frame cannot deliver an event")
+#endif
+            let staleLine = try DaemonNewlineJSON.encode(staleAccepted)
+            engine.consumeDaemonEvents(from: Data(partial.dropFirst(middle)) + Data("bad JSON\n\n".utf8)
+                + staleLine, for: session)
 #if DEBUG
             precondition(session.launched && session.latestAcceptedPlayRequestID == nil)
 #endif

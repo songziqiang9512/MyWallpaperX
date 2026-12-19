@@ -75,12 +75,9 @@ extension WallpaperEngine {
     }
 
     private func attachReaders(for session: DisplayDaemonSession) {
-        let displayID = session.displayID
         session.transport.onOutput = { [weak self, weak session] data in
-            guard let self,
-                  let session,
-                  self.displaySessions[displayID] === session else { return }
-            self.consumeDaemonEvents(from: data, for: session)
+            guard let session else { return }
+            self?.consumeDaemonEvents(from: data, for: session)
         }
         session.transport.onError = { text in
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

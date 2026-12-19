@@ -31,6 +31,7 @@ public final class WallpaperEngine: NSObject {
         let displayID: CGDirectDisplayID
         let transport: DaemonProcessTransport
         var outputFrames = DaemonNewlineFrameBuffer()
+        let outputDecoder = JSONDecoder()
         var nextRequestID = 0
 #if DEBUG
         var latestRequestedPlayRequestID: Int?
