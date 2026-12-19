@@ -119,7 +119,9 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
         guard !isEmpty else { return baseline }
         // A symlink can be retargeted after import. Use its resolved path to match
         // a pending change, never as the identity of already indexed rows.
-        var rows = baseline.map(Optional.some)
+        var rows = baseline
+        var retired: [Bool] = []
+        var retiredCount = 0
         var firstIndex: [String: Int] = [:]
         if !baseline.isEmpty {
             var pending = Set<String>()
@@ -136,16 +138,22 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
                 for path in batch.order {
                     guard let change = batch.changes[path] else { continue }
                     if change.wallpaper == nil || change.replacesExisting {
-                        if let index = firstIndex.removeValue(forKey: path) { rows[index] = nil }
+                        if let index = firstIndex.removeValue(forKey: path) {
+                            if retired.isEmpty { retired = Array(repeating: false, count: rows.count) }
+                            retired[index] = true
+                            retiredCount += 1
+                        }
                     }
                     guard let incoming = change.wallpaper else { continue }
-                    guard let index = firstIndex[path], let existing = rows[index] else {
+                    guard let index = firstIndex[path] else {
                         if change.insertsIfMissing || materializePatches {
                             firstIndex[path] = rows.count
                             rows.append(incoming)
+                            if !retired.isEmpty { retired.append(false) }
                         }
                         continue
                     }
+                    let existing = rows[index]
                     var tags = existing.tags
                     if !change.tags.isEmpty {
                         tags = tags.filter { change.tags[$0] != false }
@@ -169,16 +177,21 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
                     )
                 }
             case .renameTag(let old, let new):
-                for index in rows.indices where rows[index]?.tags.contains(old) == true {
-                    rows[index]?.tags.removeAll { $0 == old }
-                    if rows[index]?.tags.contains(new) == false { rows[index]?.tags.append(new) }
+                for index in rows.indices where (retired.isEmpty || !retired[index]) && rows[index].tags.contains(old) {
+                    rows[index].tags.removeAll { $0 == old }
+                    if !rows[index].tags.contains(new) { rows[index].tags.append(new) }
                 }
             case .removeTag(let tag):
-                for index in rows.indices { rows[index]?.tags.removeAll { $0 == tag } }
+                for index in rows.indices where retired.isEmpty || !retired[index] { rows[index].tags.removeAll { $0 == tag } }
             case .clearPreviews:
-                for index in rows.indices { rows[index]?.staticFramePath = nil }
+                for index in rows.indices where retired.isEmpty || !retired[index] { rows[index].staticFramePath = nil }
             }
         }
-        return rows.compactMap { $0 }
+        guard !retired.isEmpty else { return rows }
+        // Retired positions have no remaining path owner and never publish.
+        var live: [VideoWallpaper] = []
+        live.reserveCapacity(rows.count - retiredCount)
+        for index in rows.indices where !retired[index] { live.append(rows[index]) }
+        return live
     }
 }

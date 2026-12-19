@@ -611,6 +611,19 @@ nonisolated enum WallpaperPlaybackSequence {
             preview.staticFramePath = "derived.png"
             let cleared = global.merged(with: [preview]) { path in resolved.append(path); return manager.normalizedPath(path) }
             checks["startupGlobalOnlyDoesNotResolvePaths"] = cleared == [first] && resolved == [first.path]
+            var mixed = WallpaperIndexStartupChanges()
+            var tagged = first; tagged.tags = ["erase", "keep"]; tagged.staticFramePath = "retire"
+            var replacement = added; replacement.tags = ["rename", "erase"]; replacement.staticFramePath = "keep-after-clear"
+            let aliasedDuplicate = record("second-copy", path: alias.path)
+            let play = manager.normalizedPath(first.path)
+            mixed.record(path: play, old: tagged, new: nil)
+            mixed.steps.append(.clearPreviews)
+            mixed.record(path: play, old: nil, new: replacement)
+            mixed.steps += [.renameTag("rename", "renamed"), .removeTag("erase")]
+            replacement.tags = ["renamed"]
+            let after = mixed.merged(with: [tagged, aliasedDuplicate, witness], normalize: manager.normalizedPath)
+            checks["mixedReplayDropsFirstAliasAndPreservesTailInsertWithLaterGlobalEdits"] = after == [aliasedDuplicate, witness, replacement]
+                && mixed.removedPaths.isEmpty
             store.clearAudit()
             manager.startInitialLoad()
             manager.currentWallpaper = second
