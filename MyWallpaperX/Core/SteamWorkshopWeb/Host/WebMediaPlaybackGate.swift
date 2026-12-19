@@ -8,8 +8,8 @@ final class WebMediaPlaybackGate {
     private let apply: Apply
     private var desired: Bool?
     private var applied: Bool?
-    private var inFlight: (id: UUID, suspended: Bool)?
-    private var waiters: [(suspended: Bool, completion: (Bool) -> Void)] = []
+    private var inFlight: UUID?
+    private var waiters: [(Bool) -> Void] = []
     private var valid = true
     private var generation: UInt64 = 0
 
@@ -17,11 +17,17 @@ final class WebMediaPlaybackGate {
 
     func setSuspended(_ suspended: Bool, completion: ((Bool) -> Void)? = nil) {
         guard valid else { completion?(false); return }
-        desired = suspended
-        let superseded = waiters.filter { $0.suspended != suspended }
-        waiters.removeAll { $0.suspended != suspended }
-        superseded.forEach { $0.completion(false) }
-        if let completion { waiters.append((suspended, completion)) }
+        if desired == suspended {
+            if let completion { waiters.append(completion) }
+        } else {
+            let superseded = waiters
+            waiters.removeAll()
+            desired = suspended
+            // Publish this cohort before notifying the old one: a synchronous
+            // callback can itself replace the policy or invalidate the gate.
+            if let completion { waiters.append(completion) }
+            superseded.forEach { $0(false) }
+        }
         drain()
     }
 
@@ -30,7 +36,7 @@ final class WebMediaPlaybackGate {
         inFlight = nil
         let cancelled = waiters
         waiters.removeAll()
-        cancelled.forEach { $0.completion(false) }
+        cancelled.forEach { $0(false) }
     }
 
     /// A navigation invalidates the cached acknowledgement, while its native
@@ -40,7 +46,7 @@ final class WebMediaPlaybackGate {
         applied = nil
         let cancelled = waiters
         waiters.removeAll()
-        cancelled.forEach { $0.completion(false) }
+        cancelled.forEach { $0(false) }
         drain()
     }
 
@@ -49,14 +55,14 @@ final class WebMediaPlaybackGate {
         if applied == desired {
             let completed = waiters
             waiters.removeAll()
-            completed.forEach { $0.completion(true) }
+            completed.forEach { $0(true) }
             return
         }
         let id = UUID()
         let generation = generation
-        inFlight = (id, desired)
+        inFlight = id
         apply(desired) { [weak self] in
-            guard let self, self.valid, self.inFlight?.id == id else { return }
+            guard let self, self.valid, self.inFlight == id else { return }
             if self.generation == generation { self.applied = desired }
             self.inFlight = nil
             self.drain()

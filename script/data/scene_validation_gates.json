@@ -477,6 +477,8 @@
       "id": "web-playback-policy",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperPlaybackScript.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebMediaPlaybackGate.swift",
+        "script/tests/fixtures/WebMediaPlaybackGateChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+*.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift",

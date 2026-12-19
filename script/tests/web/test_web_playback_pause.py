@@ -650,6 +650,21 @@ console.log('web-scheduler-clock-and-pause-pass');
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("web-scheduler-clock-and-pause-pass", result.stdout)
 
+    def test_native_media_gate_reentrant_policy_and_navigation(self):
+        gate = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebMediaPlaybackGate.swift"
+        fixture = ROOT / "script/tests/fixtures/WebMediaPlaybackGateChecks.swift"
+        with tempfile.TemporaryDirectory(prefix="mwx-native-media-gate-") as directory:
+            output = Path(directory) / "harness"
+            for mode in ("-Onone", "-O"):
+                with self.subTest(mode=mode):
+                    compiled = subprocess.run(["swiftc", "-swift-version", "6", mode,
+                        "-parse-as-library", str(gate), str(fixture), "-o", str(output)],
+                        capture_output=True, text=True, timeout=45)
+                    self.assertEqual(compiled.returncode, 0, compiled.stderr)
+                    result = subprocess.run([str(output)], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("web-native-media-policy-pass", result.stdout)
+
     def test_real_webkit_pause_resume(self):
         with tempfile.TemporaryDirectory(prefix="mwx-webkit-pause-") as directory:
             path = Path(directory)
