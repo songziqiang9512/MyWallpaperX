@@ -27,17 +27,42 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         let identity: SceneAssetTextureIdentity
         let base: SceneTextureCandidate
         let frames: [SceneTexContainer.SpriteFrame]
-        let durations: [Double]
+        let mixedDurations: [Double]
         let duration: Double
 
         init(identity: SceneAssetTextureIdentity, asset: SceneAnimatedTextureCandidate) {
             self.identity = identity
             base = asset.candidate
             frames = asset.frames
-            durations = asset.frames.map {
-                $0.duration > 0 ? Double($0.duration) : 1.0 / 60.0
+            // A Float has at most 24 significant bits. Up to 65,536 equal
+            // authored frames give exact Double boundaries. Do not extend
+            // this to the Double 1/60 fallback or mixed authored durations.
+            if let first = frames.first?.duration, first > 0, first.isFinite,
+               frames.count <= SceneTexContainerReader.maximumSpriteFrameCount,
+               frames.allSatisfy({ $0.duration == first }) {
+                duration = Double(first) * Double(frames.count)
+                mixedDurations = []
+            } else {
+                mixedDurations = frames.map { $0.duration > 0 ? Double($0.duration) : 1.0 / 60.0 }
+                duration = mixedDurations.reduce(0, +)
             }
-            duration = durations.reduce(0, +)
+        }
+
+        func frameIndex(at sceneTime: TimeInterval) -> Int? {
+            guard sceneTime.isFinite, duration.isFinite, duration > 0 else { return nil }
+            var remaining = sceneTime.truncatingRemainder(dividingBy: duration)
+            if remaining < 0 { remaining += duration }
+            if mixedDurations.isEmpty {
+                // Division may round just below an exact boundary up to it.
+                let step = Double(frames[0].duration)
+                let index = Int(remaining / step)
+                return min(remaining < Double(index) * step ? index - 1 : index, frames.count - 1)
+            }
+            for (index, step) in mixedDurations.enumerated() {
+                if remaining < step { return index }
+                remaining -= step
+            }
+            return frames.indices.last
         }
     }
 
@@ -50,15 +75,11 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         }
 
         private let catalog: SceneMaterialAssetTextureCatalog
-        private let definitions: [SceneAssetTextureIdentity: AnimatedDefinition]
-        private let orderedAnimatedIdentities: [SceneAssetTextureIdentity]
         private var cursors: [SceneAssetTextureIdentity: Cursor] = [:]
         private var frameCursorBaseline: [SceneAssetTextureIdentity: Cursor]?
 
         fileprivate init(catalog: SceneMaterialAssetTextureCatalog) {
             self.catalog = catalog
-            self.definitions = catalog.animatedDefinitions
-            self.orderedAnimatedIdentities = catalog.orderedAnimatedIdentities
         }
 
         func states(sceneTime: TimeInterval) -> [
@@ -68,13 +89,13 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
             // time. Product callers explicitly resolve this frame at the host
             // submission barrier; preserve the former behavior for the latter
             // only when an earlier frame was not resolved.
-            guard !orderedAnimatedIdentities.isEmpty else { return catalog.staticStates }
+            let definitions = catalog.animatedDefinitions
+            guard !definitions.isEmpty else { return catalog.staticStates }
             if frameCursorBaseline != nil { commitFrame() }
             frameCursorBaseline = cursors
             var result = catalog.staticStates
-            for identity in orderedAnimatedIdentities {
-                guard let definition = definitions[identity] else { continue }
-                result[identity] = state(definition, sceneTime: sceneTime)
+            for definition in definitions {
+                result[definition.identity] = state(definition, sceneTime: sceneTime)
             }
             return result
         }
@@ -93,15 +114,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
             _ definition: AnimatedDefinition,
             sceneTime: TimeInterval
         ) -> SceneTextureProviderState {
-            guard sceneTime.isFinite, definition.duration.isFinite,
-                  definition.duration > 0,
-                  let frameIndex = frameIndex(
-                      at: sceneTime,
-                      durations: definition.durations,
-                      totalDuration: definition.duration
-                  ) else {
-                return .unavailable
-            }
+            guard let frameIndex = definition.frameIndex(at: sceneTime) else { return .unavailable }
             let previous = cursors[definition.identity]
             let contentGeneration: UInt64
             if previous?.frameIndex == frameIndex {
@@ -142,30 +155,13 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
             )
             return publication.isComplete ? .ready(publication) : .unavailable
         }
-
-        private func frameIndex(
-            at sceneTime: TimeInterval,
-            durations: [Double],
-            totalDuration: Double
-        ) -> Int? {
-            var remaining = sceneTime.truncatingRemainder(
-                dividingBy: totalDuration
-            )
-            if remaining < 0 { remaining += totalDuration }
-            for (index, frameDuration) in durations.enumerated() {
-                if remaining < frameDuration { return index }
-                remaining -= frameDuration
-            }
-            return durations.indices.last
-        }
     }
 
     private var staticStates: [SceneAssetTextureIdentity: SceneTextureProviderState]
     private var conditionalAssets: [SceneTextureLoader.SourceKey: ConditionalAsset]
     let preparedSourceIdentities: Set<SceneTextureLoader.SourceKey>
     let modelAlbedoSurvivesShadowToggle: Bool
-    private let animatedDefinitions: [SceneAssetTextureIdentity: AnimatedDefinition]
-    private let orderedAnimatedIdentities: [SceneAssetTextureIdentity]
+    private let animatedDefinitions: [AnimatedDefinition]
     private(set) var videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
     let launchFormatFacts: [String: Int]
     private let launchStatesByIdentity: [
@@ -216,8 +212,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         var loaded: [SceneAssetTextureIdentity: SceneTextureProviderState] = [:]
         var conditionals: [SceneTextureLoader.SourceKey: ConditionalAsset] = [:]
         var conditionalCandidates: [SceneTextureLoader.SourceKey: [SceneTextureLoadPurpose: SceneTextureCandidate]] = [:]
-        var animated: [SceneAssetTextureIdentity: AnimatedDefinition] = [:]
-        var orderedAnimated: [SceneAssetTextureIdentity] = []
+        var animated: [AnimatedDefinition] = []
         var videos: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration] = [:]
         var launchStates: [
             SceneAssetTextureIdentity: SceneAssetTextureLaunchState
@@ -328,11 +323,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
                         launchStates[identity] = .unavailable
                         continue
                     }
-                    animated[identity] = AnimatedDefinition(
-                        identity: identity,
-                        asset: asset
-                    )
-                    orderedAnimated.append(identity)
+                    animated.append(.init(identity: identity, asset: asset))
                     launchStates[identity] = .ready(asset.candidate.content)
                 }
                 continue
@@ -409,9 +400,8 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         conditionalAssets = conditionals
         preparedSourceIdentities = sourceIdentities
         self.modelAlbedoSurvivesShadowToggle = modelAlbedoSurvivesShadowToggle
-        animatedDefinitions = animated
         // The cold walk already visits demands in deterministic token order.
-        orderedAnimatedIdentities = orderedAnimated
+        animatedDefinitions = animated
         videoDeclarations = videos
         launchStatesByIdentity = launchStates
         launchFormatFacts = Self.formatFacts(states: loaded, animated: animated, videos: videos.keys)
@@ -466,7 +456,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
     /// -2 is present but not safely attributable to an authored TEX format.
     private static func formatFacts(
         states: [SceneAssetTextureIdentity: SceneTextureProviderState],
-        animated: [SceneAssetTextureIdentity: AnimatedDefinition],
+        animated: [AnimatedDefinition],
         videos: Dictionary<SceneAssetTextureIdentity, SceneTextureLoader.VideoSourceDeclaration>.Keys
     ) -> [String: Int] {
         var values = Dictionary(uniqueKeysWithValues: states.map { identity, state in
@@ -484,8 +474,8 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
             }
             return (identity.reportToken, value)
         })
-        for (identity, definition) in animated {
-            values[identity.reportToken] = definition.base.authoredFormat?.macroValue ?? -2
+        for definition in animated {
+            values[definition.identity.reportToken] = definition.base.authoredFormat?.macroValue ?? -2
         }
         for identity in videos {
             values[identity.reportToken] = SceneShaderTextureFormat.rgba8888.macroValue

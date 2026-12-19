@@ -925,6 +925,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/**",
         "script/tests/scene/test_scene_embedded_data_mip_resource.py",
         "script/tests/scene/test_scene_texture_quality_integration.py",
+        "script/tests/scene/test_scene_animated_material_asset.py",
         "script/tests/scene/test_scene_bc_preserved_upload.py",
         "script/tests/fixtures/SceneTextureSamplingReadback.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneImageLayerDrawRequest.swift",
@@ -938,6 +939,7 @@
       "modules": [
         "test_scene_tex_media_identity",
         "test_scene_material_video_asset",
+        "test_scene_animated_material_asset",
         "test_scene_animated_material_visual_failure",
         "test_scene_asset_catalog_resource_view",
         "test_scene_bc_texture_uploader",

@@ -55,6 +55,8 @@ private let firstPath = SceneVFSAssetPath("particle/fog/fog2-a")!
 private let secondPath = SceneVFSAssetPath("particle/fog/fog2-b")!
 private let zeroDurationPath = SceneVFSAssetPath("valid/zero-duration")!
 private let longDurationPath = SceneVFSAssetPath("valid/long-duration")!
+private let uniformDurationPath = SceneVFSAssetPath("valid/uniform-duration")!
+private let mixedDurationPath = SceneVFSAssetPath("valid/mixed-duration")!
 private let staticPath = SceneVFSAssetPath("valid/static")!
 private let invalidPaths = [
     "rotated", "nonfinite", "out-of-range", "empty", "multi-image", "decode",
@@ -94,6 +96,12 @@ private enum Main {
         let longDuration = SceneAssetTextureIdentity(
             path: longDurationPath, purpose: .preservedChannels
         )
+        let uniformDuration = SceneAssetTextureIdentity(
+            path: uniformDurationPath, purpose: .preservedChannels
+        )
+        let mixedDuration = SceneAssetTextureIdentity(
+            path: mixedDurationPath, purpose: .preservedChannels
+        )
         let staticIdentity = SceneAssetTextureIdentity(
             path: staticPath, purpose: .preservedChannels
         )
@@ -101,7 +109,8 @@ private enum Main {
             SceneAssetTextureIdentity(path: $0, purpose: .preservedChannels)
         }
         let catalog = try SceneMaterialAssetTextureCatalog(
-            demands: Set([first, second, zeroDuration, longDuration, staticIdentity] + invalid),
+            demands: Set([first, second, zeroDuration, longDuration,
+                          uniformDuration, mixedDuration, staticIdentity] + invalid),
             resourceView: view,
             descriptor: SceneRenderDescriptor(),
             device: device
@@ -284,6 +293,44 @@ private enum Main {
         provider.commitFrame()
         let longWrap = publication(provider.states(sceneTime: 2 * Double(Float.greatestFiniteMagnitude)), longDuration)
         provider.commitFrame()
+        // Exercise the format's full positive Float value, not a rounded
+        // numeric literal that accidentally makes frame boundaries easier.
+        func boundariesMatchReader(_ identity: SceneAssetTextureIdentity,
+                                   durations: [Double]) -> Bool {
+            let sampling = catalog.makeFrameProvider()
+            let total = durations.reduce(0, +)
+            var boundaries = [0.0]
+            for step in durations { boundaries.append(boundaries.last! + step) }
+            var previous: Int?
+            var generation: UInt64 = 0
+            for offset in [-total, 0, total] {
+                for boundary in boundaries {
+                    let time = boundary + offset
+                    for sample in [time.nextDown, time, time.nextUp] {
+                        var remaining = sample.truncatingRemainder(dividingBy: total)
+                        if remaining < 0 { remaining += total }
+                        var selected = durations.count - 1
+                        for (index, duration) in durations.enumerated() {
+                            if remaining < duration { selected = index; break }
+                            remaining -= duration
+                        }
+                        if previous != selected { generation += 1 }
+                        guard let actual = publication(sampling.states(sceneTime: sample), identity),
+                              actual.contentGeneration == generation,
+                              actual.candidate.uvTransform.origin.x == Float(selected) / 4 else {
+                            return false
+                        }
+                        sampling.commitFrame()
+                        previous = selected
+                    }
+                }
+            }
+            return true
+        }
+        let uniformBoundaries = boundariesMatchReader(uniformDuration, durations:
+            Array(repeating: Double(Float(1.0 / 72)), count: 4))
+        let mixedBoundaries = boundariesMatchReader(mixedDuration, durations:
+            [1.0 / 60.0, Double(Float(1.0 / 72)), 1.0 / 60.0, 0.125])
         let launchReady = catalog.launchStates[first]
             == .ready(.data)
             && catalog.launchFormatFacts[first.reportToken] == 8
@@ -345,6 +392,8 @@ private enum Main {
             "invalidUnavailable": invalidUnavailable,
             "metadataInvalidVisual": metadataInvalidVisual,
             "hardInvalidLaunch": hardInvalidLaunch,
+            "uniformAuthoredBoundaries": uniformBoundaries,
+            "mixedAndFallbackBoundaries": mixedBoundaries,
             "longDurationReady": catalog.launchStates[longDuration] == .ready(.data),
             "longDurationUsesDoubleCycle": long0?.candidate.uvTransform.origin.x == 0
                 && long1?.candidate.uvTransform.origin.x == 0.5
@@ -394,6 +443,14 @@ class SceneAnimatedMaterialAssetTests(unittest.TestCase):
             (0, maximum_duration, (0, 0, 2, 0, 0, 4)),
             (0, maximum_duration, (2, 0, 2, 0, 0, 4)),
         ]))
+        for name, durations in (
+            ("uniform-duration", [1 / 72] * 4),
+            ("mixed-duration", [0, 1 / 72, 0, 0.125]),
+        ):
+            (resources / f"valid/{name}.tex").write_bytes(animated_r8_tex([
+                (0, duration, (index, 0, 1, 0, 0, 4))
+                for index, duration in enumerate(durations)
+            ]))
         valid = (0, 0.1, (0, 0, 4, 0, 0, 4))
         fixtures = {
             "rotated": animated_r8_tex([(0, 0.1, (0, 0, 0, 4, 4, 0))]),
