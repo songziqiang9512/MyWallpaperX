@@ -18,7 +18,8 @@ extension SteamWorkshopService {
         var startsIfMissing = true
     }
     private struct Demand {
-        let identity: String
+        let primaryKey: String
+        let fallbackKey: String?
         let cancellation: SteamWorkshopPreviewLoadCancellation
         var readyKey: String?
     }
@@ -33,7 +34,6 @@ extension SteamWorkshopService {
         let source: Source
         let primaryKey: String
         let fallbackKey: String?
-        var identity: String { primaryKey + "|" + (fallbackKey ?? "") }
     }
     private static let preparationQueue = DispatchQueue(
         label: "com.songziqiang.MyWallpaperX.steamworkshop.preview.prefetch-source", qos: .utility)
@@ -106,13 +106,12 @@ extension SteamWorkshopService {
             let fallback = source.fallback
             let primaryKey = prepared.primaryKey
             let fallbackKey = prepared.fallbackKey
-            let identity = prepared.identity
-            if let old = demands[candidateID], old.identity == identity,
+            if let old = demands[candidateID], old.primaryKey == primaryKey, old.fallbackKey == fallbackKey,
                old.readyKey.map({ steamWorkshopCachedPreviewImage(forStillKey: $0, maxPixelSize: source.pixels) != nil }) ?? true { continue }
             demands.removeValue(forKey: candidateID)?.cancellation.cancel()
             guard source.startsIfMissing else { continue }
             let cancellation = SteamWorkshopPreviewLoadCancellation()
-            demands[candidateID] = Demand(identity: identity, cancellation: cancellation, readyKey: nil)
+            demands[candidateID] = Demand(primaryKey: primaryKey, fallbackKey: fallbackKey, cancellation: cancellation, readyKey: nil)
             let load = self.load
             load(primary, source.pixels, cancellation) { [weak self] image in
                 guard !cancellation.cancelled else { return }

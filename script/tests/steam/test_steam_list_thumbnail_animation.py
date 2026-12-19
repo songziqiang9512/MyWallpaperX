@@ -307,7 +307,7 @@ import ImageIO
 
 @main struct Harness {
     @MainActor static func main() {
-        func solid(_ color: (Int, Int, Int), _ size: Int) -> CGImage {
+        func solid(_ color: (Int, Int, Int), _ size: Int, alpha: CGFloat = 1) -> CGImage {
             let context = CGContext(
                 data: nil, width: size, height: size, bitsPerComponent: 8,
                 bytesPerRow: size * 4, space: CGColorSpaceCreateDeviceRGB(),
@@ -315,7 +315,7 @@ import ImageIO
             )!
             context.setFillColor(
                 red: CGFloat(color.0) / 255, green: CGFloat(color.1) / 255,
-                blue: CGFloat(color.2) / 255, alpha: 1
+                blue: CGFloat(color.2) / 255, alpha: alpha
             )
             context.fill(CGRect(x: 0, y: 0, width: size, height: size))
             return context.makeImage()!
@@ -385,6 +385,12 @@ import ImageIO
         let blackOnly = steamWorkshopPreviewImage(from: singleBlack)!
         precondition(steamWorkshopSampledLumaIsSuspicious(blackOnly.cgImage(forProposedRect: nil, context: nil, hints: nil)!),
             "static black image keeps its near-black candidate score")
+
+        precondition(steamWorkshopSampledLumaIsSuspicious(solid((255, 255, 255), 48, alpha: 0)),
+            "fully transparent pixels do not contribute to the score")
+        precondition(steamWorkshopSampledLumaIsSuspicious(solid((7, 7, 7), 48))
+            && !steamWorkshopSampledLumaIsSuspicious(solid((8, 8, 8), 48)),
+            "flat neutral pixels around the 0.03 threshold preserve classification")
 
         print("Steam static preview black-lead skip PASS")
     }

@@ -185,10 +185,12 @@ import Foundation
                 }
                 if background && !replacesScope {
                     completed.items = Self.merging(page.items, into: completed.items, appendNew: false)
-                    if completed.firstPageIDs != page.items.map(\.id) { completed.notice = String(localized: "New content available") }
+                    if completed.firstPageIDs.count != page.items.count ||
+                        page.items.indices.contains(where: { completed.firstPageIDs[$0] != page.items[$0].id }) {
+                        completed.notice = String(localized: "New content available")
+                    }
                 } else if reset || replacesScope {
-                    completed.items = Self.unique(page.items)
-                    completed.firstPageIDs = page.items.map(\.id)
+                    (completed.items, completed.firstPageIDs) = Self.prepareFirstPage(page.items)
                     completed.next = next; completed.notice = page.notice
                     // Scroll callbacks still receive the accepted rows before loading ends.
                     state = completed
@@ -241,8 +243,19 @@ import Foundation
         return merged
     }
 
-    private static func unique(_ items: [OnlineImageArtwork]) -> [OnlineImageArtwork] {
-        var seen = Set<String>()
-        return items.filter { seen.insert($0.id).inserted }
+    private static func prepareFirstPage(_ items: [OnlineImageArtwork]) -> ([OnlineImageArtwork], [String]) {
+        var ids: [String] = []
+        ids.reserveCapacity(items.count)
+        var seen = Set<String>(minimumCapacity: items.count)
+        // Keep the wire order (including repeats) for the stale-page notice.
+        // The displayed rows retain the first value and only copy on a duplicate.
+        var unique: [OnlineImageArtwork]?
+        for index in items.indices {
+            let id = items[index].id
+            ids.append(id)
+            if seen.insert(id).inserted { unique?.append(items[index]) }
+            else if unique == nil { unique = Array(items[..<index]) }
+        }
+        return (unique ?? items, ids)
     }
 }

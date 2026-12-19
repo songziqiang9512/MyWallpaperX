@@ -27,13 +27,17 @@ def source_for_harness(read, *, original=False):
     )
     if not original:
         steam_methods += ("    private func scheduleContentSync(",)
+    author_methods = [declaration(author, "    private func revealAuthorGridIfReady(")]
+    artwork_match = "    private func matchesProjectedArtworks("
+    if artwork_match in author:  # Not yet present in the optional historical arm.
+        author_methods.append(declaration(author, artwork_match))
     fragments = {
         "// ACTUAL_COMMIT": declaration(controller, "    func commit("),
         "// ACTUAL_SHELL_METHODS": "\n".join(declaration(shell, marker) for marker in (
             "    private func commitIncomingCardsIfReady(", "    private func commitIncomingCardsIfReadyFromHostDisplay(",
             "    private func clearPendingHandoff(",
         )),
-        "// ACTUAL_AUTHOR_REVEAL": declaration(author, "    private func revealAuthorGridIfReady("),
+        "// ACTUAL_AUTHOR_REVEAL": "\n".join(author_methods),
         "// ACTUAL_STEAM_BINDINGS": bindings,
         "// ACTUAL_STEAM_METHODS": "\n".join(declaration(steam, marker) for marker in steam_methods),
         "// ACTUAL_DIRECT_STALE": f"direct.commit(t1, {direct})",

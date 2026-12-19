@@ -73,21 +73,21 @@ nonisolated func steamWorkshopSampledLumaIsSuspicious(_ cgImage: CGImage) -> Boo
     context.interpolationQuality = .low
     context.draw(cgImage, in: CGRect(x: 0, y: 0, width: sampleWidth, height: sampleHeight))
 
-    var luminances: [CGFloat] = []
-    for index in stride(from: 0, to: pixels.count, by: 4) {
-        let alpha = CGFloat(pixels[index + 3]) / 255.0
-        guard alpha > 0.05 else { continue }
-        let red = CGFloat(pixels[index]) / 255.0
-        let green = CGFloat(pixels[index + 1]) / 255.0
-        let blue = CGFloat(pixels[index + 2]) / 255.0
-        luminances.append(0.2126 * red + 0.7152 * green + 0.0722 * blue)
+    var index = 0, count = 0
+    var minLuma = CGFloat.infinity, maxLuma = -CGFloat.infinity, sum: CGFloat = 0
+    while index < pixels.count {
+        // alpha / 255 > 0.05 is exactly alpha >= 13 for an RGBA byte.
+        if pixels[index + 3] >= 13 {
+            let red = CGFloat(pixels[index]) / 255.0
+            let green = CGFloat(pixels[index + 1]) / 255.0
+            let blue = CGFloat(pixels[index + 2]) / 255.0
+            let luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            count += 1; sum += luma
+            minLuma = min(minLuma, luma); maxLuma = max(maxLuma, luma)
+        }
+        index += 4
     }
-
-    guard !luminances.isEmpty else { return true }
-    let minLuma = luminances.min() ?? 0
-    let maxLuma = luminances.max() ?? 0
-    let meanLuma = luminances.reduce(0, +) / CGFloat(luminances.count)
-    return meanLuma < 0.03 && (maxLuma - minLuma) < 0.025
+    return count == 0 || (sum / CGFloat(count) < 0.03 && (maxLuma - minLuma) < 0.025)
 }
 
 /// Upgrade a visible still from cache only: the exact target decode, or a

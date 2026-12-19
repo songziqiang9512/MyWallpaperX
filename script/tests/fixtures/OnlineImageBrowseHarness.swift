@@ -182,7 +182,15 @@ private struct BrowseFixtureFailure: LocalizedError {
     checks[prefix + "accepted-background-refresh-is-one-complete-publication"] = backgroundStates.count == 1
     backgroundObservation.cancel()
     session.fixtureExpireCache(); session.enter()
-    let changed = try await request(library, count: 4)
+    let rawChange = try await request(library, count: 4)
+    let changedDuplicates = [first[0], first[2], first[1]]
+    try await respond(library, index: rawChange, result: .success(.init(items: changedDuplicates, next: second)))
+    try await waitFor("only raw duplicate order changed") { !session.state.isLoading }
+    checks[prefix + "raw-duplicate-order-change-is-compared-and-first-page-identities-survive"] =
+        session.state.notice != nil && session.state.firstPageIDs == first.map(\.id)
+        && session.state.items.map(\.artworkID) == ["11", "12", "13", "14"] && session.state.next == third
+    session.fixtureExpireCache(); session.enter()
+    let changed = try await request(library, count: 5)
     try await respond(library, index: changed, result: .success(.init(items: [
         artwork(source, "15"), artwork(source, "11", "changed-11"), artwork(source, "12"),
         artwork(source, "14", "old-tail"), artwork(source, "14", "fresh-tail")
@@ -193,7 +201,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     checks[prefix + "background-refresh-updates-loaded-tail-without-touching-origin-snapshot"] =
         session.state.items.last?.title == "fresh-tail" && session.state.firstPageIDs == first.map(\.id)
     session.loadMore()
-    let afterRefresh = try await request(library, count: 5)
+    let afterRefresh = try await request(library, count: 6)
     try await respond(library, index: afterRefresh, result: .success(.init(items: [
         artwork(source, "15", "added"), artwork(source, "14", "continued"), artwork(source, "15", "last")
     ], next: nil)))
@@ -904,7 +912,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     // PRODUCTION_LOCAL_FACTS
     var probes = 0
     init(_ source: OnlineImageSource) {
-        session = .init(source: source, state: .init(query: source == .wallhaven ? .wallhaven(.init()) : .pixiv(.init())))
+        session = .init(source: source, state: OnlineImageBrowserSession(source: source, library: OnlineImageLibrary()).state)
     }
     func localBrowserContent(for artwork: OnlineImageArtwork) -> WallpaperContentItem? {
         probes += 1

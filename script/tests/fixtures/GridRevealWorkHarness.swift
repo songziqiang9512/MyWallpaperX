@@ -118,6 +118,7 @@ final class ShellProbe {
 
 final class AuthorProbe {
     struct Row: Equatable { let reference: Int; var metadata: Int = 0 }
+    typealias OnlineImageArtwork = Row
     struct Query { var authorIdentifier: Int? }
     struct State { var error: String?; var query = Query(authorIdentifier: 9); var items: [Row] = [] }
     struct Session { var state = State() }
