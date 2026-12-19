@@ -103,8 +103,20 @@ nonisolated final class SceneTextureLoader {
     nonisolated struct VideoSourceDeclaration {
         let input: Input
         let source: SourceKey
-        let payload: Data
+        let payload: Data?
         let isWebM: Bool
+
+        var withoutPayload: Self { .init(input: input, source: source, payload: nil, isWebM: isWebM) }
+
+        func loadPayload(using loader: SceneTextureLoader) throws -> Data {
+            if let payload { return payload }
+            guard let prepared = try loader.prepareTexSource(from: input, source: source,
+                checkCancellation: { try Task.checkCancellation() }),
+                  let video = try loader.videoSourceDeclaration(from: prepared),
+                  video.isWebM == isWebM, let payload = video.payload
+            else { throw SceneResourceView.ReadError.sourceChanged }
+            return payload
+        }
     }
 
     func videoSourceDeclaration(

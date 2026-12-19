@@ -119,6 +119,7 @@ final class ScenePerformanceCounterHub {
                       cacheDirectory: cache, device: device, loader: loader),
                   let layerSource = try registry.source(from: declaration.input, layerID: videoLayerID,
                       cacheDirectory: cache, device: device, loader: loader) else { fatalError("registry source missing") }
+            catalog.releaseVideoPayloads(for: [asset, alias, dataAsset])
             let initialVideoFrame = registry.sceneScriptSnapshots(hostTime: 0)
             var checks: [String: Bool] = [
                 "declarationIsNotReady": catalog.launchStates[asset] == .preparedVideo(.color(.resolved(.premultipliedAlpha)))
@@ -309,16 +310,15 @@ final class ScenePerformanceCounterHub {
             let pausedAsset = observeDormantAssetPause(source, peer: shared, registry: registry, timing: timing)
             checks["globalPauseControlsAsset"] = pausedAsset.paused
             checks["inactiveAssetDoesNotAcquireAndRefreshesHeldPosition"] = pausedAsset.refreshed
-            let reacquired = try registry.source(declaration: declaration, owner: .asset, cacheDirectory: cache,
+            let retained = catalog.videoDeclarations[asset]!, reacquired = try registry.source(declaration: retained, owner: .asset, cacheDirectory: cache,
                 device: device, loader: loader)
             let addedLayer = try registry.source(from: declaration.input, layerID: videoLayerID,
                 cacheDirectory: cache, device: device, loader: loader)
-            checks["addedViewReusesAssetAndLayerBinding"] = reacquired === source && addedLayer === layerSource
+            checks["addedViewReusesAssetAndLayerBinding"] = retained.payload == nil && reacquired === source && addedLayer === layerSource
                 && registry.sceneScriptSnapshots(hostTime: 3.2).layerBindings == pausedVideoFrame.layerBindings
-            let oldDeclaration = declaration
             try Data([0x11]).appendTo(root.appendingPathComponent(assetName + ".tex"))
             do {
-                _ = try registry.source(declaration: oldDeclaration, owner: .asset,
+                _ = try registry.source(declaration: retained, owner: .asset,
                     cacheDirectory: cache, device: device, loader: loader)
                 checks["staleSourceCannotAcquire"] = false
             } catch SceneResourceView.ReadError.sourceChanged {
@@ -793,7 +793,7 @@ final class ScenePerformanceCounterHub {
                 && (player(b).currentItem?.asset as? AVURLAsset)?.url == fileURL
             if root.lastPathComponent == "registry-input-io-mp4" {
                 let declaration = try loader.videoSourceDeclaration(from: input)!
-                let dynamicFile = try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: declaration.payload, source: declaration.source, cacheDirectory: privateCache)
+                let dynamicFile = try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: try declaration.loadPayload(using: loader), source: declaration.source, cacheDirectory: privateCache)
                 checks["dynamicPreparedMP4SharesFile"] = dynamicFile.url == fileURL
             }
             let revisionURL = root.appendingPathComponent("different-revision.pkg")

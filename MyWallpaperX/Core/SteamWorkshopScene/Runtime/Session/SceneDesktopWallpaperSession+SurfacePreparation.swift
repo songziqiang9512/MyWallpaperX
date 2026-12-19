@@ -203,6 +203,21 @@ extension SceneDesktopWallpaperSession {
         return result
     }
 
+    private func prepareMaterialVideoSources(
+        catalog: SceneMaterialAssetTextureCatalog, registry: SceneVideoTextureSourceRegistry,
+        cacheDirectory: URL, device: MTLDevice, loader: SceneTextureLoader
+    ) -> [SceneAssetTextureIdentity: SceneVideoTextureSource] {
+        var assetVideoSources: [SceneAssetTextureIdentity: SceneVideoTextureSource] = [:]
+        for (identity, declaration) in catalog.videoDeclarations {
+            if let source = try? registry.source(declaration: declaration, owner: .asset,
+                cacheDirectory: cacheDirectory, device: device, loader: loader) {
+                assetVideoSources[identity] = source
+            }
+        }
+        catalog.releaseVideoPayloads(for: assetVideoSources.keys)
+        return assetVideoSources
+    }
+
     private func installPreparedSurfaces(
         _ preparedSurfaces: [PreparedSurface],
         screens surfaceScreens: [(NSScreen, CGDirectDisplayID)],
@@ -212,22 +227,17 @@ extension SceneDesktopWallpaperSession {
         let videoTextureSourceRegistry = self.videoTextureSourceRegistry!
         var created = 0
         var wroteLog = dynamicValues != nil
-        var assetVideoSources: [SceneAssetTextureIdentity: SceneVideoTextureSource] = [:]
         let committedTopology = launchContext.sceneScriptDynamicLayerRuntime.snapshot()
         let userVideoSources = videoTextureSourceRegistry.userPropertySources(
             declarations: userPropertyTextureLoad.videoDeclarations,
             device: launchContext.preparedDeviceResources.device
         )
-        for (identity, declaration) in launchContext.materialAssetCatalog.videoDeclarations {
-            do { if let source = try videoTextureSourceRegistry.source(
-                declaration: declaration, owner: .asset,
-                cacheDirectory: launchContext.privateMediaCacheDirectory,
-                device: launchContext.preparedDeviceResources.device,
-                loader: launchContext.preparedDeviceResources.baseImages.textureLoader
-            ) {
-                assetVideoSources[identity] = source
-            } } catch { continue }
-        }
+        let assetVideoSources = prepareMaterialVideoSources(
+            catalog: launchContext.materialAssetCatalog, registry: videoTextureSourceRegistry,
+            cacheDirectory: launchContext.privateMediaCacheDirectory,
+            device: launchContext.preparedDeviceResources.device,
+            loader: launchContext.preparedDeviceResources.baseImages.textureLoader
+        )
         let materialVideoVisibility = materialVideoVisibilityTargets(
             for: assetVideoSources, context: launchContext
         )

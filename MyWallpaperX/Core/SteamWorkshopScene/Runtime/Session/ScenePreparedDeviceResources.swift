@@ -443,10 +443,10 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                     from: preparedTex, checkCancellation: cancellationCheck) {
                     // WebM keeps its existing asynchronous remux owner. This
                     // prepared constructor slice admits completed MP4 files.
-                    guard !declaration.isWebM, let container,
+                    guard !declaration.isWebM, let payload = declaration.payload, let container,
                           container.imageWidth > 0, container.imageHeight > 0 else { continue }
                     let prepared = videoFiles[declaration.source] ?? Result {
-                        try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: declaration.payload, source: declaration.source,
+                        try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: payload, source: declaration.source,
                             cacheDirectory: cacheDirectory, checkCancellation: cancellationCheck)
                     }
                     videoFiles[declaration.source] = prepared

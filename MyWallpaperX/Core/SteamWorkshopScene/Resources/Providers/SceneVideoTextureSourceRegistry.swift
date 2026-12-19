@@ -206,7 +206,7 @@ final class SceneVideoTextureSourceRegistry {
             if case .package = sourceKey {
                 return try source(sourceKey: sourceKey, owner: .ordinary, layerID: layerID,
                     cacheDirectory: cacheDirectory, device: device,
-                    makeDeclaration: { try loader.videoSourceDeclaration(from: url) },
+                    loader: loader, makeDeclaration: { try loader.videoSourceDeclaration(from: url) },
                     onSourceCreationFailure: onSourceCreationFailure)
             }
         }
@@ -215,7 +215,7 @@ final class SceneVideoTextureSourceRegistry {
         // supplied declarations need the separate entry's current-source check.
         return try source(sourceKey: declaration.source, owner: .ordinary, layerID: layerID,
             cacheDirectory: cacheDirectory, device: device,
-            makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
+            loader: loader, makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
     }
 
     func source(
@@ -232,7 +232,7 @@ final class SceneVideoTextureSourceRegistry {
                 == declaration.source else { throw SceneResourceView.ReadError.sourceChanged }
         return try source(sourceKey: declaration.source, owner: owner, layerID: layerID,
             cacheDirectory: cacheDirectory, device: device,
-            makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
+            loader: loader, makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
     }
 
     func source(
@@ -257,6 +257,7 @@ final class SceneVideoTextureSourceRegistry {
         layerID: Int? = nil,
         cacheDirectory: URL,
         device: MTLDevice,
+        loader: SceneTextureLoader,
         makeDeclaration: () throws -> SceneTextureLoader.VideoSourceDeclaration?,
         onSourceCreationFailure: (() -> Void)?
     ) throws -> SceneVideoTextureSource? {
@@ -287,7 +288,7 @@ final class SceneVideoTextureSourceRegistry {
                 guard let declaration else { return nil }
                 guard declaration.source == sourceKey else { throw SceneResourceView.ReadError.sourceChanged }
                 source = SceneVideoTextureSource(
-                    owner: owner, mp4PayloadData: declaration.payload, isWebM: declaration.isWebM,
+                    owner: owner, mp4PayloadData: try declaration.loadPayload(using: loader), isWebM: declaration.isWebM,
                     cacheDirectory: cacheDirectory, device: device,
                     capturesLifecycleObservations: capturesLifecycleObservations,
                     packageIdentity: packageIdentity,

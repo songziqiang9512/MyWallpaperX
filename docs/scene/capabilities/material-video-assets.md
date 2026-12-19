@@ -11,6 +11,8 @@
 
 Sound 使用独立的 SoundPlaybackProgram/Registry、voice 和局部播放计划。声音播放不拥有视频 clock、Scene 频谱采集或最终视觉输出；随机等待、hidden、暂停与退休分别处理。
 
+材质视频首次成功交给同 Session 的 Registry 后，Catalog 只保留原输入、精确来源版本与 codec，不再强持压缩载荷。普通加屏从同设备 Registry 取得同一个 Source，即使暂停或 remux 在途也不重读。MP4 私有文件、WebM writer、解码和失败状态继续由原 Source 持有。同步创建失败保留原载荷以供后续准备；确需在同一 Catalog 建独立 Source 的缺项，只能按原授权与同版快照补读，版本已变不得采用。
+
 素材文件的授权/OwnedFile 与 AV borrower 持续到实际读取结束。stop、释放一个 texture 或 GPU barrier 都不能代替 AV item/asset 借用终态。
 
 <a id="position"></a>

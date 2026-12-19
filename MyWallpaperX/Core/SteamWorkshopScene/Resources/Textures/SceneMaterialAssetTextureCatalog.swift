@@ -166,7 +166,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
     let modelAlbedoSurvivesShadowToggle: Bool
     private let animatedDefinitions: [SceneAssetTextureIdentity: AnimatedDefinition]
     private let orderedAnimatedIdentities: [SceneAssetTextureIdentity]
-    let videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
+    private(set) var videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
     let launchFormatFacts: [String: Int]
     private let launchStatesByIdentity: [
         SceneAssetTextureIdentity: SceneAssetTextureLaunchState
@@ -415,6 +415,16 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         videoDeclarations = videos
         launchStatesByIdentity = launchStates
         launchFormatFacts = Self.formatFacts(states: loaded, animated: animated, videos: videos.keys)
+    }
+
+    func releaseVideoPayloads(for identities: some Sequence<SceneAssetTextureIdentity>) {
+        // Launch preparation publishes the catalog once; surface installation
+        // on the main actor is the only writer. Frame providers never read it.
+        for identity in identities {
+            if let video = videoDeclarations[identity], video.payload != nil {
+                videoDeclarations[identity] = video.withoutPayload
+            }
+        }
     }
 
     func makeFrameProvider() -> FrameProvider {
