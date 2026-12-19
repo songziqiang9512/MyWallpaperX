@@ -101,6 +101,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
     let slots: [Slot]
     let residentByteCost: Int
     let historyByteCost: Int
+    let historyEffects: Set<Graph.EffectKey>
     let capabilityID: UUID?
 
     var sharedPairDimensions: (width: Int, height: Int)? {
@@ -109,9 +110,6 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
             fullFramePair.descriptor.extent.width,
             fullFramePair.descriptor.extent.height
         )
-    }
-    var historyEffects: Set<Graph.EffectKey> {
-        Set(slots.compactMap(\.historyEffect))
     }
 
     static func make(
@@ -294,11 +292,12 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
         // History is retained only from authored framebuffer slots. The
         // full-frame pair is a submission-scoped working surface, so sharing
         // it cannot move either pair member into the history closure.
-        let historySlots = Set(slots.compactMap {
-            $0.historyEffect == nil ? nil : $0.id
-        })
-        guard historySlots.isDisjoint(with: pairSlots) else {
-            return .failure(.invalidPlan)
+        var historyEffects = Set<Graph.EffectKey>()
+        for slot in slots {
+            if let effect = slot.historyEffect {
+                guard !pairSlots.contains(slot.id) else { return .failure(.invalidPlan) }
+                historyEffects.insert(effect)
+            }
         }
         guard resident >= 0, resident <= byteBudget else {
             return .failure(.byteBudgetExceeded)
@@ -316,6 +315,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
             slots: slots,
             residentByteCost: resident,
             historyByteCost: history,
+            historyEffects: historyEffects,
             capabilityID: capabilityID
         ))
     }

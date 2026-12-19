@@ -258,6 +258,45 @@ enum SceneGraphAllocationRecoveryHarness {
         ]
     }
 
+    static func warmRetiredAdmission(_ device: MTLDevice) throws -> [String: Bool] {
+        let pool = makePool(device), cache = pool.allocationCache
+        let reusablePlan = try plan(pool, layer: 732)
+        let allocator = ScenePersistentGraphTargetAllocator(device: device, cache: cache)
+        let first = try need(allocator.prepare(plan: reusablePlan), "first retired target")
+        let firstCommit = try need(first.commitAndPin(historyTokensByEffect: [:]), "first target commit")
+        defer { firstCommit.releaseAll() }
+        let old = try need(currentGraph(cache, reusablePlan), "original warm target")
+        let replacement = try need(allocator.prepare(plan: reusablePlan), "replacement target")
+        let replacementCommit = try need(replacement.commitAndPin(historyTokensByEffect: [:]), "replacement target commit")
+        defer { replacementCommit.releaseAll() }
+        firstCommit.releaseAll()
+        let key = Cache.ResidentKey.retired(old.generation)
+        func retiredAvailable() -> Bool {
+            cache.locked { cache.residents[key] != nil }
+        }
+        func begin() throws -> SceneGraphPreparationHandle {
+            let prepared = try need(allocator.prepare(plan: reusablePlan), "warm retired target")
+            return try need(cache.admitPreparedTargets([prepared]), "warm retired admission")
+        }
+        let before = retiredAvailable()
+        let cancelled = try begin()
+        let pinnedThroughProof = cache.locked { cache.residents[key]?.preparationPins.isEmpty == false }
+        cancelled.cancel()
+        let aliveAfterCancel = retiredAvailable()
+        let accepted = try begin()
+        let published = accepted.finalize(historyTokensByTarget: [[:]])
+        defer { published?.forEach { $0.releaseAll() } }
+        return [
+            "warmProofProtectsRetiredUntilCommit": before && pinnedThroughProof,
+            "warmProofCancellationRetainsReusableStorage": aliveAfterCancel,
+            "warmProofPublishesSameObjects": published?.count == 1
+                && currentGraph(cache, reusablePlan).map {
+                    $0.generation != old.generation && objects($0) == objects(old)
+                } == true,
+            "warmProofConsumesRetiredOnlyAtCommit": published?.count == 1 && !retiredAvailable(),
+        ]
+    }
+
     static func externalRevision(_ device: MTLDevice, _ queue: MTLCommandQueue)
         throws -> [String: Bool] {
         let pool = makePool(device), cache = pool.allocationCache
@@ -734,7 +773,8 @@ enum SceneGraphAllocationRecoveryHarness {
         }
         var result: [String: Any] = [:]
         for values in [try sharedThenGraph(device, queue), try prefixRecovery(device, queue),
-                       try retiredRecovery(device, queue), try externalRevision(device, queue)] {
+                       try retiredRecovery(device, queue), try warmRetiredAdmission(device),
+                       try externalRevision(device, queue)] {
             for (key, value) in values {
                 precondition(result[key] == nil, "duplicate result key")
                 result[key] = value

@@ -498,29 +498,38 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         candidate: SceneLayerGraphTargetAllocation,
         values: inout [ResidentKey: Entry]
     ) -> Bool {
+        let retired = reservation.consumedRetiredGeneration.flatMap {
+            values.removeValue(forKey: .retired($0))
+        }
+        return Self.retiredMatches(retired, reservation: reservation, candidate: candidate)
+    }
+
+    /// The same physical proof is used for read-only preparation and the
+    /// staged commit. Preparation never copies or removes a resident entry.
+    static func retiredMatches(
+        _ retired: Entry?,
+        reservation: GraphReservation,
+        candidate: SceneLayerGraphTargetAllocation
+    ) -> Bool {
         guard let generation = reservation.consumedRetiredGeneration else {
             return reservation.reusableAllocation == nil
         }
-        let key = ResidentKey.retired(generation)
-        guard let retired = values.removeValue(forKey: key),
+        guard let retired,
               !retired.isPinned,
               !retired.isResetInvalidated,
               case .layerGraph(let old) = retired.allocation,
               old.generation == generation,
               old.plan.key == candidate.plan.key else { return false }
         guard let reusable = reservation.reusableAllocation else { return true }
-        return reusable.generation == generation
-            && candidate.generation != generation
-            && reusable.plan == candidate.plan
-            && old.plan == reusable.plan
-            && old.plan.slots
-                .filter { slot in
-                    if case .fullFrame = slot.kind { return false }
-                    return true
-                }
-                .allSatisfy { slot in
-                    old.texturesBySlot[slot.id]
-                        === candidate.texturesBySlot[slot.id]
-                }
+        guard reusable.generation == generation,
+              candidate.generation != generation,
+              reusable.plan == candidate.plan,
+              old.plan == reusable.plan else { return false }
+        for slot in old.plan.slots {
+            if case .fullFrame = slot.kind { continue }
+            guard old.texturesBySlot[slot.id] === candidate.texturesBySlot[slot.id]
+            else { return false }
+        }
+        return true
     }
 }

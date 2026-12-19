@@ -47,9 +47,13 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
             inputs.append(input)
         }
         return locked {
-            guard !inputs.isEmpty,
-                  Set(inputs.map(\.candidate.key)).count == inputs.count,
-                  inputs.allSatisfy({ $0.cache === self }) else { return nil }
+            guard !inputs.isEmpty else { return nil }
+            var requestedKeys = Set<Key>()
+            requestedKeys.reserveCapacity(inputs.count)
+            for input in inputs {
+                guard input.cache === self, requestedKeys.insert(input.candidate.key).inserted
+                else { return nil }
+            }
             let identity = UUID()
             let originalView = GraphResidencyView(residents)
             var fresh: [Candidate] = []
@@ -72,8 +76,8 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                               cached.texturesBySlot[slot] === texture
                           }) else { return nil }
                 } else if let reusable = original.reusableAllocation {
-                    var proof = residents
-                    guard consumeRetired(original, candidate: graph, values: &proof),
+                    let retired = original.consumedRetiredGeneration.flatMap { residents[.retired($0)] }
+                    guard Self.retiredMatches(retired, reservation: original, candidate: graph),
                           graph.plan.slots.allSatisfy({ slot in
                               if graph.plan.pairStorage == .shared,
                                  case .fullFrame = slot.kind { return true }
@@ -81,9 +85,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                                   === graph.texturesBySlot[slot.id]
                           }) else { return nil }
                 } else {
-                    guard !residents.values.contains(where: {
-                        $0.allocation.generation == graph.generation
-                    }) else { return nil }
+                    guard !originalView.contains(generation: graph.generation) else { return nil }
                     fresh.append(candidate)
                 }
             }
@@ -156,7 +158,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                     preparationPins: [identity], lastAccess: access)
             }
             guard evictToFit(&next, incomingCost: 0,
-                protected: Set(inputs.map(\.candidate.key))) else { return nil }
+                protected: requestedKeys) else { return nil }
             apply((next, access))
             return .init(cache: self, identity: identity, epoch: resetEpoch, inputs: rebased)
         }

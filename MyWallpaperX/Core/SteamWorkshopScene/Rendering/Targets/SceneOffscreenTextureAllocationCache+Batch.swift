@@ -158,6 +158,9 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         func hasForeignPreparation(for key: GraphKey) -> Bool {
             foreignPreparations.contains(key)
         }
+        func contains(generation: UInt64) -> Bool {
+            generationKeys[generation] != nil
+        }
         func uniqueKey(forGeneration generation: UInt64) -> ResidentKey? {
             ambiguousGenerations.contains(generation) ? nil : generationKeys[generation]
         }

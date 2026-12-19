@@ -26,6 +26,15 @@ class SceneGraphAllocationRecoveryTests(unittest.TestCase):
             label="graph-allocation-recovery",
         )
 
+    def test_warm_retired_storage_survives_proof_cancel_until_commit(self) -> None:
+        for key in (
+            "warmProofProtectsRetiredUntilCommit",
+            "warmProofCancellationRetainsReusableStorage",
+            "warmProofPublishesSameObjects",
+            "warmProofConsumesRetiredOnlyAtCommit",
+        ):
+            self.assertTrue(self.result[key], key)
+
     def test_shared_pair_and_graph_have_one_recovery_for_the_whole_batch(self) -> None:
         self.assertTrue(self.result["sharedPairRecovered"])
         self.assertTrue(self.result["sharedPairPrefixAllocatedOnce"])
