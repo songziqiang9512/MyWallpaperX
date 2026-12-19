@@ -152,46 +152,63 @@ nonisolated struct SceneGraphHistoryResidency {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
+    nonisolated struct Binding {
+        let texture: MTLTexture
+        let byteCost: Int
+        let slot: Int
+    }
+
     let plan: SceneLayerGraphTargetPlan
     let generation: UInt64
-    let texturesByToken: [Token: MTLTexture]
-    let byteCostsByToken: [Token: Int]
-    let slotByToken: [Token: Int]
+    let bindings: [Token: Binding]
     let tokensByEffect: [EffectKey: Set<Token>]
 
-    var textureCount: Int { texturesByToken.count }
-    var byteCost: Int { byteCostsByToken.values.reduce(0, +) }
+    var textureCount: Int { bindings.count }
+    var byteCost: Int { bindings.values.reduce(0) { $0 + $1.byteCost } }
 
     var seed: SceneGraphHistorySeed {
-        .init(
-            generation: generation,
-            texturesBySlot: Dictionary(uniqueKeysWithValues: slotByToken.compactMap {
-                token, slot in texturesByToken[token].map { (slot, $0) }
-            }),
-            tokensBySlot: Dictionary(uniqueKeysWithValues: slotByToken.map { ($0.value, $0.key) }),
-            tokensByEffect: tokensByEffect
-        )
+        if bindings.isEmpty {
+            return .init(generation: generation, texturesBySlot: [:],
+                         tokensBySlot: [:], tokensByEffect: tokensByEffect)
+        }
+        if bindings.count == 1, let (token, binding) = bindings.first {
+            return .init(generation: generation, texturesBySlot: [binding.slot: binding.texture],
+                         tokensBySlot: [binding.slot: token], tokensByEffect: tokensByEffect)
+        }
+        var textures: [Int: MTLTexture] = [:]
+        var tokens: [Int: Token] = [:]
+        textures.reserveCapacity(bindings.count)
+        tokens.reserveCapacity(bindings.count)
+        for (token, binding) in bindings {
+            precondition(tokens.updateValue(token, forKey: binding.slot) == nil)
+            textures[binding.slot] = binding.texture
+        }
+        return .init(generation: generation, texturesBySlot: textures,
+                     tokensBySlot: tokens, tokensByEffect: tokensByEffect)
+    }
+
+    static func project(_ bindings: [Token: Binding], onto tokens: Set<Token>) -> [Token: Binding]? {
+        if tokens.isEmpty { return [:] }
+        if tokens.count == bindings.count {
+            return tokens.allSatisfy { bindings[$0] != nil } ? bindings : nil
+        }
+        guard tokens.count < bindings.count else { return nil }
+        var retained: [Token: Binding] = [:]
+        retained.reserveCapacity(tokens.count)
+        for token in tokens {
+            guard let binding = bindings[token] else { return nil }
+            retained[token] = binding
+        }
+        return retained
     }
 
     func retaining(tokens: Set<Token>) -> Self? {
-        let textures = texturesByToken.filter { tokens.contains($0.key) }
-        let costs = byteCostsByToken.filter { tokens.contains($0.key) }
-        let slots = slotByToken.filter { tokens.contains($0.key) }
-        let effects = tokensByEffect.compactMapValues { value -> Set<Token>? in
-            let retained = value.intersection(tokens)
-            return retained.isEmpty ? nil : retained
+        guard let retained = Self.project(bindings, onto: tokens) else { return nil }
+        let effects = tokens.isEmpty ? [:] : tokensByEffect.compactMapValues { value -> Set<Token>? in
+            let intersection = value.intersection(tokens)
+            return intersection.isEmpty ? nil : intersection
         }
-        guard textures.count == tokens.count,
-              costs.count == tokens.count,
-              slots.count == tokens.count else { return nil }
-        return .init(
-            plan: plan,
-            generation: generation,
-            texturesByToken: textures,
-            byteCostsByToken: costs,
-            slotByToken: slots,
-            tokensByEffect: effects
-        )
+        return .init(plan: plan, generation: generation, bindings: retained, tokensByEffect: effects)
     }
 
     /// Pair extent changes do not invalidate fixed-size authored history FBOs.
@@ -209,7 +226,7 @@ nonisolated struct SceneGraphHistoryResidency {
             guard tokensByEffect[effect] != nil else { return false }
             eligibleCount += 1
         }
-        guard eligibleCount == slotByToken.count else { return false }
+        guard eligibleCount == bindings.count else { return false }
         var usedSlots: Set<Int> = []
         usedSlots.reserveCapacity(eligibleCount)
         var matchedEffects = 0
@@ -220,7 +237,7 @@ nonisolated struct SceneGraphHistoryResidency {
                   tokens.count == new.historyClosureIdentities.count else { return false }
             matchedEffects += 1
             for token in tokens {
-                guard let id = slotByToken[token], candidate.slots.indices.contains(id),
+                guard let id = bindings[token]?.slot, candidate.slots.indices.contains(id),
                       plan.slots.indices.contains(id), usedSlots.insert(id).inserted,
                       plan.slots[id].historyEffect == effect, candidate.slots[id].historyEffect == effect,
                       plan.slots[id].descriptor == candidate.slots[id].descriptor
@@ -229,7 +246,7 @@ nonisolated struct SceneGraphHistoryResidency {
         }
         // Each token must name the right effect's unique slot, so the same
         // token cannot satisfy two effects or disappear from either plan.
-        return matchedEffects == tokensByEffect.count && usedSlots.count == slotByToken.count
+        return matchedEffects == tokensByEffect.count && usedSlots.count == bindings.count
     }
 
     private func matchesHistory(
@@ -279,9 +296,7 @@ nonisolated struct SceneLayerGraphTargetAllocation {
     let fullFramePairGeneration: UInt64
     let historyEligibleTokensByEffect: [EffectKey: Set<Token>]
     let requiredHistoryTokenCountByEffect: [EffectKey: Int]
-    private let texturesByToken: [Token: MTLTexture]
-    private let byteCostsByToken: [Token: Int]
-    private let slotByToken: [Token: Int]
+    private let bindings: [Token: SceneGraphHistoryResidency.Binding]
 
     var textureCount: Int {
         plan.pairStorage == .shared ? max(texturesBySlot.count - 2, 0)
@@ -311,17 +326,14 @@ nonisolated struct SceneLayerGraphTargetAllocation {
               texturesBySlot.count == plan.slots.count,
               tokenBySlot.count == plan.slots.count,
               Set(tokenBySlot.values).count == tokenBySlot.count else { return nil }
-        var textureTokens: [Token: MTLTexture] = [:]
-        var costs: [Token: Int] = [:]
-        var tokenSlots: [Token: Int] = [:]
+        var bindings: [Token: SceneGraphHistoryResidency.Binding] = [:]
+        bindings.reserveCapacity(plan.slots.count)
         var eligible: [EffectKey: Set<Token>] = [:]
         for slot in plan.slots {
             guard let texture = texturesBySlot[slot.id],
                   let token = tokenBySlot[slot.id],
                   let bytes = byteCost(slot.descriptor) else { return nil }
-            textureTokens[token] = texture
-            costs[token] = bytes
-            tokenSlots[token] = slot.id
+            bindings[token] = .init(texture: texture, byteCost: bytes, slot: slot.id)
             if let effect = slot.historyEffect {
                 eligible[effect, default: []].insert(token)
             }
@@ -346,9 +358,7 @@ nonisolated struct SceneLayerGraphTargetAllocation {
             fullFramePairGeneration: pairGeneration,
             historyEligibleTokensByEffect: eligible,
             requiredHistoryTokenCountByEffect: required,
-            texturesByToken: textureTokens,
-            byteCostsByToken: costs,
-            slotByToken: tokenSlots
+            bindings: bindings
         )
     }
 
@@ -356,17 +366,17 @@ nonisolated struct SceneLayerGraphTargetAllocation {
         _ requested: [EffectKey: Set<Token>],
         discarding discardedEffects: Set<EffectKey> = []
     ) -> Set<Token>? {
-        let requiredEffects = Set(requiredHistoryTokenCountByEffect.keys)
-        guard discardedEffects.isSubset(of: requiredEffects),
-              Set(requested.keys) == requiredEffects.subtracting(discardedEffects)
+        guard discardedEffects.allSatisfy({ requiredHistoryTokenCountByEffect[$0] != nil }),
+              requested.count == requiredHistoryTokenCountByEffect.count - discardedEffects.count
         else { return nil }
         var union = Set<Token>()
         for (effect, count) in requiredHistoryTokenCountByEffect {
             if discardedEffects.contains(effect) { continue }
-            guard let tokens = requested[effect], tokens.count == count,
-                  tokens.isSubset(of: historyEligibleTokensByEffect[effect, default: []]),
-                  union.isDisjoint(with: tokens) else { return nil }
-            union.formUnion(tokens)
+            guard let tokens = requested[effect], tokens.count == count else { return nil }
+            let eligible = historyEligibleTokensByEffect[effect, default: []]
+            for token in tokens {
+                guard eligible.contains(token), union.insert(token).inserted else { return nil }
+            }
         }
         return union
     }
@@ -377,20 +387,8 @@ nonisolated struct SceneLayerGraphTargetAllocation {
         let tokens = tokensByEffect.values.reduce(into: Set<Token>()) {
             $0.formUnion($1)
         }
-        let textures = texturesByToken.filter { tokens.contains($0.key) }
-        let costs = byteCostsByToken.filter { tokens.contains($0.key) }
-        let slots = slotByToken.filter { tokens.contains($0.key) }
-        guard textures.count == tokens.count,
-              costs.count == tokens.count,
-              slots.count == tokens.count else { return nil }
-        return .init(
-            plan: plan,
-            generation: generation,
-            texturesByToken: textures,
-            byteCostsByToken: costs,
-            slotByToken: slots,
-            tokensByEffect: tokensByEffect
-        )
+        guard let projected = SceneGraphHistoryResidency.project(bindings, onto: tokens) else { return nil }
+        return .init(plan: plan, generation: generation, bindings: projected, tokensByEffect: tokensByEffect)
     }
 
     private static func byteCost(

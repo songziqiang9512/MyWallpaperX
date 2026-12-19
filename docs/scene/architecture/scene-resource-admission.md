@@ -88,6 +88,10 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 一般驻留模拟保留原 LRU 与空闲代次取舍。逐次驱逐从总额中扣实际移除的条目，再加历史投影的费用；同价历史仍可降级，超预算和暂时阻塞的原因不变。
 
+历史驻留按原物理 token 一次保存纹理、槽位与字节成本。历史降级沿既有 effect 分组判断可用令牌，不为判空先并一次平面集合。历史降级与保留按请求令牌取回这组三元数据；缺项仍拒绝，完整集合复用原映射。种子沿原 slot 与 device 对象供给，GPU pin、代次、共享 pair、回滚与预算所有者不变。
+
+候选接管前重验准备时的历史复制记录。按 effect 键判等，零或单复制不构造去重集合；多项仍核源 token 唯一，并按真实源/目标纹理对象和 token 判等，不要求输入列表重排。最终选中的输入按原作者顺序验证和生成唯一集合，不再复制排序；拒绝、回滚及 pending pin 的所有者不变。
+
 历史重供沿已验证的 effect 顺序与密集 slot 号逐个验证持有令牌，不再从两个 graph 各自重建索引。固定历史的 pair 尺寸可改变；只要相关 effect 指令、历史闭包、目标描述符和槽位仍相同才借旧内容，不重排命令或放宽一令牌一槽。若逻辑目标写法顺序不同，仍按 identity 判定原关系，不按作者名称或哈希授予兼容。
 
 每次 material 绑定只把已准入 `Graph.Node.bindings` 的完整候选集合及该 effect 的隐式 framebuffer input 投影到原 frame snapshot；不能只取 State 的 framebuffer bindings 或当前 variant 的 active slots。冷 template admission 已将 graph 候选与 node bindings 对齐，暖帧沿这份事实取当前资源，不另建 read-set cache、游标或认证。原 base/named 依赖快照保持，退出每个 material 都重新校验、转换和折叠全部已发布 graph 原子的旧范围。

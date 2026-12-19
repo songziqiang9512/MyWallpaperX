@@ -461,15 +461,17 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
 
         func historyOnlyEntry() -> Self? {
             if case .sceneColor = allocation, !sceneColorPins.isEmpty { return self }
-            let tokens = historyTokens
-            guard !tokens.isEmpty else { return nil }
             let history: SceneGraphHistoryResidency?
             switch allocation {
             case .layerGraph(let graph):
-                history = graph.historyResidency(
-                    tokensByEffect: historyTokensByEffect
-                )
+                // Building the per-effect union visits all pins already.
+                // Do not also materialize their flat union just to test emptiness.
+                let groups = historyTokensByEffect
+                guard groups.values.contains(where: { !$0.isEmpty }) else { return nil }
+                history = graph.historyResidency(tokensByEffect: groups)
             case .history(let current):
+                let tokens = historyTokens
+                guard !tokens.isEmpty else { return nil }
                 history = current.retaining(tokens: tokens)
             default:
                 history = nil

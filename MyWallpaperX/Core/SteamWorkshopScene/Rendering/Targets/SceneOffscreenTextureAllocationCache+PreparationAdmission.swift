@@ -196,19 +196,51 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         default: return false
         }
         guard let expected = ScenePersistentGraphTargetAllocator.rehydrateCopies(
-            seed: refreshed.historySeed, allocation: graph),
-              Set(expected.keys) == Set(input.historyRehydrateCopiesByEffect.keys)
-        else { return false }
-        return expected.allSatisfy { effect, copies in
-            let actual = input.historyRehydrateCopiesByEffect[effect] ?? []
-            return copies.count == actual.count
-                && Set(actual.map(\.sourceToken)).count == actual.count
-                && copies.allSatisfy { copy in actual.contains {
-                    $0.sourceToken == copy.sourceToken && $0.targetToken == copy.targetToken
-                        && $0.sourceTexture === copy.sourceTexture
-                        && $0.targetTexture === copy.targetTexture
-                } }
+            seed: refreshed.historySeed, allocation: graph
+        ) else { return false }
+        return Self.historyCopiesMatch(expected, input.historyRehydrateCopiesByEffect)
+    }
+
+    static func historyCopiesMatch(
+        _ expected: [EffectKey: [ScenePreparedPersistentGraphTargets.HistoryRehydrateCopy]],
+        _ actual: [EffectKey: [ScenePreparedPersistentGraphTargets.HistoryRehydrateCopy]]
+    ) -> Bool {
+        guard expected.count == actual.count else { return false }
+        for (effect, copies) in expected {
+            guard let supplied = actual[effect], copies.count == supplied.count else { return false }
+            if copies.isEmpty { continue }
+            if copies.count == 1 {
+                guard sameCopy(copies[0], supplied[0]) else { return false }
+                continue
+            }
+            guard Set(supplied.map(\.sourceToken)).count == supplied.count,
+                  copies.allSatisfy({ copy in supplied.contains { sameCopy(copy, $0) } })
+            else { return false }
         }
+        return true
+    }
+
+    private static func sameCopy(
+        _ lhs: ScenePreparedPersistentGraphTargets.HistoryRehydrateCopy,
+        _ rhs: ScenePreparedPersistentGraphTargets.HistoryRehydrateCopy
+    ) -> Bool {
+        lhs.sourceToken == rhs.sourceToken && lhs.targetToken == rhs.targetToken
+            && lhs.sourceTexture === rhs.sourceTexture && lhs.targetTexture === rhs.targetTexture
+    }
+
+    /// Produce the same membership view used for resolver release, without
+    /// sorting or making a second set after validating the authored order.
+    static func preparedSelection(_ indices: [Int], in valid: Range<Int>) -> Set<Int>? {
+        guard !indices.isEmpty else { return [] }
+        var selected: Set<Int> = []
+        selected.reserveCapacity(indices.count)
+        var previous: Int?
+        for index in indices {
+            guard valid.contains(index), previous.map({ $0 < index }) ?? true else { return nil }
+            selected.insert(index)
+            previous = index
+        }
+        return selected
     }
 
     fileprivate func finalizePreparation(
@@ -222,14 +254,12 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
             guard handle.cache === self, let inputs = handle.inputs else { return nil }
             let selected = selectedInputIndices ?? Array(inputs.indices)
             guard handle.epoch == resetEpoch,
-                  selected.allSatisfy({ inputs.indices.contains($0) }),
-                  Set(selected).count == selected.count,
-                  selected == selected.sorted(),
+                  let selectedMembership = Self.preparedSelection(selected, in: inputs.indices),
                   historyTokensByTarget.count == selected.count,
                   discardedHistoryEffectsByTarget == nil
                     || discardedHistoryEffectsByTarget?.count == selected.count,
                   let view = preparationWorkingViewLocked(handle, inputs: inputs,
-                    selected: Set(selected))
+                    selected: selectedMembership)
             else { cancelPreparationLocked(handle); return nil }
             if selected.isEmpty {
                 // Legitimate all-local-fallback: no graph/history publication.

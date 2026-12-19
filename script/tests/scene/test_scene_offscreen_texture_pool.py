@@ -65,6 +65,7 @@ HARNESS = SUPPORT + "".join(
         "SceneOffscreenPoolSharedBatchChecks.swift",
         "SceneOffscreenPoolInFlightResidencyChecks.swift",
         "SceneOffscreenPoolHistoryChecks.swift",
+        "SceneOffscreenPoolHistoryProjectionChecks.swift",
     )
 )
 
