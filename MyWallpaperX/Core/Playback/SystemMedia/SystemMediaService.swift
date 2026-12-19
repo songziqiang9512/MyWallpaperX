@@ -29,7 +29,11 @@ final class SystemMediaService {
     private var webThumbnail: String?
     private var preparedArtworkGeneration: UInt64?
     private var webArtworkDemandRevision: UInt64 = 0
-    private var webArtworkWorkItem: DispatchWorkItem?
+    nonisolated private final class WebArtworkInput: Sendable {
+        let bytes: Data
+        init(_ bytes: Data) { self.bytes = bytes }
+    }
+    private var webArtworkInput: WebArtworkInput?
     private var sessionGeneration: UInt64 = 0
     private var timer: Timer?
     private var preferenceObserver: NSObjectProtocol?
@@ -436,23 +440,23 @@ final class SystemMediaService {
                 let generation = media.generation
                 let demandRevision = webArtworkDemandRevision
                 let prepare = prepareWebArtwork
-                // Cancelling before queue admission skips conversion. ImageIO
-                // already in progress may finish, but cannot publish to a later demand.
-                let prepareAndPublish: @Sendable () -> Void = { [weak self] in
-                    let thumbnail = prepare(artwork)
+                let input = WebArtworkInput(artwork)
+                webArtworkInput = input
+                // A queued closure does not own superseded input. Only a
+                // worker already admitted to ImageIO may keep reading it.
+                queue.async { [weak self, weak input] in
+                    guard let input else { return }
+                    let thumbnail = prepare(input.bytes)
                     DispatchQueue.main.async {
                         guard let self, self.epoch == requestEpoch,
                               self.inbox.latest().generation == generation,
                               self.needsWebArtwork,
                               self.webArtworkDemandRevision == demandRevision else { return }
-                        self.webArtworkWorkItem = nil
+                        self.webArtworkInput = nil
                         self.webThumbnail = thumbnail
                         self.publishSnapshot()
                     }
                 }
-                let work = DispatchWorkItem(block: prepareAndPublish)
-                webArtworkWorkItem = work
-                queue.async(execute: work)
             }
         }
         var next = SystemMediaSnapshot(
@@ -477,8 +481,7 @@ final class SystemMediaService {
     }
 
     private func resetWebArtworkPreparation() {
-        webArtworkWorkItem?.cancel()
-        webArtworkWorkItem = nil
+        webArtworkInput = nil
         preparedArtworkGeneration = nil
         webThumbnail = nil
     }

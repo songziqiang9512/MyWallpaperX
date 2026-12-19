@@ -130,6 +130,18 @@ nonisolated func testPalette(_ red: Double) -> SystemMediaArtworkPalette {
     .init(primaryColor: .init(red, 0, 1 - red), secondaryColor: .init(0, 1, 0),
           tertiaryColor: .init(1, 1, 0), textColor: .init(1, 1, 1), highContrastColor: .init(0, 0, 0))
 }
+nonisolated final class RetainedArtwork: @unchecked Sendable {
+    let freed = DispatchSemaphore(value: 0)
+    func bytes(_ tag: UInt8) -> Data {
+        let count = 4 * 1024 * 1024
+        let address = UnsafeMutableRawPointer.allocate(byteCount: count, alignment: 16)
+        address.initializeMemory(as: UInt8.self, repeating: tag, count: count)
+        return Data(bytesNoCopy: address, count: count, deallocator: .custom { [self] address, _ in
+            address.deallocate()
+            freed.signal()
+        })
+    }
+}
 nonisolated final class WebArtworkProbe: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -238,6 +250,64 @@ nonisolated final class WebArtworkProbe: @unchecked Sendable {
                          "Web artwork changes cannot restart the source while Scene keeps demand")
             precondition(received.allSatisfy { $0.sourceID != nil || $0.media.current == nil })
             provider.unsubscribe(first)
+        case "web-artwork-demand-retirement":
+            let running = RetainedArtwork(), last = RetainedArtwork()
+            let displaced = (0..<6).map { _ in RetainedArtwork() }
+            let held = DispatchSemaphore(value: 0)
+            artworkProbe.setBlocker(held)
+            defer { held.signal() }
+            provider.subscribe(first) { _ in } // Keep Scene's distinct raw bytes demanded.
+            var visible: [String] = []
+            provider.subscribe(second, needsWebArtwork: true) { if let image = $0.webThumbnail { visible.append(image) } }
+            let source = SystemMediaSource.latest!
+            func track(_ identity: UInt8, _ artwork: RetainedArtwork) {
+                source.deliver(.snapshot(.init(source: "other", identity: String(identity), title: String(identity),
+                    artworkChanged: true, artworkData: artwork.bytes(identity), artworkPalette: testPalette(0.4))))
+            }
+            track(1, running)
+            wait { artworkProbe.calls == 1 }
+            for (index, artwork) in displaced.enumerated() { track(UInt8(index + 2), artwork) }
+            track(8, last)
+            precondition(artworkProbe.calls == 1 && provider.currentSnapshot.media.current?.first == 8)
+            let freed = displaced.filter { $0.freed.wait(timeout: .now()) == .success }.count
+            let memoryEvidence = "superseded before converter completes: \(freed) of \(displaced.count)"
+            FileHandle.standardOutput.write(Data((memoryEvidence + "\n").utf8))
+            precondition(freed == displaced.count, "superseded artwork bytes remain queued")
+            var runningReleased = running.freed.wait(timeout: .now()) == .success
+            precondition(!runningReleased && last.freed.wait(timeout: .now()) == .timedOut)
+            // Remove only Web demand while a different track is queued.
+            // Scene must still have the latest unmodified raw bytes until clear.
+            provider.unsubscribe(second)
+            precondition(provider.currentSnapshot.media.current?.first == 8 && provider.currentSnapshot.webThumbnail == nil)
+            source.deliver(.noSession)
+            precondition(last.freed.wait(timeout: .now()) == .success, "revoked Web item retained bytes after Scene's clear")
+            precondition(provider.currentSnapshot.media.current == nil && provider.currentSnapshot.webThumbnail == nil)
+            // Re-establish demand before the old work can return; only the newest cover publishes.
+            let latest = RetainedArtwork(), heldPreflight = DispatchSemaphore(value: 0)
+            defer { heldPreflight.signal() }
+            provider.subscribe(second, needsWebArtwork: true) { if let image = $0.webThumbnail { visible.append(image) } }
+            // The existing serial Music preflight places a controlled gate
+            // between the old conversion and a still-queued current input.
+            control.update { $0.preflightBlocker = heldPreflight }
+            source.deliver(.snapshot(.init(source: "com.apple.Music", identity: "intervening", title: "Music",
+                artworkChanged: true, artworkData: nil)))
+            track(9, latest)
+            artworkProbe.setBlocker(nil)
+            held.signal()
+            wait { control.counts().1 == 1 }
+            var drainedOlderMainReply = false
+            DispatchQueue.main.async { drainedOlderMainReply = true }
+            wait { drainedOlderMainReply }
+            precondition(visible.isEmpty && artworkProbe.calls == 1 && provider.currentSnapshot.media.current?.first == 9)
+            heldPreflight.signal()
+            wait { provider.currentSnapshot.webThumbnail == "converted-2-9" }
+            wait {
+                runningReleased = runningReleased || running.freed.wait(timeout: .now()) == .success
+                return runningReleased
+            }
+            precondition(artworkProbe.calls == 2 && visible == ["converted-2-9"])
+            provider.unsubscribe(second); provider.unsubscribe(first)
+            precondition(latest.freed.wait(timeout: .now()) == .success)
         case "status-only":
             var status: [SystemMediaSnapshot] = []
             SceneMediaSourcePreference.isEnabled = false
@@ -727,6 +797,7 @@ class SystemMediaServiceTests(unittest.TestCase):
     def test_web_artwork_follows_consumers_without_restarting_scene_media(self):
         self.check_case('web-artwork-demand')
         self.check_case('web-artwork-demand-queued')
+        self.check_case('web-artwork-demand-retirement')
 
     def test_paused_music_cannot_steal_selected_other_player(self):
         self.check_case('selected-other-player')
