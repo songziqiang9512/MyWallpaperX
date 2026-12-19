@@ -411,6 +411,37 @@ private struct Checks {
             && refreshedContinuation.next == nil, "author refresh continuation uses the new snapshot")
     }
 
+    static func checkMixedWireRows(client: PixivClient) async throws {
+        let entries = [
+            "null", "1", "[]", "{}", #"{"illustId":null,"id":"900"}"#,
+            #"{"illustId":false,"illust_id":"901"}"#,
+            #"{"id":"33","title":"first alias","illustTitle":null,"illust_type":0,"url":"https://i.pximg.net/thumb.jpg","urls":{"regular":null,"thumb":true,"original":"https://not-pximg.net/invalid.jpg"}}"#,
+            #"{"illust_id":"34","title":"old title","illust_type":0,"urls":{"regular":"https://i.pximg.net/regular.jpg"},"tags":{"tags":[{"tag":"春"}]}}"#,
+            #"{"illustId":33,"illustTitle":"duplicate","illustType":0,"tags":["重"]}"#
+        ].joined(separator: ",")
+        for search in [false, true] {
+            var query = PixivQuery()
+            query.search = search ? "fixture mixed wire rows" : ""
+            FixtureProtocol.responder = { _ in
+                let body = search
+                    ? "{\"error\":false,\"body\":{\"illustManga\":{\"data\":[\(entries)],\"total\":9,\"lastPage\":2}}}"
+                    : "{\"contents\":[\(entries)],\"next\":2,\"date\":\"20261025\",\"rank_total\":9}"
+                return (200, "application/json", body)
+            }
+            let page = try await client.page(query: query)
+            let notice = String(localized: "Info for \(6) items can’t be read right now.")
+            expect(page.items.map(\.artworkID) == ["33", "34", "33"] && page.next?.page == 2 && page.total == 9,
+                "single-pass listing preserves aliases, slot count, order, duplicates and source continuation")
+            expect(page.items.first?.title == "Pixiv #33" && page.items.first?.thumbnailURL?.lastPathComponent == "thumb.jpg"
+                && page.items.first?.previewURL?.lastPathComponent == "thumb.jpg" && page.items.first?.originalURL == nil,
+                "explicit newer null masks the title alias, malformed URLs use original fallback and trust rules")
+            expect(page.items[1].title == "old title" && page.items[1].previewURL?.lastPathComponent == "regular.jpg"
+                && page.items[1].tags == ["春"] && page.items[2].tags == ["重"]
+                && page.notice == notice && (search || page.next?.date == "20261025"),
+                "both tag shapes and rejection count survive ranking and search envelopes")
+        }
+    }
+
     static func checkPageArtworkProjection(client: PixivClient) async throws {
         let validDate = "2026-10-25T17:00:00+09:00"
         let canonicalDate = "2026-10-25T08:00:00Z"
@@ -704,6 +735,7 @@ private struct Checks {
         try await checkOfficialIdentityMetadata()
         try await checkNetworkCookieBridge()
         try await checkPageArtworkProjection(client: PixivClient(session: transport, minimumRequestInterval: 0))
+        try await checkMixedWireRows(client: PixivClient(session: transport, minimumRequestInterval: 0))
         try await checkAuthorRefreshSnapshot()
         try await checkControlledCookieBridge()
         transport.retire()

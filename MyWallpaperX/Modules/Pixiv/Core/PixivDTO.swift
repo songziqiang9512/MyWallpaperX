@@ -37,9 +37,17 @@ nonisolated struct PixivEntries<Element: Decodable>: Decodable {
         init(from decoder: Decoder) throws { value = try? Element(from: decoder) }
     }
     init(from decoder: Decoder) throws {
-        let entries = try [Entry](from: decoder)
-        values = entries.compactMap(\.value)
-        rejectedCount = entries.count - values.count
+        var entries = try decoder.unkeyedContainer()
+        var work: [Element] = []
+        var rejected = 0
+        while !entries.isAtEnd {
+            // The wrapper advances exactly one wire slot even when the element
+            // fails to decode, so a bad row neither changes order nor stalls.
+            if let value = try entries.decode(Entry.self).value { work.append(value) }
+            else { rejected += 1 }
+        }
+        values = work
+        rejectedCount = rejected
     }
 }
 
@@ -99,17 +107,20 @@ nonisolated struct PixivArtworkDTO: Decodable {
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
-        func number(_ names: String...) -> PixivInteger? {
-            for name in names where values.contains(Key(name)) {
-                return try? values.decodeIfPresent(PixivInteger.self, forKey: Key(name))
-            }
-            return nil
+        func preferredKey(_ first: String, _ alias: String?, _ historical: String? = nil) -> Key {
+            let key = Key(first)
+            // Only absence permits fallback; explicit null or a malformed value
+            // in the newer field must not be replaced with a legacy value.
+            guard let alias, !values.contains(key) else { return key }
+            let fallback = Key(alias)
+            if let historical, !values.contains(fallback) { return Key(historical) }
+            return fallback
         }
-        func string(_ names: String...) -> String? {
-            for name in names where values.contains(Key(name)) {
-                return try? values.decodeIfPresent(String.self, forKey: Key(name))
-            }
-            return nil
+        func number(_ name: String, _ alias: String? = nil, _ historical: String? = nil) -> PixivInteger? {
+            try? values.decodeIfPresent(PixivInteger.self, forKey: preferredKey(name, alias, historical))
+        }
+        func string(_ name: String, _ alias: String? = nil) -> String? {
+            try? values.decodeIfPresent(String.self, forKey: preferredKey(name, alias))
         }
         guard let decodedID = number("illustId", "id", "illust_id")?.identifier,
               PixivRequestURL.validID(decodedID) else { throw OnlineImageError.invalidResponse }
@@ -128,8 +139,10 @@ nonisolated struct PixivArtworkDTO: Decodable {
         urls = (try? values.decodeIfPresent(PixivImageURLs.self, forKey: Key("urls")))?.values
         author = string("userName", "user_name")
         authorID = number("userId", "user_id")?.identifier
-        if let tags = try? values.decode([String].self, forKey: Key("tags")) { self.tags = tags }
-        else { tags = (try? values.decode(TagContainer.self, forKey: Key("tags")))?.tags.map(\.tag) ?? [] }
+        let tagsKey = Key("tags")
+        if !values.contains(tagsKey) { tags = [] }
+        else if let flat = try? values.decode([String].self, forKey: tagsKey) { tags = flat }
+        else { tags = (try? values.decode(TagContainer.self, forKey: tagsKey))?.tags.map(\.tag) ?? [] }
         width = number("width"); height = number("height")
         createdAt = string("createDate")
     }
@@ -179,7 +192,7 @@ nonisolated struct PixivImageURLs: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         var result: [String: String] = [:]
         for key in CodingKeys.allCases {
-            if let value = try? container.decode(String.self, forKey: key) { result[key.rawValue] = value }
+            if let value = try? container.decodeIfPresent(String.self, forKey: key) { result[key.rawValue] = value }
         }
         values = result
     }

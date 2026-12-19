@@ -226,23 +226,30 @@ actor OnlineImageThumbnailRequestScheduler {
         resumeNextIfPossible()
     }
 
+    // At most one prefetch is active. Two active requests leave a visible slot
+    // only when one is prefetch; three always use both visible slots.
+    private var hasVisibleSlot: Bool {
+        active.count < 2 || (active.count == 2 && active.values.contains(.prefetch))
+    }
+    private var hasPrefetchSlot: Bool { active.count < 2 && !active.values.contains(.prefetch) }
+
     private func canAcquire(priority: OnlineImageThumbnailRequestPriority) -> Bool {
-        let visible = active.values.filter { $0 == .visible }.count
         switch priority {
-        case .visible: return visible < 2
-        case .prefetch:
-            return active.count < 2 && !active.values.contains(.prefetch) && !waiting.contains { $0.priority == .visible }
+        case .visible: return hasVisibleSlot
+        case .prefetch: return hasPrefetchSlot && !waiting.contains { $0.priority == .visible }
         }
     }
 
     private func resumeNextIfPossible() {
-        while let index = waiting.firstIndex(where: { $0.priority == .visible }), canAcquire(priority: .visible) {
+        while hasVisibleSlot, let index = waiting.firstIndex(where: { $0.priority == .visible }) {
             let waiter = waiting.remove(at: index)
             active[waiter.id] = .visible
             waiter.continuation.resume(returning: .visible)
         }
-        if canAcquire(priority: .prefetch), let index = waiting.firstIndex(where: { $0.priority == .prefetch }) {
-            let waiter = waiting.remove(at: index)
+        // A prefetch slot implies visible slots remain, so the loop exhausted
+        // visible waiters. The oldest remaining waiter is already prefetch.
+        if hasPrefetchSlot, !waiting.isEmpty {
+            let waiter = waiting.removeFirst()
             active[waiter.id] = .prefetch
             waiter.continuation.resume(returning: .prefetch)
         }

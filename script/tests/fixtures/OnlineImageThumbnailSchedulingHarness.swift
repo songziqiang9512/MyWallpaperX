@@ -324,6 +324,26 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         await scheduler.vacate(activePrefetch)
         try expect(await nextPrefetch.value == 19, "prefetch did not resume after the active neighbor")
         try expect(await scheduler.auditState() == (0, 0, 0, 0), "mixed permits leaked")
+        let fullA = UUID(), fullB = UUID(), firstQueued = UUID(), secondQueued = UUID(), nextVisible = UUID()
+        await scheduler.occupy(fullA, priority: .visible)
+        await scheduler.occupy(fullB, priority: .visible)
+        let older = Task { await scheduler.occupy(firstQueued, priority: .prefetch) }
+        try await eventually("older neighbor queues first") { await scheduler.auditState() == (2, 0, 0, 1) }
+        let younger = Task { await scheduler.occupy(secondQueued, priority: .prefetch) }
+        try await eventually("younger neighbor queues second") { await scheduler.auditState() == (2, 0, 0, 2) }
+        let immediate = Task { await scheduler.occupy(nextVisible, priority: .visible) }
+        try await eventually("visible waits behind two neighbors") { await scheduler.auditState() == (2, 0, 1, 2) }
+        await scheduler.vacate(fullA)
+        await immediate.value
+        try expect(await scheduler.auditState() == (2, 0, 0, 2), "queued visible work must move ahead of both neighbors")
+        await scheduler.vacate(fullB)
+        await older.value
+        try expect(await scheduler.auditState() == (1, 1, 0, 1), "the oldest prefetch must take the permitted spare slot")
+        await scheduler.vacate(firstQueued)
+        await younger.value
+        await scheduler.vacate(secondQueued)
+        await scheduler.vacate(nextVisible)
+        try expect(await scheduler.auditState() == (0, 0, 0, 0), "queued permit order must leave no outstanding work")
     }
     static func decode() async throws {
         let cache = OnlineImageThumbnailCache(requestCoordinator: coordinator())
