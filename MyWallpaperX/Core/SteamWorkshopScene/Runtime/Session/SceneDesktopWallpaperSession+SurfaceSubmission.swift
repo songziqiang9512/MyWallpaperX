@@ -111,9 +111,10 @@ extension SceneDesktopWallpaperSession {
         var qualifiedSubmitted: [UInt32: ObjectIdentifier] = [:]
 #if DEBUG
         var pendingVideoLayerIDs: Set<Int> = []
+        var consideredSurfaces = 0
 #endif
-        var frameOutcomes: [SceneMetalRenderer.FrameOutcome] = []
-        frameOutcomes.reserveCapacity(surfaces.count)
+        var anySubmitted = false
+        var anyDeferred = false
         let dynamicTextSnapshot = dynamicTextTextures?.snapshot()
 #if DEBUG
         let performanceTelemetry = SceneDesktopWallpaperHost.usesDebugEvidenceWindow
@@ -130,8 +131,11 @@ extension SceneDesktopWallpaperSession {
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
+#if DEBUG
+            consideredSurfaces += 1
+#endif
             if surface.waitsForQualityQueue {
-                frameOutcomes.append(.deferred(reasonCode: "previous-quality-attachments"))
+                anyDeferred = true
                 continue
             }
 #if DEBUG
@@ -167,9 +171,7 @@ extension SceneDesktopWallpaperSession {
                     pendingVideoLayerIDs.formUnion(readiness.pendingLayerIDs)
                 }
             }
-#endif
-            frameOutcomes.append(frameOutcome)
-#if DEBUG
+            var submissionCandidate = frameOutcome
             if case let .prepared(candidate) = frameOutcome {
                 candidate.observeGPUStageSurface(frameIndex: simulationFrameIndex, surfaceID: displayID)
                 candidate.observeCompositionSurface(displayID: displayID, identity: ObjectIdentifier(surface))
@@ -181,22 +183,23 @@ extension SceneDesktopWallpaperSession {
             }
             if SceneDesktopWallpaperHost.usesDebugEvidenceWindow,
                debugRejectPreparedFrameOnce == simulationFrameIndex,
-               frameOutcomes.count == surfaces.count {
+               consideredSurfaces == surfaces.count {
                 debugRejectPreparedFrameOnce = nil
                 if case let .prepared(candidate) = frameOutcome { candidate.cancel() }
-                frameOutcomes[frameOutcomes.count - 1] = .dropped(
+                submissionCandidate = .dropped(
                     reasonCode: "debug-evidence-prepared-surface-rejected"
                 )
                 NSLog("MWX DEBUG SCENE: phase=surface-submission state=rejected frame=%llu surface=%u totalSurfaces=%d", simulationFrameIndex, displayID, surfaces.count)
             }
             performanceTelemetry?.recordMainFrame(duration: ProcessInfo.processInfo.systemUptime - mainFrameStart)
+#else
+            let submissionCandidate = frameOutcome
 #endif
-            let outcomeIndex = frameOutcomes.count - 1
             var presentsFrame = true
             var hasPendingVideo = false
             var awaitsRunningReflectionSnapshot = false
             var readySources: Set<UUID> = []
-            if case let .prepared(candidate) = frameOutcomes[outcomeIndex], candidate.isReady {
+            if case let .prepared(candidate) = submissionCandidate, candidate.isReady {
                 awaitsRunningReflectionSnapshot = surface.onReflectionSnapshotPublished != nil && !sceneClock.isPaused
                     && candidate.renderUse?.reflection == .waitingForHistory
                 readySources = videoTextureSourceRegistry?.sourceIncarnations(
@@ -231,12 +234,10 @@ extension SceneDesktopWallpaperSession {
                     shadowTier: shadowTier, requestedSamples: rasterSamples
                 )
             }
-            let submitted = SceneMetalRenderer.submitPreparedFrame(
-                frameOutcomes[outcomeIndex], present: presentsFrame
-            )
-            frameOutcomes[outcomeIndex] = submitted
+            let submitted = SceneMetalRenderer.submitPreparedFrame(submissionCandidate, present: presentsFrame)
             if submitted.isSubmitted {
-                if case let .prepared(candidate) = frameOutcome,
+                anySubmitted = true
+                if attempt != nil, case let .prepared(candidate) = frameOutcome,
                    candidate.initialVideoPresentation?.isComplete == true {
                     qualifiedSubmitted[displayID] = ObjectIdentifier(surface)
                 }
@@ -251,8 +252,10 @@ extension SceneDesktopWallpaperSession {
                 surface.metalView.commitPreparedFrameTexturePublication()
                 surface.metalView.commitPreparedDynamicTextFrame()
             } else {
+                let deferred = submitted.isDeferred
+                anyDeferred = anyDeferred || deferred
                 if frameOutcome.isPrepared { surface.pendingPausedFrame = nil }
-                if !submitted.isDeferred, let deadline = surface.videoSwitchDeadline {
+                if !deferred, let deadline = surface.videoSwitchDeadline {
                     surface.videoSwitchDeadline = min(deadline, CACurrentMediaTime())
                 }
                 surface.metalView.discardPreparedMaterialAssetFrame()
@@ -262,7 +265,7 @@ extension SceneDesktopWallpaperSession {
         }
         // The shared provider version is resolved once. A failed surface may
         // not roll back a source already referenced by another submitted GPU.
-        if frameOutcomes.contains(where: \.isSubmitted) {
+        if anySubmitted {
             videoTextureSourceRegistry?.commitPreparedFrame()
             if let pendingProviderUpdate {
                 self.pendingProviderUpdate = nil
@@ -291,12 +294,10 @@ extension SceneDesktopWallpaperSession {
             deliverInitialPresentationCohort(initialPresentationCohort.takeCompletedCohort())
         }
         if sceneClock.isPaused && !surfaces.values.allSatisfy(\.didSubmitSimulationFrame) {
-            return frameOutcomes.contains(where: \.isDeferred) ? .busy : .dropped
+            return anyDeferred ? .busy : .dropped
         }
-        let submitted = frameOutcomes.contains(where: \.isSubmitted)
-        if hasHeldScriptMipFrame, !submitted || awaitsInitialPresentation,
-           frameOutcomes.contains(where: \.isDeferred) { return .busy }
-        return submitted ? .rendered : .dropped
+        if hasHeldScriptMipFrame, !anySubmitted || awaitsInitialPresentation, anyDeferred { return .busy }
+        return anySubmitted ? .rendered : .dropped
     }
     var awaitsInitialPresentation: Bool { !isVisible && onFirstFrameCompletion != nil }
 

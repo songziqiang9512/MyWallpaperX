@@ -730,7 +730,8 @@ class SceneMetalView: NSView {
                 cameraParallaxPosition: savedContext.cameraParallaxPosition,
                 cameraParallaxMouseInfluence: savedContext.cameraParallaxMouseInfluence,
                 allowsMouseParallax: allowsMouseParallax,
-                materialFunctionMutations: [], audioSpectrum: savedContext.audioSpectrum)
+                materialFunctionMutations: [], audioSpectrum: savedContext.audioSpectrum,
+                cameraProperties: savedContext.cameraProperties)
         } else { frameContext = savedContext }
 #if DEBUG
         timelineFrameEvidence?.record(streamID: presentationStreamID,

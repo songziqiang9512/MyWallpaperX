@@ -911,13 +911,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-18",
+      "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "de44b2db7f546517117bb5d09a34bdda351b5ed56d2acb88a20a3e7c4723df4e",
+        "sourceSHA256": "8df1327d1996f01d45e6ec77f9c2cf2ab85b83889cd466aa6658ee5f7b6018c0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对粒子准备与 VM 发布，及作者指针只沿真实 uniform 消费、普通图层与 utility 不再生成无人消费的局部 UV。",
-        "limitations": "Linux 空间计划、Swift 发布隔离及 CPU 合成／作者指针打包；不含 Mac Metal、双屏启动或终图验证。"
+        "scope": "核对相机、视差与粒子同步及现有 Surface 拓扑 cache 的正负决策。",
+        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。"
       }
     },
     {
@@ -1011,13 +1011,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "视频与声音运行边界",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7ec7c847be64c4fb5e2a317434ef8361476fb4e043d82605bd22408a2be14614",
+        "sourceSHA256": "128ed6266c4947b837a840c9cc13f4ee6122ab21b8b4eaf0b01c003d1f6a3a6c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通、材质和动态作者视频的已完成文件入口。",
-        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
+        "scope": "定位普通视频脚本观察、Surface 提交与共享发布边界。",
+        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。"
       }
     },
     {

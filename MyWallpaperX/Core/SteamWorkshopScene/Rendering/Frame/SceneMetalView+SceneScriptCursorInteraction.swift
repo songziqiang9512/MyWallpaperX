@@ -215,15 +215,9 @@ extension SceneMetalView {
                 continue
             }
             if cardProjection == nil {
-                let frameContext = makeFrameContext(
-                    timing: timing,
-                    dynamicValues: dynamicValues,
-                    parallax: parallaxPointerSmoother.preview(
-                        delta: timing.simulationFrameTime,
-                        delay: dynamicValues.cameraPropertyProjection().parallaxDelay
-                            ?? renderer.renderDescriptor.camera.parallaxDelay
-                    ),
-                    audioSpectrum: .silent
+                let frameContext = makeSmoothedFrameContext(
+                    timing: timing, dynamicValues: dynamicValues, audioSpectrum: .silent,
+                    advancesParallax: false
                 )
                 let cameraFrame = renderer.makeCameraFrame(
                     frameContext: frameContext, descriptor: descriptor,
@@ -234,7 +228,7 @@ extension SceneMetalView {
                     renderer.parallaxConfiguration(
                         cameraFrame: cameraFrame,
                         viewportSize: frameContext.screenSize,
-                        dynamicValues: dynamicValues,
+                        cameraProperties: frameContext.cameraProperties,
                         allowsMouseParallax: frameContext.allowsMouseParallax
                     ),
                     frameContext.cameraParallaxPosition

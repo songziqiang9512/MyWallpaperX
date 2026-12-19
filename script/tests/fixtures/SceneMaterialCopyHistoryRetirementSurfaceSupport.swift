@@ -105,10 +105,10 @@ final class SceneMetalView {
         renderer = .init(owner, descriptor: descriptor)
     }
     func retireSpriteAnimations(layerIDs: Set<Int>) {}
-    func makeFrameContext(
+    func makeSmoothedFrameContext(
         timing: SceneFrameTiming, dynamicValues: SceneDynamicSnapshot,
         materialFunctionMutations: [SceneScriptMaterialFunctionMutation],
-        parallax: SIMD2<Float>, audioSpectrum: SceneAudioSpectrumSnapshot
+        audioSpectrum: SceneAudioSpectrumSnapshot, advancesParallax: Bool
     ) -> SceneFrameContext { .init(dynamicValues: dynamicValues) }
     func sceneScriptSurfaceInput(
         timing: SceneFrameTiming, dynamicValues: SceneDynamicSnapshot,

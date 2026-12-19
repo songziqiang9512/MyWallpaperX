@@ -47,6 +47,7 @@ struct SceneFrameContext {
     let screenSize = SIMD2<Float>(1280, 720)
     var cameraParallaxPosition = SIMD2<Float>.zero
     let dynamicValues = 0
+    let cameraProperties = 0
     let allowsMouseParallax = true
 }
 struct SceneParticleCameraFrame { let orthographicViewProjection: simd_float4x4 }
@@ -66,7 +67,7 @@ struct SceneMetalRenderer {
     var configuration = SceneLayerParallax.Configuration(enabled: false, amount: 0, mouseInfluence: 0,
         orthoSize: SIMD2(1280, 720), cameraPosition: .zero, worldYDown: true)
     func parallaxConfiguration(cameraFrame: SceneParticleCameraFrame,
-        viewportSize: SIMD2<Float>, dynamicValues: Int, allowsMouseParallax: Bool) -> SceneLayerParallax.Configuration { configuration }
+        viewportSize: SIMD2<Float>, cameraProperties: Int, allowsMouseParallax: Bool) -> SceneLayerParallax.Configuration { configuration }
 }
 // PRODUCTION_PARTICLE_MODEL_METHODS
 

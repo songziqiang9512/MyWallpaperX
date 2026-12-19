@@ -445,6 +445,15 @@ import QuartzCore
         guard let index = snapshot.layerBindings[layerID], let prepared = snapshot.sources[index] else {
             fatalError("healthy metadata unavailable")
         }
+        let aliasID = -layerID - 100
+        registry.bindPreparedVideoConsumers([aliasID: model])
+        let withAlias = registry.sceneScriptSnapshots(hostTime: 0)
+        registry.retire(layerIDs: [aliasID])
+        let afterAlias = registry.sceneScriptSnapshots(hostTime: 0)
+        let aliasRetirementPreservesSnapshots = snapshot.layerBindings[aliasID] == nil
+            && withAlias.layerBindings[aliasID] == index && withAlias.layerBindings[layerID] == index
+            && afterAlias.layerBindings[aliasID] == nil && afterAlias.layerBindings[layerID] == index
+            && afterAlias.sources[index]?.sourceIncarnation == prepared.sourceIncarnation
         let again = try registry.source(sourceKey: badKey, preparedFile: badFile,
             owner: .ordinary, layerID: badID, device: device)
         let terminalBadReused = again === bad && !bad.isPreparingItem && !bad.hasPlaybackMetadata
@@ -563,6 +572,7 @@ import QuartzCore
             "pendingSources": pending.count, "noUnpreparedNumericSnapshot": unpublished,
             "pendingAfterPreparation": registry.pendingSceneScriptMetadataSources.count,
             "failedSnapshotAbsent": bad.playbackSnapshot(hostTime: 0) == nil,
+            "aliasRetirementPreservesSnapshots": aliasRetirementPreservesSnapshots,
             "failedBindingAbsent": snapshot.layerBindings[badID] == nil,
             "unavailableRowRetained": snapshot.sources.contains { $0 == nil },
             "failedPreparedReferenceAbsent": registry.preparedVideoSourceReferences[model + "-bad"] == nil,
@@ -648,6 +658,7 @@ class SceneVideoScriptMetadataTests(unittest.TestCase):
                     self.assertEqual(row["pendingSources"], 2)
                     self.assertEqual(row["pendingAfterPreparation"], 0)
                     for key in ("noUnpreparedNumericSnapshot", "failedSnapshotAbsent", "failedBindingAbsent",
+                                "aliasRetirementPreservesSnapshots",
                                 "unavailableRowRetained", "failedPreparedReferenceAbsent", "failedSourceReusedWithoutRetry",
                                 "addedViewReusesBoundSource", "cancellationStartedPending", "cancelledSourceCannotPublishLate",
                                 "cancelledWaiterKeepsSharedPreparation"):

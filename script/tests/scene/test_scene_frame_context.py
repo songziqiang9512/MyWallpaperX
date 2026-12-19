@@ -15,6 +15,7 @@ POINTER_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneSurfacePointerState.swift"
 )
 SHORTCUT_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift"
+PARALLAX_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Input/SceneLayerParallax.swift"
 DYNAMIC_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicSnapshot.swift"
 )
@@ -127,6 +128,7 @@ struct FrameTestCamera {
     var orthoWidth: Float? = 1920
     var orthoHeight: Float? = 1080
     var parallaxEnabled = true
+    var parallaxDelay: Float = 0.4
     var parallaxMouseInfluence: Float = 0.5
 }
 struct FrameTestDescriptor { var camera = FrameTestCamera() }
@@ -135,7 +137,8 @@ struct FrameTestRenderer {
     var renderDescriptor = FrameTestDescriptor()
 }
 struct FrameTestMetalLayer { var drawableSize = CGSize(width: 3024, height: 1964) }
-struct SceneMetalView {
+final class SceneMetalView {
+    var parallaxPointerSmoother = SceneParallaxPointerSmoother()
     var onRenderInvalidated: (() -> Void)?
     var allowsMouseParallax = true
     var renderer = FrameTestRenderer()
@@ -149,7 +152,7 @@ struct SceneMetalView {
 @main
 enum Harness {
     static func main() throws {
-        var invalidatedView = SceneMetalView()
+        let invalidatedView = SceneMetalView()
         invalidatedView.onRenderInvalidated = { InvalidationEvents.values.append("callback") }
         invalidatedView.invalidateResolvedMaterialRuntime(reason: .init(label: "executor"))
         let withCallback = InvalidationEvents.values
@@ -209,7 +212,7 @@ enum Harness {
             audioSpectrum: .silent
         )
         func makeInput(_ snapshot: SceneDynamicSnapshot, authoredEnabled: Bool = true, allowsMouseParallax: Bool = true) -> SIMD2<Float> {
-            var view = SceneMetalView()
+            let view = SceneMetalView()
             view.renderer.renderDescriptor.camera.parallaxEnabled = authoredEnabled
             view.allowsMouseParallax = allowsMouseParallax
             let frame = view.makeFrameContext(
@@ -238,6 +241,19 @@ enum Harness {
             makeInput(context.dynamicValues, authoredEnabled: false),
             makeInput(snapshot(enabled: true, influence: 0.25), authoredEnabled: false),
         ]
+        let smoothedView = SceneMetalView()
+        let smoothedDisabled = snapshot(enabled: false, influence: 2)
+        smoothedView.parallaxPointerSmoother.setTarget(.init(0.8, -0.4), timestamp: 10)
+        let beforePreview = smoothedView.parallaxPointerSmoother.snapshot()
+        let disabledPreview = smoothedView.makeSmoothedFrameContext(timing: second,
+            dynamicValues: smoothedDisabled, audioSpectrum: .silent, advancesParallax: false)
+        precondition(smoothedView.parallaxPointerSmoother.snapshot() == beforePreview)
+        let disabledAdvance = smoothedView.makeSmoothedFrameContext(timing: second,
+            dynamicValues: smoothedDisabled, audioSpectrum: .silent, advancesParallax: true)
+        precondition(smoothedView.parallaxPointerSmoother.snapshot() != beforePreview)
+        precondition(disabledPreview.cameraParallaxPosition == .zero
+            && disabledAdvance.cameraParallaxPosition == .zero
+            && disabledAdvance.cameraProperties == smoothedDisabled.cameraPropertyProjection())
         let shaderInputs = SceneAuthoredShaderFrameInputs(frameContext: context)
         precondition(makeInput(snapshot(enabled: true, influence: 2), allowsMouseParallax: false) == .zero)
         var speed = SceneClock(hostTime: 0)
@@ -451,6 +467,9 @@ class SceneFrameContextTests(unittest.TestCase):
         directory = Path(cls.temporary_directory.name)
         harness = directory / "Harness.swift"
         harness.write_text(HARNESS, encoding="utf-8")
+        smoother = directory / "Smoother.swift"
+        implementation = PARALLAX_SOURCE.read_text(encoding="utf-8")
+        smoother.write_text(implementation[implementation.index("nonisolated struct SceneParallaxPointerSmoother"):], encoding="utf-8")
         binary = directory / "scene-frame-context"
         compilation = subprocess.run(
             [
@@ -461,6 +480,7 @@ class SceneFrameContextTests(unittest.TestCase):
                 str(POINTER_SOURCE),
                 str(SOURCE),
                 str(VIEW_FRAME_CONTEXT_SOURCE),
+                str(smoother),
                 str(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicSnapshot+Camera.swift"),
                 str(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneAuthoredShaderFrameInputs.swift"),
                 str(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/SceneAuthoredShaderLightingInputs.swift"),
@@ -555,6 +575,7 @@ class SceneFrameContextTests(unittest.TestCase):
                     str(SHORTCUT_SOURCE),
                     str(POINTER_SOURCE),
                     str(SOURCE),
+                    str(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicSnapshot+Camera.swift"),
                     str(harness),
                     "-o",
                     str(binary),

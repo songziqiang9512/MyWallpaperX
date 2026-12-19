@@ -20,24 +20,21 @@ nonisolated extension SceneMetalRenderer {
     func resolveFrameTopology(
         layerTopology: SceneScriptLayerTopologySnapshot?
     ) -> SceneDynamicLayerRenderTopologyCache.Projection {
-        if let layerTopology,
-           !layerTopology.dynamicLayers.isEmpty
-                || layerTopology.renderOrderLayerIDs
-                    != renderDescriptor.renderOrderLayerIDs
-                || !layerTopology.destroyedAuthoredLayerIDs.isEmpty {
+        if let layerTopology {
+            let previouslyProjected = dynamicLayerTopologyCache.hasProjection
             let projection = dynamicLayerTopologyCache.resolve(
-                baseDescriptor: renderDescriptor,
-                topology: layerTopology,
+                baseDescriptor: renderDescriptor, topology: layerTopology,
                 dependencyRuntime: dependencyRuntime,
-                resolvedMaterialLayerIDs:
-                    imageCompositor.resolvedMaterialRuntime?.executionLayerIDs ?? []
+                resolvedMaterialLayerIDs: imageCompositor.resolvedMaterialRuntime?.executionLayerIDs ?? []
             )
-            if !dynamicLayerTopologyCache.lastResolveWasCacheHit {
-                textureRegistry.retireLayerSources(keeping: projection.layersByID.keys)
+            if let projection {
+                if !dynamicLayerTopologyCache.lastResolveWasCacheHit {
+                    textureRegistry.retireLayerSources(keeping: projection.layersByID.keys)
+                }
+                return projection
             }
-            return projection
-        }
-        if dynamicLayerTopologyCache.reset() {
+            if previouslyProjected { textureRegistry.retireLayerSources(keeping: layersByID.keys) }
+        } else if dynamicLayerTopologyCache.reset() {
             textureRegistry.retireLayerSources(keeping: layersByID.keys)
         }
         return .init(descriptor: renderDescriptor, layersByID: layersByID,

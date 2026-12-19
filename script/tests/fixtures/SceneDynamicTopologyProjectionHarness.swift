@@ -26,6 +26,7 @@ struct SceneScriptLayerTopologySnapshot {
     let topologyRevision: UInt64
     let dynamicLayers: [SceneRenderDescriptor.Layer]
     let renderOrderLayerIDs: [Int]
+    var destroyedAuthoredLayerIDs: Set<Int> = []
 }
 final class SceneDependencyFrameRuntime {
     let plan = 0
@@ -76,6 +77,21 @@ enum SceneLightSnapshot {
                 renderOrderLayerIDs: [2, 4]), dependencyRuntime: runtime,
             resolvedMaterialLayerIDs: [1])
         let changedWasMiss = !cache.lastResolveWasCacheHit
+        guard let first, let second, let changed else { fatalError("expected applied topology") }
+        let resolvedPlain = cache.resolve(baseDescriptor: base,
+            topology: .init(topologyRevision: 9, dynamicLayers: [], renderOrderLayerIDs: [1, 2]),
+            dependencyRuntime: runtime, resolvedMaterialLayerIDs: [])
+        let plainFirstMiss = !cache.lastResolveWasCacheHit && !cache.hasProjection
+        let reusedPlain = cache.resolve(baseDescriptor: base,
+            topology: .init(topologyRevision: 9, dynamicLayers: [], renderOrderLayerIDs: [1, 2]),
+            dependencyRuntime: runtime, resolvedMaterialLayerIDs: [])
+        let plainHit = cache.lastResolveWasCacheHit
+        _ = cache.reset()
+        let reordered = cache.resolve(baseDescriptor: base,
+            topology: .init(topologyRevision: 9, dynamicLayers: [], renderOrderLayerIDs: [2, 1]),
+            dependencyRuntime: runtime, resolvedMaterialLayerIDs: [])
+        let rerouted = !cache.lastResolveWasCacheHit && cache.hasProjection
+        let resetFromApplied = cache.reset()
         let checks: [String: Bool] = [
             "sameRevisionKeepsPreparedMembership": firstWasMiss && sameRevisionWasHit
                 && first.orderedLayerIDs == [1, 2, 3]
@@ -88,6 +104,8 @@ enum SceneLightSnapshot {
                 && second.descriptor.layers.first(where: { $0.id == 3 })?.stamp == 10
                 && second.orderedLayers.first(where: { $0.id == 3 })?.stamp == 10
                 && first.layersByID[3]?.stamp == 10,
+            "unchangedAuthoredTopologyCachesTheAbsenceAndCanReset": resolvedPlain == nil && reusedPlain == nil
+                && plainFirstMiss && plainHit && rerouted && resetFromApplied && reordered?.orderedLayerIDs == [2, 1],
             "newRevisionRebuildsMembership": changedWasMiss && changed.orderedLayerIDs == [2, 4]
                 && changed.renderLayerIDs == [2, 4]
                 && changed.framebufferSourceLayerIDs == [4]

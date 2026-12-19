@@ -7,10 +7,8 @@ extension SceneDesktopWallpaperSession.Surface {
         attachments: ScenePuppetAttachmentFrameSnapshot, audio: SceneAudioSpectrumSnapshot
     ) throws -> SceneParticleSimulator.EmissionContext {
         guard let particlePlayback else { throw SceneParticleEmissionFailure.unavailable }
-        let context = metalView.makeFrameContext(timing: timing, dynamicValues: dynamicValues,
-            parallax: metalView.parallaxPointerSmoother.preview(delta: timing.simulationFrameTime,
-                delay: dynamicValues.cameraPropertyProjection().parallaxDelay ?? metalView.renderer.renderDescriptor.camera.parallaxDelay),
-            audioSpectrum: audio)
+        let context = metalView.makeSmoothedFrameContext(timing: timing, dynamicValues: dynamicValues,
+            audioSpectrum: audio, advancesParallax: false)
         let projection = metalView.renderer.resolveFrameWorldProjection(layerTopology: topology,
             dynamicValues: dynamicValues, puppetAttachmentFrames: attachments)
         let pointers = particlePlayback.pointerControlPointDemands.contains(layerID)

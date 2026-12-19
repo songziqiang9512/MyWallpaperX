@@ -75,9 +75,10 @@ final class SceneVideoTextureSourceRegistry {
     private var nextUserPropertyEpoch: UInt64
     private var isStopped = false
     private var pausedHostTime: TimeInterval?
-    /// One layer index serves command lookup and the first-device script
-    /// observation. Membership and device order change only with sources.
     private var sourceIdentitiesByLayer: [Int: [SourceIdentity]] = [:]
+    /// Copy-on-write projection of the first-device script observation.
+    /// Membership and device order change only with source bindings.
+    private var observationIndexByLayer: [Int: Int] = [:]
 
     init(
         epoch: UInt64,
@@ -346,19 +347,23 @@ final class SceneVideoTextureSourceRegistry {
 
     private func replaceBindings(_ identities: [SourceIdentity], for layerID: Int) {
         let previous = sourceIdentitiesByLayer[layerID] ?? []
+        guard previous != identities else { return }
         for identity in previous where !identities.contains(identity) {
             sources[identity]?.consumerCount -= 1
         }
         for identity in identities where !previous.contains(identity) {
             sources[identity]?.consumerCount += 1
         }
-        if identities.isEmpty { sourceIdentitiesByLayer.removeValue(forKey: layerID) }
-        else { sourceIdentitiesByLayer[layerID] = identities }
+        sourceIdentitiesByLayer[layerID] = identities.isEmpty ? nil : identities
+        observationIndexByLayer[layerID] = identities.first.flatMap { sources[$0]?.observationIndex }
     }
 
     private func removeSource(_ identity: SourceIdentity) -> SceneVideoTextureSource? {
         guard let entry = sources.removeValue(forKey: identity) else { return nil }
-        if let index = entry.observationIndex { ordinarySources[index] = nil }
+        if let index = entry.observationIndex {
+            ordinarySources[index] = nil
+            observationIndexByLayer = observationIndexByLayer.filter { $0.value != index }
+        }
         return entry.source
     }
 
@@ -444,11 +449,16 @@ final class SceneVideoTextureSourceRegistry {
     }
 
     func completeSceneScriptMetadataPreparation() {
+        var invalidated: Set<Int> = []
         for (identity, entry) in sources {
             guard let index = entry.observationIndex,
                   !entry.source.hasPlaybackMetadata else { continue }
             ordinarySources[index] = nil
             sources[identity]?.observationIndex = nil
+            invalidated.insert(index)
+        }
+        if !invalidated.isEmpty {
+            observationIndexByLayer = observationIndexByLayer.filter { !invalidated.contains($0.value) }
         }
     }
 
@@ -456,9 +466,7 @@ final class SceneVideoTextureSourceRegistry {
         hostTime: TimeInterval
     ) -> SceneScriptVideoFrameSnapshot {
         .init(sources: ordinarySources.map { $0?.playbackSnapshot(hostTime: hostTime) },
-            layerBindings: sourceIdentitiesByLayer.compactMapValues {
-                $0.first.flatMap { sources[$0]?.observationIndex }
-            })
+            layerBindings: observationIndexByLayer)
     }
 
     /// The fixed-point owner barrier already admitted the binding and payload.
@@ -518,6 +526,7 @@ final class SceneVideoTextureSourceRegistry {
         ordinarySources.removeAll()
         preparedSourceIdentitiesByModel.removeAll()
         sourceIdentitiesByLayer.removeAll()
+        observationIndexByLayer.removeAll()
     }
 
     deinit {

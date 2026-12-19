@@ -19,7 +19,7 @@ nonisolated extension SceneMetalRenderer {
                 snapshot: frameContext.dynamicValues)
         } ?? true
         let dynamic = frameContext.dynamicValues.cameraTransform()
-        let property = frameContext.dynamicValues.cameraPropertyProjection()
+        let property = frameContext.cameraProperties
         let shake = SceneRenderDescriptor.CameraDescriptor.ShakeDescriptor(
             enabled: property.shakeEnabled ?? camera.shake.enabled,
             amplitude: property.shakeAmplitude ?? camera.shake.amplitude,
@@ -57,11 +57,10 @@ nonisolated extension SceneMetalRenderer {
     func parallaxConfiguration(
         cameraFrame: SceneParticleCameraFrame,
         viewportSize: CGSize,
-        dynamicValues: SceneDynamicSnapshot,
+        cameraProperties property: SceneDynamicCameraPropertyProjection,
         allowsMouseParallax: Bool = true
     ) -> SceneLayerParallax.Configuration {
         let camera = renderDescriptor.camera
-        let property = dynamicValues.cameraPropertyProjection()
         let orthoSize = SIMD2<Float>(
             camera.orthoWidth ?? Float(viewportSize.width),
             camera.orthoHeight ?? Float(viewportSize.height)

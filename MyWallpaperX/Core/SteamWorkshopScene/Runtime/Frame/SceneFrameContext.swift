@@ -23,6 +23,7 @@ nonisolated struct SceneFrameTiming: Equatable, Sendable {
 nonisolated struct SceneFrameContext: Equatable, Sendable {
     let timing: SceneFrameTiming
     let dynamicValues: SceneDynamicSnapshot
+    let cameraProperties: SceneDynamicCameraPropertyProjection
     let canvasSize: CGSize
     let screenSize: CGSize
     let pointer: SceneSurfacePointerState
@@ -43,10 +44,12 @@ nonisolated struct SceneFrameContext: Equatable, Sendable {
         cameraParallaxMouseInfluence: Float = 1,
         allowsMouseParallax: Bool = true,
         materialFunctionMutations: [SceneScriptMaterialFunctionMutation] = [],
-        audioSpectrum: SceneAudioSpectrumSnapshot
+        audioSpectrum: SceneAudioSpectrumSnapshot,
+        cameraProperties: SceneDynamicCameraPropertyProjection? = nil
     ) {
         self.timing = timing
         self.dynamicValues = dynamicValues
+        self.cameraProperties = cameraProperties ?? dynamicValues.cameraPropertyProjection()
         self.canvasSize = canvasSize
         self.screenSize = screenSize
         self.pointer = pointer

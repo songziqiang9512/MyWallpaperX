@@ -23,6 +23,7 @@ REGISTRY_SWIFT_SOURCES = [
     *(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene" / path for path in [
         "Systems/Properties/SceneDynamicSnapshot.swift", "Systems/Media/SceneAudioSpectrum.swift",
         "Runtime/Frame/SceneSurfacePointerState.swift", "Runtime/Frame/SceneFrameContext.swift",
+        "Systems/Properties/SceneDynamicSnapshot+Camera.swift",
     ]),
     REPOSITORY_ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift",
 ]

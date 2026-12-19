@@ -87,7 +87,9 @@ nonisolated extension SceneMetalRenderer {
             guard initialVideoPresentation?.hasUnavailableVideo != true,
                   !lastSubmittedPresentationSources.isEmpty,
                   !pendingSources.isSubset(of: lastSubmittedPresentationSources),
-                  !lastSubmittedPresentationSources.isSubset(of: readySources.union(pendingSources)) else {
+                  lastSubmittedPresentationSources.contains(where: {
+                      !readySources.contains($0) && !pendingSources.contains($0)
+                  }) else {
                 switchDeadline = nil
                 return true
             }

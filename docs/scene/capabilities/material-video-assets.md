@@ -18,6 +18,7 @@ Sound 使用独立的 SoundPlaybackProgram/Registry、voice 和局部播放计�
 
 Lifecycle 在单调宿主时间上持播放位置与意图，Source 持同 item/目标/UUID 的定位状态。视频取帧、脚本查询、局部速度和暂停/恢复消费同一时间。作品模拟速度与媒体分离，Sound 随机间隔也走同一个宿主时间。currentTime/stop、真实 EOF 及影响 duration 映射的 loop 变化可请求定位。普通 play/rate/恢复只重锚，不每帧 seek。
 
+- Registry 在绑定或清理不可用 metadata 时更新 SceneScript 的首设备行号；每次脚本读取只采各源当前位置。较低设备无 metadata 时不切到下一设备，已发布快照不受后来绑定或退休影响。
 - Registry 在 Session 暂停时将宿主时间传给新建的普通和素材视频源。首帧等待期间视频保持起始位置，恢复后由同一媒体时钟继续推进。
 - 定位完成只记录 backend 事实，不修改逻辑时钟或立即发布。后续 prepare 按最新视频位置取图。失败保 last-ready。
 - Source 至多保一份未发布 decoded payload。同源同目标可复用，但新定位、目标变化、stop/退出使候选和旧 token 失效；6→2→6 必须产生新的定位关系。
@@ -52,7 +53,7 @@ Bridge 对同源的各 Surface 采用同一绑定与共享帧快照，在取像�
 
 当前等待上限为决策点 hostTime 后250ms，不因新 layer ID 或连续改选续期。同源换 ID、optional 增添、隐藏/离屏源和首次启动不冒充该切换。新帧 ready、永久不可用或到期即退出；group/named/effect 的一般依赖不从此直接路径推断。
 
-暂停期沿原资源重试；prepared→submit、共享 provider commit/discard 与正常 stop/drain 保持。当前可见性资格使用实际 quad/alpha，不能拿初始 visible 一个字段推导所有解码需求。
+暂停期沿原资源重试；每屏 prepared→submit 完成后只汇总是否有提交和是否延后，不保留临时逐屏结果。首次呈现仍使用同一批实际提交的 Surface；任一屏提交则保留共享 provider 发布，否则丢弃。正常 stop/drain 不变。当前可见性资格使用实际 quad/alpha，不能拿初始 visible 一个字段推导所有解码需求。
 
 <a id="sound"></a>
 ## Sound 与命令

@@ -20,6 +20,7 @@ nonisolated final class SceneDynamicLayerRenderTopologyCache {
 
     private var revision: UInt64?
     private var projection: Projection?
+    var hasProjection: Bool { projection != nil }
     private(set) var lastResolveWasCacheHit = false
 
     @discardableResult
@@ -36,12 +37,19 @@ nonisolated final class SceneDynamicLayerRenderTopologyCache {
         topology: SceneScriptLayerTopologySnapshot,
         dependencyRuntime: SceneDependencyFrameRuntime,
         resolvedMaterialLayerIDs: Set<Int>
-    ) -> Projection {
-        if revision == topology.topologyRevision, let projection {
+    ) -> Projection? {
+        if revision == topology.topologyRevision {
             lastResolveWasCacheHit = true
             return projection
         }
         lastResolveWasCacheHit = false
+        revision = topology.topologyRevision
+        guard !topology.dynamicLayers.isEmpty
+            || topology.renderOrderLayerIDs != baseDescriptor.renderOrderLayerIDs
+            || !topology.destroyedAuthoredLayerIDs.isEmpty else {
+            projection = nil
+            return nil
+        }
         let descriptor = baseDescriptor.applying(topology)
         let layersByID = Dictionary(
             uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) }
@@ -79,7 +87,6 @@ nonisolated final class SceneDynamicLayerRenderTopologyCache {
                 $0.utilityLayer?.framebufferSource == nil ? nil : $0.id
             })
         )
-        revision = topology.topologyRevision
         self.projection = projection
         return projection
     }

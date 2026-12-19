@@ -91,7 +91,7 @@ nonisolated extension SceneMetalRenderer {
             cameraFrame: cameraFrame,
 
             viewportSize: viewportSize,
-            dynamicValues: frameContext.dynamicValues,
+            cameraProperties: frameContext.cameraProperties,
             allowsMouseParallax: frameContext.allowsMouseParallax
         )
         if parallaxConfiguration.enabled && !staticModelResources.isEmpty {

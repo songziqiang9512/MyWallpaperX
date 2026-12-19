@@ -40,17 +40,9 @@ extension SceneDesktopWallpaperSession.Surface {
         for (id, mutations) in puppetBoneMutationsByLayer {
             puppetPlaybackStates[id]?.apply(scriptBoneMutations: mutations)
         }
-        let cameraProperty = dynamicValues.cameraPropertyProjection()
-        let parallaxDelay = cameraProperty.parallaxDelay
-            ?? metalView.renderer.renderDescriptor.camera.parallaxDelay
-        let parallaxMouseNormalized = metalView.parallaxPointerSmoother.advance(
-            delta: timing.simulationFrameTime,
-            delay: parallaxDelay
-        )
-        let frameContext = metalView.makeFrameContext(
-            timing: timing, dynamicValues: dynamicValues,
-            materialFunctionMutations: materialFunctionMutations,
-            parallax: parallaxMouseNormalized, audioSpectrum: audioSpectrum
+        let frameContext = metalView.makeSmoothedFrameContext(
+            timing: timing, dynamicValues: dynamicValues, materialFunctionMutations: materialFunctionMutations,
+            audioSpectrum: audioSpectrum, advancesParallax: true
         )
         let spriteAnimationPlaybackTimes = spriteTimes
         // Paused redraws still consume the previous adopted frame's source and particle resources.
