@@ -115,8 +115,11 @@ nonisolated enum SceneOffscreenResolutionPolicy {
     static func reducedWorkingSets(
         _ candidates: [(layer: Int, extent: SIMD2<Int>, screen: Bool)]
     ) -> [Set<Int>] {
+        // All consumers of one pair move together. There is no reduced
+        // alternative, so do not materialize a grouping for that case.
+        guard let extent = candidates.first?.extent,
+              candidates.dropFirst().contains(where: { $0.extent != extent }) else { return [] }
         let groups = Dictionary(grouping: candidates, by: \.extent)
-        guard groups.count > 1 else { return [] }
         let screens = groups.filter { $0.value.contains(where: \.screen) }
         let priority = screens.isEmpty ? groups : screens
         func smaller(_ a: SIMD2<Int>, _ b: SIMD2<Int>) -> Bool {

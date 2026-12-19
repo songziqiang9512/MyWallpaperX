@@ -256,20 +256,20 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
             guard let victimIndex, let index = index(of: values[victimIndex].id, in: values)
             else { return blocked(values, byteBudget: byteBudget) }
             let victim = values[victimIndex]
-            values.remove(at: index)
+            let remaining = total - values.remove(at: index).byteCost
             if let history = victim.demotedHistory {
-                values.append(historyResident(from: victim, history: history))
+                let demoted = historyResident(from: victim, history: history)
+                // Equal-cost demotion still removes this entry from the
+                // evictable set, so the next pass can pick another victim.
+                let (next, overflow) = remaining.addingReportingOverflow(demoted.byteCost)
+                guard !overflow, next <= total else {
+                    return .rejected(reasonCode: "frame-target-eviction-invariant")
+                }
+                values.append(demoted)
+                total = next
+            } else {
+                total = remaining
             }
-            // A shared-pair graph may consist entirely of history FBOs. Its
-            // full graph and history-only projections then have equal byte
-            // cost, but demotion still removes that entry from the evictable
-            // set and lets the LRU walk continue to the next resident. This
-            // mirrors AllocationCache.evictToFit, which also permits a
-            // zero-byte demotion before considering the next victim.
-            guard let next = cost(values), next <= total else {
-                return .rejected(reasonCode: "frame-target-eviction-invariant")
-            }
-            total = next
         }
         return nil
     }

@@ -83,6 +83,14 @@ extension Harness {
         replacement[15].location = .retired
         replacement[15].submissionPinCount = 0
         checks["retired"] = evaluate(replacement, budget) == .ready
+        // The retained graphs already fill the budget; evict the idle target.
+        let spare = Preflight.Resident(
+            id: 16, location: .currentOther, graphPlan: nil, history: nil,
+            demotedHistory: nil, byteCost: 64, submissionPinCount: 0, historyPinCount: 0,
+            permitsOrderedReuse: false, isResetInvalidated: false, lastAccess: 0,
+            existedBeforeFrame: true, requiredByFrame: false
+        )
+        checks["unrelatedIdleAllocationEvictedAtExactBudget"] = evaluate(current + [spare], budget) == .ready
         replacement[15].location = .currentGraph(plans[0].key)
         checks["ambiguous"] = evaluate(replacement, budget)
             == .rejected(reasonCode: "frame-target-current-ambiguous")

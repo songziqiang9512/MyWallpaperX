@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "464b82b64ec4de59e334fa86f4a7671c7d7b9fc3181471454e947c167e5bfa9f",
+        "sourceSHA256": "2780c0dadc7d54842e7a2b3f921b18d7bb9d7b31067495af99fd118018b7bfe9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对系统声音消费、频谱交付、形变图像的缩小过滤、纹理分档及 GPU 读回入口。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对系统声音消费、频谱交付、形变图像的缩小过滤、纹理分档及 GPU 读回入口。本次另核预算退档的单共享尺寸捷径。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。"
       }
     },
     {
@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e30b83188c3b6dc627d9a189095705c4eed780901e88287eadd365510cc8e274",
+        "sourceSHA256": "0e2579e9818b5f17c5ba104d0d3c9e1bfd09f3420dd80b7c0767bc88cac02594",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。",
-        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。"
+        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。本次另核逐 stage 提交准入，以及准备和完成的 tail 投影边界。",
+        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。"
       }
     },
     {
@@ -956,13 +956,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-18",
+      "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "424504db5892195e5bea2ee5bad80805671dc3b576b195036d1e6e3869d786a6",
+        "sourceSHA256": "5b0ddd19bfed474621a225f74235209e1d4eed70077ea8def34baa407cce7e41",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。",
-        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。本次另核离屏 LRU 实际移除费用、历史余额以及暂时阻塞。",
+        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。"
       }
     },
     {

@@ -158,7 +158,7 @@
 
 - 只在图层绘制顺序和本帧已准备的事务顺序均连续时交接工作纹理。两层须读取同一主画面，覆盖整个视口，取样与回写位置一致，工作尺寸和格式相同，且两层输出均已证明不透明。前一层完成离屏输出。若后一层的输入正好是这张纹理，直接使用，否则只做一次等尺寸复制。最后一层写回主画面。沿用原提交租约，不跨帧保存。
 - 中间有绘制、裁切超出视口、透明混合、独立发布、历史或深度用途时保留原合成边界。3745828537 的两次大幅投影之间有其他图层绘制，用于验证边界保留。用[连续效果测试](../../script/tests/scene/test_scene_composition_effect_visibility_integration.py)分别检查直接复用、等尺寸复制、开关、透明度和插入绘制后的像素与抓取次数。
-- 整帧首选规格不可用时才按共享纹理对的宽高分组，最多尝试两组中间方案。有多组主画面目标时依次保留全部主画面组和面积最大的主画面组。只有一组主画面目标时先尝试同时保留最大的图像组。没有主画面组时优先保留最大图像组。跳过与首选重复的方案，最后回退到标准规格。每次由[原目标池](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneResolvedMaterialFramePreflight+Admission.swift)按整帧决定能否分配，只提交成功的整组租约。[目标池测试](../../script/tests/fixtures/SceneOffscreenPoolSharedBatchChecks.swift)覆盖同尺寸共享、部分保留、全部回退和压力解除后的恢复。
+- 整帧首选规格不可用时才按共享纹理对的宽高分组，最多尝试两组中间方案。有多组主画面目标时依次保留全部主画面组和面积最大的主画面组。只有一组主画面目标时先尝试同时保留最大的图像组。没有主画面组时优先保留最大图像组。跳过与首选重复的方案，最后回退到标准规格。若所有合格消费者只共享同一宽高，则不建分组，直接试标准规格。每次由[原目标池](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneResolvedMaterialFramePreflight+Admission.swift)按整帧决定能否分配，只提交成功的整组租约。[目标池测试](../../script/tests/fixtures/SceneOffscreenPoolSharedBatchChecks.swift)覆盖同尺寸共享、部分保留、全部回退和压力解除后的恢复。
 
 **验收与回退**
 

@@ -5,6 +5,12 @@ import Metal
 
 extension Harness {
     static func workingGridPressure(_ device: MTLDevice) -> Bool {
+        let shared = SIMD2<Int>(16, 18)
+        guard SceneOffscreenResolutionPolicy.reducedWorkingSets([]).isEmpty,
+              SceneOffscreenResolutionPolicy.reducedWorkingSets([(5, shared, true)]).isEmpty,
+              SceneOffscreenResolutionPolicy.reducedWorkingSets(
+                [(5, shared, true), (7, shared, false), (9, shared, false)]
+              ).isEmpty else { return false }
         let pool = SceneOffscreenTexturePool(device: device, pixelFormat: .bgra8Unorm, residentByteBudget: 5_200)
         // Keep the pool alive across requests so a fallback cannot stick after pressure falls.
         for (preferred, expected) in [([16, 22, 16], [16, 8, 16]), ([25, 22, 25], [8, 8, 8]),

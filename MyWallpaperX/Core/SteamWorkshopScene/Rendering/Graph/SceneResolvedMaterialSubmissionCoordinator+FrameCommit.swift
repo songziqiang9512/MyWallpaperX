@@ -39,13 +39,6 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         prepared: SceneResolvedMaterialGraphExecutor.PreparedGraph,
         blueprint: CandidateBlueprint
     ) -> Bool {
-        let effects = Set(prepared.stages.map(\.effect))
-        let generations = Set(prepared.stages.map {
-            $0.transition.transaction.allocationGeneration
-        })
-        let discardedHistoryEffects = Set(prepared.stages.compactMap { stage in
-            stage.discardedPersistentTargetState ? stage.effect : nil
-        })
         let executedCount = prepared.stages.count
         if let placementEffect = prepared.placementTailEffect {
             guard targets.leases.indices.contains(executedCount),
@@ -54,45 +47,53 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         } else if targets.leases.count != executedCount {
             return false
         }
-        guard !effects.isEmpty,
-              effects.count == executedCount,
-              generations.count == 1,
-              let generation = generations.first,
-              targets.leases.allSatisfy({ $0.generation == generation }),
-              Set(blueprint.states.keys) == effects,
-              Set(blueprint.resources.keys) == effects,
-              Set(blueprint.mappingGenerations.keys) == effects,
-              Set(prepared.historyTokensByEffect.keys).isSubset(of: effects),
-              discardedHistoryEffects.isDisjoint(
-                  with: prepared.historyTokensByEffect.keys
-              ),
-              prepared.historyTokensByEffect.values.allSatisfy({ !$0.isEmpty })
+        guard let generation = prepared.stages.first?.transition.transaction.allocationGeneration,
+              blueprint.states.count == executedCount,
+              blueprint.resources.count == executedCount,
+              blueprint.mappingGenerations.count == executedCount,
+              targets.leases.allSatisfy({ $0.generation == generation })
         else { return false }
-        return prepared.stages.allSatisfy { value in
-            guard let state = blueprint.states[value.effect],
-                  let resources = blueprint.resources[value.effect],
+
+        // Equal sizes and unique keys with successful lookups prove complete
+        // membership without constructing six temporary sets.
+        var seen = Set<Graph.EffectKey>()
+        seen.reserveCapacity(executedCount)
+        var histories = 0
+        for value in prepared.stages {
+            let effect = value.effect
+            guard seen.insert(effect).inserted,
+                  value.transition.transaction.allocationGeneration == generation,
+                  let state = blueprint.states[effect],
+                  let resources = blueprint.resources[effect],
+                  blueprint.mappingGenerations[effect] != nil,
                   state.allocationGeneration == generation else { return false }
             let identities = state.historyClosureIdentities
-            let tokens = Set(state.logicalMapping.compactMap { identity, version in
-                identities.contains(identity) ? version.token : nil
-            })
-            guard Set(resources.keys) == identities,
-                  tokens == (prepared.historyTokensByEffect[
-                      value.effect,
-                      default: []
-                  ])
-            else { return false }
-            guard value.discardedPersistentTargetState else { return true }
-            return (value.effectLocalFailureReasonCode != nil
-                    || value.effectLocalActivationBypassReasonCode != nil)
-                && !value.graph.renderTargets.isEmpty
-                && value.transition.transaction.intents.isEmpty
-                && value.transition.transaction.mappingBefore.isEmpty
-                && value.transition.transaction.mappingAfter.isEmpty
-                && value.transition.nextState.historyClosureIdentities.isEmpty
-                && value.frameResources.isEmpty
-                && value.persistentResources.isEmpty
+            guard resources.count == identities.count else { return false }
+            let expectedTokens = prepared.historyTokensByEffect[effect]
+            if let expectedTokens {
+                guard !expectedTokens.isEmpty, !value.discardedPersistentTargetState else { return false }
+                histories += 1
+            }
+            var tokens = Set<State.PhysicalToken>()
+            for identity in identities {
+                guard resources[identity] != nil else { return false }
+                if let token = state.logicalMapping[identity]?.token { tokens.insert(token) }
+            }
+            guard tokens == (expectedTokens ?? []) else { return false }
+            if value.discardedPersistentTargetState {
+                guard (value.effectLocalFailureReasonCode != nil
+                        || value.effectLocalActivationBypassReasonCode != nil),
+                      !value.graph.renderTargets.isEmpty,
+                      value.transition.transaction.intents.isEmpty,
+                      value.transition.transaction.mappingBefore.isEmpty,
+                      value.transition.transaction.mappingAfter.isEmpty,
+                      value.transition.nextState.historyClosureIdentities.isEmpty,
+                      value.frameResources.isEmpty,
+                      value.persistentResources.isEmpty
+                else { return false }
+            }
         }
+        return histories == prepared.historyTokensByEffect.count
     }
 
     func provisionalCandidateTailsLocked(
@@ -101,23 +102,8 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         prepared: SceneResolvedMaterialGraphExecutor.PreparedGraph
     ) -> [Graph.EffectKey: Tail]? {
         var tails = base
-        for value in prepared.stages {
-            guard let state = blueprint.states[value.effect],
-                  let resources = blueprint.resources[value.effect],
-                  let mapping = blueprint.mappingGenerations[value.effect]
-            else { return nil }
-            guard !state.historyClosureIdentities.isEmpty else {
-                tails.removeValue(forKey: value.effect)
-                continue
-            }
-            tails[value.effect] = .init(
-                state: state,
-                persistentResources: resources,
-                historyPin: nil,
-                mappingGeneration: mapping
-            )
-        }
-        return tails
+        return updateCandidateTailsLocked(&tails, blueprint: blueprint, prepared: prepared, commit: nil)
+            ? tails : nil
     }
 
     func committedCandidateTailsLocked(
@@ -127,23 +113,39 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         prepared: SceneResolvedMaterialGraphExecutor.PreparedGraph
     ) -> [Graph.EffectKey: Tail] {
         var tails = base
+        _ = updateCandidateTailsLocked(&tails, blueprint: blueprint, prepared: prepared, commit: commit)
+        return tails
+    }
+
+    // An incomplete effect invalidates preparation; completion keeps its
+    // previous tail. Only completion can provide a history pin.
+    private func updateCandidateTailsLocked(
+        _ tails: inout [Graph.EffectKey: Tail],
+        blueprint: CandidateBlueprint,
+        prepared: SceneResolvedMaterialGraphExecutor.PreparedGraph,
+        commit: Commit?
+    ) -> Bool {
         for value in prepared.stages {
-            guard let state = blueprint.states[value.effect],
-                  let resources = blueprint.resources[value.effect],
-                  let mapping = blueprint.mappingGenerations[value.effect]
-            else { continue }
-            guard !state.historyClosureIdentities.isEmpty else {
-                tails.removeValue(forKey: value.effect)
+            let effect = value.effect
+            guard let state = blueprint.states[effect],
+                  let resources = blueprint.resources[effect],
+                  let mapping = blueprint.mappingGenerations[effect]
+            else {
+                if commit == nil { return false }
                 continue
             }
-            tails[value.effect] = .init(
-                state: state,
-                persistentResources: resources,
-                historyPin: commit.historyPinsByEffect[value.effect],
-                mappingGeneration: mapping
-            )
+            if state.historyClosureIdentities.isEmpty {
+                tails.removeValue(forKey: effect)
+            } else {
+                tails[effect] = .init(
+                    state: state,
+                    persistentResources: resources,
+                    historyPin: commit?.historyPinsByEffect[effect],
+                    mappingGeneration: mapping
+                )
+            }
         }
-        return tails
+        return true
     }
 
     /// Installed before the first allocation commit or encoded command. Metal
