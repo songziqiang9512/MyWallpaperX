@@ -11,6 +11,8 @@
 
 [机器清单](../../../script/data/scene_dependency_baseline.json)明确允许的产品合同与存量词法边。剩余共享 digest/cache 引用分别用于错误 descriptor 摘要、显式 DEBUG observation 和 launch archive；它们不是普通成功帧整图认证。保单份实现，不能为归零公开算法或增加每 stage 诊断缓存。
 
+循环上界从已预处理的作者声明与不可变 producer 推导，uniform 投影从作者绑定与反射字段准备静态编码和动态 schema。两者均只由 Compilation/Material 的准备入口调用，随同一 Program 交给 Rendering；原 renderer 不引用 raw declaration 或 producer 分类器。
+
 <a id="scanner"></a>
 ## 扫描、变更与上限
 

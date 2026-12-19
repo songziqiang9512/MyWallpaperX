@@ -43,6 +43,7 @@ class CIReleaseRoutingTests(unittest.TestCase):
             'script/tests/fixtures/SceneDependencyRenderPlanTestSupport.swift': 'test_scene_dependency_render_plan',
             'script/tests/fixtures/scene_timeline_combined_cases.py': 'test_scene_timeline_target_compiler',
             'script/tests/fixtures/variant_analysis_v22/multi-seven.json': 'test_scene_persistent_cache_behavior',
+            'script/tests/fixtures/WebLegacyMediaDemandChecks.js': 'test_web_audio_demand',
         }
         for path, consumer in cases.items():
             with self.subTest(path=path):

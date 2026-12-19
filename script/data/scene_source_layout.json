@@ -90,6 +90,8 @@
           "SceneResolvedMaterialVariantAnalysisCache.swift",
           "ScenePersistentSamplerRecord.swift",
           "SceneResolvedMaterialRuntimeCatalog.swift",
+          "SceneResolvedMaterialRuntimeLoopBoundResolver.swift",
+          "SceneResolvedMaterialUniformProjection.swift",
           "SceneResolvedMaterialScriptBindingClassifier.swift",
           "SceneResolvedMaterialShaderSchema+Reachability.swift",
           "SceneResolvedMaterialShaderSchema+SamplerPurpose.swift",
@@ -293,12 +295,10 @@
         "file_globs": [
           "SceneAuthoredShaderFrameInputs+FrameContext.swift",
           "SceneAuthoredShaderFrameInputs.swift",
-          "SceneResolvedMaterialRuntimeLoopBoundResolver.swift",
           "SceneResolvedMaterialTextureResolver+GraphSelection.swift",
           "SceneResolvedMaterialTextureResolver.swift",
           "SceneResolvedMaterialTextureSelection.swift",
-          "SceneResolvedMaterialUniformEncoder.swift",
-          "SceneResolvedMaterialUniformProjection.swift"
+          "SceneResolvedMaterialUniformEncoder.swift"
         ],
         "responsibility": "Bindings: Prepared-product consumption, live frame binding, GPU encoding and unique output lifecycle."
       },

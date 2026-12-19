@@ -220,7 +220,7 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
         self.assertEqual(set(uniform), {
             'MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/SceneAuthoredShaderLightingInputs.swift',
             'MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift',
-            'MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformProjection.swift',
+            'MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialUniformProjection.swift',
             'MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialProgram+PreparedUniformResolution.swift',
         })
         self.assertEqual(sampler, (
@@ -290,8 +290,12 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
         self.assertIn(lookup_input, model)
         self.assertTrue(all("/Compilation/Material/" in path for path in model
                             if path not in {neutral_input, lookup_input}))
-        self.assertIn(shared_query, uniform)
-        self.assertTrue(all("/Rendering/" in path for path in uniform if path != shared_query))
+        self.assertEqual(
+            {path for path in uniform if "/Compilation/Material/" in path},
+            {shared_query, 'MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialUniformProjection.swift'},
+        )
+        self.assertTrue(all("/Rendering/" in path for path in uniform
+                            if "/Compilation/Material/" not in path))
         self.assertTrue(all("/Rendering/Bindings/" in path for path in texture_finalization
                             if Path(path).name.startswith("SceneResolvedMaterialTextureResolver")))
         self.assertEqual(len(set(complete)), len(complete))

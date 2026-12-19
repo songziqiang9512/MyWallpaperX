@@ -929,9 +929,9 @@
       "lastReviewed": "2026-11-23",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2ac9c3eb751390afe86d34851743da4552276ad1a6ea054db56e5a19f82b6b6d",
+        "sourceSHA256": "7e83a2f9dfb4471c56cf0c325a02ea9f71dc89cb4f52b10616e1dc43de9bb1fa",
         "method": "document_registry --audit + document_health --check",
-        "scope": "当前源码职责、工具入口与文档引用核对。",
+        "scope": "当前源码职责、工具入口与文档引用核对。核启动准备期间的循环上界推导与 uniform ABI 均由 Compilation/Material 实际调用，不由 Rendering 解释。",
         "limitations": "文档核对未新增App、GPU、官方对照或性能运行。"
       }
     },
