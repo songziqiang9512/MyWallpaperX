@@ -1780,6 +1780,16 @@
       ]
     },
     {
+      "id": "scene-webm-payload-retirement",
+      "patterns": [
+        "script/tests/fixtures/SceneWebMPayloadRetirement.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+Shutdown.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Activation.swift"
+      ],
+      "modules": ["test_scene_material_video_payload_lifetime"]
+    },
+    {
       "id": "scene-material-copy-history-harness",
       "patterns": [
         "script/tests/fixtures/SceneMaterialCopyHistoryRenderingHarness.swift",

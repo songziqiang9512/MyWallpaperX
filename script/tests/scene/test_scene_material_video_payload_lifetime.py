@@ -70,3 +70,87 @@ class SceneMaterialVideoPayloadLifetimeTests(unittest.TestCase):
                         "unexpectedCodecCannotReplacePreparedContract",
                     })
                     print(f"{mode}: 11 checks; 29 MiB synthetic Data freed; 5 no-release controls fail")
+
+    def test_retirement_joins_the_registered_webm_worker(self):
+        """Real worker/registry/Session/Host bodies with controlled native leaves."""
+        fixture = (ROOT / "script/tests/fixtures/SceneWebMPayloadRetirement.swift").read_text()
+        providers = SCENE / "Resources/Providers"
+        runtime = SCENE / "Runtime/Session"
+        products = (
+            providers / "SceneVideoTextureSource.swift",
+            providers / "SceneVideoTextureSourceRegistry.swift",
+            runtime / "SceneDesktopWallpaperSession.swift",
+            runtime / "SceneDesktopWallpaperSession+Shutdown.swift",
+            runtime / "SceneDesktopWallpaperHost+Activation.swift",
+        )
+
+        def declaration(source, start):
+            position = source.index(start)
+            body = function_body(source, start)
+            return source[position:source.index("{", position)] + body
+
+        drain = "private let webMPayloadDrain: DispatchGroup?"
+
+        def assemble(video, registry, session, shutdown, host):
+            bind = session[session.index("videoTextureSourceRegistry = SceneVideoTextureSourceRegistry("):]
+            bind = bind[:bind.index("\n        )") + len("\n        )")]
+            payload_entry = declaration(registry,
+                "private func source(\n        sourceKey: SceneTextureLoader.SourceKey,\n        owner: SceneVideoTexturePlaybackOwner,\n        layerID: Int? = nil,\n        cacheDirectory: URL,")
+            setup = {
+                "PAYLOAD_INITIALIZER": declaration(video, "convenience init?("),
+                "PREPARE_WEBM": declaration(video, "private func prepareWebMPayload("),
+                "PREPARE_ITEM": declaration(video, "private func prepareItem("),
+                "STOP_SOURCE": declaration(video, "func stop()"),
+                "REGISTRY_DRAIN": drain if drain in registry else "",
+                "SOURCE_DRAIN_ARG": "\n".join(
+                    line.strip() for line in payload_entry.splitlines()
+                    if line.strip().startswith("webMPayloadDrain:")
+                ),
+                "INIT_REGISTRY": declaration(registry, "init(\n        epoch: UInt64,"),
+                "SOURCE_REGISTRY": declaration(registry, "private func source(\n        sourceKey: SceneTextureLoader.SourceKey,\n        owner: SceneVideoTexturePlaybackOwner,\n        layerID: Int? = nil,\n        device: MTLDevice,\n        makeSource:"),
+                "STOP_REGISTRY": declaration(registry, "func stop()"),
+                "SESSION_DRAIN": declaration(shutdown, "func stopAndDrainGPU("),
+                "SESSION_FINISH": declaration(shutdown, "private func finishDrain("),
+                "HOST_RETIRE": declaration(host, "func retire(_ session:"),
+                "HOST_RELEASE": declaration(host, "func whenRequestResourcesReleased("),
+            }
+            source = fixture.replace("/* SESSION_BIND */", bind)
+            for marker, value in setup.items():
+                source = source.replace("// " + marker, value)
+            return source
+
+        source = assemble(*(path.read_text() for path in products))
+        compare = os.environ.get("MWX_WEBM_RETIREMENT_COMPARE_WITH")
+        if compare:
+            before = assemble(*(subprocess.check_output(["git", "show",
+                f"{compare}:{path.relative_to(ROOT)}"], cwd=ROOT, text=True) for path in products))
+        else:
+            before = source.replace("drain?.enter()", "").replace("drain?.leave()", "")
+        compiler = [os.environ["SWIFTC"]] if "SWIFTC" in os.environ else (
+            ["xcrun", "swiftc"] if sys.platform == "darwin" else [shutil.which("swiftc") or "swiftc"]
+        )
+        with tempfile.TemporaryDirectory(prefix="mwx-webm-retirement-") as directory:
+            swift = Path(directory) / "Fixture.swift"
+            binary = Path(directory) / "fixture"
+
+            def run(text, mode):
+                swift.write_text(text)
+                compiled = subprocess.run([*compiler, mode, "-parse-as-library", "-swift-version", "5",
+                    "-default-isolation", "MainActor", "-warnings-as-errors", str(swift), "-o", str(binary)],
+                    capture_output=True, text=True, timeout=60)
+                self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+                executed = subprocess.run([binary], capture_output=True, text=True, timeout=15)
+                self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
+                return json.loads(executed.stdout)
+
+            for mode in ("-Onone", "-O"):
+                with self.subTest(mode=mode):
+                    checks = run(source, mode)
+                    self.assertEqual(len(checks), 18)
+                    self.assertFalse([name for name, passed in checks.items() if not passed], checks)
+                    premature = run(before, mode)
+                    self.assertEqual(set(checks), set(premature))
+                    self.assertEqual({name for name, passed in premature.items() if not passed}, {
+                        "RemuxReceiptWaitsForWorker", "PublishingReceiptWaitsForWorker",
+                    })
+                    print(f"{mode}: {len(checks)} checks; 2 premature-release controls fail")

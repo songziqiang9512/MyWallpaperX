@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreVideo
+import Dispatch
 import Metal
 
 final class SceneVideoTextureSource {
@@ -137,6 +138,7 @@ final class SceneVideoTextureSource {
         device: MTLDevice,
         capturesLifecycleObservations: Bool = false,
         packageIdentity: SceneResourceView.PackageIdentity? = nil,
+        webMPayloadDrain: DispatchGroup? = nil,
         onWebMPrepared: (@Sendable (SceneVideoOwnedFile.Writer) throws -> Void)? = nil
     ) {
         let file: SceneVideoOwnedFile
@@ -158,7 +160,7 @@ final class SceneVideoTextureSource {
         self.init(owner: owner, fileLease: file, installPreparedItem: !isWebM,
             device: device, capturesLifecycleObservations: capturesLifecycleObservations)
         if let writer {
-            prepareWebMPayload(mp4PayloadData, output: writer, onPrepared: onWebMPrepared)
+            prepareWebMPayload(mp4PayloadData, output: writer, drain: webMPayloadDrain, onPrepared: onWebMPrepared)
         }
     }
 
@@ -216,14 +218,18 @@ final class SceneVideoTextureSource {
     }
 
     private func prepareWebMPayload(
-        _ data: Data, output: SceneVideoOwnedFile.Writer,
+        _ data: Data, output: SceneVideoOwnedFile.Writer, drain: DispatchGroup?,
         onPrepared: (@Sendable (SceneVideoOwnedFile.Writer) throws -> Void)?
     ) {
         let file = output.file
+        drain?.enter()
         let worker = Task.detached(priority: .utility) {
             // Cancellation is cooperative. Keep the destination lease until
             // the actual writer exits, even after Source.stop releases it.
-            defer { withExtendedLifetime(file) {} }
+            defer {
+                withExtendedLifetime(file) {}
+                drain?.leave()
+            }
             try await SceneVideoPayloadPreparation.writeWebM(data, to: output)
             try Task.checkCancellation()
             try onPrepared?(output)
@@ -236,7 +242,6 @@ final class SceneVideoTextureSource {
         itemPreparationID = preparationID
         if payloadWriter == nil { installItem(file) }
         itemPreparation = Task { @MainActor [weak self] in
-            defer { withExtendedLifetime(file) {} }
             do {
                 if let payloadWriter {
                     try await withTaskCancellationHandler {

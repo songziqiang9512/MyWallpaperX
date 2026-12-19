@@ -67,6 +67,7 @@ final class SceneVideoTextureSourceRegistry {
 
     private let epoch: UInt64
     private let capturesLifecycleObservations: Bool
+    private let webMPayloadDrain: DispatchGroup?
     private var sources: [SourceIdentity: RegisteredSource] = [:]
     /// Source rows stay stable for this launch; native incarnations prevent handle ABA.
     private var ordinarySources: [SceneVideoTextureSource?] = []
@@ -83,11 +84,13 @@ final class SceneVideoTextureSourceRegistry {
     init(
         epoch: UInt64,
         capturesLifecycleObservations: Bool = false,
-        pausedHostTime: TimeInterval? = nil
+        pausedHostTime: TimeInterval? = nil,
+        webMPayloadDrain: DispatchGroup? = nil
     ) {
         self.epoch = epoch
         nextUserPropertyEpoch = epoch
         self.capturesLifecycleObservations = capturesLifecycleObservations
+        self.webMPayloadDrain = webMPayloadDrain
         self.pausedHostTime = pausedHostTime
     }
 
@@ -292,6 +295,7 @@ final class SceneVideoTextureSourceRegistry {
                     cacheDirectory: cacheDirectory, device: device,
                     capturesLifecycleObservations: capturesLifecycleObservations,
                     packageIdentity: packageIdentity,
+                    webMPayloadDrain: webMPayloadDrain,
                     onWebMPrepared: onWebMPrepared
                 )
             }

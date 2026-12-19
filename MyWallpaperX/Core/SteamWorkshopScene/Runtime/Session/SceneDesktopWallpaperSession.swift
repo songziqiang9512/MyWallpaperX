@@ -360,7 +360,8 @@ final class SceneDesktopWallpaperSession {
         videoTextureSourceRegistry = SceneVideoTextureSourceRegistry(
             epoch: nextVideoProviderEpoch,
             capturesLifecycleObservations: context.capturesExecutionObservations,
-            pausedHostTime: sceneClock.isPaused ? CACurrentMediaTime() : nil
+            pausedHostTime: sceneClock.isPaused ? CACurrentMediaTime() : nil,
+            webMPayloadDrain: retiringSurfaceDrain
         )
         sceneScriptPuppetPoseSurface = nil
         launchContext = context
