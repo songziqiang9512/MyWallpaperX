@@ -26,13 +26,29 @@ final class AppKitDetailHostViewController: NSViewController {
     }
 
     private var hostsOnlinePage = false
+    private var isPresenting = false
+    private var pendingPresentation: (NSViewController, Bool)?
 
     func present(_ controller: NSViewController, online: Bool = false) {
+        // Native layout and provider lifecycle can request another page on
+        // this stack. Finish this hierarchy before presenting the latest one.
+        pendingPresentation = (controller, online)
+        guard !isPresenting else { return }
+        isPresenting = true
+        defer { isPresenting = false }
+        while let (next, online) = pendingPresentation {
+            pendingPresentation = nil
+            replaceHostedController(next, online: online)
+        }
+    }
+
+    private func replaceHostedController(_ controller: NSViewController, online: Bool) {
         loadViewIfNeeded()
         guard hostedController !== controller else { return }
         contentRevealTimer?.invalidate()
         contentRevealTimer = nil
         contentRevealGeneration &+= 1
+        let generation = contentRevealGeneration
         clearPendingHandoff()
         // A committed transition clears its ticket but may leave the outgoing
         // snapshot in the host. The next page starts from a clean host.
@@ -43,52 +59,48 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         let outgoing = hostedController
         (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
-        let outgoingCollection = outgoing.flatMap { firstCollection(in: $0.view) }
         let animated = shouldAnimateIncoming
+        let outgoingCollection = animated ? outgoing.flatMap { firstCollection(in: $0.view) } : nil
         let crossesOnlinePage = online || hostsOnlinePage
+        // Capture while only the outgoing child is mounted. Mounting the next
+        // provider can run entry work and deliver willDisplay synchronously.
+        let transitions = (controller as? WallpaperLibraryGridController)?.cardTransitionController
+            ?? (outgoing as? WallpaperLibraryGridController)?.cardTransitionController
+            ?? cardTransitions
+        transitionController = transitions
+        let ticket = transitions.begin(outgoingCollection == nil ? .firstLoad : .routeChange, collection: outgoingCollection,
+            overlayHost: view, policy: crossesOnlinePage ? .online(animated: animated) : .init(animated: animated))
+        transitionTicket = ticket
         hostsOnlinePage = online
         hostedController = controller
         addChild(controller)
         let child = controller.view
         child.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(child)
+        if let grid = controller as? WallpaperLibraryGridController {
+            grid.onCardWillDisplay = { [weak self, weak grid] item in
+                guard let self, let grid, generation == self.contentRevealGeneration else { return }
+                self.incomingCardWillDisplay(item, collection: grid.collection)
+            }
+        }
+        transitions.mountIncoming(child, in: view)
         NSLayoutConstraint.activate([
             child.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             child.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             child.topAnchor.constraint(equalTo: view.topAnchor),
             child.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        // Register the local-grid and Pixabay display hooks before laying the
-        // child out: the whole first-screen willDisplay batch can otherwise fire
-        // before the host has a callback and leave prepared cards transparent.
-        transitionController = (controller as? WallpaperLibraryGridController)?.cardTransitionController
-            ?? (outgoing as? WallpaperLibraryGridController)?.cardTransitionController
-            ?? cardTransitions
-        transitionTicket = currentTransitionController.begin(outgoingCollection == nil ? .firstLoad : .routeChange,
-            collection: outgoingCollection, overlayHost: view,
-            policy: crossesOnlinePage ? .online(animated: animated) : .init(animated: animated))
-        if let outgoingCollection {
-            currentTransitionController.prepareVisible(in: outgoingCollection, for: transitionTicket!)
-        }
         outgoing?.view.removeFromSuperview()
         outgoing?.removeFromParent()
-        if let grid = controller as? WallpaperLibraryGridController {
-            let generation = contentRevealGeneration
-            grid.onCardWillDisplay = { [weak self, weak grid] item in
-                guard let self, let grid, generation == self.contentRevealGeneration else { return }
-                self.incomingCardWillDisplay(item, collection: grid.collection)
-            }
-        }
         view.layoutSubtreeIfNeeded()
+        guard animated else { finishTransition(in: child); return }
         if let incomingCollection = firstCollection(in: child) {
             commitIncomingCardsIfReady(collection: incomingCollection, displayedItems: pendingDisplayedItems)
         }
-        if animated {
-            if transitionTicket != nil { monitorIncomingContent(in: child) }
-        } else { finishTransition(in: child) }
+        if transitionTicket != nil { monitorIncomingContent(in: child) }
     }
 
     private func firstCollection(in root: NSView) -> NSCollectionView? {
+        guard !root.isHidden, root.alphaValue > 0 else { return nil }
         if let collection = root as? NSCollectionView { return collection }
         for child in root.subviews {
             if let collection = firstCollection(in: child) { return collection }
@@ -96,6 +108,14 @@ final class AppKitDetailHostViewController: NSViewController {
         return nil
     }
 
+    private func isVisibleCollection(_ collection: NSCollectionView, in root: NSView) -> Bool {
+        var view: NSView? = collection
+        while let current = view, !current.isHidden, current.alphaValue > 0 {
+            if current === root { return true }
+            view = current.superview
+        }
+        return false
+    }
 
     private var shouldAnimateIncoming: Bool {
         animatesPageTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -109,13 +129,9 @@ final class AppKitDetailHostViewController: NSViewController {
 
     private func receiveIncomingDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
         guard let ticket = transitionTicket else { return }
-        guard let root = hostedController?.view,
-              collection === root || collection.isDescendant(of: root) else { return }
+        guard let root = hostedController?.view, isVisibleCollection(collection, in: root) else { return }
         guard shouldAnimateIncoming else {
-            currentTransitionController.cancel(ticket)
-            transitionTicket = nil
-            clearPendingHandoff()
-            contentRevealTimer?.invalidate(); contentRevealTimer = nil
+            cancelReveal(ticket)
             return
         }
         if pendingCollection !== collection {
@@ -151,33 +167,46 @@ final class AppKitDetailHostViewController: NSViewController {
         pendingCommitScheduled = false
     }
 
+    // Native layer/overlay work may invoke view callbacks. Remove the old
+    // receipt before asking the old owner to touch the hierarchy.
+    private func retireReveal() {
+        transitionTicket = nil
+        clearPendingHandoff()
+        contentRevealTimer?.invalidate()
+        contentRevealTimer = nil
+    }
+
+    private func cancelReveal(_ ticket: GridCardTransitionController.Ticket) {
+        let transitions = currentTransitionController
+        retireReveal()
+        transitions.cancel(ticket)
+    }
+
     private func commitIncomingCardsIfReady(collection: NSCollectionView? = nil,
                                             displayedItems: [NSCollectionViewItem] = []) {
         guard let ticket = transitionTicket else { return }
         guard shouldAnimateIncoming else {
-            currentTransitionController.cancel(ticket)
-            transitionTicket = nil
-            clearPendingHandoff()
-            contentRevealTimer?.invalidate(); contentRevealTimer = nil
+            cancelReveal(ticket)
             return
         }
         guard let root = hostedController?.view, root.window != nil else { return }
         let collection = collection ?? pendingCollection ?? firstCollection(in: root)
-        guard let collection, collection === root || collection.isDescendant(of: root) else { return }
+        guard let collection, isVisibleCollection(collection, in: root) else { return }
+        let generation = contentRevealGeneration
+        let transitions = currentTransitionController
         let displayed = pendingCollection === collection ? displayedItems : []
         let visible = collection.visibleItems()
-        guard !visible.isEmpty || !displayed.isEmpty else { return }
-        currentTransitionController.commit(ticket, visibleItems: visible, displayedItems: displayed)
-        transitionTicket = nil
-        clearPendingHandoff()
-        contentRevealTimer?.invalidate(); contentRevealTimer = nil
+        guard generation == contentRevealGeneration, transitionTicket == ticket,
+              !visible.isEmpty || !displayed.isEmpty else { return }
+        retireReveal()
+        transitions.commit(ticket, visibleItems: visible, displayedItems: displayed)
     }
 
     private func commitIncomingCardsIfReadyFromHostDisplay() {
         guard transitionTicket != nil else { return }
         guard let root = hostedController?.view, root.window != nil else { return }
         let collection = pendingCollection ?? firstCollection(in: root)
-        guard let collection, collection === root || collection.isDescendant(of: root) else { return }
+        guard let collection, isVisibleCollection(collection, in: root) else { return }
         let displayed = pendingCollection === collection ? pendingDisplayedItems : []
         commitIncomingCardsIfReady(collection: collection, displayedItems: displayed)
     }
@@ -189,10 +218,7 @@ final class AppKitDetailHostViewController: NSViewController {
             Task { @MainActor [weak self] in
                 guard let self, generation == self.contentRevealGeneration,
                       let ticket = self.transitionTicket else { return }
-                self.currentTransitionController.cancel(ticket)
-                self.transitionTicket = nil
-                self.clearPendingHandoff()
-                self.contentRevealTimer = nil
+                self.cancelReveal(ticket)
             }
         }
     }
@@ -203,20 +229,16 @@ final class AppKitDetailHostViewController: NSViewController {
             clearPendingHandoff()
             return
         }
-        if !shouldAnimateIncoming {
-            currentTransitionController.cancel(ticket)
+        if shouldAnimateIncoming,
+           let collection = pendingCollection ?? firstCollection(in: root),
+           isVisibleCollection(collection, in: root) {
+            let displayed = pendingCollection === collection ? pendingDisplayedItems : []
+            let transitions = currentTransitionController
+            retireReveal()
+            transitions.commit(ticket, visibleItems: collection.visibleItems(), displayedItems: displayed)
         } else {
-            let collection = pendingCollection ?? firstCollection(in: root)
-            if let collection, collection === root || collection.isDescendant(of: root) {
-                let displayed = pendingCollection === collection ? pendingDisplayedItems : []
-                currentTransitionController.commit(ticket, visibleItems: collection.visibleItems(),
-                                                   displayedItems: displayed)
-            } else {
-                currentTransitionController.cancel(ticket)
-            }
+            cancelReveal(ticket)
         }
-        transitionTicket = nil
-        clearPendingHandoff()
     }
 }
 

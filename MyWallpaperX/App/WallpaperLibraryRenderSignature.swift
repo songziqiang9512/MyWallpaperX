@@ -28,9 +28,19 @@ struct WallpaperLibraryRenderSignature: Equatable {
             && pendingRuntimeTicket == other.pendingRuntimeTicket
     }
 
+    struct SourceRevision: Equatable {
+        let catalog: UInt64
+        let projection: UInt64
+        let relationships: Int64
+        let resetEpoch: UUID
+    }
+
+    var sourceRevision: SourceRevision {
+        .init(catalog: catalogRevision, projection: projectionRevision, relationships: relationshipsRevision, resetEpoch: resetEpoch)
+    }
+
     func hasSameSourceInputs(as other: Self) -> Bool {
-        guard catalogRevision == other.catalogRevision, projectionRevision == other.projectionRevision,
-              relationshipsRevision == other.relationshipsRevision, resetEpoch == other.resetEpoch else { return false }
+        guard sourceRevision == other.sourceRevision else { return false }
         // Remote grids own their own rows. Only the downloaded-card projection
         // is shared; the full render signature still switches hosts and actions.
         if page.isRemoteBrowse, other.page.isRemoteBrowse, items.isEmpty, other.items.isEmpty { return true }

@@ -54,9 +54,19 @@ final class GridCardTransitionController {
         self.policy = (policy ?? Policy()).resolved
         guard self.policy.animated else { return ticket }
         if intent != .firstLoad, self.policy.snapshotOutgoing, let collection {
-            captureSnapshot(from: collection, in: overlayHost)
+            captureSnapshot(from: collection, in: overlayHost, for: ticket)
         }
         return ticket
+    }
+
+    /// The outgoing view is detached by the host, so only its bitmap
+    /// remains in front of the incoming child. No outgoing cells are hidden.
+    func mountIncoming(_ child: NSView, in host: NSView) {
+        if let snapshot, snapshot.superview === host {
+            host.addSubview(child, positioned: .below, relativeTo: snapshot)
+        } else {
+            host.addSubview(child)
+        }
     }
 
     func prepareVisible(in collection: NSCollectionView, for ticket: Ticket) {
@@ -98,8 +108,9 @@ final class GridCardTransitionController {
     func clearSnapshots() {
         cleanup?.cancel()
         cleanup = nil
-        snapshot?.removeFromSuperview()
+        let outgoing = snapshot
         snapshot = nil
+        outgoing?.removeFromSuperview()
     }
 
     func cancelAll() {
@@ -108,7 +119,7 @@ final class GridCardTransitionController {
         restorePrepared()
     }
 
-    private func captureSnapshot(from collection: NSCollectionView, in host: NSView) {
+    private func captureSnapshot(from collection: NSCollectionView, in host: NSView, for ticket: Ticket) {
         guard collection.window != nil else { return }
         let visible = collection.visibleRect
         let frame = collection.convert(visible, to: host)
@@ -116,6 +127,7 @@ final class GridCardTransitionController {
               let representation = collection.bitmapImageRepForCachingDisplay(in: visible)
         else { return }
         collection.cacheDisplay(in: visible, to: representation)
+        guard active == ticket else { return }
         let image = NSImage(size: visible.size)
         image.addRepresentation(representation)
         let snapshot = GridTransitionSnapshotView(image: image)
@@ -123,6 +135,7 @@ final class GridCardTransitionController {
         snapshot.wantsLayer = true
         snapshot.setAccessibilityElement(false)
         host.addSubview(snapshot)
+        guard active == ticket else { snapshot.removeFromSuperview(); return }
         let shrunk = centeredScale(for: NSRect(origin: .zero, size: visible.size), scale: policy.scale)
         addAnimation(snapshot.layer, key: "\(animationPrefix)-out-opacity",
                      from: 1, to: 0, duration: policy.durationOut)
@@ -132,7 +145,10 @@ final class GridCardTransitionController {
         snapshot.layer?.opacity = 0
         snapshot.layer?.transform = shrunk
         self.snapshot = snapshot
-        let work = DispatchWorkItem { [weak self] in self?.clearSnapshots() }
+        let work = DispatchWorkItem { [weak self, weak snapshot] in
+            guard let self, let snapshot, self.snapshot === snapshot else { return }
+            self.clearSnapshots()
+        }
         cleanup = work
         DispatchQueue.main.asyncAfter(deadline: .now() + policy.durationOut, execute: work)
     }

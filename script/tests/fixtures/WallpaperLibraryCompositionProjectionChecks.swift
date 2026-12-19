@@ -32,6 +32,7 @@
     var downloadedContentWrites = 0
     var downloadedContent: [WallpaperReference: WallpaperContentItem] = [:] { didSet { downloadedContentWrites += 1 } }
     var cardState: WallpaperLibraryCardStateProjection?
+    var preparedCardSourceRevision: RenderSignature.SourceRevision?
     var playlistNamesWrites = 0
     var playlistNames: [WallpaperReference: [String]] = [:] { didSet { playlistNamesWrites += 1 } }
     var sourceSnapshotWrites = 0

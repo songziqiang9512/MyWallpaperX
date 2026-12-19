@@ -24,6 +24,7 @@ import Combine
     let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
     private var sourceSnapshot: WallpaperPlaybackSequence.Snapshot?
     private var cardState: WallpaperLibraryCardStateProjection?
+    private var preparedCardSourceRevision: WallpaperLibraryRenderSignature.SourceRevision?
     private var downloadedContent: [WallpaperReference: WallpaperContentItem] = [:]
     private var playlistNames: [WallpaperReference: [String]] = [:]
     var lastRenderSignature: WallpaperLibraryRenderSignature?
@@ -666,7 +667,9 @@ import Combine
         do {
             let committed = manager.libraryPlaybackSequence.committed
             let pending = manager.libraryPlaybackSequence.pending
-            if cardState != nil, let previousSignature, signature.hasSameSourceInputs(as: previousSignature) {
+            let sourceRevision = signature.sourceRevision
+            let hasPreparedFacts = preparedCardSourceRevision == sourceRevision
+            if cardState != nil, hasPreparedFacts, let previousSignature, signature.hasSameSourceInputs(as: previousSignature) {
                 if signature.hasSamePlaybackInputs(as: previousSignature) { return }
                 let references = Set([committed?.reference, pending?.proposal.entry.reference].compactMap { $0 })
                 let canonical = try references.isEmpty ? [:] : WallpaperLibraryQuery.canonicalReferences(references, relationships: relationships)
@@ -676,46 +679,60 @@ import Combine
                     pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket, canonical: canonical)
                 return
             }
+            // Without aliases these facts belong to the source revision, not
+            // to a page. Only a successful preparation records that revision.
+            let reuseSharedFacts = relationships.aliases.isEmpty && hasPreparedFacts
             // Keep every page position. Only the first row per provider reference supplies
             // actions, but validate conflicting references too, in original order.
             let pageItems = state.queryResult.items
             var references = pageItems.map(\.reference)
             var downloadOwners: [WallpaperReference: WallpaperReference] = [:]
-            for index in catalog.downloads.indices {
-                let provider = catalog.downloads[index].providerReference
-                let reference = catalog.downloads[index].reference
-                if let first = downloadOwners[provider] {
-                    if first == reference { continue }
-                } else {
-                    downloadOwners[provider] = reference
+            if !reuseSharedFacts {
+                for index in catalog.downloads.indices {
+                    let provider = catalog.downloads[index].providerReference
+                    let reference = catalog.downloads[index].reference
+                    if let first = downloadOwners[provider] {
+                        if first == reference { continue }
+                    } else {
+                        downloadOwners[provider] = reference
+                    }
+                    references.append(reference)
                 }
-                references.append(reference)
             }
             // Downloads are included above. If the page is the entire remaining source,
             // every target is present. Keep targeted allocation for repeated download owners.
-            let coversCatalog = relationships.aliases.isEmpty && downloadOwners.count == catalog.downloads.count && (
+            let coversCatalog = relationships.aliases.isEmpty && (reuseSharedFacts ? downloadedContent.count : downloadOwners.count) == catalog.downloads.count && (
                 (catalog.images.isEmpty && pageItems.span.isIdentical(to: catalog.videos.span))
                 || (catalog.videos.isEmpty && pageItems.span.isIdentical(to: catalog.images.span)))
-            let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships,
-                scope: coversCatalog ? .sourceRows : .references(references))
-            let sourceEntries = try workspace.playbackEntries(for: references.prefix(pageItems.count), resolver: resolver)
-            downloadedContent = try downloadOwners.mapValues { try resolver.resolve($0) }
+            let sourceEntries: [WallpaperPlaybackSequence.Entry]
+            if reuseSharedFacts, references.isEmpty {
+                sourceEntries = []
+            } else {
+                let resolver = try WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships,
+                    scope: coversCatalog ? .sourceRows : .references(references))
+                sourceEntries = try workspace.playbackEntries(for: references.prefix(pageItems.count), resolver: resolver)
+                if !reuseSharedFacts { downloadedContent = try downloadOwners.mapValues { try resolver.resolve($0) } }
+            }
             let projection = try WallpaperLibraryCardStateProjection(items: pageItems, relationships: relationships,
                 committedReference: committed?.reference, sequenceTicket: committed?.ticket, runtimeTicket: manager.playbackSwitch.committed?.ticket,
                 additionalReferences: relationships.aliases.isEmpty ? [] : relationships.members.map(\.reference),
                 pendingReference: pending?.proposal.entry.reference, pendingSequenceTicket: pending?.ticket,
                 pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket)
             cardState = projection
-            let names = Dictionary(relationships.playlists.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-            playlistNames = [:]
-            for member in relationships.members {
-                if let name = names[member.playlistID] { playlistNames[projection.canonical(member.reference), default: []].append(name) }
+            if !reuseSharedFacts {
+                let names = Dictionary(relationships.playlists.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                playlistNames = [:]
+                for member in relationships.members {
+                    if let name = names[member.playlistID] { playlistNames[projection.canonical(member.reference), default: []].append(name) }
+                }
             }
             sourceSnapshot = try state.page.isRemoteBrowse ? nil : sourceEntries.first.map {
                 try workspace.capturePlaybackSnapshot(for: $0.reference,
                     resolvedProjection: (catalog.revision, relationships.revision, relationships.resetEpoch, sourceEntries))
             }
+            preparedCardSourceRevision = sourceRevision
         } catch {
+            preparedCardSourceRevision = nil
             cardState = nil; sourceSnapshot = nil; downloadedContent = [:]; playlistNames = [:]
             workspace.presentation.report(error)
         }

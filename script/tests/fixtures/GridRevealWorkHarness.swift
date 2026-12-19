@@ -54,11 +54,40 @@ class NSView: Hashable {
     let id: Int
     weak var parent: NSView?
     var window: Bool?
+    var subviews: [NSView] = []
+    var isHidden = false
+    var alphaValue = 1.0
+    var translatesAutoresizingMaskIntoConstraints = true
+    var superview: NSView? { parent }
+    let leadingAnchor = Anchor(), trailingAnchor = Anchor(), topAnchor = Anchor(), bottomAnchor = Anchor()
+    var onMount: (() -> Void)?
+    var onLayout: (() -> Void)?
+    struct Anchor { func constraint(equalTo _: Self) -> NSLayoutConstraint { .init() } }
+    enum Order { case below }
+    func addSubview(_ child: NSView) { addSubview(child, positioned: .below, relativeTo: nil) }
+    func addSubview(_ child: NSView, positioned _: Order, relativeTo other: NSView?) {
+        child.removeFromSuperview()
+        subviews.insert(child, at: other.flatMap { view in subviews.firstIndex { $0 === view } } ?? subviews.count)
+        child.parent = self
+        child.setWindow(window)
+        child.onMount?()
+    }
+    private func setWindow(_ value: Bool?) {
+        window = value
+        subviews.forEach { $0.setWindow(value) }
+    }
+    func removeFromSuperview() {
+        parent?.subviews.removeAll { $0 === self }
+        parent = nil
+        setWindow(nil)
+    }
+    func layoutSubtreeIfNeeded() { onLayout?() }
     init(_ id: Int) { self.id = id }
     nonisolated static func == (lhs: NSView, rhs: NSView) -> Bool { lhs === rhs }
     nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     func isDescendant(of root: NSView) -> Bool { parent.map { $0 === root || $0.isDescendant(of: root) } ?? false }
 }
+struct NSLayoutConstraint { static func activate(_: [Self]) {} }
 final class NSCollectionViewItem {
     let view: NSView
     init(_ id: Int) { view = NSView(id) }
@@ -66,14 +95,22 @@ final class NSCollectionViewItem {
 final class NSCollectionView: NSView {
     var nativeItems: [NSCollectionViewItem] = []
     var queries = 0
+    var onReadVisible: (() -> Void)?
     func visibleItems() -> [NSCollectionViewItem] {
         queries += 1
+        let callback = onReadVisible; onReadVisible = nil; callback?()
         return nativeItems
     }
 }
 final class GridCardTransitionController {
     struct Ticket: Equatable { let id: Int }
-    struct Policy { var animated = true }
+    enum Intent { case firstLoad, routeChange }
+    struct Policy {
+        var animated = true
+        var durationOut = 0.16
+        var durationIn = 0.2
+        static func online(animated: Bool) -> Self { .init(animated: animated, durationOut: 0.12, durationIn: 0.16) }
+    }
     struct Prepared {
         var allObjects: [NSView] = []
         func contains(_ card: NSView) -> Bool { allObjects.contains(card) }
@@ -81,6 +118,32 @@ final class GridCardTransitionController {
         mutating func removeAllObjects() { allObjects.removeAll() }
     }
     var active: Ticket?
+    var nextTicket = 0
+    var snapshot: NSView?
+    var traces: ((String) -> Void)?
+    var onCapture: (() -> Void)?
+    var onCancel: (() -> Void)?
+    func begin(_ intent: Intent, collection: NSCollectionView?, overlayHost: NSView, policy: Policy) -> Ticket {
+        nextTicket += 1
+        let ticket = Ticket(id: nextTicket)
+        self.policy = policy
+        active = ticket
+        if policy.animated, intent == .routeChange, let collection, collection.window != nil {
+            traces?("snapshot:\(collection.id)")
+            let overlay = NSView(-100)
+            overlayHost.addSubview(overlay)
+            snapshot = overlay
+            onCapture?()
+        }
+        return ticket
+    }
+    func prepareVisible(in collection: NSCollectionView, for ticket: Ticket) {
+        guard active == ticket, policy.animated else { return }
+        for item in collection.visibleItems() { prepare(item) }
+    }
+    func prepare(_ item: NSCollectionViewItem) { if policy.animated, active != nil { prepare(item.view) } }
+    func clearSnapshots() { snapshot?.removeFromSuperview(); snapshot = nil }
+    // ACTUAL_MOUNT_INCOMING
     var policy = Policy()
     var prepared = Prepared()
     var animations: [Int] = []
@@ -95,6 +158,8 @@ final class GridCardTransitionController {
         for card in prepared.allObjects { restore(card) }
         prepared.removeAllObjects()
         active = nil
+        clearSnapshots()
+        let callback = onCancel; onCancel = nil; callback?()
     }
     // ACTUAL_COMMIT
 }
@@ -102,6 +167,7 @@ final class GridCardTransitionController {
 final class ShellProbe {
     struct Hosted { let view: NSView }
     let currentTransitionController = GridCardTransitionController()
+    var contentRevealGeneration = 0
     var transitionTicket: GridCardTransitionController.Ticket?
     var shouldAnimateIncoming = true
     var hostedController: Hosted?
@@ -238,6 +304,10 @@ final class SteamProbe {
         host.check()
         work["shellObservedQueries"] = collection.queries - beforeObserved
         expect(shell.animations == [10, 20, 20] && host.transitionTicket == nil, "same collection delegate-only first card reveals")
+
+        let routes = routeChecks()
+        for (label, result) in routes.checks.sorted(by: { $0.key < $1.key }) { expect(result, label) }
+        work.merge(routes.work) { old, _ in old }
 
         let author = AuthorProbe()
         let rows = [AuthorProbe.Row(reference: 1), .init(reference: 2)]
