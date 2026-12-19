@@ -141,12 +141,6 @@ extension SteamWorkshopService {
         return root
     }
 
-    nonisolated static func declaredWebEntryRelativePath(data: Data?) -> String? {
-        guard let data, let project = try? JSONDecoder().decode(SteamWorkshopProject.self, from: data),
-              let file = project.file?.trimmingCharacters(in: .whitespacesAndNewlines), !file.isEmpty else { return nil }
-        return file.replacingOccurrences(of: "\\", with: "/")
-    }
-
     func webPropertyDefinitionSource(for record: SteamWorkshopDownloadRecord) -> SteamWorkshopWebPropertyDefinitionSource? {
         guard record.contentType == .web else { return nil }
         let ownSource = SteamWorkshopWebPropertyDefinitionSource(record: record)
@@ -252,18 +246,6 @@ extension SteamWorkshopService {
         }
 
         return standardizedEntryDirectory
-    }
-
-    nonisolated func webRelativePath(for fileURL: URL, under rootURL: URL) -> String {
-        let normalizedRoot = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
-        let normalizedFile = fileURL.resolvingSymlinksInPath().standardizedFileURL.path
-        guard Self.isWebPath(normalizedFile, insideRootPath: normalizedRoot) else {
-            return fileURL.lastPathComponent
-        }
-        let relativeURL = fileURL.resolvingSymlinksInPath().standardizedFileURL
-            .path.replacingOccurrences(of: normalizedRoot, with: "", options: [.anchored])
-        let relative = relativeURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return relative.isEmpty ? fileURL.lastPathComponent : relative
     }
 
     private nonisolated static let localResourceReferencePattern = try? NSRegularExpression(

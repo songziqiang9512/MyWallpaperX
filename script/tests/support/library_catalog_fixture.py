@@ -34,7 +34,6 @@ def assemble_catalog_fixture(main_fixture=None):
         "// WEB_PROJECT_GENERAL": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"), "nonisolated struct SteamWorkshopProjectGeneral:"),
         "// WEB_PROJECT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"), "nonisolated struct SteamWorkshopProject:"),
         "// WEB_ENTRY_VALIDATION": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift"), "    nonisolated func webLaunchEntryIsValid("),
-        "// DECLARED_WEB_ENTRY": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebProjectSupport.swift"), "    nonisolated static func declaredWebEntryRelativePath("),
         "// LOAD_WEB_PROJECT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift"), "    nonisolated static func loadWorkshopProject("),
         "// STEAM_LAUNCH_ADMISSION": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift"), "    func canLaunchDownloadRecord(") + "\n" + declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift"), "    func cachedCanLaunchDownloadRecord("),
     }

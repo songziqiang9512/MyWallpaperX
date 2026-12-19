@@ -149,7 +149,7 @@ CHECKS = r'''
         check(trace.rows.count == 3 && trace.rows.filter { $0.0 == "project.json" }.count == 1, "cold capture reads own/source project once plus each actual dependency once")
         try write(json.replacingOccurrences(of: "\"speed\":7", with: "\"speed\":8"), "project.json", own)
         let old = service.parseWebProjectDescriptorCore(record: record, captured: captured)!
-        check(old.presetOverrides["speed"] == .number(7), "parser consumes captured bytes instead of reopening mutable files")
+        check(old.defaultValueMap["speed"] == .number(7), "parser consumes captured bytes instead of reopening mutable files")
         check(old.staticContentSummary.usesServiceWorkerRegistration, "real origin-risk summary signal survives captured interpretation")
         trace.reset()
         let cold = await service.prepareWebPlaybackContext(for: record)!
@@ -196,7 +196,7 @@ CHECKS = r'''
         check(secondLink.descriptor.staticContentSummary.usesServiceWorkerRegistration, "retargeted dependency resolver outcome invalidates old profile")
         try fm.createDirectory(at: own.appendingPathComponent("shaders"), withIntermediateDirectories: true)
         let changedDirectory = await service.prepareWebPlaybackContext(for: record)!
-        check(changedDirectory.descriptor.sampleStructure == .shaderOrCanvasWeb, "top-level directory changes refresh structure")
+        check(changedDirectory.descriptor.runtimeRiskFlags.contains(.highLoadStructure), "top-level directory changes refresh structure")
 
         // Dependency-host definitions and shell presets remain distinct.
         try write(#"{"file":"index.html","general":{"properties":{"hostValue":{"type":"textinput","value":"host"}}}}"#, "project.json", host)
@@ -204,7 +204,7 @@ CHECKS = r'''
         var shell = record; shell.dependencyStatus = .available("host-id")
         shell.dependencyHostFolderURL = host; shell.entryURL = host.appendingPathComponent("index.html"); shell.hostRoot = host
         let pinned = await service.prepareWebPlaybackContext(for: shell)!
-        check(pinned.descriptor.propertyDefinitions.map(\.key) == ["hostValue"] && pinned.descriptor.presetOverrideMap["speed"] == .number(7), "host definitions plus shell preset")
+        check(pinned.descriptor.propertyDefinitions.map(\.key) == ["hostValue"] && pinned.descriptor.defaultValueMap["speed"] == .number(7), "host definitions plus shell preset")
         service.latest["host-id"] = record
         check(service.webPropertyDefinitionSource(for: shell)?.folderURL == host && service.builds.isEmpty, "pinned source does not rescan installed libraries")
         service.removingDownloadIDs = ["host-id"]
@@ -216,8 +216,8 @@ CHECKS = r'''
             "declared missing dependency leaves an own entry playable")
         let ownPreparation = await service.prepareWebPlaybackContext(for: ownWithoutHost)
         check(ownPreparation?.context.effectiveEntryURL == ownWithoutHost.entryURL
-            && ownPreparation?.descriptor.propertySource == .ownProject
-            && ownPreparation?.descriptor.sourceKind == .ownProject,
+            && ownPreparation?.descriptor.propertyDefinitions.map(\.key) == ["speed"]
+            && ownPreparation?.descriptor.resolvedEntryURL == ownWithoutHost.entryURL,
             "a deletion unrelated to the own entry cannot revoke its prepared projection")
         ownWithoutHost.entryURL = nil
         check(!service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredDependencyID == "host-id",

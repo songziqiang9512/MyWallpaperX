@@ -105,7 +105,7 @@ TRAVERSAL = r'''
         try write("<html></html>", "index.html", bigProject)
         try write("{\"file\":\"index.html\",\"preset\":{\"kept\":42},\"padding\":\"" + String(repeating: "x", count: 4 * 1024 * 1024) + "\"}", "project.json", bigProject)
         let bigCapture = capture(bigProject)
-        check(service.parseWebProjectDescriptorCore(record: bigProject, captured: bigCapture)!.presetOverrides["kept"] == .number(42), "large author project retains original parse")
+        check(service.parseWebProjectDescriptorCore(record: bigProject, captured: bigCapture)!.defaultValueMap["kept"] == .number(42), "large author project retains original parse")
 
 
         let malformed = try fixture("malformed-text")

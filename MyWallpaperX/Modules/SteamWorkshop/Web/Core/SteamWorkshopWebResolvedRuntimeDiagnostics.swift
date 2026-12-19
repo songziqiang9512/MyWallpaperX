@@ -1,30 +1,6 @@
 import Foundation
 
 extension SteamWorkshopService {
-    nonisolated func resolvedWebHostCapabilitySnapshot() -> ResolvedWebHostCapabilitySnapshot {
-        ResolvedWebHostCapabilitySnapshot(
-            userPropertiesLevel: .basic,
-            generalProperties: .init(
-                applyListenerLevel: .basic,
-                fpsLevel: .basic
-            ),
-            directoryNotificationsLevel: .placeholder,
-            audioListenerLevel: .basic,
-            audioStreamLevel: .basic,
-            media: .init(
-                statusLevel: .basic,
-                propertiesLevel: .basic,
-                thumbnailLevel: .basic,
-                timelineLevel: .basic,
-                playbackLevel: .basic
-            ),
-            pluginBridgeLevel: .placeholder,
-            rgbBridgeLevel: .placeholder,
-            pauseBridgeLevel: .basic,
-            volumeBridgeLevel: .basic
-        )
-    }
-
     /// BFS 消费本次作者文件观察与依赖回执，不回读记录或项目属性。
     /// 目录模式在后续项目解析取得 typed definitions 后投影。
     nonisolated func resolvedWebStaticContentSummary(

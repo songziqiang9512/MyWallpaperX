@@ -38,12 +38,40 @@ CACHE_CHECKS = r'''
                 if let data = try? Data(contentsOf: analysisURL),
                    let manifest = try? JSONDecoder().decode(SteamWorkshopWebAnalysisCacheManifest.self, from: data),
                    manifest.version == SteamWorkshopWebAnalysisCacheManifest.currentVersion,
-                   manifest.author.product.presetOverrides["speed"] == .number(expectedSpeed) { return data }
+                   manifest.author.product.defaultValueMap["speed"] == .number(expectedSpeed) { return data }
                 try await Task.sleep(for: .milliseconds(10))
             }
             fatalError("analysis writer did not finish")
         }
         let analysisOriginal = try await waitForAnalysis()
+        var legacyManifest = try JSONSerialization.jsonObject(with: analysisOriginal) as! [String: Any]
+        var legacyAuthor = legacyManifest["author"] as! [String: Any]
+        var legacyProduct = legacyAuthor["product"] as! [String: Any]
+        // Original v23 shape before the unconsumed diagnostics were retired.
+        legacyProduct["propertySource"] = ["kind": "ownProject"]
+        legacyProduct["sourceKind"] = "ownProject"
+        legacyProduct["declaredEntryRelativePath"] = "index.html"
+        legacyProduct["entrySource"] = "declaredProjectEntry"
+        legacyProduct["localization"] = ["ui_header": "Legacy labels"]
+        legacyProduct["presetOverrides"] = ["speed": ["kind": "number", "number": 7]]
+        legacyProduct["hostCapabilitySnapshot"] = [
+            "userPropertiesLevel": "basic", "generalProperties": ["applyListenerLevel": "basic", "fpsLevel": "basic"],
+            "directoryNotificationsLevel": "placeholder", "audioListenerLevel": "basic", "audioStreamLevel": "basic",
+            "media": ["statusLevel": "basic", "propertiesLevel": "basic", "thumbnailLevel": "basic",
+                "timelineLevel": "basic", "playbackLevel": "basic"],
+            "pluginBridgeLevel": "placeholder", "rgbBridgeLevel": "placeholder",
+            "pauseBridgeLevel": "basic", "volumeBridgeLevel": "basic"
+        ]
+        legacyProduct["sampleStructure"] = "propertyDrivenHTMLWeb"
+        legacyAuthor["product"] = legacyProduct
+        legacyManifest["author"] = legacyAuthor
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyManifest)
+        try legacyData.write(to: analysisURL)
+        service.webProjectDescriptorCache = [:]; trace.reset()
+        let legacyWarm = await service.prepareWebPlaybackContext(for: record)
+        check(legacyWarm.map { $0 == cold } == true && trace.rows.isEmpty && trace.parseCount == 0,
+            "old v23 diagnostics are ignored without decoding author files or changing the prepared payload")
+        try analysisOriginal.write(to: analysisURL)
         trace.reset(); ProjectionWork.reset()
         let warmMemo = await service.prepareWebPlaybackContext(for: record)!
         check(cold == warmMemo && trace.rows.isEmpty && trace.parseCount == 0, "memo warm performs no author byte reads or scan")

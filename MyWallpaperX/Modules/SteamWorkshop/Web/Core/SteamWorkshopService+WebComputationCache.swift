@@ -6,7 +6,7 @@ nonisolated struct CachedWebProjectDescriptor: Codable, Equatable, Sendable {
     let identity: WebAuthorCacheIdentity
     let fileRevisions: [WebAuthorFileRevision]
     let dependencyReferences: [WebAuthorDependencyReference]
-    let product: SteamWorkshopService.WebProjectDescriptorParseProduct
+    let product: ResolvedWebProjectDescriptor
     let isReusable: Bool
 
     func matches(_ inputs: SteamWorkshopService.WebRuntimeCacheManifestInputs) -> Bool {

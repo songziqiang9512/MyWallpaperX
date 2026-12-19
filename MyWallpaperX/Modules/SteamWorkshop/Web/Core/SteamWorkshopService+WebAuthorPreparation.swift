@@ -32,7 +32,7 @@ extension SteamWorkshopService {
     }
 
     func resolvedWebAuthorProduct(for record: SteamWorkshopDownloadRecord,
-        admission: WebAuthorPreparationAdmission) async -> WebProjectDescriptorParseProduct? {
+        admission: WebAuthorPreparationAdmission) async -> ResolvedWebProjectDescriptor? {
         let inputs = admission.inputs
         let memo = webProjectDescriptorCache[record.id]
         let publication = SteamWorkshopWebRuntimeCachePublication.shared.begin(key: inputs.analysisFileURL.path)

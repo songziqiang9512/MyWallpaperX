@@ -161,7 +161,7 @@ nonisolated final class WebAuthorFileReader {
         return result
     }
 
-    func cachedProduct(_ product: SteamWorkshopService.WebProjectDescriptorParseProduct,
+    func cachedProduct(_ product: ResolvedWebProjectDescriptor,
         inputs: SteamWorkshopService.WebRuntimeCacheManifestInputs) -> CachedWebProjectDescriptor {
         CachedWebProjectDescriptor(identity: inputs.cacheIdentity,
             fileRevisions: revisions.values.sorted { $0.url.path < $1.url.path },
@@ -193,9 +193,6 @@ extension SteamWorkshopService {
     nonisolated struct WebCapturedAuthorInput: Sendable {
         let ownProjectData: Data?
         let sourceProjectData: Data?
-        let declaredEntry: String?
-        let entrySource: ResolvedWebProjectDescriptor.EntrySource
-        let source: SteamWorkshopWebPropertyDefinitionSource?
         let topLevelNames: Set<String>
         let summary: ResolvedWebStaticContentSummary
         let candidateRoots: [WebAuthorBindingContext.Root]
@@ -209,15 +206,6 @@ extension SteamWorkshopService {
               let entry = inputs.entryURL, let root = inputs.rootURL else { return nil }
         let ownData = reader.project(inputs.ownProjectURL)
         let sourceData = reader.project(source?.projectFileURL)
-        let declared = Self.declaredWebEntryRelativePath(data: ownData)
-        // Library discovery already selected this entry. Do not recursively
-        // discover HTML again merely to permit a previously selected wallpaper.
-        let entrySource: ResolvedWebProjectDescriptor.EntrySource
-        if let declared, entry.path == inputs.ownFolderURL.appendingPathComponent(declared).resolvingSymlinksInPath().standardizedFileURL.path {
-            entrySource = .declaredProjectEntry
-        } else if record.isDependencyBackedWeb, let host = inputs.dependencyEntryURL,
-                  host == entry { entrySource = .dependencyHostEntry }
-        else { entrySource = .inferredFallbackEntry }
         let fileNames = record.isDependencyBackedWeb ? [] : (reader.directoryNames(source?.folderURL ?? inputs.ownFolderURL) ?? [])
         let summary = resolvedWebStaticContentSummary(entryURL: entry, rootURL: root,
             read: reader.summary, exists: reader.summaryDependencyExists,
@@ -228,7 +216,7 @@ extension SteamWorkshopService {
         // A changing optional script/directory only makes this result unsuitable
         // for caching. It does not revoke an otherwise playable HTML entry.
         return WebCapturedAuthorInput(ownProjectData: ownData, sourceProjectData: sourceData,
-            declaredEntry: declared, entrySource: entrySource, source: source, topLevelNames: Set(fileNames),
+            topLevelNames: Set(fileNames),
             summary: summary, candidateRoots: inputs.candidateRoots, inputs: inputs)
     }
 }

@@ -1,37 +1,5 @@
 import Foundation
 
-nonisolated struct ResolvedWebHostCapabilitySnapshot: Codable, Equatable {
-    enum SupportLevel: String, Codable, Equatable {
-        case none
-        case placeholder
-        case basic
-    }
-
-    struct GeneralPropertiesCapabilitySnapshot: Codable, Equatable {
-        let applyListenerLevel: SupportLevel
-        let fpsLevel: SupportLevel
-    }
-
-    struct MediaCapabilitySnapshot: Codable, Equatable {
-        let statusLevel: SupportLevel
-        let propertiesLevel: SupportLevel
-        let thumbnailLevel: SupportLevel
-        let timelineLevel: SupportLevel
-        let playbackLevel: SupportLevel
-    }
-
-    let userPropertiesLevel: SupportLevel
-    let generalProperties: GeneralPropertiesCapabilitySnapshot
-    let directoryNotificationsLevel: SupportLevel
-    let audioListenerLevel: SupportLevel
-    let audioStreamLevel: SupportLevel
-    let media: MediaCapabilitySnapshot
-    let pluginBridgeLevel: SupportLevel
-    let rgbBridgeLevel: SupportLevel
-    let pauseBridgeLevel: SupportLevel
-    let volumeBridgeLevel: SupportLevel
-}
-
 nonisolated struct ResolvedWebStaticContentSummary: Codable, Equatable {
     let usesPluginBridge: Bool
     let usesPersistentBrowserStorage: Bool
@@ -167,35 +135,22 @@ nonisolated struct ResolvedWebStaticContentSummary: Codable, Equatable {
     }
 }
 
-struct ResolvedWebProjectDescriptor: Equatable {
-    enum SourceKind: String, Codable, Equatable, Hashable {
-        case ownProject
-        case dependencyBackedShell
-        case inferredProject
-    }
-
-    enum EntrySource: String, Codable, Equatable, Hashable {
-        case declaredProjectEntry
-        case dependencyHostEntry
-        case inferredFallbackEntry
-    }
-
-    let recordID: String
-    let sourceKind: SourceKind
-    let declaredEntryRelativePath: String?
-    let resolvedEntryRelativePath: String
+/// Reusable author analysis shared by the property panel and playback.
+nonisolated struct ResolvedWebProjectDescriptor: Codable, Equatable, Sendable {
     let resolvedEntryURL: URL
     let effectiveRootURL: URL
-    let entrySource: EntrySource
-    let sampleStructure: SteamWorkshopWebSampleStructure
-    let propertySource: SteamWorkshopWebPropertySource
     let propertyDefinitions: [SteamWorkshopWebPropertyDefinition]
     let defaultValueMap: [String: SteamWorkshopWebPropertyValue]
-    let presetOverrideMap: [String: SteamWorkshopWebPropertyValue]
-    let resolvedLocalizationMap: [String: String]
-    let hostCapabilitySnapshot: ResolvedWebHostCapabilitySnapshot
     let staticContentSummary: ResolvedWebStaticContentSummary
     let runtimeRiskFlags: [ResolvedWebRuntimeRiskFlag]
+    let bindingContext: SteamWorkshopService.WebAuthorBindingContext
+
+    // Keep v23 analysis cache readable. Extra legacy diagnostics are ignored.
+    private enum CodingKeys: String, CodingKey {
+        case resolvedEntryURL = "standardizedEntryURL"
+        case defaultValueMap = "baselineValues"
+        case effectiveRootURL, propertyDefinitions, staticContentSummary, runtimeRiskFlags, bindingContext
+    }
 }
 
 enum ResolvedWebRuntimeRiskFlag: String, Codable, Equatable, Hashable {

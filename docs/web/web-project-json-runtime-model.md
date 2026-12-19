@@ -39,12 +39,10 @@
 
 职责：
 
-- 解析入口来源
-- 解析 property definitions 与 property source。显式滑块的作者步长随 descriptor 缓存，作为属性编辑器输入。数值发布继续消费原 default、preset、override 或这次用户编辑的结果。 [交互与量测合同](../development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step)
-- 前置计算 preset override
-- 前置计算资源绑定
-- 前置生成 baseline visible / precondition / static summary
-- 承载静态宿主能力快照与风险标记
+- 消费库已选定的入口与本次实际作者来源；不重复解释无人消费的入口诊断字段。
+- 解释作者 property definitions。显式滑块的作者步长随 descriptor 缓存，作为属性编辑器输入。数值发布继续消费原 default、preset、override 或这次用户编辑的结果。 [交互与量测合同](../development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step)
+- 合并作者默认值与 preset，保留资源解析所需的候选来源与路径型预设。
+- 生成静态摘要与实际消费者使用的风险标记；不保存整份原始本地化表或静态宿主能力副本。
 
 ### 2.3 会话编排
 
@@ -136,11 +134,9 @@ Web 和 Scene 共用 AppKit 的恢复默认胶囊、分组展开控件、行度�
 
 继续优先把这些内容前置到 descriptor / analysis cache：
 
-- 入口来源
-- 依赖壳资源绑定
-- baseline visible
-- baseline preconditions
-- 静态风险标记
+- 已选入口与根目录
+- 依赖壳的作者定义、候选根与路径型预设
+- 实际消费的静态摘要与风险标记
 
 而把播放执行层保持在最小范围。
 

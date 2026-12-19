@@ -148,7 +148,6 @@ final class SteamWorkshopService {
     // DOWNLOAD_FAILURE_HISTORY
     // DOWNLOAD_ACCOUNT
     // WEB_ENTRY_VALIDATION
-    // DECLARED_WEB_ENTRY
     // LOAD_WEB_PROJECT
     // STEAM_LAUNCH_ADMISSION
     nonisolated func loadDecodedWebProject(for record: SteamWorkshopDownloadRecord) -> SteamWorkshopProject? {

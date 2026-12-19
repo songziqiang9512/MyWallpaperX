@@ -1244,9 +1244,9 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f4ff93cd2db10c4b7fe5a8361c2e107ad4c52fc93023b6a1849480d8f3a8db02",
+        "sourceSHA256": "791541ae91d45bd6e3507b004d0dc57e8928cf172e24a8fafbf6884609357bcc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。 复核实时编辑时原条件词法依赖。",
+        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。 复核实时编辑时原条件词法依赖。 核对已选作者入口、最小静态产物与旧 v23 分析记录读取。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
       }
     },
