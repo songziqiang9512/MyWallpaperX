@@ -904,6 +904,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Animation/SceneMultiImageSpriteResidentBudget.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Assets/**",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/**",
+        "script/tests/scene/test_scene_stock_noise_texture_store.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneFrameTextureRegistry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneImageTextureUploader.swift",

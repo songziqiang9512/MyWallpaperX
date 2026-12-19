@@ -199,58 +199,40 @@ nonisolated struct SceneStockNoiseTextureStore {
         octaves: Int = 4
     ) {
         var state = seed
-        var grids: [[Float]] = []
+        typealias Axis = (Int, Int, Float)
+        var grids: [(grid: [Float], axis: [Axis], resolution: Int, amplitude: Double)] = []
+        var amplitude = 1.0, weight = 0.0
         for octave in 0..<octaves {
             let resolution = 1 << (octave + 2) // 4, 8, 16, 32
             var grid = [Float](repeating: 0, count: resolution * resolution)
-            for index in grid.indices {
-                grid[index] = next(&state)
+            for index in grid.indices { grid[index] = next(&state) }
+            let axis = (0..<side).map { pixel -> Axis in
+                let point = Float(pixel) / Float(side) * Float(resolution)
+                let first = Int(point) % resolution
+                let f = point - point.rounded(.down)
+                return (first, (first + 1) % resolution, f * f * (3 - 2 * f))
             }
-            grids.append(grid)
+            grids.append((grid, axis, resolution, amplitude))
+            weight += amplitude
+            amplitude *= 0.5
         }
-        func smooth(_ value: Float) -> Float {
-            value * value * (3 - 2 * value)
-        }
-        func sampleGrid(
-            _ grid: [Float],
-            resolution: Int,
-            x: Float,
-            y: Float
-        ) -> Float {
-            let fx = x * Float(resolution)
-            let fy = y * Float(resolution)
-            let x0 = Int(fx) % resolution
-            let y0 = Int(fy) % resolution
-            let x1 = (x0 + 1) % resolution
-            let y1 = (y0 + 1) % resolution
-            let tx = smooth(fx - fx.rounded(.down))
-            let ty = smooth(fy - fy.rounded(.down))
-            let top = grid[y0 * resolution + x0]
-                * (1 - tx) + grid[y0 * resolution + x1] * tx
-            let bottom = grid[y1 * resolution + x0]
-                * (1 - tx) + grid[y1 * resolution + x1] * tx
-            return top * (1 - ty) + bottom * ty
-        }
+        // Accumulate one scanline in original octave order.
+        var row = [Double](repeating: 0, count: side)
         for y in 0..<side {
-            for x in 0..<side {
-                let nx = Float(x) / Float(side)
-                let ny = Float(y) / Float(side)
-                var value = 0.0
-                var weight = 0.0
-                var amplitude = 1.0
-                for grid in grids {
-                    value += Double(
-                        sampleGrid(
-                            grid, resolution: Int(Double(grid.count).squareRoot()), x: nx, y: ny
-                        )
-                    ) * amplitude
-                    weight += amplitude
-                    amplitude *= 0.5
+            for (grid, axis, resolution, amplitude) in grids {
+                let (y0, y1, ty) = axis[y]
+                let topRow = y0 * resolution
+                let bottomRow = y1 * resolution
+                for x in 0..<side {
+                    let (x0, x1, tx) = axis[x]
+                    let top = grid[topRow + x0] * (1 - tx) + grid[topRow + x1] * tx
+                    let bottom = grid[bottomRow + x0] * (1 - tx) + grid[bottomRow + x1] * tx
+                    row[x] += Double(top * (1 - ty) + bottom * ty) * amplitude
                 }
-                value /= weight
-                pixels[y * side + x] = UInt8(
-                    min(255, max(0, value * 255))
-                )
+            }
+            for x in 0..<side {
+                pixels[y * side + x] = UInt8(min(255, max(0, row[x] / weight * 255)))
+                row[x] = 0
             }
         }
     }
@@ -266,28 +248,49 @@ nonisolated struct SceneStockNoiseTextureStore {
         for _ in 0..<pointCount {
             points.append((next(&state), next(&state)))
         }
+        // Squared distance and rounded sqrt are monotone. We only need
+        // the roots of the two smallest distances, not all wrap candidates.
+        func nearestWraps(_ sample: Float, _ point: Float) -> (Float, Float) {
+            let dx0 = sample - (point - 1)
+            let dx1 = sample - point
+            let dx2 = sample - (point + 1)
+            let a = dx0 * dx0, b = dx1 * dx1, c = dx2 * dx2
+            let lower = min(a, b)
+            return (min(lower, c), max(lower, min(max(a, b), c)))
+        }
+        var offsetsX: [(Float, Float)] = []
+        offsetsX.reserveCapacity(side * pointCount)
+        for x in 0..<side {
+            let nx = Float(x) / Float(side)
+            for (px, _) in points {
+                offsetsX.append(nearestWraps(nx, px))
+            }
+        }
+        var offsetsY = [(Float, Float)](repeating: (0, 0), count: pointCount)
         for y in 0..<side {
+            let ny = Float(y) / Float(side)
+            for index in points.indices {
+                offsetsY[index] = nearestWraps(ny, points[index].1)
+            }
             for x in 0..<side {
-                let nx = Float(x) / Float(side)
-                let ny = Float(y) / Float(side)
-                var best = Float.greatestFiniteMagnitude
-                var second = Float.greatestFiniteMagnitude
-                for (px, py) in points {
-                    // wrap distance for tileability
-                    for dx in -1...1 {
-                        for dy in -1...1 {
-                            let dxp = nx - (px + Float(dx))
-                            let dyp = ny - (py + Float(dy))
-                            let distance = (dxp * dxp + dyp * dyp).squareRoot()
-                            if distance < best {
-                                second = best
-                                best = distance
-                            } else if distance < second {
-                                second = distance
-                            }
-                        }
+                var bestSquared = Float.greatestFiniteMagnitude
+                var secondSquared = Float.greatestFiniteMagnitude
+                let offset = x * pointCount
+                for i in points.indices {
+                    // Taking one periodic image would change the second neighbor.
+                    let (bestX, nextX) = offsetsX[offset + i]
+                    let (bestY, nextY) = offsetsY[i]
+                    let first = bestX + bestY
+                    let second = min(nextX + bestY, bestX + nextY)
+                    if first < bestSquared {
+                        secondSquared = min(bestSquared, second)
+                        bestSquared = first
+                    } else if first < secondSquared {
+                        secondSquared = first
                     }
                 }
+                let best = bestSquared.squareRoot()
+                let second = secondSquared.squareRoot()
                 let edge = min(1, max(0, (second - best) * 4))
                 pixels[y * side + x] = UInt8(edge * 255)
             }
