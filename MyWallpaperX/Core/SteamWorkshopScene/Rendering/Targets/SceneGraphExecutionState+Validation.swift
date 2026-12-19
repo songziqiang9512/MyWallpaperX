@@ -389,9 +389,15 @@ nonisolated extension SceneGraphExecutionState {
     }
 
     static func historyClosure(in plan: Plan) -> Set<Identity>? {
-        let identities = plan.logicalTargets.map(\.identity)
-        var permutation = Dictionary(uniqueKeysWithValues: identities.map { ($0, $0) })
-        for command in plan.commands where command.kind == .swap {
+        // A copy cannot move a physical history slot. With no swaps the
+        // history closure is exactly the seeds; no identity map is needed.
+        guard let firstSwap = plan.commands.firstIndex(where: { $0.kind == .swap }) else {
+            return Set(plan.logicalTargets.lazy.filter { $0.lifetime.requiresHistorySeed }.map(\.identity))
+        }
+        var permutation = Dictionary(uniqueKeysWithValues: plan.logicalTargets.map {
+            ($0.identity, $0.identity)
+        })
+        for command in plan.commands[firstSwap...] where command.kind == .swap {
             guard let source = permutation[command.source],
                   let target = permutation[command.target] else { return nil }
             permutation[command.source] = target

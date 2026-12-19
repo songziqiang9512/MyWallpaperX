@@ -811,6 +811,7 @@ extension Harness {
 
         let result: [String: Any] = [
             "preparedChecks": preparedChecks,
+            "layerLayout": layerLayoutChecks(),
             "ordinaryKinds": kinds(ordinary.transaction.intents),
             "ordinaryMappings": [
                 ordinary.transaction.mappingBefore.count,

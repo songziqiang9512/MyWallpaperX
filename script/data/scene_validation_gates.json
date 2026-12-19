@@ -1389,6 +1389,7 @@
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetPlan.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetPlan+Clear.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetFormat.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetPlan+Extent.swift"
       ],
       "modules": [
@@ -1402,8 +1403,10 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphExecutionState.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphExecutionState+Validation.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphExecutionState+Identity.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneLayerGraphTargetPlan.swift",
         "script/tests/fixtures/SceneGraphExecutionStateSupport.swift",
         "script/tests/fixtures/SceneGraphExecutionStateCases.swift",
+        "script/tests/fixtures/SceneGraphTargetLayoutCases.swift",
         "script/tests/fixtures/ScenePersistentHistoryRuntimeFailureHarness.swift"
       ],
       "modules": [

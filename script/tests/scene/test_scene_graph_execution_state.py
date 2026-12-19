@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,21 +25,27 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetPlan+Clear.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneGraphRenderTargetPlan+Extent.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneLayerFullFramePairPlan.swift",
+    SCENE_ROOT / "Rendering/Targets/SceneLayerGraphTargetPlan.swift",
     *STATE_SOURCES,
 ]
 
 
 HARNESS = "".join(
     ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
-    for name in ("SceneGraphExecutionStateSupport.swift", "SceneGraphExecutionStateCases.swift")
+    for name in (
+        "SceneGraphExecutionStateSupport.swift", "SceneGraphExecutionStateCases.swift",
+        "SceneGraphTargetLayoutCases.swift",
+    )
 )
 
 
 class SceneGraphExecutionStateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        if shutil.which("swiftc") is None:
+        swiftc = shutil.which("swiftc")
+        if swiftc is None:
             raise unittest.SkipTest("swiftc is unavailable")
+        compiler = ["xcrun", "--sdk", "macosx", "swiftc"] if sys.platform == "darwin" else [swiftc]
         cls.temporary_directory = tempfile.TemporaryDirectory(
             prefix="mwx-scene-graph-state-"
         )
@@ -48,10 +55,7 @@ class SceneGraphExecutionStateTests(unittest.TestCase):
         cls.binary = root / "scene-graph-state"
         compilation = subprocess.run(
             [
-                "xcrun",
-                "--sdk",
-                "macosx",
-                "swiftc",
+                *compiler,
                 *(str(path) for path in SWIFT_SOURCES),
                 str(harness),
                 "-D",
@@ -78,6 +82,18 @@ class SceneGraphExecutionStateTests(unittest.TestCase):
     def test_prepared_execution_preserves_commands_and_dynamic_failures(self) -> None:
         for name, passed in self.result["preparedChecks"].items():
             self.assertTrue(passed, name)
+
+    def test_layer_layout_reuses_oldest_eligible_slot_and_keeps_history_private(self) -> None:
+        self.assertEqual(
+            self.result["layerLayout"], {
+                "ordinaryReuseAcrossGaps": True,
+                "differentDescriptorNeverReuses": True,
+                "privateHistoryAndUnique": True,
+                "sharedOnlyRemovesPairCost": True,
+                "copyOnlyKeepsSeed": True,
+                "badSwapWithoutSeedsRejects": True,
+            }
+        )
 
     def test_pair_endpoints_never_enter_persistent_state(self) -> None:
         self.assertEqual(self.result["ordinaryKinds"], ["material"])

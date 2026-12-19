@@ -19,7 +19,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
         let pairStorage: FullFramePairStorage
     }
 
-    nonisolated struct Descriptor: Equatable {
+    nonisolated struct Descriptor: Hashable {
         let extent: TargetPlan.PixelExtent
         let format: TargetPlan.TextureFormat
         let addressMode: TargetPlan.UVAddressMode
@@ -28,10 +28,31 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
     /// Owner-scoped projection of the verified client cache-key shape. The
     /// cache scope remains this layer graph until cross-owner aliasing is
     /// dynamically proven; `unique` adds effect identity inside that scope.
-    nonisolated struct FramebufferCacheIdentity: Equatable {
+    nonisolated struct FramebufferCacheIdentity: Hashable {
         let authoredName: String
         let descriptor: Descriptor
         let uniqueEffect: Graph.EffectKey?
+    }
+
+    // All ordinary slots live for one authored stage. Each later stage can
+    // take that identity's prior slots in the same ascending order, without
+    // rebuilding and searching a global free list.
+    nonisolated private struct FramebufferReuse {
+        var slots: [Int] = []
+        var stage = -1
+        var next = 0
+
+        mutating func take(in stage: Int, create: () -> Int) -> Int {
+            if self.stage != stage {
+                self.stage = stage
+                next = 0
+            }
+            defer { next += 1 }
+            if next < slots.count { return slots[next] }
+            let slot = create()
+            slots.append(slot)
+            return slot
+        }
     }
 
     nonisolated struct Slot: Equatable {
@@ -152,19 +173,12 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
             oneSlot: 1
         )
         var stages: [Stage] = []
-        var freeFramebufferSlots: [Int] = []
-        var priorOrdinaryFramebufferSlots: [Int] = []
+        var reuseByIdentity: [FramebufferCacheIdentity: FramebufferReuse] = [:]
 
-        func takeFramebufferSlot(
+        func appendFramebufferSlot(
             cacheIdentity: FramebufferCacheIdentity,
             historyEffect: Graph.EffectKey?
         ) -> Int {
-            if historyEffect == nil, cacheIdentity.uniqueEffect == nil,
-               let index = freeFramebufferSlots.firstIndex(where: {
-                   slots[$0].framebufferCacheIdentity == cacheIdentity
-               }) {
-                return freeFramebufferSlots.remove(at: index)
-            }
             let id = slots.count
             slots.append(.init(
                 id: id,
@@ -212,8 +226,6 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
                 }
             }
 
-            freeFramebufferSlots.append(contentsOf: priorOrdinaryFramebufferSlots)
-            freeFramebufferSlots = Array(Set(freeFramebufferSlots)).sorted()
             var mapping: [Graph.TextureIdentity: Int] = [
                 plan.input: pair.slot(for: pairStep.inputMember),
                 plan.output: pair.slot(for: pairStep.outputMember),
@@ -222,19 +234,26 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
                 guard let authoredName = target.identity.name, !authoredName.isEmpty else {
                     return .failure(.invalidPlan)
                 }
-                mapping[target.identity] = takeFramebufferSlot(
-                    cacheIdentity: .init(
-                        authoredName: authoredName,
-                        descriptor: .init(
-                            extent: target.extent,
-                            format: target.format,
-                            addressMode: target.addressMode
-                        ),
-                        uniqueEffect: target.isUnique ? pairStep.effect : nil
+                let cacheIdentity = FramebufferCacheIdentity(
+                    authoredName: authoredName,
+                    descriptor: .init(
+                        extent: target.extent,
+                        format: target.format,
+                        addressMode: target.addressMode
                     ),
-                    historyEffect: historyClosure.contains(target.identity)
-                        ? pairStep.effect : nil,
+                    uniqueEffect: target.isUnique ? pairStep.effect : nil
                 )
+                let historyEffect = historyClosure.contains(target.identity)
+                    ? pairStep.effect : nil
+                let slot: Int
+                if plans.count > 1, historyEffect == nil, cacheIdentity.uniqueEffect == nil {
+                    slot = reuseByIdentity[cacheIdentity, default: .init()].take(in: index) {
+                        appendFramebufferSlot(cacheIdentity: cacheIdentity, historyEffect: nil)
+                    }
+                } else {
+                    slot = appendFramebufferSlot(cacheIdentity: cacheIdentity, historyEffect: historyEffect)
+                }
+                mapping[target.identity] = slot
             }
 
             let framebufferSlots = plan.logicalTargets.compactMap {
@@ -258,9 +277,6 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
                     ? makeInputsDigests[index] : 0,
                 preparedExecution: preparedExecution
             ))
-            priorOrdinaryFramebufferSlots = framebufferSlots.filter {
-                slots[$0].historyEffect == nil && !slots[$0].isEffectUnique
-            }
         }
         guard stages.last?.pairStep.outputMember == pairPlan.terminalMember,
               pairPlan.terminalMember == PairPlan.fixedTerminalMember else {
