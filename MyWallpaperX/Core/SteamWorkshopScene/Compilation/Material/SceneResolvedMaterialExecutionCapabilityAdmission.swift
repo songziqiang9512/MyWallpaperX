@@ -148,26 +148,32 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
         return preparation
     }
 
-    /// Launch-only resource requirements for each visibility target. Frame
-    /// admission reads this relation instead of rebuilding descendant trees.
-    static func particleRequirements(
+    nonisolated struct Preparation {
+        fileprivate(set) var layerIDs: Set<Int> = []
+        fileprivate(set) var particleRequirements: [Int: Set<Int>] = [:]
+    }
+
+    /// Startup consumers share the same admitted members, which do not change
+    /// authored visibility. A fallback utility owns only its preparation ID.
+    static func preparation(
         in descriptor: SceneRenderDescriptor,
-        candidates: Set<SceneDynamicTarget>
-    ) -> [Int: Set<Int>] {
-        guard !candidates.isEmpty else { return [:] }
-        let particleIDs = Set(descriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
-        guard !particleIDs.isEmpty else { return [:] }
-        let groups = Dictionary(grouping: descriptor.layers, by: \.id)
-        let children = childrenByParent(in: descriptor)
-        let utilityRoutes = SceneUtilityLayerSourceRoute.Resolver(descriptor)
-        return Dictionary(uniqueKeysWithValues: candidates.compactMap { target in
-            guard case let .layer(layerID, .visibility) = target,
-                  let subtree = visibilitySubtree(
-                    layerID: layerID, groups: groups, children: children, utilityRoutes: utilityRoutes
-                  ) else { return nil }
+        candidates: Set<SceneDynamicTarget>,
+        hasScriptLayerAccess: Bool = false
+    ) -> Preparation {
+        var result = Preparation()
+        lazy var particleIDs = Set(descriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
+        visitTargets(in: descriptor, candidates: candidates, hasScriptLayerAccess: hasScriptLayerAccess) {
+            _, layerID, subtree in
+            guard let subtree else {
+                result.layerIDs.insert(layerID)
+                return
+            }
+            result.layerIDs.formUnion(subtree)
+            guard !particleIDs.isEmpty else { return }
             let required = subtree.intersection(particleIDs)
-            return required.isEmpty ? nil : (layerID, required)
-        })
+            if !required.isEmpty { result.particleRequirements[layerID] = required }
+        }
+        return result
     }
 
     private static func childrenByParent(
@@ -299,7 +305,7 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         descriptor: SceneRenderDescriptor,
         authoredPlans: [Graph],
         dynamicEffectVisibilityOwners: Set<DynamicEffectVisibilityOwner> = [],
-        dynamicLayerVisibilityOwnerTargets: Set<SceneDynamicTarget> = [],
+        visibilityPreparation: SceneDynamicLayerVisibilityRouteAdmission.Preparation? = nil,
         startupInactiveEffectVisibilityTargets: Set<SceneDynamicTarget> = [],
         scriptOwnedStartupInactiveEffectVisibilityTargets:
             Set<SceneDynamicTarget> = [],
@@ -309,18 +315,11 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
         let descriptorGroups = Dictionary(grouping: descriptor.layers, by: \.id)
         let rawGroups = Dictionary(grouping: authoredPlans, by: \.layerID)
         let visibleLayerIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
-        let dynamicVisibleRootLayerIDs =
-            SceneDynamicLayerVisibilityRouteAdmission.preparationLayerIDs(
-                in: descriptor,
-                candidates: dynamicLayerVisibilityOwnerTargets
-            )
         // Typed visibility owners and script-addressable roots prepare a
         // launch-time execution candidate, not a visible compositor root. The
         // committed frame snapshot still decides whether its graph and
         // dependency closure run.
-        let executableVisibleRootLayerIDs = visibleLayerIDs.union(
-            dynamicVisibleRootLayerIDs
-        )
+        let executableVisibleRootLayerIDs = visibleLayerIDs.union(visibilityPreparation?.layerIDs ?? [])
         let structuralUtilityDependencyConsumerLayerIDs =
             SceneResolvedMaterialDependencyOwnershipCompiler
                 .structuralUtilityConsumerLayerIDs(in: descriptor)

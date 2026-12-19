@@ -173,9 +173,15 @@ struct SceneDependencyRenderPlan {
     static func particleRequirements(_ descriptor: SceneRenderDescriptor,
                                      candidates: Set<SceneDynamicTarget>) -> [String: [Int]] {
 #if PARTICLE_REQUIREMENTS_API
-        return Dictionary(uniqueKeysWithValues:
-            SceneDynamicLayerVisibilityRouteAdmission.particleRequirements(
-                in: descriptor, candidates: candidates).map { (String($0.key), $0.value.sorted()) })
+#if COMBINED_PREPARATION_API
+        let values = SceneDynamicLayerVisibilityRouteAdmission.preparation(
+            in: descriptor, candidates: candidates, hasScriptLayerAccess: false
+        )
+            .particleRequirements
+#else
+        let values = SceneDynamicLayerVisibilityRouteAdmission.particleRequirements(in: descriptor, candidates: candidates)
+#endif
+        return Dictionary(uniqueKeysWithValues: values.map { (String($0.key), $0.value.sorted()) })
 #else
         // The pre-fix API has no stored relation. Run the same inputs without
         // inventing a replacement algorithm for that baseline.
@@ -552,6 +558,11 @@ struct SceneDependencyRenderPlan {
             target(202), target(203), target(204), target(205)]
         output["particleTreeTargets"] = ids(particles, candidates: particleCandidates)
         output["scriptParticleTreeTargets"] = ids(particles, candidates: [], scripts: true)
+        output["launchParticles"] = launchPreparation(particles, candidates: [target(200), target(202)])
+        output["launchMalformed"] = launchPreparation(particleTree("duplicate"), candidates: [target(200), target(202), target(205)])
+        output["launchScriptConstruction"] = launchPreparation(
+            composition(kind: .project, particles: true), candidates: [], scripts: true
+        )
         output["particleRequirements"] = particleRequirements(particles, candidates: particleCandidates)
         output["particleParentOnlyRequirements"] = particleRequirements(particles, candidates: [target(200)])
         output["particleLeafOnlyRequirements"] = particleRequirements(particles, candidates: [target(202)])
@@ -771,13 +782,17 @@ class ScriptVisibleRootTests(unittest.TestCase):
             direct.write_text('import Foundation\nnonisolated enum SceneDirectBoolEffectVisibilityRouteAdmission {\n'
                               + direct_source[second:])
             harness = root / 'Harness.swift'
-            harness.write_text(HARNESS)
+            launch_cases = ROOT / "script/tests/fixtures/SceneVisibilityLaunchCases.swift"
+            harness.write_text(HARNESS + launch_cases.read_text())
             cls.binary = root / 'run'
             flags = [] if os.environ.get('MWX_SCENE_VISIBILITY_PREPARATION_API') == '0' else ['-D', 'PREPARATION_API']
             extra_sources = [str(direct)] if flags else []
-            if 'static func particleRequirements(' in source[start:end]:
+            if 'static func preparation(' in source[start:end]:
+                flags += ['-D', 'PARTICLE_REQUIREMENTS_API', '-D', 'COMBINED_PREPARATION_API']
+            elif 'static func particleRequirements(' in source[start:end]:
                 flags += ['-D', 'PARTICLE_REQUIREMENTS_API']
-            built = subprocess.run(['swiftc', *flags, str(SCENE / 'Systems/Properties/SceneDynamicSnapshot.swift'),
+            extra_flags = os.environ.get('MWX_SCENE_VISIBILITY_SWIFT_FLAGS', '').split()
+            built = subprocess.run(['swiftc', *extra_flags, *flags, str(SCENE / 'Systems/Properties/SceneDynamicSnapshot.swift'),
                 str(SCENE / 'Resources/Textures/SceneNamedTextureReference.swift'),
                 str(SCENE / 'Rendering/Geometry/SceneLayerVisibility.swift'),
                 str(SCENE / 'Rendering/Composition/SceneUtilityLayerSourceRoute.swift'),
@@ -923,6 +938,17 @@ class ScriptVisibleRootTests(unittest.TestCase):
         self.assertEqual(self.result['scriptParticleTreeTargets'], [200, 201, 202, 203, 204, 205])
         self.assertEqual(self.result['particleTreePreparation'], [200, 201, 202, 203, 204])
         self.assertEqual(self.result['particleLeafPreparation'], [202])
+
+    def test_launch_publishes_one_qualified_membership_and_particle_relation(self):
+        result = self.result
+        self.assertEqual(result["launchParticles"], {
+            "prepared": [200, 201, 202, 203, 204], "200": [202, 203], "202": [202],
+        })
+        self.assertEqual(result["launchMalformed"], {"prepared": [205]})
+        script = result["launchScriptConstruction"]
+        self.assertIn(132, script["prepared"])
+        self.assertEqual(script["100"], [111])
+        self.assertEqual(script["132"], [132])
 
     def test_particle_requirements_belong_to_each_exact_visibility_target(self):
         self.assertEqual(self.result['particleRequirements'],

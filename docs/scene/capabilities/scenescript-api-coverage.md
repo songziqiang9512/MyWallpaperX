@@ -131,7 +131,7 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 验收固定 App one-shot timer 的原图/改名色卡及独立 peer，用实际 timer 后的晚返回和同次新 setter 区分；native 补镜像、输入/getter、undefined/no-update、同值写入、destroy/其它字段/sort、caller baseline 恢复、异常/重试，并保 Swift 已分离前缀门。直接 ValueOwner 的隐式 init 不能冒称普通 App 复现；Puppet/video-ended 混合返回、嵌套回调完整次序和事件自身先读 pending getter仍由队列保未闭，不授精确作者 positive、完整动画或官方 parity。
 
 <a id="prepared-group-visibility"></a>
-层级显隐以原 `SourceRoute` 已接通的组来源和合法成员闭包决定准备范围，composition 与 project 共用这一事实；fullscreen 保留独立的 viewport 消费入口。作者 Bool 与脚本 visibility 目标经同一 `SceneDynamicLayerVisibilityRouteAdmission` 形成 targets、preparationLayerIDs、particleRequirements 和 liveConsumers。初值 false 保留实际可显示成员的 Program、几何和粒子资源准备，不发布子层可见值，也不覆盖 child 自己的 false；普通帧沿原 typed snapshot 更新，资源与 topology owner 分别保持其原失效边界。
+层级显隐以原 `SourceRoute` 已接通的组来源和合法成员闭包决定准备范围，composition 与 project 共用这一事实；fullscreen 保留独立的 viewport 消费入口。作者 Bool 与脚本 visibility 目标经同一 `SceneDynamicLayerVisibilityRouteAdmission` 按实际使用者决定准备范围与 liveConsumers。启动时同一次已准入成员遍历形成准备层 ID 与逐 owner 粒子需求，再把准备结果交给 Program 准入；不从已准入目标集合第二次推演。仅部分准备或 live 查询仍走原同一所有者。初值 false 保留实际可显示成员的 Program、几何和粒子资源准备，不发布子层可见值，也不覆盖 child 自己的 false；普通帧沿原 typed snapshot 更新，资源与 topology owner 分别保持其原失效边界。
 
 运行资格须在同一 window/Surface 核 cold false→true→false、共享属性的父组与独立粒子、改名及健康后继；图像、实际成员目标→父来源→Program→末合成和输入 generation 同时匹配。依赖、坏树、未接 source 或缺实际资源仍沿原 owner 局部失败；不新增显隐状态、资源表或运行期补编译。此合同针对 layer visibility，effect 的 inactive stage 准备另归[运行输入](runtime-input-property-coverage.md)，不由层目标接纳推定热效果资格。
 

@@ -427,23 +427,16 @@ extension SceneDesktopWallpaperHost {
             .union(sceneScriptStringTargets)
             .union(runtimeInput.scriptOwnedEffectVisibilityTargets)
         let hasScriptLayerAccess = !model.sceneDocument.scriptBindings.isEmpty
-        let dynamicLayerVisibilityOwnerTargets =
-            SceneDynamicLayerVisibilityRouteAdmission.targets(
+        let visibilityCandidates = propertyVectorScriptTargets.union(propertyLayerVisibilityTargets)
+        let visibilityPreparation: SceneDynamicLayerVisibilityRouteAdmission.Preparation? = if hasScriptLayerAccess || !visibilityCandidates.isEmpty {
+            SceneDynamicLayerVisibilityRouteAdmission.preparation(
                 in: runtimeInput.renderDescriptor,
-                candidates: propertyVectorScriptTargets
-                    .union(propertyLayerVisibilityTargets),
+                candidates: visibilityCandidates,
                 hasScriptLayerAccess: hasScriptLayerAccess
             )
-        let projectedLayerVisibilityRootLayerIDs =
-            SceneDynamicLayerVisibilityRouteAdmission.preparationLayerIDs(
-                in: runtimeInput.renderDescriptor,
-                candidates: dynamicLayerVisibilityOwnerTargets
-            )
-        let particleVisibilityRequirements =
-            SceneDynamicLayerVisibilityRouteAdmission.particleRequirements(
-                in: runtimeInput.renderDescriptor,
-                candidates: dynamicLayerVisibilityOwnerTargets
-            )
+        } else { nil }
+        let projectedLayerVisibilityRootLayerIDs = visibilityPreparation?.layerIDs ?? []
+        let particleVisibilityRequirements = visibilityPreparation?.particleRequirements ?? [:]
         let preparedParticleVisibilityLayerIDs = Set(
             particleVisibilityRequirements.values.joined()
         )
@@ -469,8 +462,7 @@ extension SceneDesktopWallpaperHost {
                 authoredPlans: runtimeInput.authoredEffectRenderPlans,
                 dynamicEffectVisibilityOwners:
                     frameDrivenEffectVisibilityOwners,
-                dynamicLayerVisibilityOwnerTargets:
-                    dynamicLayerVisibilityOwnerTargets,
+                visibilityPreparation: visibilityPreparation,
                 startupInactiveEffectVisibilityTargets:
                     runtimeInput.startupInactiveEffectVisibilityTargets,
                 scriptOwnedStartupInactiveEffectVisibilityTargets:
