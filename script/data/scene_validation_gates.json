@@ -1197,6 +1197,7 @@
       ],
       "modules": [
         "test_scene_graph_render_target_table",
+        "test_scene_graph_execution_state",
         "test_scene_offscreen_texture_pool",
         "test_scene_offscreen_texture_resident_budget",
         "test_scene_directional_shadow"

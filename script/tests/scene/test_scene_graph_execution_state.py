@@ -30,6 +30,9 @@ SWIFT_SOURCES = [
 ]
 
 
+PREFLIGHT = SCENE_ROOT / "Rendering/Targets/SceneOffscreenTextureFramePreflight.swift"
+LEASE = SCENE_ROOT / "Rendering/Targets/SceneGraphRenderTargetLease.swift"
+
 HARNESS = "".join(
     ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
     for name in (
@@ -52,12 +55,16 @@ class SceneGraphExecutionStateTests(unittest.TestCase):
         root = Path(cls.temporary_directory.name)
         harness = root / "Harness.swift"
         harness.write_text(HARNESS, encoding="utf-8")
+        capacity = root / "Capacity.swift"
+        marker = "nonisolated enum SceneResolvedMaterialInFlightCapacity {"
+        capacity_body = LEASE.read_text(encoding="utf-8").split(marker, 1)[1].split("\n}", 1)[0]
+        capacity.write_text(marker + capacity_body + "\n}\n", encoding="utf-8")
         cls.binary = root / "scene-graph-state"
         compilation = subprocess.run(
             [
                 *compiler,
                 *(str(path) for path in SWIFT_SOURCES),
-                str(harness),
+                str(PREFLIGHT), str(capacity), str(harness),
                 "-D",
                 "SCENE_GRAPH_TESTING",
                 "-o",
@@ -82,6 +89,18 @@ class SceneGraphExecutionStateTests(unittest.TestCase):
     def test_prepared_execution_preserves_commands_and_dynamic_failures(self) -> None:
         for name, passed in self.result["preparedChecks"].items():
             self.assertTrue(passed, name)
+
+    def test_preflight_keeps_eligible_retirement_order_and_rejection_precedence(self) -> None:
+        expected = {
+            "matchingRetiredBeforeCheaperNonmatching": True,
+            "equalRecencyUsesOriginalIDOrder": True,
+            "sameRankRetainsFirstRow": True,
+            "pinnedAndResetTargetsStayResident": True,
+            "overflowSafePinCount": True,
+            "ambiguousCurrentWinsOverCapacity": True,
+            "temporaryBlockerIsNotAQuotaFailure": True,
+        }
+        self.assertEqual(self.result["preflight"], expected)
 
     def test_layer_layout_reuses_oldest_eligible_slot_and_keeps_history_private(self) -> None:
         self.assertEqual(

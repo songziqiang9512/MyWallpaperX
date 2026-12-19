@@ -1,5 +1,4 @@
 import Foundation
-import Metal
 
 /// Pure whole-frame residency simulation. It mirrors graph replacement,
 /// history demotion, the two-generation ceiling, and LRU pressure before any
@@ -66,7 +65,6 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
             )
         }
 
-        var isFullGraph: Bool { graphPlan != nil }
         var isTransientBlocker: Bool {
             existedBeforeFrame
                 && (submissionPinCount > 0 || isResetInvalidated)
@@ -161,59 +159,49 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         access: UInt64,
         byteBudget: Int
     ) -> Result? {
-        let currentIDs = values.filter {
-            $0.location == .currentGraph(plan.key)
-        }.map(\.id)
-        guard currentIDs.count <= 1 else {
-            return .rejected(reasonCode: "frame-target-current-ambiguous")
+        var currentID: Int?
+        var pinCount = 0
+        let capacity = SceneResolvedMaterialInFlightCapacity.maximumSubmissions
+        for resident in values {
+            if resident.location == .currentGraph(plan.key) {
+                guard currentID == nil else {
+                    return .rejected(reasonCode: "frame-target-current-ambiguous")
+                }
+                currentID = resident.id
+            }
+            if resident.graphPlan?.key == plan.key {
+                pinCount = min(capacity, pinCount + min(capacity, resident.submissionPinCount))
+            }
         }
-        let pinCounts = values.compactMap {
-            $0.graphPlan?.key == plan.key ? $0.submissionPinCount : nil
-        }
-        guard SceneResolvedMaterialInFlightCapacity.admitsNewSubmission(pinCounts)
-        else { return blocked(values, byteBudget: byteBudget) }
-        let currentID = currentIDs.first
-        if let currentID, let index = index(of: currentID, in: values),
-           values[index].canReuse(for: plan) {
-            values[index].reserve(at: access)
+        guard pinCount < capacity else { return blocked(values, byteBudget: byteBudget) }
+        let current = currentID.flatMap { index(of: $0, in: values) }
+        if let current, values[current].canReuse(for: plan) {
+            values[current].reserve(at: access)
             return fit(&values, byteBudget: byteBudget)
         }
 
-        let idle = values.filter {
-            $0.location == .retired
-                && $0.submissionPinCount == 0
-                && $0.historyPinCount == 0
-                && !$0.isResetInvalidated
-                && $0.graphPlan?.key == plan.key
-        }.sorted {
-            ($0.lastAccess, $0.id) < ($1.lastAccess, $1.id)
-        }
-        let reusable = idle.first { $0.graphPlan == plan }
-        let consumed = reusable ?? idle.first
+        let consumed = oldestRetired(in: values, for: plan)
         var replacementIDs = Set<Int>()
-        if let currentID, let index = index(of: currentID, in: values),
-           values[index].submissionPinCount == 0 {
+        if let current, let currentID, values[current].submissionPinCount == 0 {
             replacementIDs.insert(currentID)
         }
         if let consumed { replacementIDs.insert(consumed.id) }
-        let retainedCount = values.filter {
-            $0.isFullGraph && $0.graphPlan?.key == plan.key
-                && !replacementIDs.contains($0.id)
-        }.count
-        guard retainedCount < SceneResolvedMaterialInFlightCapacity.maximumSubmissions
-        else { return blocked(values, byteBudget: byteBudget) }
+        var retainedCount = 0
+        for resident in values where resident.graphPlan?.key == plan.key
+            && !replacementIDs.contains(resident.id) {
+            retainedCount += 1
+            if retainedCount == capacity { return blocked(values, byteBudget: byteBudget) }
+        }
 
         let pinnedCurrentSeed: SceneGraphHistoryResidency?
-        if let currentID, let index = index(of: currentID, in: values),
-           values[index].submissionPinCount > 0,
-           values[index].demotedHistory?.isCompatible(with: plan) == true {
-            pinnedCurrentSeed = values[index].demotedHistory
+        if let current, values[current].submissionPinCount > 0,
+           values[current].demotedHistory?.isCompatible(with: plan) == true {
+            pinnedCurrentSeed = values[current].demotedHistory
         } else {
             pinnedCurrentSeed = nil
         }
-        if let currentID, let index = index(of: currentID, in: values) {
-            let current = values[index]
-            values.remove(at: index)
+        if let current {
+            let current = values.remove(at: current)
             if current.submissionPinCount > 0 {
                 var retired = current
                 retired.location = .retired
@@ -225,15 +213,36 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         if let consumed, let index = index(of: consumed.id, in: values) {
             values.remove(at: index)
         }
-        let compatibleHistoryCount = values.filter {
-            $0.location == .history && !$0.isResetInvalidated
-                && $0.history?.isCompatible(with: plan) == true
-        }.count
-        guard pinnedCurrentSeed != nil || compatibleHistoryCount <= 1 else {
-            return .rejected(reasonCode: "frame-target-history-ambiguous")
+        if pinnedCurrentSeed == nil {
+            var hasCompatibleHistory = false
+            for resident in values where resident.location == .history
+                && !resident.isResetInvalidated && resident.history?.isCompatible(with: plan) == true {
+                guard !hasCompatibleHistory else {
+                    return .rejected(reasonCode: "frame-target-history-ambiguous")
+                }
+                hasCompatibleHistory = true
+            }
         }
         values.append(.reservation(for: plan, id: nextID, access: access))
         return fit(&values, byteBudget: byteBudget)
+    }
+
+    static func oldestRetired(in values: [Resident], for plan: SceneLayerGraphTargetPlan) -> Resident? {
+        var oldest: Int?
+        var reusable: Int?
+        for i in values.indices {
+            let resident = values[i]
+            guard resident.location == .retired, resident.submissionPinCount == 0,
+                  resident.historyPinCount == 0, !resident.isResetInvalidated,
+                  resident.graphPlan?.key == plan.key else { continue }
+            let rank = (resident.lastAccess, resident.id)
+            if oldest.map({ rank < (values[$0].lastAccess, values[$0].id) }) ?? true { oldest = i }
+            if resident.graphPlan == plan,
+               reusable.map({ rank < (values[$0].lastAccess, values[$0].id) }) ?? true {
+                reusable = i
+            }
+        }
+        return (reusable ?? oldest).map { values[$0] }
     }
 
     private static func fit(
