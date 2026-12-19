@@ -664,7 +664,7 @@ nonisolated enum WallpaperLibraryQuery {
         }
 
         enum Scope {
-            case all, sourceRows
+            case all, sourceRows, allRowPositions
             case references([WallpaperReference])
             case candidates([WallpaperReference])
         }
@@ -673,7 +673,7 @@ nonisolated enum WallpaperLibraryQuery {
             try self.init(aliases: relationships.aliases)
             let targets: Set<WallpaperReference>?
             switch scope {
-            case .all, .sourceRows: targets = nil
+            case .all, .sourceRows, .allRowPositions: targets = nil
             case .references(let requests): targets = try Set(requests.map(canonical))
             case .candidates(let references):
                 // Covers and recent items can only resolve to an original ID or
@@ -688,7 +688,12 @@ nonisolated enum WallpaperLibraryQuery {
                 return targets?.contains(key) ?? true
             }
             let rowCount = catalog.videos.count + catalog.images.count + catalog.downloads.count
-            if aliases.isEmpty, case .sourceRows = scope {
+            let usesRowPositions: Bool
+            switch scope {
+            case .sourceRows, .allRowPositions: usesRowPositions = aliases.isEmpty
+            default: usesRowPositions = false
+            }
+            if usesRowPositions {
                 sourceRows = [catalog.videos, catalog.images, catalog.downloads]
                 sourcePositions.reserveCapacity(rowCount)
                 for (source, rows) in sourceRows.enumerated() {
@@ -700,6 +705,11 @@ nonisolated enum WallpaperLibraryQuery {
                     }
                 }
                 preservesSourceRows = sourcePositions.count == rowCount
+                if case .allRowPositions = scope {
+                    for stored in relationships.locators where sourcePositions[stored.reference] == nil {
+                        locators[stored.reference] = stored.locator
+                    }
+                }
                 return
             }
             if targets == nil, aliases.isEmpty {

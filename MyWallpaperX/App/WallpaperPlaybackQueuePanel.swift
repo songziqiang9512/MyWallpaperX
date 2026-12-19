@@ -43,6 +43,7 @@ import AppKit
     private struct ResolverRevision: Equatable {
         let catalog: UInt64
         let relationships: Int64
+        let resetEpoch: UUID
     }
 
     private struct Revision: Equatable {
@@ -53,6 +54,7 @@ import AppKit
         let sourceQuery: WallpaperLibraryQueryState?
         let catalog: UInt64
         let relationships: Int64
+        let resetEpoch: UUID
         let mode: WallpaperPlaybackSequence.Mode
     }
 
@@ -298,7 +300,7 @@ import AppKit
                                     playbackSource: session.snapshot.source,
                                     sourceQuery: session.snapshot.sourceQuery,
                                     catalog: catalog.revision,
-                                    relationships: relationships.revision, mode: mode)
+                                    relationships: relationships.revision, resetEpoch: relationships.resetEpoch, mode: mode)
         let previousRevision = revision
         guard revision != nextRevision else { return }
         let pendingReference = sequence.pending?.proposal.entry.reference
@@ -307,7 +309,8 @@ import AppKit
            previousRevision.playbackSource == nextRevision.playbackSource,
            previousRevision.sourceQuery == nextRevision.sourceQuery,
            previousRevision.catalog == nextRevision.catalog,
-           previousRevision.relationships == nextRevision.relationships, previousRevision.mode == nextRevision.mode,
+           previousRevision.relationships == nextRevision.relationships,
+           previousRevision.resetEpoch == nextRevision.resetEpoch, previousRevision.mode == nextRevision.mode,
            previousRevision.pending != nextRevision.pending {
             let identifiers = dataSource.snapshot().itemIdentifiers
             var firstUpcoming: RowID?
@@ -347,9 +350,10 @@ import AppKit
         let visibleRow = visibleRows.length > 0 ? visibleRows.location : -1
         let anchor = goToUpcoming ? nil : itemIdentifier(at: visibleRow)
         let anchorOffset = anchor == nil ? 0 : scrollOrigin.y - table.rect(ofRow: visibleRow).minY
-        let resolverKey = ResolverRevision(catalog: catalog.revision, relationships: relationships.revision)
+        let resolverKey = ResolverRevision(catalog: catalog.revision, relationships: relationships.revision,
+                                           resetEpoch: relationships.resetEpoch)
         if resolverRevision != resolverKey {
-            resolver = try? WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships)
+            resolver = try? WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships, scope: .allRowPositions)
             resolverRevision = resolverKey
         }
         let resolver = resolver
@@ -451,7 +455,18 @@ import AppKit
                 nextIDs.prefix(index + 1).elementsEqual(previousIDs.prefix(index + 1))
             } == true
         var changed = IndexSet()
-        if sameOrder || animate {
+        var reusesOffsets = sameOrder && rows.count == next.count
+        if reusesOffsets {
+            for index in next.indices {
+                guard rows[index].id == nextIDs[index] else {
+                    reusesOffsets = false
+                    changed.removeAll()
+                    break
+                }
+                if rows[index] != next[index] { changed.insert(index) }
+            }
+        }
+        if !reusesOffsets && (sameOrder || animate) {
             for index in next.indices {
                 guard let offset = rowOffsets[nextIDs[index]], rows[offset] != next[index] else { continue }
                 changed.insert(index)
@@ -459,7 +474,7 @@ import AppKit
         }
         // Retain one contiguous copy of the cards. Offsets belong to this
         // generation, even while AppKit is still applying the new snapshot.
-        rowOffsets = Dictionary(uniqueKeysWithValues: zip(nextIDs, next.indices))
+        if !reusesOffsets { rowOffsets = Dictionary(uniqueKeysWithValues: zip(nextIDs, next.indices)) }
         rows = next
         if sameOrder {
             if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }

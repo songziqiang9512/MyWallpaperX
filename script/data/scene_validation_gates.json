@@ -5244,11 +5244,15 @@
         "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift",
         "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift",
         "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift",
+        "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
         "MyWallpaperX/Shared/UI/UIInteractionAnimation.swift",
-        "script/tests/fixtures/PlaybackBarCapsuleMotionChecks.swift"
+        "script/tests/fixtures/PlaybackBarCapsuleMotionChecks.swift",
+        "script/tests/fixtures/PlaybackQueueRefreshChecks.swift",
+        "script/tests/ui/test_playback_queue_refresh.py"
       ],
       "modules": [
-        "test_grid_scroll_interaction"
+        "test_grid_scroll_interaction",
+        "test_playback_queue_refresh"
       ]
     },
     {
