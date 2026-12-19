@@ -23,6 +23,12 @@ class SILMetadataLoadingTests(unittest.TestCase):
         load = declaration(product, "    func load()")
         self.assertEqual(load.count("CGImageSourceCreateWithURL"), 1)
         load = load.replace("CGImageSourceCreateWithURL", "ProbeImageSourceCreateWithURL")
+        properties = "CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any]"
+        self.assertEqual(load.count(properties), 1)
+        load = load.replace(properties, "ProbeImageSourceCopyPropertiesAtIndex(src)")
+        callback = "DispatchQueue.main.async { [weak self, updates] in"
+        self.assertEqual(load.count(callback), 1)
+        load = load.replace(callback, callback + "\n                appliedBatches += 1")
         utility = "DispatchQueue.global(qos: .utility).async { [weak self, missing] in"
         self.assertEqual(load.count(utility), 1)
         # Only the header leaf is held. A main-queue sentinel follows the actual

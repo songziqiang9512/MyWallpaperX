@@ -993,7 +993,7 @@ import Foundation
             checks["single-resolution-does-not-newly-reject-unused-alias-cycle"] = try WallpaperLibraryQuery.resolve(
                 [tailReference], catalog: many, relationships: cycleRelations) == [updatedTail]
         }
-        checks.merge(try verifySparseDirectoryRunOrder()) { _, outcome in outcome }
+        checks.merge(try verifySparseDirectoryRunOrder().merging(verifyPlaylistMemberOrders()) { _, next in next }) { _, outcome in outcome }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }

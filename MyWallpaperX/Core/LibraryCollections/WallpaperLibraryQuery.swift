@@ -158,7 +158,18 @@ nonisolated enum WallpaperLibraryQuery {
     private static func playlistMembers(for page: WallpaperLibraryPage,
                                         in relationships: UserCollectionsSnapshot) -> [WallpaperPlaylistMember]? {
         guard case let .playlist(id) = page, relationships.playlists.contains(where: { $0.id == id }) else { return nil }
-        return relationships.members.filter { $0.playlistID == id }.sorted { $0.position < $1.position }
+        // The Store reads playlist_id, position order. Preserve that order
+        // without a second buffer, while still accepting other snapshots.
+        var members: [WallpaperPlaylistMember] = []
+        var lastPosition = Int.min
+        var isOrdered = true
+        for member in relationships.members where member.playlistID == id {
+            isOrdered = isOrdered && lastPosition <= member.position
+            lastPosition = member.position
+            members.append(member)
+        }
+        if !isOrdered { members.sort { $0.position < $1.position } }
+        return members
     }
 
     static func project(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,

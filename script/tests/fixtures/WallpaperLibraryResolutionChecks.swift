@@ -65,3 +65,28 @@ nonisolated func verifySparseDirectoryRunOrder() throws -> [String: Bool] {
             && all.filter { $0.id == visible.id || $0.id == peer.id } == selected,
     ]
 }
+
+nonisolated func verifyPlaylistMemberOrders() throws -> [String: Bool] {
+    let peers = ["stable-a", "stable-b", "stable-c"].map { WallpaperReference(provider: .videoLibrary, sourceID: $0) }
+    let shelf = WallpaperPlaylist(name: "Manual order", createdAt: .distantPast, sidebarRank: 1)
+    let catalog = WallpaperLibraryCatalog(videos: peers.map { reference in
+        .init(reference: reference, providerReference: reference, locator: .init(), title: reference.sourceID,
+              kind: .video, publishedAvailability: .available, capabilities: [.play], metadata: .init(),
+              acquisition: .idle, update: .idle, aliases: [])
+    })
+    let ordered = zip(peers, [Int.min, 8, 8]).map { reference, position in
+        WallpaperPlaylistMember(playlistID: shelf.id, reference: reference, position: position, addedAt: .distantPast)
+    }
+    var checks: [String: Bool] = [:]
+    for (label, members, expected) in [("ordered", ordered, peers),
+        ("unordered-with-ties", [ordered[2], ordered[1], ordered[0]], [peers[0], peers[2], peers[1]])] {
+        let unrelated = WallpaperPlaylistMember(playlistID: UUID(), reference: peers[2], position: -7, addedAt: .distantPast)
+        let relations = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [shelf],
+            members: [members[0], unrelated] + Array(members.dropFirst()), favorites: [], recent: [], aliases: [], locators: [])
+        let state = WallpaperLibraryQueryState(sort: .sourceOrder)
+        let page = WallpaperLibraryPage.playlist(shelf.id)
+        let shown = try WallpaperLibraryQuery.project(page: page, state: state, catalog: catalog, relationships: relations)
+        checks["playlist-member-\(label)-retains-position-order-and-stable-ties"] = shown.items.map(\.reference) == expected
+    }
+    return checks
+}

@@ -36,7 +36,15 @@ nonisolated func ProbeImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictio
     HeaderProbe.shared.beforeRead()
     return CGImageSourceCreateWithURL(url, options)
 }
+nonisolated func ProbeImageSourceCopyPropertiesAtIndex(_ source: CGImageSource) -> [CFString: Any]? {
+    var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+    if properties?[kCGImagePropertyPixelHeight] as? Int == 29 {
+        properties?.removeValue(forKey: kCGImagePropertyPixelHeight)
+    }
+    return properties
+}
 @MainActor var completedBatches = 0
+@MainActor var appliedBatches = 0
 @MainActor final class MetadataProbe {
     var selectedIDs: Set<String> = []
     var selectedID: String?
@@ -220,6 +228,25 @@ nonisolated func ProbeImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictio
             && duplicates.wallpapers.prefix(3).allSatisfy { $0.pixelWidth == 8 && $0.pixelHeight == 12 }
             && duplicates.wallpapers[3].pixelWidth == 99 && duplicates.wallpapers[3].pixelHeight == 17
             && duplicates.saves == 1
+
+        let partialImage = root.appendingPathComponent("missing-height.png")
+        png(partialImage, width: 7, height: 29)
+        let partial = record("partial", partialImage.path, width: 89)
+        // The PNG really loads, but the probe supplies no height. Its known-width
+        // request should produce no patch, even for a same-ID late duplicate.
+        try persist([partial], at: index)
+        let partialService = MetadataProbe(index), partialRead = HeaderProbe.shared.holdNextRead()
+        partialService.load()
+        precondition(partialRead.entered.wait(timeout: .now() + 3) == .success)
+        var latePartial = partial; latePartial.pixelWidth = nil
+        partialService.wallpapers.append(latePartial)
+        let partialPublications = partialService.publications, partialBatch = completedBatches
+        let partialApplies = appliedBatches
+        partialRead.release.signal()
+        wait("partial header read did not finish") { completedBatches > partialBatch }
+        checks["unusableHeaderFieldsDoNotPatchOrRepublish"] = partialService.wallpapers == [partial, latePartial]
+            && partialService.publications == partialPublications && partialService.saves == 0
+            && appliedBatches == partialApplies
 
         let complete = record("complete", imageA.path, width: 5, height: 6)
         try persist([complete], at: index)

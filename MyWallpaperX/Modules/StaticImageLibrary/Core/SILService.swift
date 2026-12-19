@@ -109,8 +109,9 @@ final class SILService: ObservableObject {
             for request in missing {
                 if let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: request.path) as CFURL, nil),
                    let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
-                    updates.append((request, props[kCGImagePropertyPixelWidth] as? Int,
-                                    props[kCGImagePropertyPixelHeight] as? Int))
+                    let width = request.pixelWidth == nil ? props[kCGImagePropertyPixelWidth] as? Int : nil
+                    let height = request.pixelHeight == nil ? props[kCGImagePropertyPixelHeight] as? Int : nil
+                    if width != nil || height != nil { updates.append((request, width, height)) }
                 }
             }
             guard !updates.isEmpty else { return }
@@ -128,19 +129,26 @@ final class SILService: ObservableObject {
         _ updates: [(request: MissingImageDimensions, width: Int?, height: Int?)], generation: UInt64
     ) {
         guard generation == metadataLoadGeneration else { return }
-        var enriched = wallpapers
-        var indicesByID: [String: [Int]] = [:]
-        for index in enriched.indices where enriched[index].pixelWidth == nil || enriched[index].pixelHeight == nil {
-            indicesByID[enriched[index].id, default: []].append(index)
+        // Unique IDs store only the current row. Only duplicates need links.
+        var currentByID: [String: Int] = [:]
+        var previousByIndex: [Int: Int] = [:]
+        for index in wallpapers.indices where wallpapers[index].pixelWidth == nil || wallpapers[index].pixelHeight == nil {
+            if let previous = currentByID.updateValue(index, forKey: wallpapers[index].id) {
+                previousByIndex[index] = previous
+            }
         }
+        var enriched = wallpapers
         var changed = false
-        for update in updates {
-            for index in indicesByID[update.request.id] ?? [] where enriched[index].path == update.request.path {
-                if update.request.pixelWidth == nil, enriched[index].pixelWidth == nil, let width = update.width {
+        for (request, width, height) in updates {
+            var current = currentByID[request.id]
+            while let index = current {
+                current = previousByIndex[index]
+                guard enriched[index].path == request.path else { continue }
+                if request.pixelWidth == nil, enriched[index].pixelWidth == nil, let width {
                     enriched[index].pixelWidth = width
                     changed = true
                 }
-                if update.request.pixelHeight == nil, enriched[index].pixelHeight == nil, let height = update.height {
+                if request.pixelHeight == nil, enriched[index].pixelHeight == nil, let height {
                     enriched[index].pixelHeight = height
                     changed = true
                 }
