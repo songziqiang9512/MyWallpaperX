@@ -212,6 +212,7 @@ struct SceneImageLayerDrawRequest {
     let dynamicValues: SceneDynamicSnapshot
     let audioSpectrum: SceneAudioSpectrumSnapshot
     var terminalDepth: SceneImageLayerTerminalDepthBinding? = nil
+    var sourceCaptureProjection: simd_float4x4? = nil
 }
 final class SceneMainPassEncoder {
     var captures = 0
@@ -425,10 +426,9 @@ class SceneDynamicLayerValuesTests(unittest.TestCase):
         self.assertIn("alpha: layerAlpha", image_case)
         self.assertIn("renderUtilityPlans(", renderer)
         self.assertIn("SceneUtilityPlanFrameRenderer.render(", utility_dispatch)
-        self.assertIn("SceneDynamicLayerValues.alpha(", utility_frame_renderer)
-        self.assertIn(
-            "finalCompositeAlpha: SceneDynamicLayerValues.alpha(",
+        self.assertRegex(
             utility_frame_renderer,
+            r"finalCompositeAlpha:\s*[^,]*SceneDynamicLayerValues\.alpha\(",
         )
         self.assertIn(
             "snapshot: frameContext.dynamicValues",

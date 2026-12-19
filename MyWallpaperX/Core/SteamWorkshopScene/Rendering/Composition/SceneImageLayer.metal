@@ -101,7 +101,7 @@ static float4 sceneImageLayerCompose(
     SceneImageLayerVaryings input, float4 color,
     texture2d<float> dependencyTexture, texture2d<float> clipMask,
     constant SceneImageLayerFragmentUniforms &uniforms, float4 clipTransform,
-    bool reflecting = false, float3 reflectionContribution = float3(0.0)
+    bool reflecting = false, float3 reflectionContribution = float3(0.0), bool associated = false
 ) {
     constexpr sampler linearClampSampler(min_filter::linear, mag_filter::linear, mip_filter::linear,
                                          address::clamp_to_edge);
@@ -128,7 +128,7 @@ static float4 sceneImageLayerCompose(
     // Association happens here for a straight final draw; source capture
     // keeps straight RGB and applies opacity only to coverage. True PMA
     // producers already carried their authored coverage into RGB.
-    if ((uniforms.sourceSampling.y & 3u) == 1u) color.rgb *= color.a;
+    if (!associated && (uniforms.sourceSampling.y & 3u) == 1u) color.rgb *= color.a;
 
     if (reflecting) color.rgb += reflectionContribution;
 
@@ -180,6 +180,12 @@ fragment float4 sceneMainColorSeed(
     return prefix.read(uint2(position.xy) + origin);
 }
 
+// Grow each screen axis independently, limiting the reach on steeply folded triangles.
+static float2 sceneMeshSampleOffset(float2 axis, float2 extent) {
+    const float span = length(axis * extent);
+    return axis * min(0.25 * saturate(span - 1.0), 1.0 / max(span, 1.0));
+}
+
 fragment float4 sceneImageLayerFrag(
     SceneImageLayerVaryings input [[stage_in]],
     texture2d<float> sourceTexture [[texture(0)]],
@@ -195,6 +201,24 @@ fragment float4 sceneImageLayerFrag(
         sourceUV = sceneImageLayerProjectedUV(clip);
     } else {
         sourceUV = sceneImageLayerTextureFrameUV(clamp(input.texcoord, 0.0, 1.0), uniforms);
+    }
+    if (uniforms.sourceSampling.x == 4u) {
+        const float2 size(sourceTexture.get_width(), sourceTexture.get_height());
+        const float2 dx = sceneMeshSampleOffset(dfdx(input.texcoord), size);
+        const float2 dy = sceneMeshSampleOffset(dfdy(input.texcoord), size);
+        constexpr sampler linearClamp(filter::linear, address::clamp_to_edge);
+        const bool shrinkX = any(dx != 0.0), shrinkY = any(dy != 0.0);
+        const uint count = shrinkX && shrinkY ? 4u : (shrinkX || shrinkY ? 2u : 1u);
+        float4 sum = 0.0;
+        for (uint i = 0; i < count; ++i) {
+            const float2 offset = i < 2u ? dx + dy : dx - dy;
+            const float2 uv = (i & 1u) ? sourceUV - offset : sourceUV + offset;
+            float4 tap = sourceTexture.sample(linearClamp, uv, level(0));
+            if (uniforms.sourceSampling.y == 1u) tap.rgb *= tap.a;
+            sum += tap / float(count);
+        }
+        return sceneImageLayerCompose(input, sum, dependencyTexture, clipMask, uniforms,
+                                      clipTransform, false, float3(0.0), true);
     }
     const float4 color = sceneImageLayerSample(sourceTexture, sourceUV, uniforms.sourceSampling.x);
     return sceneImageLayerCompose(input, color, dependencyTexture, clipMask, uniforms, clipTransform);

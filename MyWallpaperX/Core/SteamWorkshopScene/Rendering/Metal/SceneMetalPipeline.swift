@@ -34,7 +34,7 @@ nonisolated struct SceneLayerFragmentUniforms {
     var dependencyBlendMode: UInt32
     var usesDependencyBlend: UInt32
     var cursorUV: SIMD2<Float>   // cursor in layer-local UV space ([0..1])
-    /// x: bit 0 repeats; bit 1 selects nearest filtering.
+    /// x: bit 0 repeats; bit 1 selects nearest; mode 4 filters a single-level mesh color.
     /// y: straight input, preserve straight RGB, glyph prefix, and projective source bits.
     var sourceSampling: SIMD2<UInt32>
     var tint: SIMD4<Float>

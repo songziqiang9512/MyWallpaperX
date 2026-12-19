@@ -90,7 +90,7 @@ nonisolated extension SceneMetalRenderer {
             }
         }
         self.imageCompositor = SceneImageLayerCompositor(
-            pipelineRepository: pipelineRepository,
+            pipelineRepository: pipelineRepository, filterMinifiedGeometry: textureQuality == .full,
             resolvedMaterialRuntime: resolvedMaterialRuntime
         )
         let visibleLayerIDs = SceneLayerVisibility.visibleLayerIDs(in: renderDescriptor)

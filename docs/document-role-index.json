@@ -193,9 +193,9 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4114fde597ced0f3d592d529b57581b00fd276bde5582b4c964a53525e0ed409",
+        "sourceSHA256": "464b82b64ec4de59e334fa86f4a7671c7d7b9fc3181471454e947c167e5bfa9f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对效果画布、相邻颜色处理与目标池分配的合同及验证入口。",
+        "scope": "核对形变图像的缩小过滤、纹理分档及 GPU 读回入口。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
