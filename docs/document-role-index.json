@@ -914,7 +914,7 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0e2579e9818b5f17c5ba104d0d3c9e1bfd09f3420dd80b7c0767bc88cac02594",
+        "sourceSHA256": "a8b74b94bddd9713b03e95eedb940e4fd31df1c8ae558219c13733b23b7297da",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。本次另核逐 stage 提交准入，以及准备和完成的 tail 投影边界。",
         "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。"

@@ -933,6 +933,12 @@ func checkMediaThumbnailCancellation(
     store.update(from: inbox.latest())
     precondition(work.entered.wait(timeout: .now() + 5) == .success)
 
+    // Valid latest artwork never needs to finish the cancelled intermediate
+    // request. This owner stops with the existing ready atom unperturbed.
+    _ = inbox.publish(nextImage + Data([0]))
+    store.update(from: inbox.latest())
+    _ = inbox.publish(nextImage + Data([1]))
+    store.update(from: inbox.latest())
     let drained = DispatchSemaphore(value: 0)
     for _ in 0..<2 {
         store.cancelAndDrain { work.note("drain"); drained.signal() }

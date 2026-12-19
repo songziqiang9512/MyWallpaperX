@@ -170,8 +170,10 @@ nonisolated final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
                 && !lastSuccessfulTextures.isEmpty
         )
         pendingRequest = request
-        queue.async { [weak self] in
-            self?.decode(request)
+        // The pending slot owns bytes until the worker starts. A cancelled
+        // queued closure must not pin an obsolete cover behind a busy decoder.
+        queue.async { [weak self, weak request] in
+            if let request { self?.decode(request) }
         }
         lock.unlock()
     }

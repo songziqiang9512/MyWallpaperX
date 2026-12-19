@@ -4204,6 +4204,9 @@
       "id": "system-media",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/**",
+        "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift",
+        "script/tests/scene/test_scene_media_thumbnail_provider.py",
+        "script/tests/scene/test_scene_media_thumbnail_queue_retention.py",
         "MyWallpaperX/Shared/Settings/SceneMediaSourcePreference.swift",
         "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
         "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
@@ -4231,6 +4234,7 @@
         "test_scene_music_player_source",
         "test_scene_system_media_provider",
         "test_scene_media_thumbnail_provider",
+        "test_scene_media_thumbnail_queue_retention",
         "test_scene_system_media_source",
         "test_scene_media_observer",
         "test_scene_media_artwork_palette",
