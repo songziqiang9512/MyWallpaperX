@@ -468,15 +468,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
     struct Claim { let token: Token }
     struct AdmittedProduct {
         let graph: SceneAuthoredEffectRenderPlan
-        let clearFunctions: SceneGraphClearFunctionRegistry
-
-        init(
-            graph: SceneAuthoredEffectRenderPlan,
-            clearFunctions: SceneGraphClearFunctionRegistry = .init()
-        ) {
-            self.graph = graph
-            self.clearFunctions = clearFunctions
-        }
+        var clearFunctions = SceneGraphClearFunctionRegistry()
     }
     struct ExactEffectSubject: Hashable {
         let key: SceneAuthoredEffectRenderPlan.EffectKey
@@ -487,9 +479,13 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         let subjects: [ExactEffectSubject]
     }
     struct StageCapability {
-        struct Execution {
-            let visualFailureReasonCode: String?
-            let activationPolicy: SceneResolvedMaterialStageActivationPolicy? = nil
+        enum Execution {
+            case resolved, visualFailurePassthrough(String), initiallyInactivePassthrough(String)
+            var activationPolicy: SceneResolvedMaterialStageActivationPolicy? { nil }
+            var visualFailureReasonCode: String? {
+                guard case let .visualFailurePassthrough(reason) = self else { return nil }
+                return reason
+            }
         }
         let subject: ExactEffectSubject?
         let dedicatedExecutionPlan: SceneEffectStageExecutionPlan?
@@ -507,7 +503,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         ) {
             self.subject = subject
             self.dedicatedExecutionPlan = dedicatedExecutionPlan
-            execution = .init(visualFailureReasonCode: visualFailureReasonCode)
+            execution = visualFailureReasonCode.map(Execution.visualFailurePassthrough) ?? .resolved
         }
     }
     struct ChainCapability {

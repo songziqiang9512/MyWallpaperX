@@ -109,19 +109,32 @@ nonisolated extension SceneMetalRenderer {
                     return .rejected(reasonCode: "frame-target-plan-allocation-failed")
                 }
                 if !preferredPlans.isEmpty {
-                    var requests = preparationRequests
-                    for index in requests.indices {
-                        let layerID = requests[index].targetPlan.allocation.graphPlan.key.layerID
-                        if let preferred = preferredPlans[layerID] {
-                            requests[index].targetPlan = preferred
+                    func admit(_ overrides: [Int: SceneResolvedMaterialFrameTargetPlan])
+                        -> ResolvedMaterialFrameAdmission? {
+                        var requests = preparationRequests
+                        for index in requests.indices {
+                            if let selected = overrides[requests[index].claim.layerID] {
+                                requests[index].targetPlan = selected
+                            }
                         }
-                    }
-                    if case let .ready(bundle) = runtime.prepareFrameResourceBundle(
-                        plans: requests.map(\.targetPlan), pool: pool, commandBuffer: commandBuffer
-                    ) {
-                        return .ready(plans: plans.merging(preferredPlans) { _, preferred in preferred },
+                        guard case let .ready(bundle) = runtime.prepareFrameResourceBundle(
+                            plans: requests.map(\.targetPlan), pool: pool, commandBuffer: commandBuffer
+                        ) else { return nil }
+                        return .ready(plans: plans.merging(overrides) { _, selected in selected },
                             preparationSchedule: preparationSchedule, preparationRequests: requests,
                             resourceBundle: bundle)
+                    }
+                    if let full = admit(preferredPlans) { return full }
+                    if preferredPlans.count > 1 {
+                        let candidates: [(Int, SIMD2<Int>, Bool)] = preparationRequests.compactMap { request in
+                            let id = request.claim.layerID
+                            guard let pair = preferredPlans[id]?.allocation.graphPlan.sharedPairDimensions
+                            else { return nil }
+                            return (id, SIMD2(pair.width, pair.height), request.claim.sourceRoute == .capturedMainTargetTexture)
+                        }
+                        for keep in SceneOffscreenResolutionPolicy.reducedWorkingSets(candidates) {
+                            if let reduced = admit(preferredPlans.filter { keep.contains($0.key) }) { return reduced }
+                        }
                     }
                 }
                 switch runtime.prepareFrameResourceBundle(

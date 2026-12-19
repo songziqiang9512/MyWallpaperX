@@ -182,6 +182,50 @@ func pixel(_ texture: MTLTexture) -> [Float] {
                 }
             }
         }
+        let mesh = SceneImageLayerPipeline(device: device, pixelFormat: .rgba16Float, library: library)!
+        func sample(_ pixels: [SIMD4<Float16>], mode: UInt32, height: Int = 1,
+                    scale: Float = 2, straight: Bool = false) -> [Float] {
+            let width = pixels.count / height
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rgba16Float, width: width, height: height, mipmapped: false)
+            descriptor.storageMode = .shared
+            let input = device.makeTexture(descriptor: descriptor)!
+            pixels.withUnsafeBytes {
+                input.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                              withBytes: $0.baseAddress!, bytesPerRow: width * 8)
+            }
+            let output = texture(device, .zero)
+            let command = queue.makeCommandBuffer()!
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = output
+            pass.colorAttachments[0].loadAction = .load
+            pass.colorAttachments[0].storeAction = .store
+            let encoder = command.makeRenderCommandEncoder(descriptor: pass)!
+            mesh.bind(encoder: encoder)
+            let uniforms = SceneLayerFragmentUniforms(time: 0, alpha: 1,
+                dependencyBlendMode: 0, usesDependencyBlend: 0, cursorUV: .zero,
+                sourceSampling: SIMD2(mode, straight ? 1 : 0), tint: SIMD4(repeating: 1),
+                textureFrame0: SIMD4(0, 0, 1, 0), textureFrame1: SIMD4(0, 1, 0, 0))
+            mesh.drawLayer(texture: input, mvp: .init(diagonal: SIMD4(scale, 2, 1, 1)),
+                           uniforms: uniforms, encoder: encoder)
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            precondition(command.status == .completed)
+            return pixel(output)
+        }
+        var stripes: [[Float]] = []
+        for mode: UInt32 in [0, 4] {
+            for x in 0..<4 {
+                var row = [SIMD4<Float16>](repeating: .zero, count: 4)
+                row[x] = SIMD4(1, 0, 0, 1)
+                stripes.append(sample(row, mode: mode))
+            }
+        }
+        let corner = sample([SIMD4(1, 0, 0, 1), .zero, .zero, .zero], mode: 4, height: 2)
+        let edge = sample([SIMD4(1, 0, 0, 1), SIMD4(0, 1, 0, 0)], mode: 4, straight: true)
+        let line: [SIMD4<Float16>] = [.zero, SIMD4(1, 0, 0, 1), .zero]
+        let native = [6, 12].map { sample(line, mode: 4, scale: $0) }
         let depthPipeline = SceneImageLayerPipeline(device: device, pixelFormat: .rgba16Float,
             library: library, preparesDepth: true, preparesNormalDepth: true)!
         let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -230,6 +274,7 @@ func pixel(_ texture: MTLTexture) -> [Float] {
             }
         }
         let payload: [String: Any] = ["metalAvailable": true, "cases": results,
+            "stripes": stripes, "corner": corner, "edge": edge, "native": native,
             "captureCases": captureResults, "normalCases": normalCases]
         print(String(data: try JSONSerialization.data(withJSONObject: payload,
             options: [.sortedKeys]), encoding: .utf8)!)
@@ -285,6 +330,11 @@ class SceneImageCompositorRepresentationGPUTests(unittest.TestCase):
             for coverage in (0, 0.5, 1):
                 pair = [case["actual"] for case in cases if case["coverage"] == coverage]
                 self.assertEqual(pair[0], pair[1])
+        self.assertEqual([v[0] for v in payload["stripes"][:4]], [0, 0.5, 0.5, 0])
+        self.assertEqual(payload["stripes"][4:], [[0.25, 0, 0, 0.25]] * 4)
+        self.assertEqual(payload["corner"], [0.25, 0, 0, 0.25])
+        self.assertEqual(payload["edge"], [0.5, 0, 0, 0.5])
+        self.assertEqual(payload["native"], [[1, 0, 0, 1]] * 2)
         self.assertEqual(len(payload["captureCases"]), 216)
         for case in payload["captureCases"]:
             self.assertTrue(case["completed"], case)

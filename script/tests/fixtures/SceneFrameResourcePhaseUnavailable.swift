@@ -21,6 +21,7 @@ final class SceneResolvedMaterialFrameResourceBundle {
 // unconstructible leaf permits only the bridge's empty cold-start collection.
 extension SceneResolvedMaterialRuntimeBridge {
     struct PreparedSourceMaterial {
+        var scriptModelPath: String? { fatalError("source preparation is outside this fixture") }
         var sharedModelPath: String? { fatalError("source preparation is outside this fixture") }
         var requiresSceneEnvironment: Bool { fatalError("source preparation is outside this fixture") }
         var directLightSlots: (point: Int, spot: Int) {

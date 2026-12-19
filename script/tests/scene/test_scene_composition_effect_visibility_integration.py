@@ -106,6 +106,23 @@ def fixture_entries(*, particle_subtree=False, renamed=False, utility_kind="comp
     return project, entries
 
 
+def screen_pair(boundary=None, **kwargs):
+    project, entries = _BASE_ENTRIES(**kwargs)
+    scene = json.loads(entries["scene.json"])
+    first = scene["objects"][1]
+    scene["objects"].insert(2, dict(first, id=87, name="Second gain", visible=True,
+        effects=[{"id": 990, "file": "effects/own_dim/effect.json"}]))
+    if boundary == "draw":
+        scene["objects"].insert(2, dict(scene["objects"][0], id=99, name="White divider"))
+    if boundary == "alpha":
+        first["alpha"] = 0.5
+    entries["shaders/own_dim.frag"] = (
+        b"uniform sampler2D g_Texture0;\nvarying vec2 v_TexCoord;\n"
+        b"void main(){gl_FragColor=vec4(texSample2D(g_Texture0,v_TexCoord).rgb*0.5,1.0);}\n")
+    entries["scene.json"] = encoded(scene)
+    return project, entries
+
+
 class SceneCompositionEffectVisibilityIntegrationTests(unittest.TestCase):
     setUpClass = classmethod(fullscreen.SceneFullscreenVisibilityIntegrationTests.setUpClass.__func__)
     run_case = fullscreen.SceneFullscreenVisibilityIntegrationTests.run_case
@@ -141,10 +158,88 @@ class SceneCompositionEffectVisibilityIntegrationTests(unittest.TestCase):
                           sequence=[{"fx": True}, {"fx": False}], expected_dims=[False, False],
                           expected_accepted=[False, True])
 
+    def check_screen_pair(self, boundary=None):
+        value = {None: 64, "alpha": 96, "draw": 128}[boundary]
+        log, _ = self.run_case(launch={"mode": "on"}, sequence=[{"mode": "off"}, {"mode": "on"}],
+                               expected_backgrounds=[(value,) * 3, fullscreen.GRAY, (value,) * 3], fixture=partial(screen_pair, boundary))
+        reasons = ("ready", "series-0002", "after")
+        events = fullscreen.SceneFullscreenVisibilityIntegrationTests.capture_events(self, log, reasons)
+        for reason, event in events.items():
+            rows = [r for r in event["rows"] if r.get("layerID") in (20, 87)]
+            hidden = reason == "series-0002"
+            self.assertEqual([r["layerID"] for r in rows if r["kind"] == "sourceCapture"],
+                             [87] if hidden else [20, 87] if boundary else [20])
+            self.assertEqual([r["layerID"] for r in rows if r["kind"] == "ordinary"],
+                             [20, 87] if boundary and not hidden else [87])
+
+    def test_adjacent_opaque_screen_effects_share_the_working_grid(self):
+        self.check_screen_pair()
+
+    def test_intervening_draw_retains_both_screen_captures(self):
+        self.check_screen_pair("draw")
+
+    def test_translucent_screen_layer_still_blends_with_background(self):
+        self.check_screen_pair("alpha")
+
+    def test_performance_pair_reuses_matching_texture_without_copy(self):
+        from . import test_scene_texture_quality_integration as textures
+
+        self.exe = self.app
+        project, entries = screen_pair()
+        scene = json.loads(entries["scene.json"])
+        first = scene["objects"][1]
+        first["visible"] = True
+        scene["objects"][2]["effects"].append({"id": 701, "file": "effects/own_dim/effect.json"})
+        entries["scene.json"] = encoded(scene)
+        rows, image, _ = textures.SceneTextureQualityIntegrationTests.run_sample(self, project, entries)
+        chain = [r for r in rows if r.get("layerID") in (20, 87)]
+        self.assertFalse([r for r in chain if r["kind"] == "copy"])
+        sources = [r for r in chain if r["kind"] == "sourceCapture"]
+        self.assertEqual({r["layerID"] for r in sources}, {20})
+        self.assertEqual({r["layerID"] for r in chain if r["kind"] == "ordinary"}, {87})
+        for capture in sources:
+            self.assertLessEqual(max(capture["target"]["width"], capture["target"]["height"]), 2048)
+        with textures.Image.open(image) as bitmap:
+            rgb = bitmap.convert("RGB").getpixel((bitmap.width // 2, bitmap.height // 2))
+            self.assertTrue(all(abs(channel - 32) <= 2 for channel in rgb), rgb)
+
+    def test_project_and_image_working_sizes_follow_texture_quality(self):
+        from . import test_scene_texture_quality_integration as textures
+
+        self.exe = self.app
+        project, entries = fixture_entries(utility_kind="project", active_at_launch=True)
+        scene = json.loads(entries["scene.json"])
+        sizes = ((3072, 1536), (1536, 768))
+        image = textures.image_model(entries, "ribbon", (168, 120, 96), sizes=sizes)
+        entries["effects/ribbon/effect.json"] = encoded({"passes": [{"material": "materials/half.json"}]})
+        entries["materials/half.json"] = textures.material("half", None)
+        entries["shaders/half.vert"] = textures.VERTEX.encode()
+        entries["shaders/half.frag"] = fullscreen.FRAGMENT.replace(b"v_TexCoord", b"v_UV")
+        scene["objects"][0].update(image=image, size="3072 1536", scale="0.125 0.25 1",
+                                   effects=[{"id": 834, "file": "effects/ribbon/effect.json"}])
+        entries["scene.json"] = encoded(scene)
+        for mode, size in zip(("quality", "performance"), sizes):
+            with self.subTest(mode=mode):
+                rows, _, _ = textures.SceneTextureQualityIntegrationTests.run_sample(self, project, entries, mode=mode)
+                captures = [row for row in rows if row["kind"] == "sourceCapture"]
+                self.assertEqual({row["layerID"] for row in captures}, {1, 20})
+                for row in captures:
+                    source, target = row["source"], row["target"]
+                    if row["layerID"] == 1:
+                        self.assertEqual((source["width"], source["height"]), size)
+                        self.assertEqual((target["width"], target["height"]), size)
+                    else:
+                        edge = max(source["width"], source["height"])
+                        self.assertEqual(target["width"], edge if mode == "quality" else min(edge, 2048))
+
     def test_startup_inactive_project_effect_drives_white_gray_white_pixels(self):
         with patch.object(fullscreen, "fixture_entries", partial(fixture_entries, utility_kind="project")):
-            self.run_case(inactive_effect=True, launch={"fx": False},
-                          sequence=[{"fx": True}, {"fx": False}], expected_dims=[True, False])
+            log, _ = self.run_case(inactive_effect=True, launch={"fx": False},
+                                   sequence=[{"fx": True}, {"fx": False}], expected_dims=[True, False])
+        reasons = ("ready", "series-0002", "after")
+        captures = fullscreen.SceneFullscreenVisibilityIntegrationTests.capture_events(self, log, reasons)
+        self.assertEqual([sum(row["kind"] == "sourceCapture" and row["layerID"] == 20
+                              for row in captures[reason]["rows"]) for reason in reasons], [0, 1, 0])
 
     def test_renamed_project_effect_uses_the_same_capture_and_bool_toggle(self):
         with patch.object(fullscreen, "fixture_entries", partial(fixture_entries, utility_kind="project",

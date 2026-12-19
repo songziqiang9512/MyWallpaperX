@@ -28,6 +28,7 @@ nonisolated struct SceneImageLayerCompositor {
         }
     }
 
+    private let filterMinifiedGeometry: Bool
     private let colorBlendPipelineSlot: ScenePipelineSlot<SceneLayerColorBlendPipeline>
     let resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge?
 
@@ -40,8 +41,10 @@ nonisolated struct SceneImageLayerCompositor {
     }
     init(
         pipelineRepository: SceneImageEffectPipelineRepository,
+        filterMinifiedGeometry: Bool = false,
         resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge? = nil
     ) {
+        self.filterMinifiedGeometry = filterMinifiedGeometry
         self.resolvedMaterialRuntime = resolvedMaterialRuntime
         let device = pipelineRepository.device
         colorBlendPipelineSlot = .init {
@@ -536,6 +539,13 @@ nonisolated struct SceneImageLayerCompositor {
                         graphExecutionTicket.consumesExternalPrimaryDependency
                 )
             }
+            if let next = request.resolvedMaterialFrameTargetPlan?.nextScreenCapture,
+               let ticket = graphExecutionTicket, ticket.finalContent == .color(.resolved(.opaque)),
+               let runtime = resolvedMaterialRuntime,
+               runtime.submissions.forwardScreenColor(ticket, texture: finalTexture, main: mainPass.colorTarget, to: next) {
+                guard case .consumed = runtime.markOutputReady(ticket, texture: finalTexture) else { return .failed }
+                return .normal(consumedDependency: false)
+            }
             return compositeOffscreenOutput(
                 request, texture: finalTexture, ticket: graphExecutionTicket,
                 hasDependencyInput: hasDependencyInput,
@@ -717,7 +727,7 @@ nonisolated struct SceneImageLayerCompositor {
         } else {
             finalRepresentation = .premultipliedAlpha
         }
-        let finalUniforms = makeFragmentUniforms(
+        var finalUniforms = makeFragmentUniforms(
             values: finalValues,
             textureFrame: .identity,
             tint: SIMD3(repeating: 1),
@@ -726,6 +736,13 @@ nonisolated struct SceneImageLayerCompositor {
                 : request.dependencyEffects.first?.blendMode,
             sourceRepresentation: finalRepresentation
         )
+        if filterMinifiedGeometry, request.geometryProduct != nil, ticket != nil,
+           request.layer.contentKind == "image", (request.layer.colorBlendMode ?? 0) == 0,
+           !hasDependencyInput, texture.mipmapLevelCount == 1,
+           let candidate = request.baseTextureCandidate, !candidate.isSpriteSheet,
+           request.effectiveSourceSampling(for: candidate.sampling).filter == .linear {
+            finalUniforms.sourceSampling.x = 4
+        }
         let finalDependencyTexture = dependencyConsumed
             ? nil : request.dependencyEffects.first?.texture
         let composited = SceneImageLayerMainPassRenderer.draw(

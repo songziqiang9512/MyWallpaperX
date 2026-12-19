@@ -93,6 +93,49 @@ nonisolated enum SceneOffscreenResolutionPolicy {
         return result
     }
 
+    /// Reserve at most one sixteenth of the device pool for a pair of
+    /// automatic color targets. The pool still admits the whole frame atomically.
+    static func automaticPixelLimit(residentBytes: Int, pixelBytes: Int, drawable: CGSize) -> Double {
+        min(Double(residentBytes / (32 * pixelBytes)), 2 * drawable.width * drawable.height)
+    }
+
+    static func preferredWorkingExtent(width: Int, height: Int, hardLimit: Int,
+                                       pixelLimit: Double) -> SIMD2<Int>? {
+        let edge = max(width, height)
+        guard edge > standardMaximumDimension else { return nil }
+        let scale = min(1, Double(hardLimit) / Double(edge),
+                        sqrt(pixelLimit / (Double(width) * Double(height))))
+        guard Double(edge) * scale > Double(standardMaximumDimension) else { return nil }
+        return SIMD2(max(1, Int((Double(width) * scale).rounded())),
+                     max(1, Int((Double(height) * scale).rounded())))
+    }
+
+    // Only called after the pool declines the full set. A shared pair is
+    // charged once, so keep every consumer of a chosen extent together.
+    static func reducedWorkingSets(
+        _ candidates: [(layer: Int, extent: SIMD2<Int>, screen: Bool)]
+    ) -> [Set<Int>] {
+        let groups = Dictionary(grouping: candidates, by: \.extent)
+        guard groups.count > 1 else { return [] }
+        let screens = groups.filter { $0.value.contains(where: \.screen) }
+        let priority = screens.isEmpty ? groups : screens
+        func smaller(_ a: SIMD2<Int>, _ b: SIMD2<Int>) -> Bool {
+            let lhs = a.x * a.y, rhs = b.x * b.y
+            return lhs == rhs ? a.x < b.x : lhs < rhs
+        }
+        guard let largest = priority.keys.max(by: smaller) else { return [] }
+        let primary = Set(priority[largest, default: []].map(\.layer))
+        var result: [Set<Int>] = []
+        if screens.count == 1 && groups.count > 2,
+           let image = groups.keys.filter({ $0 != largest }).max(by: smaller) {
+            result.append(primary.union(groups[image, default: []].map(\.layer)))
+        } else if screens.count > 1 && screens.count < groups.count {
+            result.append(Set(screens.values.joined().map(\.layer)))
+        }
+        result.append(primary)
+        return result
+    }
+
     static func preferredImageCaptureExtent(_ mappedSize: CGSize) -> SIMD2<Int>? {
         let width = Int(mappedSize.width), height = Int(mappedSize.height)
         guard max(width, height) > standardMaximumDimension,

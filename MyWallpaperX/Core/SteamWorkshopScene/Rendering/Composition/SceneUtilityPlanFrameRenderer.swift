@@ -37,6 +37,8 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
             guard let layer = layersByID[plan.layerID] else { continue }
             let projectColorBlend = plan.disposition == .projectColorBlend
             if projectColorBlend && !frameVisibleLayerIDs.contains(layer.id) { continue }
+            let framePlan = resolvedMaterialFrameTargetPlans[layer.id]
+            if plan.kind == .project && !projectColorBlend && !layer.effects.isEmpty && framePlan == nil { continue }
             let orthoSize = parallaxConfiguration.orthoSize
             let model = renderer.imageModelMatrix(
                 for: layer,
@@ -48,7 +50,6 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                 usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
             let mvp = cameraFrame.viewProjection(for: layer) * model
-            let framePlan = resolvedMaterialFrameTargetPlans[layer.id]
             let preparedSlots = framePlan == nil ? nil : imageCompositor
                 .preparedResolvedMaterialExternalDependencySlots(layerID: layer.id)
             let requiresDependencyEffect = (framePlan?.consumesExternalPrimaryDependency
@@ -135,7 +136,7 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                 let terminalMVP: simd_float4x4?
                 if layer.utilityLayer?.framebufferSource != nil {
                     guard compositePass === mainPass, isolatedGroupSource == nil,
-                          resolvedMaterialFrameTargetPlans[layer.id] != nil else { continue }
+                          framePlan != nil else { continue }
                     guard let binding = modelFrame.terminalDepthBinding(
                         pass: compositePass, commandBuffer: commandBuffer) else {
                         imageCompositor.recordResolvedMaterialFramePreflightFailure(
@@ -171,8 +172,7 @@ nonisolated enum SceneUtilityPlanFrameRenderer {
                     compositor: imageCompositor,
                     offscreenTexturePool: offscreenTexturePool,
                     mainPass: compositePass,
-                    resolvedMaterialFrameTargetPlan:
-                        resolvedMaterialFrameTargetPlans[layer.id],
+                    resolvedMaterialFrameTargetPlan: framePlan,
                     terminalMVP: terminalMVP,
                     terminalDepth: terminalDepth,
                     isolatedGroupSource: isolatedGroupSource,
