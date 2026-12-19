@@ -155,7 +155,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
            ownership.navigation === navigation {
             return screenID
         }
-        guard !recoveringWebContentScreenIDs.contains(screenID),
+        guard webContentRecoveryByScreen[screenID]?.isActive != true,
               readyScreenIDs.contains(screenID) else {
             return nil
         }

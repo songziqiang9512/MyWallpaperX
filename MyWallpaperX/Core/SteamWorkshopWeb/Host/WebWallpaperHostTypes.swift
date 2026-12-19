@@ -434,13 +434,26 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var hostActivityToken: NSObjectProtocol?
     var lifecycleObservers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     var screenReconciliationWorkItem: DispatchWorkItem?
-    var webContentRecoveryAttemptsByScreen: [CGDirectDisplayID: Int] = [:]
-    /// 每屏最近一次 WebContent 终止时刻（systemUptime）：恢复成功不清除，
-    /// 用作冷却窗判定的唯一记录。
-    var lastWebContentTerminationAtByScreen: [CGDirectDisplayID: TimeInterval] = [:]
-    var recoveringWebContentScreenIDs = Set<CGDirectDisplayID>()
-    var webContentRecoveryReloadStartedScreenIDs = Set<CGDirectDisplayID>()
-    var webContentRecoveryWorkItems: [CGDirectDisplayID: DispatchWorkItem] = [:]
+    struct WebContentRecovery {
+        enum Stage {
+            case waiting(DispatchWorkItem)
+            case reloading
+            case cooldown
+        }
+        let terminatedAt: TimeInterval
+        var stage: Stage
+
+        var isActive: Bool {
+            if case .cooldown = stage { return false }
+            return true
+        }
+
+        var pendingReload: DispatchWorkItem? {
+            if case let .waiting(work) = stage { return work }
+            return nil
+        }
+    }
+    var webContentRecoveryByScreen: [CGDirectDisplayID: WebContentRecovery] = [:]
     var readyScreenIDs = Set<CGDirectDisplayID>()
     /// 当前 request 是否已向引擎发过 `.ready`（markScreenReady 或 reconcile
     /// 补位）：多屏初始启动在途闪断（一屏 ready、另一屏 pre-ready 被拔）时，

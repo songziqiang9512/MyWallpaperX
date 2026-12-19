@@ -51,7 +51,7 @@ enum DebugWebNavigationIdentityProbe {
             && host.phase == .ready
 
         host.handleWebContentTermination(for: surface.webView)
-        guard let recoveryWorkItem = host.webContentRecoveryWorkItems[surface.screenID] else { return nil }
+        guard let recoveryWorkItem = host.webContentRecoveryByScreen[surface.screenID]?.pendingReload else { return nil }
         recoveryWorkItem.perform()
         recoveryWorkItem.cancel()
         guard let recoveryNavigation = host.navigationOwnershipByScreen[surface.screenID]?.navigation,
@@ -89,7 +89,7 @@ enum DebugWebNavigationIdentityProbe {
             failureCount: failureCount
         )
             && host.phase == .launching
-            && host.recoveringWebContentScreenIDs.contains(surface.screenID)
+            && host.webContentRecoveryByScreen[surface.screenID]?.isActive == true
             && !host.readyScreenIDs.contains(surface.screenID)
             && host.frameEndpointRegistry.contains(audioEndpoint, in: surface.webView)
             && audioEndpoint.audioDemandActive
@@ -106,7 +106,7 @@ enum DebugWebNavigationIdentityProbe {
             failureCount: failureCount
         )
             && host.phase == .ready
-            && !host.recoveringWebContentScreenIDs.contains(surface.screenID)
+            && host.webContentRecoveryByScreen[surface.screenID]?.isActive != true
             && host.readyScreenIDs.contains(surface.screenID)
 
         guard let pageNavigation = surface.webView.reload(),

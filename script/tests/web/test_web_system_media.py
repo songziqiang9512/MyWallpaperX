@@ -43,7 +43,8 @@ let testPlaybackScript = webWallpaperPlaybackScript
     struct MediaGate { func setSuspended(_ suspended: Bool) {} }
     enum Severity { case warning, info }
     var surfaces: [CGDirectDisplayID: Surface] = [:]
-    let recoveringWebContentScreenIDs: Set<CGDirectDisplayID> = []
+    struct WebContentRecovery { let isActive: Bool }
+    let webContentRecoveryByScreen: [CGDirectDisplayID: WebContentRecovery] = [:]
     var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest? = .init()
     var paused = false
     var effectiveMediaSuspended: Bool { paused }

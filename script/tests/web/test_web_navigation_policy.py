@@ -10,12 +10,15 @@ web/performance、web/api/index、web/debug/debug）没有任何关于主框架�
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+
+from script.tests.web.test_web_compat_parity import source_block
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -25,7 +28,218 @@ NAVIGATION_SOURCE = (
 )
 
 
+
+RECOVERY_METHODS = ("static func allowsWebContentRecovery(", "func handleWebContentTermination(",
+    "func finishWebContentRecovery(", "func failWebContentRecovery(", "func resetWebContentRecoveryState(")
+RECOVERY_SUPPORT = r"""
+import Foundation
+
+struct WallpaperEngine { struct WebWallpaperLaunchRequest { var id = UUID() } }
+final class WKWebView {
+    let name: String
+    var url: URL? { nil }
+    init(_ name: String) { self.name = name }
+}
+final class Host {
+    struct HostSurface { let webView: WKWebView }
+    enum Severity { case info, warning, error }
+    enum Phase { case ready, launching }
+    static let webContentRecoveryCoolingWindow: TimeInterval = 5 * 60
+    var phase = Phase.ready
+    var surfaces: [UInt32: HostSurface] = [:]
+    var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest? = .init()
+    var readyScreenIDs: Set<UInt32> = [1, 2]
+    var now: TimeInterval = 1_000
+    var queue: [DispatchWorkItem] = []
+    var receipts: [String] = []
+    var allowReload = true
+    // FIELDS
+
+    func screenID(for webView: WKWebView) -> UInt32? {
+        surfaces.first { $0.value.webView === webView }?.key
+    }
+    func invalidatePresentation(on surface: HostSurface) { receipts.append("invalidate:\(surface.webView.name)") }
+    func clearAudioSpectrumDemand(for screenID: UInt32) { receipts.append("audio:\(screenID)") }
+    func resetInteractionState(for screenID: UInt32) { receipts.append("interaction:\(screenID)") }
+    func recordDiagnostic(type: String, severity: Severity, message: String, screenID: UInt32?, url: String?) {
+        receipts.append("\(type):\(screenID ?? 0):\(message)")
+    }
+    func reloadTrackedNavigation(on surface: HostSurface, requestID: UUID) -> Bool {
+        precondition(currentRequest?.id == requestID)
+        receipts.append("reload:\(surface.webView.name)")
+        return allowReload
+    }
+    func failCurrentLaunch(message: String) {
+        receipts.append("fail:\(message)")
+        resetWebContentRecoveryState()
+        surfaces.removeAll()
+        readyScreenIDs.removeAll()
+        currentRequest = nil
+    }
+    func enqueue(_ work: DispatchWorkItem) { queue.append(work) }
+    func performOne() { if !queue.isEmpty { queue.removeFirst().perform() } }
+    func snapshot() -> String {
+        let stages = [UInt32(1), 2].map(stage)
+        return "\(stages)|\(readyScreenIDs.sorted())|\(phase)|\(currentRequest != nil)|\(receipts)"
+    }
+    // METHODS
+}
+
+@main struct Harness {
+    static func main() {
+        func make() -> (Host, WKWebView, WKWebView) {
+            let host = Host()
+            let first = WKWebView("first"), second = WKWebView("second")
+            host.surfaces = [1: .init(webView: first), 2: .init(webView: second)]
+            return (host, first, second)
+        }
+        do {
+            let (host, first, second) = make()
+            host.handleWebContentTermination(for: first)
+            host.handleWebContentTermination(for: first)
+            precondition(host.stage(1) == "waiting" && host.stage(2) == "none" && host.queue.count == 1)
+            host.handleWebContentTermination(for: second)
+            precondition(host.stage(1) == "waiting" && host.stage(2) == "waiting" && host.queue.count == 2)
+            host.performOne()
+            precondition(host.stage(1) == "reloading" && host.stage(2) == "waiting")
+            host.finishWebContentRecovery(for: 1, webView: second)
+            precondition(host.stage(1) == "reloading")
+            host.finishWebContentRecovery(for: 1, webView: first)
+            precondition(host.stage(1) == "cooldown" && host.stage(2) == "waiting")
+            host.resetWebContentRecoveryState(for: 2)
+            host.performOne()
+            precondition(host.receipts.filter { $0.hasPrefix("reload:") } == ["reload:first"])
+            host.now += Host.webContentRecoveryCoolingWindow
+            host.handleWebContentTermination(for: first)
+            precondition(host.stage(1) == "waiting")
+            print(host.snapshot())
+        }
+        do {
+            let (host, first, _) = make()
+            host.handleWebContentTermination(for: first)
+            host.performOne()
+            host.handleWebContentTermination(for: first)
+            precondition(host.currentRequest == nil && host.stage(1) == "none" && host.stage(2) == "none")
+            print(host.snapshot())
+        }
+        do {
+            let (host, first, _) = make()
+            host.handleWebContentTermination(for: first)
+            host.currentRequest = .init()
+            host.performOne()
+            precondition(!host.receipts.contains("reload:first"))
+            host.resetWebContentRecoveryState()
+            host.handleWebContentTermination(for: first)
+            host.allowReload = false
+            host.performOne()
+            precondition(host.currentRequest == nil && host.receipts.filter { $0.hasPrefix("fail:") }.count == 1)
+            print(host.snapshot())
+        }
+        var seed: UInt64 = 41
+        func next(_ n: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1
+            return Int((seed >> 32) % UInt64(n))
+        }
+        for _ in 0..<160 {
+            let (host, first, second) = make()
+            let stale = WKWebView("stale")
+            for _ in 0..<64 {
+                let id = UInt32(next(2) + 1)
+                let view = id == 1 ? first : second
+                switch next(12) {
+                case 0: host.handleWebContentTermination(for: view)
+                case 1: host.performOne()
+                case 2: host.finishWebContentRecovery(for: id, webView: view)
+                case 3: host.finishWebContentRecovery(for: id, webView: stale)
+                case 4:
+                    host.resetWebContentRecoveryState(for: id)
+                    host.surfaces.removeValue(forKey: id)
+                case 5: host.surfaces[id] = .init(webView: view)
+                case 6: host.now += 5
+                case 7: host.now += 300
+                case 8:
+                    host.resetWebContentRecoveryState()
+                    host.currentRequest = .init()
+                case 9: host.currentRequest = .init()
+                case 10: host.allowReload.toggle()
+                default: host.handleWebContentTermination(for: stale)
+                }
+                print(host.snapshot())
+                host.receipts.removeAll(keepingCapacity: true)
+            }
+            host.resetWebContentRecoveryState()
+        }
+        print("web-content-recovery-pass")
+    }
+}
+"""
+
+def recovery_program(navigation: str, types: str, previous: bool) -> str:
+    methods = "\n".join(source_block(navigation, fragment) for fragment in RECOVERY_METHODS)
+    methods = methods.replace("ProcessInfo.processInfo.systemUptime", "now")
+    methods = methods.replace("DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: workItem)",
+                              "enqueue(workItem)")
+    if previous:
+        fields = "\n".join(line for line in types.splitlines() if line.strip().startswith((
+            "var webContentRecoveryAttemptsByScreen:", "var lastWebContentTerminationAtByScreen:",
+            "var recoveringWebContentScreenIDs =", "var webContentRecoveryReloadStartedScreenIDs =",
+            "var webContentRecoveryWorkItems:")))
+        fields += r"""
+        func stage(_ screen: UInt32) -> String {
+            if recoveringWebContentScreenIDs.contains(screen) {
+                return webContentRecoveryReloadStartedScreenIDs.contains(screen) ? "reloading" : "waiting"
+            }
+            return lastWebContentTerminationAtByScreen[screen] == nil ? "none" : "cooldown"
+        }
+        """
+    else:
+        fields = source_block(types, "struct WebContentRecovery {")
+        fields += r"""
+        var webContentRecoveryByScreen: [UInt32: WebContentRecovery] = [:]
+        func stage(_ screen: UInt32) -> String {
+            guard let recovery = webContentRecoveryByScreen[screen] else { return "none" }
+            return recovery.isActive ? (recovery.pendingReload == nil ? "reloading" : "waiting") : "cooldown"
+        }
+        """
+    return (RECOVERY_SUPPORT.replace("// FIELDS", fields.replace("CGDirectDisplayID", "UInt32"))
+            .replace("// METHODS", methods.replace("CGDirectDisplayID", "UInt32")))
+
+
 class WebNavigationPolicyTests(unittest.TestCase):
+    def test_recovery_routes_queued_reload_completion_and_scope(self) -> None:
+        compiler = shutil.which("swiftc")
+        if compiler is None:
+            self.skipTest("swiftc is unavailable")
+        host_types = NAVIGATION_SOURCE.with_name("WebWallpaperHostTypes.swift")
+        base = os.environ.get("MWX_WEB_RECOVERY_BASE")
+        mode = os.environ.get("MWX_WEB_RECOVERY_OPT", "-Onone")
+        flags = ("-D", "DEBUG") if os.environ.get("MWX_WEB_RECOVERY_DEBUG", "1") == "1" else ()
+
+        def at_base(path: Path) -> str:
+            return subprocess.check_output(["git", "show", f"{base}:{path.relative_to(ROOT)}"], cwd=ROOT, text=True)
+
+        with tempfile.TemporaryDirectory(prefix="mwx-web-recovery-") as raw:
+            folder = Path(raw)
+            main = folder / "main.swift"
+            binary = folder / "probe"
+            programs = [recovery_program(NAVIGATION_SOURCE.read_text(), host_types.read_text(), False)]
+            if base:
+                programs.insert(0, recovery_program(at_base(NAVIGATION_SOURCE), at_base(host_types), True))
+            results = []
+            for program in programs:
+                main.write_text(program, encoding="utf-8")
+                built = subprocess.run([compiler, "-swift-version", "6", "-parse-as-library",
+                                        *flags, mode, str(main), "-o", str(binary)],
+                                       capture_output=True, text=True, timeout=90)
+                self.assertEqual(built.returncode, 0, built.stderr)
+                result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=25)
+                self.assertEqual(result.returncode, 0, result.stdout[-2500:] + result.stderr)
+                self.assertEqual(len(result.stdout.splitlines()), 10244)
+                self.assertTrue(result.stdout.endswith("web-content-recovery-pass\n"))
+                results.append(result.stdout)
+            if base:
+                self.assertEqual(results[0], results[1])
+
     def test_main_frame_decisions_block_loopback_internal_and_handoff_external(self) -> None:
         if shutil.which("swiftc") is None:
             self.skipTest("swiftc is unavailable")
@@ -69,11 +283,8 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 var phase = Phase.launching
                 var surfaces: [CGDirectDisplayID: HostSurface] = [:]
                 var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest?
-                var webContentRecoveryAttemptsByScreen: [CGDirectDisplayID: Int] = [:]
-                var lastWebContentTerminationAtByScreen: [CGDirectDisplayID: TimeInterval] = [:]
-                var recoveringWebContentScreenIDs = Set<CGDirectDisplayID>()
-                var webContentRecoveryReloadStartedScreenIDs = Set<CGDirectDisplayID>()
-                var webContentRecoveryWorkItems: [CGDirectDisplayID: DispatchWorkItem] = [:]
+                // ACTUAL_RECOVERY_STATE
+                var webContentRecoveryByScreen: [CGDirectDisplayID: WebContentRecovery] = [:]
                 var readyScreenIDs = Set<CGDirectDisplayID>()
                 var launchFailureMessages: [String] = []
 
@@ -233,7 +444,9 @@ class WebNavigationPolicyTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="mwx-web-navigation-") as directory:
             harness_path = Path(directory) / "main.swift"
-            harness_path.write_text(harness, encoding="utf-8")
+            types = NAVIGATION_SOURCE.with_name("WebWallpaperHostTypes.swift").read_text()
+            harness_path.write_text(harness.replace("// ACTUAL_RECOVERY_STATE",
+                source_block(types, "struct WebContentRecovery {")), encoding="utf-8")
             subprocess.run(
                 [
                     "swiftc",

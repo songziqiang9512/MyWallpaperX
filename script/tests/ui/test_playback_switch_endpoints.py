@@ -220,7 +220,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var surfaces: [UInt32: HostSurface] = [:]
     var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest?
     var navigationOwnershipByScreen: [UInt32: NavigationOwnership] = [:]
-    var recoveringWebContentScreenIDs = Set<UInt32>()
+    struct WebContentRecovery { let isActive: Bool }
+    var webContentRecoveryByScreen: [UInt32: WebContentRecovery] = [:]
     var readyScreenIDs = Set<UInt32>()
     var debugStartupSurfaceTimings: [UInt32: WebDaemonStartupSurfaceTimingObservation]? = [:]
     var generation: UInt64 = 0

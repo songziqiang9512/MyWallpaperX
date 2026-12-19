@@ -350,7 +350,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             guard let webView = self.webView(for: userContentController) else { return }
             let screenID = screenID(for: webView)
             if isMainFrame, let screenID,
-               !recoveringWebContentScreenIDs.contains(screenID) {
+               webContentRecoveryByScreen[screenID]?.isActive != true {
                 applyCompatibilityState(to: webView)
                 startSyntheticInputForwardingIfNeeded()
 #if DEBUG

@@ -105,7 +105,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         switch decision {
         case .allow:
             if isReload, navigationAction.targetFrame?.isMainFrame == true, let screenID = screenID(for: webView),
-               !recoveringWebContentScreenIDs.contains(screenID) {
+               webContentRecoveryByScreen[screenID]?.isActive != true {
                 installDocumentStartScripts(in: webView.configuration.userContentController, screenID: screenID)
             }
             return .allow
@@ -229,11 +229,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             url: webView.url?.absoluteString
         )
 #endif
-        if recoveringWebContentScreenIDs.contains(screenID) {
-            guard webContentRecoveryReloadStartedScreenIDs.contains(screenID) else {
-                return
+        let previous = webContentRecoveryByScreen[screenID]
+        if previous?.isActive == true {
+            if previous?.pendingReload == nil {
+                failWebContentRecovery(for: screenID, message: "WKWebView content process terminated again after recovery reload")
             }
-            failWebContentRecovery(for: screenID, message: "WKWebView content process terminated again after recovery reload")
             return
         }
 
@@ -242,7 +242,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         // 不应因为"这辈子已经恢复过一次"而永久拆屏停摆。
         let now = ProcessInfo.processInfo.systemUptime
         guard Self.allowsWebContentRecovery(
-            lastTerminationAt: lastWebContentTerminationAtByScreen[screenID],
+            lastTerminationAt: previous?.terminatedAt,
             now: now
         ) else {
             failWebContentRecovery(
@@ -252,9 +252,26 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             return
         }
 
-        webContentRecoveryAttemptsByScreen[screenID] = 1
-        lastWebContentTerminationAtByScreen[screenID] = now
-        recoveringWebContentScreenIDs.insert(screenID)
+        let workItem = DispatchWorkItem { [weak self, weak webView] in
+            guard let self,
+                  let webView,
+                  self.currentRequest?.id == requestID,
+                  var recovery = self.webContentRecoveryByScreen[screenID], recovery.isActive,
+                  let currentSurface = self.surfaces[screenID],
+                  currentSurface.webView === webView else {
+                return
+            }
+            recovery.stage = .reloading
+            self.webContentRecoveryByScreen[screenID] = recovery
+            guard self.reloadTrackedNavigation(on: currentSurface, requestID: requestID) else {
+                self.failWebContentRecovery(
+                    for: screenID,
+                    message: "WKWebView recovery reload did not create a navigation"
+                )
+                return
+            }
+        }
+        webContentRecoveryByScreen[screenID] = .init(terminatedAt: now, stage: .waiting(workItem))
         readyScreenIDs.remove(screenID)
         resetInteractionState(for: screenID)
 #if DEBUG
@@ -266,47 +283,23 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             url: webView.url?.absoluteString
         )
 #endif
-        webContentRecoveryWorkItems[screenID]?.cancel()
-        let workItem = DispatchWorkItem { [weak self, weak webView] in
-            guard let self,
-                  let webView,
-                  self.currentRequest?.id == requestID,
-                  self.recoveringWebContentScreenIDs.contains(screenID),
-                  let currentSurface = self.surfaces[screenID],
-                  currentSurface.webView === webView else {
-                return
-            }
-            self.webContentRecoveryWorkItems.removeValue(forKey: screenID)
-            self.webContentRecoveryReloadStartedScreenIDs.insert(screenID)
-            guard self.reloadTrackedNavigation(on: currentSurface, requestID: requestID) else {
-                self.failWebContentRecovery(
-                    for: screenID,
-                    message: "WKWebView recovery reload did not create a navigation"
-                )
-                return
-            }
-        }
-        webContentRecoveryWorkItems[screenID] = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: workItem)
     }
 
     func finishWebContentRecovery(for screenID: CGDirectDisplayID, webView: WKWebView) {
-        guard recoveringWebContentScreenIDs.contains(screenID),
+        guard var recovery = webContentRecoveryByScreen[screenID], recovery.isActive,
               surfaces[screenID]?.webView === webView else {
             return
         }
-        webContentRecoveryWorkItems.removeValue(forKey: screenID)?.cancel()
-        recoveringWebContentScreenIDs.remove(screenID)
-        webContentRecoveryReloadStartedScreenIDs.remove(screenID)
-        // 恢复成功即重新武装：本次终止时刻留在冷却窗记录里，窗内的下一次终止
-        // 仍 fail-fast；窗外的终止按独立事件重新获得一次恢复预算。
-        let consumedBudget = webContentRecoveryAttemptsByScreen[screenID] ?? 0
-        webContentRecoveryAttemptsByScreen[screenID] = 0
+        recovery.pendingReload?.cancel()
+        // Completion releases the active stage but leaves the same cooldown.
+        recovery.stage = .cooldown
+        webContentRecoveryByScreen[screenID] = recovery
 #if DEBUG
         recordDiagnostic(
             type: "webcontent.recovery.succeeded",
             severity: .info,
-            message: "Reloaded terminated display (attempts \(consumedBudget) reset to 0); budget re-arms beyond the \(Int(Self.webContentRecoveryCoolingWindow))s cooling window",
+            message: "Reloaded terminated display (attempts 1 reset to 0); budget re-arms beyond the \(Int(Self.webContentRecoveryCoolingWindow))s cooling window",
             screenID: screenID,
             url: webView.url?.absoluteString
         )
@@ -328,21 +321,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func resetWebContentRecoveryState(for screenID: CGDirectDisplayID? = nil) {
         if let screenID {
-            webContentRecoveryWorkItems.removeValue(forKey: screenID)?.cancel()
-            webContentRecoveryAttemptsByScreen.removeValue(forKey: screenID)
-            lastWebContentTerminationAtByScreen.removeValue(forKey: screenID)
-            recoveringWebContentScreenIDs.remove(screenID)
-            webContentRecoveryReloadStartedScreenIDs.remove(screenID)
+            webContentRecoveryByScreen.removeValue(forKey: screenID)?.pendingReload?.cancel()
             return
         }
-        for workItem in webContentRecoveryWorkItems.values {
-            workItem.cancel()
+        for recovery in webContentRecoveryByScreen.values {
+            recovery.pendingReload?.cancel()
         }
-        webContentRecoveryWorkItems.removeAll()
-        webContentRecoveryAttemptsByScreen.removeAll()
-        lastWebContentTerminationAtByScreen.removeAll()
-        recoveringWebContentScreenIDs.removeAll()
-        webContentRecoveryReloadStartedScreenIDs.removeAll()
+        webContentRecoveryByScreen.removeAll()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -365,18 +350,16 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             handleWebContentTermination(for: webView)
             return
         }
-        if recoveringWebContentScreenIDs.contains(screenID) {
 #if DEBUG
-        recordDiagnostic(
+        if webContentRecoveryByScreen[screenID]?.isActive == true {
+            recordDiagnostic(
                 type: "webcontent.recovery.failed",
                 severity: .error,
                 message: error.localizedDescription,
                 screenID: screenID,
                 url: webView.url?.absoluteString
             )
-#endif
         }
-#if DEBUG
         recordDiagnostic(
             type: "navigation.fail",
             severity: .error,
