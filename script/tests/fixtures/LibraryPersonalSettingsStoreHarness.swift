@@ -176,6 +176,7 @@ import SQLite3
             _ = try await store.applyPersonalSettings(failing, commandID: failureCommand, expectedOrganization: reset.organizationState, expectedEpoch: epoch)
             checks["old-profile-recovery-cannot-cross-reset-epoch"] = false
         } catch UserCollectionsError.staleResetEpoch { checks["old-profile-recovery-cannot-cross-reset-epoch"] = try await store.snapshot() == reset }
+        try await importWriteChecks(root: root, checks: &checks)
         try await controllerChecks(root: root, checks: &checks)
         let positionsURL = root.appendingPathComponent("positions.sqlite"), positionsStore = UserCollectionsStore(url: positionsURL)
         let positionsInitial = try await positionsStore.snapshot()
@@ -319,6 +320,75 @@ import SQLite3
             && retried.members == organizationAfter.members && retried.favorites == restoredFavorites
             && retried.aliases == organizationAfter.aliases && retried.locators == organizationAfter.locators
         print(String(decoding: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), as: UTF8.self))
+    }
+
+    static func importWriteChecks(root: URL, checks: inout [String: Bool]) async throws {
+        let url = root.appendingPathComponent("profile-writes.sqlite")
+        let store = UserCollectionsStore(url: url), reader = UserCollectionsStore(url: url, allowCreate: false)
+        let date = Date(timeIntervalSince1970: 123)
+        let initial = try await store.snapshot()
+        let first = WallpaperPlaylist(name: "Control", createdAt: date, sidebarRank: 0)
+        let cover = WallpaperPlaylistCoverAsset(imageData: Data([7, 8, 9]), pixelWidth: 2, pixelHeight: 2)
+        let covered = WallpaperPlaylist(name: "Cover", createdAt: date, sidebarRank: 1, customCoverAssetID: cover.id)
+        let untitled = WallpaperPlaylist(name: "No cover", createdAt: date, sidebarRank: 2)
+        let firstFavorite = WallpaperReference(provider: .videoLibrary, sourceID: "before-trigger")
+        let alias = WallpaperReference(provider: .pixabay, sourceID: "late-alias")
+        let target = WallpaperReference(provider: .videoLibrary, sourceID: "目标\u{0}e\u{301}")
+        let separate = WallpaperReference(provider: .videoLibrary, sourceID: "目标\u{0}\u{e9}")
+        let remove = WallpaperReference(provider: .wallhaven, sourceID: "remove")
+        let baseline = try await store.apply([.setFavorite(item(remove), true, date), .setFavorite(item(target), true, date)], expectedEpoch: initial.resetEpoch)
+        let profile = LibraryCollectionsPersonalSettingsImport(playlists: [first, covered, untitled],
+            favoriteStates: [
+                .init(reference: firstFavorite, isFavorite: true, favoritedAt: date),
+                .init(reference: remove, isFavorite: false),
+                .init(reference: alias, isFavorite: true, favoritedAt: date.addingTimeInterval(20)),
+                .init(reference: separate, isFavorite: true),
+                .init(reference: target, isFavorite: true, favoritedAt: date.addingTimeInterval(-10))],
+            coverAssets: [cover])
+        func apply(_ command: UUID) async throws -> UserCollectionsSnapshot {
+            try await store.applyPersonalSettings(profile, commandID: command, expectedOrganization: baseline.organizationState,
+                                                 expectedEpoch: baseline.resetEpoch)
+        }
+        let command = UUID()
+        try sql(url, """
+            CREATE TRIGGER delete_unreferenced_cover AFTER INSERT ON playlists WHEN NEW.id='\(first.id.uuidString)'
+            BEGIN DELETE FROM playlist_cover_assets WHERE id='\(cover.id.uuidString)'; END
+            """)
+        do {
+            _ = try await apply(command)
+            checks["profile-next-playlist-checks-live-cover-existence"] = false
+        } catch UserCollectionsError.invalidCoverAsset {
+            checks["profile-next-playlist-checks-live-cover-existence"] = try await reader.snapshot() == baseline
+        }
+        try sql(url, "DROP TRIGGER delete_unreferenced_cover")
+        try sql(url, """
+            CREATE TRIGGER populate_favorite_alias AFTER INSERT ON favorites WHEN NEW.ref_key='\(firstFavorite.storageKey)'
+            BEGIN INSERT INTO aliases VALUES ('\(alias.storageKey)', '\(target.storageKey)', '\(WallpaperAliasProof.restoredSourceRecord.rawValue)'); END
+            """)
+        try sql(url, """
+            CREATE TRIGGER abort_late_favorite BEFORE INSERT ON favorites WHEN NEW.ref_key='\(separate.storageKey)'
+            BEGIN SELECT RAISE(ABORT, 'late favorite rollback'); END
+            """)
+        do {
+            _ = try await apply(command)
+            checks["profile-mixed-favorite-writes-rollback-before-same-command-retry"] = false
+        } catch UserCollectionsError.database(let message) {
+            checks["profile-mixed-favorite-writes-rollback-before-same-command-retry"] =
+                try await reader.snapshot() == baseline && message.contains("late favorite rollback")
+        }
+        try sql(url, "DROP TRIGGER abort_late_favorite")
+        let state = try await apply(command)
+        let durable = try await reader.snapshot()
+        let favorites = Dictionary(uniqueKeysWithValues: state.favorites.map { ($0.reference, $0) })
+        checks["profile-favorites-rebind-null-and-use-alias-installed-by-earlier-write"] = state == durable
+            && state.revision == baseline.revision + 1 && favorites.count == 3 && favorites[separate] != nil
+            && favorites[separate]?.favoritedAt == nil && favorites[alias] == nil && favorites[remove] == nil
+            && favorites[firstFavorite]?.favoritedAt == date && favorites[target]?.favoritedAt == date.addingTimeInterval(-10)
+            && state.aliases.first?.alias == alias && state.aliases.first?.canonical == target
+        checks["profile-playlists-rebind-optional-covers-and-preserve-durable-order"] =
+            state.playlists == [first, covered, untitled]
+        let replay = try await apply(command)
+        checks["profile-failure-retry-and-committed-replay-share-one-revision"] = replay == state
     }
 
     @MainActor static func controllerChecks(root: URL, checks: inout [String: Bool]) async throws {

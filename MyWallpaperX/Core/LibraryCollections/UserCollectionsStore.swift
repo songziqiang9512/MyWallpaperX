@@ -213,19 +213,21 @@ actor UserCollectionsStore {
             for alias in payload.aliases { try link(alias) }
             let incomingIDs = Set(payload.playlists.map(\.id))
             guard incomingIDs.count == payload.playlists.count else { throw UserCollectionsError.personalSettingsConflict }
-            for playlist in payload.playlists {
-                try validateName(playlist.name)
-                guard playlist.sidebarRank >= 0 else { throw UserCollectionsError.personalSettingsConflict }
-                try requireFinite(playlist.createdAt); try requireFinite(playlist.modifiedAt)
-                try requireCoverAsset(playlist.customCoverAssetID)
-                try execute("""
-                    INSERT INTO playlists VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-                    name=excluded.name,created_at=excluded.created_at,modified_at=excluded.modified_at,sidebar_rank=excluded.sidebar_rank,
-                    description_text=excluded.description_text,custom_cover_asset_id=excluded.custom_cover_asset_id
-                    """, playlistValues(playlist))
+            var lookup: OpaquePointer?, coverLookup: OpaquePointer?, favoriteInsert: OpaquePointer?, favoriteDelete: OpaquePointer?
+            defer { for statement in [lookup, coverLookup, favoriteInsert, favoriteDelete] { sqlite3_finalize(statement) } }
+            try withBatchWrite("""
+                INSERT INTO playlists VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name,created_at=excluded.created_at,modified_at=excluded.modified_at,sidebar_rank=excluded.sidebar_rank,
+                description_text=excluded.description_text,custom_cover_asset_id=excluded.custom_cover_asset_id
+                """) { write in
+                for playlist in payload.playlists {
+                    try validateName(playlist.name)
+                    guard playlist.sidebarRank >= 0 else { throw UserCollectionsError.personalSettingsConflict }
+                    try requireFinite(playlist.createdAt); try requireFinite(playlist.modifiedAt)
+                    if let id = playlist.customCoverAssetID { try requireCoverAsset(id, lookup: &coverLookup) }
+                    try write(playlistValues(playlist))
+                }
             }
-            var lookup: OpaquePointer?
-            defer { sqlite3_finalize(lookup) }
             try withBatchWrite(Self.replaceLocatorSQL) { remember in
                 for item in payload.locators {
                     let reference = try canonical(item.reference, lookup: &lookup)
@@ -260,9 +262,13 @@ actor UserCollectionsStore {
                     throw UserCollectionsError.personalSettingsConflict
                 }
                 if let date = favorite.favoritedAt { try requireFinite(date) }
+                let key = Value.text(reference.storageKey)
                 if favorite.isFavorite {
-                    try mergeFavorite(.init(reference: reference, favoritedAt: favorite.favoritedAt, migrationOrder: nil))
-                } else { try execute("DELETE FROM favorites WHERE ref_key=?", [.text(reference.storageKey)]) }
+                    try execute(reuse(Self.mergeFavoriteSQL, &favoriteInsert),
+                        [key, favorite.favoritedAt.map { .real($0.timeIntervalSince1970) } ?? .null, .null])
+                } else {
+                    try execute(reuse("DELETE FROM favorites WHERE ref_key=?", &favoriteDelete), [key])
+                }
             }
             var exclusions: [WallpaperReference: Bool] = [:]
             for state in payload.libraryExclusionStates {
