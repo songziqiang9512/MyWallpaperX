@@ -51,9 +51,6 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
 
         private let catalog: SceneMaterialAssetTextureCatalog
         private let definitions: [SceneAssetTextureIdentity: AnimatedDefinition]
-        /// Deterministic animation resolution order. `definitions` is frozen
-        /// at launch, so the sorted key sequence is built once instead of
-        /// re-sorting with string comparators on every frame.
         private let orderedAnimatedIdentities: [SceneAssetTextureIdentity]
         private var cursors: [SceneAssetTextureIdentity: Cursor] = [:]
         private var frameCursorBaseline: [SceneAssetTextureIdentity: Cursor]?
@@ -61,8 +58,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         fileprivate init(catalog: SceneMaterialAssetTextureCatalog) {
             self.catalog = catalog
             self.definitions = catalog.animatedDefinitions
-            self.orderedAnimatedIdentities = definitions.keys
-                .sorted(by: SceneMaterialAssetTextureCatalog.less)
+            self.orderedAnimatedIdentities = catalog.orderedAnimatedIdentities
         }
 
         func states(sceneTime: TimeInterval) -> [
@@ -72,6 +68,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
             // time. Product callers explicitly resolve this frame at the host
             // submission barrier; preserve the former behavior for the latter
             // only when an earlier frame was not resolved.
+            guard !orderedAnimatedIdentities.isEmpty else { return catalog.staticStates }
             if frameCursorBaseline != nil { commitFrame() }
             frameCursorBaseline = cursors
             var result = catalog.staticStates
@@ -168,6 +165,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
     let preparedSourceIdentities: Set<SceneTextureLoader.SourceKey>
     let modelAlbedoSurvivesShadowToggle: Bool
     private let animatedDefinitions: [SceneAssetTextureIdentity: AnimatedDefinition]
+    private let orderedAnimatedIdentities: [SceneAssetTextureIdentity]
     let videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
     let launchFormatFacts: [String: Int]
     private let launchStatesByIdentity: [
@@ -219,6 +217,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         var conditionals: [SceneTextureLoader.SourceKey: ConditionalAsset] = [:]
         var conditionalCandidates: [SceneTextureLoader.SourceKey: [SceneTextureLoadPurpose: SceneTextureCandidate]] = [:]
         var animated: [SceneAssetTextureIdentity: AnimatedDefinition] = [:]
+        var orderedAnimated: [SceneAssetTextureIdentity] = []
         var videos: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration] = [:]
         var launchStates: [
             SceneAssetTextureIdentity: SceneAssetTextureLaunchState
@@ -333,6 +332,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
                         identity: identity,
                         asset: asset
                     )
+                    orderedAnimated.append(identity)
                     launchStates[identity] = .ready(asset.candidate.content)
                 }
                 continue
@@ -410,6 +410,8 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
         preparedSourceIdentities = sourceIdentities
         self.modelAlbedoSurvivesShadowToggle = modelAlbedoSurvivesShadowToggle
         animatedDefinitions = animated
+        // The cold walk already visits demands in deterministic token order.
+        orderedAnimatedIdentities = orderedAnimated
         videoDeclarations = videos
         launchStatesByIdentity = launchStates
         launchFormatFacts = Self.formatFacts(states: loaded, animated: animated, videos: videos.keys)

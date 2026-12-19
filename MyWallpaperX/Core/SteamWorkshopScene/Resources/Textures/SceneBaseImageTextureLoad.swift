@@ -33,7 +33,15 @@ nonisolated struct SceneBaseImageTextureSnapshot {
         geometryProducts = base.geometryProducts
         self.explicitLayerSources = base.publications
         candidates = base.candidates
-        self.spriteFrames = spriteFrames
+        let prunesSparseSpriteReplacements = !spriteFrames.isEmpty
+            && replacementTextures.count < spriteFrames.count
+        if prunesSparseSpriteReplacements || spriteFrames.isEmpty {
+            self.spriteFrames = spriteFrames
+        } else {
+            self.spriteFrames = spriteFrames.filter { id, _ in
+                replacementTextures[id].map { $0 === base[id] } ?? true
+            }
+        }
         self.pendingLayerSourceIDs = pendingLayerSourceIDs
         self.initialVideoReadiness = initialVideoReadiness
 
@@ -43,6 +51,9 @@ nonisolated struct SceneBaseImageTextureSnapshot {
             textures[id] = texture
             self.explicitLayerSources[id] = nil
             candidates[id] = nil
+            // Sparse overrides update the atlas table without scanning every
+            // sprite. On dense overlap, build the retained set in one pass.
+            if prunesSparseSpriteReplacements { self.spriteFrames.removeValue(forKey: id) }
         }
         for id in base.rejectedDirectLayerIDs
             where explicitLayerSources[id] == nil && layerSourcePublications[id] == nil

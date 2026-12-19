@@ -64,9 +64,7 @@ enum SceneFrameLayerTextureAssembly {
             replacementTextures: replacementTextures,
             explicitLayerSources: publications,
             layerSourcePublications: layerSourcePublications,
-            spriteFrames: spriteFrames.filter { id, _ in
-                replacementTextures[id].map { $0 === base[id] } ?? true
-            },
+            spriteFrames: spriteFrames,
             pendingLayerSourceIDs: pendingLayerSourceIDs,
             initialVideoReadiness: initialVideoReadiness
         )

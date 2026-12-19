@@ -127,6 +127,9 @@ private enum Main {
             throw NSError(domain: "animated-provider", code: 4)
         }
         transactionalProvider.discardFrame()
+        let restored = publication(transactionalProvider.states(sceneTime: 0), first)
+        let invalidTime = transactionalProvider.states(sceneTime: .nan)[first]
+        transactionalProvider.discardFrame()
         guard let transactionalRetry = publication(
                   transactionalProvider.states(sceneTime: 0.02), first
               ) else {
@@ -226,6 +229,22 @@ private enum Main {
             contentGeneration: 5
         )
 
+        let invalidTimeUnavailable: Bool = if case .unavailable? = invalidTime {
+            true
+        } else { false }
+        let shortCircuitCatalog = try SceneMaterialAssetTextureCatalog(
+            demands: [staticIdentity], resourceView: view,
+            descriptor: SceneRenderDescriptor(), device: device
+        )
+        let staticProvider = shortCircuitCatalog.makeFrameProvider()
+        let staticBefore = publication(staticProvider.states(sceneTime: 0), staticIdentity)
+        shortCircuitCatalog.replaceConditionalAssets([staticIdentity: .absent])
+        staticProvider.discardFrame()
+        let staticStateStillLive: Bool = if case .absent? = staticProvider.states(sceneTime: 0)[staticIdentity] {
+            staticBefore?.requestIdentity == staticFrame0.requestIdentity
+                && staticBefore?.isComplete == true
+        } else { false }
+
         let parsed = try SceneTextureLoader().texContainer(from: firstURL)!
         let totalDuration = parsed.spriteFrames.reduce(Float(0)) {
             $0 + ($1.duration > 0 ? $1.duration : 1 / 60)
@@ -305,6 +324,9 @@ private enum Main {
                     .isSameAtom(as: transactionalDiscarded)
                 && transactionalRetry.contentGeneration
                     == transactionalDiscarded.contentGeneration,
+            "discardRestoresPublishedIdentity": restored?.isSameAtom(as: transactionalAccepted) == true
+                && invalidTimeUnavailable,
+            "staticStateRemainsLiveAfterDiscard": staticStateStillLive,
             "commitPersistsAnimatedCursor": transactionalAccepted
                     .contentGeneration < transactionalRetry.contentGeneration
                 && transactionalAfterCommit.contentGeneration

@@ -402,10 +402,17 @@ enum Harness {
         base.set(video, candidate: .init(texture: video, directTextureLane: false), layerID: 14)
         base.setPuppetGeometry(.init(), samplingAtlas: video,
             samplingCandidate: .init(texture: video), layerID: 15)
-        let installed = base.snapshot()
-        let unchanged = base.snapshot(replacementTextures: [13: video])
-        let overrides = base.snapshot(replacementTextures: [13: replacement, 14: replacement, 15: replacement])
-        guard installed[13] === video, installed.explicitLayerSources[13]?.contentGeneration == 1,
+        let spriteFrames: [Int: SceneBaseImageTextureSample] = [13: .init(), 15: .init(), 16: .init()]
+        let installed = base.snapshot(spriteFrames: spriteFrames)
+        let unchanged = base.snapshot(replacementTextures: [13: video], spriteFrames: spriteFrames)
+        let overrides = base.snapshot(
+            replacementTextures: [13: replacement, 14: replacement, 15: replacement],
+            spriteFrames: spriteFrames
+        )
+        guard Set(installed.spriteFrames.keys) == [13, 15, 16],
+              Set(unchanged.spriteFrames.keys) == [13, 15, 16],
+              Set(overrides.spriteFrames.keys) == [16],
+              installed[13] === video, installed.explicitLayerSources[13]?.contentGeneration == 1,
               unchanged.explicitLayerSources[13]?.contentGeneration == 1,
               installed[14] == nil, installed.geometryProducts[15] != nil,
               overrides[13] === replacement, overrides.explicitLayerSources[13] == nil,
