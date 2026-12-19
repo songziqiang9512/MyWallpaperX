@@ -5,7 +5,11 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     func namedGraphHistory(retaining providers: Set<Int>) -> [Int: SceneNamedGraphOutput] {
         lock.lock()
         defer { lock.unlock() }
-        completedNamedGraphOutputs = completedNamedGraphOutputs.filter { providers.contains($0.key) }
+        if providers.isEmpty {
+            if !completedNamedGraphOutputs.isEmpty { completedNamedGraphOutputs.removeAll() }
+        } else if completedNamedGraphOutputs.keys.contains(where: { !providers.contains($0) }) {
+            completedNamedGraphOutputs = completedNamedGraphOutputs.filter { providers.contains($0.key) }
+        }
         return completedNamedGraphOutputs
     }
 

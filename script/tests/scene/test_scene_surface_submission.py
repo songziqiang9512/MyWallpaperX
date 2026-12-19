@@ -263,6 +263,34 @@ struct SceneMetalRenderer {}
   coordinator.completeCommandBuffer(identity:ObjectIdentifier(priorBuffer), observationID: coordinator.commandBufferRecords[ObjectIdentifier(priorBuffer)]?.observationID ?? 0,status:.completed)
   result["ancestorCompletesNormally"] = coordinator.pendingSubmissions.isEmpty
    && coordinator.activeByID.isEmpty && priorCommit.submissionPin.releaseCount==1
+  // Defensive multi-member state must keep its pins and observed buffers
+  // until the last member reaches terminal, even if an earlier member fails.
+  let multi=makeCoordinator(device)
+  let failedMember=queue.makeCommandBuffer()!, waitingMember=queue.makeCommandBuffer()!
+  let unreferenced=queue.makeCommandBuffer()!
+  let failedID=ObjectIdentifier(failedMember), waitingID=ObjectIdentifier(waitingMember)
+  let multiCommit=makeCommit(generation:1)
+  multi.activeByID[52]=makeLedger(coordinator:multi,identity:52,commandBuffer:failedMember,
+   prepared:makePrepared(device:device),commit:multiCommit,
+   blueprint:.init(states:[:],resources:[:],mappingGenerations:[:],resetReasons:[:]),
+   candidate:[:],phase:.sealed,consumed:true)
+  multi.pendingSubmissions.append(.init(identity:52,ledgerIDs:[52],
+   commandBufferIdentities:[failedID,waitingID],finalTails:[:],gpuStatus:nil,
+   cancellationReason:SceneGraphExecutionResetReason.surfaceStop.rawValue,retiredHistoryPins:[]))
+  _ = multi.observeCommandBufferLocked(failedMember)
+  _ = multi.observeCommandBufferLocked(waitingMember)
+  _ = multi.observeCommandBufferLocked(unreferenced)
+  let failedObservation=multi.commandBufferRecords[failedID]!.observationID
+  let waitingObservation=multi.commandBufferRecords[waitingID]!.observationID
+  multi.completeCommandBuffer(identity:failedID,observationID:failedObservation,status:.failed)
+  result["multiMemberFailureWaitsForEveryTerminal"] = multi.pendingSubmissions.count == 1
+   && multi.pendingSubmissions[0].gpuStatus == nil && multiCommit.submissionPin.releaseCount == 0
+   && multi.commandBufferRecords[failedID]?.terminalStatus == .failed
+   && multi.commandBufferRecords[waitingID]?.terminalStatus == nil
+   && multi.commandBufferRecords[ObjectIdentifier(unreferenced)] == nil
+  multi.completeCommandBuffer(identity:waitingID,observationID:waitingObservation,status:.completed)
+  result["multiMemberTerminalReleasesExactlyOnce"] = multi.pendingSubmissions.isEmpty
+   && multi.commandBufferRecords.isEmpty && multiCommit.submissionPin.releaseCount == 1
   // Actual committed history must survive a newer unsubmitted suffix.
   let historyPin=SceneGraphRenderTargetResidencyPin(purpose:.history(effect,[.init(rawValue:"base")]),generation:1)
   let tail=makeTail(device:device,token:"base",generation:1,pin:historyPin)

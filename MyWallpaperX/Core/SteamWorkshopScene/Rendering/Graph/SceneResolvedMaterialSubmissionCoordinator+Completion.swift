@@ -109,13 +109,10 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         }
         for index in pendingSubmissions.indices
         where pendingSubmissions[index].commandBufferIdentities.contains(identity) {
-            let statuses = pendingSubmissions[index].commandBufferIdentities
-                .compactMap { commandBufferRecords[$0]?.terminalStatus }
-            if statuses.count
-                == pendingSubmissions[index].commandBufferIdentities.count {
-                pendingSubmissions[index].gpuStatus = statuses.allSatisfy {
-                    $0 == .completed
-                } ? .completed : .failed
+            if let status = completedGPUStatusLocked(
+                for: pendingSubmissions[index].commandBufferIdentities
+            ) {
+                pendingSubmissions[index].gpuStatus = status
             }
         }
         let emission = drainCompletedLocked()
@@ -132,18 +129,30 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         wake?()
     }
 
-    func pruneCommandBufferRecordsLocked() {
-        let active = Set(activeByID.values.map {
-            ObjectIdentifier($0.commandBuffer)
-        })
-        let pending = pendingSubmissions.reduce(into: Set<ObjectIdentifier>()) {
-            $0.formUnion($1.commandBufferIdentities)
+    /// A failed member still cannot retire the submission until every member
+    /// reaches a terminal state. The ordinary single-buffer path builds no array.
+    private func completedGPUStatusLocked(
+        for identities: Set<ObjectIdentifier>
+    ) -> SceneGraphExecutionGPUCompletionStatus? {
+        var result = SceneGraphExecutionGPUCompletionStatus.completed
+        for identity in identities {
+            guard let state = commandBufferRecords[identity]?.terminalStatus else { return nil }
+            if state != .completed { result = .failed }
         }
-        var retained = active.union(pending)
+        return result
+    }
+
+    func pruneCommandBufferRecordsLocked() {
+        guard !commandBufferRecords.isEmpty else { return }
+        var retained = Set<ObjectIdentifier>()
         if let id = preparedSceneColor?.commandBufferID { retained.insert(id) }
         if let id = preparedDisplayScratch?.commandBufferID { retained.insert(id) }
-        commandBufferRecords = commandBufferRecords.filter {
-            retained.contains($0.key)
+        for submission in pendingSubmissions { retained.formUnion(submission.commandBufferIdentities) }
+        for ledger in activeByID.values { retained.insert(ObjectIdentifier(ledger.commandBuffer)) }
+        if retained.isEmpty {
+            commandBufferRecords.removeAll(keepingCapacity: true)
+        } else if commandBufferRecords.keys.contains(where: { !retained.contains($0) }) {
+            commandBufferRecords = commandBufferRecords.filter { retained.contains($0.key) }
         }
     }
 

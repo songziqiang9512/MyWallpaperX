@@ -914,9 +914,9 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8df1327d1996f01d45e6ec77f9c2cf2ab85b83889cd466aa6658ee5f7b6018c0",
+        "sourceSHA256": "e30b83188c3b6dc627d9a189095705c4eed780901e88287eadd365510cc8e274",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对相机、视差与粒子同步及现有 Surface 拓扑 cache 的正负决策。",
+        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。",
         "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。"
       }
     },
