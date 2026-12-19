@@ -62,7 +62,19 @@ extension SceneDaemonClient {
                         activeRasterDisplayStatuses = statuses
                     }
                 }
-            case "frameStats": handleFrameStats(payload)
+            case "frameStats":
+#if DEBUG
+                if Self.logsMemoryResidency, generation == sessionGeneration,
+                   let pid = debugProcessIdentifier,
+                   Self.integer(payload["daemonPID"]) == Int(pid),
+                   let sample = payload["resourceResidency"] as? [String: Any],
+                   let data = try? JSONSerialization.data(withJSONObject: sample, options: .sortedKeys),
+                   let json = String(data: data, encoding: .utf8) {
+                    NSLog("MWX SCENE MEMORY: pid=%d generation=%llu uptime=%.3f %@",
+                        pid, generation, ProcessInfo.processInfo.systemUptime, json)
+                }
+#endif
+                handleFrameStats(payload)
             case "propertyUpdateResult": handlePropertyUpdateResult(payload)
             case "textureUpdateResult": handleTextureUpdateResult(payload)
             case "shortcutUpdateResult": handleShortcutUpdateResult(payload)
@@ -228,6 +240,10 @@ extension SceneDaemonClient {
         )
     }
 
+#if DEBUG
+    private static let logsMemoryResidency = ProcessInfo.processInfo.environment["MWX_SCENE_MEMORY_EVIDENCE"] == "1"
+#endif
+
     private func handleFrameStats(_ payload: [String: Any]) {
         guard let rendered = Self.unsignedInteger(payload["rendered"]),
               let busy = Self.unsignedInteger(payload["busy"]),
@@ -384,6 +400,7 @@ extension SceneDaemonClient {
         }
         guard generation == sessionGeneration else { return }
         discardIdleTransport()
+        warmSessionPending = false
         handshakeWorkItem?.cancel()
         handshakeWorkItem = nil
         transport?.closeIO()

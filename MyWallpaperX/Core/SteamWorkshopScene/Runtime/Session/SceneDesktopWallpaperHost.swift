@@ -222,17 +222,49 @@ final class SceneDesktopWallpaperHost {
         session.applyUserTextureUpdate(update, resolvedURLs: resolvedURLs, completion: completion)
     }
 #if DEBUG
-    func refreshPerformanceResourceGauges() {
+    func refreshPerformanceResourceGauges() -> [String: UInt64] {
         // Sample all roles at the daemon's 1 Hz cadence, never per frame.
-        let sessions = [activeSession, candidateSession].compactMap { $0 }
-            + Array(retiringSessions.values)
-        let surfaces = sessions.flatMap { Array($0.surfaces.values) + Array($0.retiringSurfaces.values) }
+        var sampledSessions = Set<ObjectIdentifier>()
+        var sampledSurfaces = Set<ObjectIdentifier>()
+        var metalBytes: UInt64?
+        var poolBytes: UInt64 = 0
+        func sample(_ session: SceneDesktopWallpaperSession?) -> UInt64 {
+            guard let session, sampledSessions.insert(ObjectIdentifier(session)).inserted else { return 0 }
+            for surface in Array(session.surfaces.values) + Array(session.retiringSurfaces.values)
+            where sampledSurfaces.insert(ObjectIdentifier(surface)).inserted {
+                if metalBytes == nil {
+                    metalBytes = UInt64(clamping: surface.metalView.renderer.device.currentAllocatedSize)
+                }
+                poolBytes += UInt64(clamping: surface.metalView.renderTargetResidentByteCost)
+            }
+            return 1
+        }
+        // During promotion a nested native callback can observe one session in
+        // two roles. Each observer counts physical owners once, active first.
+        let active = sample(activeSession)
+        let candidate = sample(candidateSession)
+        let standby = sample(unconfirmedPromotion?.previous)
+        let retiring = retiringSessions.values.reduce(UInt64(0)) { $0 + sample($1) }
         let hub = ScenePerformanceCounterHub.shared
-        hub.set(.gpuAllocatedBytes, UInt64(clamping: surfaces.first?.metalView.renderer.device.currentAllocatedSize ?? 0))
-        hub.set(.renderTargetPoolBytes, surfaces.reduce(0) { $0 + UInt64(clamping: $1.metalView.renderTargetResidentByteCost) })
+        hub.set(.gpuAllocatedBytes, metalBytes ?? 0)
+        hub.set(.renderTargetPoolBytes, poolBytes)
         let budget = SceneResourceBudget.shared.snapshot
         hub.set(.sceneResidentBytes, UInt64(budget.residentBytes))
         hub.set(.sceneResourceAdmissionRejections, UInt64(budget.rejectionCount))
+        // No drawable/surface is not a zero-valued Metal observation. Keep
+        // the legacy gauge intact and omit only the new measured field.
+        var residency = [
+            "sceneResidentBytes": UInt64(budget.residentBytes),
+            "sceneDecodedBytes": UInt64(budget.decodedBytes),
+            "renderTargetPoolBytes": poolBytes,
+            "admissionRejections": UInt64(budget.rejectionCount),
+            "activeSessions": active,
+            "candidateSessions": candidate,
+            "standbySessions": standby,
+            "retiringSessions": retiring
+        ]
+        residency["metalDeviceAllocatedBytes"] = metalBytes
+        return residency
     }
 #endif
     func stop() {

@@ -126,6 +126,22 @@ extension SceneDaemonClient {
         idleTransport = nil
     }
 
+    /// A verified empty transport gets the same deadline whether freshly
+    /// prewarmed or explicitly retired. Never applies to a live request.
+    func retainEmptyTransport(_ child: DaemonProcessTransport, generation: UInt64) {
+        let idle = IdleTransport(generation: generation, transport: child)
+        idleTransport = idle
+        let deadline = DispatchWorkItem { [weak self, weak idle] in
+            guard let self, let idle, self.idleTransport === idle,
+                  self.transport === idle.transport, self.sessionGeneration == idle.generation,
+                  self.activeIntent == nil, self.pendingIntent == nil,
+                  self.queuedSwitchPreparation == nil else { return }
+            self.stop()
+        }
+        idle.deadline = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: deadline)
+    }
+
     func prepareSwitch(_ request: ScenePlaybackLoadRequest, ticket: PlaybackSwitchTicket,
                        resourceLifetime: PlaybackResourceLifetime?) {
         if hasRequestRetirementControl || pendingSwitchExecution?.presented == true {
@@ -405,17 +421,7 @@ extension SceneDaemonClient {
                    child.isRunning, self.activeIntent == nil, self.pendingIntent == nil,
                    DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses {
                     self.requestResourceLifetimes.removeValue(forKey: execution.requestID)
-                    let idle = IdleTransport(generation: generation, transport: child)
-                    self.idleTransport = idle
-                    let deadline = DispatchWorkItem { [weak self, weak idle] in
-                        guard let self, let idle, self.idleTransport === idle,
-                              self.transport === idle.transport, self.sessionGeneration == idle.generation,
-                              self.activeIntent == nil, self.pendingIntent == nil,
-                              self.queuedSwitchPreparation == nil else { return }
-                        self.stop()
-                    }
-                    idle.deadline = deadline
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: deadline)
+                    self.retainEmptyTransport(child, generation: generation)
                 } else if success, self.transport === child, self.sessionGeneration == generation,
                           !DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses {
                     self.stop()

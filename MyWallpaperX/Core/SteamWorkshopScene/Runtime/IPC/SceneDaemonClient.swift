@@ -439,6 +439,7 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     /// publish its state; product command stops first enter stopPlaybackRequested.
     func stop(postsLaunchState: Bool) {
         discardIdleTransport()
+        warmSessionPending = false
         finishPendingShortcutUpdates(.superseded)
         finishPendingTextureUpdates(.superseded)
         let stoppedRequestID = activeRequestID ?? pendingRequestID
@@ -626,9 +627,13 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     /// keeps its intent gate.
     func warmSession() {
         // A stopped process still owns recovery until its final pipe events drain.
-        guard transport == nil, pendingIntent == nil else { return }
+        guard transport == nil, retiringTransports.isEmpty, pendingIntent == nil else { return }
         warmSessionPending = true
-        _ = spawnSession(silentHandshakeFailure: true)
+        guard spawnSession(silentHandshakeFailure: true), let child = transport else {
+            warmSessionPending = false
+            return
+        }
+        retainEmptyTransport(child, generation: sessionGeneration)
     }
 
     private func spawnSession(silentHandshakeFailure: Bool) -> Bool {

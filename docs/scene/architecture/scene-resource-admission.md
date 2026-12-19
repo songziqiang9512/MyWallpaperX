@@ -9,7 +9,7 @@
 
 当前默认总额取 Metal recommended working set 的四分之一、封顶 3 GiB；没有建议值时为 512 MiB。decoded 驻留另限总额四分之一。策略源为[SceneResourceBudget](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift)，它不是 RSS、OS OOM 或框架全部内存保证。
 
-计费不包含全部 VM/解析对象、解码瞬态、AV/driver/pipeline 私有内存或 CAMetalLayer drawable。报告必须区分应用计费、pool resident、实际对象、进程 footprint 与系统驻留。
+计费不包含全部 VM/解析对象、解码瞬态、AV/driver/pipeline 私有内存或 CAMetalLayer drawable。报告必须区分应用计费、pool resident、实际对象、进程 footprint 与系统驻留。 调试构建沿 Scene daemon 原 1 Hz 统计发当前 PID、活动/候选/回滚备用/退役会话数、应用总账/解码子账、渲染目标池字节数。对同一对象按活动、候选、备用、退役优先级去重；解码是总账子项；目标池和 Metal 是不同口径，不能与总账相加推算真实驻留。没有 Surface 时另标 Metal 采样缺失，不能把旧 GPU 字段的 0 当作驱动已释放。强退役/退出权限不读取这些指标。重→轻对照须另采每个 PID 的 macOS physical footprint，区分已退役但驱动或分配器暂留、可重建缓存与仍有活资源。 直接以环境变量 `MWX_SCENE_MEMORY_EVIDENCE=1` 启动现役 Debug 可执行文件，从 App 终端按 PID/transport generation 读取 `MWX SCENE MEMORY`，同屏、同档采轻场景冷基线，再做重→轻至少三轮，记录首帧、+1/+5/+15/+35 秒与 Stop 后的样本；同时在「活动监视器」或 `footprint <PID>` 独立记录 App 与 Scene daemon，禁止用原预算数替代物理驻留。
 
 <a id="allocation"></a>
 ## 分配与释放

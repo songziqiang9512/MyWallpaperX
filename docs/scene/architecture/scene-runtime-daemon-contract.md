@@ -55,6 +55,8 @@ request、record、revision 与 endpoint generation 保持原身份。普通控�
 
 client 沿公共有界退避重启端点并重放当前意图；恢复请求真正 first-present 后才重置连续故障。持续失败停止重试并反馈，旧端点或 request 的晚事件不得进入新会话。可选预热只在当前 transport 为空且无待启动请求时触发；进程虽已退出，管道尾事件与终止通知尚未交付时，不抢占原代次的恢复。 此间接纳新的选择仍优先保留新意图；先结算旧端点的退出，以便新候选失败时能恢复原选择。 若交接时暂缓采用了显示几何变动，在新端点首次 hello 重放前按当前 App 显示策略投影，避免用已断开的旧显示器准备候选；空快照不撤销上次已知拓扑。
 
+下载完成或延迟启动触发的空 Scene 预热，在确实启动了无请求 transport 时纳入原单个 30 秒空闲 token。预热期限从子进程成功启动起算；正常握手不延长，等待旧进程真实退出时不再并行启动另一个空进程。新 Scene 真实请求先撤旧 timer 再使用同一进程。新非 Scene 意图和 Stop 沿原退出；超时只停止仍为空且身份匹配的进程，不能退出活动场景、准备中的请求或等待结算的资源。已加载 Scene 依旧只能经原强退役获得复用资格；不缓存任何 Session、窗口或 Metal 对象来换暖启动。
+
 App 的原 PlaybackPolicyController / command multiplexer 汇总用户与系统策略，daemon 执行性能配置和暂停状态，不另注册电源/前台窗口 observer。loadScene 同时携带质量和作品通用快照。活动档和暂停使用原请求与会话边界，尚无独立 run/throttle/pause revision 协议。降低 FPS 不应按比例放慢 scene 时间，pause 冻结模拟并允许已有 GPU 完成。
 
 <a id="shutdown"></a>

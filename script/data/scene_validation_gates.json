@@ -4005,6 +4005,17 @@
       ]
     },
     {
+      "id": "scene-memory-residency-receipt",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonRuntime.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost.swift",
+        "script/tests/scene/test_scene_memory_residency_receipt.py"
+      ],
+      "modules": [
+        "test_scene_memory_residency_receipt"
+      ]
+    },
+    {
       "id": "scene-shadow-performance-telemetry",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneStaticModelPipeline.swift",

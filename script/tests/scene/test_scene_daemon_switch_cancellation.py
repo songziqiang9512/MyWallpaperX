@@ -102,6 +102,7 @@ enum SceneDaemonProtocol {
     var debugStartupWireObserver:((UInt64,Int32?,UInt64,[String:Any])->Void)?
     var outputFrames=DaemonNewlineFrameBuffer()
     var debugProcessIdentifier:Int32? {123}
+    static let logsMemoryResidency = false
     var lastPropertyRevision:UInt64=0
     var latestTextureRevisions:[String:UInt64]=[:]
     var restartWorkItem:DispatchWorkItem?
@@ -110,6 +111,7 @@ enum SceneDaemonProtocol {
     var retiringTransports:[UInt64:DaemonProcessTransport]=[:]
     var retiringResourceLifetimes:[UInt64:[PlaybackResourceLifetime]]=[:]
     var spawns=0
+    var rejectSpawn=false
     var animationFrameRate = AnimationFrameRate(rawValue: 30)!
     var isPaused=false
     var fitsCanvas=true
@@ -134,6 +136,7 @@ enum SceneDaemonProtocol {
     func fallbackReplayIntent(requestID:UUID)->ScenePlaybackLoadRequest? { nil }
     func ensureSession()->Bool {false}
     func spawnSession(silentHandshakeFailure:Bool)->Bool {
+        guard !rejectSpawn, DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses else { return false }
         spawns += 1;sessionGeneration &+= 1;transport=DaemonProcessTransport();endpointReady=true;return true
     }
     func replayPendingIntent() {}
@@ -193,6 +196,103 @@ IDLE_TAIL = r'''
             client.handleAudioSpectrumDemand(["requiresSpectrum":requires,
                 "includesDaemonProcessOutput":false,"scopeEpoch":epoch],generation:7)
         }
+        // A downloaded-but-never-played Scene leaves a real empty daemon;
+        // hello must not create a second token or remove the existing expiry.
+        let silentWarm = SceneDaemonClient()
+        silentWarm.warmSession()
+        if let prewarmChild = silentWarm.transport {
+            let generation = silentWarm.sessionGeneration
+            let emptyToken = silentWarm.idleTransport
+            let hello = try DaemonNewlineJSON.encodeJSONObject(["v": 2, "role": "scene-daemon",
+                "sourceSchemaVersion": 1, "requestRetirementSchemaVersion": 1])
+            silentWarm.consumeOutput(hello, generation: generation)
+            silentWarm.warmSession()
+            checks["aPurePrewarmUsesOneBoundedEmptyTransportEvenAfterHello"] = emptyToken != nil
+                && silentWarm.idleTransport === emptyToken && silentWarm.spawns == 1 && prewarmChild.gracefulStops == 0
+            checks["warmChildSuppressesOnlySpeculativeProcessesAndIsNotPlaying"] =
+                !silentWarm.isPlaying && (emptyToken == nil || silentWarm.hasRetainedOrRetiringTransport)
+                && silentWarm.activeRequestID == nil && silentWarm.pendingRequestID == nil
+            let expiry = emptyToken?.deadline
+            expiry?.perform(); expiry?.perform()
+            checks["unclaimedPrewarmExpiresExactlyOnce"] = silentWarm.transport == nil
+                && silentWarm.idleTransport == nil && prewarmChild.gracefulStops == 1
+            silentWarm.warmSession()
+            checks["freshDownloadsCannotReplaceAnExitingSpeculativeChild"] = silentWarm.transport == nil
+                && silentWarm.spawns == 1 && silentWarm.retiringTransports[generation] === prewarmChild
+            prewarmChild.isRunning = false
+            silentWarm.handleTermination(status: 0, generation: generation)
+            silentWarm.warmSession()
+            checks["newPurePrewarmMayStartAfterPhysicalExit"] = silentWarm.transport != nil
+                && silentWarm.spawns == 2
+        } else { checks["aPurePrewarmUsesOneBoundedEmptyTransportEvenAfterHello"] = false }
+
+        let adoptedPrewarm = SceneDaemonClient()
+        adoptedPrewarm.warmSession()
+        let adoptedChild = adoptedPrewarm.transport
+        let oldPrewarmTimer = adoptedPrewarm.idleTransport?.deadline
+        adoptedPrewarm.requestLaunch(.init(recordID: "selected"))
+        oldPrewarmTimer?.perform()
+        checks["sceneSelectionAdoptsUnloadedWarmChildWithoutRearmingDeadline"] = adoptedChild != nil
+            && adoptedPrewarm.transport === adoptedChild && adoptedPrewarm.idleTransport == nil
+            && adoptedChild?.gracefulStops == 0 && adoptedPrewarm.pendingIntent?.recordID == "selected"
+
+        // A real selection crossing expiry is admitted before the old child
+        // exits. Exercise the same prepare, activate, presentation and finalize
+        // entry points as the product switch owner, not a replacement model.
+        let crossing = SceneDaemonClient()
+        crossing.warmSession()
+        let departingWarm = crossing.transport!
+        let departingGeneration = crossing.sessionGeneration
+        let departingDeadline = crossing.idleTransport?.deadline
+        departingDeadline?.perform()
+        var crossingEndpoint: PlaybackSwitchEndpoint?
+        crossing.switchPrepared = { _, endpoint in crossingEndpoint = endpoint }
+        crossing.switchVisible = { _, _ in crossingEndpoint?.finalize() }
+        crossing.prepareSwitch(.init(recordID: "after-expiry"), ticket: next,
+            resourceLifetime: PlaybackResourceLifetime())
+        if let replacement = crossing.transport, let requestID = crossing.pendingRequestID {
+            let liveGeneration = crossing.sessionGeneration
+            let hadIndependentExit = replacement !== departingWarm
+                && crossing.retiringTransports[departingGeneration] === departingWarm
+            departingDeadline?.perform()
+            departingWarm.isRunning = false
+            crossing.handleTermination(status: 0, generation: departingGeneration)
+            let stillOwnsRequest = crossing.transport === replacement && crossing.pendingRequestID == requestID
+                && crossing.restartReasons.isEmpty && !crossing.isPlaying && !crossing.hasRetainedOrRetiringTransport
+            _ = crossing.reportPreparedSwitch(requestID: requestID, preparation: preparation)
+            crossingEndpoint?.activate()
+            try crossing.consumeOutput(DaemonNewlineJSON.encodeJSONObject(["v": 2, "event": "launchStateChanged",
+                "phase": "launched", "requestID": requestID.uuidString, "recordID": "after-expiry", "message": "fixture"]),
+                generation: liveGeneration)
+            try crossing.consumeOutput(DaemonNewlineJSON.encodeJSONObject(["v": 2, "event": "firstFramePresented",
+                "requestID": requestID.uuidString, "recordID": "after-expiry", "uptimeMs": 20.0]),
+                generation: liveGeneration)
+            checks["realSelectionCrossingExpiryOutlivesOldExit"] = hadIndependentExit && stillOwnsRequest
+                && crossing.isPlaying && crossing.activeRequestID == requestID && replacement.gracefulStops == 0
+            crossing.isPaused = true
+            checks["pausedActiveSceneIsNeitherPlayingNorSpeculativelyRetired"] = !crossing.isPlaying
+                && !crossing.hasRetainedOrRetiringTransport && crossing.activeRequestID == requestID
+            crossing.stop()
+        } else { checks["realSelectionCrossingExpiryOutlivesOldExit"] = false }
+
+        let cancelledPrewarm = SceneDaemonClient()
+        cancelledPrewarm.warmSession()
+        let revokedChild = cancelledPrewarm.transport
+        cancelledPrewarm.invalidateRetainedTransport(for: .video)
+        checks["nonSceneIntentRevokesEmptyPrewarm"] = revokedChild != nil
+            && cancelledPrewarm.transport == nil && cancelledPrewarm.idleTransport == nil && revokedChild?.gracefulStops == 1
+
+        registry.acceptsNewProcesses = false
+        let deniedPrewarm = SceneDaemonClient()
+        deniedPrewarm.warmSession()
+        registry.acceptsNewProcesses = true
+        let failedSpawn = SceneDaemonClient()
+        failedSpawn.rejectSpawn = true
+        failedSpawn.warmSession()
+        checks["rejectedPrewarmDoesNotCreateACacheOrWaitForHello"] = deniedPrewarm.transport == nil
+            && deniedPrewarm.idleTransport == nil && !deniedPrewarm.warmSessionPending
+            && failedSpawn.transport == nil && failedSpawn.idleTransport == nil && !failedSpawn.warmSessionPending
+
         // Process.isRunning can turn false before the main loop drains both pipes.
         let (recovering, _, _, departing) = active()
         let ticket = recovering.activeSwitchTicket
@@ -856,6 +956,7 @@ struct SceneScreenTopology: Equatable {
             "func requestLaunch(_ request: ScenePlaybackLoadRequest)",
             "func startLaunch(_ request: ScenePlaybackLoadRequest, ticket: PlaybackSwitchTicket?)",
             "func warmSession()", "func ensureSession() -> Bool", "func replayPendingIntent()",
+            "var isPlaying: Bool",
             "func stop(postsLaunchState: Bool)",
         )]
         actual += [method(events, signature) for signature in (

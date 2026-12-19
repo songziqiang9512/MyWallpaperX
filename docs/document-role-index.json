@@ -959,7 +959,7 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4488983ac37c749926afa5d04a6fee01c0820ffb9aaf480d9ce20a1102661347",
+        "sourceSHA256": "60a47e5bdf7fda94f650f5682c756fb339ad7a3818a4316b5c6d761559adf3e0",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。本次另核离屏 LRU 实际移除费用、历史余额以及暂时阻塞。 本次另核同物理 token 的纹理、槽位、成本和历史重供入口。 同步核历史复制及预处理选择顺序。 本次另核暖代次复用、读验/消费、layout history 集合。 另核单 layer graph 的 FBO 槽位稳定复用与有/无交换的历史闭包。 另核暖提交 working view 中选中代次的唯一定位和省略项 release。",
         "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。 历史投影的 CPU 对照不替代实际原生 Metal pin/回读。 选择序列仅 Linux 执行，真 Metal 分支的重供和取消未测。 本次暖代次 CPU 校验不替代 native Metal 的取消与已消费状态。 本次目标布局与历史闭包仅 Linux CPU 等价；真实 Metal 像素、驻留和首帧待验。 本次暖提交为 Linux CPU 切片和受控资源代次；尚待实际 Metal 正常／取消／退役替换验证。"
@@ -974,7 +974,7 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "81f964edf663cd4e29310cab334933fd4d9bea9b4c1b11c13acb22736799ea67",
+        "sourceSHA256": "28ec3f62fbc2f517400da78d6f1080d2eecdbfd37d265efccd2fb2268ac8a920",
         "method": "document_registry --audit + document_health --check",
         "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置；独立候选的撤权回执等待可由实际旧进程退出结清。",
         "limitations": "Linux 受控 Scene 父端与真实事务，含独立 Linux 子进程的终止交付；未验证 macOS 原生窗口、实际出画或多屏。"

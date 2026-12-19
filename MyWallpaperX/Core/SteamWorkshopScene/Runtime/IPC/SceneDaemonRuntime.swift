@@ -811,7 +811,7 @@ final class SceneDaemonRuntime {
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in
             guard let self, !self.isShuttingDown else { return }
-            self.host.refreshPerformanceResourceGauges()
+            let resourceResidency = self.host.refreshPerformanceResourceGauges()
             let counters = ScenePerformanceCounterHub.shared.snapshot()
             let rendered = counters[.framesRendered] ?? 0
             var event: [String: Any] = [
@@ -825,7 +825,8 @@ final class SceneDaemonRuntime {
                 "geometryDrawCalls": counters[.geometryDrawCalls] ?? 0,
                 "fallbackBranches": counters[.fallbackBranches] ?? 0,
                 "gpuAllocatedBytes": counters[.gpuAllocatedBytes] ?? 0,
-                "renderTargetPoolBytes": counters[.renderTargetPoolBytes] ?? 0
+                "renderTargetPoolBytes": counters[.renderTargetPoolBytes] ?? 0,
+                "daemonPID": getpid(), "resourceResidency": resourceResidency
             ]
             if rendered > 0 {
                 event["cpuFrameMs"] = Double(
