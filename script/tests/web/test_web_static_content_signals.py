@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -239,6 +240,87 @@ class WebStaticContentSignalTests(unittest.TestCase):
                 text=True,
             )
             self.assertIn("tests passed", completed.stdout)
+
+
+    def test_author_reader_preserves_sample_and_only_looks_for_unresolved_middle_signal(self):
+        compiler = shutil.which("swiftc")
+        if compiler is None:
+            self.skipTest("swiftc is unavailable")
+        author = (WEB / "SteamWorkshopService+WebAuthorInput.swift").read_text()
+        metadata = (WEB / "SteamWorkshopService+WebRuntimeCacheMetadata.swift").read_text()
+        signals = (WEB / "SteamWorkshopService+WebValidationContentSignals.swift").read_text()
+        revision = source_block(metadata, "nonisolated struct WebAuthorFileRevision")
+        platform_import = "Darwin" if os.uname().sysname == "Darwin" else "Glibc"
+        if platform_import == "Glibc":
+            revision = (revision.replace("device = value.st_dev", "device = Int32(truncatingIfNeeded: value.st_dev)")
+                        .replace("mode = value.st_mode", "mode = UInt16(truncatingIfNeeded: value.st_mode)")
+                        .replace("inode = value.st_ino", "inode = UInt64(value.st_ino)")
+                        .replace("size = value.st_size", "size = Int64(value.st_size)")
+                        .replace("st_mtimespec", "st_mtim").replace("st_ctimespec", "st_ctim"))
+        reader = (
+            "nonisolated final class WebAuthorFileReader {\n" + source_block(author, "struct Observation")
+            + "\nprivate var revisions: [URL: WebAuthorFileRevision] = [:]\nprivate(set) var unstable = false\n"
+            + "\n".join(source_block(author, fragment) for fragment in (
+                "private func key(", "private func observe(", "private func openRegular(", "func summary("))
+            + "\n}\n"
+        )
+        samples = (
+            "struct SteamWorkshopService {\n    nonisolated static let webStaticAnalysisMaximumFileBytes = 128 * 1024\n"
+            + "\n".join(source_block(signals, fragment) for fragment in (
+                "nonisolated static func webStaticAnalysisContent(data:",
+                "nonisolated static func webTruncatedStaticAnalysisContent("))
+            + "\n}\n"
+        )
+        harness = r"""
+let root = URL(fileURLWithPath: CommandLine.arguments[1])
+let file = root.appendingPathComponent("authored.js")
+let maximum = SteamWorkshopService.webStaticAnalysisMaximumFileBytes
+let cap = 1024 * 1024
+let sizes = [0, 1, 65535, maximum - 1, maximum, maximum + 1, 139810, 390041, cap - 1, cap, cap + 1, cap * 3]
+for size in sizes {
+    for style in 0..<4 {
+        var data = Data(repeating: 0x61, count: size)
+        if style == 1, size > 0 { data[data.startIndex] = 0xFF }
+        if style == 2, size > 23 {
+            let offset = size / 2 - 9
+            data.replaceSubrange(offset..<(offset + 22), with: "ServiceWorker.Register".utf8)
+        }
+        if style == 3, size > 23 {
+            data.replaceSubrange((size - 23)..<size, with: "navigator.serviceWorker".utf8)
+        }
+        try data.write(to: file, options: .atomic)
+        let expected = SteamWorkshopService.webStaticAnalysisContent(data: data)
+        for demand in [false, true] {
+            let reader = WebAuthorFileReader()
+            let actual = reader.summary(file, needsWholeFileServiceWorkerSignal: demand)
+            precondition(actual.map { Data($0.content.utf8) } == expected.map { Data($0.content.utf8) })
+            precondition(actual?.isTruncated == expected?.isTruncated && !reader.unstable)
+            if let actual {
+                precondition(actual.containsServiceWorker == (
+                    demand && size > maximum && size <= cap &&
+                    WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
+                ), "whole-file signal demand \(demand) for \(size) bytes")
+            }
+        }
+    }
+}
+try FileManager.default.removeItem(at: file)
+precondition(WebAuthorFileReader().summary(file, needsWholeFileServiceWorkerSignal: false) == nil)
+print("real-author-reader-pass")
+"""
+        with tempfile.TemporaryDirectory(prefix="mwx-web-author-sample-") as raw:
+            folder = Path(raw)
+            source = folder / "main.swift"
+            source.write_text("import Foundation\nimport " + platform_import + "\n" + harness + "\n"
+                              + revision + "\n" + reader + samples, encoding="utf-8")
+            binary = folder / "probe"
+            result = subprocess.run([compiler, "-swift-version", "6", "-strict-concurrency=complete",
+                "-default-isolation", "MainActor", os.environ.get("MWX_WEB_COLD_SWIFT_OPT", "-Onone"),
+                str(source), str(SIGNAL_SOURCE), "-o", str(binary)], capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result = subprocess.run([str(binary), str(folder)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("real-author-reader-pass", result.stdout)
 
 
 if __name__ == "__main__":

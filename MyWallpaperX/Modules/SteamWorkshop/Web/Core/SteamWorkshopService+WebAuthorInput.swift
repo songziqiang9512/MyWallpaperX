@@ -42,16 +42,50 @@ nonisolated final class WebAuthorFileReader {
     // Swift String equality folds canonically equivalent spellings. File
     // systems need not: compare the exact path bytes before removing a receipt.
     private struct DependencyReceiptKey: Hashable {
-        let path: Data
-        let source: Data
-        let root: Data
-        let resolved: Data?
+        private let path: String
+        private let source: String
+        private let root: String
+        private let resolved: String?
 
         init(_ receipt: WebAuthorDependencyReference) {
-            path = Data(receipt.path.utf8)
-            source = Data(receipt.sourceURL.absoluteString.utf8)
-            root = Data(receipt.rootURL.absoluteString.utf8)
-            resolved = receipt.resolvedURL.map { Data($0.absoluteString.utf8) }
+            path = receipt.path
+            source = receipt.sourceURL.absoluteString
+            root = receipt.rootURL.absoluteString
+            resolved = receipt.resolvedURL?.absoluteString
+        }
+
+        private static func equal(_ lhs: String, _ rhs: String) -> Bool {
+            var lhs = lhs
+            var rhs = rhs
+            return lhs.withUTF8 { a in
+                rhs.withUTF8 { b in
+                    a.count == b.count && (a.isEmpty || memcmp(a.baseAddress!, b.baseAddress!, a.count) == 0)
+                }
+            }
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            guard equal(lhs.path, rhs.path), equal(lhs.source, rhs.source), equal(lhs.root, rhs.root) else { return false }
+            switch (lhs.resolved, rhs.resolved) {
+            case (nil, nil): return true
+            case let (a?, b?): return equal(a, b)
+            default: return false
+            }
+        }
+
+        func hash(into hasher: inout Hasher) {
+            func append(_ value: String) {
+                var value = value
+                value.withUTF8 { bytes in
+                    hasher.combine(bytes.count)
+                    hasher.combine(bytes: UnsafeRawBufferPointer(bytes))
+                }
+            }
+            append(path)
+            append(source)
+            append(root)
+            hasher.combine(resolved != nil)
+            if let resolved { append(resolved) }
         }
     }
 
@@ -83,11 +117,12 @@ nonisolated final class WebAuthorFileReader {
         let scan: (content: String, isTruncated: Bool)?
         var extraServiceWorker = false
         do {
-            if size <= 1024 * 1024 {
+            let fitsSignalBudget = size <= 1024 * 1024
+            if size <= maximum || (fitsSignalBudget && needsWholeFileServiceWorkerSignal) {
                 let data = try handle.read(upToCount: size + 1) ?? Data()
                 guard data.count == size else { unstable = true; return nil }
                 scan = SteamWorkshopService.webStaticAnalysisContent(data: data)
-                if needsWholeFileServiceWorkerSignal, size > maximum {
+                if size > maximum {
                     extraServiceWorker = WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: data)
                 }
             } else {
@@ -95,7 +130,9 @@ nonisolated final class WebAuthorFileReader {
                 let prefix = try handle.read(upToCount: half) ?? Data()
                 guard !Task.isCancelled else { return nil }
                 try handle.seek(toOffset: UInt64(size - half))
-                let suffix = try handle.read(upToCount: half) ?? Data()
+                // Within the old full-read budget, also probe EOF to preserve
+                // the growth/truncation check after sampling the original suffix.
+                let suffix = try handle.read(upToCount: half + (fitsSignalBudget ? 1 : 0)) ?? Data()
                 guard prefix.count == half, suffix.count == half else { unstable = true; return nil }
                 scan = (SteamWorkshopService.webTruncatedStaticAnalysisContent(prefix: prefix, suffix: suffix), true)
             }
