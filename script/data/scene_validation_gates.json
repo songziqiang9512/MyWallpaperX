@@ -5570,6 +5570,7 @@
         "test_web_dependency_traversal",
         "test_web_runtime_cache",
         "test_web_author_preparation",
+        "test_web_static_content_signals",
         "test_web_preparation_intent",
         "test_web_resource_grants",
         "test_playback_switch_endpoints"

@@ -25,29 +25,14 @@ extension SteamWorkshopService {
         )
     }
 
-    func resolvedWebStaticContentSummary(
-        for record: SteamWorkshopDownloadRecord,
-        entryURL: URL,
-        rootURL: URL
-    ) -> ResolvedWebStaticContentSummary {
-        resolvedWebStaticContentSummary(
-            for: record,
-            entryURL: entryURL,
-            rootURL: rootURL,
-            propertyDefinitions: webPropertyDefinitions(for: record)
-        )
-    }
-
-    /// 解析核：definitions 由调用方解析后传入（后台段不回读记录存储），
-    /// BFS 文件扫描可在任意线程执行。
+    /// BFS 消费本次作者文件观察与依赖回执，不回读记录或项目属性。
+    /// 目录模式在后续项目解析取得 typed definitions 后投影。
     nonisolated func resolvedWebStaticContentSummary(
-        for record: SteamWorkshopDownloadRecord,
         entryURL: URL,
         rootURL: URL,
-        propertyDefinitions: [SteamWorkshopWebPropertyDefinition],
-        read: ((URL, Bool) -> WebAuthorFileReader.Observation?)? = nil,
-        exists: ((URL) -> Bool)? = nil,
-        observeReference: ((String, URL, URL?) -> Void)? = nil
+        read: (URL, Bool) -> WebAuthorFileReader.Observation?,
+        exists: @escaping (URL) -> Bool,
+        observeReference: @escaping (String, URL, URL?) -> Void
     ) -> ResolvedWebStaticContentSummary {
         var scheduledFiles: Set<URL> = [entryURL]
         var pendingFiles: ArraySlice<URL> = [entryURL]
@@ -66,22 +51,9 @@ extension SteamWorkshopService {
         var referencesSchemeColorUserProperty = false
         var hasUncertainUserPropertyUsage = false
         var hasTruncatedStaticAnalysis = false
-        let hasFetchAllDirectoryProperty = propertyDefinitions.contains {
-            $0.kind == .directory && $0.directoryMode?.lowercased() == "fetchall"
-        }
-        let hasOnDemandDirectoryProperty = propertyDefinitions.contains {
-            $0.kind == .directory && $0.directoryMode?.lowercased() == "ondemand"
-        }
-
         while let fileURL = pendingFiles.popFirst() {
             guard !Task.isCancelled else { break }
-            let observation: WebAuthorFileReader.Observation?
-            if let read { observation = read(fileURL, !usesServiceWorkerRegistration) }
-            else { observation = Self.webStaticAnalysisContent(from: fileURL).map {
-                WebAuthorFileReader.Observation(content: $0.content, isTruncated: $0.isTruncated,
-                    containsServiceWorker: !usesServiceWorkerRegistration && $0.isTruncated && Self.webFileContainsServiceWorkerRegistration(fileURL))
-            } }
-            guard let scan = observation else {
+            guard let scan = read(fileURL, !usesServiceWorkerRegistration) else {
                 hasUncertainUserPropertyUsage = true
                 continue
             }
@@ -141,7 +113,7 @@ extension SteamWorkshopService {
                 case let .local(path):
                     let resolved = Self.resolveWebResourceURL(path, relativeTo: fileURL, rootURL: rootURL)
                     let dependencyName = path.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? path
-                    if Self.shouldScanWebDependencyFile(named: dependencyName) { observeReference?(path, fileURL, resolved) }
+                    if Self.shouldScanWebDependencyFile(named: dependencyName) { observeReference(path, fileURL, resolved) }
                     guard let resolvedURL = resolved else {
                         let normalizedPath = path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? path
                         if Self.shouldScanWebDependencyFile(named: normalizedPath) {
@@ -158,7 +130,7 @@ extension SteamWorkshopService {
                     }
                     if ["html", "htm", "css", "js", "json"].contains(ext),
                        Self.shouldScanWebDependencyFile(named: resolvedURL.lastPathComponent) {
-                        if exists?(resolvedURL) ?? FileManager.default.fileExists(atPath: resolvedURL.path) {
+                        if exists(resolvedURL) {
                             // Keep the per-reference existence receipt above. Only
                             // the actual BFS read is shared by equal resolved URLs.
                             if scheduledFiles.insert(resolvedURL).inserted { pendingFiles.append(resolvedURL) }
@@ -201,8 +173,8 @@ extension SteamWorkshopService {
             referencesSchemeColorUserProperty: referencesSchemeColorUserProperty,
             hasUncertainUserPropertyUsage: hasUncertainUserPropertyUsage,
             hasTruncatedStaticAnalysis: hasTruncatedStaticAnalysis,
-            hasFetchAllDirectoryProperty: hasFetchAllDirectoryProperty,
-            hasOnDemandDirectoryProperty: hasOnDemandDirectoryProperty,
+            hasFetchAllDirectoryProperty: false,
+            hasOnDemandDirectoryProperty: false,
             externalDependencyHosts: hosts.sorted(),
             localhostDependencyHosts: localhostHosts.sorted(),
             remoteScriptDependencyHosts: remoteScriptHosts.sorted()

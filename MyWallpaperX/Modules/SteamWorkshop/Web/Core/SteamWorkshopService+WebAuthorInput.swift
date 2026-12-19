@@ -219,8 +219,8 @@ extension SteamWorkshopService {
                   host == entry { entrySource = .dependencyHostEntry }
         else { entrySource = .inferredFallbackEntry }
         let fileNames = record.isDependencyBackedWeb ? [] : (reader.directoryNames(source?.folderURL ?? inputs.ownFolderURL) ?? [])
-        let summary = resolvedWebStaticContentSummary(for: record, entryURL: entry, rootURL: root,
-            propertyDefinitions: [], read: reader.summary, exists: reader.summaryDependencyExists,
+        let summary = resolvedWebStaticContentSummary(entryURL: entry, rootURL: root,
+            read: reader.summary, exists: reader.summaryDependencyExists,
             observeReference: { path, sourceURL, resolved in
                 reader.recordDependency(path, source: sourceURL, root: root, resolved: resolved)
             })

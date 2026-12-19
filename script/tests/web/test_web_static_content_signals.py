@@ -28,7 +28,7 @@ def graph_source() -> str:
     helpers = read("SteamWorkshopService+WebProjectSupport.swift")
     # Reuse real summary, resolver and regex helpers; stub only the unrelated
     # record and authored definition carriers.
-    return ("import Foundation\nstruct SteamWorkshopDownloadRecord {}\n"
+    return ("import Foundation\n"
         "nonisolated struct SteamWorkshopWebPropertyDefinition { nonisolated enum Kind { case directory }; let kind: Kind; let directoryMode: String? }\n"
         "enum WebAuthorFileReader { struct Observation { let content: String; let isTruncated: Bool; let containsServiceWorker: Bool } }\n"
         + source_block(facts, "struct ResolvedWebStaticContentSummary")
@@ -61,8 +61,7 @@ import Foundation
         let before = Set([page, script, style])
         var seen: [String] = [], checked: [String] = [], observed: [String] = []
         var wholeFileSignalDemand: [Bool] = []
-        let summary = service.resolvedWebStaticContentSummary(for: .init(), entryURL: page, rootURL: root,
-            propertyDefinitions: [.init(kind: .directory, directoryMode: "FETCHALL"), .init(kind:.directory, directoryMode:"ondemand")],
+        let summary = service.resolvedWebStaticContentSummary(entryURL: page, rootURL: root,
             read: { url, needsWholeFileServiceWorkerSignal in
                 wholeFileSignalDemand.append(needsWholeFileServiceWorkerSignal)
                 seen.append(url.lastPathComponent)
@@ -79,7 +78,12 @@ import Foundation
         precondition(summary.referencesSchemeColorUserProperty && summary.hasUncertainUserPropertyUsage
             && summary.usesWebMResource && summary.usesHoverOnlyInteraction && summary.usesServiceWorkerRegistration
             && summary.usesWASMStreaming && summary.hasTruncatedStaticAnalysis
-            && summary.hasFetchAllDirectoryProperty && summary.hasOnDemandDirectoryProperty)
+            && !summary.hasFetchAllDirectoryProperty && !summary.hasOnDemandDirectoryProperty)
+        let typed = summary.withDirectoryModes(definitions: [.init(kind: .directory, directoryMode: "FETCHALL"),
+            .init(kind: .directory, directoryMode: "ondemand")])
+        precondition(typed.hasFetchAllDirectoryProperty && typed.hasOnDemandDirectoryProperty
+            && typed.externalDependencyHosts == summary.externalDependencyHosts,
+            "project definitions add directory modes without changing author-file observations")
         precondition(summary.externalDependencyHosts == ["127.0.0.1", "cdn.example.test"]
             && summary.localhostDependencyHosts == ["127.0.0.1"]
             && summary.remoteScriptDependencyHosts == ["cdn.example.test"])
@@ -115,6 +119,28 @@ import Foundation
     }
 }
 '''
+
+
+def actual_author_reader_sources() -> tuple[str, str, str]:
+    author = (WEB / "SteamWorkshopService+WebAuthorInput.swift").read_text()
+    metadata = (WEB / "SteamWorkshopService+WebRuntimeCacheMetadata.swift").read_text()
+    revision = source_block(metadata, "nonisolated struct WebAuthorFileRevision")
+    platform_import = "Darwin" if os.uname().sysname == "Darwin" else "Glibc"
+    if platform_import == "Glibc":
+        revision = (revision.replace("device = value.st_dev", "device = Int32(truncatingIfNeeded: value.st_dev)")
+                    .replace("mode = value.st_mode", "mode = UInt16(truncatingIfNeeded: value.st_mode)")
+                    .replace("inode = value.st_ino", "inode = UInt64(value.st_ino)")
+                    .replace("size = value.st_size", "size = Int64(value.st_size)")
+                    .replace("st_mtimespec", "st_mtim").replace("st_ctimespec", "st_ctim"))
+    reader = (
+        "nonisolated final class WebAuthorFileReader {\n" + source_block(author, "struct Observation")
+        + "\nprivate var revisions: [URL: WebAuthorFileRevision] = [:]\nprivate(set) var unstable = false\n"
+        + "\n".join(source_block(author, fragment) for fragment in (
+            "private func key(", "private func observe(", "func summaryDependencyExists(",
+            "private func openRegular(", "func summary("))
+        + "\n}\n"
+    )
+    return platform_import, reader, revision
 
 
 class WebStaticContentSignalTests(unittest.TestCase):
@@ -242,28 +268,82 @@ class WebStaticContentSignalTests(unittest.TestCase):
             self.assertIn("tests passed", completed.stdout)
 
 
+    def test_live_author_file_graph_samples_middle_and_missing_dependencies(self):
+        compiler = shutil.which("swiftc")
+        if compiler is None:
+            self.skipTest("swiftc is unavailable")
+        platform_import, reader, revision = actual_author_reader_sources()
+        graph = graph_source()
+        stub = source_block(graph, "enum WebAuthorFileReader")
+        product = "import " + platform_import + "\n" + graph.replace(stub, reader + revision)
+        harness = r"""
+import Foundation
+@main enum AuthorGraph {
+    static func main() throws {
+        let root = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
+        let html = root.appendingPathComponent("index.html")
+        let bundle = root.appendingPathComponent("bundle.js")
+        let other = root.appendingPathComponent("late.js")
+        let inaccessible = root.appendingPathComponent("missing.js")
+        let page = "<script src='bundle.js'></script><script src='bundle.js?v=2'></script><script src='late.js'></script><script src='missing.js'></script>"
+        try Data(page.utf8).write(to: html)
+        var bytes = Data(repeating: 32, count: 180_000)
+        let worker = Data("Navigator.ServiceWorker".utf8), center = bytes.count / 2
+        bytes.replaceSubrange(center..<(center + worker.count), with: worker)
+        try bytes.write(to: bundle)
+        try Data("load('https://cdn.example/a.js');".utf8).write(to: other)
+
+        let reader = WebAuthorFileReader()
+        var visited: [String] = []
+        var wholeDemand: [Bool] = []
+        var references: [String] = []
+        var availability: [String] = []
+        let summary = SteamWorkshopService().resolvedWebStaticContentSummary(entryURL: html, rootURL: root,
+            read: { url, needsWholeFile in
+                visited.append(url.lastPathComponent)
+                wholeDemand.append(needsWholeFile)
+                return reader.summary(url, needsWholeFileServiceWorkerSignal: needsWholeFile)
+            }, exists: { url in
+                availability.append(url.lastPathComponent)
+                return reader.summaryDependencyExists(url)
+            }, observeReference: { path, _, resolved in
+                references.append(path)
+                precondition(resolved?.deletingLastPathComponent() == root)
+            })
+        precondition(!reader.unstable && !FileManager.default.fileExists(atPath: inaccessible.path))
+        precondition(visited == ["index.html", "bundle.js", "late.js"] && wholeDemand == [true, true, false])
+        precondition(references == ["bundle.js", "bundle.js?v=2", "late.js", "missing.js"])
+        precondition(availability == ["bundle.js", "bundle.js", "late.js", "missing.js"])
+        precondition(summary.usesServiceWorkerRegistration && summary.hasTruncatedStaticAnalysis
+                     && summary.hasUncertainUserPropertyUsage && !summary.hasFetchAllDirectoryProperty
+                     && summary.externalDependencyHosts == ["cdn.example"])
+        let typed = summary.withDirectoryModes(definitions: [.init(kind: .directory, directoryMode: "fetchall")])
+        precondition(typed.hasFetchAllDirectoryProperty && typed.externalDependencyHosts == summary.externalDependencyHosts)
+        print("actual-author-capture-pass")
+    }
+}
+"""
+        with tempfile.TemporaryDirectory(prefix="mwx-web-author-graph-") as raw:
+            directory = Path(raw)
+            sources = directory / "Production.swift"
+            entry = directory / "AuthorGraph.swift"
+            sources.write_text(product)
+            entry.write_text(harness)
+            binary = directory / "check"
+            result = subprocess.run([compiler, "-swift-version", "6", "-strict-concurrency=complete",
+                "-default-isolation", "MainActor", "-parse-as-library", str(sources), str(entry),
+                str(SIGNAL_SOURCE), "-o", str(binary)], capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result = subprocess.run([str(binary), str(directory)], capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("actual-author-capture-pass", result.stdout)
+
     def test_author_reader_preserves_sample_and_only_looks_for_unresolved_middle_signal(self):
         compiler = shutil.which("swiftc")
         if compiler is None:
             self.skipTest("swiftc is unavailable")
-        author = (WEB / "SteamWorkshopService+WebAuthorInput.swift").read_text()
-        metadata = (WEB / "SteamWorkshopService+WebRuntimeCacheMetadata.swift").read_text()
+        platform_import, reader, revision = actual_author_reader_sources()
         signals = (WEB / "SteamWorkshopService+WebValidationContentSignals.swift").read_text()
-        revision = source_block(metadata, "nonisolated struct WebAuthorFileRevision")
-        platform_import = "Darwin" if os.uname().sysname == "Darwin" else "Glibc"
-        if platform_import == "Glibc":
-            revision = (revision.replace("device = value.st_dev", "device = Int32(truncatingIfNeeded: value.st_dev)")
-                        .replace("mode = value.st_mode", "mode = UInt16(truncatingIfNeeded: value.st_mode)")
-                        .replace("inode = value.st_ino", "inode = UInt64(value.st_ino)")
-                        .replace("size = value.st_size", "size = Int64(value.st_size)")
-                        .replace("st_mtimespec", "st_mtim").replace("st_ctimespec", "st_ctim"))
-        reader = (
-            "nonisolated final class WebAuthorFileReader {\n" + source_block(author, "struct Observation")
-            + "\nprivate var revisions: [URL: WebAuthorFileRevision] = [:]\nprivate(set) var unstable = false\n"
-            + "\n".join(source_block(author, fragment) for fragment in (
-                "private func key(", "private func observe(", "private func openRegular(", "func summary("))
-            + "\n}\n"
-        )
         samples = (
             "struct SteamWorkshopService {\n    nonisolated static let webStaticAnalysisMaximumFileBytes = 128 * 1024\n"
             + "\n".join(source_block(signals, fragment) for fragment in (

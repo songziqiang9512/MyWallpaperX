@@ -3,33 +3,6 @@ import Foundation
 extension SteamWorkshopService {
     nonisolated static let webStaticAnalysisMaximumFileBytes = 128 * 1024
 
-    nonisolated static func webStaticAnalysisContent(from fileURL: URL) -> (content: String, isTruncated: Bool)? {
-        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return nil }
-        defer { try? handle.close() }
-
-        guard let fileSize = try? handle.seekToEnd(),
-              (try? handle.seek(toOffset: 0)) != nil else {
-            return nil
-        }
-
-        let maximumBytes = webStaticAnalysisMaximumFileBytes
-        if fileSize <= UInt64(maximumBytes) {
-            guard let data = try? handle.readToEnd(),
-                  let content = String(data: data, encoding: .utf8) else {
-                return nil
-            }
-            return (content, false)
-        }
-
-        let segmentBytes = maximumBytes / 2
-        guard let prefix = try? handle.read(upToCount: segmentBytes),
-              (try? handle.seek(toOffset: fileSize - UInt64(segmentBytes))) != nil,
-              let suffix = try? handle.read(upToCount: segmentBytes) else {
-            return nil
-        }
-        return (webTruncatedStaticAnalysisContent(prefix: prefix, suffix: suffix), true)
-    }
-
     nonisolated static func webStaticAnalysisContent(data: Data) -> (content: String, isTruncated: Bool)? {
         let maximum = webStaticAnalysisMaximumFileBytes
         if data.count <= maximum { return String(data: data, encoding: .utf8).map { ($0, false) } }
@@ -41,10 +14,6 @@ extension SteamWorkshopService {
         String(decoding: prefix, as: UTF8.self)
             + "\n/* static analysis truncated */\n"
             + String(decoding: suffix, as: UTF8.self)
-    }
-
-    nonisolated static func webFileContainsServiceWorkerRegistration(_ fileURL: URL) -> Bool {
-        WebStaticFileSignalScanner.containsServiceWorkerRegistration(in: fileURL)
     }
 
     nonisolated static func webContentUsesWebMResource(lowered: String) -> Bool {
