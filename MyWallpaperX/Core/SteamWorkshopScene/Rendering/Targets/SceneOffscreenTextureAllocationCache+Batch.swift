@@ -113,16 +113,20 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         private var graphs: [GraphKey: [ResidentKey]] = [:]
         private var histories: [GraphKey: [ResidentKey]] = [:]
         private var foreignPreparations: Set<GraphKey> = []
-        private var generationKeys: [UInt64: ResidentKey] = [:]
-        private var ambiguousGenerations: Set<UInt64> = []
 
-        init(_ values: [ResidentKey: Entry]) {
+        static func includingGenerations(_ values: [ResidentKey: Entry])
+            -> (view: Self, generations: ResidentGenerations) {
+            var generations = ResidentGenerations()
+            let view = Self(values) { key, entry in
+                generations.insert(entry.allocation.generation, at: key)
+            }
+            return (view, generations)
+        }
+
+        init(_ values: [ResidentKey: Entry], visit: (ResidentKey, Entry) -> Void = { _, _ in }) {
             self.values = values
             for (key, entry) in values {
-                let generation = entry.allocation.generation
-                if generationKeys.updateValue(key, forKey: generation) != nil {
-                    ambiguousGenerations.insert(generation)
-                }
+                visit(key, entry)
                 switch entry.allocation {
                 case let .layerGraph(graph):
                     graphs[graph.plan.key, default: []].append(key)
@@ -158,11 +162,26 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         func hasForeignPreparation(for key: GraphKey) -> Bool {
             foreignPreparations.contains(key)
         }
-        func contains(generation: UInt64) -> Bool {
-            generationKeys[generation] != nil
+    }
+
+    /// Only the admission projections include generation identity.
+    /// Reservation and refresh keep the original graph and history rows.
+    nonisolated struct ResidentGenerations {
+        private var keys: [UInt64: ResidentKey] = [:]
+        private var ambiguous: Set<UInt64> = []
+
+        init() {}
+
+        mutating func insert(_ generation: UInt64, at key: ResidentKey) {
+            if keys.updateValue(key, forKey: generation) != nil {
+                ambiguous.insert(generation)
+            }
         }
+
+        func contains(generation: UInt64) -> Bool { keys[generation] != nil }
+
         func uniqueKey(forGeneration generation: UInt64) -> ResidentKey? {
-            ambiguousGenerations.contains(generation) ? nil : generationKeys[generation]
+            ambiguous.contains(generation) ? nil : keys[generation]
         }
     }
 
@@ -380,10 +399,14 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
             graph: SceneLayerGraphTargetAllocation,
             requestedHistory: Set<Token>
         )
-        guard !requests.isEmpty,
-              Set(requests.map(\.candidate.key)).count == requests.count,
-              requests.allSatisfy({ $0.cache === self }) else { return nil }
-        let view = GraphResidencyView(values)
+        guard !requests.isEmpty else { return nil }
+        var protectedKeys = Set<Key>()
+        protectedKeys.reserveCapacity(requests.count)
+        for request in requests {
+            guard request.cache === self,
+                  protectedKeys.insert(request.candidate.key).inserted else { return nil }
+        }
+        lazy var view = GraphResidencyView(values)
         var effective: [Effective] = []
         for request in requests {
             let candidate = request.candidate
@@ -541,7 +564,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         guard evictToFit(
             &next,
             incomingCost: 0,
-            protected: Set(requests.map(\.candidate.key))
+            protected: protectedKeys
         ) else { return nil }
         return ((next, access), pinRecords)
     }

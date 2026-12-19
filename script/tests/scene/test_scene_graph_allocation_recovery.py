@@ -70,6 +70,17 @@ class SceneGraphAllocationRecoveryTests(unittest.TestCase):
                 with self.subTest(variant=index, key=key):
                     self.assertTrue(passed)
 
+    def test_commit_preserves_generations_with_or_without_reservation_refresh(self) -> None:
+        rows = self.result["reservationRefresh"]
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertEqual(row, {
+                "selectedRevisionPath": True,
+                "invalidRequestsDidNotPublish": True,
+                "committedExactGenerations": True,
+                "unrelatedOwnerPreserved": True,
+            })
+
     def test_finalization_rejects_late_alias_and_normalizes_omitted_history(self) -> None:
         self.assertEqual(len(self.result["workingViewMutations"]), 3)
         for index, row in enumerate(self.result["workingViewMutations"]):

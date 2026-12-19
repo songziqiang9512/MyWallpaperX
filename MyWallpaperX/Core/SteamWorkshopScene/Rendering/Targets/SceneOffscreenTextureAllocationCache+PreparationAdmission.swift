@@ -55,7 +55,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                 else { return nil }
             }
             let identity = UUID()
-            let originalView = GraphResidencyView(residents)
+            let admission = GraphResidencyView.includingGenerations(residents)
             var fresh: [Candidate] = []
             for input in inputs {
                 let candidate = input.candidate, original = input.reservation
@@ -67,7 +67,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                       candidate.byteCost >= 0,
                       sharedPairMatches(original.sharedPair, allocation: graph),
                       let refreshed = reserveGraphLocked(plan: graph.plan,
-                        orderingContext: original.orderingContext, view: originalView),
+                        orderingContext: original.orderingContext, view: admission.view),
                       reservationStillMatches(original, refreshed) else { return nil }
                 if let cached = original.cachedAllocation {
                     guard cached.generation == graph.generation,
@@ -85,7 +85,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                                   === graph.texturesBySlot[slot.id]
                           }) else { return nil }
                 } else {
-                    guard !originalView.contains(generation: graph.generation) else { return nil }
+                    guard !admission.generations.contains(generation: graph.generation) else { return nil }
                     fresh.append(candidate)
                 }
             }
@@ -117,13 +117,14 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                     residencyChanged = true
                 }
             }
-            let rebasedView = residencyChanged ? GraphResidencyView(next) : originalView
+            let rebasedAdmission = residencyChanged
+                ? GraphResidencyView.includingGenerations(next) : admission
             var rebased: [ScenePreparedPersistentGraphTargets.AdmissionInput] = []
             var protected = Set<UInt64>()
             for input in inputs {
                 guard case .layerGraph(let graph) = input.candidate.allocation,
                       let reservation = reserveGraphLocked(plan: graph.plan,
-                        orderingContext: input.reservation.orderingContext, view: rebasedView),
+                        orderingContext: input.reservation.orderingContext, view: rebasedAdmission.view),
                       preparationResourcesMatch(input, refreshed: reservation, graph: graph)
                 else { return nil }
                 // This reservation comes from the actual post-demotion view;
@@ -140,7 +141,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                 ].compactMap { $0 })
             }
             for generation in protected {
-                guard let key = rebasedView.uniqueKey(forGeneration: generation),
+                guard let key = rebasedAdmission.generations.uniqueKey(forGeneration: generation),
                       let entry = next[key],
                       entry.allocation.generation == generation,
                       !entry.isResetInvalidated,

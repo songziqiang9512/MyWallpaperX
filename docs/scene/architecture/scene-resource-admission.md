@@ -98,6 +98,8 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 暖代次候选先在原锁内只读校验可复用的 retired 项、纹理身份和 pin 状态，不复制完整驻留表，也不消费该条目。取消保留可复用代次；只有实际提交在其原 staged 表移除。准入复用同一请求键集合与快照代次索引，歧义代次仍不能取得独占 pin。布局一次记录作者历史 effect 集合，暖命中沿同一布局判断，无额外缓存所有者。
 
+预约和提交重验的占用快照只索引 graph/history；需要核对实物代次的准入入口沿同一次遍历附加代次索引。只需判断原预约是否仍有效的提交不先准备重预约视图。已有预约不跳过换版后重新校验；同代次多键和当前保管事实仍由原事务判断。提交沿同一请求集合验证 cache 所属、键唯一和最终预算保护，不再重建目标键集合。
+
 历史重供沿已验证的 effect 顺序与密集 slot 号逐个验证持有令牌，不再从两个 graph 各自重建索引。固定历史的 pair 尺寸可改变；只要相关 effect 指令、历史闭包、目标描述符和槽位仍相同才借旧内容，不重排命令或放宽一令牌一槽。若逻辑目标写法顺序不同，仍按 identity 判定原关系，不按作者名称或哈希授予兼容。
 
 每次 material 绑定只把已准入 `Graph.Node.bindings` 的完整候选集合及该 effect 的隐式 framebuffer input 投影到原 frame snapshot；不能只取 State 的 framebuffer bindings 或当前 variant 的 active slots。冷 template admission 已将 graph 候选与 node bindings 对齐，暖帧沿这份事实取当前资源，不另建 read-set cache、游标或认证。原 base/named 依赖快照保持，退出每个 material 都重新校验、转换和折叠全部已发布 graph 原子的旧范围。

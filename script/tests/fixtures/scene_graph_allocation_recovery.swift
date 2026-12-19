@@ -623,6 +623,46 @@ enum SceneGraphAllocationRecoveryHarness {
         return rows
     }
 
+    static func commitsWithOrWithoutReservationRefresh(
+        _ device: MTLDevice, _ queue: MTLCommandQueue
+    ) throws -> [[String: Bool]] {
+        try [false, true].map { refresh in
+            let pool = makePool(device), cache = pool.allocationCache
+            defer { pool.reset() }
+            let buffer = try need(queue.makeCommandBuffer(), "refresh buffer")
+            let frames = try (0..<4).map { try framePlan(pool, layer: 922 + $0, shared: false) }
+            let prepared = try need(pool.preparePersistentGraphTargets(framePlans: frames), "refresh prepare")
+            let pending = try requests(prepared)
+            let initialRevision = cache.locked { cache.revision }
+            let foreignPool = makePool(device)
+            defer { foreignPool.reset() }
+            let foreignFrames = [try framePlan(foreignPool, layer: 941, shared: false)]
+            let foreignPrepared = try need(foreignPool.preparePersistentGraphTargets(
+                framePlans: foreignFrames), "foreign refresh prepare")
+            let foreign = try requests(foreignPrepared)
+            let duplicateRejected = cache.commitAndPin([pending[0], pending[0]]) == nil
+            let foreignRejected = cache.commitAndPin(pending + foreign) == nil
+            let invalidKeptCache = cache.locked { cache.revision == initialRevision }
+                && frames.allSatisfy { currentGraph(cache, $0.graphPlan) == nil }
+            if refresh {
+                let unrelated = try need(pool.reserveEnvironment(
+                    width: 13, height: 17, commandBuffer: buffer), "refresh unrelated")
+                unrelated.pin.release()
+            }
+            let checkedRevision = cache.locked { cache.revision }
+            let committed = cache.commitAndPin(pending)
+            defer { committed?.forEach { $0.releaseAll() } }
+            let actual = frames.compactMap { currentGraph(cache, $0.graphPlan)?.generation }
+            let retained = pending.map { $0.candidate.allocation.generation }
+            return [
+                "selectedRevisionPath": (initialRevision != checkedRevision) == refresh,
+                "invalidRequestsDidNotPublish": duplicateRejected && foreignRejected && invalidKeptCache,
+                "committedExactGenerations": committed?.count == frames.count && actual == retained,
+                "unrelatedOwnerPreserved": !refresh || cache.allocation(for: .environment(width: 13, height: 17)) != nil,
+            ]
+        }
+    }
+
     static func workingViewMutationChecks(_ device: MTLDevice, _ queue: MTLCommandQueue)
         throws -> [[String: Bool]] {
         var rows: [[String: Bool]] = []
@@ -834,6 +874,7 @@ enum SceneGraphAllocationRecoveryHarness {
             try poolEntryPressure(device, queue, shared: $0)
         }
         result["residentQueryVariants"] = try residentQueryVariants(device, queue)
+        result["reservationRefresh"] = try commitsWithOrWithoutReservationRefresh(device, queue)
         result["workingViewMutations"] = try workingViewMutationChecks(device, queue)
         result["selectedDependencies"] = try warmSelectedDependencies(device, queue)
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
