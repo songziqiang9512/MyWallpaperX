@@ -450,6 +450,7 @@ class ScenePuppetPreparationTests(unittest.TestCase):
             with self.subTest(label=label):
                 row = rows[label]
                 self.assertEqual(row["rawNames"], raw_names)
+                self.assertTrue(row["missingWorldsRejected"])
                 self.assertEqual(row["cold"][12:15], cold)
                 self.assertEqual(row["frames"][0][socket], row["cold"])
                 self.assertEqual(row["frames"][1][socket][12:15], live)

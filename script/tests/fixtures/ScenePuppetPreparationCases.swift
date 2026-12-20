@@ -486,6 +486,7 @@ private enum ScenePuppetPreparationCases {
                 attachmentOrder[label] = try describe(pose)
                 continue
             }
+            let attachmentProjection = ScenePuppetAttachmentPoseProjection.Prepared(raw.attachments)
             var frames: [[String: [Float]]] = []
             var points: [[[Float]]] = []
             for phase in [0, 1] {
@@ -493,8 +494,7 @@ private enum ScenePuppetPreparationCases {
                     ScenePuppetAnimationEvaluator.FrameSample(frameA: phase, frameB: phase)
                 }
                 let transforms = try evaluator.boneTransforms(selection: selection, frameSamples: samples)
-                let projected = ScenePuppetAttachmentPoseProjection.frames(
-                    attachments: raw.attachments, boneWorldMatrices: transforms.world) ?? [:]
+                let projected = attachmentProjection.frames(boneWorldMatrices: transforms.world) ?? [:]
                 frames.append(projected.mapValues { value in
                     (0..<4).flatMap { column in (0..<4).map { row in value[column][row] } }
                 })
@@ -503,7 +503,8 @@ private enum ScenePuppetPreparationCases {
             }
             attachmentOrder[label] = ["rawNames": raw.attachments.map(\.name),
                 "cold": raw.attachments.first?.sceneBindFrameColumnMajor ?? [],
-                "frames": frames, "points": points]
+                "frames": frames, "points": points,
+                "missingWorldsRejected": attachmentProjection.frames(boneWorldMatrices: []) == nil]
         }
         output["attachment-order"] = attachmentOrder
         output["optional-hidden"] = try optionalHiddenChecks(asset("shared.mdl"))

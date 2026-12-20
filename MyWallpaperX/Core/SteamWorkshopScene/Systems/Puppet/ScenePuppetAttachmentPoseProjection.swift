@@ -5,27 +5,45 @@ import simd
 /// axis from Scene layer coordinates, so the same basis conjugation as the
 /// static bind-frame reader is applied after composition.
 nonisolated enum ScenePuppetAttachmentPoseProjection {
-    nonisolated static func frames(
-        attachments: [SceneMdlPuppetAttachment],
-        boneWorldMatrices: [simd_float4x4]
-    ) -> [String: simd_float4x4]? {
-        var result: [String: simd_float4x4] = [:]
-        result.reserveCapacity(attachments.count)
-        for attachment in attachments where attachment.isNamedBinding {
-            guard boneWorldMatrices.indices.contains(attachment.boneIndex) else {
-                return nil
-            }
-            let local = matrix(
-                columnMajor: attachment.modelLocalFrameColumnMajor
-            )
-            let modelFrame = boneWorldMatrices[attachment.boneIndex] * local
-            let sceneFrame = sceneFrame(fromModelFrame: modelFrame)
-            guard isFinite(sceneFrame) else {
-                return nil
-            }
-            result[attachment.name] = sceneFrame
+    nonisolated struct Prepared {
+        // A renderer owns this projection for the whole prepared mesh.
+        // Bone worlds remain frame inputs; author-local transforms do not.
+        nonisolated private struct Binding {
+            let boneIndex: Int
+            let name: String
+            let localFrame: simd_float4x4
         }
-        return result
+        private let rows: [Binding]
+        let hasAttachments: Bool
+
+        init(_ attachments: [SceneMdlPuppetAttachment]) {
+            hasAttachments = !attachments.isEmpty
+            rows = attachments.compactMap { attachment in
+                guard attachment.isNamedBinding else { return nil }
+                return Binding(
+                    boneIndex: attachment.boneIndex,
+                    name: attachment.name,
+                    localFrame: ScenePuppetAttachmentPoseProjection.matrix(
+                        columnMajor: attachment.modelLocalFrameColumnMajor
+                    )
+                )
+            }
+        }
+
+        func frames(boneWorldMatrices: [simd_float4x4]) -> [String: simd_float4x4]? {
+            guard !rows.isEmpty else { return [:] }
+            var result: [String: simd_float4x4] = [:]
+            result.reserveCapacity(rows.count)
+            for row in rows {
+                guard boneWorldMatrices.indices.contains(row.boneIndex) else { return nil }
+                let frame = ScenePuppetAttachmentPoseProjection.sceneFrame(
+                    fromModelFrame: boneWorldMatrices[row.boneIndex] * row.localFrame
+                )
+                guard ScenePuppetAttachmentPoseProjection.isFinite(frame) else { return nil }
+                result[row.name] = frame
+            }
+            return result
+        }
     }
 
     private nonisolated static func matrix(
@@ -47,10 +65,11 @@ nonisolated enum ScenePuppetAttachmentPoseProjection {
     }
 
     private nonisolated static func isFinite(_ matrix: simd_float4x4) -> Bool {
-        [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-            .allSatisfy { column in
-                column.x.isFinite && column.y.isFinite
-                    && column.z.isFinite && column.w.isFinite
-            }
+        finite(matrix.columns.0) && finite(matrix.columns.1)
+            && finite(matrix.columns.2) && finite(matrix.columns.3)
+    }
+
+    private static func finite(_ v: SIMD4<Float>) -> Bool {
+        v.x.isFinite && v.y.isFinite && v.z.isFinite && v.w.isFinite
     }
 }
