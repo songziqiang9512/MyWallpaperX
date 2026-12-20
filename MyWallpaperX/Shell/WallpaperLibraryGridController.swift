@@ -249,12 +249,19 @@ import AppKit
             selectionPan.isEnabled = true
         }
         if isAnimatingChanges {
-            let indices = orderChanged ? Self.positions(in: items) : positions
-            let replacesCell = (0..<min(self.items.count, items.count)).contains {
-                self.items[$0].reference == items[$0].reference && self.items[$0].providerReference.provider != items[$0].providerReference.provider
-            } || collection.visibleItems().contains { cell in
-                guard let reference = cell.representedObject as? WallpaperReference, let index = indices[reference] else { return false }
-                return needsCellReplacement?(cell, items[index]) == true
+            let indices: [WallpaperReference: Int]
+            let replacesCell: Bool
+            if self.page == page, !resetScroll {
+                indices = orderChanged ? Self.positions(in: items) : positions
+                replacesCell = (0..<min(self.items.count, items.count)).contains {
+                    self.items[$0].reference == items[$0].reference && self.items[$0].providerReference.provider != items[$0].providerReference.provider
+                } || collection.visibleItems().contains { cell in
+                    guard let reference = cell.representedObject as? WallpaperReference, let index = indices[reference] else { return false }
+                    return needsCellReplacement?(cell, items[index]) == true
+                }
+            } else {
+                // A queued route/reset discards old cells rather than replacing them individually.
+                indices = [:]; replacesCell = false
             }
             let animateQueued = animatesStructure && (queuedUpdate?.page != page || queuedUpdate?.animatesStructure != false)
             queuedUpdate = nil

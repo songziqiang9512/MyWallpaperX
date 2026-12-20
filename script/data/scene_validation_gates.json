@@ -5944,7 +5944,9 @@
         "script/tests/ui/test_playlist_directory_navigation.py",
         "script/tests/fixtures/PlaylistDirectoryNavigationHarness.swift",
         "script/tests/fixtures/PlaylistDirectoryAnimationChecks.swift",
-        "script/tests/fixtures/WallpaperLibraryGridAnimationChecks.swift"
+        "script/tests/fixtures/WallpaperLibraryGridAnimationChecks.swift",
+        "script/tests/fixtures/QueuedGridRouteWorkHarness.swift",
+        "script/tests/ui/test_queued_grid_route_work.py"
       ],
       "modules": [
         "test_wallpaper_library_presentation",
@@ -5952,6 +5954,7 @@
         "test_wallpaper_library_query",
         "test_user_collections_controller",
         "test_wallpaper_library_sidebar",
+        "test_queued_grid_route_work",
         "test_wallpaper_library_grid",
         "test_wallpaper_library_view_preferences",
         "test_playlist_directory_navigation"
