@@ -163,6 +163,7 @@ nonisolated final class SceneResolvedMaterialExecutionCapabilityCatalog {
 
     private let ownerID: UUID
     private let capabilitiesByLayerID: [Int: LayerCapability]
+    let executionLayerIDs: Set<Int>
     let audioConsumerLayerIDs: Set<Int>
     let privateLayerAlphaPreservingIDs: Set<Int>
     let systemProviderConsumerLayerIDs: [SceneSystemProviderTextureIdentity: Set<Int>]
@@ -184,6 +185,7 @@ nonisolated final class SceneResolvedMaterialExecutionCapabilityCatalog {
     ) {
         self.ownerID = ownerID
         self.capabilitiesByLayerID = capabilitiesByLayerID
+        executionLayerIDs = Set(capabilitiesByLayerID.keys)
         self.audioConsumerLayerIDs = audioConsumerLayerIDs
         self.privateLayerAlphaPreservingIDs = privateLayerAlphaPreservingIDs
         self.systemProviderConsumerLayerIDs = systemProviderConsumerLayerIDs
@@ -251,10 +253,6 @@ nonisolated final class SceneResolvedMaterialExecutionCapabilityCatalog {
                 subjects: capability.stages.compactMap(\.subject)
             )
         }
-    }
-
-    var executionLayerIDs: Set<Int> {
-        Set(capabilitiesByLayerID.keys)
     }
 
     var mayKeepCapturedSceneColorHistory: Bool {

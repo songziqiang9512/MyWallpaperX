@@ -1529,7 +1529,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialVisualFailureTopology.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneResolvedMaterialExecutionCapabilityCatalog.swift",
         "script/tests/support/scene_resolved_material_graph_fixture.py",
-        "script/tests/fixtures/SceneGraphExecutorActivationCases.swift"
+        "script/tests/fixtures/SceneGraphExecutorActivationCases.swift",
+        "script/tests/fixtures/ScenePreparedExecutionLayerIDsHarness.swift",
+        "script/tests/scene/test_scene_prepared_execution_layer_ids.py"
       ],
       "modules": [
         "test_scene_graph_texture_publication",
@@ -1541,6 +1543,7 @@
         "test_scene_independent_signal_feedback",
         "test_scene_animated_material_visual_failure",
         "test_scene_resolved_material_execution_capability",
+        "test_scene_prepared_execution_layer_ids",
         "test_scene_resolved_material_fbo_stage_activation",
         "test_scene_resolved_material_stage_activation",
         "test_scene_resolved_material_graph_executor",
@@ -4766,12 +4769,15 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneUtilityLayerSourceRoute.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneUtilityLayerRuntimePlan.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+ClearColor.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+EffectExecution.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+SceneDrawing.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneResolvedMaterialFramePreflight.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneCaptureGeometry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneUtilityLayerRenderer.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneUtilityPlanFrameRenderer.swift",
         "script/tests/scene/test_scene_utility_layers.py",
+        "script/tests/scene/test_scene_utility_root_admission.py",
+        "script/tests/fixtures/SceneUtilityRootAdmissionHarness.swift",
         "script/tests/scene/test_scene_composition_source_identity.py",
         "script/tests/scene/test_scene_composition_background_bounds.py",
         "script/tests/scene/test_scene_capture_geometry.py",
@@ -4781,6 +4787,7 @@
       ],
       "modules": [
         "test_scene_utility_layers",
+        "test_scene_utility_root_admission",
         "test_scene_composition_source_identity",
         "test_scene_capture_geometry",
         "test_scene_composition_background_bounds",
