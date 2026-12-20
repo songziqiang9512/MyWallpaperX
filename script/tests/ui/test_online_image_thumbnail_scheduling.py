@@ -16,14 +16,14 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-PIPELINE = ROOT / 'MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift'
-SOURCES = [ROOT / 'MyWallpaperX/Shared/WallpaperNetworkSession.swift', PIPELINE,
-           ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift',
-           ROOT / 'MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift',
-           ROOT / 'MyWallpaperX/Shared/UI/ThumbnailCache.swift',
+PIPELINE = ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift'
+SOURCES = [ROOT / 'MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift', PIPELINE,
+           ROOT / 'MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift',
+           ROOT / 'MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift',
+           ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift',
            ROOT / 'MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift',
            ROOT / 'script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift']
-SOURCES.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+SOURCES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 
 
 @unittest.skipUnless(sys.platform == 'darwin', 'AppKit decoding requires macOS')
@@ -49,7 +49,7 @@ class OnlineImageThumbnailSchedulingTests(unittest.TestCase):
             publisher = '    private func publishSource(_ input: ThumbnailEncodedSource, for url: URL, generation: Int, scope: ScopeStamp?) -> Bool {'
             self.assertEqual(instrumented.count(publisher), 1)
             instrumented = instrumented.replace(publisher, publisher + '\n        ControlledThumbnailProtocol.state.sourceHook(url, cancelled: Task.isCancelled)')
-            cache_path = ROOT / 'MyWallpaperX/Shared/UI/ThumbnailCache.swift'
+            cache_path = ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift'
             cache = cache_path.read_text()
             decoded = '                    let image = autoreleasepool { GridThumbnailDecoder.decodeInput(.sourceData(input.data), request: target) }'
             self.assertEqual(cache.count(decoded), 1)

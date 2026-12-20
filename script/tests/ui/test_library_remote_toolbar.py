@@ -291,7 +291,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/UI/ToolbarMenuPopover.swift',
             'Shared/Components/WallpaperLibraryControlStyle.swift',
             'Shared/UI/WallpaperFilterPanelController.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/DownloadTask.swift', 'Shared/ThumbnailRequest.swift',
+            'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/DownloadTask.swift', 'Core/Thumbnails/ThumbnailRequest.swift',
             'Core/OnlineImages/OnlineImageModels.swift',
             'Modules/Downloads/Core/DownloadHistoryStore.swift', 'Modules/Downloads/Core/DownloadTaskProjection.swift',
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift',

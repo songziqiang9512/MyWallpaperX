@@ -23,8 +23,8 @@ SOURCE = ROOT / 'MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swif
 CORE = ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift'
 TRACK_DETAILS = ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift'
 FIXTURE = ROOT / 'script/tests/fixtures/PixabayDownloadedIdentityHarness.swift'
-CACHE = ROOT / 'MyWallpaperX/Shared/UI/ThumbnailCache.swift'
-MEMORY = ROOT / 'MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift'
+CACHE = ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift'
+MEMORY = ROOT / 'MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift'
 
 
 @unittest.skipUnless(sys.platform == 'darwin', 'native shared thumbnail cache requires macOS')
@@ -33,7 +33,7 @@ class PixabayDownloadedThumbnailIdentityTests(unittest.TestCase):
     def test_real_av_target_sizes_rotation_and_legacy_derivative_upgrade(self):
         fixture = ROOT / 'script/tests/fixtures/PixabayThumbnailGenerationChecks.swift'
         decoder = MEMORY.with_name('GridThumbnailDecoder.swift')
-        request = ROOT / 'MyWallpaperX/Shared/ThumbnailRequest.swift'
+        request = ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'
         paths = [SOURCE, CORE, TRACK_DETAILS, fixture, CACHE, MEMORY, decoder, request]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix='mwx-pixabay-av-', dir='/private/tmp') as directory:
@@ -120,10 +120,10 @@ class PixabayDownloadedThumbnailIdentityTests(unittest.TestCase):
             harness.write_text('import AppKit\nimport Foundation\nimport Darwin\n' + identity + '\n' + store + '\n' + FIXTURE.read_text())
             decoder = MEMORY.with_name("GridThumbnailDecoder.swift")
             sources = [SOURCE, CORE, FIXTURE, CACHE, MEMORY, decoder]
-            sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+            sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
             command = ['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
-                str(MEMORY), str(CACHE), str(decoder), str(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift"), str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(work / 'checks')]
+                str(MEMORY), str(CACHE), str(decoder), str(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift"), str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(work / 'checks')]
             build = subprocess.run(command, capture_output=True, text=True, timeout=120)
             proof = None
             if destination := os.environ.get('MWX_ONLINE_IMAGE_THUMBNAIL_SCHEDULING_PROOF_DIR'):

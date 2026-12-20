@@ -26,11 +26,12 @@ class SILSquareCardTests(unittest.TestCase):
         fixture = fixture.replace("// PRODUCTION_PRIMARY_ACTIONS", "\n".join(declaration(commands, signature) for signature in (
             "    func makePrimaryAction(", "    func makeApplyAction(", "    func stop(")))
         shared = ROOT / "MyWallpaperX/Shared"
-        sources = [shared / "UI" / name for name in (
-            "DecodedThumbnailMemoryCache.swift", "GridThumbnailDecoder.swift", "ThumbnailCache.swift",
+        sources = [ROOT / "MyWallpaperX/Core/Thumbnails" / name for name in (
+            "DecodedThumbnailMemoryCache.swift", "GridThumbnailDecoder.swift", "ThumbnailCache.swift")]
+        sources += [shared / "UI" / name for name in (
             "AppearanceAwareContainerView.swift", "NSViewExtensions.swift", "UIInteractionAnimation.swift",
             "WallpaperGridScrollView.swift", "BoxSelectionState.swift", "GridThumbnailPrefetchDemand.swift")]
-        sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+        sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
         sources += [ROOT / "MyWallpaperX" / name for name in (
                     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
                     "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]

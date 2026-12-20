@@ -79,7 +79,7 @@ def original_inspector_gate_source(path, tree=ROOT):
         return "import AppKit\nimport QuartzCore\n" + re.sub(r"\bprivate\s+", "",
             declaration(content, "final class AppKitPixabayDownloadsItem:"))
     if path.name == "WallpaperInspectorOrganizationHarness.swift":
-        cache = (tree / "MyWallpaperX/Shared/UI/ThumbnailCache.swift").read_text()
+        cache = (tree / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift").read_text()
         begin = declaration(cache, "    private func beginImageRequest(")
         delivery = declaration(begin, "        let deliver: (NSImage?) -> Void =")
         if content.count("// ACTUAL_CACHE_IMAGE_DELIVERY") != 1:
@@ -135,7 +135,7 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
     downloaded_store = tree / "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift"
     downloaded_identity = tree / "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift"
     sources = [tree / "MyWallpaperX" / name for name in (
-        "Shared/ThumbnailRequest.swift", "Shared/UI/GridThumbnailDecoder.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift", "Shared/UI/ThumbnailCache.swift",
+        "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift", "Core/Thumbnails/ThumbnailCache.swift",
         "Shared/UI/WallpaperInspectorActions.swift", "Shared/UI/InspectorFooterMetrics.swift",
         "Shared/UI/InspectorBadgeView.swift", "Shared/UI/InspectorFadingScrollView.swift",
         "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
@@ -167,7 +167,7 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
 class WallpaperLibraryInspectorTests(unittest.TestCase):
     def test_unbound_image_inspector_cannot_be_constructed(self):
         paths = [ROOT / "MyWallpaperX" / name for name in (
-            "Shared/ThumbnailRequest.swift", "Shared/UI/GridThumbnailDecoder.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift", "Shared/UI/ThumbnailCache.swift",
+            "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift", "Core/Thumbnails/ThumbnailCache.swift",
             "Shared/UI/WallpaperInspectorActions.swift", "Shared/UI/InspectorFooterMetrics.swift",
             "Shared/UI/InspectorBadgeView.swift", "Shared/UI/InspectorFadingScrollView.swift",
             "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
@@ -296,7 +296,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
 
     def test_real_online_view_binds_initial_actions_through_coordinator_before_native_turn(self):
         sources = list(INSPECTOR_COORDINATOR_SOURCES) + [ROOT / "MyWallpaperX" / name for name in (
-            "Shared/ThumbnailRequest.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift",
+            "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
             "Shared/UI/InspectorFadingScrollView.swift",
             "Shared/UI/InspectorViewFactory.swift",
             "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Shared/UI/OnlineImageInspectorView.swift")]

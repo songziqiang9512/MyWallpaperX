@@ -32,8 +32,8 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 VIDEO_WALLPAPER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
-DECODER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift"
-THUMBNAIL_CACHE_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift"
+DECODER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift"
+THUMBNAIL_CACHE_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
 FADING_SCROLL_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift"
 FOOTER_METRICS_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift"
 INSPECTOR_SUPPORT_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorSupport.swift"
@@ -48,9 +48,9 @@ HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorHostViewCo
 TOOLBAR_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
 INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/VideoStillFrame.swift",
-    REPOSITORY_ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift", PROVIDER_SOURCE, PIPELINE_SOURCE, MANAGER_SOURCE,
+    REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", PROVIDER_SOURCE, PIPELINE_SOURCE, MANAGER_SOURCE,
     DECODER_SOURCE,
-    REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift", THUMBNAIL_CACHE_SOURCE,
+    REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", THUMBNAIL_CACHE_SOURCE,
     FADING_SCROLL_SOURCE, FOOTER_METRICS_SOURCE, REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorBadgeView.swift",
     INSPECTOR_SUPPORT_SOURCE, INSPECTOR_VIEW_FACTORY_SOURCE, INSPECTOR_VIEW_SOURCE, METADATA_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",

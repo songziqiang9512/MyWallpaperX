@@ -38,8 +38,8 @@ SOURCES = [
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     SHARED_UI / "WallpaperLibrarySheetPresentation.swift",
     ROOT / "script/tests/fixtures/NativeAppHarness.swift",
-    SHARED_UI / "DecodedThumbnailMemoryCache.swift",
-    SHARED_UI / "GridThumbnailDecoder.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
     CORE / "SteamWorkshopPreviewSource.swift",
     CORE / "SteamWorkshopPreviewSelection.swift",
     SHARED_UI / "WallpaperInterfaceSettings.swift",
@@ -60,9 +60,9 @@ SOURCES = [
     SHARED_UI / "UIInteractionAnimation.swift",
     SHARED_UI / "AppearanceAwareContainerView.swift",
     SHARED_UI / "NSViewExtensions.swift",
-    SHARED_UI / "ThumbnailCache.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
 ]
-SOURCES.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+SOURCES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 
 SUPPORT = r'''
 import AppKit

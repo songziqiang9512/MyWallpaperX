@@ -16,7 +16,7 @@ UI = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI'
 class SteamAppKitInteractionTests(unittest.TestCase):
     def _download_ui_sources(self, work):
         sources = [ROOT / 'MyWallpaperX' / name for name in (
-            'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Shared/ThumbnailRequest.swift',
+            'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Core/Thumbnails/ThumbnailRequest.swift',
             'Shared/Components/WallpaperLibraryControlStyle.swift', 'Shared/UI/WallpaperGridScrollView.swift',
             'Modules/Downloads/Core/DownloadTaskProjection.swift',
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift')]
@@ -933,9 +933,9 @@ enum GridThumbnailDecoder {
 '''
         controller = (ROOT / 'MyWallpaperX/App/DownloadTasksController.swift').read_text()
         models = (ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift').read_text()
-        remote = (ROOT / 'MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift').read_text()
-        decoder = (ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift').read_text()
-        cache = (ROOT / 'MyWallpaperX/Shared/UI/ThumbnailCache.swift').read_text()
+        remote = (ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift').read_text()
+        decoder = (ROOT / 'MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift').read_text()
+        cache = (ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift').read_text()
         steam = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
         for marker, content in {
             '// ACTUAL_CONTROLLER_METHODS': '\n'.join(method(controller, signature) for signature in (
@@ -961,7 +961,7 @@ enum GridThumbnailDecoder {
         with tempfile.TemporaryDirectory(prefix='mwx-download-thumbnail-routes-', dir='/private/tmp') as directory:
             work = pathlib.Path(directory)
             sources = [ROOT / 'MyWallpaperX' / name for name in (
-                'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Shared/ThumbnailRequest.swift',
+                'Models/WallpaperReference.swift', 'Models/DownloadTask.swift', 'Core/Thumbnails/ThumbnailRequest.swift',
                 'Shared/Components/WallpaperLibraryControlStyle.swift',
                 'Modules/Downloads/Core/DownloadTaskProjection.swift', 'Modules/Downloads/UI/DownloadTaskRowPresentation.swift',
                 'Modules/Downloads/UI/DownloadTaskRowView.swift')]

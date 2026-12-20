@@ -21,7 +21,7 @@ class LibraryKeyboardNavigationTests(unittest.TestCase):
     def test_native_four_direction_navigation_first_responder_and_retired_leases(self):
         paths = ["MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperContent.swift",
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Shared/Components/WallpaperLibraryGridMetrics.swift",
-            "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift", "MyWallpaperX/Shared/ThumbnailRequest.swift", "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
+            "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift", "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
             "MyWallpaperX/Shared/UI/BoxSelectionState.swift", "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
             "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift", "script/tests/fixtures/NativeAppHarness.swift",
             "script/tests/fixtures/LibraryKeyboardNavigationHarness.swift"]

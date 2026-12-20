@@ -22,7 +22,7 @@ def declaration(source, signature):
 
 class UIRequestSchedulerTests(unittest.TestCase):
     def test_bounded_handoffs_priority_and_release(self):
-        thumbnail_pipeline = (ROOT / 'MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift').read_text()
+        thumbnail_pipeline = (ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift').read_text()
         # Keep the production actor intact, including its private methods.
         # The fixture's same-file extensions observe queue state in the release
         # actor turn: operation concurrency alone cannot detect wake/requeue storms.

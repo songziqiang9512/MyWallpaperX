@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 @unittest.skipUnless(sys.platform == "darwin", "Foundation URLSession requires macOS")
 class WallpaperNetworkSessionTests(unittest.TestCase):
     def test_retirement_task_creation_and_cancellation(self):
-        sources = [ROOT / "MyWallpaperX/Shared/WallpaperNetworkSession.swift",
+        sources = [ROOT / "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
                    ROOT / "script/tests/fixtures/WallpaperNetworkSessionHarness.swift"]
         with tempfile.TemporaryDirectory(prefix="mwx-network-session-", dir="/private/tmp") as directory:
             work = Path(directory)

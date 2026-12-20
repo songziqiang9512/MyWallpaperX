@@ -16,10 +16,10 @@ class ThumbnailCacheLeaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mwx-thumbnail-leases-", dir="/private/tmp") as temporary:
             work = pathlib.Path(temporary)
             core = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
-            sources = [ROOT / "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift", pathlib.Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift")),
+            sources = [ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", pathlib.Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift")),
                 core / "SteamWorkshopPreviewRequestCoordinator.swift", core / "SteamWorkshopPreviewImageSupport.swift", core / "SteamWorkshopPreviewSource.swift", core / "SteamWorkshopModels.swift",
                 ROOT / "script/tests/fixtures/SteamThumbnailLeaseChecks.swift"]
-            sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+            sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             coordinator = core / "SteamWorkshopPreviewRequestCoordinator.swift"
             source = coordinator.read_text()
             self.assertEqual(source.count("Date()"), 3)

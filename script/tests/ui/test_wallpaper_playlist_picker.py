@@ -30,7 +30,7 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             'Shared/UI/ListThumbnailTintSource.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
             'Shared/Components/ActionMenuItem.swift', 'Shared/Components/WallpaperLibraryGridMetrics.swift',
             'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/Components/WallpaperCardInteractionView.swift',
-            'Shared/ThumbnailRequest.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift',
+            'Core/Thumbnails/ThumbnailRequest.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift',
             'Shared/UI/GridThumbnailPrefetchDemand.swift', 'Shared/UI/WallpaperInspectorActions.swift',
             'Shared/UI/GridCardTransitionController.swift', 'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift', 'App/WallpaperPlaylistPickerController.swift',
             'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',

@@ -14,12 +14,12 @@ class ThumbnailDemandSchedulingTests(unittest.TestCase):
     def test_real_cache_demand_lifetime_and_short_disk_lane(self):
         with tempfile.TemporaryDirectory(prefix="mwx-thumbnail-demand-", dir="/private/tmp") as temporary:
             work = Path(temporary)
-            sources = [ROOT / "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift",
-                       Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift")),
-                       ROOT / "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
+            sources = [ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+                       Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift")),
+                       ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
                        ROOT / "script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift",
                        ROOT / "script/tests/fixtures/ThumbnailImagePublicationChecks.swift"]
-            sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+            sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             # Disk-return cases evict decoded memory without clearing files.
             # Expose the original owner only in this compiled copy.
             cache = sources[1].read_text()

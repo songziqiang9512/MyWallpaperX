@@ -11,7 +11,7 @@
 | 批次 | 归属与范围 | 验收 | 状态 |
 |---|---|---|---|
 | 1 | 视频索引启动增量与验证路径 | 重启合并、保存失败恢复与设置测试选择 | 已归位 |
-| 2 | 网络传输、来源文件操作和缩略图 | 保留来源授权、删除回执、请求合并与取消 | 待处理 |
+| 2 | 网络传输、来源文件操作和缩略图 | 保留来源授权、删除回执、请求合并与取消 | 已归位 |
 | 3 | App 装配、窗口交互与设置 | 画质写入、渲染读数、系统媒体订阅各有明确入口 | 待处理 |
 | 4 | 视频预览与公共播放 | 视频库调度预览，清理不移除使用中的静帧，切换仍由原事务决定 | 待处理 |
 | 5 | 工坊属性、来源与界面 | 两个属性编辑器共用颜色解析，各自解释有效值 | 待处理 |
@@ -29,6 +29,10 @@
 | 暂停、调音量、改画质 | [策略](../../MyWallpaperX/Core/PlaybackControl/PlaybackPolicyController.swift)和用户命令 → [公共分发](../../MyWallpaperX/Core/PlaybackControl/PlaybackCommandMultiplexer.swift) → 对应会话 | 暂停原因、请求值与实际执行值分别查看。按屏结果见[画质定位](#wallpaper-quality) |
 
 ## 按职责查源码
+
+跨来源的 [网络会话](../../MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift)和[文件传输](../../MyWallpaperX/Core/Networking/WallpaperFileTransfer.swift)只处理传输与取消。来源保留账号、发布和文件使用资格。视频与静态图库共用[批量删除](../../MyWallpaperX/Core/System/WallpaperSourceFileDeletion.swift)，在同一次主线程调用内核对来源并解除文件链接，目录同步随后在后台完成。下载记录仍由各来源结算。
+
+[缩略图缓存](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)与解码按请求共享。[在线图片管线](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)保留来源请求及重定向策略。视口和预取需求由界面提供。
 
 | 任务 | 当前源码起点 | 合同与验证 |
 |---|---|---|

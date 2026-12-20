@@ -42,8 +42,8 @@ class OnlineImageBrowseTests(unittest.TestCase):
         content = content.replace("// PRODUCTION_PREFETCH_RECORD", declaration(text, "    private final class Prefetch").replace("private ", ""))
         content = content.replace("// PRODUCTION_SIL_STORE", declaration(store.read_text(), "enum SILThumbnailStore"))
         scroll = ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"
-        dependencies = [ROOT / "MyWallpaperX" / name for name in ("Shared/ThumbnailRequest.swift",
-            "Shared/UI/GridThumbnailDecoder.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift", "Shared/UI/ThumbnailCache.swift")]
+        dependencies = [ROOT / "MyWallpaperX" / name for name in ("Core/Thumbnails/ThumbnailRequest.swift",
+            "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift", "Core/Thumbnails/ThumbnailCache.swift")]
         identities = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in (controller, fixture, scroll, provider, store, *dependencies)}
         with tempfile.TemporaryDirectory(prefix="mwx-image-paging-", dir="/private/tmp") as directory:
             work = Path(directory); source = work / "Checks.swift"; source.write_text(content)

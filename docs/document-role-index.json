@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c629567d215faba5f2fe9e4b5beca0b2da3bebc7186073c521e17489b998043a",
+        "sourceSHA256": "cc57af5f6a72be30accf11854ffd18873edb7fe63234bad6fa57560396b055db",
         "method": "document_registry --audit + document_health --check",
-        "scope": "逐项核对视频索引增量、设置读数和验证入口。",
+        "scope": "核对传输、缩略图请求、来源删除与调用方。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },

@@ -67,7 +67,7 @@ nonisolated private func observedDownloadedDirectoryContents(at directory: URL,
         metadata = "    static func load(from asset: AVURLAsset) async -> Self {"
         self.assertEqual(content.count(metadata), 1)
         content = content.replace(metadata, metadata + "\n        await DownloadedSourceProbe.shared.metadataRead()")
-        ending = "        return entries"
+        ending = "        return entries\n"
         self.assertEqual(content.count(ending), 1)
         content = content.replace(ending, "        await DownloadedSourceProbe.shared.finishedScan()\n" + ending)
         beginning = "    static func scan(in directory: URL, reusing previous: [PixabayDownloadedEntry]) async throws -> [PixabayDownloadedEntry] {"
@@ -77,7 +77,8 @@ nonisolated private func observedDownloadedDirectoryContents(at directory: URL,
         fixture = fixture.replace("// INSPECTOR_SNAPSHOT", declaration(INSPECTOR.read_text(), "struct PixabayDownloadsInspectorSnapshot"))
         shared_values = [ROOT / "MyWallpaperX/Models/WallpaperReference.swift", ROOT / "MyWallpaperX/Models/WallpaperContent.swift",
                          ROOT / "MyWallpaperX/Models/DownloadTask.swift",
-                         ROOT / "MyWallpaperX/Shared/WallpaperSourceFileDeletion.swift",
+                         ROOT / "MyWallpaperX/Core/System/WallpaperSourceFileDeletion.swift",
+                         ROOT / "MyWallpaperX/Models/WallpaperSourceImportResult.swift",
                          ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",
                          ROOT / "MyWallpaperX/Models/WallpaperLibraryPage.swift",
                          ROOT / "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",

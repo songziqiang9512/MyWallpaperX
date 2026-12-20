@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class WallpaperLibraryPageChromeTests(unittest.TestCase):
     def test_all_page_feedback_current_actions_and_native_viewport(self):
         paths = [ROOT / "MyWallpaperX" / name for name in (
-            "Shared/ThumbnailRequest.swift", "Models/WallpaperReference.swift", "Shared/UI/WallpaperPlaylistArtwork.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
+            "Core/Thumbnails/ThumbnailRequest.swift", "Models/WallpaperReference.swift", "Shared/UI/WallpaperPlaylistArtwork.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
             "Core/OnlineImages/OnlineImageModels.swift",
             "Core/LibraryCollections/WallpaperLibraryQuery.swift",
             "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/Components/WallpaperLibrarySymbols.swift",

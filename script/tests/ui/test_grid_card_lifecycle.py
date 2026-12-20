@@ -55,7 +55,7 @@ DEPENDENCIES = [
     SHARED / "UIInteractionAnimation.swift",
     SHARED / "WallpaperGridScrollView.swift",
     SHARED / "WallpaperOpenWithMenu.swift",
-    SHARED / "GridThumbnailDecoder.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
     SHARED / "ModuleFocusable.swift",
     SHARED / "ListThumbnailTintSource.swift",
     ROOT / "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift",
@@ -74,7 +74,7 @@ DEPENDENCIES = [
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridKeyboardNavigation.swift",
 ]
-DEPENDENCIES.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+DEPENDENCIES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 FIXTURE = ROOT / "script/tests/fixtures/GridCardLifecycleChecks.swift"
 CLICK_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",

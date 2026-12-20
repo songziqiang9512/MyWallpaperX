@@ -36,7 +36,7 @@ class SteamPreviewLifecycleTests(unittest.TestCase):
                 "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]
             # Visible preview preservation is exercised after decoded-memory
             # eviction; clearing disk here would change that original oracle.
-            cache_source = ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift"
+            cache_source = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
             cache = cache_source.read_text()
             self.assertEqual(cache.count("private let imageCache:"), 1)
             cache_copy = work / "ThumbnailCache.swift"

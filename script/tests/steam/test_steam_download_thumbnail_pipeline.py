@@ -13,12 +13,11 @@ from script.tests.ui.test_thumbnail_return_reuse import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core'
-SHARED = ROOT / 'MyWallpaperX/Shared/UI'
 PIPELINE = CORE / 'SteamWorkshopDownloadThumbnailPipeline.swift'
 IMAGE_SUPPORT = CORE / 'SteamWorkshopPreviewImageSupport.swift'
-SOURCES = [SHARED / 'DecodedThumbnailMemoryCache.swift', SHARED / 'GridThumbnailDecoder.swift',
-           SHARED / 'ThumbnailCache.swift', CORE / 'SteamWorkshopPreviewRequestCoordinator.swift', IMAGE_SUPPORT]
-SOURCES.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+SOURCES = [ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
+           ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift", CORE / 'SteamWorkshopPreviewRequestCoordinator.swift', IMAGE_SUPPORT]
+SOURCES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 CHECKS = {'startsWithoutDiskCache', 'coldRequestsComplete', 'coldVideosProduceRealFrames',
           'sameKeySharesOneGeneration', 'differentKeyGeneratesIndependently',
           'memoryWarmReturnsWithoutGeneration', 'badMediaCompletesWithFailure',

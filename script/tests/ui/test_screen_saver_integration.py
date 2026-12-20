@@ -39,7 +39,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
         )]
         controller = ROOT / "MyWallpaperX/App/ScreenSaverWindowController.swift"
         artwork = ROOT / "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"
-        cache = ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift"
+        cache = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
         fixture = ROOT / "script/tests/fixtures/ScreenSaverThumbnailChecks.swift"
         inputs = [*sources, controller, artwork, cache, fixture, Path(__file__).resolve()]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}

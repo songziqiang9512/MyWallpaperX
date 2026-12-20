@@ -25,9 +25,9 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
         names = (
             "MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperContent.swift",
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Shared/UI/WallpaperPlaylistArtwork.swift",
-            "MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift", "MyWallpaperX/Shared/ThumbnailRequest.swift",
-            "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift", "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift",
-            "MyWallpaperX/Shared/UI/ThumbnailCache.swift", "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
+            "MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift", "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift",
+            "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+            "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift", "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
@@ -132,7 +132,7 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
         paths = [ROOT / name for name in (
             "MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperContent.swift",
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Shared/UI/WallpaperPlaylistArtwork.swift", "MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift",
-            "MyWallpaperX/Shared/ThumbnailRequest.swift", "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift",
+            "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
             "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift", "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
             "script/tests/fixtures/OnlineImageLibraryAppStub.swift",
             "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift", "script/tests/fixtures/WallpaperLibraryArtworkHarness.swift")]

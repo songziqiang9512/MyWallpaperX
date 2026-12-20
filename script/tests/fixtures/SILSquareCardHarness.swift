@@ -99,11 +99,16 @@ struct SILSquareCardHarness {
         initializeNativeAppHarness()
         var checks: [String: Bool] = [:]
         let grid = SquareGrid(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
-        let window = NSWindow(contentRect: grid.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: grid.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = grid
         window.setFrameOrigin(NSPoint(x: 14000, y: 14000))
-        window.orderFrontRegardless()
+        // Hover admission requires the active app's key window.
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        let deadline = Date().addingTimeInterval(3)
+        while (!NSApp.isActive || !window.isKeyWindow) && Date() < deadline { pump(0.01) }
+        checks["native-window-admits-grid-hover"] = NSApp.isActive && window.isKeyWindow
         defer { window.orderOut(nil); window.close() }
         for (scenario, input) in [(575.0, 5), (960.0, 3), (1300.0, 6), (800.0, 4)].enumerated() {
             grid.prepare(width: input.0, zoom: input.1)
@@ -153,7 +158,7 @@ struct SILSquareCardHarness {
         card.controlBar!.layoutSubtreeIfNeeded()
         let bar = card.controlBar!
         checks["bar-shares-native-glass-and-hides-unconnected-favorite"] = bar.glass is NSGlassEffectView
-            && !bar.detailButton.isHidden && !bar.detailButton.isEnabled && bar.playButton.accessibilityLabel() == "设为壁纸"
+            && !bar.detailButton.isHidden && !bar.detailButton.isEnabled && bar.playButton.accessibilityLabel() == String(localized: "Set as Wallpaper")
             && card.view.toolTip == nil && bar.toolTip == nil && bar.titleView.toolTip == nil
             && bar.titleView.accessibilityHelp()?.contains("400 × 200") == true
         var applied: [String] = []
@@ -175,13 +180,13 @@ struct SILSquareCardHarness {
         card.applyPlayingState(isPlaying: true)
         checks["organization-state-updates-native-icons-without-redecoding"] = thumbnailLoads == 1
             && card.thumbnailView.image === appliedImage && bar.detailButton.isEnabled && bar.primaryState == .playing
-            && bar.playButton.accessibilityLabel() == "停止播放"
+            && bar.playButton.accessibilityLabel() == String(localized: "Stop Playback")
         card.applySwitchingState(isSwitching: true)
         card.onApplyRequested = { applied.append($0) }
         bar.playButton.performClick(nil)
         checks["pending-image-pins-hourglass-and-rejects-repeat-without-thumbnail-work"] = bar.primaryState == .switching
             && !bar.isHidden && bar.superview != nil && !bar.playButton.isEnabled && applied.count == 1
-            && bar.playButton.accessibilityLabel() == "正在切换壁纸" && thumbnailLoads == 1
+            && bar.playButton.accessibilityLabel() == String(localized: "Switching Wallpaper") && thumbnailLoads == 1
             && card.thumbnailView.image === appliedImage
         card.applyPlayingState(isPlaying: false)
         checks["pending-image-wins-over-playing-echo"] = bar.primaryState == .switching && !bar.playButton.isEnabled
@@ -220,7 +225,6 @@ struct SILSquareCardHarness {
         checks["offscreen-image-configure-defers-decode-and-repeating-animation"] = thumbnailLoads == 1
             && bar.titleView.text == wallpaper.title && bar.titleView.activeMarqueeAnimation == nil
         card.setThumbnailVisible(true)
-        FileHandle.standardError.write(Data("sil-reentry loads=\(thumbnailLoads) imageMatches=\(card.thumbnailView.image === image) hover=\(card.isHovering) attached=\(card.view.window != nil) marquee=\(bar.titleView.activeMarqueeAnimation != nil) allowsMotion=\(allowsMotion)\n".utf8))
         checks["new-image-demand-respects-the-hover-recomputed-by-real-native-layout"] = thumbnailLoads == 2
             && card.thumbnailView.image === image
             && (bar.titleView.activeMarqueeAnimation != nil) == (allowsMotion && card.isHovering)
@@ -290,7 +294,7 @@ struct SILSquareCardHarness {
             retainedCard.configure(wallpaper: changedPath, isSelected: false, isMultiSelectMode: false, thumbnailVisible: true) { _, finish in pending = finish }
             pending?(.unavailable)
             checks["same-resource-preservation-does-not-mask-final-thumbnail-failure"] = retainedCard.thumbnailView.image == nil
-                && !retainedCard.placeholderLabel.isHidden && retainedCard.placeholderLabel.stringValue == "缩略图不可用"
+                && !retainedCard.placeholderLabel.isHidden && retainedCard.placeholderLabel.stringValue == String(localized: "Thumbnail Unavailable")
         }
 
         do {
@@ -334,8 +338,8 @@ struct SILSquareCardHarness {
                 && !appliedBar.isHidden && appliedBar.alphaValue == 1 && appliedBar.superview != nil
                 && appliedBar.playButton.contentTintColor == .controlAccentColor
                 && stopSymbol.tiffRepresentation != nil && appliedBar.playButton.image?.tiffRepresentation == stopSymbol.tiffRepresentation
-            checks["applied-image-native-accessibility-describes-stop"] = appliedBar.playButton.accessibilityLabel() == "停止播放"
-                && appliedBar.playButton.toolTip == "停止播放" && appliedBar.playButton.isEnabled
+            checks["applied-image-native-accessibility-describes-stop"] = appliedBar.playButton.accessibilityLabel() == String(localized: "Stop Playback")
+                && appliedBar.playButton.toolTip == String(localized: "Stop Playback") && appliedBar.playButton.isEnabled
             appliedBar.playButton.performClick(nil)
             appliedBar.playButton.performClick(nil)
             checks["applied-image-stop-uses-original-primary-factory-and-revokes-held-stop"] = workspace.applications.isEmpty
@@ -344,7 +348,7 @@ struct SILSquareCardHarness {
                 && appliedBar.detailButton.isEnabled && appliedBar.primaryState == .playing
             appliedCard.applyPlayingState(isPlaying: false)
             checks["stopped-image-restores-apply-label-without-losing-favorite"] = appliedBar.primaryState == .apply
-                && appliedBar.playButton.accessibilityLabel() == "设为壁纸" && appliedBar.detailButton.isEnabled
+                && appliedBar.playButton.accessibilityLabel() == String(localized: "Set as Wallpaper") && appliedBar.detailButton.isEnabled
             let fixedApply = commands.makePrimaryAction(for: content)!
             appliedCard.onApplyRequested = { _ in fixedApply() }
             appliedBar.playButton.performClick(nil)

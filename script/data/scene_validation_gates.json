@@ -3922,7 +3922,7 @@
       "id": "video-inspector-preview",
       "patterns": [
         "MyWallpaperX/Models/VideoWallpaper.swift",
-        "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
+        "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
         "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
         "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorSupport.swift",
@@ -4431,7 +4431,7 @@
     {
       "id": "thumbnail-cache-consumer-lifetime",
       "patterns": [
-        "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
+        "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
@@ -4561,7 +4561,7 @@
     {
       "id": "ui-request-schedulers",
       "patterns": [
-        "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
+        "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
         "script/tests/ui/test_ui_request_schedulers.py",
         "script/tests/fixtures/UIRequestSchedulerHarness.swift"
       ],
@@ -5293,7 +5293,7 @@
     {
       "id": "appkit-grid-scroll-presentation",
       "patterns": [
-        "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
+        "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
         "MyWallpaperX/Shared/UI/OnlineImageGridItem.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserItem.swift",
@@ -5304,7 +5304,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
-        "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
+        "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
         "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
         "script/tests/ui/test_grid_scroll_interaction.py",
         "script/tests/ui/test_grid_card_lifecycle.py",
@@ -5339,15 +5339,15 @@
     {
       "id": "grid-thumbnail-return-reuse",
       "patterns": [
-        "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift",
-        "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
-        "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
+        "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+        "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
+        "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSelection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
-        "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
+        "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "script/tests/ui/test_thumbnail_return_reuse.py",
         "script/tests/fixtures/ThumbnailReturnReuseChecks.swift",
@@ -5396,7 +5396,7 @@
         "script/tests/fixtures/LibraryVisibleSourceLifecycleHarness.swift",
         "script/tests/ui/test_library_keyboard_navigation.py",
         "script/tests/fixtures/LibraryKeyboardNavigationHarness.swift",
-        "MyWallpaperX/Shared/ThumbnailRequest.swift",
+        "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift",
         "script/tests/fixtures/ThumbnailImagePublicationChecks.swift"
       ],
       "modules": [
@@ -5976,7 +5976,7 @@
         "script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift",
         "script/tests/fixtures/UserCollectionsControllerHarness.swift",
         "script/tests/fixtures/MainMenuCommandsHarness.swift",
-        "MyWallpaperX/Shared/WallpaperSourceFileDeletion.swift",
+        "MyWallpaperX/Core/System/WallpaperSourceFileDeletion.swift",
         "script/tests/fixtures/WallpaperLibraryRecentMenuChecks.swift"
       ],
       "modules": [
@@ -6330,6 +6330,19 @@
         "test_steam_html_entry_resolution",
         "test_steam_library_interactions",
         "test_steam_library_reload_coalescing"
+      ]
+    },
+    {
+      "id": "source-networking",
+      "patterns": [
+        "MyWallpaperX/Core/Networking/WallpaperFileTransfer.swift",
+        "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift"
+      ],
+      "modules": [
+        "test_wallpaper_network_session",
+        "test_pixabay_download_transfer",
+        "test_online_image_library",
+        "test_pixiv_client"
       ]
     },
     {

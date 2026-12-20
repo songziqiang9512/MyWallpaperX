@@ -270,7 +270,7 @@ enum AppKitSteamWorkshopBrowserItem {
                    ("WallpaperReference.swift", "WallpaperContent.swift", "WallpaperLibraryPage.swift")],
                  str(ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift"),
                  str(ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"),
-                 str(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift"), str(source), "-o", str(binary)],
+                 str(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift"), str(source), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120,
             )
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)

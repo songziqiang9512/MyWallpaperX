@@ -240,7 +240,7 @@ class GridThumbnailDecoderTests(unittest.TestCase):
             binary = work / 'checks'
             environment = dict(os.environ, HOME=str(work / 'home'), CFFIXED_USER_HOME=str(work / 'home'), TMPDIR=str(work / 'tmp') + '/')
             (work / 'tmp').mkdir()
-            production = [ROOT / 'MyWallpaperX/Shared/ThumbnailRequest.swift', ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift']
+            production = [ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift', ROOT / 'MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift']
             inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in (*production, source)}
             (work / 'home').mkdir()
             command = ['xcrun', 'swiftc', '-parse-as-library',

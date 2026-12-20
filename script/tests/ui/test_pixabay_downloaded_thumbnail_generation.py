@@ -43,8 +43,8 @@ class PixabayDownloadedThumbnailGenerationTests(unittest.TestCase):
             binary = work / 'video-generation'
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
                 str(source),
-                str(ROOT / 'MyWallpaperX/Shared/ThumbnailRequest.swift'),
-                str(ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift'),
+                str(ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'),
+                str(ROOT / 'MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift'),
                 '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             proof = None

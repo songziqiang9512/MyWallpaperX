@@ -83,7 +83,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 str(APP / 'Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift'),
                 str(APP / 'Shared/UI/WallpaperGridScrollView.swift'),
                 str(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift'),
-                str(APP / 'Shared/ThumbnailRequest.swift'),
+                str(APP / 'Core/Thumbnails/ThumbnailRequest.swift'),
                 str(APP / 'Shared/UI/ListThumbnailTintSource.swift'),
                 str(APP / 'Shared/UI/WallpaperInspectorActions.swift'),
                 str(ROOT / 'script/tests/fixtures/ListThumbnailTintCacheLeaves.swift'),

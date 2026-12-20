@@ -32,8 +32,8 @@ SHARED_UI = ROOT / "MyWallpaperX/Shared/UI"
 SOURCES = [
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     SHARED_UI / "WallpaperLibrarySheetPresentation.swift",
-    SHARED_UI / "DecodedThumbnailMemoryCache.swift",
-    SHARED_UI / "GridThumbnailDecoder.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
     CORE / "SteamWorkshopPreviewSelection.swift",
     CORE / "SteamWorkshopPreviewSource.swift",
     SHARED_UI / "WallpaperInterfaceSettings.swift",
@@ -47,7 +47,7 @@ SOURCES = [
     UI / "SteamWorkshopPreviewState.swift",
     CORE / "SteamWorkshopPreviewImageSupport.swift",
     CORE / "SteamWorkshopPreviewRequestCoordinator.swift",
-    ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
+    ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
     CORE / "SteamWorkshopModels.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
@@ -57,7 +57,7 @@ SOURCES = [
     SHARED_UI / "AppearanceAwareContainerView.swift",
     SHARED_UI / "NSViewExtensions.swift",
 ]
-SOURCES.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+SOURCES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 
 SUPPORT = r'''
 import AppKit

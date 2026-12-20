@@ -17,7 +17,7 @@ from script.tests.support.native_app_harness import prepare_native_app, run_nati
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
-THUMBNAIL_CACHE = Path('MyWallpaperX/Shared/UI/ThumbnailCache.swift')
+THUMBNAIL_CACHE = Path('MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift')
 
 # Match product isolation/conformance inference rather than the compiler defaults.
 SWIFT_ISOLATION_FLAGS = ["-swift-version", "5", "-default-isolation", "MainActor"] + [
@@ -56,7 +56,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     model = tree / 'MyWallpaperX/Models/VideoWallpaper.swift'
     still_frame = tree / 'MyWallpaperX/Shared/VideoStillFrame.swift'
     fixture = fixture or tree / 'script/tests/fixtures/VideoThumbnailGeneratorChecks.swift'
-    request_file = tree / 'MyWallpaperX/Shared/ThumbnailRequest.swift'
+    request_file = tree / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'
     tasks = core / "VideoPreviewTasks.swift"
     inputs = [pipeline, tasks, manager, persistence, static_frames, application, import_processing, model,
               still_frame, request_file, fixture, tree / THUMBNAIL_CACHE]
@@ -205,7 +205,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
         + fields_file.read_text() + '\n    var observationName = ""\n' + card_methods + '\n}\n')
     sources.append(actual_provider)
     for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']:
-        original = shared / name
+        original = ROOT / "MyWallpaperX/Core/Thumbnails" / name
         original_hashes[str(original)] = hashlib.sha256(original.read_bytes()).hexdigest()
         copy = work / name
         text = original.read_text()
@@ -323,14 +323,14 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             actual.write_text('import AppKit\nimport ImageIO\n' + provider + '\n@MainActor final class VideoCardProbe {\n' +
                 (ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift').read_text() + item[start:end] + '\n}')
             shared = ROOT / 'MyWallpaperX/Shared/UI'
-            sources = [actual, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
-                       shared / 'ThumbnailCache.swift', ROOT / 'script/tests/fixtures/VideoThumbnailPrefetchChecks.swift']
+            sources = [actual, ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", shared.parent / 'VideoStillFrame.swift', ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+                       ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift", ROOT / 'script/tests/fixtures/VideoThumbnailPrefetchChecks.swift']
             prepared_fixture = work / 'VideoThumbnailPrefetchChecks.swift'
             prepared_fixture.write_text(with_actual_video_cache_paths(ROOT, sources[-1].read_text()))
             sources[-1] = prepared_fixture
             # Preserve the original memory-pressure/reheat case without adding
             # a product memory-only cache API solely for this fixture.
-            cache_source = shared / 'ThumbnailCache.swift'
+            cache_source = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
             cache = cache_source.read_text()
             self.assertEqual(cache.count('private let imageCache:'), 1)
             cache_copy = work / 'ThumbnailCache.swift'
@@ -402,8 +402,8 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             observed_still = work / inputs[6].name
             observed_still.write_text(still_frame.replace(revision_leaf,
                 '        VideoPathObservations.shared.record("revision")\n' + revision_leaf, 1))
-            sources = [source, inputs[7], shared.parent / 'ThumbnailRequest.swift', observed_still, ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
-                *[shared / name for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']]]
+            sources = [source, inputs[7], ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", observed_still, ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
+                *[ROOT / "MyWallpaperX/Core/Thumbnails" / name for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']]]
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *map(str, sources), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
@@ -432,8 +432,8 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             work = Path(directory)
             source = work / 'Provider.swift'; source.write_text(support)
             shared = ROOT / 'MyWallpaperX/Shared/UI'
-            sources = [source, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
-                shared / 'ThumbnailCache.swift', ROOT / 'script/tests/fixtures/VideoVisiblePreviewRepairChecks.swift']
+            sources = [source, ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", shared.parent / 'VideoStillFrame.swift', ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+                ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift", ROOT / 'script/tests/fixtures/VideoVisiblePreviewRepairChecks.swift']
             prepared_fixture = work / 'VideoVisiblePreviewRepairChecks.swift'
             normalizer = declaration((ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift').read_text(), '    func normalizedPath(')
             prepared_fixture.write_text(with_actual_video_cache_paths(ROOT, sources[-1].read_text())
@@ -467,7 +467,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             work = Path(directory)
             actual = work / 'ActualCard.swift'
             actual.write_text(leaves + '\n' + provider + '\n' + card)
-            sources = [actual, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift',
+            sources = [actual, ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", shared.parent / 'VideoStillFrame.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift', fixtures / 'VideoCardInteractionHarness.swift',
                        fixtures / 'GridCardInteractionChecks.swift', fixtures / 'NativeAppHarness.swift', *[shared / name for name in [

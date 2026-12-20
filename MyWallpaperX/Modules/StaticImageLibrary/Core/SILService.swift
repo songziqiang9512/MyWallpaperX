@@ -388,28 +388,11 @@ final class SILService: ObservableObject {
         guard !requests.isEmpty else { completion(.init(items: results)); return }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
-            var results = results
-            var outcomes: [Data: WallpaperSourceFileDeletion.Outcome] = [:]
-            for (reference, request) in requests {
-                let key = Data(request.url.path.utf8), prior = outcomes[key]
-                let unlinked = DispatchQueue.main.sync {
-                    guard self.metadataLoadGeneration == generation
-                        && self.wallpapers.contains(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) && Self.normalizedPath($0.path) == Self.normalizedPath(request.url.path) })
-                        && !isInUse(request.url) else {
-                        return WallpaperSourceFileDeletion.Outcome(sourceFileDeleted: false,
-                            failureMessage: String(localized: "The library or playback state changed; the source file was not deleted"))
-                    }
-                    // The original playback admission is MainActor-isolated.
-                    // Nothing can accept this source between this guard and unlink.
-                    return prior ?? WallpaperSourceFileDeletion.unlinkPrepared(request)
-                }
-                let outcome = unlinked.succeeded && prior == nil
-                    ? WallpaperSourceFileDeletion.synchronizeDirectory(after: request) : unlinked
-                outcomes[key] = outcome
-                results.append(.init(reference: reference, sourceURL: request.url, succeeded: outcome.succeeded,
-                    sourceFileDeleted: outcome.sourceFileDeleted, failureMessage: outcome.failureMessage))
+            let report = WallpaperSourceFileDeletion.removeBatch(requests, initialResults: results) { reference, url in
+                self.metadataLoadGeneration == generation
+                    && self.wallpapers.contains { $0.id.utf8.elementsEqual(reference.sourceID.utf8) && Self.normalizedPath($0.path) == Self.normalizedPath(url.path) }
+                    && !isInUse(url)
             }
-            let report = WallpaperSourceDeletionResult(items: results)
             DispatchQueue.main.async { completion(report) }
         }
     }

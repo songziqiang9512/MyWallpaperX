@@ -93,7 +93,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
 
         service_path = CORE / 'PixabayService.swift'
         model_path = CORE / 'PixabayModels.swift'
-        transport_path = ROOT / 'MyWallpaperX/Shared/WallpaperFileTransfer.swift'
+        transport_path = ROOT / 'MyWallpaperX/Core/Networking/WallpaperFileTransfer.swift'
         reference_path = ROOT / 'MyWallpaperX/Models/WallpaperReference.swift'
         task_path = ROOT / 'MyWallpaperX/Models/DownloadTask.swift'
         content_path = CORE / 'PixabayDownloadedContent.swift'

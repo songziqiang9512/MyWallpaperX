@@ -28,7 +28,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         images = ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"
         shared = [ROOT / "MyWallpaperX" / p for p in (
             "Models/WallpaperReference.swift", "Models/WallpaperSourceImportResult.swift",
-            "Shared/WallpaperSourceFileDeletion.swift", "Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
+            "Core/System/WallpaperSourceFileDeletion.swift", "Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "Core/PlaybackControl/PlaybackSwitchTransaction.swift")]
         static_path = removal.with_name("WallpaperManager+StaticFramePipeline.swift")
         cache_path = removal.with_name("WallpaperManager+CachePipeline.swift")
@@ -39,9 +39,6 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
             "    func enqueueDeletionTask(",
             "    func deleteSourceFiles(", "    func isLocalSourceFileInUse("))
         methods += "\n" + declaration(control.read_text(), "    func stopCurrentPlayback(")
-        boundary = "                let key = Data(request.url.path.utf8)"
-        if methods.count(boundary) != 1: raise AssertionError("Video final admission boundary must be unique")
-        methods = methods.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
         methods += "\n" + declaration(runtime.read_text(), "    enum RuntimeSwitchSelection")
         normalizer = declaration(manager.read_text(), "    func normalizedPath(")
         normalizer = normalizer.replace("{\n", "{\n        normalizationCalls += 1\n", 1)
@@ -51,8 +48,6 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         body = body.replace("// ACTUAL_STATIC_SLOT_METHODS", declaration(static, "    func staticFrameCacheSlot(") + "\n"
             + declaration(cache, "    func thumbnailCacheSlot("))
         image_delete = declaration(images.read_text(), "    func deleteSourceFiles(")
-        if image_delete.count(boundary) != 1: raise AssertionError("Image final admission boundary must be unique")
-        image_delete = image_delete.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
         body = body.replace("// ACTUAL_IMAGE_SOURCE_DELETE", image_delete)
         inputs = [Path(__file__).resolve(), removal, control, static_path, cache_path, model, fixture, runtime, manager, images, *shared]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
@@ -62,6 +57,9 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
             harness = work / "Checks.swift"; harness.write_text(body)
             deletion_path = next(p for p in shared if p.name == "WallpaperSourceFileDeletion.swift")
             deletion_source = deletion_path.read_text()
+            boundary = "            let key = Data(request.url.path.utf8)"
+            self.assertEqual(deletion_source.count(boundary), 1)
+            deletion_source = deletion_source.replace(boundary, "            PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
             unlink = "    static func unlinkPrepared(_ prepared: Prepared) -> Outcome {"
             synchronization = "    static func synchronizeDirectory(after prepared: Prepared) -> Outcome {"
             if deletion_source.count(unlink) != 1 or deletion_source.count(synchronization) != 1:

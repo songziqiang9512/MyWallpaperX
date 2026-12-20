@@ -107,8 +107,8 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
         "Models/VideoWallpaper.swift", "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",
         "Core/OnlineImages/OnlineImageModels.swift", "Core/OnlineImages/OnlineImageContentProjection.swift",
         "Models/WallpaperLibraryPage.swift", "Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
-        "Shared/ThumbnailRequest.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift",
-        "Shared/UI/GridThumbnailDecoder.swift", "Shared/UI/ThumbnailCache.swift",
+        "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
+        "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/ThumbnailCache.swift",
         "Shared/UI/AppearanceAwareContainerView.swift", "Shared/UI/NSViewExtensions.swift",
         "Shared/UI/UIInteractionAnimation.swift", "Shared/UI/WallpaperGridScrollView.swift",
         "Shared/UI/WallpaperLibrarySheetPresentation.swift",
@@ -118,7 +118,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
         "Shared/Components/WallpaperCardControlsView.swift", "Shared/Components/WallpaperLibraryGridMetrics.swift")]
     dependencies.append(online_library_stub)
     if observe_failure_signatures:
-        decoder = app / "Shared/UI/GridThumbnailDecoder.swift"
+        decoder = app / "Core/Thumbnails/GridThumbnailDecoder.swift"
         body = decoder.read_text()
         boundary = "        case .sourceFile(let url, let onFailure):"
         assert body.count(boundary) == 1

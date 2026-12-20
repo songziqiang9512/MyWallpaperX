@@ -51,9 +51,9 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
 
             core = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
             shared = ROOT / "MyWallpaperX/Shared/UI"
-            sources = [ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift", shared / "GridThumbnailPrefetchDemand.swift", shared / "GridThumbnailDecoder.swift", shared / "DecodedThumbnailMemoryCache.swift", shared / "ThumbnailCache.swift",
-                ROOT / "MyWallpaperX/Shared/WallpaperNetworkSession.swift",
-                ROOT / "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
+            sources = [ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift", shared / "GridThumbnailPrefetchDemand.swift", ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
+                ROOT / "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
+                ROOT / "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
                 core / "SteamWorkshopModels.swift", core / "SteamWorkshopPreviewImageSupport.swift",
                 core / "SteamWorkshopPreviewSource.swift", core / "SteamWorkshopPreviewRequestCoordinator.swift",
                 core / "SteamWorkshopPreviewSelection.swift",
@@ -62,7 +62,7 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
                 ROOT / "script/tests/fixtures/ThumbnailReturnReuseChecks.swift"]
-            sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
+            sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             adapter_source = ROOT / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
             adapter = adapter_source.read_text()
             branch = adapter.split('            case .steam(let value):', 1)[1].split('\n            case .onlineImage', 1)[0]
@@ -98,7 +98,7 @@ enum SteamWorkshopDownloadGridSupport {
             sources[sources.index(prefetch_source)] = prefetch_copy
             # Keep the eight local and twelve GIF disk-return assertions as
             # memory-only eviction of the original decoded owner.
-            cache_source = shared / "ThumbnailCache.swift"
+            cache_source = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
             cache = Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", cache_source)).read_text()
             self.assertEqual(cache.count("private let imageCache:"), 1)
             cache_finish = declaration(cache, "    private func finishImageRequest(")
@@ -110,7 +110,7 @@ enum SteamWorkshopDownloadGridSupport {
             cache_copy = work / "ThumbnailCache.swift"
             cache_copy.write_text(cache.replace("private let imageCache:", "let imageCache:", 1))
             sources[sources.index(cache_source)] = cache_copy
-            decoder_source = shared / "GridThumbnailDecoder.swift"
+            decoder_source = ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift"
             decoder = decoder_source.read_text()
             boundary = "    static func decodeInput(_ input: ThumbnailInput, request: ThumbnailRequest?) -> Image? {"
             self.assertEqual(decoder.count(boundary), 1)

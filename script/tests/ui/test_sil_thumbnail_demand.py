@@ -22,7 +22,6 @@ from script.tests.support.native_app_harness import native_app_session, prepare_
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
-SHARED = ROOT / "MyWallpaperX/Shared/UI"
 SIL = ROOT / "MyWallpaperX/Modules/StaticImageLibrary"
 
 
@@ -44,7 +43,7 @@ class SILThumbnailDemandTests(unittest.TestCase):
         originals += [fixture_path, inspector, Path(__file__).resolve(), *sources[-3:]]
         # Only the decoded owner is exposed for the failure-bypass then
         # successful disk-return check. Product cache API stays unchanged.
-        cache_source = SHARED / "ThumbnailCache.swift"
+        cache_source = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
         cache = cache_source.read_text()
         self.assertEqual(cache.count("private let imageCache:"), 1)
         method = declaration(cache, "    func load(")

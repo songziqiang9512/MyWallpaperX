@@ -24,7 +24,7 @@ class PixivClientTests(unittest.TestCase):
         sources = [ROOT / "MyWallpaperX/Models/WallpaperReference.swift", ROOT / "MyWallpaperX/Models/WallpaperContent.swift",
                    *sorted(CORE.glob("*.swift")),
                    ROOT / "MyWallpaperX/Modules/Pixiv/UI/PixivLoginPanelController.swift",
-                   ROOT / "MyWallpaperX/Shared/WallpaperNetworkSession.swift",
+                   ROOT / "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
                    ROOT / "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
                    ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift"]
         fixture = ROOT / "script/tests/fixtures/PixivClientHarness.swift"

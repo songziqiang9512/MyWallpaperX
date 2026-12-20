@@ -31,6 +31,29 @@ nonisolated enum WallpaperSourceFileDeletion {
         return Prepared(url: url, device: UInt64(truncatingIfNeeded: info.st_dev), inode: UInt64(info.st_ino))
     }
 
+    static func removeBatch(_ requests: [(WallpaperReference, Prepared)],
+                            initialResults: [WallpaperSourceDeletionResult.Item],
+                            admit: @MainActor (WallpaperReference, URL) -> Bool) -> WallpaperSourceDeletionResult {
+        var results = initialResults
+        var outcomes: [Data: Outcome] = [:]
+        for (reference, request) in requests {
+            let key = Data(request.url.path.utf8), prior = outcomes[key]
+            // Each reference needs fresh admission, even when two rows share the same path.
+            let unlinked = DispatchQueue.main.sync {
+                guard admit(reference, request.url) else {
+                    return Outcome(sourceFileDeleted: false,
+                        failureMessage: String(localized: "The library or playback state changed; the source file was not deleted"))
+                }
+                return prior ?? unlinkPrepared(request)
+            }
+            let outcome = unlinked.succeeded && prior == nil ? synchronizeDirectory(after: request) : unlinked
+            outcomes[key] = outcome
+            results.append(.init(reference: reference, sourceURL: request.url, succeeded: outcome.succeeded,
+                sourceFileDeleted: outcome.sourceFileDeleted, failureMessage: outcome.failureMessage))
+        }
+        return WallpaperSourceDeletionResult(items: results)
+    }
+
     static func remove(_ prepared: Prepared) -> Outcome {
         let outcome = unlinkPrepared(prepared)
         return outcome.succeeded ? synchronizeDirectory(after: prepared) : outcome

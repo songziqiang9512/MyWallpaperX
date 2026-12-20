@@ -17,7 +17,7 @@ from script.tests.support.native_app_harness import native_app_session, prepare_
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
-REQUEST = ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift"
+REQUEST = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift"
 PRODUCTION = ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"
 FIXTURE = ROOT / "script/tests/fixtures/GridScrollInteractionChecks.swift"
 MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuHoverChecks.swift"
