@@ -128,6 +128,19 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             == [.text("Before"), .separator, .text("中文"), .separator, .text("After")]
         facts["script-style-and-encoded-rules-are-not-rendered-as-rules"] = WorkshopPropertyTextContent(
             markup: "<script>bad<hr></script><style>bad<hr></style><!-- hidden<hr> -->&lt;hr&gt;").segments == [.text("<hr>")]
+        facts["plain-multilingual-and-combining-content-unchanged"] =
+            WorkshopPropertyDisplayResolver.plainText("  作者 e\u{301} 🦢  ")?.utf8.elementsEqual("作者 e\u{301} 🦢".utf8) == true
+            && SteamWorkshopService.normalizedWebDisplayText("作者 e\u{301} 🦢").utf8.elementsEqual("作者 e\u{301} 🦢".utf8)
+            && WorkshopPropertyTextContent(markup: "作者 e\u{301} 🦢").segments == [.text("作者 e\u{301} 🦢")]
+        facts["plain-layout-and-author-combo-normalization-are-different"] =
+            WorkshopPropertyDisplayResolver.plainText("A  B\tC\u{2028}中文") == "A B C\n中文"
+            && SteamWorkshopService.normalizedWebDisplayText("A  B\tC\u{2028}中文") == "A  B\tC / 中文"
+        facts["entity-without-literal-markup-remains-text"] =
+            WorkshopPropertyTextContent(markup: "&lt;hr&gt;&#33;").segments == [.text("<hr>!")]
+            && SteamWorkshopService.normalizedWebPropertyTitleText("A&amp;B") == "A&B"
+        facts["small-label-condenses-but-block-heading-keeps-two-lines"] =
+            SteamWorkshopService.normalizedWebPropertyTitleText("<small>First</small><br>Second") == "First"
+            && SteamWorkshopService.normalizedWebPropertyTitleText("<h2>First</h2><br>Second<br>Third") == "First / Second"
         facts["rule-only-text-survives"] = WorkshopPropertyTextContent(markup: "<hr />").segments == [.separator]
         facts["rule-attributes-can-contain-quoted-greater-than"] = WorkshopPropertyTextContent(markup: "<HR title='x > y' />").segments == [.separator]
         let work = URL(fileURLWithPath: CommandLine.arguments[2])

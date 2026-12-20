@@ -7,6 +7,10 @@ nonisolated struct WorkshopPropertyTextContent: Equatable, Sendable {
     init(segments: [Segment]) { self.segments = segments }
     init(text: String) { segments = text.isEmpty ? [] : [.text(text)] }
     init(markup: String) {
+        if !markup.utf8.contains(0x3c) {
+            segments = WorkshopPropertyDisplayResolver.plainText(markup).map { [.text($0)] } ?? []
+            return
+        }
         let source = markup.replacingOccurrences(of: "(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>",
             with: "", options: .regularExpression)
             .replacingOccurrences(of: "(?s)<!--.*?-->", with: "", options: .regularExpression)
@@ -158,6 +162,19 @@ nonisolated struct WorkshopPropertyDisplayResolver {
     /// Plain native presentation only: preserve every authored paragraph and
     /// never load HTML resources or turn translated labels into runtime input.
     static func plainText(_ raw: String) -> String? {
+        // A single pass proves there is no markup, entity, line separator,
+        // or whitespace run for the rich-text path to rewrite.
+        var previousWasSpace = false
+        let transforms = raw.unicodeScalars.contains { scalar in
+            let space = scalar.value == 0x20
+            defer { previousWasSpace = space }
+            return scalar.value == 0x3c || scalar.value == 0x26 || scalar.value == 0x09
+                || (space && previousWasSpace) || CharacterSet.newlines.contains(scalar)
+        }
+        if !transforms {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
         var text = raw.replacingOccurrences(of: "(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>",
             with: "", options: .regularExpression)
         text = text.replacingOccurrences(of: "(?i)<br\\s*/?>|</(?:p|div|h[1-6])\\s*>|<hr\\s*/?>",

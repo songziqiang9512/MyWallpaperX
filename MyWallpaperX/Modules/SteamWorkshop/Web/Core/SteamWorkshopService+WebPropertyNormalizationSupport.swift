@@ -103,20 +103,9 @@ extension SteamWorkshopService {
 
     nonisolated static func normalizedWebPropertyTitleText(_ raw: String) -> String {
         let segments = normalizedWebDisplaySegments(from: raw)
-        guard segments.isEmpty == false else {
-            return normalizedWebDisplayText(raw)
-        }
-
-        let lowercasedRaw = raw.lowercased()
-        if lowercasedRaw.contains("<small"), let first = segments.first {
-            return first
-        }
-        if lowercasedRaw.contains("<h1") || lowercasedRaw.contains("<h2")
-            || lowercasedRaw.contains("<h3") || lowercasedRaw.contains("<h4")
-            || lowercasedRaw.contains("<h5") || lowercasedRaw.contains("<h6") {
-            return Array(segments.prefix(2)).joined(separator: " / ")
-        }
-        return Array(segments.prefix(2)).joined(separator: " / ")
+        guard let first = segments.first else { return "" }
+        guard segments.count > 1, !raw.lowercased().contains("<small") else { return first }
+        return segments.prefix(2).joined(separator: " / ")
     }
 
     nonisolated static func normalizedWebDisplayText(_ raw: String) -> String {
@@ -159,6 +148,12 @@ extension SteamWorkshopService {
 
 
     private nonisolated static func normalizedWebDisplaySegments(from raw: String) -> [String] {
+        if !raw.unicodeScalars.contains(where: {
+            $0.value == 0x3c || $0.value == 0x26 || CharacterSet.newlines.contains($0)
+        }) {
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? [] : [text]
+        }
         let normalizedRaw = raw
             .replacingOccurrences(of: "&nbsp;", with: " ")
             .replacingOccurrences(of: "&amp;", with: "&")
