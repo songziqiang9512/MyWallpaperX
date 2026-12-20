@@ -436,6 +436,7 @@ import QuartzCore
             model + "-bad": .init(product: .video(source: badKey, file: badFile, sizeWH: [32, 24])),
         ]
         try registry.prepareDynamicVideoSources(resources: resources, modelPaths: Set(resources.keys), device: device)
+        let beforeMetadata = registry.layerSources(deviceRegistryID: device.registryID)
         let pending = registry.pendingSceneScriptMetadataSources
         let unpublished = registry.sceneScriptSnapshots(hostTime: 0).sources.compactMap { $0 }.isEmpty
         for source in pending { _ = await source.preparePlaybackMetadata() }
@@ -448,12 +449,19 @@ import QuartzCore
         let aliasID = -layerID - 100
         registry.bindPreparedVideoConsumers([aliasID: model])
         let withAlias = registry.sceneScriptSnapshots(hostTime: 0)
+        let aliasRenderSources = registry.layerSources(deviceRegistryID: device.registryID)
         registry.retire(layerIDs: [aliasID])
         let afterAlias = registry.sceneScriptSnapshots(hostTime: 0)
         let aliasRetirementPreservesSnapshots = snapshot.layerBindings[aliasID] == nil
             && withAlias.layerBindings[aliasID] == index && withAlias.layerBindings[layerID] == index
             && afterAlias.layerBindings[aliasID] == nil && afterAlias.layerBindings[layerID] == index
             && afterAlias.sources[index]?.sourceIncarnation == prepared.sourceIncarnation
+        let currentRenderSources = registry.layerSources(deviceRegistryID: device.registryID)
+        let renderSourcesIgnoreMetadataAndFreezeBindings = beforeMetadata[badID] === bad
+            && currentRenderSources[badID] === bad && currentRenderSources[layerID] === good
+            && aliasRenderSources[aliasID] === good && currentRenderSources[aliasID] == nil
+            && registry.sourceIncarnations(for: [layerID, badID, aliasID], deviceRegistryID: device.registryID)
+                == [good.sourceIncarnation, bad.sourceIncarnation]
         let again = try registry.source(sourceKey: badKey, preparedFile: badFile,
             owner: .ordinary, layerID: badID, device: device)
         let terminalBadReused = again === bad && !bad.isPreparingItem && !bad.hasPlaybackMetadata
@@ -567,15 +575,33 @@ import QuartzCore
         let cancelledStayedUnavailable = !cancelledReady && !cancelled.hasPlaybackMetadata
             && !cancelled.isPreparingItem && cancelled.playbackSnapshot(hostTime: 0) == nil && player.currentItem == nil
         shared.stop()
+
+        let pendingAfterPreparation = registry.pendingSceneScriptMetadataSources.count
+        let failedSnapshotAbsent = bad.playbackSnapshot(hostTime: 0) == nil
+        let failedPreparedReferenceAbsent = registry.preparedVideoSourceReferences[model + "-bad"] == nil
+        let original = registry.layerSources(deviceRegistryID: device.registryID)
+        let replacement = try registry.source(sourceKey: goodKey, preparedFile: goodFile,
+            owner: .ordinary, layerID: badID, device: device)
+        let newBindings = registry.layerSources(deviceRegistryID: device.registryID)
+        let drawReplacementRetainsOriginalSnapshot = original[badID] === bad && original[layerID] === good
+            && replacement === good && newBindings[badID] === good && newBindings[layerID] === good
+            && registry.sourceIncarnations(for: [layerID, badID], deviceRegistryID: device.registryID)
+                == [good.sourceIncarnation]
+        registry.stop()
+        let stoppedDrawBindings = registry.layerSources(deviceRegistryID: device.registryID).isEmpty
+            && registry.sourceIncarnations(for: [layerID, badID], deviceRegistryID: device.registryID).isEmpty
         return [
             "name": name, "layerID": layerID, "duration": prepared.duration,
             "pendingSources": pending.count, "noUnpreparedNumericSnapshot": unpublished,
-            "pendingAfterPreparation": registry.pendingSceneScriptMetadataSources.count,
-            "failedSnapshotAbsent": bad.playbackSnapshot(hostTime: 0) == nil,
+            "pendingAfterPreparation": pendingAfterPreparation,
+            "failedSnapshotAbsent": failedSnapshotAbsent,
             "aliasRetirementPreservesSnapshots": aliasRetirementPreservesSnapshots,
+            "renderSourcesIgnoreMetadataAndFreezeBindings": renderSourcesIgnoreMetadataAndFreezeBindings,
+            "drawReplacementRetainsOriginalSnapshot": drawReplacementRetainsOriginalSnapshot,
+            "stoppedDrawBindings": stoppedDrawBindings,
             "failedBindingAbsent": snapshot.layerBindings[badID] == nil,
             "unavailableRowRetained": snapshot.sources.contains { $0 == nil },
-            "failedPreparedReferenceAbsent": registry.preparedVideoSourceReferences[model + "-bad"] == nil,
+            "failedPreparedReferenceAbsent": failedPreparedReferenceAbsent,
             "failedSourceReusedWithoutRetry": terminalBadReused,
             "initialVector": vector(first), "firstSeekCommands": seeks,
             "healthyFailure": first.failures[target]?.code ?? "none",
@@ -658,7 +684,8 @@ class SceneVideoScriptMetadataTests(unittest.TestCase):
                     self.assertEqual(row["pendingSources"], 2)
                     self.assertEqual(row["pendingAfterPreparation"], 0)
                     for key in ("noUnpreparedNumericSnapshot", "failedSnapshotAbsent", "failedBindingAbsent",
-                                "aliasRetirementPreservesSnapshots",
+                                "aliasRetirementPreservesSnapshots", "renderSourcesIgnoreMetadataAndFreezeBindings",
+                                "drawReplacementRetainsOriginalSnapshot", "stoppedDrawBindings",
                                 "unavailableRowRetained", "failedPreparedReferenceAbsent", "failedSourceReusedWithoutRetry",
                                 "addedViewReusesBoundSource", "cancellationStartedPending", "cancelledSourceCannotPublishLate",
                                 "cancelledWaiterKeepsSharedPreparation"):

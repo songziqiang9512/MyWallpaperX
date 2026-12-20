@@ -1067,10 +1067,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cc82cb8024b7a6a8254fca7380b0531324bd5f5f96553c491f84263fc8685acf",
+        "sourceSHA256": "d656a2e187e6c8c245d695cb77d4412dacf13321320b176dd7e592ac81e694ea",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册/取时、TEX 批量命令与 Puppet cadence 的状态和当前帧交接。另复核零／单／多屏 Sprite 取时、纯 Atlas 跳过源编码及多图 TEX 的原顺序。",
-        "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。Sprite 本次只验 Linux 双档时钟和受控源编码，不代替现场多屏、热插拔或 Metal 真画面。"
+        "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册/取时、TEX 批量命令与 Puppet cadence 的状态和当前帧交接。另复核零／单／多屏 Sprite 取时、纯 Atlas 跳过源编码及多图 TEX 的原顺序。另核普通视频按设备冻结图层绑定、首帧 incarnation 与脚本 metadata 的独立寿命。",
+        "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。Sprite 本次只验 Linux 双档时钟和受控源编码，不代替现场多屏、热插拔或 Metal 真画面。普通视频以 Linux 受控 Registry 对照为限，AVFoundation 原生多屏、断开重入与首帧画面留待补验。"
       }
     },
     {
