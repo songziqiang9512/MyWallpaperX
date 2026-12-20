@@ -255,9 +255,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "96b1978aea0055b51c0b3137fc668067a038dfee2a74c83704cd12dbe9823280",
+        "sourceSHA256": "56468421d54f68cf6f68628a60ce24bddae99abe8194014220ba4ee71c1782d2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "scope": "静态图库显示路径与文件检查结果的复用条件。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },

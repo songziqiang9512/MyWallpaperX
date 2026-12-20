@@ -407,6 +407,10 @@ import Foundation
                 if inspectSubset && known == nil { pending.append(index) }
             } else {
                 displayPath = URL(fileURLWithPath: path).path
+                // A normalized display match preserves the prior row, never a file-check receipt.
+                if known == nil, let first = slots?.first, rows[first].locator.path?.utf8.elementsEqual(displayPath.utf8) == true {
+                    known = rows[first].publishedAvailability.isAvailable
+                }
                 if inspectSubset { pending.append(index) }
             }
             let available = known ?? true
