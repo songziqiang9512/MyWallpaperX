@@ -47,8 +47,9 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
 
     var generation: UInt64 { lock.withLock { cacheGeneration } }
 
-    func clear(detaching: () -> Bool) -> Bool {
-        lock.withLock {
+    func clear(thumbnails: URL, frames: URL, keeping protected: Set<String>) -> URL? {
+        let retired = thumbnails.appendingPathExtension("clear-" + UUID().uuidString)
+        return lock.withLock {
             cacheGeneration &+= 1
             scheduledFrames.removeAll()
             framesInFlight.removeAll()
@@ -56,16 +57,34 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
             thumbnailInFlight.removeAll()
             thumbnailGenerationFailures.removeAll()
             if !consumers.isEmpty { DispatchQueue.main.async { consumers.forEach { $0.completion(nil) } } }
-            return detaching()
+            let files = FileManager.default
+            let detached: URL?
+            do { try files.moveItem(at: thumbnails, to: retired); detached = retired }
+            catch { detached = nil }
+            try? files.createDirectory(at: thumbnails, withIntermediateDirectories: true)
+            if protected.isEmpty {
+                try? files.removeItem(at: frames)
+            } else if let entries = try? files.contentsOfDirectory(at: frames, includingPropertiesForKeys: nil) {
+                for entry in entries where !protected.contains(entry.lastPathComponent) {
+                    try? files.removeItem(at: entry)
+                }
+            }
+            try? files.createDirectory(at: frames, withIntermediateDirectories: true)
+            return detached
         }
     }
 
-    func reserveFrame(_ path: String, generation: UInt64) -> Bool {
-        lock.withLock { cacheGeneration == generation && scheduledFrames.insert(path).inserted }
-    }
-
-    func finishFrame(_ path: String, generation: UInt64) -> Bool {
-        lock.withLock { cacheGeneration == generation && scheduledFrames.remove(path) != nil }
+    func scheduleFrame(_ path: String, generation: UInt64, prepare: @escaping @Sendable () -> String?,
+                       deliver: @escaping @MainActor @Sendable (String?) -> Void) {
+        guard lock.withLock({ cacheGeneration == generation && scheduledFrames.insert(path).inserted }) else { return }
+        staticFrameQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.generation == generation else { return }
+            let output = prepare()
+            DispatchQueue.main.async {
+                guard self.lock.withLock({ self.cacheGeneration == generation && self.scheduledFrames.remove(path) != nil }) else { return }
+                deliver(output)
+            }
+        }
     }
 
     // Import and playback run on independent workers. Only the same JPEG waits,

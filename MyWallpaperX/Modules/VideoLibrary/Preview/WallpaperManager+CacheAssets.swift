@@ -6,6 +6,15 @@
 import Foundation
 
 extension WallpaperManager {
+    func clearPreviewCacheArtifacts(completion: (@Sendable () -> Void)? = nil) {
+        let retired = previewTasks.clear(thumbnails: thumbnailCacheDirectory, frames: staticFrameCacheDirectory,
+                                         keeping: systemDesktop.protectedCacheEntries)
+        deletionQueue.async {
+            if let retired { try? FileManager.default.removeItem(at: retired) }
+            if let completion { DispatchQueue.main.async(execute: completion) }
+        }
+    }
+
     func clearAllCaches(completion: (@Sendable () -> Void)? = nil) {
         clearPreviewCacheArtifacts(completion: completion)
         videoLibrary.clearPreviews()

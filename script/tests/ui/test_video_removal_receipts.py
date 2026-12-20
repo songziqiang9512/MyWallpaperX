@@ -30,8 +30,8 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
             "Models/WallpaperReference.swift", "Models/WallpaperSourceImportResult.swift",
             "Core/System/WallpaperSourceFileDeletion.swift", "Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "Core/PlaybackControl/PlaybackSwitchTransaction.swift")]
-        static_path = removal.with_name("WallpaperManager+StaticFramePipeline.swift")
-        cache_path = removal.with_name("WallpaperManager+CachePipeline.swift")
+        static_path = removal.parent.parent / "Preview" / "WallpaperManager+StaticFramePipeline.swift"
+        cache_path = removal.parent.parent / "Preview" / "WallpaperManager+CachePipeline.swift"
         static, cache = static_path.read_text(), cache_path.read_text()
         control = removal.with_name("WallpaperManager+PlaybackControl.swift")
         source = removal.read_text()

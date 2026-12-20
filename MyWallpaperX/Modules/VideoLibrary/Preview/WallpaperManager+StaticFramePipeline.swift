@@ -28,16 +28,10 @@ extension WallpaperManager {
 
     func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full, generation: UInt64? = nil) {
         let capturedGeneration = generation ?? currentCacheGeneration()
-        let normalized = normalizedPath(url.path)
-        guard previewTasks.reserveFrame(normalized, generation: capturedGeneration) else { return }
-
-        previewTasks.staticFrameQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
-            let outputPath = self.generateStaticFrame(for: url, generation: capturedGeneration, preparation: preparation)
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.previewTasks.finishFrame(normalized, generation: capturedGeneration) else { return }
-                self.deliverStaticFrame(outputPath, for: url)
-            }
+        previewTasks.scheduleFrame(normalizedPath(url.path), generation: capturedGeneration) { [weak self] in
+            self?.generateStaticFrame(for: url, generation: capturedGeneration, preparation: preparation)
+        } deliver: { [weak self] output in
+            self?.deliverStaticFrame(output, for: url)
         }
     }
 

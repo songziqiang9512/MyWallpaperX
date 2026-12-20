@@ -98,7 +98,7 @@ extension WallpaperIndexStore {
     func readRowsForAudit() -> Int { queue.sync { auditReadRows } }
 }
 '''
-    asset_path = Path(cache_assets_override) if cache_assets_override is not None else core / "WallpaperManager+CacheAssets.swift"
+    asset_path = Path(cache_assets_override) if cache_assets_override is not None else core.parent / "Preview" / "WallpaperManager+CacheAssets.swift"
     fixture = fixture.replace(declaration(fixture, "    func normalizedPath("), declaration(manager, "    func normalizedPath("))
     if published_assets:
         start = "            let (sizes, media) = await Self.initialFileSizes(rows, startingAt: first)"
@@ -122,8 +122,8 @@ extension WallpaperIndexStore {
     inputs = [core / name for name in (
         "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
         "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift")]
-    inputs += [still_frame, tree / THUMBNAIL_CACHE, core / "WallpaperManager+CachePipeline.swift",
-        core / "WallpaperManager+StaticFramePipeline.swift",
+    inputs += [still_frame, tree / THUMBNAIL_CACHE, core.parent / "Preview" / "WallpaperManager+CachePipeline.swift",
+        core.parent / "Preview" / "WallpaperManager+StaticFramePipeline.swift",
         Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",
         tree / "MyWallpaperX/Models/WallpaperSourceImportResult.swift"]

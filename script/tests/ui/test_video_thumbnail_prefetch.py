@@ -47,18 +47,18 @@ def thumbnail_cache_key(tree: Path) -> str:
 def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: Path | None = None, *, includes_cache=False):
     """Compile real generator/path/clear owners; observe only copied API leaves."""
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
-    pipeline = core / 'WallpaperManager+CachePipeline.swift'
+    pipeline = core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift'
     manager = core / 'WallpaperManager.swift'
-    persistence = core / 'WallpaperManager+Persistence.swift'
-    static_frames = core / 'WallpaperManager+StaticFramePipeline.swift'
+    assets = core.parent / 'Preview/WallpaperManager+CacheAssets.swift'
+    static_frames = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     import_processing = core / 'WallpaperManager+ImportProcessing.swift'
     application = core / 'WallpaperManager+WallpaperApplication.swift'
     model = tree / 'MyWallpaperX/Models/VideoWallpaper.swift'
     still_frame = tree / 'MyWallpaperX/Shared/VideoStillFrame.swift'
     fixture = fixture or tree / 'script/tests/fixtures/VideoThumbnailGeneratorChecks.swift'
     request_file = tree / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'
-    tasks = core / "VideoPreviewTasks.swift"
-    inputs = [pipeline, tasks, manager, persistence, static_frames, application, import_processing, model,
+    tasks = core.parent / "Preview" / "VideoPreviewTasks.swift"
+    inputs = [pipeline, tasks, manager, assets, static_frames, application, import_processing, model,
               still_frame, request_file, fixture, tree / THUMBNAIL_CACHE]
     hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
     manager_source = manager.read_text()
@@ -72,8 +72,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     harness = harness.replace('// ACTUAL_IMPORT_BATCH', declaration(import_processing.read_text(),
         '    private func scheduleImportedAssetsProcessing(').replace('    private func ', '    func ', 1))
     harness = harness.replace('// ACTUAL_PATH_METHODS', normalizer + '\n' + declaration(manager_source, '    func pathExists('))
-    harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(persistence.read_text(), '    func clearPreviewCacheArtifacts(')
-        + '\n' + declaration(persistence.read_text(), '    private func clearUnprotectedStaticFrameFiles('))
+    harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(assets.read_text(), '    func clearPreviewCacheArtifacts('))
     harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
     observed = pipeline.read_text() + "\n" + tasks.read_text()
     if not includes_cache:
@@ -128,8 +127,8 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     shared = tree / 'MyWallpaperX/Shared/UI'
     generator_fixture = tree / 'script/tests/fixtures/VideoThumbnailGeneratorChecks.swift'
     manager_file = core / 'WallpaperManager.swift'
-    assets_file = core / 'WallpaperManager+CacheAssets.swift'
-    static_file = core / 'WallpaperManager+StaticFramePipeline.swift'
+    assets_file = core.parent / "Preview" / 'WallpaperManager+CacheAssets.swift'
+    static_file = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     provider_file = ui / 'AppKitLibraryGridSupport.swift'
     card_file = ui / 'AppKitLibraryGridItemView.swift'
     fields_file = tree / 'script/tests/fixtures/VideoCardProbeFields.swift'
@@ -241,7 +240,7 @@ def with_actual_video_cache_paths(tree: Path, fixture: str) -> str:
     manager = (core / 'WallpaperManager.swift').read_text()
     start = manager.index('    let thumbnailCacheDirectory:')
     field = manager[start:manager.index('\n\n', start)]
-    pipeline = (core / 'WallpaperManager+CachePipeline.swift').read_text()
+    pipeline = (core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift').read_text()
     methods = '\n'.join(thumbnail_path_methods(pipeline))
     matches = list(re.finditer(r'^final class WallpaperManager[^\n{]*\{', fixture, re.MULTILINE))
     if len(matches) != 1: raise AssertionError('one controlled Manager declaration required')
@@ -278,7 +277,7 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
         declaration(playback_settings.read_text(), '    func setSyncSystemWallpaperEnabled('),
     ]))
     support.write_text(body)
-    static = core / 'WallpaperManager+StaticFramePipeline.swift'
+    static = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     actual_static = work / static.name; shutil.copy2(static, actual_static)
     for path in [common, fixture, application, playback_settings, sync, removal, types]:
         hashes[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -361,9 +360,9 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
         ui = ROOT / 'MyWallpaperX/Modules/VideoLibrary/UI'
         shared = ROOT / 'MyWallpaperX/Shared/UI'
         fixture = ROOT / 'script/tests/fixtures/VideoNilThumbnailChecks.swift'
-        inputs = [core / 'WallpaperManager.swift', core / 'WallpaperManager+CachePipeline.swift',
+        inputs = [core / 'WallpaperManager.swift', core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift',
             ui / 'AppKitLibraryGridSupport.swift', ui / 'AppKitLibraryGridItemView.swift',
-            ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift', fixture, shared.parent / 'VideoStillFrame.swift', core / 'VideoPreviewTasks.swift']
+            ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift', fixture, shared.parent / 'VideoStillFrame.swift', core.parent / "Preview" / 'VideoPreviewTasks.swift']
         before = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         manager, pipeline = inputs[0].read_text(), inputs[1].read_text()
         methods = []

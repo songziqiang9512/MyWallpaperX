@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "aa78d2d56d67595e2882820f15d752e9ec2e4b818d6c9a0d226b0bf856502478",
+        "sourceSHA256": "925bfb39629977f9cd486c82ce01949bf9d535530202caccb399de8a45a2c943",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对设置窗口与表单装配、画质读数和系统媒体偏好。",
+        "scope": "核对视频预览清理、延迟任务、路径发布和桌面保护项。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },

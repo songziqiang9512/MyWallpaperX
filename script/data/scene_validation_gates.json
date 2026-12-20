@@ -6254,7 +6254,7 @@
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CacheAssets.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CacheAssets.swift",
         "script/tests/ui/test_video_removal_receipts.py",
         "script/tests/fixtures/VideoRemovalReceiptsHarness.swift"
       ],
@@ -6305,9 +6305,9 @@
       "id": "video-thumbnail-generation",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/VideoPreviewTasks.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CachePipeline.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+StaticFramePipeline.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Preview/VideoPreviewTasks.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CachePipeline.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+StaticFramePipeline.swift",
         "script/tests/fixtures/VideoThumbnailGeneratorChecks.swift",
         "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "script/tests/fixtures/VideoStaticFramePipelineChecks.swift",

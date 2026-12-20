@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 def video_import_cache_methods(tree=ROOT):
     """The cache slot and version queries used by the original importer."""
     core = Path(tree) / 'MyWallpaperX/Modules/VideoLibrary/Core'
-    cache = (core / 'WallpaperManager+CachePipeline.swift').read_text()
-    static = (core / 'WallpaperManager+StaticFramePipeline.swift').read_text()
+    cache = (core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift').read_text()
+    static = (core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift').read_text()
     return '\n'.join(declaration(cache, marker) for marker in (
         '    func cacheKey(', '    func thumbnailCacheSlot(',
         '    func thumbnailOutputURL(forKey key: String, revision:',
@@ -57,8 +57,10 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     video_path = Path(import_processing_override) if import_processing_override is not None else core / 'WallpaperManager+ImportProcessing.swift'
     image_path = Path(sil_service_override) if sil_service_override is not None else tree / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
     fixture_path = fixture_tree / 'script/tests/fixtures/WallpaperLibraryImportHarness.swift'
-    manager_path, cache_path, static_path = (core / name for name in (
-        'WallpaperManager.swift', 'WallpaperManager+CachePipeline.swift', 'WallpaperManager+StaticFramePipeline.swift'))
+    manager_path = core / 'WallpaperManager.swift'
+    preview = core.parent / 'Preview'
+    cache_path = preview / 'WallpaperManager+CachePipeline.swift'
+    static_path = preview / 'WallpaperManager+StaticFramePipeline.swift'
     inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path,
         fixture_path, manager_path, cache_path, static_path, tree / THUMBNAIL_CACHE, core / 'VideoLibraryIndex.swift']
     video, image = video_path.read_text(), image_path.read_text()
