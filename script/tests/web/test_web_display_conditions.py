@@ -181,6 +181,32 @@ enum Harness {
             && !refresh(" \u{00a0}", "mode.value")
             && !refresh("mode", "model.text")
             && refresh(" É ", "e\u{0301}.Text")
+        typealias Token = SteamWorkshopService.WebDisplayConditionToken
+        func tokenize(_ expression: String) -> [Token]? {
+            SteamWorkshopService.tokenizeWebDisplayCondition(expression)
+        }
+        result["operatorsUseLongestSpelling"] =
+            tokenize("颜色.text === '绿 = 蓝' && !帧率.value") == [
+                .identifier("颜色.text"), .equal, .string("绿 = 蓝"), .and, .not, .identifier("帧率.value")
+            ]
+            && tokenize("enabled !==false || amount>= - 0.5 && amount <= 10") == [
+                .identifier("enabled"), .notEqual, .boolean(false), .or, .identifier("amount"),
+                .greaterThanOrEqual, .number(-0.5), .and, .identifier("amount"), .lessThanOrEqual, .number(10)
+            ]
+        result["malformedAndJoinedOperatorsStayUnsupported"] =
+            ["a = b", "a ==== b", "a & b", "a | b", "a =\u{0301}= b",
+             "a==\u{FE0F}b", "a &\u{FE0F}& b", "a |\u{200D}| b"].allSatisfy {
+                tokenize($0) == nil && SteamWorkshopService.evaluateWebDisplayCondition($0, inputs: prepared)
+            }
+        let equalText = SteamWorkshopService.WebDisplayConditionInputs(
+            values: ["mode": .string("old=new")], definitions: []
+        )
+        result["operatorFilterStillChecksQuotedText"] =
+            !SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators("mode.value == 'old=new'")
+            && SteamWorkshopService.evaluateWebDisplayCondition("mode.value == 'old=new'", inputs: unexpectedInputs())
+            && SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators("mode.value == 'old==new'")
+            && !SteamWorkshopService.evaluateWebDisplayCondition("mode.value == 'old==new'", inputs: equalText)
+            && SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators("mode.text && !帧率.value")
         result["largeNumberComparisonDoesNotTrap"] = SteamWorkshopService.WebDisplayConditionProgram(
             "large.value != 'ordinary'"
         ).evaluate(inputs: large) && SteamWorkshopService.WebDisplayConditionProgram(
@@ -414,7 +440,8 @@ class WebDisplayConditionTests(unittest.TestCase):
             "renamedKeyAndOptionKeepsSemantics", "currentOptionsAndHiddenText", "lazyInputs",
             "suppressionUsesNormalizedKeysOnly", "programMatchesCurrentAndDefault", "invalidProgramDoesNotInventDependencies",
             "identifierReferencesKeepCaseAndIgnoreLiterals", "largeNumberComparisonDoesNotTrap",
-            "refreshKeyRetainsIndependentLegacyRules",
+            "refreshKeyRetainsIndependentLegacyRules", "operatorsUseLongestSpelling",
+            "malformedAndJoinedOperatorsStayUnsupported", "operatorFilterStillChecksQuotedText",
         ]:
             with self.subTest(name=name):
                 self.assertTrue(result[name])

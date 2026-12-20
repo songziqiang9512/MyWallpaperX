@@ -250,53 +250,34 @@ extension SteamWorkshopService {
                 continue
             }
 
-            let remaining = input[index...]
-            if remaining.hasPrefix("&&") {
-                tokens.append(.and)
-                advance(2)
-                continue
-            }
-            if remaining.hasPrefix("||") {
-                tokens.append(.or)
-                advance(2)
-                continue
-            }
-            if remaining.hasPrefix("===") || remaining.hasPrefix("==") {
-                tokens.append(.equal)
-                advance(remaining.hasPrefix("===") ? 3 : 2)
-                continue
-            }
-            if remaining.hasPrefix("!==") || remaining.hasPrefix("!=") {
-                tokens.append(.notEqual)
-                advance(remaining.hasPrefix("!==") ? 3 : 2)
-                continue
-            }
-            if remaining.hasPrefix(">=") {
-                tokens.append(.greaterThanOrEqual)
-                advance(2)
-                continue
-            }
-            if remaining.hasPrefix("<=") {
-                tokens.append(.lessThanOrEqual)
-                advance(2)
-                continue
-            }
-
             switch character {
+            case "&", "|":
+                advance()
+                guard index < input.endIndex, input[index] == character else { return nil }
+                tokens.append(character == "&" ? .and : .or)
+                advance()
+            case "=", "!":
+                advance()
+                if index < input.endIndex, input[index] == "=" {
+                    tokens.append(character == "=" ? .equal : .notEqual)
+                    advance()
+                    if index < input.endIndex, input[index] == "=" { advance() }
+                } else if character == "!" {
+                    tokens.append(.not)
+                } else {
+                    return nil
+                }
+            case ">", "<":
+                advance()
+                let inclusive = index < input.endIndex && input[index] == "="
+                if character == ">" { tokens.append(inclusive ? .greaterThanOrEqual : .greaterThan) }
+                else { tokens.append(inclusive ? .lessThanOrEqual : .lessThan) }
+                if inclusive { advance() }
             case "(":
                 tokens.append(.leftParen)
                 advance()
             case ")":
                 tokens.append(.rightParen)
-                advance()
-            case "!":
-                tokens.append(.not)
-                advance()
-            case ">":
-                tokens.append(.greaterThan)
-                advance()
-            case "<":
-                tokens.append(.lessThan)
                 advance()
             case "'", "\"":
                 let quote = character
@@ -361,15 +342,13 @@ extension SteamWorkshopService {
     }
 
     nonisolated static func containsOnlySupportedConditionOperators(_ condition: String) -> Bool {
-        let sanitized = condition
-            .replacingOccurrences(of: "!==", with: "")
-            .replacingOccurrences(of: "===", with: "")
-            .replacingOccurrences(of: "!=", with: "")
-            .replacingOccurrences(of: "==", with: "")
-            .replacingOccurrences(of: ">=", with: "")
-            .replacingOccurrences(of: "<=", with: "")
-            .replacingOccurrences(of: "&&", with: "")
-            .replacingOccurrences(of: "||", with: "")
-        return sanitized.contains("=") == false
+        // Only stop early when no ASCII '=' code unit can remain. Keep the
+        // original whole-string replacement order, including quoted text.
+        var sanitized = condition
+        for op in ["!==", "===", "!=", "==", ">=", "<=", "&&", "||"] {
+            guard sanitized.utf8.contains(61) else { return true }
+            sanitized = sanitized.replacingOccurrences(of: op, with: "")
+        }
+        return !sanitized.contains("=")
     }
 }
