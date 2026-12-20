@@ -994,10 +994,10 @@
       "lastReviewed": "2026-12-20",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0cb7670812afd347a2f1a39d4dd6ff0451ad201a96c041cac17d8df71b38eaaa",
+        "sourceSHA256": "18d2f25dae52cc7a04a698f8fd6bde36e475fe3c6bea32b2975fbdb9128aaeb0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。 另核体积聚光证据逐项读取、阴影灯顺序和无图预算时失败接收者回执。",
-        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；光锥和阴影准备另有受控输入双档对照；未执行原生客户端、真实作品像素、GPU 或帧耗时。"
+        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。 另核体积聚光证据逐项读取、阴影灯顺序和无图预算时失败接收者回执。 另核 Spotlight draw 复用作者 RGB 和四顶点上传。",
+        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；光锥和阴影准备另有受控输入双档对照；未执行原生客户端、真实作品像素、GPU 或帧耗时。 本次 Spotlight 只执行 Linux CPU 位级与受控 encoder 字节，未执行 Metal。"
       }
     },
     {

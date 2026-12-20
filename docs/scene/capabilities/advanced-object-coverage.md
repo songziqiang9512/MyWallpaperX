@@ -557,6 +557,8 @@ MDLA6 `modernBoundsAuxiliary` 的 framing/presence 被 Reader 保留，但未消
 
 冷准备按同一图层 ID 逐项读作者脚本证据，不复制过滤列表。无脚本标记但存在同层证据、错层级/作者身份及未准入目标，仍按原规则拒绝当前聚光锥。帧内阴影灯保持定向、聚光、点光及各自原顺序，直接收集入队；没有图预算的失败接收者只读是否还有合格阴影灯，不分配候选列表，保原不可用回执。
 
+已经准入的聚光锥把原作者 RGB fallback 直接留在 Plan，不在每个 draw 把 SIMD3 转成数组；有 typed 色由原共享合法向量归一化路径取代，无值／拒绝值和正零位保持。四顶点继续按原 96 字节及 slot 0 同步复制给 encoder；直接借不可变顶点数组，不建立新的 GPU buffer、命令队列或顶点副本。矩阵、Uniform、材质混合、顺序及 Metal 验收不改。
+
 可见 volumetric `lspot` 光锥沿共享帧进入普通父层、composition/project 的局部 source 和最终合成。帧分发仅在已有可绘计划时建立体积帧。显式 `castvolumetrics=true` 的坏 Plan、pipeline、worldFrame 或 encoder 仍由原 Debug owner 记录失败，false／省略不产生失败遥测，表面直接光继续由独立LightSnapshot供货。原 light plan、共享 world frame、MainPass 和 cone pipeline 各保原职责；model 的逆深度、一般体积散射及官方精确公式分别取证，不用已有错误实现定义新合同。
 
 - **数据流与退出**：`authored light → 原 Plan 准备有限参数/几何比例 → 同一 typed snapshot 与共享 worldFrame → nearest MainPass 的 clip XY 映射 → 原 cone draw → group source → 父 Program/tail → unique main`。Pipeline 直接消费完整 worldFrame，保父/自身平移、旋转、缩放、镜像及剪切；角度已由共享 Timeline/Script/world resolver 合成，不再从 worldOrigin 与私有 currentAngle 重建。退役 Plan 的 parent/leaf/无依赖许可、baseAngles/currentAngle 和单一 relative-mirror Timeline 形状门；effect 尚无本绘制消费者，保持局部未支持。

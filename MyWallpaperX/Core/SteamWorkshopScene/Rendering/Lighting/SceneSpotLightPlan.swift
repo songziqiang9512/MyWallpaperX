@@ -52,7 +52,8 @@ nonisolated struct SceneSpotLightPlan {
             return nil
         }
         layerID = layer.id
-        color = SIMD3(colorValues[0], colorValues[1], colorValues[2])
+        // The accepted RGB is already bounded; this keeps old positive-zero fallback bits.
+        color = SIMD3(max(colorValues[0], 0), max(colorValues[1], 0), max(colorValues[2], 0))
         self.intensity = intensity
         alpha = layer.alpha
         self.radius = radius

@@ -1056,11 +1056,15 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/SceneSpotLight.metal",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/SceneSpotLightPipeline.swift",
         "script/tests/scene/test_scene_spot_light_plan.py",
-        "script/tests/scene/test_scene_spot_light_rendering.py"
+        "script/tests/scene/test_scene_spot_light_rendering.py",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicLayerValues.swift",
+        "script/tests/scene/test_scene_spot_prepared_color.py",
+        "script/tests/fixtures/SceneSpotPreparedColorHarness.swift"
       ],
       "modules": [
         "test_scene_spot_light_plan",
         "test_scene_spot_light_rendering",
+        "test_scene_spot_prepared_color",
         "test_scene_timeline_runtime"
       ]
     },
