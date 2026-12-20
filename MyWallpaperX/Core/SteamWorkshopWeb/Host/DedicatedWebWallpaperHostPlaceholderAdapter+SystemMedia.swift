@@ -193,7 +193,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     private static func systemMediaCSSColor(_ color: SIMD3<Double>?) -> String {
         guard let color, color.x.isFinite, color.y.isFinite, color.z.isFinite else { return "" }
-        let channels = [color.x, color.y, color.z].map { Int((min(1, max(0, $0)) * 255).rounded()) }
-        return String(format: "#%02x%02x%02x", channels[0], channels[1], channels[2])
+        func channel(_ value: Double) -> UInt8 { UInt8((min(1, max(0, value)) * 255).rounded()) }
+        func digit(_ code: UInt8) -> UInt8 { code < 10 ? 48 + code : 87 + code }
+        let red = channel(color.x), green = channel(color.y), blue = channel(color.z)
+        return String(decoding: [35, digit(red >> 4), digit(red & 15), digit(green >> 4),
+            digit(green & 15), digit(blue >> 4), digit(blue & 15)], as: UTF8.self)
     }
 }

@@ -50,7 +50,7 @@ class WebFrameCompletionLifetimeTests(unittest.TestCase):
                 raise AssertionError(compiled.stderr)
             cls.results = {
                 name: subprocess.run([str(binary), name], capture_output=True, text=True, timeout=20)
-                for name in ("media-sent", "media-retired", "hello")
+                for name in ("media-sent", "media-retired", "hello", "palette")
             }
 
     def scenario(self, name):
@@ -66,3 +66,6 @@ class WebFrameCompletionLifetimeTests(unittest.TestCase):
 
     def test_hello_ack_uses_only_the_current_live_route(self):
         self.scenario("hello")
+
+    def test_artwork_payload_preserves_all_five_exact_css_colors(self):
+        self.scenario("palette")

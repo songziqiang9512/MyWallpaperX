@@ -25,7 +25,8 @@ for (const name of order) {
   context['media' + name + 'Listeners'] = [];
 }
 vm.createContext(context);
-vm.runInContext(PRODUCTION, context);
+vm.runInContext(PRODUCTION + "\nwindow.__compareMediaCountersForFixture = wallpaperCompareMediaCounter;", context);
+const wallpaperCompareProbe = context.__compareMediaCountersForFixture;
 function receipt(e, r, s, title, position, thumbnail, enabled = true) {
   const result = {epoch:e, revision:r, deliverySequence:s, status:{enabled},
     properties:{title}, timeline:{position}, playback:{state:1}};
@@ -48,6 +49,11 @@ assert.equal(context.__myWallpaperMediaState.thumbnail, cover);
 assert.equal(apply(receipt(epoch, '7', '00013', 'ignored', 0)), false);
 assert.equal(apply(receipt('18446744073709551614', '099', '999', 'ignored', 0)), false);
 assert.equal(apply(receipt(epoch, '6', '999', 'ignored', 0)), false);
+assert.equal(wallpaperCompareProbe(epoch, epoch), 0);
+assert.equal(wallpaperCompareProbe('0007', '7'), 0);
+assert.equal(wallpaperCompareProbe('0007', '0007'), 0);
+assert.equal(wallpaperCompareProbe(epoch, '18446744073709551614'), 1);
+
 assert.equal(apply(receipt(epoch, '7', '99', 'ignored', 0), 'live', 'old'), false);
 assert.equal(apply(receipt(epoch, '7', '1e4', 'ignored', 0)), false);
 context.wallpaperEngine_paused=true; calls.length=0;

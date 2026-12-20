@@ -9,6 +9,7 @@ let webCompatibilityScriptMediaState = #"""
   let wallpaperSystemMediaCursor = null;
   let wallpaperPendingSystemMediaState = null;
   const wallpaperCompareMediaCounter = (first, second) => {
+    if (first === second) return 0;
     let a = String(first), b = String(second);
     // Native UInt64 values are decimal without leading zeros. Replays or
     // authored probes that provide padding retain the original ordering.
