@@ -71,6 +71,8 @@ nonisolated final class SteamWorkshopWebRuntimeCachePublication: @unchecked Send
 
     @discardableResult
     func publish(_ data: Data, to fileURL: URL, ticket: Ticket) -> Bool {
+        // An earlier check only avoids retired work; the rename still verifies the ticket.
+        guard !Task.isCancelled, isCurrent(ticket) else { return false }
         let staging = fileURL.deletingLastPathComponent()
             .appendingPathComponent(".\(fileURL.lastPathComponent).\(UUID().uuidString).pending")
         do {
@@ -160,7 +162,8 @@ extension SteamWorkshopService {
         inputs: WebRuntimeCacheManifestInputs, publication: SteamWorkshopWebRuntimeCachePublication.Ticket) {
         guard author.isReusable else { return }
         Task.detached(priority: .utility) {
-            guard let data = try? JSONEncoder().encode(SteamWorkshopWebAnalysisCacheManifest(
+            guard SteamWorkshopWebRuntimeCachePublication.shared.isCurrent(publication),
+                  let data = try? JSONEncoder().encode(SteamWorkshopWebAnalysisCacheManifest(
                     version: SteamWorkshopWebAnalysisCacheManifest.currentVersion, author: author)) else { return }
             SteamWorkshopWebRuntimeCachePublication.shared.publish(data, to: inputs.analysisFileURL, ticket: publication)
         }

@@ -169,6 +169,27 @@ CACHE_CHECKS = r'''
         let target = root.appendingPathComponent("publication/analysis.json")
         let peer = root.appendingPathComponent("publication/runtime.json")
         let key = target.path
+        // These tickets retire before optional work enters its next phase.
+        // The early checks do not replace the later file-publication fence.
+        let neverStaged = root.appendingPathComponent("retired-before-staging/analysis.json")
+        let stagedTicket = owner.begin(key: neverStaged.path)
+        owner.invalidate(key: neverStaged.path)
+        check(!owner.publish(Data("discarded".utf8), to: neverStaged, ticket: stagedTicket)
+            && !fm.fileExists(atPath: neverStaged.deletingLastPathComponent().path),
+            "retired tickets do not open staging files or create cache directories")
+
+        let retired = owner.begin(key: analysisURL.path)
+        let queuedWriter = Gate()
+        let writerFinished = Gate()
+        cacheWorkerTrace.install(start: queuedWriter, finish: writerFinished)
+        SteamWorkshopService.saveWebAnalysisCache(oldAuthor, inputs: inputs, publication: retired)
+        await queuedWriter.wait()
+        _ = owner.begin(key: analysisURL.path)
+        queuedWriter.release.signal()
+        await writerFinished.wait()
+        check(cacheWorkerTrace.count == 0, "already retired optional writer must not encode the author hint")
+        writerFinished.release.signal()
+
         // Writer already passed actor checks and completed IO outside its lock.
         // A new ticket can publish; the old rename cannot overwrite it.
         let old = owner.begin(key: key)
@@ -554,7 +575,36 @@ def harness_source() -> str:
 nonisolated final class PublicationGate: @unchecked Sendable { var gate: Gate? }
 nonisolated let cacheStaging = PublicationGate()
 nonisolated let cacheCommit = PublicationGate()
+nonisolated final class CacheWorkerTrace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var controls: (start: Gate, finish: Gate)?
+    private var encodes = 0
+    func install(start: Gate, finish: Gate) {
+        lock.withLock { controls = (start, finish); encodes = 0 }
+    }
+    func takeControls() -> (start: Gate, finish: Gate)? {
+        lock.withLock {
+            let result = controls
+            controls = nil
+            return result
+        }
+    }
+    func makeEncoder(record: Bool) -> JSONEncoder {
+        if record { lock.withLock { encodes += 1 } }
+        return JSONEncoder()
+    }
+    var count: Int { lock.withLock { encodes } }
+}
+nonisolated let cacheWorkerTrace = CacheWorkerTrace()
 '''
+    cacheSave = method(source, "    nonisolated static func saveWebAnalysisCache(")
+    assert cacheSave.count("try? JSONEncoder().encode") == 1
+    worker = "        Task.detached(priority: .utility) {"
+    assert cacheSave.count(worker) == 1
+    source = source.replace(cacheSave, cacheSave.replace(
+        "try? JSONEncoder().encode", "try? cacheWorkerTrace.makeEncoder(record: controls != nil).encode")
+        .replace(worker, worker + "\n            let controls = cacheWorkerTrace.takeControls()"
+            "\n            defer { controls?.finish.pause() }\n            controls?.start.pause()"), 1)
     source = source.replace('            try handle.write(contentsOf: data)', '            try handle.write(contentsOf: data)\n            cacheStaging.gate?.pause()', 1)
     source = source.replace('            return rename(staging.path, fileURL.path) == 0', '            cacheCommit.gate?.pause()\n            return rename(staging.path, fileURL.path) == 0', 1)
     source = source.replace('    private let registryLock = NSLock()', '    var testRegistryCounts: (stored: Int, live: Int) { registryLock.withLock { (slots.count, slots.values.filter { $0.value != nil }.count) } }\n    private let registryLock = NSLock()', 1)
