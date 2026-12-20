@@ -192,11 +192,18 @@ final class ShellProbe {
 final class AuthorProbe {
     struct Row: Equatable { let reference: Int; var metadata: Int = 0 }
     typealias OnlineImageArtwork = Row
+    typealias WallpaperContentItem = Row
     struct Query { var authorIdentifier: Int? }
     struct State { var error: String?; var query = Query(authorIdentifier: 9); var items: [Row] = [] }
     struct Session { var state = State() }
     struct Grid { var items: [Row] = []; let collection = NSCollectionView(-1) }
     let cardTransitions = GridCardTransitionController()
+    let view = NSView(154)
+    var animatesAuthorTransitions = true
+    // ACTUAL_AUTHOR_ROUTE_FIELDS
+    // ACTUAL_AUTHOR_ROUTE_METHODS
+    // ACTUAL_AUTHOR_BEGIN_ENTRY
+    // ACTUAL_AUTHOR_CANCEL_ENTRY
     var authorTransitionTicket: GridCardTransitionController.Ticket?
     var previousAuthorIdentifier: Int? = 9
     var session = Session()
@@ -408,7 +415,7 @@ final class SteamProbe {
         expect(steam.states.last == .grid, "empty first page may still have further results")
 
         let report = try! JSONSerialization.data(withJSONObject: ["checks": checks, "work": work,
-            "steamRouteReceipts": steamRouteReceiptChecks()], options: [.sortedKeys])
+            "steamRouteReceipts": steamRouteReceiptChecks(), "onlineRouteReceipts": onlineAuthorRouteChecks()], options: [.sortedKeys])
         print(String(decoding: report, as: UTF8.self))
     }
 }

@@ -404,3 +404,185 @@ func steamRouteReceiptChecks() -> [String: Bool] {
         && loadDuringCommit.cardTransitionTicket != nil && loadDuringCommit.cardTransitions.animations.isEmpty
     return checks
 }
+
+func onlineAuthorRouteChecks() -> [String: Bool] {
+    let author = AuthorProbe(); author.grid.collection.window = true
+    let old = NSCollectionViewItem(1), fresh = NSCollectionViewItem(2)
+    let rows = [AuthorProbe.Row(reference: 1), .init(reference: 2)]
+    author.session.state.items = rows
+    author.projectedItems = rows
+    author.projectedArtworks = rows
+    author.grid.items = rows
+    author.grid.collection.nativeItems = [old, fresh]
+    var checks: [String:Bool] = [:]
+    author.begin()
+    let first = author.authorTransitionTicket!
+    author.grid.collection.onReadVisible = {
+        author.session.state.query.authorIdentifier = 10
+        author.previousAuthorIdentifier = 10
+        author.begin()
+    }
+    author.reveal()
+    let second = author.cardTransitions.active
+    checks["replacement during native rows"] = second != nil && second != first && author.authorTransitionTicket == second
+        && author.cardTransitions.animations.isEmpty
+    author.reveal()
+    checks["replacement can reveal exactly once"] = author.authorTransitionTicket == nil
+        && author.cardTransitions.animations == [1, 2]
+
+    author.begin()
+    let third = author.authorTransitionTicket!
+    author.grid.collection.onReadVisible = {
+        author.session.state.query.authorIdentifier = 11
+        // The next state has published but rendering has not installed it.
+    }
+    author.reveal()
+    checks["synchronous next author publication cannot animate old rows"] = author.cardTransitions.animations == [1, 2]
+        && author.authorTransitionTicket == third
+    author.previousAuthorIdentifier = 11
+    author.session.state.items[0].metadata = 9
+    author.reveal()
+    checks["new pending artwork still cannot expose old cells"] = author.authorTransitionTicket == third
+    author.projectedArtworks = author.session.state.items
+    author.reveal()
+    checks["accepted new artwork advertises current ticket"] = author.authorTransitionTicket == nil
+        && author.cardTransitions.animations == [1, 2, 1, 2]
+
+    let nested = AuthorProbe(); nested.grid.collection.window = true
+    nested.grid.collection.nativeItems = [old]
+    nested.cardTransitions.onCapture = {
+        nested.cardTransitions.onCapture = nil
+        nested.begin()
+    }
+    let shouldInstall = nested.begin()
+    checks["capture cannot install superseded author ticket"] =
+        !shouldInstall && nested.cardTransitions.active?.id == 2 && nested.authorTransitionTicket == nested.cardTransitions.active
+
+    let preparing = AuthorProbe()
+    preparing.grid.collection.nativeItems = [old, fresh]
+    preparing.grid.collection.onReadVisible = { preparing.begin() }
+    let shouldPrepare = preparing.begin()
+    checks["prepare cannot install superseded author ticket"] =
+        !shouldPrepare && preparing.cardTransitions.active?.id == 2
+        && preparing.authorTransitionTicket == preparing.cardTransitions.active
+
+    let unchanged = AuthorProbe()
+    unchanged.session.state.items = rows
+    unchanged.projectedItems = rows
+    unchanged.projectedArtworks = rows
+    unchanged.grid.items = rows
+    unchanged.grid.collection.nativeItems = [old, fresh]
+    unchanged.grid.collection.onReadVisible = { unchanged.reveal() }
+    let shouldRender = unchanged.begin()
+    checks["native card preparation does not reveal before render installs data"] =
+        shouldRender && unchanged.cardTransitions.animations.isEmpty && unchanged.authorTransitionTicket != nil
+    // Same author, new metadata and no new animation ticket. A live reload
+    // must not make old artwork appear ready from inside a native row read.
+    let update = AuthorProbe()
+    update.grid.collection.window = true
+    update.session.state.items = rows
+    update.projectedItems = rows
+    update.projectedArtworks = rows
+    update.grid.items = rows
+    update.grid.collection.nativeItems = [old, fresh]
+    update.begin()
+    let updating = update.authorTransitionTicket!
+    update.grid.collection.onReadVisible = { update.session.state.items[1].metadata = 15 }
+    update.reveal()
+    checks["same-author metadata publication while querying still waits"] =
+        update.authorTransitionTicket == updating && update.cardTransitions.animations.isEmpty
+
+    update.projectedArtworks = update.session.state.items
+    update.grid.collection.onReadVisible = { update.grid.items = [rows[0]] }
+    update.reveal()
+    checks["same-author native row replacement must not animate stale rows"] =
+        update.authorTransitionTicket == updating && update.cardTransitions.animations.isEmpty
+    update.grid.items = rows
+    update.reveal()
+    checks["matching metadata and native rows reveal even after two waits"] =
+        update.authorTransitionTicket == nil && update.cardTransitions.animations == [1, 2]
+
+    let replaced = AuthorProbe()
+    replaced.session.state.items = rows
+    replaced.projectedArtworks = rows
+    replaced.projectedItems = rows
+    replaced.grid.items = rows
+    replaced.grid.collection.nativeItems = [old, fresh]
+    replaced.begin()
+    let stillMatching = replaced.authorTransitionTicket!
+    replaced.grid.collection.onReadVisible = {
+        let latest = [AuthorProbe.Row(reference: 3)]
+        replaced.session.state.items = latest
+        replaced.projectedArtworks = latest
+        replaced.projectedItems = latest
+        replaced.grid.items = latest
+    }
+    replaced.reveal()
+    checks["same-author full installation cannot validate an obsolete native read"] =
+        replaced.authorTransitionTicket == stillMatching && replaced.cardTransitions.animations.isEmpty
+    replaced.grid.collection.nativeItems = [.init(3)]
+    replaced.reveal()
+    checks["full installation reveals only the replacement native rows"] =
+        replaced.authorTransitionTicket == nil && replaced.cardTransitions.animations == [3]
+
+    let same = AuthorProbe()
+    same.session.state.items = rows
+    same.projectedArtworks = rows
+    same.projectedItems = rows
+    same.grid.items = rows
+    same.grid.collection.nativeItems = [old, fresh]
+    same.begin()
+    let independentlyAllocated = rows.map { AuthorProbe.Row(reference: $0.reference, metadata: $0.metadata) }
+    precondition(!independentlyAllocated.span.isIdentical(to: rows.span))
+    same.grid.collection.onReadVisible = {
+        same.session.state.items = independentlyAllocated
+        same.grid.items = independentlyAllocated
+    }
+    same.reveal()
+    checks["equal replacement buffers retain the semantic reveal fallback"] =
+        same.authorTransitionTicket == nil && same.cardTransitions.animations == [1, 2]
+    checks["stable visible path needs only one native query after prepare"] = same.grid.collection.queries == 2
+
+    let canceling = AuthorProbe()
+    canceling.grid.collection.window = true
+    canceling.begin()
+    let canceled = canceling.authorTransitionTicket!
+    canceling.cardTransitions.snapshot?.onRemove = { canceling.begin() }
+    canceling.cancel(canceled)
+    let preservedReplacement = canceling.cardTransitions.active
+    checks["cancel teardown cannot erase the ticket installed by a nested begin"] =
+        preservedReplacement != nil && preservedReplacement != canceled
+        && canceling.authorTransitionTicket == preservedReplacement
+
+    let reduced = AuthorProbe()
+    reduced.animatesAuthorTransitions = false
+    reduced.session.state.items = rows
+    reduced.projectedItems = rows
+    reduced.projectedArtworks = rows
+    reduced.grid.items = rows
+    reduced.grid.collection.nativeItems = [old, fresh]
+    reduced.begin()
+    let older = reduced.authorTransitionTicket!
+    reduced.begin()
+    let newer = reduced.authorTransitionTicket!
+    reduced.cancel(older)
+    checks["old timeout leaves a newer reduced-motion ticket intact"] =
+        newer != older && reduced.authorTransitionTicket == newer && reduced.cardTransitions.active == newer
+    reduced.reveal()
+    checks["reduced motion consumes matching rows without adding animations"] =
+        reduced.authorTransitionTicket == nil && reduced.cardTransitions.active == nil && reduced.cardTransitions.animations.isEmpty
+
+    let failing = AuthorProbe()
+    failing.projectedItems = rows
+    failing.projectedArtworks = rows
+    failing.session.state.items = rows
+    failing.grid.items = rows
+    failing.grid.collection.nativeItems = [old, fresh]
+    failing.begin()
+    let beforeError = failing.authorTransitionTicket!
+    failing.grid.collection.onReadVisible = { failing.session.state.error = "offline" }
+    failing.reveal()
+    checks["native query must not reveal a newly failing author"] =
+        failing.authorTransitionTicket == beforeError && failing.cardTransitions.animations.isEmpty
+    return checks
+}

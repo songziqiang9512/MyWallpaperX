@@ -1,4 +1,4 @@
-"""Run unchanged grid reveal and Steam feedback methods with recording native leaves."""
+"""Run production grid reveal and online route methods with recording native leaves."""
 import json
 import os
 from pathlib import Path
@@ -31,6 +31,11 @@ def source_for_harness(read, *, original=False):
     artwork_match = "    private func matchesProjectedArtworks("
     if artwork_match in author:  # Not yet present in the optional historical arm.
         author_methods.append(declaration(author, artwork_match))
+    author_route_fields = [line for line in author.splitlines() if line.startswith("    private var authorRouteRevision")]
+    author_route_methods = [declaration(author, "    private func beginAuthorTransition(")]
+    author_route_methods += [declaration(author, marker) for marker in (
+        "    private func authorGridIsReady(", "    private var authorQueryIsCurrent:",
+        "    private func sameAuthorRows(", "    private func cancelAuthorTransition(") if marker in author]
     fragments = {
         "// ACTUAL_COMMIT": declaration(controller, "    func commit("),
         "// ACTUAL_SHELL_METHODS": "\n".join(declaration(shell, marker) for marker in (
@@ -38,6 +43,16 @@ def source_for_harness(read, *, original=False):
             "    private func clearPendingHandoff(",
         )),
         "// ACTUAL_AUTHOR_REVEAL": "\n".join(author_methods),
+        "// ACTUAL_AUTHOR_ROUTE_FIELDS": "\n".join(author_route_fields),
+        "// ACTUAL_AUTHOR_BEGIN_ENTRY":
+            "    @discardableResult func begin() -> Bool { beginAuthorTransition() }"
+            if author_route_fields else "    @discardableResult func begin() -> Bool { beginAuthorTransition(); return true }",
+        "// ACTUAL_AUTHOR_CANCEL_ENTRY":
+            "    func cancel(_ ticket: GridCardTransitionController.Ticket) { cancelAuthorTransition(ticket) }"
+            if author_route_fields else "    func cancel(_ ticket: GridCardTransitionController.Ticket) { "
+            "guard authorTransitionTicket == ticket else { return }; "
+            "cardTransitions.cancel(ticket); authorTransitionTicket = nil }",
+        "// ACTUAL_AUTHOR_ROUTE_METHODS": "\n".join(author_route_methods),
         "// ACTUAL_STEAM_BINDINGS": bindings,
         "// ACTUAL_STEAM_METHODS": "\n".join(declaration(steam, marker) for marker in steam_methods),
         "// ACTUAL_DIRECT_STALE": f"direct.commit(t1, {direct})",
@@ -163,6 +178,29 @@ class GridRevealWorkTests(unittest.TestCase):
                             }, receipts)
                         else:
                             self.assertEqual(failures, set(), receipts)
+                        online_receipts = report["onlineRouteReceipts"]
+                        self.assertEqual(len(online_receipts), 19)
+                        online_failures = {label for label, passed in online_receipts.items() if not passed}
+                        if label == "current" or "    private var authorRouteRevision" in subprocess.check_output(
+                                ["git", "show", f"{base}:MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"],
+                                cwd=ROOT, text=True):
+                            self.assertEqual(online_failures, set(), online_receipts)
+                        else:
+                            self.assertEqual(online_failures, {
+                                "replacement during native rows",
+                                "replacement can reveal exactly once",
+                                "synchronous next author publication cannot animate old rows",
+                                "new pending artwork still cannot expose old cells",
+                                "accepted new artwork advertises current ticket",
+                                "capture cannot install superseded author ticket",
+                                "prepare cannot install superseded author ticket",
+                                "same-author metadata publication while querying still waits",
+                                "same-author native row replacement must not animate stale rows",
+                                "same-author full installation cannot validate an obsolete native read",
+                                "full installation reveals only the replacement native rows",
+                                "native query must not reveal a newly failing author",
+                                "cancel teardown cannot erase the ticket installed by a nested begin",
+                            }, online_receipts)
                         if reference_checks is None:
                             reference_checks = report["checks"]
                         self.assertEqual(report["checks"], reference_checks)
@@ -186,7 +224,9 @@ class GridRevealWorkTests(unittest.TestCase):
                             )}, {"snapshotBeforeWorkshopMount": 0, "snapshotBeforePlaylistMount": 0,
                                 "outgoingVisibilityQueries": 2, "hiddenGridHeld": 0, "attachWillDisplayReveals": 0})
                         print(label, mode, len(report["checks"]), "shared checks;",
-                              len(receipts) - len(failures), "Steam route checks passed;", sorted(failures), report["work"])
+                              len(receipts) - len(failures), "Steam route checks passed;", sorted(failures),
+                              len(online_receipts) - len(online_failures), "Online author route checks passed;",
+                              sorted(online_failures), report["work"])
 
 
 if __name__ == "__main__":
