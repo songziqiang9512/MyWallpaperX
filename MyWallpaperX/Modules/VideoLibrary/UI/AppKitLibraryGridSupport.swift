@@ -45,7 +45,10 @@ final class AppKitThumbnailProvider {
             self.sourceRevision = sourceRevision
         }
     }
+    // The cache's decoded NSImage is immutable during delivery.
+    private nonisolated struct RepairedPixels: @unchecked Sendable { let image: NSImage }
     private var visiblePreviews: [Data: VisiblePreview] = [:]
+    var onVisiblePreviewRepair: ((VideoWallpaper, String?, VideoThumbnailAsset) -> Void)?
 
     deinit {
         prefetches.values.forEach { $0.cancellation.cancel() }
@@ -64,6 +67,12 @@ final class AppKitThumbnailProvider {
             }
             return nil
         }
+    }
+
+    static func hasSameThumbnailSource(_ lhs: VideoWallpaper, _ rhs: VideoWallpaper) -> Bool {
+        guard lhs.path.utf8.elementsEqual(rhs.path.utf8) else { return false }
+        if let a = lhs.thumbnailPath, let b = rhs.thumbnailPath { return a.utf8.elementsEqual(b.utf8) }
+        return lhs.thumbnailPath == nil && rhs.thumbnailPath == nil
     }
 
     /// Visibility grants this provider permission to repair its derived asset.
@@ -89,11 +98,14 @@ final class AppKitThumbnailProvider {
 
     /// Catalog's existing visible-source cadence can request another check.
     /// This does not own a timer or broaden the current visible scope.
-    func repairVisiblePreviews() {
-        for (id, demand) in visiblePreviews { checkVisiblePreview(demand, identity: id) }
+    func repairVisiblePreviews(requestForRepair: ((VideoWallpaper, String?) -> ThumbnailRequest?)? = nil) {
+        for (id, demand) in visiblePreviews {
+            checkVisiblePreview(demand, identity: id, requestForRepair: requestForRepair)
+        }
     }
 
-    private func checkVisiblePreview(_ demand: VisiblePreview, identity: Data) {
+    private func checkVisiblePreview(_ demand: VisiblePreview, identity: Data,
+                                     requestForRepair: ((VideoWallpaper, String?) -> ThumbnailRequest?)? = nil) {
         guard !demand.isChecking, !demand.cancellation.cancelled else { return }
         demand.isChecking = true
         let manager = wallpaperManager
@@ -106,11 +118,27 @@ final class AppKitThumbnailProvider {
             let needsPreview = lookup.canGenerate && lookup.asset == nil
             DispatchQueue.main.async { [weak self, weak demand] in
                 guard let self, let demand else { return }
-                demand.isChecking = false
                 guard !cancellation.cancelled, self.visiblePreviews[identity] === demand, needsPreview,
                       let current = Self.currentVideo(withID: snapshot.id, in: manager.wallpapers),
-                      current.path == snapshot.path, current.thumbnailPath == snapshot.thumbnailPath else { return }
-                manager.ensurePreviewAssetsForWallpaper(current, expectedGeneration: generation)
+                      Self.hasSameThumbnailSource(current, snapshot) else {
+                    demand.isChecking = false
+                    return
+                }
+                // The original cache producer settles every admitted consumer,
+                // including clear, a vanished source, failure or replacement.
+                // Keep this lease in flight until then; the cadence cannot add
+                // more consumers to the same repair while AV is still working.
+                let request = requestForRepair?(current, demand.sourceRevision)
+                manager.ensurePreviewAssetsForWallpaper(current, request: request, expectedGeneration: generation) { [weak self, weak demand] asset in
+                    demand?.isChecking = false
+                    guard let asset, asset.isGenerated, let self, let demand, let onRepair = self.onVisiblePreviewRepair,
+                          self.visiblePreviews[identity] === demand, self.wallpaperManager.currentCacheGeneration() == generation,
+                          let live = Self.currentVideo(withID: current.id, in: self.wallpaperManager.wallpapers),
+                          Self.hasSameThumbnailSource(live, current) else { return }
+                    if let revision = demand.sourceRevision,
+                       (asset.path as NSString).lastPathComponent != VideoStillFrame.cacheFileName(for: revision) { return }
+                    onRepair(live, demand.sourceRevision, asset)
+                }
             }
         }
     }
@@ -130,16 +158,17 @@ final class AppKitThumbnailProvider {
     @discardableResult
     func loadThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, fallbackImagePath: String? = nil,
                        sourceRevision: String? = nil, priority: ThumbnailCacheRequestPriority = .visible,
-                       completion: @escaping (NSImage?) -> Void) -> ThumbnailCacheRequestCancellation {
+                       repairedAsset: VideoThumbnailAsset? = nil, completion: @escaping (NSImage?) -> Void) -> ThumbnailCacheRequestCancellation {
         let cancellation = ThumbnailCacheRequestCancellation()
         loadThumbnail(for: wallpaper, request: request, fallbackImagePath: fallbackImagePath, sourceRevision: sourceRevision,
-                      priority: priority, cancellation: cancellation) { image, _ in completion(image) }
+                      priority: priority, cancellation: cancellation, repairedAsset: repairedAsset) { image, _ in completion(image) }
         return cancellation
     }
 
     private func loadThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest?, fallbackImagePath: String?,
                                sourceRevision: String?, priority: ThumbnailCacheRequestPriority,
-                               cancellation: ThumbnailCacheRequestCancellation, completion: @escaping (NSImage?, String?) -> Void) {
+                               cancellation: ThumbnailCacheRequestCancellation, repairedAsset: VideoThumbnailAsset? = nil,
+                               completion: @escaping (NSImage?, String?) -> Void) {
         let generation = wallpaperManager.currentCacheGeneration()
         decodeQueue.async { [weak self] in
             guard let self, !cancellation.cancelled else { return }
@@ -153,7 +182,22 @@ final class AppKitThumbnailProvider {
                 let input: ThumbnailInput = asset.isGenerated ? .preparedFile(url, nativeSize: asset.nativeSize) : .sourceFile(url)
                 self.cache.load(forKey: asset.path, request: request, priority: priority, cancellation: cancellation,
                     input: input, completion: { image in
-                    if Thread.isMainThread {
+                    if repairedAsset != nil, let image {
+                        // Decoding can outlive the source and cache generation.
+                        let pixels = RepairedPixels(image: image)
+                        self.decodeQueue.async { [weak self] in
+                            guard let self, !cancellation.cancelled else { return }
+                            let path = self.wallpaperManager.normalizedPath(wallpaper.path)
+                            let validFile = VideoStillFrame.currentCachedPath(asset.path, forSource: path) != nil
+                            DispatchQueue.main.async { [weak self] in
+                                guard let self, !cancellation.cancelled else { return }
+                                let current = validFile && self.wallpaperManager.currentCacheGeneration() == generation
+                                    && Self.currentVideo(withID: wallpaper.id, in: self.wallpaperManager.wallpapers)
+                                        .map { Self.hasSameThumbnailSource($0, wallpaper) } == true
+                                completion(current ? pixels.image : nil, asset.path)
+                            }
+                        }
+                    } else if Thread.isMainThread {
                         if !cancellation.cancelled { completion(image, asset.path) }
                     } else {
                         DispatchQueue.main.async { if !cancellation.cancelled { completion(image, asset.path) } }
@@ -162,6 +206,15 @@ final class AppKitThumbnailProvider {
             }
 
             guard self.wallpaperManager.currentCacheGeneration() == generation else { load(nil); return }
+            if let repairedAsset {
+                // A repair receipt grants a read of its existing JPEG only. It
+                // cannot start AV if the file vanished or cannot cover this size.
+                let path = self.wallpaperManager.normalizedPath(wallpaper.path)
+                let current = VideoStillFrame.currentCachedPath(repairedAsset.path, forSource: path)
+                    != nil && self.wallpaperManager.currentCacheGeneration() == generation
+                load(current ? repairedAsset : nil)
+                return
+            }
             let lookup = self.wallpaperManager.lookupThumbnail(for: wallpaper)
             if let asset = lookup.asset {
                 if !asset.isGenerated || request == nil || self.cache.cachedImage(forKey: asset.path, request: request) != nil

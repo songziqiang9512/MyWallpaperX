@@ -62,12 +62,14 @@ enum SteamWorkshopDownloadGridSupport {
 }
 enum ThumbnailCacheRequestPriority { case visible, prefetch }
 final class ThumbnailCacheRequestCancellation { var cancelled = false; func cancel() { cancelled = true } }
+struct VideoThumbnailAsset {}
 final class AppKitThumbnailProvider {
     static var batches: [([String], [String])] = []
     static var batchPaths: [([String], [String])] = []
     static var cancelled = 0
     static var thumbnailRequests: [ThumbnailRequest?] = []
     static var observedVideoRevisions: [Data: String] = [:]
+    var onVisiblePreviewRepair: ((VideoWallpaper, String?, VideoThumbnailAsset) -> Void)?
     init(wallpaperManager: WallpaperManager) {}
     func replacePrefetch(with values: [VideoWallpaper], retainingVisible: [VideoWallpaper], request: ThumbnailRequest? = nil,
                          sourceRevisions: [Data: String] = [:]) {
@@ -79,7 +81,7 @@ final class AppKitThumbnailProvider {
     static var visibleDemand: [[String]] = []
     static var repairs = 0
     func updateVisiblePreviewDemand(with values: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) { Self.visibleDemand.append(values.map(\.id)) }
-    func repairVisiblePreviews() { Self.repairs += 1 }
+    func repairVisiblePreviews(requestForRepair: ((VideoWallpaper, String?) -> ThumbnailRequest?)? = nil) { Self.repairs += 1 }
     func cancelAllPrefetch() { Self.cancelled += 1 }
 }
 final class RecordingThumbnailCache {
@@ -223,6 +225,8 @@ final class AppKitWallpaperItem: RecordingCard {
     var onPlayRequested: ((String) -> Void)?; var onInspectRequested: ((String) -> Void)?
     func setThumbnailVisible(_ visible: Bool) { self.visible = visible }
     var observedPreviewRevision: String?
+    func requestForThumbnailRepair(_ wallpaper: VideoWallpaper, sourceRevision: String?) -> ThumbnailRequest? { nil }
+    func refreshThumbnailAfterRepair(_ wallpaper: VideoWallpaper, sourceRevision: String?, asset: VideoThumbnailAsset) {}
     func configure(wallpaper: VideoWallpaper, isSelected: Bool, isPlaying: Bool,
                    multiSelectMode: Bool, thumbnailRequest: ThumbnailRequest? = nil, sourceRevision: String? = nil, wallpaperManager: WallpaperManager, thumbnailProvider: AppKitThumbnailProvider) {
         configuredRequests.append(thumbnailRequest)

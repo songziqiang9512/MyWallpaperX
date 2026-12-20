@@ -134,10 +134,12 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     card_file = ui / 'AppKitLibraryGridItemView.swift'
     fields_file = tree / 'script/tests/fixtures/VideoCardProbeFields.swift'
     helper_file = tree / 'script/tests/ui/test_video_thumbnail_prefetch.py'
+    adapter_file = tree / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
+    reference_file = tree / 'MyWallpaperX/Models/WallpaperReference.swift'
     status_file = tree / 'MyWallpaperX/App/CurrentWallpaperCoverRequest.swift'
     status_owner_file = tree / 'MyWallpaperX/App/StatusBarController.swift'
     dependency_paths = [generator_fixture, manager_file, assets_file, provider_file, card_file, fields_file, helper_file,
-        Path(__file__).resolve(), fixture, status_file, status_owner_file]
+        Path(__file__).resolve(), fixture, status_file, status_owner_file, adapter_file, reference_file]
     original_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in dependency_paths}
     manager = manager_file.read_text()
     prefix = generator_fixture.read_text().split('@main enum VideoThumbnailGeneratorChecks {', 1)[0]
@@ -203,7 +205,26 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     actual_provider = work / 'ActualProviderAndCard.swift'
     actual_provider.write_text(provider + '\n@MainActor final class VideoCardProbe {\n'
         + fields_file.read_text() + '\n    var observationName = ""\n' + card_methods + '\n}\n')
-    sources.append(actual_provider)
+    sources.extend([actual_provider, reference_file])
+    adapter = adapter_file.read_text()
+    original_wire = adapter[adapter.index('        videoThumbnails.onVisiblePreviewRepair = {'):]
+    original_wire = original_wire[:original_wire.index('\n        }') + len('\n        }')]
+    actual = work / 'ActualRepairRecipient.swift'
+    methods = '\n'.join(declaration(adapter, signature) for signature in (
+        '    func repairVisiblePreviews(', '    private func visibleVideoRepairRequest(',
+        '    private func deliverRepairedVideoPreview(', '    private func forEachVisibleVideoCard('))
+    actual.write_text('import AppKit\n' + (tree / 'script/tests/fixtures/VideoVisibleRepairDeliveryChecks.swift').read_text()
+        .replace('        // ACTUAL_REPAIR_WIRE', original_wire)
+        .replace('    // ACTUAL_REPAIR_DELIVERY', methods.replace('AppKitWallpaperItem', 'VideoCardProbe')))
+    sources.append(actual)
+    original_repair = tree / 'script/tests/fixtures/VideoVisibleRepairDeliveryChecks.swift'
+    original_hashes[str(original_repair)] = hashlib.sha256(original_repair.read_bytes()).hexdigest()
+    still = next(path for path in sources if path.name == 'VideoStillFrame.swift')
+    still.write_text(replace_once(still.read_text(),
+        '        defer { VideoThumbnailObservations.shared.endDecode(generator) }\n        let result = ImageResult()',
+        '        defer { VideoThumbnailObservations.shared.endDecode(generator) }\n'
+        '        if VisibleRepairDecodeControl.shared.blocks(generator) { return nil }\n'
+        '        let result = ImageResult()'))
     for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']:
         original = shared / name
         original_hashes[str(original)] = hashlib.sha256(original.read_bytes()).hexdigest()
@@ -514,6 +535,9 @@ class VideoThumbnailGeneratorTests(unittest.TestCase):
     def test_generated_thumbnail_completion_reaches_waiting_card_and_replaces_stale_pixels(self):
         self._run_generated_delivery()
 
+    def test_successful_visible_repair_reaches_the_same_settled_cards(self):
+        self._run_generated_delivery('--visible-repair')
+
     def test_status_cover_uses_provider_final_and_real_ready_subscription(self):
         self._run_generated_delivery('--status-cover')
 
@@ -522,14 +546,15 @@ class VideoThumbnailGeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-video-generated-delivery-', dir='/private/tmp') as directory:
             work = Path(directory); inputs = work / 'inputs'; inputs.mkdir()
             home = work / 'home'; home.mkdir()
-            self._generate_revision_pair(inputs / 'A.mov', inputs / 'B.mov')
+            self._generate_revision_pair(inputs / 'A.mov', inputs / 'B.mov',
+                                         size='896x504' if mode == '--visible-repair' else '512x288')
             sources, hashes = prepare_video_generated_delivery_sources(ROOT, work)
             compiled_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
             binary = work / 'delivery'
             command = ['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-D', 'DEBUG', '-parse-as-library',
                 *map(str, sources), '-module-cache-path', str(work / 'modules'), '-o', str(binary)]
             build = subprocess.run(command, capture_output=True, text=True, timeout=150)
-            target = Path(proof) / ('status-cover' if mode else 'generated-delivery') if proof else None
+            target = Path(proof) / (mode.removeprefix('--') if mode else 'generated-delivery') if proof else None
             if target:
                 target.mkdir(parents=True, exist_ok=True)
                 for source in sources: shutil.copy2(source, target / source.name)
@@ -552,10 +577,10 @@ class VideoThumbnailGeneratorTests(unittest.TestCase):
                 for name, passed in facts[group].items():
                     with self.subTest(group=group, name=name): self.assertIs(passed, True, facts)
 
-    def _generate_revision_pair(self, red: Path, blue: Path):
+    def _generate_revision_pair(self, red: Path, blue: Path, *, size='512x288'):
         for path, color in [(red, 'red'), (blue, 'blue')]:
             generated = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
-                'color=c=' + color + ':s=512x288:r=2', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                f'color=c={color}:s={size}:r=2', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
                 '-preset', 'fast', '-threads', '1', str(path)], capture_output=True, text=True, timeout=20)
             self.assertEqual(generated.returncode, 0, generated.stdout + generated.stderr)
         final_size = max(red.stat().st_size, blue.stat().st_size) + 8

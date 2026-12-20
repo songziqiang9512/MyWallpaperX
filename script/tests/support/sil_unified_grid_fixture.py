@@ -77,7 +77,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
         "struct SteamWorkshopDownloadRecord:", "final class SteamWorkshopDownloadProgressStore",
         "final class SteamWorkshopService", "struct PixabayDownloadedEntry:", "struct DownloadedSnapshot",
         "final class PixabayService", "enum SteamWorkshopDownloadGridSupport",
-        "final class AppKitThumbnailProvider", "final class RecordingThumbnailCache", "enum PixabayDownloadedThumbnailStore",
+        "struct VideoThumbnailAsset", "final class AppKitThumbnailProvider", "final class RecordingThumbnailCache", "enum PixabayDownloadedThumbnailStore",
         "func steamWorkshopPreviewSources(", "final class SteamWorkshopPreviewState",
         "class RecordingCard:", "final class AppKitWallpaperItem:", "final class AppKitPixabayDownloadsItem:",
         "final class AppKitSteamWorkshopBrowserItem:", "private enum RecordingProgressStyle",

@@ -5521,6 +5521,8 @@
         "script/tests/ui/test_video_thumbnail_prefetch.py",
         "script/tests/fixtures/VideoThumbnailPrefetchChecks.swift",
         "script/tests/fixtures/VideoCardProbeFields.swift",
+        "script/tests/fixtures/VideoVisibleRepairDeliveryChecks.swift",
+        "script/tests/fixtures/VideoGeneratedThumbnailDeliveryChecks.swift",
         "script/tests/ui/test_sil_thumbnail_demand.py",
         "script/tests/fixtures/SILThumbnailDemandHarness.swift",
         "script/tests/fixtures/SteamPreviewSchedulingChecks.swift",

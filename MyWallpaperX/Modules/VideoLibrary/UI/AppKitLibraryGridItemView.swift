@@ -197,8 +197,28 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         }
     }
 
+    private func canUseThumbnailRepair(_ wallpaper: VideoWallpaper, sourceRevision: String?) -> Bool {
+        // Pending requests already have their own delivery. Ready cards do
+        // not acquire the same image again.
+        !isThumbnailDemandPaused && !thumbnailRequestIsPending && thumbnailImageView.image == nil
+            && currentThumbnailRevision == sourceRevision && currentWallpaper.map {
+                $0.id.utf8.elementsEqual(wallpaper.id.utf8) && AppKitThumbnailProvider.hasSameThumbnailSource($0, wallpaper)
+            } == true
+    }
+
+    func requestForThumbnailRepair(_ wallpaper: VideoWallpaper, sourceRevision: String?) -> ThumbnailRequest? {
+        canUseThumbnailRepair(wallpaper, sourceRevision: sourceRevision) ? currentThumbnailRequest : nil
+    }
+
+    func refreshThumbnailAfterRepair(_ wallpaper: VideoWallpaper, sourceRevision: String?, asset: VideoThumbnailAsset) {
+        guard canUseThumbnailRepair(wallpaper, sourceRevision: sourceRevision), let current = currentWallpaper,
+              let manager = thumbnailWallpaperManager, let provider = currentThumbnailProvider else { return }
+        thumbnailRequestIsPending = true
+        requestThumbnail(for: current, wallpaperManager: manager, thumbnailProvider: provider, repairedAsset: asset)
+    }
+
     private func requestThumbnail(for wallpaper: VideoWallpaper, wallpaperManager: WallpaperManager,
-                                  thumbnailProvider: AppKitThumbnailProvider) {
+                                  thumbnailProvider: AppKitThumbnailProvider, repairedAsset: VideoThumbnailAsset? = nil) {
         let requestID = UUID()
         imageTaskID = requestID
         let loading = DispatchWorkItem { [weak self] in
@@ -209,7 +229,8 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         loadingPlaceholderWorkItem = loading
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: loading)
         imageCancellation?.cancel()
-        imageCancellation = thumbnailProvider.loadThumbnail(for: wallpaper, request: currentThumbnailRequest, sourceRevision: currentThumbnailRevision) { [weak self] image in
+        imageCancellation = thumbnailProvider.loadThumbnail(for: wallpaper, request: currentThumbnailRequest,
+            sourceRevision: currentThumbnailRevision, repairedAsset: repairedAsset) { [weak self] image in
             guard let self,
                   self.imageTaskID == requestID,
                   self.currentWallpaperID == wallpaper.id else {
