@@ -30,6 +30,7 @@ final class AppKitSettingsContainerView: NSView {
         }
     }
 
+    let qualityControls: SettingsQualityControls
     let dependency: AppSettingsPanelDependency
     private var cancellables = Set<AnyCancellable>()
     var isUpdatingUI = false
@@ -145,9 +146,11 @@ final class AppKitSettingsContainerView: NSView {
 
     init(
         dependency: AppSettingsPanelDependency,
+        qualityControls: SettingsQualityControls,
         visibleSection: AppSettingsSection
     ) {
         self.dependency = dependency
+        self.qualityControls = qualityControls
         self.visibleSection = visibleSection
         super.init(frame: .zero)
         setupLayout()

@@ -1,8 +1,6 @@
 import Combine
 import Foundation
 
-/// M0.3：设置面板动作集（闭包注入——Shared 层不感知具体模块类型）。
-/// SettingsWindowController 构造时从 WallpaperManager 捕获实现。
 struct AppSettingsActions {
     var applyEngineSettings: (_ reloadWallpaper: Bool) -> Void = { _ in }
     var reapplySceneQuality: () -> Void = {}
@@ -31,8 +29,6 @@ struct AppSettingsActions {
     var setAutomaticUpdateChecksEnabled: (_ enabled: Bool) -> Void = { _ in }
 }
 
-/// M0.3：设置面板可绑定依赖——settings 值 + 动作闭包集。
-/// ObservableObject 让视图订阅 objectWillChange 刷新 UI。
 final class AppSettingsPanelDependency: ObservableObject {
     @Published var settings: WallpaperSettings
     let actions: AppSettingsActions

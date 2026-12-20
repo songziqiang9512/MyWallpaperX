@@ -45,7 +45,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
             'Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift',
             'Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift', 'Shared/WallpaperVideoTrackDetails.swift',
             'Modules/StaticImageLibrary/Core/SILService+PersonalSettings.swift',
-            'Shared/Settings/SceneMediaSourcePreference.swift',
+            'Core/Playback/SystemMedia/SceneMediaSourcePreference.swift',
             'Core/PlaybackControl/PlaybackPerformanceProfile.swift',
             'Core/PlaybackControl/PlaybackCommandMultiplexer.swift', 'Core/PlaybackControl/PlaybackEngineControlling.swift',
             'Core/PlaybackControl/WallpaperEngineCommand.swift', 'Core/PlaybackControl/ScenePlaybackShortcut.swift',

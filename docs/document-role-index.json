@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cc57af5f6a72be30accf11854ffd18873edb7fe63234bad6fa57560396b055db",
+        "sourceSHA256": "aa78d2d56d67595e2882820f15d752e9ec2e4b818d6c9a0d226b0bf856502478",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对传输、缩略图请求、来源删除与调用方。",
+        "scope": "核对设置窗口与表单装配、画质读数和系统媒体偏好。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
@@ -224,13 +224,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "用户认可效果图后按唯一执行计划完成全功能与旧 UI 退役验收；稳定职责交回 AppKit/业务合同，不保并列旧 UI 目标。",
-      "lastReviewed": "2026-12-15",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b821a4f2255f38b076bae744339077979fe058091031db4b50352f3aecbe00c2",
+        "sourceSHA256": "fec5e15e183fa1a1286cb17579102e69dbcb1b6ff9f1ac76a7c20cda43cdb05d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对播放队列打开与刷新时的行索引、待播段回退、来源标识和滚动锚点；保留原生视图行为门。",
-        "limitations": "本次只在 Linux 运行受控 Swift 行为对照；不替代 macOS 表格、封面、滚动与开合动画验证。"
+        "scope": "核对设置窗口与表单装配、画质读数和系统媒体偏好。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {
@@ -382,13 +382,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-13",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c1f6c51d66a54f2c4fd715b7d12c00864adda24e5398f585a70e7fc11979653",
+        "sourceSHA256": "c27663f8c256bac3b8cee87140d99bdab6c7cafd612502b842f080abbe336af1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对导入、播放和延迟补图的同版合并、缓存失效与换源交付约定。",
-        "limitations": "仅核对视频静帧相关职责与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对设置窗口与表单装配、画质读数和系统媒体偏好。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {

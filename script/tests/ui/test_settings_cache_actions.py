@@ -21,16 +21,17 @@ SHORTCUT = ROOT / "MyWallpaperX/Models/WallpaperKeyboardShortcut.swift"
 
 class SettingsCacheActionsTests(unittest.TestCase):
     def test_interval_draft_uses_the_native_field_editor_across_unrelated_publications(self):
-        settings = ROOT / "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift"
-        layout = ROOT / "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift"
+        settings = ROOT / "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift"
+        layout = ROOT / "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift"
         readouts = settings.with_name("AppKitSettingsView+SceneRenderReadouts.swift")
-        dependency = ROOT / "MyWallpaperX/Shared/Settings/AppSettingsPanelDependency.swift"
+        dependency = ROOT / "MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift"
         quality = ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
         settings_components = ROOT / "MyWallpaperX/Shared/Components/AppKitSettingsComponents.swift"
         fixture = ROOT / "script/tests/fixtures/SettingsIntervalEditingHarness.swift"
         display_configuration = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+DisplayConfiguration.swift"
         daemon_protocol = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol.swift"
-        paths = [daemon_protocol, settings, layout, readouts, dependency, quality, settings_components, fixture, display_configuration, SHORTCUT, Path(__file__).resolve()]
+        controller = ROOT / "MyWallpaperX/App/SettingsWindowController.swift"
+        paths = [controller, daemon_protocol, settings, layout, readouts, dependency, quality, settings_components, fixture, display_configuration, SHORTCUT, Path(__file__).resolve()]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         source = settings.read_text()
         refresh = declaration(source, "    func refreshFromState()")
@@ -38,6 +39,8 @@ class SettingsCacheActionsTests(unittest.TestCase):
         # NSTextField/NSWindow. Unrelated settings groups are outside this gate.
         refresh = refresh[:refresh.index("        // 登录项开关")] + "        _ = visibilityBefore\n    }"
         actual = fixture.read_text().replace("// ACTUAL_INTERVAL_REFRESH", refresh)
+        actual += "\n@MainActor\n" + declaration(readouts.read_text(), "struct SettingsQualityControls") + "\n"
+        actual += declaration(controller.read_text(), "extension SettingsQualityControls") + "\n"
         readout_source = readouts.read_text()
         labels = [line for line in source.splitlines()
                   if line.lstrip().startswith(("let scenePostProcessingUseLabel =", "let sceneTextureUseLabel =",
@@ -114,8 +117,8 @@ class SettingsCacheActionsTests(unittest.TestCase):
 
     def test_clear_once_and_report_only_after_all_providers_finish(self):
         controller = ROOT / "MyWallpaperX/App/SettingsWindowController.swift"
-        settings = ROOT / "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift"
-        dependency = ROOT / "MyWallpaperX/Shared/Settings/AppSettingsPanelDependency.swift"
+        settings = ROOT / "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift"
+        dependency = ROOT / "MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift"
         fixture = ROOT / "script/tests/fixtures/SettingsCacheActionsHarness.swift"
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core"
         playback = manager / "WallpaperManager+PlaybackSettings.swift"

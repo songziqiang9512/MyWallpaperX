@@ -252,6 +252,7 @@ private final class SettingsContentViewController: NSSplitViewController {
             actions: settingsActions,
             menuShortcuts: { MainMenuBuilder.shortcutDefinitions }
         ),
+        qualityControls: .live,
         visibleSection: .system
     )
 
@@ -334,5 +335,27 @@ private final class SettingsContentViewController: NSSplitViewController {
         settingsView.refreshFromState()
         settingsView.reapplySceneQualityButton.isEnabled = WallpaperManager.shared.canReapplySceneQuality
         settingsView.refreshUpdaterControls()
+    }
+}
+
+extension SettingsQualityControls {
+    static var live: Self {
+        Self(
+            apply: { PlaybackCommandMultiplexer.shared.applyQualityPreference($0) },
+            preparation: { SceneDaemonClient.shared.activeRenderPreparation },
+            displays: { SceneDaemonClient.shared.activeRasterDisplayStatuses },
+            supportsDisplayHDR: {
+                SceneDaemonClient.shared.configuredWallpaperScreens.contains {
+                    $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
+                }
+            },
+            frameRate: { requested in
+                let daemon = SceneDaemonClient.shared
+                if let active = daemon.activeAnimationCadence, active.requestedFPS.rawValue == requested {
+                    return (active.effectiveFPS, true)
+                }
+                return (min(Double(requested), daemon.configuredAnimationCadenceLimit), false)
+            }
+        )
     }
 }

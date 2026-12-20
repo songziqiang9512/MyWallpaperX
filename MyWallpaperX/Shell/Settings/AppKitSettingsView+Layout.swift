@@ -520,14 +520,11 @@ extension AppKitSettingsContainerView {
     }
 
     private func updateSceneFrameRateReadout(_ requested: Int) {
-        let daemon = SceneDaemonClient.shared
-        let active = daemon.activeAnimationCadence
-        let confirmed = active?.requestedFPS.rawValue == requested ? active?.effectiveFPS : nil
-        let effective = confirmed ?? min(Double(requested), daemon.configuredAnimationCadenceLimit)
+        let (effective, confirmed) = qualityControls.frameRate(requested)
         sceneFPSEffectiveLabel.isHidden = effective == Double(requested)
         guard !sceneFPSEffectiveLabel.isHidden else { return }
         let fps = effective.formatted(.number.precision(.fractionLength(0...2)))
-        sceneFPSEffectiveLabel.stringValue = confirmed != nil
+        sceneFPSEffectiveLabel.stringValue = confirmed
             ? String(localized: "Current: \(fps) FPS")
             : String(localized: "Display limit: \(fps) FPS")
     }
@@ -539,7 +536,7 @@ extension AppKitSettingsContainerView {
         updateSceneFrameRateLabels(request.rawValue)
         guard request != quality.animationFrameRate else { return }
         quality.animationFrameRate = request
-        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+        qualityControls.apply(quality)
         refreshSceneQualityPreset(quality)
     }
 
@@ -576,7 +573,7 @@ extension AppKitSettingsContainerView {
             quality.webFrameRateMode = .fixed(fps)
         default: return
         }
-        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+        qualityControls.apply(quality)
         refreshWebFrameRateControls(quality.webFrameRateMode)
     }
 
@@ -600,11 +597,11 @@ extension AppKitSettingsContainerView {
         webFPSStepper.integerValue = fps.rawValue
         guard fps != current else { return }
         quality.webFrameRateMode = .fixed(fps)
-        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+        qualityControls.apply(quality)
     }
 
     func refreshSceneQualityReapplyTitle(_ requested: SceneRenderQuality) {
-        let pending = SceneDaemonClient.shared.activeRenderPreparation?.satisfies(requested) == false
+        let pending = qualityControls.preparation()?.satisfies(requested) == false
         let title = pending ? String(localized: "Reapply Current Scene (Pending Changes)")
                             : String(localized: "Reapply Current Scene")
         if let row = reapplySceneQualityRow, row.isHidden == pending {
@@ -685,16 +682,14 @@ extension AppKitSettingsContainerView {
     }
 
     private func saveEditedQuality(_ quality: PlaybackQualityPreference, previousPreparation: SceneRenderQuality) {
-        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+        qualityControls.apply(quality)
         if previousPreparation != quality.scene.preparationQuality {
             dependency.actions.reapplyEditedSceneQuality()
         }
     }
 
     func refreshScenePostProcessingMenu(_ mode: ScenePostProcessingMode) {
-        let displayHDRAvailable = SceneDaemonClient.shared.configuredWallpaperScreens.contains {
-            $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
-        }
+        let displayHDRAvailable = qualityControls.supportsDisplayHDR()
         let displayHDR = scenePostProcessingPopup.indexOfItem(withRepresentedObject: ScenePostProcessingMode.ultraDisplayHDR.rawValue)
         let item = scenePostProcessingPopup.item(at: displayHDR)
         item?.isHidden = !displayHDRAvailable && !mode.requestsDisplayHDR

@@ -1,9 +1,6 @@
 import Foundation
 
-/// User intent for wallpaper song info, shared by the settings UI and the
-/// Scene process. One switch covers every supported source; the media
-/// producer owns which concrete source actually serves a session, so this
-/// preference never names a source.
+/// Scene and Web share the App's media producer. Keep the original defaults key.
 enum SceneMediaSourcePreference {
     static let key = "sceneMediaInfoEnabled"
     static let changed = Notification.Name("com.mywallpaperx.sceneMediaPlayerSourceChanged")

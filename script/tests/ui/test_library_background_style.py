@@ -22,8 +22,8 @@ APP = ROOT / "MyWallpaperX"
 @unittest.skipUnless(sys.platform == "darwin", "real AppKit requires macOS")
 class LibraryBackgroundStyleTests(unittest.TestCase):
     def test_native_setting_projects_published_value_without_rebuilding_content(self):
-        settings_path = APP / "Shared/Settings/AppKitSettingsView.swift"
-        layout_path = APP / "Shared/Settings/AppKitSettingsView+Layout.swift"
+        settings_path = APP / "Shell/Settings/AppKitSettingsView.swift"
+        layout_path = APP / "Shell/Settings/AppKitSettingsView+Layout.swift"
         composition_path = APP / "App/WallpaperLibraryWindowComposition.swift"
         fixture_path = ROOT / "script/tests/fixtures/LibraryBackgroundStyleHarness.swift"
         components = APP / "Shared/Components/AppKitSettingsComponents.swift"

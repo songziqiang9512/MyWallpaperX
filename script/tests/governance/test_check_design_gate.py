@@ -22,7 +22,7 @@ class DesignGateEvidenceTests(unittest.TestCase):
     def test_existing_settings_fields_and_immersive_window_have_distinct_designs(self):
         registry = gate.load_registry()
         violations, advisory = gate.evaluate([
-            "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
+            "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift",
             "MyWallpaperX/App/SettingsWindowController.swift",
         ], registry)
         self.assertEqual(violations, [])

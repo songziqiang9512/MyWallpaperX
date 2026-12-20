@@ -60,6 +60,7 @@ extension Notification.Name {
 // ACTUAL_FRAME_RATE_SLIDER
 
 @MainActor final class AppKitSettingsContainerView: NSView, NSTextFieldDelegate {
+    let qualityControls = SettingsQualityControls.live
     let dependency: AppSettingsPanelDependency
     var isUpdatingUI = false
     var cancellables = Set<AnyCancellable>()

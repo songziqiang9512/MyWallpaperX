@@ -4214,9 +4214,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift",
         "script/tests/scene/test_scene_media_thumbnail_provider.py",
         "script/tests/scene/test_scene_media_thumbnail_queue_retention.py",
-        "MyWallpaperX/Shared/Settings/SceneMediaSourcePreference.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
+        "MyWallpaperX/Core/Playback/SystemMedia/SceneMediaSourcePreference.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceTeardown.swift",
@@ -6086,7 +6086,7 @@
         "script/tests/fixtures/LibraryProfileReadOnlyHarness.swift",
         "MyWallpaperX/Models/WallpaperControls.swift",
         "MyWallpaperX/Models/WallpaperSettings.swift",
-        "MyWallpaperX/Shared/Settings/AppSettingsPanelDependency.swift",
+        "MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift",
         "script/tests/fixtures/PersonalSettingsVideoSortHarness.swift"
       ],
       "modules": [
@@ -6143,8 +6143,8 @@
         "script/tests/ui/test_library_background_style.py",
         "script/tests/fixtures/LibraryBackgroundStyleHarness.swift",
         "MyWallpaperX/Models/WallpaperSettings.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift",
         "MyWallpaperX/Shell/AppKitListBackgroundTint.swift",
         "script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift",
         "MyWallpaperX/Shared/UI/WallpaperGridNoticeView.swift",
@@ -6348,11 +6348,14 @@
     {
       "id": "settings-cache-actions",
       "patterns": [
+        "MyWallpaperX/Shell/Settings/SettingsNavigationSidebar.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView+HotkeyDifferential.swift",
+        "MyWallpaperX/Shell/Settings/AppKitInterfaceSettingsForm.swift",
         "MyWallpaperX/App/SettingsWindowController.swift",
-        "MyWallpaperX/Shared/Settings/AppSettingsPanelDependency.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView+SceneRenderReadouts.swift",
+        "MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView+SceneRenderReadouts.swift",
         "script/tests/ui/test_settings_cache_actions.py",
         "script/tests/fixtures/SettingsCacheActionsHarness.swift",
         "script/tests/fixtures/SettingsIntervalEditingHarness.swift"
@@ -6377,7 +6380,7 @@
       "id": "ui-volume-actions",
       "patterns": [
         "MyWallpaperX/App/StatusBarController.swift",
-        "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
+        "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift",
         "script/tests/ui/test_ui_volume_actions.py",
         "script/tests/fixtures/UIVolumeActionsHarness.swift"
       ],

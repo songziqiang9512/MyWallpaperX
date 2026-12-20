@@ -336,7 +336,7 @@ class PlaybackCommandMultiplexerTests(unittest.TestCase):
             binary = path / 'harness'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
                 str(PROPERTY), str(ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift"),
-                str(ROOT / "MyWallpaperX/Shared/Settings/SceneMediaSourcePreference.swift"),
+                str(ROOT / "MyWallpaperX/Core/Playback/SystemMedia/SceneMediaSourcePreference.swift"),
                 *[str(SOURCES / name) for name in ['ScenePlaybackShortcut.swift', 'WallpaperEngineCommand.swift', 'PlaybackEngineControlling.swift', 'PlaybackCommandMultiplexer.swift', 'PlaybackIntentEpoch.swift', 'PlaybackPerformanceProfile.swift']],
                 str(harness), '-o', str(binary)], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)

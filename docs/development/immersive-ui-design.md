@@ -225,7 +225,7 @@ Apple Music 1.7.3.21 的静态报告提供了列表差量更新、节区定位�
 | 个人设置导入/导出、缓存清理、重置 | 维护页与原确认流程 | `PersonalSettingsImportCoordinator`、现有缓存与重置 owner |
 | 状态栏控制、关于、更新、帮助、关窗重开 | 新状态面板/附属窗口与原生菜单 | 原 AppDelegate/窗口生命周期/更新服务 |
 
-源码核查入口：[主窗口装配](../../MyWallpaperX/App/WallpaperLibraryWindowComposition.swift)、[菜单](../../MyWallpaperX/App/MainMenuBuilder.swift)、[页面与查询值](../../MyWallpaperX/Models/WallpaperLibraryPage.swift)、[设置字段](../../MyWallpaperX/Models/WallpaperSettings.swift)、[设置现有功能](../../MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift)。表中的功能存在不代表所有线上账号或系统宿主已在本轮运行验收。
+源码核查入口：[主窗口装配](../../MyWallpaperX/App/WallpaperLibraryWindowComposition.swift)、[菜单](../../MyWallpaperX/App/MainMenuBuilder.swift)、[页面与查询值](../../MyWallpaperX/Models/WallpaperLibraryPage.swift)、[设置字段](../../MyWallpaperX/Models/WallpaperSettings.swift)、[设置现有功能](../../MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift)。表中的功能存在不代表所有线上账号或系统宿主已在本轮运行验收。
 
 <a id="states-and-accessibility"></a>
 ## 12. 空态、失败、键盘与辅助功能

@@ -1,5 +1,14 @@
 import AppKit
 
+@MainActor
+struct SettingsQualityControls {
+    let apply: (PlaybackQualityPreference) -> Void
+    let preparation: () -> SceneRenderPreparation?
+    let displays: () -> [SceneRasterDisplayStatus]
+    let supportsDisplayHDR: () -> Bool
+    let frameRate: (Int) -> (effective: Double, confirmed: Bool)
+}
+
 extension AppKitSettingsContainerView {
     static func makeSceneEffectReadout() -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: "")
@@ -9,9 +18,8 @@ extension AppKitSettingsContainerView {
     }
 
     func refreshSceneRenderReadouts(_ requested: SceneRenderQuality = PlaybackQualityPreference.current.scene) {
-        let daemon = SceneDaemonClient.shared
-        let displays = daemon.activeRasterDisplayStatuses
-        let preparation = daemon.activeRenderPreparation
+        let displays = qualityControls.displays()
+        let preparation = qualityControls.preparation()
         let prepared = preparation?.quality
         let screens = displays.isEmpty ? [] : AppKit.NSScreen.screens
         let displayScreens = displays.map { display in

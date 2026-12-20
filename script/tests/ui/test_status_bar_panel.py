@@ -86,7 +86,7 @@ class StatusBarPanelTests(unittest.TestCase):
                 "StatusBarPanelView.swift", "StatusBarPanelViewController.swift", "CurrentWallpaperCoverRequest.swift"]]
             sources.append(ROOT / "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift")
             sources.append(ROOT / "MyWallpaperX/Shared/Components/AppKitSettingsComponents.swift")
-            sources.append(ROOT / "MyWallpaperX/Shared/Settings/AppKitInterfaceSettingsForm.swift")
+            sources.append(ROOT / "MyWallpaperX/Shell/Settings/AppKitInterfaceSettingsForm.swift")
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
                                     "-module-cache-path", str(work / "modules"),

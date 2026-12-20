@@ -21,7 +21,7 @@ class AppModalPresentationTests(unittest.TestCase):
             'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
             'script/tests/fixtures/AppModalPresentationHarness.swift',
             'script/tests/fixtures/NativeAppHarness.swift')]
-        settings = ROOT / 'MyWallpaperX/Shared/Settings/AppKitSettingsView.swift'
+        settings = ROOT / 'MyWallpaperX/Shell/Settings/AppKitSettingsView.swift'
         tasks = ROOT / 'MyWallpaperX/App/DownloadTasksController.swift'
         steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'
         observed = [*sources, settings, tasks, steam, Path(__file__), ROOT / 'script/tests/support/native_app_harness.py',

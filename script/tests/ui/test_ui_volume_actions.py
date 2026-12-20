@@ -26,13 +26,15 @@ class UIVolumeActionsTests(unittest.TestCase):
         app = ROOT / "MyWallpaperX"
         status = app / "App/StatusBarController.swift"
         status_panel = app / "App/StatusBarPanelViewController.swift"
-        settings = app / "Shared/Settings/AppKitSettingsView.swift"
+        settings = app / "Shell/Settings/AppKitSettingsView.swift"
         manager = app / "Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift"
         engine = app / "Core/Playback/WallpaperEngine.swift"
+        events = engine.with_name("WallpaperEngine+DaemonEvents.swift")
         daemon = app / "Core/Playback/DaemonProtocol.swift"
         scene = app / "Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift"
         fixture = ROOT / "script/tests/fixtures/UIVolumeActionsHarness.swift"
         dependencies = [app / name for name in (
+            "Core/DaemonKit/DaemonNewlineJSON.swift",
             "Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
             "Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
             "Core/PlaybackControl/ScenePlaybackShortcut.swift",
@@ -42,9 +44,9 @@ class UIVolumeActionsTests(unittest.TestCase):
             "Core/PlaybackControl/PlaybackPerformanceProfile.swift",
             "Modules/VideoLibrary/Core/VideoPlaybackCommandHandler.swift",
             "Models/WallpaperKeyboardShortcut.swift",
-            "Shared/Settings/AppSettingsPanelDependency.swift",
+            "Shell/Settings/AppSettingsPanelDependency.swift",
         )]
-        paths = [status, status_panel, settings, manager, engine, daemon, scene, fixture,
+        paths = [status, status_panel, settings, manager, engine, events, daemon, scene, fixture,
                  Path(__file__).resolve(), *dependencies]
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         source = fixture.read_text()
@@ -55,6 +57,7 @@ class UIVolumeActionsTests(unittest.TestCase):
             "// ACTUAL_SETTINGS_MUTE_HANDLER": declaration(settings.read_text(), "    @objc private func handleMuteToggle("),
             "// ACTUAL_MANAGER_VOLUME_METHODS": "\n".join(declaration(manager.read_text(), signature) for signature in (
                 "    func updateVolume(", "    func setPlaybackVolumeFromControl(", "    func setMuted(")),
+            "// ACTUAL_VIDEO_CONTROL": declaration(events.read_text(), "    func sendVideoControl("),
             "// ACTUAL_ENGINE_VOLUME_METHOD": declaration(engine.read_text(), "    public func setVolume("),
         }
         scene_handler = declaration(scene.read_text(), "    func handle(")

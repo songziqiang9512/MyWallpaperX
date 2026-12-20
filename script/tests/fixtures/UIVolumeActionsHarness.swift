@@ -35,7 +35,12 @@ enum WebVolumeCommand {
 }
 final class WallpaperEngine {
     static let shared = WallpaperEngine()
-    struct Session { struct ProcessLeaf { var isRunning = true }; var process = ProcessLeaf() }
+    struct Session {
+        struct ProcessLeaf { var isRunning = true }
+        var process = ProcessLeaf()
+        let isClosingVideoInput = false
+        let transport = Transport()
+    }
     var currentVolumeNormalized: Float = 0.5
     var dedicatedWebHostAdapter: AnyObject? = WebDaemonHostAdapter()
     var displaySessions = [1: Session()]
@@ -44,10 +49,14 @@ final class WallpaperEngine {
     func dispatchWebRuntimeCommand(_ command: WebVolumeCommand) {
         if case let .setVolume(value) = command { Trace.web.append(value) }
     }
-    func send(_ command: DaemonCommand, to session: Session) {
-        precondition(command.action == "setVolume")
-        Trace.video.append(command.volume!)
+    struct Transport {
+        func sendRequired(_ packet: Data) {
+            let command = try! JSONDecoder().decode(DaemonCommand.self, from: packet)
+            precondition(command.action == "setVolume")
+            Trace.video.append(command.volume!)
+        }
     }
+    // ACTUAL_VIDEO_CONTROL
     // ACTUAL_ENGINE_VOLUME_METHOD
 }
 
