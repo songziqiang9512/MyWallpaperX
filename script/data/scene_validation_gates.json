@@ -6277,6 +6277,15 @@
       ]
     },
     {
+      "id": "playlist-header-random-play",
+      "patterns": [
+        "MyWallpaperX/App/WallpaperLibraryCommands.swift",
+        "script/tests/ui/test_wallpaper_library_shuffle.py",
+        "script/tests/fixtures/WallpaperLibraryShuffleChecks.swift"
+      ],
+      "modules": ["test_wallpaper_library_shuffle"]
+    },
+    {
       "id": "main-library-window-composition",
       "patterns": [
         "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",

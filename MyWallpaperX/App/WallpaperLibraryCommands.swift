@@ -149,7 +149,8 @@ import Combine
     }
 
     func playDisplayed(random: Bool = false) {
-        let items = workspace.presentation.queryResult.items
+        let result = workspace.presentation.queryResult
+        let items = result.items
         let chosen: Int?
         func firstPlayable() -> Int? { items.indices.first { items[$0].capabilities.contains(.play) } }
         if random {
@@ -159,12 +160,8 @@ import Combine
                 relationships: workspace.relationships)
             let current = committed.map { identities?[$0] ?? $0 }
             let pending = requested.map { identities?[$0] ?? $0 }
-            // Retain displayed order and duplicate weights without copying cards.
-            let alternatives = items.indices.filter {
-                items[$0].capabilities.contains(.play) && items[$0].reference != current
-            }
-            let fresh = pending == nil ? alternatives : alternatives.filter { items[$0].reference != pending }
-            chosen = (fresh.isEmpty ? alternatives : fresh).randomElement() ?? firstPlayable()
+            chosen = Self.randomDisplayedIndex(items, playableCount: result.playlistPlayableCount,
+                current: current, pending: pending, choose: Int.random(in:)) ?? firstPlayable()
         } else {
             chosen = firstPlayable()
         }
@@ -172,6 +169,26 @@ import Combine
         let reference = items[chosen].reference
         if random { manager.setRandomPlaybackEnabled(true) }
         workspace.play(reference)
+    }
+
+    nonisolated static func randomDisplayedIndex(_ items: [WallpaperContentItem], playableCount: Int,
+                                                 current: WallpaperReference?, pending: WallpaperReference?,
+                                                 choose: (Range<Int>) -> Int) -> Int? {
+        guard !items.isEmpty else { return nil }
+        // A dense accepted playlist usually needs one card lookup. Sparse
+        // and uncounted pages keep the original single draw from the pool.
+        if items.count >= 64, playableCount >= items.count - (items.count - 1) / 4 {
+            let probe = choose(items.indices)
+            if items[probe].capabilities.contains(.play), items[probe].reference != current,
+               pending == nil || items[probe].reference != pending { return probe }
+        }
+        // Preserve every eligible display position, including duplicate refs.
+        let alternatives = items.indices.filter {
+            items[$0].capabilities.contains(.play) && items[$0].reference != current
+        }
+        let fresh = pending == nil ? alternatives : alternatives.filter { items[$0].reference != pending }
+        let eligible = fresh.isEmpty ? alternatives : fresh
+        return eligible.isEmpty ? nil : eligible[choose(eligible.indices)]
     }
 
     func toggleSelectionMode() {

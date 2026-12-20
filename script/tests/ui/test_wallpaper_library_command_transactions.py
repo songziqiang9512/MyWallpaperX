@@ -38,7 +38,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         commands = (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text()
         paths.append(ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift')
         factory = '\n'.join(declaration(commands, signature) for signature in (
-            '    func makePrimaryAction(', '    func makeApplyAction(', '    func stop(', '    func playDisplayed('))
+            '    func makePrimaryAction(', '    func makeApplyAction(', '    func stop(', '    func playDisplayed(',
+            '    nonisolated static func randomDisplayedIndex('))
         fixture = (ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift').read_text()
         # The unrelated published-state UI leaf does no I/O in removal tests;
         # actual publication/leases have their own production integration gate.

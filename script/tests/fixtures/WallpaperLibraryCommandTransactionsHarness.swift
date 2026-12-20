@@ -108,7 +108,7 @@ private enum AppKitSteamWorkshopBrowserItem {
     func selectedOrganizationActions() -> WallpaperInspectorActions? { nil }
 }
 @MainActor private final class RemotePresentation {
-    struct Query { var items: [WallpaperContentItem] = [] }
+    struct Query { var items: [WallpaperContentItem] = []; var playlistPlayableCount: Int { items.indices.count { items[$0].capabilities.contains(.play) } } }
     var queryResult = Query()
     var page = WallpaperLibraryPage.workshop
     var selectionState = WallpaperLibrarySelectionState()
