@@ -85,6 +85,7 @@ import AppKit
     private var hasViewportDemand = false
     private(set) var page: WallpaperLibraryPage?
     private(set) var appliedUpdateGeneration: UInt64 = 0
+    var pageTransitionGeneration: UInt64 = 0
     var pageTransitionUpdate: (ticket: GridCardTransitionController.Ticket, schedule: () -> Void, deadline: DispatchWorkItem)?
     var isPageTransitioning = false
     let cardTransitionController = GridCardTransitionController()

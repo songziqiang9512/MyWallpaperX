@@ -16,6 +16,30 @@ final class WallpaperLibraryGridController: NSViewController {
     let collection: NSCollectionView
     let cardTransitionController = GridCardTransitionController()
     var onCardWillDisplay: ((NSCollectionViewItem) -> Void)?
+    var pageTransitionGeneration: UInt64 = 0
+    var pageTransitionUpdate: (ticket: GridCardTransitionController.Ticket, schedule: () -> Void, deadline: DispatchWorkItem)?
+    var isPageTransitioning = false
+    var isAnimatingChanges = false
+    var appliedUpdateGeneration: UInt64 = 0
+    var headerAnimations = 0
+    var onPageTransitionFinished: (() -> Void)?
+    func finishNative() { isAnimatingChanges = false; pageTransitionUpdate?.schedule() }
+    func flip() { appliedUpdateGeneration &+= 1 }
+    var onHeaderCapture: (() -> Void)?
+    func makeHeaderSnapshot(generation: UInt64? = nil) -> NSView? {
+        guard let onHeaderCapture else { return nil }
+        let snapshot = NSView(-50)
+        onHeaderCapture()
+        view.addSubview(snapshot)
+        return snapshot
+    }
+    func animateHeaderSnapshotOut(_ _: NSView?) {}
+    var reducesMotion = false
+    func animateHeaderIn(generation: UInt64? = nil) { if !reducesMotion { headerAnimations += 1 } }
+    // ACTUAL_LOCAL_PAGE_TRANSITION
+    func complete(ticket: GridCardTransitionController.Ticket, start: UInt64, timedOut: Bool = false) {
+        finishPageTransition(ticket, startingUpdate: start, timedOut: timedOut)
+    }
     init(_ id: Int) { collection = .init(id); super.init(collection) }
     func display(_ item: NSCollectionViewItem) {
         cardTransitionController.prepare(item)
@@ -585,4 +609,260 @@ func onlineAuthorRouteChecks() -> [String: Bool] {
     checks["native query must not reveal a newly failing author"] =
         failing.authorTransitionTicket == beforeError && failing.cardTransitions.animations.isEmpty
     return checks
+}
+
+enum LocalGridRouteLifecycle {
+    static func singleRoute(_ reducedMotion: Bool, _ coldOnline: Bool) -> [String: Bool] {
+        let shell = DetailRouteProbe(), sidebar = RouteSidebarProbe(), grid = WallpaperLibraryGridController(1)
+        let workshopGrid = NSCollectionView(4), workshop = NSViewController(workshopGrid)
+        let a = NSCollectionViewItem(10), b = NSCollectionViewItem(20), online = NSCollectionViewItem(30)
+        grid.collection.nativeItems = [a]
+        shell.present(grid)
+        if !coldOnline { workshopGrid.nativeItems = [online] }
+        shell.reducesMotion = reducedMotion
+        grid.reducesMotion = reducedMotion
+        var finishes = 0
+        grid.onPageTransitionFinished = { finishes += 1 }
+        sidebar.workspace.presentation.onChange = { page in
+            switch page {
+            case .playlist:
+                if shell.hostedController === grid { grid.transitionPage { grid.flip(); grid.collection.nativeItems = [b] } }
+                else { grid.flip(); grid.collection.nativeItems = [b]; shell.present(grid) }
+            case .workshop: shell.present(workshop, online: true)
+            case .downloads:
+                grid.collection.nativeItems = [a]; grid.flip(); shell.present(grid)
+            default: break
+            }
+        }
+        grid.isAnimatingChanges = true
+        let start = grid.appliedUpdateGeneration
+        sidebar.click(.playlist)
+        let receipt = grid.pageTransitionUpdate!
+        let returned = { grid.complete(ticket: receipt.ticket, start: start, timedOut: true) }
+        let oldGridSnapshot = grid.cardTransitionController.snapshot
+        var detachedBeforeSnapshotTeardown = false
+        oldGridSnapshot?.onRemove = { detachedBeforeSnapshotTeardown = !grid.isPageTransitioning }
+        sidebar.click(.workshop)
+        let onlineTicket = shell.transitionTicket
+        let crossRouteSnapshotBeforeMount = !reducedMotion && grid.cardTransitionController.snapshot?.superview === shell.view
+        let canceled = !grid.isPageTransitioning && grid.pageTransitionUpdate == nil && receipt.deadline.isCancelled
+        let visibleCalls = grid.collection.queries
+        let headerCalls = grid.headerAnimations
+        grid.finishNative()
+        returned()
+        var checks = ["detail-captures-outgoing-grid-with-original-online-timing": reducedMotion ||
+                        crossRouteSnapshotBeforeMount && grid.cardTransitionController.policy.durationOut == 0.12
+                        && grid.cardTransitionController.policy.durationIn == 0.16,
+                      "shared-snapshot-teardown-observes-local-receipt-already-revoked": detachedBeforeSnapshotTeardown,
+                      "detach-retires-local-receipt-before-online-mount": canceled,
+                      "old-local-batch-and-watchdog-cannot-finish-hidden-route":
+                        finishes == 0 && grid.collection.queries == visibleCalls && grid.headerAnimations == headerCalls,
+                      "late-local-receipt-does-not-cancel-online-owner": shell.hostedController === workshop && shell.transitionTicket == onlineTicket
+                        && (coldOnline && !reducedMotion ? onlineTicket != nil : onlineTicket == nil)]
+        if coldOnline && !reducedMotion {
+            workshopGrid.nativeItems = [online]
+            shell.displayHost()
+            checks["cold-workshop-still-reveals-own-cards"] = shell.transitionTicket == nil && grid.cardTransitionController.animations.last == 30
+        }
+        sidebar.click(.downloads)
+        returned()
+        checks["return-to-original-grid-does-not-revive-departed-completion"] =
+            shell.hostedController === grid && shell.children.count == 1 && shell.children.first === grid && !grid.isPageTransitioning && finishes == 0
+        sidebar.click(.playlist)
+        let fresh = grid.pageTransitionUpdate!
+        grid.complete(ticket: fresh.ticket, start: grid.appliedUpdateGeneration - 1)
+        checks["on-screen-local-route-still-publishes-one-completion"] =
+            !grid.isPageTransitioning && finishes == 1 && grid.headerAnimations == (reducedMotion ? 0 : 1)
+        return checks
+    }
+
+    static func nativeReadReentry() -> [String: Bool] {
+        let shell = DetailRouteProbe(), grid = WallpaperLibraryGridController(2)
+        let workshop = NSViewController(NSCollectionView(7))
+        grid.collection.nativeItems = [NSCollectionViewItem(10)]
+        shell.present(grid)
+        var finished = 0
+        grid.onPageTransitionFinished = { finished += 1 }
+        grid.transitionPage { grid.flip() }
+        let receipt = grid.pageTransitionUpdate!
+        grid.collection.onReadVisible = { [weak shell, weak workshop] in
+            if let workshop { shell?.present(workshop, online: true) }
+        }
+        grid.complete(ticket: receipt.ticket, start: 0)
+        return ["native-visibility-can-leave-and-not-finish-old-header-or-route":
+            grid.headerAnimations == 0 && finished == 0 && shell.hostedController === workshop && shell.transitionTicket != nil]
+    }
+
+    static func timeoutWithoutDetachment() -> [String: Bool] {
+        let host = DetailRouteProbe(), grid = WallpaperLibraryGridController(80)
+        grid.collection.nativeItems = [NSCollectionViewItem(190)]
+        host.present(grid)
+        var finishes = 0
+        grid.onPageTransitionFinished = { finishes += 1 }
+        grid.isAnimatingChanges = true
+        grid.transitionPage { grid.flip() }
+        let ticket = grid.pageTransitionUpdate!.ticket
+        grid.complete(ticket: ticket, start: 0)
+        let waits = grid.isPageTransitioning && finishes == 0
+        grid.complete(ticket: ticket, start: 0, timedOut: true)
+        grid.complete(ticket: ticket, start: 0, timedOut: true)
+        return ["watchdog-still-completes-the-mounted-local-page-once": waits && !grid.isPageTransitioning && finishes == 1
+            && grid.pageTransitionUpdate == nil && host.hostedController === grid && grid.headerAnimations == 0]
+    }
+
+    static func staleTimeoutCannotClearNewLocalRoute() -> [String: Bool] {
+        let host = DetailRouteProbe(), grid = WallpaperLibraryGridController(81)
+        grid.collection.nativeItems = [NSCollectionViewItem(191)]
+        host.present(grid)
+        var finishes = 0
+        grid.onPageTransitionFinished = { finishes += 1 }
+        grid.isAnimatingChanges = true
+        grid.transitionPage { grid.flip() }
+        let first = grid.pageTransitionUpdate!.ticket
+        grid.cardTransitionController.onCancel = { [weak grid] in
+            guard let grid else { return }
+            grid.transitionPage { grid.flip() }
+        }
+        grid.complete(ticket: first, start: 0, timedOut: true)
+        let newest = grid.pageTransitionUpdate?.ticket
+        let newerWasPreserved = newest != nil && newest != first && finishes == 0 && grid.isPageTransitioning
+        if let newest { grid.finishNative(); grid.complete(ticket: newest, start: 1) }
+        return ["old-cancel-cannot-complete-a-synchronously-installed-local-route":
+            newerWasPreserved && finishes == 1 && !grid.isPageTransitioning && grid.headerAnimations == 1]
+    }
+
+    static func synchronousMountReturnsWithLatestReceipt() -> [String: Bool] {
+        let shell = DetailRouteProbe(), grid = WallpaperLibraryGridController(9), online = NSViewController(NSCollectionView(8))
+        grid.collection.nativeItems = [NSCollectionViewItem(1)]
+        shell.present(grid)
+        grid.isAnimatingChanges = true
+        var finishes = 0
+        grid.onPageTransitionFinished = { finishes += 1 }
+        grid.transitionPage { grid.flip() }
+        let departed = grid.pageTransitionUpdate!
+        online.view.onMount = { [weak shell, weak grid] in
+            guard let shell, let grid else { return }
+            shell.present(grid)
+        }
+        shell.present(online, online: true)
+        let kept = shell.hostedController === grid && shell.children.count == 1 && grid.parent === shell
+            && online.parent == nil && shell.transitionTicket == nil && !grid.isPageTransitioning
+        grid.transitionPage { grid.flip() }
+        let newest = grid.pageTransitionUpdate!.ticket
+        let count = grid.headerAnimations
+        grid.complete(ticket: departed.ticket, start: 0, timedOut: true)
+        let oldCannotTouchNew = grid.pageTransitionUpdate?.ticket == newest && finishes == 0 && grid.headerAnimations == count
+        grid.finishNative(); grid.complete(ticket: newest, start: 1)
+        return ["synchronous-online-mount-return-retires-old-but-keeps-new-local-receipt":
+                    kept && oldCannotTouchNew && finishes == 1 && shell.hostedController === grid]
+    }
+
+    static func nativePreparationCanReplaceRoute() -> [String: Bool] {
+        func attempt(_ source: Int) -> Bool {
+            let host = DetailRouteProbe(), grid = WallpaperLibraryGridController(60)
+            let onlineGrid = NSCollectionView(61), workshop = NSViewController(onlineGrid)
+            grid.collection.nativeItems = [NSCollectionViewItem(200)]
+            host.present(grid)
+            var updates = 0
+            var finishes = 0
+            grid.onPageTransitionFinished = { finishes += 1 }
+            let depart: () -> Void = { [weak host, weak workshop] in
+                if let workshop { host?.present(workshop, online: true) }
+            }
+            if source == 0 {
+                grid.onHeaderCapture = depart
+            } else if source == 1 {
+                grid.cardTransitionController.onCapture = { [weak grid] in
+                    grid?.cardTransitionController.onCapture = nil
+                    depart()
+                }
+            } else {
+                grid.collection.onReadVisible = depart
+            }
+            grid.transitionPage { updates += 1; grid.flip() }
+            let newest = host.transitionTicket
+            let present = host.hostedController === workshop && newest != nil
+                && newest == host.currentTransitionController.active
+            let oldRetired = grid.pageTransitionUpdate == nil && !grid.isPageTransitioning
+                && grid.view.subviews.allSatisfy { $0.id != -50 }
+            onlineGrid.nativeItems = [NSCollectionViewItem(201)]; host.displayHost()
+            return present && oldRetired && updates == 0 && finishes == 0 && host.transitionTicket == nil
+                && grid.cardTransitionController.animations.last == 201
+        }
+        return ["header-capture", "card-capture", "visible-prepare"].enumerated().reduce(into: [:]) { checks, row in
+            checks[row.element] = attempt(row.offset)
+        }
+    }
+
+    static func compositionPresentationTail() -> [String: Bool] {
+        let host = DetailRouteProbe(), grid = WallpaperLibraryGridController(65)
+        let visiting = NSViewController(NSCollectionView(66))
+        let scope = LocalGridCompositionTail(host, grid)
+        grid.collection.nativeItems = [NSCollectionViewItem(250)]
+        host.present(grid)
+        scope.workspace.presentation.page = .playlist
+        grid.onHeaderCapture = { [weak host, weak visiting, weak scope] in
+            guard let host, let visiting, let scope else { return }
+            scope.workspace.presentation.page = .workshop
+            host.present(visiting, online: true)
+        }
+        scope.render(.init(page: .playlist), entering: true)
+        let obsoleteCannotRestoreGrid = scope.selectionOrTintWrites == 0 && scope.localUpdates == 0
+            && host.hostedController === visiting
+        grid.onHeaderCapture = nil
+
+        // A picker-driven page value may change immediately, while Combine
+        // schedules its own later App render on the main queue.
+        scope.workspace.presentation.page = .downloads
+        scope.duringUpdate = { [weak scope] in scope?.workspace.presentation.page = .workshop }
+        scope.render(.init(page: .downloads), entering: true)
+        let noStaleMount = scope.selectionOrTintWrites == 0 && scope.localUpdates == 1
+            && host.hostedController === visiting
+        scope.duringUpdate = nil
+        scope.workspace.presentation.page = .downloads
+        grid.view.onMount = { [weak host, weak visiting, weak scope] in
+            guard let host, let visiting, let scope else { return }
+            scope.workspace.presentation.page = .workshop
+            host.present(visiting, online: true)
+        }
+        scope.render(.init(page: .downloads), entering: true)
+        let noStaleFeedback = scope.selectionOrTintWrites == 0 && scope.localUpdates == 2 && host.hostedController === visiting
+        grid.view.onMount = nil
+        // Untainted operation for the equal-output control, not an aggregate
+        // whose result depends on how many earlier stale side effects ran.
+        let oldFeedback = scope.selectionOrTintWrites, oldUpdates = scope.localUpdates
+        scope.workspace.presentation.page = .downloads
+        scope.render(.init(page: .downloads), entering: true)
+        return ["aborted-native-preparation-cannot-remount-grid-or-publish-tint": obsoleteCannotRestoreGrid,
+                "unmounted-changed-local-page-cannot-override-current-page": noStaleMount,
+                "native-mount-supersession-cannot-publish-old-selection-or-tint": noStaleFeedback,
+                "accepted-local-detail-still-mounts-and-updates-feedback": scope.selectionOrTintWrites == oldFeedback + 1
+                    && scope.localUpdates == oldUpdates + 1 && host.hostedController === grid]
+    }
+
+    static func checks() -> [String: [String: Bool]] {
+        ["cold": singleRoute(false, true), "warm": singleRoute(false, false), "reduce": singleRoute(true, true),
+         "native": nativeReadReentry(), "timeout": timeoutWithoutDetachment(),
+         "newTimeout": staleTimeoutCannotClearNewLocalRoute(), "syncReturn": synchronousMountReturnsWithLatestReceipt(),
+         "front": nativePreparationCanReplaceRoute(), "composition": compositionPresentationTail()]
+    }
+}
+
+final class LocalGridCompositionTail {
+    struct State { let page: RoutePage }
+    struct Workspace { let presentation = RouteSelection() }
+    let workspace = Workspace()
+    let detail: DetailRouteProbe
+    let grid: WallpaperLibraryGridController
+    var duringUpdate: (() -> Void)?
+    var localUpdates = 0
+    var selectionOrTintWrites = 0
+    init(_ detail: DetailRouteProbe, _ grid: WallpaperLibraryGridController) {
+        self.detail = detail; self.grid = grid
+    }
+    func render(_ state: State, entering: Bool) {
+        let updateHeaderAndGrid = { [self] in localUpdates += 1; grid.flip(); duringUpdate?() }
+        // ACTUAL_LOCAL_PRESENTATION_TAIL
+        selectionOrTintWrites += 1
+    }
 }

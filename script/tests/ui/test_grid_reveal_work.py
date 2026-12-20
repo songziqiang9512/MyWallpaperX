@@ -18,6 +18,11 @@ def source_for_harness(read, *, original=False):
     controller = read("Shared/UI/GridCardTransitionController.swift")
     shell = read("Shell/AppKitDetailHostViewController.swift")
     author = read("Shared/UI/OnlineImageBrowserController.swift")
+    page = read("Shell/WallpaperLibraryGridController+PageTransition.swift")
+    composition = read("App/WallpaperLibraryWindowComposition.swift")
+    render = declaration(composition, "    func render()")
+    local_tail = render[render.index("        if entering, detail.hostedController === grid,"):
+                        render.index("        let selection = state.selectionState, items = state.queryResult.items")]
     steam = read("Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift")
     bindings = steam[steam.index("        let syncPublishers:"):steam.index("        service.$selectedBrowserItem")]
     direct = "visibleItems: collection.visibleItems()" if "visibleItems: @autoclosure" in controller else "collection: collection"
@@ -79,6 +84,11 @@ def source_for_harness(read, *, original=False):
         "// ACTUAL_PENDING_PRESENTATION": "\n".join(
             line for line in shell.splitlines() if line.startswith(pending)),
         "// ACTUAL_DETAIL_ROUTE": "\n".join(declaration(shell, marker) for marker in route_methods),
+        "// ACTUAL_LOCAL_PRESENTATION_TAIL": local_tail,
+        "// ACTUAL_LOCAL_PAGE_TRANSITION": "\n".join(declaration(page, marker) for marker in (
+            ("    @discardableResult\n    func transitionPage(" if "    @discardableResult\n    func transitionPage(" in page
+             else "    func transitionPage("), "    private func isPageReady(", "    private func finishPageTransition(",
+            "    func leavePageTransition(") if marker in page),
         "// ACTUAL_NAVIGATE_PAGE": declaration(read("App/WallpaperLibraryWindowComposition.swift"), "    private func navigatePage("),
         "// ACTUAL_MOUNT_INCOMING": declaration(controller, "    func mountIncoming(")
             if "    func mountIncoming(" in controller else "",
@@ -126,6 +136,7 @@ def source_for_harness(read, *, original=False):
 
 class GridRevealWorkTests(unittest.TestCase):
     def test_shell_author_and_steam_feedback(self):
+        self.maxDiff = None
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
             self.skipTest("Requires Swift 6.2 or later")
@@ -201,6 +212,34 @@ class GridRevealWorkTests(unittest.TestCase):
                                 "native query must not reveal a newly failing author",
                                 "cancel teardown cannot erase the ticket installed by a nested begin",
                             }, online_receipts)
+                        lifecycle = report["localGridRouteLifecycle"]
+                        self.assertEqual({key: len(checks) for key, checks in lifecycle.items()},
+                            {"cold": 8, "warm": 7, "reduce": 7, "native": 1, "timeout": 1, "newTimeout": 1, "syncReturn": 1, "front": 3, "composition": 4})
+                        retired_failures = {key: {check for check, ok in checks.items() if not ok}
+                                            for key, checks in lifecycle.items()}
+                        if label == "current" or "    func leavePageTransition(" in subprocess.check_output(
+                                ["git", "show", f"{base}:MyWallpaperX/Shell/WallpaperLibraryGridController+PageTransition.swift"],
+                                cwd=ROOT, text=True):
+                            self.assertFalse(any(retired_failures.values()), lifecycle)
+                        elif "    private func replaceHostedController(" in subprocess.check_output(
+                                ["git", "show", f"{base}:MyWallpaperX/Shell/AppKitDetailHostViewController.swift"],
+                                cwd=ROOT, text=True):
+                            stale = {"detach-retires-local-receipt-before-online-mount",
+                                "shared-snapshot-teardown-observes-local-receipt-already-revoked",
+                                "old-local-batch-and-watchdog-cannot-finish-hidden-route",
+                                "return-to-original-grid-does-not-revive-departed-completion",
+                                "on-screen-local-route-still-publishes-one-completion"}
+                            self.assertEqual(retired_failures, {"cold": stale, "warm": stale, "reduce": stale,
+                                "native": {"native-visibility-can-leave-and-not-finish-old-header-or-route"}, "timeout": set(),
+                                "newTimeout": {"old-cancel-cannot-complete-a-synchronously-installed-local-route"},
+                                "syncReturn": {"synchronous-online-mount-return-retires-old-but-keeps-new-local-receipt"},
+                                "front": {"header-capture", "card-capture", "visible-prepare"},
+                                "composition": {"aborted-native-preparation-cannot-remount-grid-or-publish-tint",
+                                    "unmounted-changed-local-page-cannot-override-current-page",
+                                    "native-mount-supersession-cannot-publish-old-selection-or-tint"}})
+                        print(label, mode, "local grid lifecycle",
+                              sum(map(len, lifecycle.values())) - sum(map(len, retired_failures.values())),
+                              "passed; failures:", {key: sorted(failed) for key, failed in retired_failures.items() if failed})
                         if reference_checks is None:
                             reference_checks = report["checks"]
                         self.assertEqual(report["checks"], reference_checks)

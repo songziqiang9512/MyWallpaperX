@@ -6243,6 +6243,7 @@
       "id": "main-library-window-composition",
       "patterns": [
         "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/App/WallpaperLibraryWindowComposition+PageChrome.swift",
         "MyWallpaperX/App/WallpaperLibraryRenderSignature.swift",
         "MyWallpaperX/App/WallpaperPlaylistPickerController.swift",

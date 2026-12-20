@@ -592,11 +592,13 @@ import Combine
             updateGrid()
         }
         if entering, detail.hostedController === grid, detail.animatesPageTransitions {
-            grid.transitionPage(updateHeaderAndGrid)
+            guard grid.transitionPage(updateHeaderAndGrid) else { return }
         } else {
             updateHeaderAndGrid()
         }
+        guard workspace.presentation.page == state.page else { return }
         detail.present(grid)
+        guard workspace.presentation.page == state.page, detail.hostedController === grid else { return }
         let selection = state.selectionState, items = state.queryResult.items
         let selected: WallpaperContentItem?
         if !selection.isSelecting, selection.references.count == 1, let target = selection.references.first {

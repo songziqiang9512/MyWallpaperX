@@ -50,6 +50,11 @@ final class AppKitDetailHostViewController: NSViewController {
         contentRevealGeneration &+= 1
         let generation = contentRevealGeneration
         clearPendingHandoff()
+        let outgoing = hostedController
+        if let grid = outgoing as? WallpaperLibraryGridController {
+            grid.onCardWillDisplay = nil
+            grid.leavePageTransition()
+        }
         // A committed transition clears its ticket but may leave the outgoing
         // snapshot in the host. The next page starts from a clean host.
         currentTransitionController.clearSnapshots()
@@ -57,8 +62,6 @@ final class AppKitDetailHostViewController: NSViewController {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
         }
-        let outgoing = hostedController
-        (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
         let animated = shouldAnimateIncoming
         let outgoingCollection = animated ? outgoing.flatMap { firstCollection(in: $0.view) } : nil
         let crossesOnlinePage = online || hostsOnlinePage

@@ -4,15 +4,24 @@ import AppKit
     /// Update immediately; the shared controller keeps outgoing cards alive as
     /// snapshots while incoming cards scale/fade in. Waiting 160 ms before
     /// `update` made large sidebar switches feel delayed.
-    func transitionPage(_ update: @escaping () -> Void) {
-        loadViewIfNeeded()
-        pageTransitionUpdate?.deadline.cancel()
+    @discardableResult
+    func transitionPage(_ update: @escaping () -> Void) -> Bool {
+        leavePageTransition()
         isPageTransitioning = true
-        let oldHeaderSnapshot = makeHeaderSnapshot()
+        let attempt = pageTransitionGeneration
+        loadViewIfNeeded()
+        guard pageTransitionGeneration == attempt else { return false }
+        let oldHeaderSnapshot = makeHeaderSnapshot(generation: attempt)
+        var keepHeaderSnapshot = false
+        defer { if !keepHeaderSnapshot { oldHeaderSnapshot?.removeFromSuperview() } }
+        guard pageTransitionGeneration == attempt else { return false }
         let ticket = cardTransitionController.begin(.routeChange, collection: collection,
             overlayHost: view, policy: .init(animated: true))
+        guard pageTransitionGeneration == attempt else { return false }
         cardTransitionController.prepareVisible(in: collection, for: ticket)
+        guard pageTransitionGeneration == attempt else { return false }
         animateHeaderSnapshotOut(oldHeaderSnapshot)
+        guard pageTransitionGeneration == attempt else { return false }
         let startingUpdate = appliedUpdateGeneration
         let deadline = DispatchWorkItem { [weak self] in
             self?.finishPageTransition(ticket, startingUpdate: startingUpdate, timedOut: true)
@@ -29,18 +38,31 @@ import AppKit
             }
         }, deadline)
         update()
+        guard pageTransitionUpdate?.ticket == ticket else { return false }
         view.layoutSubtreeIfNeeded()
-        guard pageTransitionUpdate?.ticket == ticket else { return }
+        guard pageTransitionUpdate?.ticket == ticket else { return false }
         pageTransitionUpdate?.schedule()
         // A route without a projection/batch receipt must still unblock the grid.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: deadline)
+        keepHeaderSnapshot = true
+        return pageTransitionGeneration == attempt
     }
 
-    private func makeHeaderSnapshot() -> NSView? {
+    /// The host may replace the shared card ticket independently. Retire
+    /// only the local page receipt; the caller owns any finished callback.
+    func leavePageTransition() {
+        pageTransitionGeneration &+= 1
+        pageTransitionUpdate?.deadline.cancel()
+        pageTransitionUpdate = nil
+        isPageTransitioning = false
+    }
+
+    private func makeHeaderSnapshot(generation: UInt64) -> NSView? {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let header = headerContent?.view, header.window != nil,
               let representation = header.bitmapImageRepForCachingDisplay(in: header.bounds) else { return nil }
         header.cacheDisplay(in: header.bounds, to: representation)
+        guard pageTransitionGeneration == generation else { return nil }
         let image = NSImage(size: header.bounds.size)
         image.addRepresentation(representation)
         let frame = header.convert(header.bounds, to: view)
@@ -53,6 +75,7 @@ import AppKit
         snapshot.wantsLayer = true
         snapshot.layer?.opacity = 1
         snapshot.setAccessibilityElement(false)
+        guard pageTransitionGeneration == generation else { return nil }
         view.addSubview(snapshot)
         return snapshot
     }
@@ -72,11 +95,12 @@ import AppKit
         }
     }
 
-    private func animateHeaderIn() {
+    private func animateHeaderIn(generation: UInt64) {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let header = headerContent?.view, header.superview != nil else { return }
         header.wantsLayer = true
         let transform = visualCenterScale(of: header, scale: 0.92)
+        guard pageTransitionGeneration == generation else { return }
         header.layer?.opacity = 0
         header.layer?.transform = transform
         addHeaderAnimation(header.layer, key: "opacity", from: 0, to: 1)
@@ -131,13 +155,14 @@ import AppKit
         guard let update = pageTransitionUpdate, update.ticket == ticket else { return }
         let ready = isPageReady(after: startingUpdate)
         guard ready || timedOut else { return }
-        update.deadline.cancel()
-        pageTransitionUpdate = nil
         if ready {
             cardTransitionController.commit(ticket, visibleItems: collection.visibleItems())
-            animateHeaderIn()
+            // Visibility and layer calls can synchronously mount a new route.
+            guard pageTransitionUpdate?.ticket == ticket else { return }
+            animateHeaderIn(generation: pageTransitionGeneration)
         } else { cardTransitionController.cancel(ticket) }
-        isPageTransitioning = false
+        guard pageTransitionUpdate?.ticket == ticket else { return }
+        leavePageTransition()
         onPageTransitionFinished?()
     }
 }

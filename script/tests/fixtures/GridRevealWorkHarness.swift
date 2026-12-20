@@ -415,7 +415,8 @@ final class SteamProbe {
         expect(steam.states.last == .grid, "empty first page may still have further results")
 
         let report = try! JSONSerialization.data(withJSONObject: ["checks": checks, "work": work,
-            "steamRouteReceipts": steamRouteReceiptChecks(), "onlineRouteReceipts": onlineAuthorRouteChecks()], options: [.sortedKeys])
+            "steamRouteReceipts": steamRouteReceiptChecks(), "onlineRouteReceipts": onlineAuthorRouteChecks(),
+            "localGridRouteLifecycle": LocalGridRouteLifecycle.checks()], options: [.sortedKeys])
         print(String(decoding: report, as: UTF8.self))
     }
 }
