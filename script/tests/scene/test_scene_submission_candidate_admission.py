@@ -14,16 +14,27 @@ PRODUCT = ROOT / (
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/SceneSubmissionCandidateAdmissionHarness.swift"
 
 
+TAIL_PRODUCT = PRODUCT.with_name("SceneResolvedMaterialSubmissionCoordinator+Lifecycle.swift")
+TAIL_FIXTURE = FIXTURE.with_name("SceneSubmissionTailReceiptHarness.swift")
+
+
 class SceneSubmissionCandidateAdmissionTests(unittest.TestCase):
-    def check_mode(self, mode: str) -> None:
+    def check_mode(self, mode: str, *, tails: bool = False) -> None:
         compiler = shutil.which("swiftc")
         if compiler is None:
             self.skipTest("swiftc is unavailable")
-        product = PRODUCT.read_text(encoding="utf-8")
-        start = product.index("    func candidateIsCommitReadyLocked(")
-        end = product.index("    /// Installed before the first allocation", start)
-        fixture = FIXTURE.read_text(encoding="utf-8")
-        source = fixture.replace("/* CANDIDATE */", "\n" + product[start:end])
+        if tails:
+            product = TAIL_PRODUCT.read_text(encoding="utf-8")
+            start = product.index("    func historyPinMatches(")
+            end = product.index("    func mappingGenerationLocked(", start)
+            fixture = TAIL_FIXTURE.read_text(encoding="utf-8")
+            source = fixture.replace("/* RECEIPT_VALIDATION */", "\n" + product[start:end])
+        else:
+            product = PRODUCT.read_text(encoding="utf-8")
+            start = product.index("    func candidateIsCommitReadyLocked(")
+            end = product.index("    /// Installed before the first allocation", start)
+            fixture = FIXTURE.read_text(encoding="utf-8")
+            source = fixture.replace("/* CANDIDATE */", "\n" + product[start:end])
         with tempfile.TemporaryDirectory(prefix="mwx-scene-candidate-") as directory:
             scratch = Path(directory)
             main = scratch / "main.swift"
@@ -44,3 +55,9 @@ class SceneSubmissionCandidateAdmissionTests(unittest.TestCase):
 
     def test_submission_authority_optimized(self) -> None:
         self.check_mode("-O")
+
+    def test_history_and_transition_receipts_unoptimized(self) -> None:
+        self.check_mode("-Onone", tails=True)
+
+    def test_history_and_transition_receipts_optimized(self) -> None:
+        self.check_mode("-O", tails=True)

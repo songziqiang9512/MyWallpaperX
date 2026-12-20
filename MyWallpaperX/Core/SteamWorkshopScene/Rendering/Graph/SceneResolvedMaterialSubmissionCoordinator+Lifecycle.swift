@@ -305,16 +305,18 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         tails.allSatisfy { effect, tail in
             let state = tail.state
             let identities = state.historyClosureIdentities
-            let readable = state.logicalMapping.filter {
-                identities.contains($0.key) && $0.value.contentGeneration > 0
+            guard resourcesMatchMapping(
+                tail.persistentResources, mapping: state.logicalMapping,
+                allocationGeneration: state.allocationGeneration
+            ) else { return false }
+            // A tail must cover the history closure; other readable
+            // resources still need valid receipts without becoming pinned history.
+            var tokens = Set<State.PhysicalToken>()
+            for identity in identities {
+                guard let version = state.logicalMapping[identity],
+                      version.contentGeneration > 0 else { return false }
+                tokens.insert(version.token)
             }
-            guard Set(readable.keys) == identities,
-                  resourcesMatchMapping(
-                      tail.persistentResources,
-                      mapping: state.logicalMapping,
-                      allocationGeneration: state.allocationGeneration
-                  ) else { return false }
-            let tokens = Set(readable.values.map(\.token))
             return historyPinMatches(
                 tail.historyPin,
                 effect: effect,
@@ -337,7 +339,10 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
             value.persistentResources,
             mapping: next.logicalMapping,
             allocationGeneration: next.allocationGeneration
-        ), Set(value.persistentResources.keys) == next.historyClosureIdentities,
+        ), value.persistentResources.count == next.historyClosureIdentities.count,
+           next.historyClosureIdentities.allSatisfy({
+               value.persistentResources[$0] != nil
+           }),
            physicalMapping(next) == transaction.mappingAfter.mapValues(\.token),
            SceneGraphRenderTargetLease.graphSamplingMatches(
                value.effectOutputResource,
@@ -362,24 +367,25 @@ nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
         mapping: [Graph.TextureIdentity: State.VersionedResource],
         allocationGeneration: UInt64?
     ) -> Bool {
-        let readable = mapping.filter { $0.value.contentGeneration > 0 }
-        guard Set(resources.keys) == Set(readable.keys),
-              let allocationGeneration else { return false }
-        return readable.allSatisfy { identity, versioned in
+        guard let allocationGeneration else { return false }
+        var readableCount = 0
+        for (identity, versioned) in mapping where versioned.contentGeneration > 0 {
+            readableCount += 1
             guard let resource = resources[identity],
                   SceneGraphRenderTargetLease.graphSamplingMatches(
-                      resource,
-                      descriptor: versioned.descriptor
+                      resource, descriptor: versioned.descriptor
                   ),
                   resource.publication.requestIdentity == .graph(identity),
                   resource.resourceGeneration == versioned.contentGeneration,
-                  resource.publication.contentGeneration
-                    == versioned.contentGeneration,
+                  resource.publication.contentGeneration == versioned.contentGeneration,
                   case let .provider(.graph(generation, token)) =
-                    resource.publication.candidate.identity else { return false }
-            return generation == allocationGeneration
-                && token == versioned.token.rawValue
+                      resource.publication.candidate.identity,
+                  generation == allocationGeneration,
+                  token == versioned.token.rawValue else { return false }
         }
+        // Each readable mapping key matched one distinct resource.
+        // Count equality also rejects resources absent from that mapping.
+        return readableCount == resources.count
     }
 
     func mappingGenerationLocked(previous: Tail?, next: State) -> UInt64? {

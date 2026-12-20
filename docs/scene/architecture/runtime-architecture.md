@@ -237,7 +237,7 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 
 因此这两种生命周期取消在真实 GPU completed 后直接沿原 cancelled 终态退休，不能复用 commit 校验，也不对已封口内部载荷再建一套去重/消费许可。原 `terminalizeLedgerLocked` 按唯一 ledger ID 原子取走记录，command-buffer 注册挡旧回调；重复完成不能重复发布或释放。 同一个 pending 配件若有多个 command buffer，任一失败仍须等全部 terminal，再沿原失败分类。完成方直接归并各状态；登记表按 active ledger、pending 和已准备输出的真实可达性裁剪，成员不变时保留原表。具名完成图只在读需求实际缩小时裁剪，不按最新活动反推既有 GPU 借用期。未到 GPU terminal 的资源继续由 pending 持有，sceneColor 的失败完成只释放、不提升版本。GPU failed、reprepare、device/executor 或未知原因仍沿原失败分类，不能通过过滤日志或修改测量器冒充修复。
 
-准备阶段在原锁内按顺序逐 stage 检查唯一 effect、同代 lease、状态与历史令牌。等量与逐项核对替代重复建集合，错配或空令牌条目仍拒绝。准备与完成共用 tail 投影：不完整的准备失败，完成重放保留原 tail，只有完成路径带历史 pin。
+准备阶段在原锁内按顺序逐 stage 检查唯一 effect、同代 lease、状态与历史令牌。等量与逐项核对替代重复建集合，错配或空令牌条目仍拒绝。准备与完成共用 tail 投影：不完整的准备失败，完成重放保留原 tail，只有完成路径带历史 pin。 提交、重放与正常完成逐项核对可读映射和发布收据，并用已核对的数量拒绝额外资源；不构造临时映射或两侧键集合。历史 pin 只覆盖原闭包的令牌，其他可读收据仍按原身份验证；失败与取消路径不提升历史。
 
 验收使用原 reserve/encode/mark/seal 后调用真实 invalidate 的路径，覆盖 surfaceStop/sceneSwitch、池失效和非空 sceneColor/history、尾帧保留、重复回调与 GPU 失败；对原 bad seal、ticket 复用和正常 commit 保留独立反例。不用手工构造未消费的 sealed ledger 作为取消重认证的依据，不新增取消 owner、shadow state 或 ordinary-frame 工作。
 
