@@ -127,6 +127,8 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
     }
 }
 
+nonisolated final class ThumbnailCallbackOwner {}
+
 @main enum VideoThumbnailGeneratorChecks {
     @MainActor static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
@@ -295,9 +297,26 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
 
         let stale = root.appendingPathComponent("stale.mp4")
         let staleHold = observed.holdNext(stale)
-        request("stale", stale)
+        weak var firstRetiredOwner: ThumbnailCallbackOwner?
+        weak var peerRetiredOwner: ThumbnailCallbackOwner?
+        do {
+            let firstOwner = ThumbnailCallbackOwner(), peerOwner = ThumbnailCallbackOwner()
+            firstRetiredOwner = firstOwner
+            peerRetiredOwner = peerOwner
+            manager.generateThumbnail(for: stale) { output in
+                withExtendedLifetime(firstOwner) { results.record("stale", output?.path) }
+            }
+            manager.generateThumbnail(for: stale) { output in
+                withExtendedLifetime(peerOwner) { results.record("stale-peer", output?.path) }
+            }
+        }
         let staleEntered = pump { staleHold.didEnter }
+        let retainedWhileActive = firstRetiredOwner != nil && peerRetiredOwner != nil
         manager.clearPreviewCacheArtifacts()
+        checks["clearDischargesCoalescedConsumersBeforeTheOldAVReturns"] = staleEntered && retainedWhileActive
+            && pump { results.count("stale") == 1 && results.count("stale-peer") == 1 }
+            && results.path("stale") == nil && results.path("stale-peer") == nil
+            && firstRetiredOwner == nil && peerRetiredOwner == nil
         let replacementHold = observed.holdNext(stale)
         request("stale-retry", stale)
         let replacementEntered = pump { replacementHold.didEnter }
@@ -439,8 +458,16 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && observed.count(source) == 1
 
         let oldHold = observed.holdNextResult(source)
-        request("old-revision-AV", size: .init(width: 256, height: 256, mode: .fill))
+        weak var retiredRevisionOwner: ThumbnailCallbackOwner?
+        do {
+            let callbackOwner = ThumbnailCallbackOwner()
+            retiredRevisionOwner = callbackOwner
+            manager.generateThumbnail(for: source, request: .init(width: 256, height: 256, mode: .fill)) { output in
+                withExtendedLifetime(callbackOwner) { results.record("old-revision-AV", output?.path) }
+            }
+        }
         let oldEntered = pump { oldHold.didEnter }
+        let oldConsumerRetained = retiredRevisionOwner != nil
         var oldStat = stat(), newStat = stat()
         precondition(stat(sourcePath, &oldStat) == 0 && stat(next.path, &newStat) == 0)
         precondition(rename(next.path, sourcePath) == 0)
@@ -458,6 +485,8 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let newEntered = pump { replacementHold.didEnter }
         checks["newVersionSettlesOldWaiterBeforeLateAVReturns"] = oldEntered && newEntered
             && pump { results.count("old-revision-AV") == 1 } && results.path("old-revision-AV") == nil
+        checks["replacedSourceDischargesItsConsumerBeforeTheOldAVReturns"] = oldEntered && newEntered
+            && oldConsumerRetained && results.count("old-revision-AV") == 1 && retiredRevisionOwner == nil
         oldHold.release.signal()
         let oldDrained = pump {
             guard manager.previewTasks.permitsThumbnailWork else { return false }
