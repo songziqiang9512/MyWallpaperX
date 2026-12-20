@@ -309,6 +309,8 @@ Geometry 的 primary named 输入表示 provider 自身的 authored-local 色图
 
 预约与实际 publication 复用原 provider/epoch 唯一 target。沿既有 named 资源约定，physical 与 mapped 均为实际 raster 像素尺寸，UV 为 identity；超过 pool 的2048边长时等比缩小 target，投影仍用 authoredSize，不能用 target 像素重新缩放 mesh。所选 candidate 在预约和发布时提供相同 metadata；本条不改变全局 Resolution、reduction 或作者参数单位，也不把 raw atlas 冒充已执行 geometry/FX 的色图。
 
+Geometry 的 authored 宽高在 named 预约时须在原像素容差内且可表示为整数；超出整数范围的有限值仍是无效局部范围，不终止宿主。未超过范围的大画布保原 2048 等比限制与作者设计单位。普通投影范围用同一四角极值规则；Utility 已算出的三个投影角直接给范围计算，只补第四角，不改投影、UV 或实际资源身份。
+
 原 GeometryProduct、FrameRuntime、Program 与唯一 compositor 分别承接 source/pose、预约发布、取样和作者位输出，不新增坐标 owner、consumer 专属 target 或缓存。退役仅供旧 exact-placement 准入使用的两套世界 MVP 比较及传递/计算；owner、安装 generation/atlas、有效 authored extent、当前 pose、frame epoch、graph 色源尺寸与真实 encode/资源寿命边界保留。缺源或普通视觉失败沿原局部降级；错误身份不能借此通放。
 
 普通graph供货另用真实隐藏provider→effect→named→模型的非恒条带，核直接缩放与等价父层缩放/ID/资源/变量改名后，纹理extent及模型像素保持；健康后缀/阴影和raw无效果供货不变，非named普通图层仍保原显示密度。实际水滴93必须由3840×1920源得到2048×1024 graph/named并供115恢复细线；不改作者scale、素材、调色或算法参数。独立作者另核主合成与GPU，不由尺寸恢复自动授官方RGB一致或尖端发光已修。
