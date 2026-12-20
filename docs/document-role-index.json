@@ -1190,9 +1190,9 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d5296cf8e71edf415f4507141f3daa2c121dd906f010ad3954bf0da8fcf803a2",
+        "sourceSHA256": "f2c91459d73eb502db4480176decf974775c62898199b3e13b78f828724e6719",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
       }
     },

@@ -217,6 +217,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
               let requestID = currentRequest?.id else {
             return
         }
+        // A queued finish/failure from the dead document cannot settle recovery.
+        navigationOwnershipByScreen.removeValue(forKey: screenID)
         phase = .launching
         invalidatePresentation(on: surface)
         clearAudioSpectrumDemand(for: screenID)
