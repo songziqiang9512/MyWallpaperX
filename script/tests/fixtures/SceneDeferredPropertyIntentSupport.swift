@@ -82,10 +82,28 @@ final class FixtureView {
 
 final class FixtureSound {
     var accepts = true
+    var hasSources = true
     var applies = 0
+    var frameApplies = 0
+    var lastFrame: UInt64?
+    var lastExcluding: Set<Int> = []
+    var lastFrameOwners: Set<Int> = []
+    var lastPropertyOwners: Set<Int> = []
+    var lastPropertyFrame: UInt64?
     func canApply(userValues: [SceneDynamicTarget: SceneDynamicValue]) -> Bool { accepts }
     func apply(userValues: [SceneDynamicTarget: SceneDynamicValue], committedSnapshot: SceneDynamicSnapshot?,
-               committedHandleVolumeLayerIDs: Set<Int>) { applies += 1 }
+               committedHandleVolumeLayerIDs: Set<Int>) {
+        applies += 1
+        lastPropertyFrame = committedSnapshot?.frameIndex
+        lastPropertyOwners = committedHandleVolumeLayerIDs
+    }
+    func apply(snapshot: SceneDynamicSnapshot, excludingLayerIDs: Set<Int>,
+               committedHandleVolumeLayerIDs: Set<Int>) {
+        frameApplies += 1
+        lastFrame = snapshot.frameIndex
+        lastExcluding = excludingLayerIDs
+        lastFrameOwners = committedHandleVolumeLayerIDs
+    }
 }
 
 struct FixtureRuntimeInput { let propertyBindingProgram: ScenePropertyBindingProgram }
@@ -95,9 +113,14 @@ struct FixtureDeviceResources {
     let staticModels = FixtureStaticModels()
 }
 struct FixtureScriptProgram { var generation: UInt64 = 1 }
-struct FixtureLayerRuntime {
+final class FixtureLayerRuntime {
     struct Snapshot { var destroyedAuthoredLayerIDs: Set<Int> = [] }
-    var committedHandleVolumeLayerIDs: Set<Int> = []
+    var soundOwnerReads = 0
+    var committedSoundOwners: Set<Int> = []
+    var committedHandleVolumeLayerIDs: Set<Int> {
+        soundOwnerReads += 1
+        return committedSoundOwners
+    }
     func snapshot() -> Snapshot { .init() }
 }
 struct SceneDesktopWallpaperLaunchContext {
@@ -146,9 +169,7 @@ final class SceneDesktopWallpaperSession {
     var pendingDeferredLayerVisibilityUpdate: PendingDeferredLayerVisibilityUpdate?
     var evaluationTransaction = SceneEvaluationTransaction()
     init(_ context: SceneDesktopWallpaperLaunchContext) { launchContext = context }
-    func commitSceneDynamicEvaluation(_ pending: SceneEvaluationTransaction.PendingEvaluation) {
-        evaluationTransaction.commit(pending)
-    }
+    // PRODUCT_SOUND_OUTPUT
     func promoteAutomaticTextures() {}
     func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
                             in context: SceneDesktopWallpaperLaunchContext) {}

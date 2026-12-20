@@ -224,7 +224,11 @@ extension Harness {
         let owner = SceneDynamicTarget.layer(layerID: 20, field: .origin)
         let peer = SceneDynamicTarget.layer(layerID: 20, field: .scale)
         let seed = runtime.authoredLayerDefinitions.first { $0.target == target }?.authoredValue
-        var facts = ["prepared_sound_seed_exists_without_an_attached_script": seed == .scalar(0.25)]
+        let updatedTransform = runtime.apply([mutation(20, dynamic: false, fields: [.origin], ownerTarget: owner)])
+        var facts = ["prepared_sound_seed_exists_without_an_attached_script": seed == .scalar(0.25),
+            "unrelated_committed_values_do_not_grant_handle_provenance": succeeded(updatedTransform)
+                && runtime.snapshot().authoredLayerValues[owner] != nil
+                && runtime.committedHandleVolumeLayerIDs.isEmpty]
         var raw = true, preflightOnly = true
         for volume in [0.0, 0.5, 1.0] {
             let before = runtime.snapshot()
@@ -272,6 +276,10 @@ extension Harness {
                 && runtime.snapshot().authoredLayerValues[peer] == .vector3(2,3,4)
         }
         facts["invalid_volume_rejects_whole_owner_and_keeps_peer"] = rejects
+        let retired = runtime.apply([mutation(10, dynamic: false, kind: .destroy, ownerTarget: owner)])
+        facts["retiring_last_volume_owner_preserves_unrelated_values"] = succeeded(retired)
+            && runtime.committedHandleVolumeLayerIDs.isEmpty
+            && runtime.snapshot().authoredLayerValues[owner] != nil
         return facts
     }
     static func rawLayerColors() -> [String: Bool] {

@@ -11,7 +11,8 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     }
     /// Prepared definitions grant no handle writes; only committed setters do.
     var committedHandleVolumeLayerIDs: Set<Int> {
-        Set(authoredLayerValues.keys.compactMap {
+        guard !authoredLayerValues.isEmpty else { return [] }
+        return Set(authoredLayerValues.keys.compactMap {
             guard case let .layer(layerID, .volume) = $0 else { return nil }
             return layerID
         })

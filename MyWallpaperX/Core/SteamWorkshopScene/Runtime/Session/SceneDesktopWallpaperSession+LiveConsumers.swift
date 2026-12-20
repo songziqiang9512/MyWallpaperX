@@ -277,9 +277,11 @@ extension SceneDesktopWallpaperSession {
         let previousUserValues = context.liveState.userValues
         reseedNamedMaterialInputs(in: context, candidate: candidateLiveState)
         context.liveState = candidateLiveState
-        soundPlaybackRegistry?.apply(userValues: candidateLiveState.userValues,
-            committedSnapshot: evaluationTransaction.committedSnapshot,
-            committedHandleVolumeLayerIDs: context.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs)
+        if let soundPlaybackRegistry, soundPlaybackRegistry.hasSources {
+            soundPlaybackRegistry.apply(userValues: candidateLiveState.userValues,
+                committedSnapshot: evaluationTransaction.committedSnapshot,
+                committedHandleVolumeLayerIDs: context.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs)
+        }
         launchContext = context
         refreshPausedBloom(previousUserValues: previousUserValues, in: context)
         return true
@@ -412,9 +414,11 @@ extension SceneDesktopWallpaperSession {
             context.materialAssetCatalog.replaceConditionalAssets(updates.assets)
             for surface in adoptedSurfaces { surface.metalView.replacePreparedBaseImages(updates.baseImages) }
         }
-        soundPlaybackRegistry?.apply(userValues: candidateLiveState.userValues,
-            committedSnapshot: evaluationTransaction.committedSnapshot,
-            committedHandleVolumeLayerIDs: context.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs)
+        if let soundPlaybackRegistry, soundPlaybackRegistry.hasSources {
+            soundPlaybackRegistry.apply(userValues: candidateLiveState.userValues,
+                committedSnapshot: evaluationTransaction.committedSnapshot,
+                committedHandleVolumeLayerIDs: context.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs)
+        }
         adoptedSurfaces.forEach {
             $0.metalView.commitPreparedDeferredBaseImages(
                 layerIDs: pending.layerIDs

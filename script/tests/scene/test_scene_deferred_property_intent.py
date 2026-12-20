@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SESSION = SCENE / "Runtime/Session/SceneDesktopWallpaperSession.swift"
 LIVE_CONSUMERS = SCENE / "Runtime/Session/SceneDesktopWallpaperSession+LiveConsumers.swift"
+FRAME_LIFECYCLE = SCENE / "Runtime/Session/SceneDesktopWallpaperSession+FrameDriverLifecycle.swift"
 PROPERTY_SOURCES = [
     SCENE / "Format/SceneJSONValue.swift",
     SCENE / "Systems/Properties/SceneUserProperty.swift",
@@ -67,7 +68,12 @@ class SceneDeferredPropertyIntentTests(unittest.TestCase):
         shell = directory / "SessionShell.swift"
         layer_bridge = SCENE / "Systems/Script/SceneScriptLayerHandleBridge.swift"
         layer_id = declaration(layer_bridge.read_text(encoding="utf-8"), "static func layerID(for target:")
+        lifecycle_source = Path(os.environ.get(
+            "MWX_SCENE_DEFERRED_SOUND_FRAME_SOURCE", str(FRAME_LIFECYCLE)))
+        sound_output = declaration(lifecycle_source.read_text(encoding="utf-8"),
+                                   "func commitSceneDynamicEvaluation(")
         shell.write_text(SHELL.replace("// PRODUCT_PENDING_DECLARATION", pending)
+                         .replace("// PRODUCT_SOUND_OUTPUT", sound_output)
                          + "\nenum SceneScriptLayerMutationBridge {\n" + layer_id + "\n}\n", encoding="utf-8")
         # The pre-fix owner may still contain apply. This assembles that exact
         # method without copying its algorithm into the test's fixture.
@@ -81,7 +87,8 @@ class SceneDeferredPropertyIntentTests(unittest.TestCase):
         harness.write_text(HARNESS, encoding="utf-8")
         binary = directory / "deferred-property-intent"
         compilation = subprocess.run(
-            ["swiftc", *(str(path) for path in PROPERTY_SOURCES),
+            ["swiftc", os.environ.get("MWX_SCENE_PROPERTY_SWIFT_MODE", "-Onone"),
+             *(str(path) for path in PROPERTY_SOURCES),
              str(shell), str(owner), str(harness), "-module-cache-path",
              str(directory / "module-cache"), "-o", str(binary)],
             capture_output=True, text=True, timeout=120,
@@ -292,6 +299,16 @@ class SceneDeferredPropertyIntentTests(unittest.TestCase):
         self.assertEqual(result["final"]["revision"], 1)
         self.assertEqual(result["final"]["requests"], [])
         self.assert_committed(result["final"], [False, False], [])
+
+    def test_sound_gain_queries_only_the_live_consumer_without_skipping_model_commit(self) -> None:
+        observed = self.result["soundPublication"]
+        self.assertEqual(observed["inactiveReads"], [0, 0, 0], observed)
+        self.assertEqual(observed["allRevisions"], [1, 2, 3], observed)
+        self.assertEqual(observed["modelFrames"], [17, 18, 19], observed)
+        self.assertEqual(observed["activeGain"], [1, 19, 2, 91], observed)
+        self.assertEqual(observed["activeOwners"], [[12, 51], [12, 51]], observed)
+        self.assertEqual(observed["activeProperty"], [1, 19], observed)
+        self.assertEqual(observed["accepted"], [True, True, True], observed)
 
     def test_sound_rejection_preserves_current_at_admission_and_promotion(self) -> None:
         admission = self.result["soundAdmission"]

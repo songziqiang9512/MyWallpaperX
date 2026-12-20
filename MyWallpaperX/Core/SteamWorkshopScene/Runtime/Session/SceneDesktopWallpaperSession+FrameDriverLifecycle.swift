@@ -320,7 +320,8 @@ extension SceneDesktopWallpaperSession {
         excludingLayerIDs: Set<Int> = []
     ) {
         evaluationTransaction.commit(pending)
-        soundPlaybackRegistry?.apply(snapshot: pending.snapshot, excludingLayerIDs: excludingLayerIDs,
+        guard let soundPlaybackRegistry, soundPlaybackRegistry.hasSources else { return }
+        soundPlaybackRegistry.apply(snapshot: pending.snapshot, excludingLayerIDs: excludingLayerIDs,
             committedHandleVolumeLayerIDs: launchContext?.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs ?? [])
     }
 

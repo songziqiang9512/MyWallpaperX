@@ -436,7 +436,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchFrameSchema.swift",
         "script/tests/fixtures/SceneScriptBooleanReturnChecks.swift",
         "script/tests/fixtures/SceneScriptBooleanVisibilityHarness.swift",
-        "script/tests/fixtures/SceneScriptProjectVisibilityChecks.swift"
+        "script/tests/fixtures/SceneScriptProjectVisibilityChecks.swift",
+        "script/tests/scene/test_scene_script_dynamic_layer_runtime.py",
+        "script/tests/fixtures/SceneScriptDynamicLayerRuntimeHarness.swift"
       ],
       "modules": [
         "test_scene_script_dynamic_layer_runtime",
@@ -838,6 +840,10 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneSoundPlaybackRegistry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriverLifecycle.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+LiveConsumers.swift",
+        "script/tests/fixtures/SceneDeferredPropertyIntentSupport.swift",
+        "script/tests/fixtures/SceneDeferredPropertyIntentHarness.swift",
+        "script/tests/scene/test_scene_deferred_property_intent.py",
         "script/tests/scene/test_scene_sound_playback_program.py",
         "script/tests/fixtures/SceneSoundPlaybackRegistryHarness.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift",
@@ -847,7 +853,8 @@
       "modules": [
         "test_scene_sound_playback_program",
         "test_scene_sound_script_commands",
-        "test_scene_script_sound_volume"
+        "test_scene_script_sound_volume",
+        "test_scene_deferred_property_intent"
       ]
     },
     {
