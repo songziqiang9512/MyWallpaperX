@@ -491,6 +491,18 @@ BINDING_CHECKS = r'''
         url: folder.appendingPathComponent("bundled.png"), prepared: context, expectedReads: 0)
     try run("prepared-preset", key: "renamedMedia", kind: nil, raw: "images/alternate.png", expectedKind: .pathlikePreset,
         url: images.appendingPathComponent("alternate.png"), prepared: context, expectedReads: 0)
+    let emptyContext = SteamWorkshopService.WebAuthorBindingContext(
+        candidateRoots: [.init(source: .recordFolder, url: folder)], pathlikePresetValues: [:])
+    try run("prepared-empty-preset", key: "renamedMedia", kind: .text, raw: #"images\alternate.png"#,
+        expectedKind: nil, url: nil, prepared: emptyContext, expectedReads: 0)
+    try run("prepared-empty-explicit-file", key: "renamedMedia", kind: .file, raw: #"images\alternate.png"#,
+        expectedKind: .file, url: images.appendingPathComponent("alternate.png"), prepared: emptyContext, expectedReads: 0)
+    try run("prepared-empty-explicit-directory", key: "renamedMedia", kind: .directory, raw: "slides",
+        expectedKind: .directory, url: slides, prepared: emptyContext, expectedReads: 0)
+    try run("live-normalized-preset-key", key: " RENAMEDMEDIA ", kind: .text, raw: #"images\alternate.png"#,
+        expectedKind: .pathlikePreset, url: images.appendingPathComponent("alternate.png"), expectedReads: 1)
+    try run("live-whitespace-value", key: "renamedMedia", kind: .text, raw: " \n\t",
+        expectedKind: nil, url: nil, expectedReads: 0)
     let liveDefinitions = (0..<120).map { index in
         SteamWorkshopWebPropertyDefinition(key: "note\(index)", title: "Note", kind: .text,
             runtimeType: "text", order: index, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
