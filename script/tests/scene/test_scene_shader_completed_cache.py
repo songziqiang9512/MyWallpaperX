@@ -174,16 +174,32 @@ import Foundation
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let manager = FileManager.default
         try manager.createDirectory(at: root, withIntermediateDirectories: false)
-        let fixtures = ["old.json", "mid.bin", "new.json", ".hidden"]
+        // Retention is by directory entry with no extension or type filter.
+        let fixtures = ["old.json", "old-subdirectory", "mid.bin", "new", ".hidden"]
         for (i, name) in fixtures.enumerated() {
             let url = root.appendingPathComponent(name)
-            try Data([1]).write(to: url)
+            if name == "old-subdirectory" {
+                try manager.createDirectory(at: url, withIntermediateDirectories: false)
+                try Data([2]).write(to: url.appendingPathComponent("nested"))
+            } else {
+                try Data([1]).write(to: url)
+            }
             try manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(i * 60))],
                                       ofItemAtPath: url.path)
         }
+        func remaining() throws -> Set<String> { Set(try manager.contentsOfDirectory(atPath: root.path)) }
+        SceneShaderCacheDiskRetention.prune(root, retainedEntryLimit: 4)
+        let unchanged = try remaining()
+        precondition(unchanged == Set(fixtures))
         SceneShaderCacheDiskRetention.prune(root, retainedEntryLimit: 2)
-        let remaining = try manager.contentsOfDirectory(atPath: root.path)
-        precondition(Set(remaining) == Set(["mid.bin", "new.json", ".hidden"]))
+        let trimmed = try remaining()
+        precondition(trimmed == ["mid.bin", "new", ".hidden"])
+        SceneShaderCacheDiskRetention.prune(root, retainedEntryLimit: 0)
+        let cleared = try remaining()
+        precondition(cleared == [".hidden"])
+        let missing = root.appendingPathComponent("not-created", isDirectory: true)
+        SceneShaderCacheDiskRetention.prune(missing, retainedEntryLimit: 2)
+        precondition(!manager.fileExists(atPath: missing.path))
     }
 }
 """, arguments=["cache-dir"])
@@ -225,9 +241,13 @@ import Foundation
             harness = root / "Main.swift"
             harness.write_text(source)
             binary = root / "checks"
-            subprocess.run(["swiftc", "-module-cache-path", str(root / "cache"),
-                str(storage), str(harness), "-o", str(binary)], check=True)
-            subprocess.run([str(binary), *(str(root / path) for path in arguments)], check=True)
+            for mode in ("-Onone", "-O"):
+                with self.subTest(mode=mode):
+                    subprocess.run(["swiftc", mode, "-module-cache-path", str(root / "cache"),
+                        str(storage), str(harness), "-o", str(binary)], check=True)
+                    work = root / mode.removeprefix("-")
+                    work.mkdir()
+                    subprocess.run([str(binary), *(str(work / path) for path in arguments)], check=True)
 
 
 if __name__ == "__main__":
