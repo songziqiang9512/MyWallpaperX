@@ -206,7 +206,7 @@ class SystemAudioSpectrumOwnerTests(unittest.TestCase):
         core = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core'
         settings = (core / 'WallpaperManager+PlaybackSettings.swift').read_text()
         manager = (core / 'WallpaperManager.swift').read_text()
-        switching = (core / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        switching = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         application = (core / 'WallpaperManager+WallpaperApplication.swift').read_text()
         audio = (PLAYBACK / 'WallpaperEngine+SystemAudioSpectrum.swift').read_text()
         execution = (PLAYBACK / 'WallpaperEngine+SwitchExecution.swift').read_text()
@@ -530,10 +530,12 @@ extension Notification.Name {
             '    func seedEngineProjectionFromPersistedSettings(', '    func projectEngineSettingsIfChanged(',
             '    func projectLoopPolicyToEngine(', '    func applyEngineSettings(', '    func settleVideoDisplayScope(', '    private func reloadLibrarySession(',
         ]) + '\n' + '\n'.join(method(switching, signature) for signature in [
-            '    func configureRuntimeSwitching(', '    func hasSettledVideoSelection(', '    enum RuntimeSwitchSelection',
+            '    func configureRuntimeSwitching(', '    enum RuntimeSwitchSelection',
             '    func requestLibraryPlayback(reference: WallpaperReference, from snapshot:',
             '    func requestLibraryPlayback(reference: WallpaperReference, source:',
             '    func dispatchLibraryPlayback(', '    func acceptsLibraryPlayback(',
+        ]) + '\n' + '\n'.join(method(application, signature) for signature in [
+            '    func hasSettledVideoSelection(',
             '    func acceptsImportedVideoPlayback(', '    func prepareVideoSwitch(',
         ]) + '\n' + method(manager, '    func beginPlaybackIntent(') \
             + '\n' + method(application, '    func setAsWallpaper(')

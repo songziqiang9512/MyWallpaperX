@@ -194,19 +194,23 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
 
 def product_harness():
     manager = (MANAGER / "WallpaperManager.swift").read_text()
-    routing = (MANAGER / "WallpaperManager+RuntimeSwitching.swift").read_text()
+    routing = (REPO_ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
     settings = (MANAGER / "WallpaperManager+PlaybackSettings.swift").read_text()
     methods = [method(manager, signature) for signature in (
         "func beginPlaybackIntent(runtime: WallpaperRuntimeKind? = nil) -> UInt64",
     )]
-    control = (MANAGER / "WallpaperManager+PlaybackControl.swift").read_text()
+    control = (REPO_ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift").read_text()
     methods.append(method(control, "func stopCurrentPlayback("))
+    application = (MANAGER / "WallpaperManager+WallpaperApplication.swift").read_text()
+    methods += [method(application, signature) for signature in (
+        "func hasSettledVideoSelection(", "func admitImportedVideoPlayback(", "func acceptsImportedVideoPlayback(",
+        "func failImportedVideoPlayback(", "func prepareVideoSwitch(",
+    )]
     methods += [method(routing, signature) for signature in (
         "func requestLibraryPlayback(reference: WallpaperReference, from snapshot:",
         "func requestLibraryPlayback(reference: WallpaperReference, source:",
         "func dispatchLibraryPlayback(", "func acceptsLibraryPlayback(",
-        "func hasSettledVideoSelection(", "func admitImportedVideoPlayback(", "func acceptsImportedVideoPlayback(",
-        "func failImportedVideoPlayback(", "func prepareVideoSwitch(", "func switchPrepared(", "func switchVisible(", "func switchFailed(",
+        "private func retireOutput(", "func switchPrepared(", "func switchVisible(", "func switchFailed(",
         "func scheduleSwitchDeadline(", "func runSwitchEffects(", "private func commitSwitch(",
         "private func pruneSwitchSelection(", "private func finishSwitchSettlementObservers(",
     )]

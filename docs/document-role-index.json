@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "93d2808a0f0cc9283e96255528a4061236571834180992c87eaa823d82052485",
+        "sourceSHA256": "0b553f4b9ddbbe4a71c92d6da6f9ae011bd35077a3323e833cd23aa78aa83052",
         "method": "document_registry --audit + document_health --check",
-        "scope": "在线图片页面与通用详情宿主边界",
+        "scope": "跨来源切换接线与视频准备边界",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -176,13 +176,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-14",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4aa8fda806ed6425bca1ee84efd90961081c489986c29a87c0064d58f170ebf9",
+        "sourceSHA256": "1cf0b71a34d12d1d2123538ea3bbee010ce7a6fb9d69b478172486ecf6daa408",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对管道分帧与端点校验的职责边界，检查共享实现和跨块回归入口。",
-        "limitations": "仅核对分帧职责与导航链接，不据此推断 macOS 进程行为、性能或完整协议兼容性。"
+        "scope": "跨来源切换接线与视频准备边界",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -1328,7 +1328,7 @@
       "sourcePaths": [
         "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRouting.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift"
       ],
       "verification": "从真实动作追到提交与释放，确认哪一处决定结果、哪些工作随输入增长、旧路径何时退出。实现验证按实际职责回到对应专题。",

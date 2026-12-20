@@ -985,7 +985,7 @@
         "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackSurfaceVisibility.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift"
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift"
       ],
       "contentPatterns": []
     },
@@ -1705,7 +1705,7 @@
       "design_notes": "D23设计先落库后实施：原retire可选后继ticket/hello强退役能力，原Host精确CPU/任务/GPU成功/空owner，原SwitchControl/lease/latest队列与单30秒token。B仅原Scene窗口none系统动画；C沿原Manager epoch/实际handoff授资格、App runtime通知和原Web可选预热实际准入互斥，不造池/第二调度或全局PID硬限。四Debug和最终14近门通过，C5产品资格成立但5/6噪声失败、Video正差仍开放；普通UI TTL/Quit及同raw路径别名修正独立留证，P7不得预授完成。 专项已结算，完整设计与STOP存于此历史；approved只表示当时设计边界，不代表已实现、产品/性能验收或重新开启STOP的授权。新范围须另行事前设计。",
       "matchPatterns": [
         "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Core/Playback/WallpaperEngine+SwitchExecution.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter+SwitchExecution.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient*.swift",
@@ -1823,7 +1823,7 @@
         "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
         "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ProfileSettings.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",

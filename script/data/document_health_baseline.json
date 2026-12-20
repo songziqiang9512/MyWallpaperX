@@ -30,7 +30,7 @@
         "基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收",
         "74-提取-steam-卡片的具体方法"
       ],
-      "preservedBodySHA256": "0adb30a968e8346c9b51ef90f65698cf4b07f2553c92bce3e90c8b419963ff9c",
+      "preservedBodySHA256": "10449503dfe1f923168e78eb2cd567eecbee10f8a8f36a37705ad0c0993cb5eb",
       "originalBodySHA256": "180ec813275c27b185af098dac4f1e649e4dac7ee2520fb3b6ed6ef035c4d92a",
       "originalLines": 167,
       "originalBytes": 38851
@@ -130,15 +130,6 @@
   "adjustments": [
     {
       "section": "archives",
-      "path": "docs/history/development/main-window-playlists-foundation-2026-10-25.md",
-      "before": "e3e00e269b9250cabccd9d7fe4154412f749ef18287fa25e7b3e7b70f46e073c",
-      "after": "bb077b4bfe3aaf7bea2f328c198cf2415fa323d46388707e9eb770b7fd00098a",
-      "owner": "repository-maintainer",
-      "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
-      "decision": "docs/architecture/repository-map.md"
-    },
-    {
-      "section": "archives",
       "path": "docs/history/development/main-window-playlists-ui-n15-2026-10-25.md",
       "before": "e4e9c77a3ed21ec08397be1991503ee061b517eacbdc3ac348f3099cb2962a71",
       "after": "9dcddced7bf08b81c7fd2ccd7d806464491cd9518678ba4172275a3e22bc1620",
@@ -151,6 +142,15 @@
       "path": "docs/history/development/main-window-playlists-ui-r0-r4-2026-10-25.md",
       "before": "b2743d769d0d11f02263588f4cbe19620ce0041e88f227affd57ed2a6df2c540",
       "after": "76bd18bba8f8e7e480ade699a127faf836819c247e89839eba713d53166dae6d",
+      "owner": "repository-maintainer",
+      "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
+      "decision": "docs/architecture/repository-map.md"
+    },
+    {
+      "section": "archives",
+      "path": "docs/history/development/main-window-playlists-foundation-2026-10-25.md",
+      "before": "bb077b4bfe3aaf7bea2f328c198cf2415fa323d46388707e9eb770b7fd00098a",
+      "after": "d28edba5dd70e4ba36e0aa6e1cd05f2439fd5f9226c68a872e2e04f658c07307",
       "owner": "repository-maintainer",
       "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
       "decision": "docs/architecture/repository-map.md"

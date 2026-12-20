@@ -128,7 +128,7 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
         self.assertNotIn("SceneDesktopWallpaperHost.shared", configure)
         self.assertNotIn("sceneHandoff", self.coordinator)
         self.assertNotIn("postWallpaperRuntimeWillSwitch", self.coordinator)
-        owner = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift").read_text()
+        owner = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         self.assertIn("SceneDaemonClient.shared.prepareSwitch(", owner)
         self.assertIn("playbackSwitch.visible(ticket, executionID:", owner)
         self.assertIn("postWallpaperRuntimeWillSwitch", function_body(owner, "private func commitSwitch("))

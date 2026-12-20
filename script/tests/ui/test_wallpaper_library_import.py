@@ -234,7 +234,7 @@ class WallpaperLibraryImportTests(unittest.TestCase):
         fixture_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceAliasHarness.swift'
         startup_path = ROOT / 'MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift'
         gate_path = ROOT / 'MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift'
-        navigation_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift'
+        navigation_path = ROOT / 'MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift'
         settings_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift'
         rotation_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift'
         inputs = [ROOT / p for p in paths] + [leaf_path, fixture_path, startup_path, gate_path,

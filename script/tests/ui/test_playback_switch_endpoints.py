@@ -409,8 +409,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
         owner = owner.replace('var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }', '')
         model = (MANAGER / 'WallpaperManager.swift').read_text()
         owner = owner.replace(source_block(owner, 'func normalizedPath('), source_block(model, 'func normalizedPath('))
-        control = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
-        routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        control = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift").read_text()
+        routing = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         owner += '\nextension WallpaperManager {\n    func wireVideoEndpoints(_ engine: WallpaperEngine) {\n' + '\n'.join(
             source_block(routing, edge) for edge in ('engine.videoEndDeliveryAdmission =',
             'engine.videoPlaybackEnded =', 'engine.videoPreparationWithdrawn =')) + '\n    }\n}\n'
@@ -446,7 +446,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         originals = list(dict.fromkeys([*GATE_SOURCES, *[ROOT / 'MyWallpaperX' / name for name in relative]]))
         observed = list(dict.fromkeys([*originals, engine_path, commands_path, fixture_path, event_path,
             pause_path, types_path, Path(__file__), ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py',
-            *MANAGER.glob('WallpaperManager*.swift')]))
+            *MANAGER.glob('WallpaperManager*.swift'), *(ROOT / 'MyWallpaperX/App/Playback').glob('WallpaperManager*.swift')]))
         hashes = {str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         stop = declaration(engine_text, '    public func stopPlayback(')
         self.assertEqual(stop.count('guard !execution.retired else { continue }'), 1)

@@ -23,7 +23,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         removal = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift"
         model = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
         fixture = ROOT / "script/tests/fixtures/library/VideoRemovalReceiptsHarness.swift"
-        runtime = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift"
+        runtime = ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift"
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
         images = ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"
         shared = [ROOT / "MyWallpaperX" / p for p in (
@@ -33,7 +33,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         static_path = removal.parent.parent / "Preview" / "WallpaperManager+StaticFramePipeline.swift"
         cache_path = removal.parent.parent / "Preview" / "WallpaperManager+CachePipeline.swift"
         static, cache = static_path.read_text(), cache_path.read_text()
-        control = removal.with_name("WallpaperManager+PlaybackControl.swift")
+        control = ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift"
         source = removal.read_text()
         methods = "\n".join(declaration(source, signature) for signature in (
             "    func enqueueDeletionTask(",

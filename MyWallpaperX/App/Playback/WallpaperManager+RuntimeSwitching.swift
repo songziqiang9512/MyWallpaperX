@@ -105,68 +105,6 @@ extension WallpaperManager {
         seedEngineProjectionFromPersistedSettings()
     }
 
-    func admitImportedVideoPlayback(reference: WallpaperReference,
-                                   libraryPending: WallpaperPlaybackSequence.Pending? = nil) -> ImportedVideoPlaybackAdmission? {
-        guard let libraryPending else {
-            // Trusted imported-video publishers may request admission before a
-            // catalog projection exists. Their explicit video request has a
-            // single-item source, and still uses propose/begin/stage once.
-            guard let snapshot = try? WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 0,
-                entries: [.init(reference: reference, runtime: .video, isPlayable: true)]),
-                let proposal = libraryPlaybackSequence.proposeSelection(reference, from: snapshot) else { return nil }
-            var result: ImportedVideoPlaybackAdmission?
-            _ = dispatchLibraryPlayback(proposal, prepare: { [weak self] pending in
-                result = self?.admitImportedVideoPlayback(reference: reference, libraryPending: pending)
-                return result != nil
-            })
-            return result
-        }
-        guard libraryPending.ticket.runtime == .video, acceptsLibraryPlayback(libraryPending) else { return nil }
-        let ticket = libraryPending.ticket
-        pendingWallpaper = nil
-        stopAutoSwitchTimer()
-        // beginPlaybackIntent revokes the old gate before this claim. The new
-        // token belongs to the same ticket throughout asynchronous import work.
-        return ImportedVideoPlaybackAdmission(ticket: ticket,
-            autoplayToken: ImportedVideoAutoplayGate.shared.claim(), reference: reference, libraryPending: libraryPending)
-    }
-
-    func acceptsImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission) -> Bool {
-        admission.ticket.runtime == .video
-            && playbackSwitch.pending?.selection.ticket == admission.ticket
-            && ImportedVideoAutoplayGate.shared.isCurrent(admission.autoplayToken)
-            && (admission.libraryPending.map(acceptsLibraryPlayback) ?? true)
-    }
-
-    func failImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission, reason: String) {
-        // A late import failure cannot cancel a newer selection.
-        guard playbackSwitch.pending?.selection.ticket == admission.ticket else { return }
-        switchFailed(admission.ticket, reason: reason)
-    }
-
-    func prepareVideoSwitch(_ wallpaper: VideoWallpaper, admission: ImportedVideoPlaybackAdmission? = nil,
-                            libraryPending: WallpaperPlaybackSequence.Pending? = nil) {
-        let ticket: PlaybackSwitchTicket
-        if let admission {
-            guard acceptsImportedVideoPlayback(admission) else { return }
-            ticket = admission.ticket
-        } else if let libraryPending {
-            guard libraryPending.ticket.runtime == .video, acceptsLibraryPlayback(libraryPending) else { return }
-            ticket = libraryPending.ticket
-        } else { return }
-        switchSelections[ticket.id] = .video(wallpaper)
-        WallpaperEngine.shared.prepareVideoSwitch(wallpaper, ticket: ticket,
-            multiDisplayEnabled: settings.multiDisplayEnabled,
-            videoFillMode: settings.videoFillMode.ipcValue,
-            shouldLoopCurrentItem: shouldLoopCurrentItemInEngine())
-    }
-
-    func hasSettledVideoSelection() -> Bool {
-        playbackSwitch.pending == nil && playbackSwitch.activity == nil && playbackSwitch.committedOutputActive
-            && playbackSwitch.cancellations.isEmpty && playbackSwitch.retirements.isEmpty
-            && playbackSwitch.committed?.ticket.runtime == .video
-    }
-
     func setWebWallpaper(_ request: WallpaperEngine.WebWallpaperLaunchRequest,
                          libraryPending: WallpaperPlaybackSequence.Pending) -> Bool {
         let ticket = libraryPending.ticket
@@ -321,35 +259,9 @@ extension WallpaperManager {
                     finishSceneQualitySelection(selection)
                 }
             case let .retire(barrier, selection):
-                let done = { [weak self] in
-                    guard let self else { return }
-                    if let id = selection.executionID { self.switchEndpoints.removeValue(forKey: id) }
-                    self.pruneSwitchSelection(selection.ticket)
-                    self.runSwitchEffects(self.playbackSwitch.retired(barrier))
-                    self.finishSwitchSettlementObservers(selection.ticket)
-                    // Stop / 输出丢失没有后继 finalize；实际退出清空执行
-                    // 事实后，也要让现有 UI 观察者撤掉最后一张播放标记。
-                    // 已有后继提交时，交给其 finalize 发布完整投影。
-                    if self.playbackSwitch.committed == nil { self.objectWillChange.send() }
-                }
-                if let id = selection.executionID, let endpoint = switchEndpoints[id] { endpoint.retire(nil, done) }
-                else { done() }
+                retireOutput(selection, barrier: barrier, replacement: nil)
             case let .handoff(barrier, old, replacement):
-                let done = { [weak self] in
-                    guard let self else { return }
-                    if let id = old.executionID { self.switchEndpoints.removeValue(forKey: id) }
-                    self.pruneSwitchSelection(old.ticket)
-                    self.runSwitchEffects(self.playbackSwitch.retired(barrier))
-                    self.finishSwitchSettlementObservers(old.ticket)
-                }
-                if let id = old.executionID, let endpoint = switchEndpoints[id] {
-                    // Commit projections may reenter before this effect runs.
-                    // Still retire the old output, but retain its empty helper
-                    // only for the current successor or a newer Scene intent.
-                    let mayRetain = playbackSwitch.epoch == replacement.ticket.epoch || requestedRuntime == .scene
-                    endpoint.retire(mayRetain ? replacement.ticket : nil, done)
-                }
-                else { done() }
+                retireOutput(old, barrier: barrier, replacement: replacement.ticket)
             case let .failed(ticket, reason):
 #if DEBUG
                 NSLog("MWX playback switch %@ failed: %@", ticket.id.uuidString, reason)
@@ -405,6 +317,24 @@ extension WallpaperManager {
                 if hasSource, !advanceLibraryPlayback(cause: .failureRecovery) { stopCurrentPlayback() }
             }
         }
+    }
+
+    private func retireOutput(_ selection: PlaybackSwitchTransaction.Selection,
+                              barrier: UUID, replacement: PlaybackSwitchTicket?) {
+        let done = { [weak self] in
+            guard let self else { return }
+            if let id = selection.executionID { self.switchEndpoints.removeValue(forKey: id) }
+            self.pruneSwitchSelection(selection.ticket)
+            self.runSwitchEffects(self.playbackSwitch.retired(barrier))
+            self.finishSwitchSettlementObservers(selection.ticket)
+            // A handoff publishes through finalize. Stop and loss have no successor.
+            if replacement == nil && self.playbackSwitch.committed == nil { self.objectWillChange.send() }
+        }
+        guard let id = selection.executionID, let endpoint = switchEndpoints[id] else { return done() }
+        // Commit observers can select again. Always retire the old output, but
+        // retain the helper only for the current successor or a newer Scene intent.
+        let mayRetain = playbackSwitch.epoch == replacement?.epoch || requestedRuntime == .scene
+        endpoint.retire(mayRetain ? replacement : nil, done)
     }
 
     private func commitSwitch(_ selection: PlaybackSwitchTransaction.Selection, recovery: Bool) {
@@ -519,28 +449,3 @@ extension WallpaperManager {
 extension Notification.Name {
     static let wallpaperSwitchDidFail = Notification.Name("WallpaperSwitchDidFail")
 }
-
-#if DEBUG
-extension WallpaperManager {
-    /// Explicit diagnostic resources need not be published in a user's catalog.
-    /// They still enter the original product transaction through one fixed source.
-    @discardableResult
-    func requestDiagnosticPlayback(reference: WallpaperReference, runtime: WallpaperRuntimeKind,
-                                   cause: WallpaperPlaybackCause = .userSelection,
-                                   prepare: @escaping (WallpaperPlaybackSequence.Pending) -> Bool) -> PlaybackSwitchTicket? {
-        guard let snapshot = try? WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 0,
-            entries: [.init(reference: reference, runtime: runtime, isPlayable: true)]),
-            let proposal = libraryPlaybackSequence.proposeSelection(reference, from: snapshot, cause: cause) else { return nil }
-        return dispatchLibraryPlayback(proposal, prepare: prepare)
-    }
-
-    @discardableResult
-    func requestDiagnosticVideo(_ wallpaper: VideoWallpaper) -> PlaybackSwitchTicket? {
-        requestDiagnosticPlayback(reference: .init(provider: .videoLibrary, sourceID: wallpaper.id), runtime: .video) { [weak self] pending in
-            guard let self else { return false }
-            self.setAsWallpaper(wallpaper, libraryPending: pending)
-            return true
-        }
-    }
-}
-#endif

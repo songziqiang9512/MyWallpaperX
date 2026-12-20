@@ -33,7 +33,7 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                  "MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift",
                  "script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift"]
         extra = ["MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift",
-                 "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
+                 "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift",
                  "script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift",
                  "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",

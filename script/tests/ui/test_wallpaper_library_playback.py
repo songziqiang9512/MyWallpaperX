@@ -49,9 +49,9 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
 '''
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {',
                                 '@MainActor final class WallpaperManager: ObservableObject {' + desktop_fields)
-        routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        routing = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         application = (MANAGER / 'WallpaperManager+WallpaperApplication.swift').read_text()
-        navigation = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
+        navigation = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift").read_text()
         playback_settings = (MANAGER / 'WallpaperManager+PlaybackSettings.swift').read_text()
         navigation_method = declaration(navigation, '    func navigateLibraryPlayback(')
         # Control only the RNG leaf; the actual Manager, navigator and sequence choose and commit.
@@ -123,9 +123,9 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         fixture = fixture.replace(desktop_call, desktop_call + '\n        checks.merge(try runRuntimeFrameSystemWallpaperChecks(root: root), uniquingKeysWith: { _, newer in newer })', 1)
         app = ROOT / 'MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRouting.swift'
         navigator = ROOT / 'MyWallpaperX/App/Playback/CrossRuntimeWallpaperNavigator.swift'
-        observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
+        observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
             MANAGER / 'WallpaperManager+WallpaperApplication.swift',
-            MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
+            ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift", MANAGER / 'WallpaperManager+PlaybackSettings.swift',
             desktop_path, sync_path, assets, pipeline, *preview_sources, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}

@@ -4804,7 +4804,8 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+MediaActivity.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonRuntime.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+SwitchEndpoint.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
         "script/tests/test_playback_*",
         "script/tests/scene/test_daemon_process_lifetime.py",
         "script/tests/fixtures/playback-lifecycle/**",
@@ -5894,9 +5895,9 @@
         "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
@@ -6093,13 +6094,13 @@
         "script/tests/fixtures/ui/WallpaperLibraryWorkspaceAliasHarness.swift",
         "script/tests/fixtures/ui/WallpaperLibraryImportHarness.swift",
         "MyWallpaperX/App/Playback/CrossRuntimeWallpaperNavigator.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
         "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "script/tests/fixtures/ui/SystemDesktopWallpaperChecks.swift",
         "script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift"
+        "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift"
       ],
       "modules": [
         "test_wallpaper_library_workspace",
@@ -6415,7 +6416,7 @@
       "id": "video-source-removal-receipts",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CacheAssets.swift",
         "script/tests/ui/test_video_removal_receipts.py",
         "script/tests/fixtures/library/VideoRemovalReceiptsHarness.swift"

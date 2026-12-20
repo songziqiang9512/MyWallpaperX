@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from script.tests.ui.test_imported_video_autoplay_gate import GATE_SOURCES, MANAGER, product_harness
+from script.tests.ui.test_imported_video_autoplay_gate import GATE_SOURCES, product_harness
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,7 +23,7 @@ class GridPlaybackPublicationTests(unittest.TestCase):
         source += '\n' + declaration(workspace_fixture, '@MainActor final class ScreenSaverCoordinator')
         source += '\n' + declaration(workspace_fixture, '@MainActor enum WallpaperLibraryCommands')
         source = source.replace('var libraryPlaybackStopped:(()->Void)?', 'var libraryPlaybackStopped:(()->Void)?\n    var libraryPlaybackResetRequested:(()->Void)?\n    var libraryBackingPublished:((WallpaperContentBackingPublication)->Void)?')
-        routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
+        routing = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         source += '\nextension WallpaperManager {\n' + '\n'.join(declaration(routing, signature) for signature in (
             '    func prepareSceneDownloadRemoval(', '    private func sceneSelection(')) + '\n}\n'
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {', '''@MainActor final class WallpaperManager: ObservableObject {
