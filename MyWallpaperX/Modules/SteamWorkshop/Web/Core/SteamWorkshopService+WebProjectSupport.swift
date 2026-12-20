@@ -176,15 +176,34 @@ extension SteamWorkshopService {
             projectFileURL: hasProject ? project : nil)
     }
 
-    nonisolated static func webSampleStructure(record: SteamWorkshopDownloadRecord,
-        propertyCount: Int, fileNames: Set<String>) -> SteamWorkshopWebSampleStructure {
-        if record.isDependencyBackedWeb { return .dependencyBackedShell }
-        if fileNames.contains("spine-player.js") || fileNames.contains("spine-player4.1.js") { return .spineWebCharacter }
-        if fileNames.contains("shaders") { return .shaderOrCanvasWeb }
-        if propertyCount > 150 { return .megaConfigDashboardWeb }
-        if fileNames.contains("audio") || fileNames.contains("video") { return .multimediaDashboardWeb }
-        if propertyCount > 0 { return .propertyDrivenHTMLWeb }
-        return .basicHTMLWeb
+    nonisolated struct WebAuthorFolderMarkers: Sendable {
+        private var hasSpine = false
+        private var hasShaders = false
+        private var hasMedia = false
+
+        init(_ topLevelNames: [String]) {
+            // Folder order is not authority: a later Spine marker still wins.
+            for name in topLevelNames {
+                switch name {
+                case "spine-player.js", "spine-player4.1.js":
+                    hasSpine = true
+                    return
+                case "shaders": hasShaders = true
+                case "audio", "video": hasMedia = true
+                default: break
+                }
+            }
+        }
+
+        func sampleStructure(usesDependencyHost: Bool, propertyCount: Int) -> SteamWorkshopWebSampleStructure {
+            if usesDependencyHost { return .dependencyBackedShell }
+            if hasSpine { return .spineWebCharacter }
+            if hasShaders { return .shaderOrCanvasWeb }
+            if propertyCount > 150 { return .megaConfigDashboardWeb }
+            if hasMedia { return .multimediaDashboardWeb }
+            if propertyCount > 0 { return .propertyDrivenHTMLWeb }
+            return .basicHTMLWeb
+        }
     }
 
     func webPresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] {

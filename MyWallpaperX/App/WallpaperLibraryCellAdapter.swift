@@ -67,6 +67,9 @@ import Combine
         self.isPlaying = isPlaying
         self.isSwitching = isSwitching
         self.makePrimaryAction = makePrimaryAction; self.onInspect = onInspect
+        videoThumbnails.onVisiblePreviewRepair = { [weak self] wallpaper, revision, asset in
+            self?.deliverRepairedVideoPreview(wallpaper, sourceRevision: revision, asset: asset)
+        }
         imageTransferSubscription = OnlineImageLibrary.shared.$progress.receive(on: DispatchQueue.main).sink { [weak self] progress in
             guard let self else { return }
             for case let cell as OnlineImageGridItem in bindings.keyEnumerator() {
@@ -174,7 +177,36 @@ import Combine
         for index in visibleIndices { reconcile(visible[index], isNearby: false) }
     }
 
-    func repairVisiblePreviews() { videoThumbnails.repairVisiblePreviews() }
+    func repairVisiblePreviews() {
+        videoThumbnails.repairVisiblePreviews { [weak self] wallpaper, revision in
+            self?.visibleVideoRepairRequest(wallpaper, sourceRevision: revision)
+        }
+    }
+
+    private func visibleVideoRepairRequest(_ wallpaper: VideoWallpaper, sourceRevision: String?) -> ThumbnailRequest? {
+        var side = 0
+        forEachVisibleVideoCard(wallpaper) { card in
+            // Main library and picker request square .fill tiers. Use the
+            // largest eligible card rather than the binding's iteration order.
+            if let request = card.requestForThumbnailRepair(wallpaper, sourceRevision: sourceRevision),
+               request.mode == .fill, request.width == request.height { side = max(side, request.width) }
+        }
+        return side > 0 ? .init(width: side, height: side, mode: .fill) : nil
+    }
+
+    private func deliverRepairedVideoPreview(_ wallpaper: VideoWallpaper, sourceRevision: String?, asset: VideoThumbnailAsset) {
+        forEachVisibleVideoCard(wallpaper) {
+            $0.refreshThumbnailAfterRepair(wallpaper, sourceRevision: sourceRevision, asset: asset)
+        }
+    }
+
+    private func forEachVisibleVideoCard(_ wallpaper: VideoWallpaper, _ use: (AppKitWallpaperItem) -> Void) {
+        for case let card as AppKitWallpaperItem in bindings.keyEnumerator() {
+            guard let binding = bindings.object(forKey: card), binding.visible,
+                  binding.content.providerReference.matchesSourceID(wallpaper.id) else { continue }
+            use(card)
+        }
+    }
 
     private func prefetchAssets(_ content: WallpaperContentItem, source: Source, requestKey: String, steamPixelLimit: Int) -> ([String], Source.SteamPreview?) {
         var values = [content.locator.path ?? "", content.metadata.thumbnailPath ?? "",
@@ -292,7 +324,7 @@ import Combine
         switch reference.provider {
         case .videoLibrary: return reference.firstMatchingSource(in: manager.wallpapers, id: { $0.id }).map(Source.video) ?? .missing
         case .staticImageLibrary: return reference.firstMatchingSource(in: images.wallpapers, id: { $0.id }).map(Source.image) ?? .missing
-        case .steamWorkshop: return reference.firstMatchingSource(in: steam.downloads, id: { $0.id }).map(Source.steam) ?? .missing
+        case .steamWorkshop: return steam.libraryDownloadRecord(for: reference).map(Source.steam) ?? .missing
         case .pixabay:
             guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)) else { return .missing }
             return pixabay.downloadedContent.entry(id: id).map(Source.pixabay) ?? .missing

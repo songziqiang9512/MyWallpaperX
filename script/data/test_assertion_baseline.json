@@ -22,13 +22,6 @@
   },
   "entries": [
     {
-      "path": "script/tests/scene/test_scene_audio_demand.py",
-      "scope": "SceneAudioDemandWiringTests.test_spectrum_reaches_the_unified_executor_inputs",
-      "method": "assertIn",
-      "literal": "let audioSpectrum: SceneAudioSpectrumSnapshot",
-      "count": 1
-    },
-    {
       "path": "script/tests/scene/test_scene_audio_spectrum_input.py",
       "scope": "SceneAudioSpectrumWiringTests.test_debug_audio_consumption_proof_joins_encoded_uniform_to_snapshot",
       "method": "assertIn",

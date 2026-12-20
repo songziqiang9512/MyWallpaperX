@@ -126,7 +126,7 @@ SteamService helper ──► 错误码 + 诊断 message ──► App 映射为
 
 ### 批次 1：主 App 壳层（已完成）
 
-范围：主菜单与快捷键（`MainMenuBuilder`、`WallpaperLibraryCommands`、`MainWindowMenuCommands`）、设置窗口（`Shared/Settings`）、状态栏控制面板（`StatusBarPanelView`、`StatusBarPanelPresentation`）、库窗口与工具栏（`WallpaperLibraryWindowToolbar`、`WallpaperLibraryWindowComposition`、`WallpaperLibraryCellAdapter`、`WallpaperLibraryPage`）、命令与导入流程、关于面板。
+范围：主菜单与快捷键（`MainMenuBuilder`、`WallpaperLibraryCommands`、`MainWindowMenuCommands`）、设置窗口（`Shell/Settings`）、状态栏控制面板（`StatusBarPanelView`、`StatusBarPanelPresentation`）、库窗口与工具栏（`WallpaperLibraryWindowToolbar`、`WallpaperLibraryWindowComposition`、`WallpaperLibraryCellAdapter`、`WallpaperLibraryPage`）、命令与导入流程、关于面板。
 
 每一条文案：改写为英文源码 → 写入 `en` 条目 → 写入 `zh-Hans` 译文（值等于迁移前的中文）。停止条件：这批路径的界面文案全部走入口；中文界面与当前逐字一致；检查模块全绿。
 

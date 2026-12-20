@@ -45,8 +45,25 @@ import simd
 
 @main
 enum Harness {
+    static func projectionControl() -> [String: Any] {
+        func row(_ bone: Int, _ translation: Float, named: Bool = true) -> SceneMdlPuppetAttachment {
+            let frame: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, translation, 0, 0, 1]
+            return .init(boneIndex: bone, name: "socket", isNamedBinding: named,
+                         modelLocalFrameColumnMajor: frame, modelBindFrameColumnMajor: frame)
+        }
+        let worlds = [matrix_identity_float4x4]
+        let unnamed = ScenePuppetAttachmentPoseProjection.Prepared([row(1, 4, named: false)])
+        let conflicting = ScenePuppetAttachmentPoseProjection.Prepared([row(0, 4), row(0, 7)])
+        let outOfRange = ScenePuppetAttachmentPoseProjection.Prepared([row(1, 4), row(0, 7)])
+        return ["file": "typed-projection-control",
+                "hasRawRows": unnamed.hasAttachments,
+                "unnamedFramesEmpty": unnamed.frames(boneWorldMatrices: [])?.isEmpty == true,
+                "lastSelectedTranslation": conflicting.frames(boneWorldMatrices: worlds)?["socket"]?.columns.3.x ?? -1,
+                "firstBadWorldRejected": outOfRange.frames(boneWorldMatrices: worlds) == nil]
+    }
+
     static func main() throws {
-        var results: [[String: Any]] = []
+        var results = [projectionControl()]
         for path in CommandLine.arguments.dropFirst() {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
             var entry: [String: Any] = ["file": (path as NSString).lastPathComponent]
@@ -83,10 +100,8 @@ enum Harness {
                         )
                         boneWorlds[1].columns.3 = SIMD4(50, 80, 0, 1)
                         boneWorlds[2] = boneWorlds[1]
-                        if let frames = ScenePuppetAttachmentPoseProjection.frames(
-                            attachments: attachments,
-                            boneWorldMatrices: boneWorlds
-                        ) {
+                        let projection = ScenePuppetAttachmentPoseProjection.Prepared(attachments)
+                        if let frames = projection.frames(boneWorldMatrices: boneWorlds) {
                             entry["dynamicAttachments"] = frames.mapValues { frame in
                                 [Double(frame.columns.3.x), Double(frame.columns.3.y)]
                             }
@@ -759,6 +774,13 @@ class SceneMdlPuppetMeshReaderTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn("attachments", self.results[name])
                 self.assertIn("invalid", self.results[name]["attachmentError"])
+
+    def test_prepared_projection_retains_typed_selected_row_order_and_missing_world_failure(self):
+        control = self.results["typed-projection-control"]
+        self.assertTrue(control["hasRawRows"])
+        self.assertTrue(control["unnamedFramesEmpty"])
+        self.assertEqual(control["lastSelectedTranslation"], 7)
+        self.assertTrue(control["firstBadWorldRejected"])
 
     def test_attachment_with_missing_bone_fails_closed(self):
         entry = self.results["bad-attachment-bone.mdl"]

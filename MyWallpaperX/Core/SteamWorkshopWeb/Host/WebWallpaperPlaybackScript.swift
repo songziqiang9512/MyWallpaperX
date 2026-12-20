@@ -13,7 +13,8 @@ let webWallpaperPlaybackScript = #"""
   const now = () => performance.now();
   const arm = (entry) => {
     if (paused) return;
-    entry.started = now();
+    // Only timers recover remaining delay; animation frames use the native callback stamp.
+    if (!entry.frame) entry.started = now();
     const fire = (stamp) => {
       entry.nativeID = null;
       if (paused) return;

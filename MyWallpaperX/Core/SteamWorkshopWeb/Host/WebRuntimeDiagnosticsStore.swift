@@ -66,6 +66,11 @@ final class WebRuntimeDiagnosticsStore {
         )
     }
 
+    func latestEvent(recordID: String?) -> WebRuntimeDiagnosticEvent? {
+        guard let recordID else { return events.last }
+        return events.last { $0.recordID == recordID }
+    }
+
     func recentEvents(recordID: String?, limit: Int = 50) -> [WebRuntimeDiagnosticEvent] {
         events
             .reversed()

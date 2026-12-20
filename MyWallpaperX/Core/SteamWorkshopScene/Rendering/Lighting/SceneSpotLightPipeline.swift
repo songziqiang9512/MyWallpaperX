@@ -58,7 +58,6 @@ nonisolated final class SceneSpotLightPipeline {
               mvp.columns.3.allFinite else {
             return false
         }
-        var vertices = Self.vertices
         var uniforms = Uniforms(
             color: SIMD4(color, alpha),
             innerRatio: plan.innerRatio,
@@ -71,11 +70,10 @@ nonisolated final class SceneSpotLightPipeline {
         ScenePerformanceCounterHub.shared.bump(.pipelineStateBinds)
 #endif
         encoder.setRenderPipelineState(state)
-        encoder.setVertexBytes(
-            &vertices,
-            length: MemoryLayout<SceneQuadVertex>.stride * vertices.count,
-            index: 0
-        )
+        Self.vertices.withUnsafeBufferPointer { vertices in
+            encoder.setVertexBytes(vertices.baseAddress!,
+                length: MemoryLayout<SceneQuadVertex>.stride * vertices.count, index: 0)
+        }
         encoder.setVertexBytes(
             &mvp,
             length: MemoryLayout<simd_float4x4>.size,
@@ -86,7 +84,7 @@ nonisolated final class SceneSpotLightPipeline {
             length: MemoryLayout<Uniforms>.stride,
             index: 0
         )
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: Self.vertices.count)
 #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)
         ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: false)

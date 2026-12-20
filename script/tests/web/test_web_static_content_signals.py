@@ -156,7 +156,8 @@ class WebStaticContentSignalTests(unittest.TestCase):
             sources.write_text(graph_source(), encoding="utf-8")
             executable = folder / "graph"
             built = subprocess.run([compiler, "-swift-version", "6", "-strict-concurrency=complete",
-                "-default-isolation", "MainActor", "-parse-as-library", str(harness),
+                "-default-isolation", "MainActor", "-parse-as-library",
+                os.environ.get("MWX_WEB_COLD_SWIFT_OPT", "-Onone"), str(harness),
                 str(sources), str(SIGNAL_SOURCE), "-o", str(executable)],
                 capture_output=True, text=True, timeout=90)
             self.assertEqual(built.returncode, 0, built.stderr)
@@ -244,6 +245,33 @@ class WebStaticContentSignalTests(unittest.TestCase):
             expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(
                        data: Data("serviceworker,register navigator-serviceworker".utf8)),
                    "ASCII fold must not normalize punctuation")
+
+            for marker in markers {
+                let raw = Array(marker.utf8)
+                let separator = raw.firstIndex(of: 46)!
+                for prefix in 0..<64 {
+                    // Cover each packed boundary, final possible start, and a
+                    // nonzero-index Data view of the same exact bytes.
+                    for suffix in 0..<4 {
+                        let sample = Data(repeating: 0x2E, count: prefix)
+                            + Data(raw) + Data(repeating: 0xE2, count: suffix)
+                        let slice = (Data([255, 0, 255]) + sample).dropFirst(3)
+                        expect(WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: sample)
+                            && WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: slice),
+                            "exact marker at byte \(prefix) / suffix \(suffix)")
+                    }
+                    for index in raw.indices {
+                        var changed = raw
+                        changed[index] = index == separator ? 0x0E : 0xFF
+                        let sample = Data(repeating: 46, count: prefix) + Data(changed)
+                        expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: sample),
+                               "false candidate at byte \(prefix) / marker cell \(index)")
+                    }
+                }
+            }
+            let ordinaryPunctuation = Data(String(repeating: "render.reread;n.rerun;x.serviceWorkers;t.register;", count: 512).utf8)
+            expect(!WebStaticFileSignalScanner.containsServiceWorkerRegistration(data: ordinaryPunctuation),
+                   "candidate filtering never supplies a compatibility classification on its own")
             print("Web static content signal tests passed")
             '''
         )
@@ -254,7 +282,8 @@ class WebStaticContentSignalTests(unittest.TestCase):
             binary_path = temporary / "WebStaticContentSignalTests"
             harness_path.write_text(harness, encoding="utf-8")
             subprocess.run(
-                [swiftc, str(SIGNAL_SOURCE), str(harness_path), "-o", str(binary_path)],
+                [swiftc, os.environ.get("MWX_WEB_COLD_SWIFT_OPT", "-Onone"),
+                 str(SIGNAL_SOURCE), str(harness_path), "-o", str(binary_path)],
                 cwd=ROOT,
                 check=True,
             )
@@ -331,7 +360,8 @@ import Foundation
             entry.write_text(harness)
             binary = directory / "check"
             result = subprocess.run([compiler, "-swift-version", "6", "-strict-concurrency=complete",
-                "-default-isolation", "MainActor", "-parse-as-library", str(sources), str(entry),
+                "-default-isolation", "MainActor", "-parse-as-library",
+                os.environ.get("MWX_WEB_COLD_SWIFT_OPT", "-Onone"), str(sources), str(entry),
                 str(SIGNAL_SOURCE), "-o", str(binary)], capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run([str(binary), str(directory)], capture_output=True, text=True, timeout=20)

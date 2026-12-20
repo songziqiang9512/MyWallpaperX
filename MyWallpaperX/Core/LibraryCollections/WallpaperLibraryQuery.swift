@@ -20,6 +20,13 @@ nonisolated struct WallpaperLibraryCatalog: Sendable {
 nonisolated struct WallpaperLibraryPageResult: Sendable {
     let items: [WallpaperContentItem]
     let unfilteredCount: Int
+    let playlistPlayableCount: Int
+
+    init(items: [WallpaperContentItem], unfilteredCount: Int, playlistPlayableCount: Int = 0) {
+        self.items = items
+        self.unfilteredCount = unfilteredCount
+        self.playlistPlayableCount = playlistPlayableCount
+    }
 }
 
 nonisolated enum WallpaperLibraryQuery {
@@ -35,9 +42,16 @@ nonisolated enum WallpaperLibraryQuery {
             self.ordering = ordering
         }
 
+        func countingPlaylistPlayability() -> Self {
+            let count = result.items.indices.count { result.items[$0].capabilities.contains(.play) }
+            return .init(.init(items: result.items, unfilteredCount: result.unfilteredCount, playlistPlayableCount: count),
+                         ordering: ordering)
+        }
+
         func materialized() -> WallpaperLibraryPageResult {
             guard let ordering else { return result }
-            return .init(items: ordering(result.items), unfilteredCount: result.unfilteredCount)
+            return .init(items: ordering(result.items), unfilteredCount: result.unfilteredCount,
+                         playlistPlayableCount: result.playlistPlayableCount)
         }
     }
 

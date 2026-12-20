@@ -22,6 +22,13 @@ nonisolated private final class VideoThumbnailGeneration: @unchecked Sendable {
     // Accessed only under the cache generation lock.
     var consumers: [Consumer]
 
+    // A retired AV worker can keep this generation alive after cancellation is delivered.
+    func takeConsumers() -> [Consumer] {
+        let pending = consumers
+        consumers = []
+        return pending
+    }
+
     init(path: String, revision: String, generation: UInt64, outputURL: URL, consumer: Consumer,
          onReady: @escaping @MainActor (String) -> Void) {
         self.onReady = onReady
@@ -53,7 +60,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
             cacheGeneration &+= 1
             scheduledFrames.removeAll()
             framesInFlight.removeAll()
-            let consumers = thumbnailInFlight.values.flatMap(\.consumers)
+            let consumers = thumbnailInFlight.values.flatMap { $0.takeConsumers() }
             thumbnailInFlight.removeAll()
             thumbnailGenerationFailures.removeAll()
             if !consumers.isEmpty { DispatchQueue.main.async { consumers.forEach { $0.completion(nil) } } }
@@ -134,7 +141,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
 
     private func removeThumbnailInFlight(for normalizedPath: String) {
         if let retired = thumbnailInFlight.removeValue(forKey: normalizedPath) {
-            let consumers = retired.consumers
+            let consumers = retired.takeConsumers()
             DispatchQueue.main.async { consumers.forEach { $0.completion(nil) } }
         }
         thumbnailGenerationFailures.removeValue(forKey: normalizedPath)

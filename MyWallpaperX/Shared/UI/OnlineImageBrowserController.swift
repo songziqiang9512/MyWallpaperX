@@ -39,6 +39,7 @@ import Combine
     private var cardTransitions: GridCardTransitionController { grid.cardTransitionController }
     private var previousAuthorIdentifier: String?
     private var authorTransitionTicket: GridCardTransitionController.Ticket?
+    private var authorRouteRevision = 0
     private let registeredCollections = NSHashTable<NSCollectionView>.weakObjects()
     let listThumbnailTintSource = ListThumbnailTintSource()
     var preferredColumns = WallpaperLibraryGridMetrics.defaultColumns {
@@ -266,8 +267,9 @@ import Combine
         let authorIdentifier = state.query.authorIdentifier
         if authorIdentifier != previousAuthorIdentifier {
             previousAuthorIdentifier = authorIdentifier
-            beginAuthorTransition()
+            guard beginAuthorTransition() else { return }
         }
+        let transition = authorTransitionTicket
         grid.scrollView.applyRefreshLoading(state.isLoading)
         var selection = currentSelection()
         let retained = selection.references.filter { contentPositions[$0] != nil }
@@ -302,10 +304,9 @@ import Combine
                 self?.grid.scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY)
             }
         }
-        if let ticket = authorTransitionTicket {
+        if let ticket = transition, authorTransitionTicket == ticket {
             if state.error != nil {
-                cardTransitions.cancel(ticket)
-                authorTransitionTicket = nil
+                cancelAuthorTransition(ticket)
             } else if !items.isEmpty {
                 revealAuthorGridIfReady()
                 if authorTransitionTicket == ticket, revealDeadlineTicket != ticket {
@@ -313,15 +314,11 @@ import Combine
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                         guard let self, self.authorTransitionTicket == ticket else { return }
                         self.revealAuthorGridIfReady()
-                        if self.authorTransitionTicket == ticket {
-                            self.cardTransitions.cancel(ticket)
-                            self.authorTransitionTicket = nil
-                        }
+                        self.cancelAuthorTransition(ticket)
                     }
                 }
             } else if state.hasLoaded, !state.isLoading {
-                cardTransitions.cancel(ticket)
-                authorTransitionTicket = nil
+                cancelAuthorTransition(ticket)
             }
         }
         emptyState.isHidden = !items.isEmpty
@@ -336,28 +333,48 @@ import Combine
     // Ready rows reveal during render; a queued native batch gets another
     // chance before drawing and on the existing viewport delivery, not a poll.
     private func revealAuthorGridIfReady() {
-        let visibleItems = grid.items
-        guard let ticket = authorTransitionTicket, !projectedItems.isEmpty,
-              session.state.error == nil, previousAuthorIdentifier == session.state.query.authorIdentifier,
-              matchesProjectedArtworks(session.state.items),
-              (visibleItems.span.isIdentical(to: projectedItems.span)
-                  || visibleItems.elementsEqual(projectedItems, by: { $0.reference == $1.reference })) else { return }
+        guard let ticket = authorTransitionTicket, authorQueryIsCurrent, !projectedItems.isEmpty else { return }
+        let artworks = session.state.items, displayed = grid.items
+        guard matchesProjectedArtworks(artworks), sameAuthorRows(displayed, projectedItems) else { return }
         let visible = grid.collection.visibleItems()
-        guard !visible.isEmpty else { return }
-        cardTransitions.commit(ticket, visibleItems: visible)
+        // Compare to the inputs that just confirmed the reveal. The usual
+        // unchanged native read compares buffer identities, not the rows twice.
+        guard authorTransitionTicket == ticket, !visible.isEmpty, authorQueryIsCurrent else { return }
+        let latest = session.state.items
+        guard (artworks.span.isIdentical(to: latest.span) || artworks == latest),
+              sameAuthorRows(displayed, grid.items) else { return }
         authorTransitionTicket = nil
+        cardTransitions.commit(ticket, visibleItems: visible)
     }
 
-    private func beginAuthorTransition() {
+    private var authorQueryIsCurrent: Bool {
+        session.state.error == nil && previousAuthorIdentifier == session.state.query.authorIdentifier
+    }
+
+    private func sameAuthorRows(_ lhs: [WallpaperContentItem], _ rhs: [WallpaperContentItem]) -> Bool {
+        lhs.span.isIdentical(to: rhs.span) || lhs.elementsEqual(rhs, by: { $0.reference == $1.reference })
+    }
+
+    private func beginAuthorTransition() -> Bool {
+        authorRouteRevision &+= 1
+        let revision = authorRouteRevision
+        authorTransitionTicket = nil
         let ticket = cardTransitions.begin(.routeChange, collection: grid.collection,
             overlayHost: view, policy: .online(animated: animatesAuthorTransitions))
+        guard authorRouteRevision == revision else { return false }
         cardTransitions.prepareVisible(in: grid.collection, for: ticket)
+        guard authorRouteRevision == revision else { return false }
         authorTransitionTicket = ticket
         DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in
-            guard let self, self.authorTransitionTicket == ticket else { return }
-            cardTransitions.cancel(ticket)
-            authorTransitionTicket = nil
+            self?.cancelAuthorTransition(ticket)
         }
+        return true
+    }
+
+    private func cancelAuthorTransition(_ ticket: GridCardTransitionController.Ticket) {
+        guard authorTransitionTicket == ticket else { return }
+        authorTransitionTicket = nil
+        cardTransitions.cancel(ticket)
     }
 
     private func matchesProjectedArtworks(_ rows: [OnlineImageArtwork]) -> Bool {

@@ -59,6 +59,7 @@ import AppKit
     var loadCustomCover: ((UUID, @escaping (NSImage?) -> Void) -> Cancellation)?
     private var reconciliation = UUID()
     private var tintTarget = TintTarget.none
+    private var tintRevision: UInt64 = 0
     private var directoryTintDemanded = false
     private var lastDirectoryTintImage: NSImage?
     let currentListTintSource = ListThumbnailTintSource()
@@ -91,7 +92,7 @@ import AppKit
                 }
                 return { cancellation.cancel() }
             case .steamWorkshop:
-                guard let row = reference.firstMatchingSource(in: steam.downloads, id: { $0.id }) else { completion(nil); return {} }
+                guard let row = steam.libraryDownloadRecord(for: reference) else { completion(nil); return {} }
                 let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
                 let urls = steamWorkshopPreviewSources(item: item, record: row)
                 let state = SteamWorkshopPreviewState(loaders: .live(priority: .prefetch))
@@ -164,13 +165,17 @@ import AppKit
 
     func updateCurrentList(first: WallpaperContentItem?) {
         let identity = first.map(Identity.init)
-        let unchanged: Bool
-        if case .content(let previous) = tintTarget { unchanged = previous == identity }
-        else { unchanged = identity == nil && isNoTint }
-        guard !unchanged else { return }
+        if case .content(let previous) = tintTarget, previous == identity { return }
+        if identity == nil && isNoTint { return }
+        let releasesDirectoryCover = directoryTintDemanded && directoryTintID != nil
+        tintRevision &+= 1
+        let expected = tintRevision
         tintTarget = identity.map(TintTarget.content) ?? .none
         lastDirectoryTintImage = nil
-        reconcile()
+        // Only a directory tint holds a cover demand. Switching individual
+        // wallpaper colors doesn't change the sidebar or directory batch.
+        if releasesDirectoryCover { reconcile() }
+        guard tintRevision == expected else { return }
         updateTint(currentListTintSource, content: first, identity: identity)
     }
 
@@ -186,22 +191,35 @@ import AppKit
     }
 
     func updateCurrentDirectory(firstPlaylistID: UUID?) {
-        if case .directory(let previous) = tintTarget, previous == firstPlaylistID { return }
-        if firstPlaylistID == nil && isNoTint { return }
+        let previous = directoryTintID
+        if firstPlaylistID == previous, firstPlaylistID != nil || isNoTint { return }
+        let oldCover = directoryTintDemanded ? previous : nil
+        tintRevision &+= 1
         tintTarget = firstPlaylistID.map(TintTarget.directory) ?? .none
         lastDirectoryTintImage = firstPlaylistID.flatMap { rendered[$0]?.image }
+        let previousReconciliation = reconciliation
         currentListTintSource.update(id: firstPlaylistID.map { "playlist-cover:" + $0.uuidString }) { [weak self] completion in
             guard let self, let firstPlaylistID else { completion(nil); return {} }
             completion(self.rendered[firstPlaylistID]?.image)
             return {}
         }
+        // Publishing can synchronously replace the tint or visibility. Reconcile
+        // the latest demand; never leave the departed directory cover leased.
+        let currentCover = directoryTintDemanded ? directoryTintID : nil
+        guard currentCover != oldCover else { return }
+        if currentCover == nil, let oldCover, reconciliation != previousReconciliation, covers[oldCover] == nil { return }
         reconcile()
     }
 
     func setDirectoryTintDemanded(_ demanded: Bool) {
         guard directoryTintDemanded != demanded else { return }
         directoryTintDemanded = demanded
-        if case .directory = tintTarget { reconcile() }
+        if directoryTintID != nil { reconcile() }
+    }
+
+    private var directoryTintID: UUID? {
+        if case .directory(let id) = tintTarget { return id }
+        return nil
     }
 
     private var isNoTint: Bool { if case .none = tintTarget { return true }; return false }
@@ -210,7 +228,7 @@ import AppKit
         let expected = UUID()
         reconciliation = expected
         var desired = demands.values.reduce(into: Set<UUID>()) { $0.formUnion($1) }
-        if directoryTintDemanded, case .directory(let id) = tintTarget { desired.insert(id) }
+        if directoryTintDemanded, let id = directoryTintID { desired.insert(id) }
         // Visible cards usually need a handful of covers, not the whole directory.
         if desired.count <= entries.count / 2 {
             for id in desired where entries[id] == nil { desired.remove(id) }

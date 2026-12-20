@@ -82,6 +82,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
             .resolvingSymlinksInPath().standardizedFileURL
         if CommandLine.arguments.contains("--status-cover") { try statusChecks(root: root); return }
+        if CommandLine.arguments.contains("--visible-repair") { try visibleRepairChecks(root: root); return }
         let aURL = root.appendingPathComponent("A.mov"), bURL = root.appendingPathComponent("B.mov")
         let manager = try WallpaperManager(root: root.appendingPathComponent("cache"))
         let a = VideoWallpaper(id: "a", title: "A", path: aURL.path)

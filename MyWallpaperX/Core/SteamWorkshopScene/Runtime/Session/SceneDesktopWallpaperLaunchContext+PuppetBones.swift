@@ -6,10 +6,11 @@ extension SceneDesktopWallpaperLaunchContext {
         where layer.puppetMeshPath != nil || layer.staticModelPath != nil {
             if layer.staticModelPath != nil {
                 if let bones = preparedDeviceResources.staticModels.animation(for: layer.id)?.initialBones {
-                    _ = try configurePuppetBones(layerID: layer.id,
-                        localMatrices: bones.localMatrices, names: bones.names,
-                        parents: bones.parentIndices.map(Int32.init),
-                        impulseUnavailable: bones.impulseUnavailable)
+                    _ = try configurePuppetBones(
+                        layerID: layer.id, names: bones.names,
+                        parents: bones.parentIndices,
+                        impulseUnavailable: bones.impulseUnavailable
+                    ) { (bones.localMatrices, nil, Self.identityPuppetWorld) }
                 }
                 continue
             }
@@ -18,42 +19,61 @@ extension SceneDesktopWallpaperLaunchContext {
                   let bones = ScenePuppetLayerLoad.boneConfiguration(for: asset, layerID: layer.id)
             else { continue }
             _ = try configurePuppetBones(
-                layerID: layer.id,
-                localMatrices: bones.localMatrices,
-                names: bones.names, parents: bones.parentIndices.map(Int32.init),
+                layerID: layer.id, names: bones.names,
+                parents: bones.parentIndices,
                 impulseUnavailable: bones.impulseUnavailable
-            )
+            ) { (bones.localMatrices, nil, Self.identityPuppetWorld) }
         }
     }
+
+    private static var identityPuppetWorld: [Double] { [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] }
 
     /// Installs rig metadata once per existing VM, regardless of its return
     /// type or whether cursor callbacks borrow that VM.
     @discardableResult
     func configurePuppetBones(
         layerID: Int,
-        localMatrices: [Double],
-        renderLocalMatrices: [Double]? = nil,
-        queryWorldAnchor: Int? = nil,
         names: [String],
         parents: [Int32]? = nil,
         impulseUnavailable: [UInt8]? = nil,
-        layerToWorld: [Double] = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]
+        queryWorldAnchor: Int? = nil,
+        pose: () -> (query: [Double], render: [Double]?, world: [Double])
     ) throws -> Bool {
-        let owners = propertyVectorScriptProgram.bindings.map(\.owner)
-            + sceneScriptScalarProgram.bindings + sceneScriptStringProgram.bindings
-            + sceneScriptCursorProgram.bindings.map(\.owner)
-        var visited: Set<ObjectIdentifier> = []
-        var configured = false
-        for owner in owners where owner.layerID == layerID {
-            guard visited.insert(ObjectIdentifier(owner)).inserted else { continue }
+        // Capture all current bindings before configuring any owner. A later
+        // family can retire bindings during publication; the old flattened
+        // snapshot still visited its admitted owners in original order.
+        let vector = propertyVectorScriptProgram.bindings
+        let scalar = sceneScriptScalarProgram.bindings
+        let string = sceneScriptStringProgram.bindings
+        let cursor = sceneScriptCursorProgram.bindings
+        var first: SceneScriptValueOwner?
+        var seen: Set<ObjectIdentifier> = []
+        var preparedPose: (query: [Double], render: [Double]?, world: [Double])?
+        func configure(_ owner: SceneScriptValueOwner) throws {
+            guard owner.layerID == layerID else { return }
+            if let first {
+                guard owner !== first, seen.insert(ObjectIdentifier(owner)).inserted else { return }
+            } else {
+                first = owner
+            }
+            let input: (query: [Double], render: [Double]?, world: [Double])
+            if let preparedPose {
+                input = preparedPose
+            } else {
+                input = pose()
+                preparedPose = input
+            }
             try owner.configurePuppetBones(
-                layerID: layerID, localMatrices: localMatrices,
-                renderLocalMatrices: renderLocalMatrices, queryWorldAnchor: queryWorldAnchor, names: names,
+                layerID: layerID, localMatrices: input.query,
+                renderLocalMatrices: input.render, queryWorldAnchor: queryWorldAnchor, names: names,
                 parents: parents, impulseUnavailable: impulseUnavailable,
-                layerToWorld: layerToWorld
+                layerToWorld: input.world
             )
-            configured = true
         }
-        return configured
+        for binding in vector { try configure(binding.owner) }
+        for owner in scalar { try configure(owner) }
+        for owner in string { try configure(owner) }
+        for binding in cursor { try configure(binding.owner) }
+        return first != nil
     }
 }

@@ -48,7 +48,7 @@ Session cadence
 | 每屏图、history 与 GPU 完成 | Bridge 的 `SceneResolvedMaterialSubmissionCoordinator` | ledger、target、pin 和 terminal 回执使用原身份 |
 | 最终输出 | `SceneMetalRenderer` / `SceneMetalView` | 作者顺序合成与唯一 drawable 输出 |
 
-[Session](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift)与[LaunchContext](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchContext.swift)持有实际运行引用。PreparedLaunch 是后台准备到 Session 的短期交接；同一 Context 被接管，不是第二执行器。用户选择纹理的活动结果只在 Session，View 保存绘制快照。 初始多 Surface 的根预热完成值由同一准备批次持有，沿已准备的轨迹快照策略恢复到各屏独立模拟器。增量加屏仍沿当前已提交输入准备。 [粒子预热](../capabilities/particle-component-coverage.md#prewarm-work)
+[Session](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift)与[LaunchContext](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchContext.swift)持有实际运行引用。PreparedLaunch 是后台准备到 Session 的短期交接；同一 Context 被接管，不是第二执行器。用户选择纹理的活动结果只在 Session，View 保存绘制快照。手动换图、覆盖不足时重试和 Auto 原图升档只把设备、上传队列、解码额度与私有媒体目录交给异步准备，不借用完整 LaunchContext。退掉旧场景可先放开该作业不使用的已准备图；已进入解码的作业仍由原退休屏障等到实际结束，文件作用域、代次和发布身份不变。 初始多 Surface 的根预热完成值由同一准备批次持有，沿已准备的轨迹快照策略恢复到各屏独立模拟器。增量加屏仍沿当前已提交输入准备。 [粒子预热](../capabilities/particle-component-coverage.md#prewarm-work)
 
 <a id="data-phases"></a>
 ## 数据分期与依赖
@@ -123,7 +123,7 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 ## 一帧与可见时间
 
 1. Session 固定单调时间、wall date、音频、媒体和输入，读取已提交 topology，并求得属性/Timeline 的前置值。
-2. 在 VM 前同步 Puppet 成员。推进动画时每个片段采样一次，动画快照与可见姿态共用结果。隐藏片段仍提供快照，不参与姿态混合。各 Surface 推进骨骼 physics 并准备 pose、attachment/world；本帧 [光标路由](../capabilities/runtime-input-property-coverage.md#cursor-puppet-surface)确定共享骨查询和 `input` 的来源。随后一次发布共享脚本快照。
+2. 在 VM 前同步 Puppet 成员。推进动画时每个片段采样一次，动画快照与可见姿态共用结果。隐藏片段仍提供快照，不参与姿态混合。各 Surface 推进骨骼 physics 并准备 pose、attachment/world；只有实际 Puppet owner 按屏保存本帧姿态。光标直接借用该屏的非空 world；无准备结果时才按同屏 attachment 解析并缓存回退。粒子按发射屏读取同一份附件快照，不生成第二张附件或世界矩阵表。本帧 [光标路由](../capabilities/runtime-input-property-coverage.md#cursor-puppet-surface)确定共享骨查询和 `input` 的来源。随后一次发布共享脚本快照。 [共享骨骼查询派发](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchContext%2BPuppetBones.swift)按 vector、scalar、string、cursor 的原次序遍历已快照的现役绑定；只向同层的不同 VM owner 各交一份，不生成合并 owner 列表。只在首个 VM 消费者命中时把同帧 pose 转成查询和渲染矩阵，供该层其他 VM 共用；无接收者不做转换，附件和本屏姿态照常准备。第一项失败仍中止后续派发，原先完成的接收者不倒带。
 3. SceneScript 按原阶段执行回调，收集 owner effects、typed 值和骨骼等命令。模块 heap、副作用与 typed mutation 不是同一种事务。
 4. 形成准入后的最终 typed snapshot；各 Surface 先应用骨骼写入，再完成 skinning/attachment、当前 world/camera 和粒子模拟，冻结 SimulationFrame。没有 drawable 仍推进一次模拟。
 5. 每个 Surface 独立准备资源、编码和提交。未提交候选取消自身资源，不撤销另一屏已提交工作。
@@ -138,7 +138,7 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 
 General基准与CameraTransforms相对倍率共用此值求解顺序但保独立target；最终准入后的generalZoom与zoom只由原CameraFrame factory组合一次并转成本Surface的camera/cover，world、cursor、particle及source/回绘消费同阶段结果。普通帧不读取general，setCameraTransforms的当帧命令和失败回滚仍归原事务，不能通过重跑Timeline或另乘source/main矩阵补相位。
 
-[可见性遍历](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneLayerVisibility.swift)在启动与各屏帧准备中共享同一个父链算法，只在本次调用复用父级结果。无父级图层走直接判定，父级已决策时直接落最终可见性；仅未决父链标记待定以阻断环。启动使用作者及脚本所有权种子，帧内使用本屏冻结的 typed snapshot 与索引；隐藏父级和环继续阻断，不把结果跨屏、跨帧缓存。此优化不改变资源准入、提交门或实际呈现时间的验收。
+[可见性遍历](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneLayerVisibility.swift)在启动与各屏帧准备中共享同一个父链算法，只在本次调用复用父级结果。无父级图层走直接判定，父级已决策时直接落最终可见性；仅未决父链标记待定以阻断环。启动使用作者及脚本所有权种子，帧内使用本屏冻结的 typed snapshot 与索引；隐藏父级和环继续阻断，不把结果跨屏、跨帧缓存。此优化不改变资源准入、提交门或实际呈现时间的验收。光标、相机与粒子查单层时沿同一帧输入逐父级检查，以倍增锚点识别小环、索引键数界截断长环，不为正常查询分配身份集合；索引键和行身份不一致仍走原逐身份判决。启动的脚本种子、实际发布优先及 alpha 所有权拒绝共用同一判定。
 
 暂停重绘只消费冻结帧。已提交的作者泛光用户值可按冻结的较高优先级投影到终端，在原 Surface 重新输出，容量预约与合成共用同一配置。暂失输出资格的可见旧面保待重绘状态，恢复输出后仍按暂停处理。媒体只在 generation、terminal publication 和完整同帧 cohort 匹配时刷新；不采新 Inbox 或重跑 VM。候选首呈现有独立 cohort，稳态不等待所有屏幕。原暂停重试窗口、异步失败恢复与 stale completion 都归 [FrameDriver](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift)、[pre-script骨骼](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift)、[SurfaceSimulation](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceSimulation.swift)、[SurfaceSubmission](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceSubmission.swift)。
 
@@ -237,7 +237,7 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 
 因此这两种生命周期取消在真实 GPU completed 后直接沿原 cancelled 终态退休，不能复用 commit 校验，也不对已封口内部载荷再建一套去重/消费许可。原 `terminalizeLedgerLocked` 按唯一 ledger ID 原子取走记录，command-buffer 注册挡旧回调；重复完成不能重复发布或释放。 同一个 pending 配件若有多个 command buffer，任一失败仍须等全部 terminal，再沿原失败分类。完成方直接归并各状态；登记表按 active ledger、pending 和已准备输出的真实可达性裁剪，成员不变时保留原表。具名完成图只在读需求实际缩小时裁剪，不按最新活动反推既有 GPU 借用期。未到 GPU terminal 的资源继续由 pending 持有，sceneColor 的失败完成只释放、不提升版本。GPU failed、reprepare、device/executor 或未知原因仍沿原失败分类，不能通过过滤日志或修改测量器冒充修复。
 
-准备阶段在原锁内按顺序逐 stage 检查唯一 effect、同代 lease、状态与历史令牌。等量与逐项核对替代重复建集合，错配或空令牌条目仍拒绝。准备与完成共用 tail 投影：不完整的准备失败，完成重放保留原 tail，只有完成路径带历史 pin。
+准备阶段在原锁内按顺序逐 stage 检查唯一 effect、同代 lease、状态与历史令牌。等量与逐项核对替代重复建集合，错配或空令牌条目仍拒绝。准备与完成共用 tail 投影：不完整的准备失败，完成重放保留原 tail，只有完成路径带历史 pin。 提交、重放与正常完成逐项核对可读映射和发布收据，并用已核对的数量拒绝额外资源；不构造临时映射或两侧键集合。历史 pin 只覆盖原闭包的令牌，其他可读收据仍按原身份验证；失败与取消路径不提升历史。
 
 验收使用原 reserve/encode/mark/seal 后调用真实 invalidate 的路径，覆盖 surfaceStop/sceneSwitch、池失效和非空 sceneColor/history、尾帧保留、重复回调与 GPU 失败；对原 bad seal、ticket 复用和正常 commit 保留独立反例。不用手工构造未消费的 sealed ledger 作为取消重认证的依据，不新增取消 owner、shadow state 或 ordinary-frame 工作。
 
@@ -252,7 +252,7 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 |---|---|---|
 | 属性 / Timeline | `Systems/Properties/`、`Systems/Timeline/` | prepared definitions/曲线与实例 current/anchor 分开 |
 | SceneScript | `Systems/Script/` | 同场景 VM domain；typed mutation、owner、job 与 handle 各有实际寿命 |
-| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；作者字段或拓扑改动才重排动态更新对象，移除字段时用作者值恢复一次。已就绪纹理和定位在实际完成或退休时更新一条发布，普通帧借同一份值快照；失败保原 raster。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
+| 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；作者字段或拓扑改动才重排动态更新对象，移除字段时用作者值恢复一次。已就绪纹理和定位在实际完成或退休时更新一条发布，普通帧借同一份值快照；失败保原 raster。关闭时放开本 Store 的旧 raster；已交的快照仍持各自纹理、在途栅格仍等实际结束。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
 | 粒子 | `Systems/Particles/`、`Rendering/Particles/` | Surface CPU 实例/RNG/child 与 GPU buffer/slot 分开；批次是值 |
 | Puppet / 模型 | `Systems/Puppet/`、`Rendering/Geometry/` | 准入的骨命令按层保留回调顺序，各 Surface 只消费自己层，并直接拆出 Float 矩阵列，保原实例级骨索引、物理与 RenderFrame。View 持 GPU 几何 |
 | 图片 / Sprite | `Resources/Textures/`、`Systems/Animation/` | 原 loader 准备和共享上传；动画 clock 与 GPU 更新事务分开 |

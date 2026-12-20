@@ -52,7 +52,8 @@ nonisolated struct SceneSpotLightPlan {
             return nil
         }
         layerID = layer.id
-        color = SIMD3(colorValues[0], colorValues[1], colorValues[2])
+        // The accepted RGB is already bounded; this keeps old positive-zero fallback bits.
+        color = SIMD3(max(colorValues[0], 0), max(colorValues[1], 0), max(colorValues[2], 0))
         self.intensity = intensity
         alpha = layer.alpha
         self.radius = radius
@@ -70,12 +71,14 @@ nonisolated struct SceneSpotLightPlan {
         instantiatedTargets: Set<SceneDynamicTarget>,
         sourceEvidence: [SceneScriptSourceEvidenceIR]
     ) -> Bool {
-        let layerEvidence = sourceEvidence.filter {
-            $0.owner.objectID == layer.id
+        // A matching unmarked owner rejects the cone before reading any
+        // unrelated evidence. Scripted cones still check every own row.
+        guard layer.hasInlineScript else {
+            return !sourceEvidence.contains { $0.owner.objectID == layer.id }
         }
-        guard layer.hasInlineScript else { return layerEvidence.isEmpty }
-        guard !layerEvidence.isEmpty else { return false }
-        return layerEvidence.allSatisfy { evidence in
+        var foundEvidence = false
+        for evidence in sourceEvidence where evidence.owner.objectID == layer.id {
+            foundEvidence = true
             guard evidence.owner.kind == .object,
                   evidence.owner.objectIndex == layer.layerIndex,
                   evidence.targetPath == [
@@ -90,10 +93,11 @@ nonisolated struct SceneSpotLightPlan {
             }
             switch field {
             case .origin, .angles, .scale, .color, .intensity, .alpha, .visibility:
-                return instantiatedTargets.contains(.layer(layerID: layer.id, field: field))
+                guard instantiatedTargets.contains(.layer(layerID: layer.id, field: field)) else { return false }
             default:
                 return false
             }
         }
+        return foundEvidence
     }
 }

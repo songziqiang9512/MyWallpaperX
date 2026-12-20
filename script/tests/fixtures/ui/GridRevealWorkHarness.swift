@@ -61,6 +61,7 @@ class NSView: Hashable {
     var superview: NSView? { parent }
     let leadingAnchor = Anchor(), trailingAnchor = Anchor(), topAnchor = Anchor(), bottomAnchor = Anchor()
     var onMount: (() -> Void)?
+    var onRemove: (() -> Void)?
     var onLayout: (() -> Void)?
     struct Anchor { func constraint(equalTo _: Self) -> NSLayoutConstraint { .init() } }
     enum Order { case below }
@@ -80,6 +81,7 @@ class NSView: Hashable {
         parent?.subviews.removeAll { $0 === self }
         parent = nil
         setWindow(nil)
+        let callback = onRemove; onRemove = nil; callback?()
     }
     func layoutSubtreeIfNeeded() { onLayout?() }
     init(_ id: Int) { self.id = id }
@@ -89,8 +91,13 @@ class NSView: Hashable {
 }
 struct NSLayoutConstraint { static func activate(_: [Self]) {} }
 final class NSCollectionViewItem {
-    let view: NSView
-    init(_ id: Int) { view = NSView(id) }
+    private let card: NSView
+    var onLoadView: (() -> Void)?
+    var view: NSView {
+        let callback = onLoadView; onLoadView = nil; callback?()
+        return card
+    }
+    init(_ id: Int) { card = NSView(id) }
 }
 final class NSCollectionView: NSView {
     var nativeItems: [NSCollectionViewItem] = []
@@ -103,10 +110,12 @@ final class NSCollectionView: NSView {
     }
 }
 final class GridCardTransitionController {
-    struct Ticket: Equatable { let id: Int }
+    struct Ticket: Equatable { let id: UInt64; var raw: UInt64 { id }; init(id: UInt64) { self.id = id }; init(raw: UInt64) { id = raw } }
     enum Intent { case firstLoad, routeChange }
     struct Policy {
         var animated = true
+        var snapshotOutgoing = true
+        var resolved: Self { self }
         var durationOut = 0.16
         var durationIn = 0.2
         static func online(animated: Bool) -> Self { .init(animated: animated, durationOut: 0.12, durationIn: 0.16) }
@@ -118,31 +127,32 @@ final class GridCardTransitionController {
         mutating func removeAllObjects() { allObjects.removeAll() }
     }
     var active: Ticket?
-    var nextTicket = 0
+    var nextTicket: UInt64 = 0
     var snapshot: NSView?
     var traces: ((String) -> Void)?
     var onCapture: (() -> Void)?
     var onCancel: (() -> Void)?
-    func begin(_ intent: Intent, collection: NSCollectionView?, overlayHost: NSView, policy: Policy) -> Ticket {
-        nextTicket += 1
-        let ticket = Ticket(id: nextTicket)
-        self.policy = policy
-        active = ticket
-        if policy.animated, intent == .routeChange, let collection, collection.window != nil {
-            traces?("snapshot:\(collection.id)")
-            let overlay = NSView(-100)
-            overlayHost.addSubview(overlay)
-            snapshot = overlay
-            onCapture?()
-        }
-        return ticket
+    // ACTUAL_TRANSITION_BEGIN
+    private func captureSnapshot(from collection: NSCollectionView, in host: NSView, for ticket: Ticket) {
+        guard collection.window != nil else { return }
+        traces?("snapshot:\(collection.id)")
+        let overlay = NSView(-100)
+        host.addSubview(overlay)
+        guard active == ticket else { overlay.removeFromSuperview(); return }
+        snapshot = overlay
+        onCapture?()
     }
-    func prepareVisible(in collection: NSCollectionView, for ticket: Ticket) {
-        guard active == ticket, policy.animated else { return }
-        for item in collection.visibleItems() { prepare(item) }
+    // ACTUAL_TRANSITION_PREPARE_VISIBLE
+    // ACTUAL_TRANSITION_CANCEL_ALL
+    // ACTUAL_TRANSITION_PREPARE_ITEM
+    // ACTUAL_TRANSITION_PREPARE_SCOPED
+    // ACTUAL_TRANSITION_RETIRE
+    var cleanup: DispatchWorkItem?
+    // ACTUAL_TRANSITION_CLEAR
+    private func restorePrepared() {
+        for card in prepared.allObjects { restore(card) }
+        prepared.removeAllObjects()
     }
-    func prepare(_ item: NSCollectionViewItem) { if policy.animated, active != nil { prepare(item.view) } }
-    func clearSnapshots() { snapshot?.removeFromSuperview(); snapshot = nil }
     // ACTUAL_MOUNT_INCOMING
     var policy = Policy()
     var prepared = Prepared()
@@ -154,11 +164,8 @@ final class GridCardTransitionController {
     func restore(_ card: NSView) { restorations.append(card.id) }
     func cancel(_ ticket: Ticket) {
         guard active == ticket else { return }
-        cancellations.append(ticket.id)
-        for card in prepared.allObjects { restore(card) }
-        prepared.removeAllObjects()
-        active = nil
-        clearSnapshots()
+        cancellations.append(Int(ticket.id))
+        cancelAll()
         let callback = onCancel; onCancel = nil; callback?()
     }
     // ACTUAL_COMMIT
@@ -185,11 +192,18 @@ final class ShellProbe {
 final class AuthorProbe {
     struct Row: Equatable { let reference: Int; var metadata: Int = 0 }
     typealias OnlineImageArtwork = Row
+    typealias WallpaperContentItem = Row
     struct Query { var authorIdentifier: Int? }
     struct State { var error: String?; var query = Query(authorIdentifier: 9); var items: [Row] = [] }
     struct Session { var state = State() }
     struct Grid { var items: [Row] = []; let collection = NSCollectionView(-1) }
     let cardTransitions = GridCardTransitionController()
+    let view = NSView(154)
+    var animatesAuthorTransitions = true
+    // ACTUAL_AUTHOR_ROUTE_FIELDS
+    // ACTUAL_AUTHOR_ROUTE_METHODS
+    // ACTUAL_AUTHOR_BEGIN_ENTRY
+    // ACTUAL_AUTHOR_CANCEL_ENTRY
     var authorTransitionTicket: GridCardTransitionController.Ticket?
     var previousAuthorIdentifier: Int? = 9
     var session = Session()
@@ -400,7 +414,9 @@ final class SteamProbe {
         drain()
         expect(steam.states.last == .grid, "empty first page may still have further results")
 
-        let report = try! JSONSerialization.data(withJSONObject: ["checks": checks, "work": work], options: [.sortedKeys])
+        let report = try! JSONSerialization.data(withJSONObject: ["checks": checks, "work": work,
+            "steamRouteReceipts": steamRouteReceiptChecks(), "onlineRouteReceipts": onlineAuthorRouteChecks(),
+            "localGridRouteLifecycle": LocalGridRouteLifecycle.checks()], options: [.sortedKeys])
         print(String(decoding: report, as: UTF8.self))
     }
 }

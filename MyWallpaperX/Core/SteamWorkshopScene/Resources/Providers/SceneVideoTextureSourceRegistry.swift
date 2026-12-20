@@ -77,6 +77,9 @@ final class SceneVideoTextureSourceRegistry {
     private var isStopped = false
     private var pausedHostTime: TimeInterval?
     private var sourceIdentitiesByLayer: [Int: [SourceIdentity]] = [:]
+    /// Frozen per-device draw bindings. Only topology changes write this COW
+    /// projection; AV readiness and script metadata do not own render bindings.
+    private var renderSourcesByDevice: [UInt64: [Int: SceneVideoTextureSource]] = [:]
     /// Copy-on-write projection of the first-device script observation.
     /// Membership and device order change only with source bindings.
     private var observationIndexByLayer: [Int: Int] = [:]
@@ -155,7 +158,7 @@ final class SceneVideoTextureSourceRegistry {
         }
         // All fallible work ended above. Transfer ownership before retiring
         // the former decoder; no failed replacement may stop the live source.
-        let retired = replaced.compactMap { removeSource($0) }
+        let retired = replaced.compactMap { sources.removeValue(forKey: $0)?.source }
         sources[candidate.sourceIdentity] = .init(source: candidate.source, observationIndex: nil)
         pendingUserPropertyCandidates.removeValue(forKey: candidate.identity)
         candidate.transferred = true
@@ -191,7 +194,7 @@ final class SceneVideoTextureSourceRegistry {
             }
             return false
         }
-        for identity in retired { removeSource(identity)?.stop() }
+        for identity in retired { sources.removeValue(forKey: identity)?.source.stop() }
     }
 
     func source(
@@ -344,9 +347,16 @@ final class SceneVideoTextureSourceRegistry {
 
     private func bind(_ identity: SourceIdentity, to layerID: Int) {
         var bound = sourceIdentitiesByLayer[layerID] ?? []
-        bound.removeAll { $0.deviceRegistryID == identity.deviceRegistryID }
-        bound.append(identity)
-        bound.sort { $0.deviceRegistryID < $1.deviceRegistryID }
+        if let index = bound.firstIndex(where: { $0.deviceRegistryID >= identity.deviceRegistryID }) {
+            if bound[index].deviceRegistryID == identity.deviceRegistryID {
+                guard bound[index] != identity else { return }
+                bound[index] = identity
+            } else {
+                bound.insert(identity, at: index)
+            }
+        } else {
+            bound.append(identity)
+        }
         replaceBindings(bound, for: layerID)
     }
 
@@ -355,21 +365,17 @@ final class SceneVideoTextureSourceRegistry {
         guard previous != identities else { return }
         for identity in previous where !identities.contains(identity) {
             sources[identity]?.consumerCount -= 1
+            let device = identity.deviceRegistryID
+            renderSourcesByDevice[device]?[layerID] = nil
+            if renderSourcesByDevice[device]?.isEmpty == true { renderSourcesByDevice[device] = nil }
         }
         for identity in identities where !previous.contains(identity) {
+            guard let source = sources[identity]?.source else { continue }
             sources[identity]?.consumerCount += 1
+            renderSourcesByDevice[identity.deviceRegistryID, default: [:]][layerID] = source
         }
         sourceIdentitiesByLayer[layerID] = identities.isEmpty ? nil : identities
         observationIndexByLayer[layerID] = identities.first.flatMap { sources[$0]?.observationIndex }
-    }
-
-    private func removeSource(_ identity: SourceIdentity) -> SceneVideoTextureSource? {
-        guard let entry = sources.removeValue(forKey: identity) else { return nil }
-        if let index = entry.observationIndex {
-            ordinarySources[index] = nil
-            observationIndexByLayer = observationIndexByLayer.filter { $0.value != index }
-        }
-        return entry.source
     }
 
     private func currentUserFileMatches(_ declaration: SceneUserPropertyVideoDeclaration) -> Bool {
@@ -423,18 +429,14 @@ final class SceneVideoTextureSourceRegistry {
     }
 
     func layerSources(deviceRegistryID: UInt64) -> [Int: SceneVideoTextureSource] {
-        sourceIdentitiesByLayer.compactMapValues { identities in
-            identities.first { $0.deviceRegistryID == deviceRegistryID }.flatMap { sources[$0]?.source }
-        }
+        renderSourcesByDevice[deviceRegistryID] ?? [:]
     }
 
     func sourceIncarnations(for layerIDs: Set<Int>, deviceRegistryID: UInt64) -> Set<UUID> {
+        guard !layerIDs.isEmpty, let renderSources = renderSourcesByDevice[deviceRegistryID] else { return [] }
         var incarnations: Set<UUID> = []
         for layerID in layerIDs {
-            guard let identity = sourceIdentitiesByLayer[layerID]?.first(where: {
-                $0.deviceRegistryID == deviceRegistryID
-            }), let source = sources[identity]?.source else { continue }
-            incarnations.insert(source.sourceIncarnation)
+            if let source = renderSources[layerID] { incarnations.insert(source.sourceIncarnation) }
         }
         return incarnations
     }
@@ -527,6 +529,7 @@ final class SceneVideoTextureSourceRegistry {
         pendingUserPropertyCandidates.values.forEach { $0.value?.cancel() }
         pendingUserPropertyCandidates.removeAll()
         sources.values.forEach { $0.source.stop() }
+        renderSourcesByDevice.removeAll()
         sources.removeAll()
         ordinarySources.removeAll()
         preparedSourceIdentitiesByModel.removeAll()

@@ -35,6 +35,11 @@ RECOVERY_SUPPORT = r"""
 import Foundation
 
 struct WallpaperEngine { struct WebWallpaperLaunchRequest { var id = UUID() } }
+final class WKNavigation {}
+enum WKError {
+    static let errorDomain = "WKErrorDomain"
+    enum Code: Int { case webContentProcessTerminated = 2 }
+}
 final class WKWebView {
     let name: String
     var url: URL? { nil }
@@ -42,6 +47,8 @@ final class WKWebView {
 }
 final class Host {
     struct HostSurface { let webView: WKWebView }
+    struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
+    var navigationOwnershipByScreen: [UInt32: NavigationOwnership] = [:]
     enum Severity { case info, warning, error }
     enum Phase { case ready, launching }
     static let webContentRecoveryCoolingWindow: TimeInterval = 5 * 60
@@ -53,6 +60,14 @@ final class Host {
     var queue: [DispatchWorkItem] = []
     var receipts: [String] = []
     var allowReload = true
+    var debugStartupSurfaceTimings: [UInt32: Timing]? = [:]
+    struct Timing { var readySource: String? }
+    func applyCompatibilityState(to webView: WKWebView) { receipts.append("apply:"+webView.name) }
+    func startSyntheticInputForwardingIfNeeded() {}
+    func markScreenReady(_ id: UInt32) {
+        readyScreenIDs.insert(id)
+        if readyScreenIDs.count == surfaces.count { phase = .ready }
+    }
     // FIELDS
 
     func screenID(for webView: WKWebView) -> UInt32? {
@@ -67,12 +82,16 @@ final class Host {
     func reloadTrackedNavigation(on surface: HostSurface, requestID: UUID) -> Bool {
         precondition(currentRequest?.id == requestID)
         receipts.append("reload:\(surface.webView.name)")
+        if allowReload, let id = screenID(for: surface.webView) {
+            navigationOwnershipByScreen[id] = .init(requestID: requestID, navigation: WKNavigation())
+        }
         return allowReload
     }
     func failCurrentLaunch(message: String) {
         receipts.append("fail:\(message)")
         resetWebContentRecoveryState()
         surfaces.removeAll()
+        navigationOwnershipByScreen.removeAll()
         readyScreenIDs.removeAll()
         currentRequest = nil
     }
@@ -204,6 +223,54 @@ def recovery_program(navigation: str, types: str, previous: bool) -> str:
     return (RECOVERY_SUPPORT.replace("// FIELDS", fields.replace("CGDirectDisplayID", "UInt32"))
             .replace("// METHODS", methods.replace("CGDirectDisplayID", "UInt32")))
 
+RECOVERY_NAVIGATION_CHECKS = r"""
+    static let ignoredNavigationFailureDomains: Set<String> = []
+    var ignoredNavigationFailureCodes: Set<Int> { [] }
+}
+@main struct Harness {
+    static func main() {
+        func expect(_ value: Bool, _ failure: String) {
+            if !value {
+                FileHandle.standardError.write(Data((failure + "\n").utf8))
+                exit(1)
+            }
+        }
+        for lateFailure in [false, true] {
+            let h = Host(), first = WKWebView("first"), second = WKWebView("second")
+            h.surfaces = [1: .init(webView: first), 2: .init(webView: second)]
+            let old = WKNavigation(), other = WKNavigation(), request = h.currentRequest!.id
+            h.navigationOwnershipByScreen = [
+                1: .init(requestID: request, navigation: old),
+                2: .init(requestID: request, navigation: other)
+            ]
+            h.handleWebContentTermination(for: first)
+            h.handleWebContentTermination(for: first)
+            expect(h.stage(1) == "waiting" && h.readyScreenIDs == [2] && h.queue.count == 1,
+                   "one delayed recovery on only the terminated display")
+            h.webView(second, didFinish: other)
+            expect(h.receipts.contains("apply:second") && h.stage(1) == "waiting",
+                   "other display remains able to finish")
+            let error = NSError(domain: "test.retired", code: 123)
+            if lateFailure { h.handleNavigationFailure(error, navigation: old, webView: first) }
+            else { h.webView(first, didFinish: old) }
+            expect(h.stage(1) == "waiting" && !h.receipts.contains("apply:first") &&
+                   h.readyScreenIDs == [2] && h.phase == .launching, "old navigation ended live recovery")
+            h.performOne()
+            expect(h.receipts.filter { $0 == "reload:first" }.count == 1 && h.stage(1) == "reloading",
+                   "the scheduled reload still runs once")
+            let current = h.navigationOwnershipByScreen[1]!.navigation
+            h.webView(first, didFinish: old)
+            h.handleNavigationFailure(error, navigation: old, webView: first)
+            expect(h.stage(1) == "reloading", "stale callback settled the new reload")
+            h.webView(first, didFinish: current)
+            expect(h.stage(1) == "cooldown" && h.readyScreenIDs == [1,2] && h.phase == .ready,
+                   "the new document alone finishes recovery")
+        }
+        print("retired-navigation-pass")
+    }
+}
+"""
+
 
 class WebNavigationPolicyTests(unittest.TestCase):
     def test_recovery_routes_queued_reload_completion_and_scope(self) -> None:
@@ -239,6 +306,31 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 results.append(result.stdout)
             if base:
                 self.assertEqual(results[0], results[1])
+
+    @unittest.skipUnless(shutil.which("swiftc"), "swiftc unavailable")
+    def test_terminated_document_cannot_finish_or_fail_the_delayed_reload(self) -> None:
+        host_types = NAVIGATION_SOURCE.with_name("WebWallpaperHostTypes.swift").read_text()
+        identity = NAVIGATION_SOURCE.with_name(
+            "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationIdentity.swift"
+        ).read_text()
+        source = NAVIGATION_SOURCE.read_text()
+        program = (recovery_program(source, host_types, False).split("@main struct Harness", 1)[0]
+                   + "\nextension Host {\n" + source_block(identity, "func screenIDForCurrentNavigation(")
+                   + "\n" + source_block(source, "func webView(_ webView: WKWebView, didFinish")
+                   + "\n" + source_block(source, "func handleNavigationFailure(")
+                   + RECOVERY_NAVIGATION_CHECKS).replace("CGDirectDisplayID", "UInt32")
+        with tempfile.TemporaryDirectory(prefix="mwx-web-old-navigation-") as raw:
+            root = Path(raw)
+            (root / "Probe.swift").write_text(program)
+            for mode in ("-Onone", "-O"):
+                with self.subTest(mode=mode):
+                    built = subprocess.run(
+                        ["swiftc", "-swift-version", "6", "-D", "DEBUG", "-parse-as-library", mode,
+                         "Probe.swift", "-o", "probe"], cwd=root, capture_output=True, text=True, timeout=90)
+                    self.assertEqual(built.returncode, 0, built.stderr)
+                    ran = subprocess.run(["./probe"], cwd=root, capture_output=True, text=True, timeout=20)
+                    self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                    self.assertIn("retired-navigation-pass", ran.stdout)
 
     def test_main_frame_decisions_block_loopback_internal_and_handoff_external(self) -> None:
         if shutil.which("swiftc") is None:
@@ -285,6 +377,8 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest?
                 // ACTUAL_RECOVERY_STATE
                 var webContentRecoveryByScreen: [CGDirectDisplayID: WebContentRecovery] = [:]
+                struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
+                var navigationOwnershipByScreen: [CGDirectDisplayID: NavigationOwnership] = [:]
                 var readyScreenIDs = Set<CGDirectDisplayID>()
                 var launchFailureMessages: [String] = []
 

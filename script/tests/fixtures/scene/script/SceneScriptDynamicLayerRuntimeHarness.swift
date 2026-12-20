@@ -152,24 +152,19 @@ nonisolated struct SceneRenderDescriptor: Sendable {
             return layer
         }
 
+        private static func floatTriple(_ value: SIMD3<Double>) -> [Float] {
+            [Float(value.x), Float(value.y), Float(value.z)]
+        }
+
         static func dynamicText(_ mutation: SceneScriptLayerMutation) -> Self? {
             LayerFactoryCalls.text += 1
             guard mutation.isDynamic, mutation.kind == .upsert || mutation.isNewborn else { return nil }
-            return .init(
+            return Self(
                 id: mutation.layerID,
                 visible: mutation.visible,
-                originXYZ: [
-                    Float(mutation.origin.x), Float(mutation.origin.y),
-                    Float(mutation.origin.z),
-                ],
-                scaleXYZ: [
-                    Float(mutation.scale.x), Float(mutation.scale.y),
-                    Float(mutation.scale.z),
-                ],
-                anglesXYZ: [
-                    Float(mutation.angles.x), Float(mutation.angles.y),
-                    Float(mutation.angles.z),
-                ],
+                originXYZ: floatTriple(mutation.origin),
+                scaleXYZ: floatTriple(mutation.scale),
+                anglesXYZ: floatTriple(mutation.angles),
                 contentKind: "text", text: mutation.text,
                 textStyle: .init(fontPath: SceneTextDescriptor.normalizedPath(mutation.font),
                     colorRGB: [Float(mutation.color.x), Float(mutation.color.y), Float(mutation.color.z)],
@@ -186,21 +181,12 @@ nonisolated struct SceneRenderDescriptor: Sendable {
             LayerFactoryCalls.resource += 1
             guard mutation.isDynamic, mutation.kind == .upsert || mutation.isNewborn,
                   mutation.assetPath == template.modelPath else { return nil }
-            return .init(
+            return Self(
                 id: mutation.layerID,
                 visible: mutation.visible,
-                originXYZ: [
-                    Float(mutation.origin.x), Float(mutation.origin.y),
-                    Float(mutation.origin.z),
-                ],
-                scaleXYZ: [
-                    Float(mutation.scale.x), Float(mutation.scale.y),
-                    Float(mutation.scale.z),
-                ],
-                anglesXYZ: [
-                    Float(mutation.angles.x), Float(mutation.angles.y),
-                    Float(mutation.angles.z),
-                ],
+                originXYZ: floatTriple(mutation.origin),
+                scaleXYZ: floatTriple(mutation.scale),
+                anglesXYZ: floatTriple(mutation.angles),
                 contentKind: "image",
                 text: nil,
                 textStyle: nil,

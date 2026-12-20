@@ -12,6 +12,16 @@ nonisolated extension SceneMetalRenderer {
                 && layers[plan.layerID]?.effects.contains(where: { $0.visible != false }) == false)
     }
 
+    static func executableUtilityPlans(_ plans: [SceneUtilityLayerRuntimePlan],
+                                       framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
+                                       layers: [Int: SceneRenderDescriptor.Layer]) -> [SceneUtilityLayerRuntimePlan] {
+        guard let first = plans.first else { return [] }
+        if plans.count == 1 {
+            return executesUtilityPlan(first, framePlans: framePlans, layers: layers) ? plans : []
+        }
+        return plans.filter { executesUtilityPlan($0, framePlans: framePlans, layers: layers) }
+    }
+
     func renderUtilityPlans(
         triggeredBy layerID: Int,
         frameVisibleLayerIDs: Set<Int>,
@@ -36,9 +46,7 @@ nonisolated extension SceneMetalRenderer {
     ) -> Bool {
         guard let planned = utilityExecution.plansByTriggerLayerID[layerID],
               let imagePipeline, let offscreenTexturePool else { return true }
-        let plans = planned.filter {
-            Self.executesUtilityPlan($0, framePlans: resolvedMaterialFrameTargetPlans, layers: layersByID)
-        }
+        let plans = Self.executableUtilityPlans(planned, framePlans: resolvedMaterialFrameTargetPlans, layers: layersByID)
         guard !plans.isEmpty else { return true }
         // D1: only one render encoder may be active per command buffer, and a
         // utility composite must encode into the

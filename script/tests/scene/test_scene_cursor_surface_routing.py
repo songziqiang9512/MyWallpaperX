@@ -8,9 +8,11 @@ from script.tests.support.scene_vector_vm_test_support import compile_vector_har
 from script.tests.scene.test_scene_cursor_owner_transaction import CURSOR_HARNESS_COMMON
 
 SCENE = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene'
+POSE_FRAME = "Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift"
 SUPPORT = r'''
 import AppKit
 import simd
+struct ScenePuppetPlaybackState { struct PoseConfiguration {} }
 func cursorWorldFrames(_ marker:Float) -> [Int:simd_float4x4] {
     var frame = matrix_identity_float4x4
     frame.columns.3.x = marker
@@ -95,12 +97,19 @@ final class SceneDesktopWallpaperSession {
     func prepare(_ program:SceneScriptCursorProgram,failed:Bool=false,
         puppetAttachmentFramesBySurface:[UInt32:ScenePuppetAttachmentFrameSnapshot]=[:],
         worldFramesBySurface:inout [UInt32:[Int:simd_float4x4]]) -> SceneScriptCursorFrameBatch {
+        let poses = puppetAttachmentFramesBySurface.mapValues { attachments in
+            ScenePuppetScriptPoseFrame(posesByLayerID: [:], attachmentFrames: attachments, worldFrames: [:])
+        }
+        return prepare(program,failed:failed,poses:poses,worldFramesBySurface:&worldFramesBySurface)
+    }
+    func prepare(_ program:SceneScriptCursorProgram,failed:Bool=false,
+        poses:[UInt32:ScenePuppetScriptPoseFrame],worldFramesBySurface:inout [UInt32:[Int:simd_float4x4]])
+        -> SceneScriptCursorFrameBatch {
         let prepared = prepareSceneScriptCursorBatch(launchContext:.init(sceneScriptCursorProgram:program),
             timing:.init(wallDate:Date(timeIntervalSince1970:0),simulationFrameTime:0.016,sceneTime:1),
             preliminaryForSceneScript:.empty(frameIndex:0),descriptor:.init(layers:[]),layersByID:[:],
             staticWorldFrames:[:],dynamicLayerIDs:[],perspectiveReplayRootIDs:[],
-            puppetAttachmentFramesBySurface:puppetAttachmentFramesBySurface,
-            worldFramesBySurface:&worldFramesBySurface)
+            puppetPoseFrames:poses,worldFramesBySurface:&worldFramesBySurface)
         if failed {
             restoreSceneScriptCursorEvents(prepared.drainedEvents)
             return .init(samples:[],overflowed:false)
@@ -208,6 +217,23 @@ CHECKS = r'''
         out["refreshedWorldMarkers"] = refreshedBatch.samples.compactMap { $0.surface?.cursorWorldPosition.y }
         out["refreshedLeavingWorldMarkers"] = refreshedBatch.samples.compactMap { $0.leavingSurface?.cursorWorldPosition.y }
         out["refreshedResolveCounts"] = [seeded10.worldResolveCount,seeded20.worldResolveCount]
+        let preparedHost = SceneDesktopWallpaperSession()
+        let (preparedProgram,_) = try make([])
+        preparedHost.surfaces[10]!.metalView.requiresSceneScriptCameraWorldFrames = true
+        preparedHost.surfaces[20]!.metalView.requiresSceneScriptCameraWorldFrames = true
+        let preparedPose = ScenePuppetScriptPoseFrame(posesByLayerID: [:],
+            attachmentFrames: cursorAttachmentFrames(230), worldFrames: cursorWorldFrames(130))
+        let attachmentOnly = ScenePuppetScriptPoseFrame(posesByLayerID: [:],
+            attachmentFrames: cursorAttachmentFrames(250), worldFrames: [:])
+        var fallbackWorlds: [UInt32:[Int:simd_float4x4]] = [:]
+        preparedHost.feed(6100,true,inside:10);preparedHost.feed(6101,false,inside:20)
+        let preparedBatch = preparedHost.prepare(preparedProgram,
+            poses:[10:preparedPose,20:attachmentOnly],worldFramesBySurface:&fallbackWorlds)
+        out["preparedPuppetWorlds"] = preparedBatch.samples.compactMap { $0.surface?.cursorWorldPosition.y }
+        out["preparedLeavingWorlds"] = preparedBatch.samples.compactMap { $0.leavingSurface?.cursorWorldPosition.y }
+        out["preparedPuppetFallbackKeys"] = fallbackWorlds.keys.sorted()
+        out["preparedPuppetResolveCounts"] = [preparedHost.surfaces[10]!.metalView.worldResolveCount,
+                                                preparedHost.surfaces[20]!.metalView.worldResolveCount]
         let emptySeedHost = SceneDesktopWallpaperSession()
         emptySeedHost.surfaces.removeValue(forKey:20)
         emptySeedHost.surfaces[10]!.metalView.requiresSceneScriptCameraWorldFrames = true
@@ -462,7 +488,8 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
         product = '\n'.join((SCENE / p).read_text() for p in (
             'Runtime/Frame/SceneSurfacePointerState.swift',
             'Runtime/Session/SceneDesktopWallpaperSession+FrameDriverCursor.swift'))
-        source = SUPPORT + product + CURSOR_HARNESS_COMMON + 'static func main() throws { var out:[String:Any] = [:]\n' + CHECKS + '\nprint(String(data:try JSONSerialization.data(withJSONObject:out),encoding:.utf8)!)\n}\n}'
+        pose_frame = (SCENE / POSE_FRAME).read_text().split("extension SceneDesktopWallpaperSession", 1)[0]
+        source = SUPPORT + pose_frame + product + CURSOR_HARNESS_COMMON + 'static func main() throws { var out:[String:Any] = [:]\n' + CHECKS + '\nprint(String(data:try JSONSerialization.data(withJSONObject:out),encoding:.utf8)!)\n}\n}'
         with tempfile.TemporaryDirectory(prefix='mwx-cursor-surfaces-') as tmp:
             binary = compile_vector_harness(Path(tmp), source, 'surfaces')
             result = subprocess.run([str(binary)],capture_output=True,text=True,timeout=45)
@@ -509,6 +536,12 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
         self.assertEqual(self.result['refreshedResolveCounts'],[1,1])
         self.assertEqual(self.result['emptySeedResolveCount'],0)
         self.assertEqual(self.result['emptySeedWorldMarkers'],[-1,-1])
+
+    def test_prepared_puppet_worlds_are_not_copied_into_the_fallback_cache(self):
+        self.assertEqual(self.result['preparedPuppetWorlds'],[130,250])
+        self.assertEqual(self.result['preparedLeavingWorlds'],[130])
+        self.assertEqual(self.result['preparedPuppetFallbackKeys'],[20])
+        self.assertEqual(self.result['preparedPuppetResolveCounts'],[0,1])
 
     def test_active_and_leaving_surface_resolvers_receive_their_current_attachments(self):
         self.assertEqual(self.result['surface10AttachmentMarkers'],[211,251])

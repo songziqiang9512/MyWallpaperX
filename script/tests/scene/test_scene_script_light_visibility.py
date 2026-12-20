@@ -200,6 +200,7 @@ def lighting_fixture(work: Path) -> tuple[str, tuple[Path, ...]]:
     host += "\n" + method_body(host_source, "static func activeLiveConsumerTargets(")
     preamble += STUBS.replace("__HOST_CONSUMERS__", host)
     extra = tuple(SCENE / path for path in [
+            "Format/SceneAuthoredNumericInput.swift",
             "Format/SceneDirectionalLightDefinition.swift", "Format/ScenePointLightDefinition.swift", "Format/SceneTubeLightDefinition.swift",
             "Format/SceneSpotLightDefinition.swift", "Rendering/Lighting/SceneLightSnapshot.swift",
             "Rendering/Lighting/SceneAuthoredShaderLightingInputs.swift",

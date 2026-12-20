@@ -81,26 +81,28 @@ extension SteamWorkshopService {
         bindingContext: WebAuthorBindingContext? = nil,
         knownPathlikeKeys: @autoclosure () -> Set<String>? = nil
     ) -> ResolvedWebResourceBinding? {
-        guard let rawPath = rawValue.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawPath.isEmpty else {
-            return nil
-        }
-
-        let normalized = rawPath.replacingOccurrences(of: "\\", with: "/")
-        let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let rawString = rawValue.stringValue else { return nil }
         let isDirectoryDefinition = definition?.kind == .directory
         let isFileDefinition = definition?.kind == .file
+        // An admitted empty preset set cannot classify ordinary text as a
+        // resource. A missing context must still check the live author input.
+        guard isDirectoryDefinition || isFileDefinition || bindingContext?.pathlikePresetValues.isEmpty != true else {
+            return nil
+        }
+        let rawPath = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawPath.isEmpty else { return nil }
+
         let origin: ResolvedWebResourceBindingOrigin = definition == nil ? .presetFallback : .propertyDefinition
         let kind: ResolvedWebResourceBindingKind
         if isDirectoryDefinition {
             kind = .directory
         } else if isFileDefinition {
             kind = .file
-        } else if bindingContext?.pathlikePresetValues.isEmpty != true,
-                  (knownPathlikeKeys() ?? bindingContext?.pathlikeKeys ?? webShellResourcePathLikeKeys(for: record)).contains(normalizedKey) {
-            kind = .pathlikePreset
         } else {
-            return nil
+            let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard (knownPathlikeKeys() ?? bindingContext?.pathlikeKeys ?? webShellResourcePathLikeKeys(for: record))
+                .contains(normalizedKey) else { return nil }
+            kind = .pathlikePreset
         }
 
         let candidateRoots = bindingContext?.candidateRoots.map { ($0.source, $0.url) } ?? webResourceCandidateRoots(for: record)
@@ -119,6 +121,7 @@ extension SteamWorkshopService {
             )
         }
 
+        let normalized = rawPath.replacingOccurrences(of: "\\", with: "/")
         if normalized.hasPrefix("/") {
             let candidateURL = URL(fileURLWithPath: normalized).resolvingSymlinksInPath().standardizedFileURL
             let resolvedCandidateURL = existingWebResourceURL(for: candidateURL)
@@ -244,10 +247,15 @@ extension SteamWorkshopService {
                 bindings.append(binding)
             }
         }
-        let definitionKeys = Set(definitions.map(\.key))
-        for (key, value) in pathlikePresetValues where !definitionKeys.contains(key) {
-            if let binding = resolvedWebResourceBinding(forKey: key, definition: nil,
-                rawValue: values[key] ?? value, record: record, bindingContext: bindingContext, knownPathlikeKeys: knownPathlikeKeys) { bindings.append(binding) }
+        if !pathlikePresetValues.isEmpty {
+            let definitionKeys = Set(definitions.map(\.key))
+            for (key, value) in pathlikePresetValues where !definitionKeys.contains(key) {
+                if let binding = resolvedWebResourceBinding(forKey: key, definition: nil,
+                    rawValue: values[key] ?? value, record: record, bindingContext: bindingContext,
+                    knownPathlikeKeys: knownPathlikeKeys) {
+                    bindings.append(binding)
+                }
+            }
         }
         let resourceGrants = bindings.compactMap { binding -> WebWallpaperResourceGrant? in
             guard binding.source != .unresolved, binding.source != .absolutePath,

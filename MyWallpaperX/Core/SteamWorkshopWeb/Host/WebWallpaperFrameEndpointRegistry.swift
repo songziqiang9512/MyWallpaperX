@@ -18,8 +18,25 @@ final class WebWallpaperSpectrumPush {
     func scriptBody() -> String {
         if let preparedBody { return preparedBody }
         // macOS Foundation overflows when one variadic call receives all 128 bins.
-        let values = levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
-        let body = "\(Self.bodyPrefix)[\(values)]);"
+        // Keep Foundation's conversion for every nonzero bit-pattern run.
+        // In particular, positive and negative zero must remain distinct.
+        var body = Self.bodyPrefix + "["
+        var previous: UInt32?
+        var formatted = ""
+        for value in levels {
+            let bits = value.bitPattern
+            if let previous {
+                body += ","
+                if bits != previous {
+                    formatted = bits == 0 ? "0.000000" : String(format: "%.6f", value)
+                }
+            } else {
+                formatted = bits == 0 ? "0.000000" : String(format: "%.6f", value)
+            }
+            body += formatted
+            previous = bits
+        }
+        body += "]);"
         preparedBody = body
         return body
     }

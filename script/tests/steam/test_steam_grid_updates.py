@@ -165,11 +165,13 @@ class SteamGridUpdateTests(unittest.TestCase):
         end = browser.index('.store(in: &cancellables)', start) + len('.store(in: &cancellables)')
         bindings += '\n' + browser[start:end]
         template = (ROOT / 'script/tests/fixtures/steam/SteamGridUpdateHarness.swift').read_text()
+        receipt = '\n'.join(line.replace('private var cardTransitionTicket', 'var cardTransitionTicket')
+            for line in browser.splitlines() if line.startswith(('    private var routeTransition:', '    private var cardTransitionTicket:')))
         with tempfile.TemporaryDirectory(prefix='mwx-steam-grid-test-', dir='/private/tmp') as folder:
             work = Path(folder)
             source = work / 'Harness.swift'
             source.write_text(template.replace('// BROWSER_METHODS', browser_methods).replace('// BROWSER_BINDINGS', bindings)
-                              .replace('// AUTHOR_CLEAR', clear))
+                              .replace('// AUTHOR_CLEAR', clear).replace('// BROWSER_RECEIPT', receipt))
             binary = work / 'grids'
             preview = work / 'ActualPreviewSources.swift'
             preview.write_text(steam_source_projection()[1])

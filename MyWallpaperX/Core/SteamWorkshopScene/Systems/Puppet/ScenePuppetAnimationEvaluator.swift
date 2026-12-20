@@ -71,10 +71,9 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         optionalAnimationIDs: Set<Int> = [],
         morphVertexAddresses: [Int]? = nil
     ) throws {
-        try self.init(bindPositions: mesh.vertices.map { SIMD3($0.x, $0.y, $0.z) },
-                      rig: rig, additiveAnimations: additiveAnimations,
-                      optionalAnimationIDs: optionalAnimationIDs,
-                      morphVertexAddresses: morphVertexAddresses, allowsUnconsumedPostBoundsScalar: true)
+        try self.init(vertices: mesh.vertices, position: { SIMD3($0.x, $0.y, $0.z) },
+            rig: rig, additiveAnimations: additiveAnimations, optionalAnimationIDs: optionalAnimationIDs,
+            morphVertexAddresses: morphVertexAddresses, allowsUnconsumedPostBoundsScalar: true)
     }
 
     /// Direct models supply their validated XYZ channel without an image mesh.
@@ -86,7 +85,19 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         morphVertexAddresses: [Int]? = nil,
         allowsUnconsumedPostBoundsScalar: Bool = false
     ) throws {
-        guard bindPositions.count == rig.vertexWeights.count else {
+        try self.init(vertices: bindPositions, position: { $0 },
+            rig: rig, additiveAnimations: additiveAnimations, optionalAnimationIDs: optionalAnimationIDs,
+            morphVertexAddresses: morphVertexAddresses,
+            allowsUnconsumedPostBoundsScalar: allowsUnconsumedPostBoundsScalar)
+    }
+
+    private init<Vertex>(
+        vertices: [Vertex], position: (Vertex) -> SIMD3<Float>,
+        rig: SceneMdlPuppetRig, additiveAnimations: [SceneMdlPuppetAnimation],
+        optionalAnimationIDs: Set<Int>, morphVertexAddresses: [Int]?,
+        allowsUnconsumedPostBoundsScalar: Bool
+    ) throws {
+        guard vertices.count == rig.vertexWeights.count else {
             throw ScenePuppetAnimationEvaluationFailure.boneCountMismatch
         }
         self.rig = rig
@@ -161,9 +172,12 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         }
 
         var vertexData: [PreparedVertex] = []
-        vertexData.reserveCapacity(bindPositions.count)
-        for (vertexIndex, position) in bindPositions.enumerated() {
+        vertexData.reserveCapacity(vertices.count)
+        for vertexIndex in vertices.indices {
             let source = rig.vertexWeights[vertexIndex]
+            // Read the original contiguous rows here so image preparation
+            // never materializes a separate array of bind positions.
+            let bindPosition = position(vertices[vertexIndex])
             let totalWeight = max(
                 source.boneWeights.x + source.boneWeights.y
                     + source.boneWeights.z + source.boneWeights.w,
@@ -172,7 +186,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
             vertexData.append(.init(
                 // Preserve source depth until skinning: X/Y bone rotation
                 // can project it into the final image-space position.
-                bindPoint: position,
+                bindPoint: bindPosition,
                 boneIndices: source.boneIndices,
                 normalizedWeights: SIMD4<Float>(
                     source.boneWeights.x / totalWeight,

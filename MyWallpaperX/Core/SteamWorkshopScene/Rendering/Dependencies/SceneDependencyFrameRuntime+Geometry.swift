@@ -7,11 +7,10 @@ nonisolated extension SceneDependencyFrameRuntime {
         _ product: SceneGeometryProduct
     ) -> (width: Int, height: Int)? {
         let size = product.authoredSize
-        guard size.x.isFinite, size.y.isFinite,
-              size.x >= 1, size.y >= 1 else { return nil }
-        let width = Int(size.x.rounded())
-        let height = Int(size.y.rounded())
-        guard abs(Float(width) - size.x) <= 0.001,
+        guard size.x >= 1, size.y >= 1,
+              let width = Int(exactly: size.x.rounded()),
+              let height = Int(exactly: size.y.rounded()),
+              abs(Float(width) - size.x) <= 0.001,
               abs(Float(height) - size.y) <= 0.001 else {
             return nil
         }

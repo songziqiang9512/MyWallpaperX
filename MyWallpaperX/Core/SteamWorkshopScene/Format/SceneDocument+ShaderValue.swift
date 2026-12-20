@@ -38,11 +38,8 @@ nonisolated extension SceneDocument {
                 return (String(value), "number", [value])
             }
             if let string = value as? String {
-                let components = string
-                    .split(whereSeparator: { $0 == " " || $0 == "," || $0 == "\t" })
-                    .compactMap { Double($0) }
-                return (string, components.count > 1 ? "vector" : "string",
-                        components.isEmpty ? nil : components)
+                let components = SceneAuthoredNumericInput.parse(string, skippingInvalid: true, Double.init)
+                return (string, (components?.count ?? 0) > 1 ? "vector" : "string", components)
             }
             if let array = value as? [Any], !array.isEmpty {
                 var components: [Double] = []

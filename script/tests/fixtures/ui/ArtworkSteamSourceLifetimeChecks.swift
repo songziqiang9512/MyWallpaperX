@@ -4,7 +4,12 @@ import ImageIO
 
 // Only catalog lookup and URL choice are leaves. The extracted liveLoader body,
 // complete Artwork owner, PreviewState, source API and cache remain production.
-final class SteamWorkshopService { var downloads: [SteamWorkshopDownloadRecord] = [] }
+final class SteamWorkshopService {
+    var downloads: [SteamWorkshopDownloadRecord] = []
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? {
+        reference.firstMatchingSource(in: downloads, id: { $0.id })
+    }
+}
 struct SteamWorkshopBrowserItem { let id: String; let primary: URL?; let fallback: URL? }
 struct SteamWorkshopDownloadRecord {
     let id: String

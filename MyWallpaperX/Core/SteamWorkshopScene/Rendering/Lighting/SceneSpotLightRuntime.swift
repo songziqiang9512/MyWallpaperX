@@ -66,7 +66,7 @@ nonisolated final class SceneSpotLightRuntime {
         }
         let color = SceneDynamicLayerValues.color(
             layerID: layerID,
-            authoredValue: [plan.color.x, plan.color.y, plan.color.z],
+            preparedFallback: plan.color,
             snapshot: frame.dynamicValues
         )
         guard let intensity = SceneDynamicLayerValues.lightIntensity(

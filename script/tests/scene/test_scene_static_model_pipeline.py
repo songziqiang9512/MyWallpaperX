@@ -25,6 +25,7 @@ BINDINGS_SOURCE = SCENE_ROOT / "Runtime/Frame/SceneStaticModelMaterialBindings.s
 DYNAMIC_LAYER_VALUES_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicLayerValues.swift"
 MODEL_SOURCE = SCENE_ROOT / "Format/SceneMdlStaticModel.swift"
 LIGHTING_INPUT_SOURCE = SCENE_ROOT / "Rendering/Lighting/SceneAuthoredShaderLightingInputs.swift"
+NUMERIC_INPUT_SOURCE = SCENE_ROOT / "Format/SceneAuthoredNumericInput.swift"
 TUBE_LIGHT_SOURCE = SCENE_ROOT / "Format/SceneTubeLightDefinition.swift"
 MODEL_SUPPORT_SOURCES = [SCENE_ROOT / "Format" / name for name in [
     "SceneMdlPuppetMeshReader.swift", "SceneMdlPuppetRigReader.swift",
@@ -129,7 +130,7 @@ class SceneStaticModelPipelineTests(unittest.TestCase):
 
         sources = [MODEL_SOURCE, *MODEL_SUPPORT_SOURCES,
                    SCENE_ROOT / "Format/SceneMdlStaticModelReader.swift",
-                   SAMPLING_SOURCE, UV_TRANSFORM_SOURCE, DIRECTIONAL_LIGHT_SOURCE,
+                   SAMPLING_SOURCE, UV_TRANSFORM_SOURCE, NUMERIC_INPUT_SOURCE, DIRECTIONAL_LIGHT_SOURCE,
                    POINT_LIGHT_SOURCE, TUBE_LIGHT_SOURCE, SPOT_LIGHT_SOURCE, LIGHT_SOURCE, VISIBILITY_SOURCE,
                    DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE, PERFORMANCE_COUNTER_SOURCE,
                    BINDINGS_SOURCE, MATERIAL_SOURCE, PIPELINE_SOURCE, SHADOW_SOURCE,
@@ -334,8 +335,8 @@ fragment half4 sceneStaticModelFragment(
 '''
             probe_shader.write_text(source, encoding="utf-8")
             sources = [MODEL_SOURCE, *MODEL_SUPPORT_SOURCES, SAMPLING_SOURCE, UV_TRANSFORM_SOURCE,
-                       DIRECTIONAL_LIGHT_SOURCE, POINT_LIGHT_SOURCE, TUBE_LIGHT_SOURCE, SPOT_LIGHT_SOURCE,
-                       LIGHT_SOURCE, VISIBILITY_SOURCE, DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE,
+                       NUMERIC_INPUT_SOURCE, DIRECTIONAL_LIGHT_SOURCE, POINT_LIGHT_SOURCE, TUBE_LIGHT_SOURCE,
+                       SPOT_LIGHT_SOURCE, LIGHT_SOURCE, VISIBILITY_SOURCE, DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE,
                        PERFORMANCE_COUNTER_SOURCE, BINDINGS_SOURCE, MATERIAL_SOURCE, PIPELINE_SOURCE, SHADOW_SOURCE,
                        SCENE_ROOT / "Resources/Textures/SceneResourceBudget.swift"]
             support = LIGHTING_STUB + (
@@ -357,8 +358,8 @@ fragment half4 sceneStaticModelFragment(
                        maskAlpha=0, emissiveColor=[0, 0, 0], brightness=0, receivesLighting=False)
                   for name, hdr, value, _ in variants]
         sources = [MODEL_SOURCE, *MODEL_SUPPORT_SOURCES, SAMPLING_SOURCE, UV_TRANSFORM_SOURCE,
-                   DIRECTIONAL_LIGHT_SOURCE, POINT_LIGHT_SOURCE, TUBE_LIGHT_SOURCE, SPOT_LIGHT_SOURCE,
-                   LIGHT_SOURCE, VISIBILITY_SOURCE, DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE,
+                   NUMERIC_INPUT_SOURCE, DIRECTIONAL_LIGHT_SOURCE, POINT_LIGHT_SOURCE, TUBE_LIGHT_SOURCE,
+                   SPOT_LIGHT_SOURCE, LIGHT_SOURCE, VISIBILITY_SOURCE, DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE,
                    PERFORMANCE_COUNTER_SOURCE, BINDINGS_SOURCE, MATERIAL_SOURCE, PIPELINE_SOURCE, SHADOW_SOURCE,
                    SCENE_ROOT / "Resources/Textures/SceneResourceBudget.swift"]
         report = run_swift(sources, "import Foundation\nimport Metal\nimport simd\n" + LIGHTING_STUB + PIXEL_MAIN,
@@ -417,6 +418,7 @@ fragment half4 sceneStaticModelFragment(
                     *map(str, MODEL_SUPPORT_SOURCES),
                     str(SAMPLING_SOURCE),
                     str(UV_TRANSFORM_SOURCE),
+                    str(NUMERIC_INPUT_SOURCE),
                     str(DIRECTIONAL_LIGHT_SOURCE),
                     str(POINT_LIGHT_SOURCE),
                     str(TUBE_LIGHT_SOURCE),
@@ -676,6 +678,7 @@ enum MaterialHarness {
                     *map(str, MODEL_SUPPORT_SOURCES),
                     str(SAMPLING_SOURCE),
                     str(UV_TRANSFORM_SOURCE),
+                    str(NUMERIC_INPUT_SOURCE),
                     str(DIRECTIONAL_LIGHT_SOURCE),
                     str(POINT_LIGHT_SOURCE),
                     str(TUBE_LIGHT_SOURCE),
@@ -723,6 +726,7 @@ enum MaterialHarness {
                 [
                     swiftc,
                     "-parse-as-library",
+                    str(NUMERIC_INPUT_SOURCE),
                     str(DIRECTIONAL_LIGHT_SOURCE),
                     str(POINT_LIGHT_SOURCE),
                     str(TUBE_LIGHT_SOURCE),

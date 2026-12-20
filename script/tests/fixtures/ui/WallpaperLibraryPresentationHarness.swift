@@ -22,7 +22,8 @@ import Foundation
                 let title = "\(label) \(spelling) \((pos * 71) % 29) \(prefix)"
                 return .init(reference: reference, providerReference: reference,
                     locator: .init(titleHint: title, mediaKind: .video), title: title, kind: .video,
-                    publishedAvailability: .available, capabilities: [.play, .inspect],
+                    publishedAvailability: .available,
+                    capabilities: pos % (prefix == "new" ? 5 : 3) == 0 ? [.inspect] : [.play, .inspect],
                     metadata: .init(createdAt: date.addingTimeInterval(Double(pos % 7))),
                     acquisition: .idle, update: .idle, aliases: [])
             }
@@ -44,8 +45,7 @@ import Foundation
             && cold.setQueryState(alpha) && cold.switchPage(.images) && cold.update(catalog: current, relationships: relationships))
         var publications = 0
         var reentered: [WallpaperContentItem] = []
-        // Retain the publisher through the locate, but do not make the test's
-        // own filter changes part of that event count.
+        // Observe locate, not setup or later filter changes.
         let observation = cold.$state.dropFirst().sink { state in
             publications += 1
             if state.selectionState.focusedReference == target { reentered = state.queryResult.items }
@@ -54,29 +54,34 @@ import Foundation
         observation.cancel()
         let focused = didLocate && cold.queryState == all && cold.selectionState.focusedReference == target
             && cold.queryResult.items == expectedAll.items && reentered == expectedAll.items && publications == 1
+        let allCount = cold.queryResult.playlistPlayableCount == 288
+        func playableMatches(_ result: WallpaperLibraryPageResult) -> Bool {
+            result.playlistPlayableCount == result.items.indices.count { result.items[$0].capabilities.contains(.play) }
+        }
         let cachedAlpha = cold.setQueryState(alpha) && cold.queryResult.items == expectedAlpha.items
-            && cold.queryResult.unfilteredCount == expectedAlpha.unfilteredCount
+            && cold.queryResult.unfilteredCount == expectedAlpha.unfilteredCount && playableMatches(cold.queryResult)
         let cachedBeta = cold.setQueryState(beta) && cold.queryResult.items == expectedBeta.items
-            && cold.queryResult.unfilteredCount == expectedBeta.unfilteredCount
+            && cold.queryResult.unfilteredCount == expectedBeta.unfilteredCount && playableMatches(cold.queryResult)
 
-        // A cached unfiltered page with the same revision can legally contain
-        // earlier input. Keep the independently projected filtered rows intact.
+        // A same-revision unfiltered cache must not overwrite independently projected filtered rows.
         var historical = previous; historical.revision = current.revision
         let stale = WallpaperLibraryPresentation(collections: nil, defaults: staleDefaults)
         precondition(stale.update(catalog: historical, relationships: relationships) && stale.switchPage(page)
             && stale.setQueryState(alpha) && stale.setQueryState(all) && stale.setQueryState(beta)
             && stale.switchPage(.images))
-        // Preserve the old unfiltered key but leave the newly tried Alpha
-        // query uncached on this revision by varying only its effective facets.
+        // Leave the new Alpha query uncached by varying only its facets.
         var freshAlpha = alpha; freshAlpha.kinds = [.video]
         let expectedFresh = try WallpaperLibraryQuery.project(page: page, state: freshAlpha, catalog: current, relationships: relationships)
         precondition(stale.update(catalog: current, relationships: relationships))
         let sameRevision = stale.locate(target, on: page, playbackQuery: freshAlpha)
-            && stale.setQueryState(freshAlpha) && stale.queryResult.items == expectedFresh.items
+            && stale.setQueryState(freshAlpha) && stale.queryResult.items == expectedFresh.items && playableMatches(stale.queryResult)
+        let selected = cold.setSelection([expectedBeta.items[0].reference], focused: expectedBeta.items[0].reference)
+            && cold.queryResult.items == expectedBeta.items && playableMatches(cold.queryResult)
         return [
             "locate-cold-filter-fallback-publishes-original-full-order-and-focus-once": focused,
             "locate-cold-fallback-retains-both-filtered-sorted-cache-pages": cachedAlpha && cachedBeta,
             "locate-does-not-replace-fresh-filtered-rows-with-a-same-revision-warm-superset": sameRevision,
+            "playlist-playable-receipt-matches-the-accepted-filtered-and-located-rows": allCount && selected,
         ]
     }
 
@@ -153,15 +158,15 @@ import Foundation
             let loadingObservation = loadingView.$state.sink { loadingStates.append($0) }
             defer { loadingObservation.cancel() }
             checks["startup-empty-provider-relationships-do-not-create-unavailable-cards"] = loadingView.queryResult.items.isEmpty
-                && loadingView.queryResult.unfilteredCount == 0 && loadingView.lastError == nil
+                && loadingView.queryResult.unfilteredCount == 0 && loadingView.queryResult.playlistPlayableCount == 0 && loadingView.lastError == nil
             loadingCatalog.revision += 1
             loadingCatalog.videos = [item(a, title: "Warm Alpha"), item(backing, title: "Warm backing")]
             _ = loadingView.update(catalog: loadingCatalog, relationships: relations)
             checks["startup-warm-real-rows-show-with-their-original-provider-owner"] = loadingView.queryResult.items.map(\.reference) == [steam, a]
-                && loadingView.queryResult.items.first?.providerReference == backing && loadingCatalog.loadedProviders.isEmpty
+                && loadingView.queryResult.items.first?.providerReference == backing && loadingView.queryResult.playlistPlayableCount == 2 && loadingCatalog.loadedProviders.isEmpty
             _ = loadingView.setQueryState(.init(kinds: [.image], sort: .sourceOrder))
             checks["startup-type-facets-share-the-pending-member-policy"] = loadingView.queryResult.items.isEmpty
-                && loadingView.mediaKindCounts == [.video: 2]
+                && loadingView.queryResult.playlistPlayableCount == 0 && loadingView.mediaKindCounts == [.video: 2]
             _ = loadingView.setQueryState(.init(sort: .sourceOrder))
             checks["startup-raw-page-publications-never-flash-fabricated-unavailable-members"] = loadingStates.allSatisfy {
                 $0.queryResult.items.allSatisfy { $0.publishedAvailability != .unavailable }
@@ -174,7 +179,7 @@ import Foundation
             loadingCatalog.revision += 1; loadingCatalog.loadedProviders = Set(WallpaperProvider.allCases)
             _ = loadingView.update(catalog: loadingCatalog, relationships: relations)
             checks["startup-final-source-completion-restores-all-relationship-members"] = loadingView.queryResult.items.count == 8
-                && loadingView.queryResult.items.filter { $0.publishedAvailability == .unavailable }.count == 6
+                && loadingView.queryResult.items.filter { $0.publishedAvailability == .unavailable }.count == 6 && loadingView.queryResult.playlistPlayableCount == 2
                 && controller.snapshot == relations
         }
         let filterEdits: [(String, (inout WallpaperLibraryQueryState) -> Void)] = [

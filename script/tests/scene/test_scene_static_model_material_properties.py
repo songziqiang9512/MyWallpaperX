@@ -457,7 +457,8 @@ struct SceneResourceView {
  func resolvedResource(relativePath:String)->Resource? {sources[relativePath].map{Resource(source:$0)}}
 }
 '''
-        sources = [*SOURCES, SCENE_ROOT / "Format/SceneDocument+ShaderValue.swift",
+        sources = [*SOURCES, SCENE_ROOT / "Format/SceneAuthoredNumericInput.swift",
+                   SCENE_ROOT / "Format/SceneDocument+ShaderValue.swift",
                    SCENE_ROOT / "Format/SceneTimelineAnimation.swift"]
         parent = os.environ.get(evidence)
         if parent:

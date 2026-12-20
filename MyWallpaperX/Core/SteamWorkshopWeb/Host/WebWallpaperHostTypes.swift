@@ -481,6 +481,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var globalMouseMonitor: Any?
     var localMouseMonitor: Any?
     var pointerPollingTimer: Timer?
+    var pointerInputInstallationID: UUID?
     var lastPassivePointerLocation: (surfaceID: UUID, normalizedPoint: CGPoint)?
     var lastHoveredScreenID: CGDirectDisplayID?
     var lastPointerMoveForwardedAt: TimeInterval = 0

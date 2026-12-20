@@ -17,13 +17,14 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         #if DEBUG
         guard ProcessInfo.processInfo.arguments.contains(Self.webNavigationProbeArgument) else { return }
         for surface in surfaces.values.sorted(by: { $0.screenID < $1.screenID }) {
+            let screenID = surface.screenID
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self, weak webView = surface.webView] in
                 guard let self,
                       let webView,
-                      self.surfaces[surface.screenID]?.webView === webView else {
+                      self.surfaces[screenID]?.webView === webView else {
                     return
                 }
-                self.runNavigationProbeClickStage(from: webView, screenID: surface.screenID)
+                self.runNavigationProbeClickStage(from: webView, screenID: screenID)
             }
         }
         #endif

@@ -240,11 +240,17 @@ nonisolated enum SceneCaptureGeometryResolver {
               let bottomRight = sourceUV(position: SIMD2(0.5, -0.5), mvp: layerMVP) else {
             return nil
         }
-        let points = [topLeft, topRight, bottomLeft, bottomRight]
-        let minX = points.map(\.x).min() ?? 0
-        let maxX = points.map(\.x).max() ?? 0
-        let minY = points.map(\.y).min() ?? 0
-        let maxY = points.map(\.y).max() ?? 0
+        return projectedPixelSize(topLeft, topRight, bottomLeft, bottomRight, viewportSize: viewportSize)
+    }
+
+    private nonisolated static func projectedPixelSize(
+        _ topLeft: SIMD2<Float>, _ topRight: SIMD2<Float>,
+        _ bottomLeft: SIMD2<Float>, _ bottomRight: SIMD2<Float>, viewportSize: CGSize
+    ) -> CGSize? {
+        let minX = min(min(topLeft.x, topRight.x), min(bottomLeft.x, bottomRight.x))
+        let maxX = max(max(topLeft.x, topRight.x), max(bottomLeft.x, bottomRight.x))
+        let minY = min(min(topLeft.y, topRight.y), min(bottomLeft.y, bottomRight.y))
+        let maxY = max(max(topLeft.y, topRight.y), max(bottomLeft.y, bottomRight.y))
         let width = max(1, ceil(CGFloat(maxX - minX) * viewportSize.width))
         let height = max(1, ceil(CGFloat(maxY - minY) * viewportSize.height))
         // Finite projected corners can still produce an overflowing pixel
@@ -331,9 +337,10 @@ nonisolated enum SceneCaptureGeometryResolver {
             guard Int(exactly: width) != nil, Int(exactly: height) != nil else { return nil }
             pixelSize = CGSize(width: width, height: height)
         } else {
-            guard let projected = projectedPixelSize(
-                layerMVP: sourceMVP, viewportSize: viewportSize
-            ) else { return nil }
+            guard let bottomRight = sourceUV(position: SIMD2(0.5, -0.5), mvp: sourceMVP),
+                  let projected = projectedPixelSize(
+                    topLeft, topRight, bottomLeft, bottomRight, viewportSize: viewportSize
+                  ) else { return nil }
             pixelSize = projected
         }
 

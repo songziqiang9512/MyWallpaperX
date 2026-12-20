@@ -446,7 +446,7 @@ nonisolated extension SceneMetalRenderer {
         let shadowLights = modelFrame.shadowDimensionLimit == nil ? [] : frameLightSnapshot.shadowLights
         modelFrame.shadowLights = shadowLights
         if !staticModelResources.failedShadowReceiverLayerIDs.isDisjoint(with: frameVisibleLayerIDs),
-           !frameLightSnapshot.shadowLights.isEmpty {
+           (modelFrame.shadowDimensionLimit == nil ? frameLightSnapshot.hasShadowLights : !modelFrame.shadowLights.isEmpty) {
             modelFrame.hadEligibleShadowReceiver = true
         }
         let hasShadowReceiver = !shadowLights.isEmpty && orderedLayers.contains { layer in

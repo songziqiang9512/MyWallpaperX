@@ -85,15 +85,15 @@ nonisolated struct SceneBaseImageTextureSnapshot {
     }
 
     private mutating func installLayerSources(_ sources: [Int: SceneLayerSourcePublication]) {
-        for (id, source) in sources {
-            guard let texture = textures[id], source.isComplete(layerID: id, matching: texture) else {
-                reject(layerID: id)
+        for (layerID, layerSource) in sources {
+            guard let texture = textures[layerID], layerSource.isComplete(layerID: layerID, matching: texture) else {
+                reject(layerID: layerID)
                 continue
             }
-            layerSourcePublications[id] = source
-            explicitLayerSources[id] = source.publication
-            candidates[id] = source.publication.candidate
-            pendingLayerSourceIDs.remove(id)
+            layerSourcePublications[layerID] = layerSource
+            explicitLayerSources[layerID] = layerSource.publication
+            candidates[layerID] = layerSource.publication.candidate
+            pendingLayerSourceIDs.remove(layerID)
         }
     }
 
@@ -147,30 +147,19 @@ nonisolated struct SceneBaseImageTextureSnapshot {
         return publication
     }
 
+    // Only installLayerSources writes these atoms; its matching texture and
+    // resources are installed together and reject removes the whole pair.
     func layerSourceRenderSize(for layerID: Int) -> [Float]? {
-        guard let texture = textures[layerID],
-              let layerSource = layerSourcePublications[layerID],
-              layerSource.isComplete(layerID: layerID, matching: texture)
-        else {
-            return nil
-        }
-        return layerSource.renderSizeWH
+        layerSourcePublications[layerID]?.renderSizeWH
     }
 
     func layerSourceTextPlacement(for layerID: Int) -> (centerOffsetY: Float, rasterOffsetY: Float)? {
-        guard let texture = textures[layerID],
-              let source = layerSourcePublications[layerID],
-              source.isComplete(layerID: layerID, matching: texture) else { return nil }
-        return source.textPlacement
+        layerSourcePublications[layerID]?.textPlacement
     }
 
     func layerSourceEffectRenderSize(for layerID: Int) -> [Float]? {
-        guard let texture = textures[layerID],
-              let layerSource = layerSourcePublications[layerID],
-              layerSource.isComplete(layerID: layerID, matching: texture) else {
-            return nil
-        }
-        return layerSource.effectRenderSizeWH ?? layerSource.renderSizeWH
+        guard let source = layerSourcePublications[layerID] else { return nil }
+        return source.effectRenderSizeWH ?? source.renderSizeWH
     }
 
     func isLayerSourcePending(_ layerID: Int) -> Bool {

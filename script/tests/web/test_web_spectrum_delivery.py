@@ -72,6 +72,14 @@ enum WKContentWorld { case page }
     @MainActor static func settle() async {
         for _ in 0..<8 { await Task.yield() }
     }
+    @MainActor static func expectedScalarCalls(_ levels: [Float]) -> Int {
+        var previous: UInt32?
+        return levels.reduce(into: 0) { count, value in
+            let bits = value.bitPattern
+            if bits != 0 && previous != bits { count += 1 }
+            previous = bits
+        }
+    }
     @MainActor static func checkBridgeLiterals() {
         let path = "A\\B\"C\r\n\u{2028}\u{2029}"
         let quoted = #""A\\B\"C\r\n\u2028\u2029""#
@@ -168,7 +176,7 @@ enum WKContentWorld { case page }
         expect(formattedValueCount == 0, "constructing a push must not format its values")
         adapter.pushAudioSpectrum(initial, to: first)
         adapter.pushAudioSpectrum(initial, to: second)
-        expect(formattedValueCount == 128 && formattingCalls == 128, "all endpoints/displays share one per-bin formatting pass")
+        expect(formattedValueCount == 127 && formattingCalls == 127, "all endpoints/screens share one safe formatting pass; positive zero is literal")
         expect(passive.pushSequence == 0, "a registered frame without audio demand receives no periodic push")
         expect(first.sent.count == 2 && second.sent.count == 1, "every endpoint receives the push")
         for delivery in first.sent + second.sent {
@@ -181,18 +189,18 @@ enum WKContentWorld { case page }
             adapter.pushAudioSpectrum(superseded, to: view)
             adapter.pushAudioSpectrum(silence, to: view)
         }
-        expect(formattedValueCount == 128, "all-busy endpoints retain latest values without formatting")
+        expect(formattedValueCount == 127, "all-busy endpoints retain latest values without formatting")
         _ = endpoint1.advancePushSequence() // An ordered control advances this document only.
         first.finish(1)
         await settle()
-        expect(first.sent.count == 3 && formattedValueCount == 256, "first available endpoint prepares latest silence")
+        expect(first.sent.count == 3 && formattedValueCount == 127, "first available endpoint delivers exact silence without Foundation formatting")
         expect(first.sent.last!.script.contains("const sequence = 3;"), "a spectrum cannot reuse the prior control sequence")
         expect(first.sent.last!.script.contains(silence.scriptBody()), "pending silence replaces superseded values")
         first.finish(2)
         second.finish(3)
         await settle()
         expect(first.sent.count == 4 && second.sent.count == 2, "both slower endpoints receive latest silence")
-        expect(formattedValueCount == 256 && formattingCalls == 256, "delayed deliveries reuse the already prepared body")
+        expect(formattedValueCount == 127 && formattingCalls == 127, "delayed deliveries reuse the already prepared body")
         expect(endpoint2.pushSequence == 2 && endpoint3.pushSequence == 2, "other documents keep their own sequences")
 
         let afterNavigation = WebWallpaperSpectrumPush(levels)
@@ -206,20 +214,20 @@ enum WKContentWorld { case page }
         let replacementInitial = WebWallpaperSpectrumPush(Array(repeating: 0.5, count: 128))
         adapter.pushAudioSpectrum(replacementInitial, to: first)
         adapter.pushAudioSpectrum(silence, to: first)
-        expect(first.sent.count == beforeRevoke + 1 && formattedValueCount == 384,
+        expect(first.sent.count == beforeRevoke + 1 && formattedValueCount == 128,
                "a new endpoint in the same view accepts its own initial push")
         first.finish(1)
         first.finish(2)
         await settle()
         expect(first.sent.count == beforeRevoke + 1, "retired document completions must not flush pending values")
-        expect(formattedValueCount == 384, "retired documents must not prepare their pending body")
+        expect(formattedValueCount == 128, "retired documents must not prepare their pending body")
         expect(replacement.isSpectrumDeliveryInFlight && replacement.pendingSpectrumPush != nil,
                "retired completions cannot clear the current endpoint's in-flight or pending state")
         first.finish(5)
         await settle()
         expect(first.sent.count == beforeRevoke + 2 && first.sent.last!.script.contains(silence.scriptBody()),
                "the current endpoint still flushes its own latest values")
-        expect(replacement.pushSequence == retiredMaximum + 2 && formattedValueCount == 384,
+        expect(replacement.pushSequence == retiredMaximum + 2 && formattedValueCount == 128,
                "current endpoint sequence and shared prepared body remain independent")
         adapter.frameEndpointRegistry.revokeAll(in: first)
         let beforeExpired = first.sent.count
@@ -246,9 +254,15 @@ enum WKContentWorld { case page }
                 + values.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]);"
             let prior = formattedValueCount
             let body = WebWallpaperSpectrumPush(values).scriptBody()
-            expect(body.utf8.elementsEqual(expected.utf8) && formattedValueCount - prior == count,
+            expect(body.utf8.elementsEqual(expected.utf8) && formattedValueCount - prior == expectedScalarCalls(values),
                    "fixed precision, sign, order and non-frame lengths must match individual conversions")
         }
+        let signedRuns: [Float] = [0, 0, -0.0, -0.0, 0, 0.125, 0.125, 0, 0.125, 0.125]
+        let scalarBeforeSigned = formattedValueCount
+        let exactSigned = signedRuns.map { String(format: "%.6f", $0) }.joined(separator: ",")
+        expect(WebWallpaperSpectrumPush(signedRuns).arrayLiteral().utf8.elementsEqual(("[" + exactSigned + "]").utf8)
+               && formattedValueCount - scalarBeforeSigned == 3,
+               "negative zero is not the positive-zero literal; duplicate runs stay exact")
         for length in [0, 127, 128, 129] {
             let values = (0..<length).map { edges[$0 % edges.count] }
             let expected = "[" + values.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]"
@@ -264,7 +278,7 @@ enum WKContentWorld { case page }
             for _ in 0..<64 {
                 expect(liveFirst.arrayLiteral() == expected && replayFirst.scriptBody() == liveBody, "both caches are stable")
             }
-            expect(formattedValueCount == initial + 2 * length, "each observed value formats once, in either order")
+            expect(formattedValueCount == initial + 2 * expectedScalarCalls(values), "each observed run formats once, in either order")
         }
         await checkLateReplyLifetime()
         print("spectrum delivery checks passed")

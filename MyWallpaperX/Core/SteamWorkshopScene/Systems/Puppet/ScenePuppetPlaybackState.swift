@@ -136,11 +136,11 @@ nonisolated final class ScenePuppetPlaybackState {
     private(set) var selection: ScenePuppetAnimationSelection
     let geometry: Geometry
     private let evaluator: ScenePuppetAnimationEvaluator
-    private let attachments: [SceneMdlPuppetAttachment]
+    private let attachmentProjection: ScenePuppetAttachmentPoseProjection.Prepared
     private let scriptBoneParents: [Int32]
     /// The evaluator's rig is immutable; script edits change pose, not physics membership.
     let hasTranslationPhysics: Bool
-    var hasAttachments: Bool { !attachments.isEmpty }
+    var hasAttachments: Bool { attachmentProjection.hasAttachments }
 
     var isDirectModel: Bool {
         if case .direct = geometry { return true }
@@ -259,8 +259,7 @@ nonisolated final class ScenePuppetPlaybackState {
                 localMatrices: &localMatrixScratch, skinMatrices: &skinMatrixScratch,
                 worldMatrices: &worldMatrixScratch)
             preparedAttachmentFrames = hasCurrentWorld
-                ? (ScenePuppetAttachmentPoseProjection.frames(attachments: attachments,
-                    boneWorldMatrices: worldMatrixScratch) ?? [:]) : [:]
+                ? (attachmentProjection.frames(boneWorldMatrices: worldMatrixScratch) ?? [:]) : [:]
         case let .image(image):
             do {
                 let hasCurrentPose = evaluatedPose?.frameIndex == frameIndex && frameIndex != nil
@@ -304,10 +303,7 @@ nonisolated final class ScenePuppetPlaybackState {
                 }
                 if tracksBounds { image.backgroundBounds = SIMD4(minimum.x, minimum.y, maximum.x, maximum.y) }
             } catch { return preparedAttachmentFrames }
-            if let frames = ScenePuppetAttachmentPoseProjection.frames(
-                attachments: attachments,
-                boneWorldMatrices: worldMatrixScratch
-            ) {
+            if let frames = attachmentProjection.frames(boneWorldMatrices: worldMatrixScratch) {
                 preparedAttachmentFrames = frames
             }
     #if DEBUG
@@ -354,10 +350,7 @@ nonisolated final class ScenePuppetPlaybackState {
             parentIndices: scriptBoneParents,
             queryAnchor: queryAnchor,
             queryBoneOrigins: queryBoneOrigins,
-            attachmentFrames: ScenePuppetAttachmentPoseProjection.frames(
-                attachments: attachments,
-                boneWorldMatrices: worldMatrixScratch
-            ) ?? [:],
+            attachmentFrames: attachmentProjection.frames(boneWorldMatrices: worldMatrixScratch) ?? [:],
             meshToWorld: meshToWorld
         )
     }
@@ -472,7 +465,7 @@ nonisolated final class ScenePuppetPlaybackState {
         self.geometry = geometry
         self.selection = selection
         self.evaluator = evaluator
-        self.attachments = attachments
+        attachmentProjection = .init(attachments)
         scriptBoneParents = evaluator.rig.bones.map { Int32($0.parentIndex) }
         hasTranslationPhysics = evaluator.rig.bones.contains {
             $0.translationPhysics != nil

@@ -47,7 +47,7 @@ C 层目录收齐后，大目录用一次性排序索引确认作者身份唯一
 
 设备资源任务、上传队列和 GPU warmup 是原准备链的一部分；首 Surface 仍有必要的实例装配。准备线程转交前不得继续访问已接管 VM。实际首帧/候选协议归[daemon 合同](scene-runtime-daemon-contract.md#candidate)。
 
-视频声明、AV readyToPlay 或 metadata 就绪不等于首帧。每 Surface 的选中视频须取得完整 publication；当前缺失可 deferred，不能借旧源或占位帧宣布候选 ready。可见视频切换保原有界呈现等待，隐藏消费者仍需要真实资源。细节归[视频合同](../capabilities/material-video-assets.md)。
+视频声明、AV readyToPlay 或 metadata 就绪不等于首帧。每 Surface 的选中视频须取得完整 publication；当前缺失可 deferred，不能借旧源或占位帧宣布候选 ready。可见视频切换保原有界呈现等待，隐藏消费者仍需要真实资源。 首次视频元数据和预取帧的等待只借用原设备、作品身份和既定脚本域，不借整个场景准备上下文。取消仍等实际 Source 返回，迟到结果不能启动旧驱动或覆盖当前源。细节归[视频合同](../capabilities/material-video-assets.md)。
 
 localStorage 沿同一 Session：实际 QuickJS scalar/vector/string/cursor 实例构造成功后、configure 前显式准备；零实例不读。作者 top-level 不提前获得 storage；init/事件前已准备。普通帧 read/apply/begin 只消费内存，激活合并前任最新 envelope，写入沿原 PersistenceCoordinator 后台合并，不在首个帧 getter 同步打开 JSON。
 

@@ -420,6 +420,24 @@ class WebResponseTransformerTests(unittest.TestCase):
                 expect(WebWallpaperResponseTransformer.transform(Data(original.utf8), fileURL: htmlURL) == Data(expected.utf8),
                        "the final mixed-case stylesheet is rewritten without changing raw text, comments or the remaining body")
             }
+            // Only candidate searches stop at the byte bound. Real links near
+            // a Unicode boundary still parse their complete quoted attributes.
+            let suffix = "<script>const copy = '<link';" + String(repeating: "界💫", count: 8192)
+                + "</script><div title='ordinary end'>end</div>"
+            let prefixedFont = "🪩e\u{301}" + fixtureFont
+            let boundedHTML = prefixedFont + suffix
+            expect(WebWallpaperResponseTransformer.transform(Data(boundedHTML.utf8), fileURL: htmlURL)
+                   == Data(("🪩e\u{301}" + fixtureResult + suffix).utf8),
+                   "raw-text closing beyond the last link bytes leaves complete suffix ownership")
+            let longRealLink = "<link title='" + String(repeating: "É > 💫", count: 1024)
+                + "' rel='stylesheet' href='http://fonts.googleapis.com/css2?family=Long'>"
+            let longResult = longRealLink
+                .replacingOccurrences(of: "rel='stylesheet'", with: "rel='preload'")
+                .replacingOccurrences(of: "http://", with: "https://")
+                .dropLast() + " as=\"style\" data-mwx-deferred-stylesheet=\"stylesheet\">"
+            expect(WebWallpaperResponseTransformer.transform(Data(longRealLink.utf8), fileURL: htmlURL)
+                   == Data(longResult.utf8), "the last eligible tag may extend well past the search bound")
+
             let unmodified = Data("<link rel=stylesheet href='scene.css'><script>const tag = '<link';</script>".utf8)
             let invalidUTF8 = mixedBytes + Data([0xff])
             for original in [unmodified, invalidUTF8] {

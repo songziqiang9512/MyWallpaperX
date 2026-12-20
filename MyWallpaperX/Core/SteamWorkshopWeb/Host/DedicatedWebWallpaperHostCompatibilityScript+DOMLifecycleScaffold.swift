@@ -317,6 +317,18 @@ let webCompatibilityScriptDOMLifecycleScaffold = #"""
               collectAndInstall(document);
             } catch (_) {}
           };
+          // The holder now installs new roots directly. Drop the parse cohort
+          // before callbacks; keep the existing fallback for declarative roots.
+          const earlierShadowRoots = wallpaperPendingShadowRoots;
+          wallpaperPendingShadowRoots = null;
+          if (earlierShadowRoots) {
+            for (const reference of earlierShadowRoots) {
+              try {
+                const root = reference.deref();
+                if (root?.host.ownerDocument === document) installWallpaperShadowObserver(root);
+              } catch (_) {}
+            }
+          }
           installShadowObserversFromDocument();
           wallpaperEnsureHostScaffold.install(document);
           wallpaperEnsureOptionalSliderControls.install(document);

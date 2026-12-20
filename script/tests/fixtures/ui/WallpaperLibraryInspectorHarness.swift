@@ -22,6 +22,7 @@ final class SILService { var wallpapers: [SILWallpaper] = [] }
 final class PixabayService { var downloadedContent = PixabaySnapshot(); var items: [PixabayVideoItem] = [] }
 final class SteamWorkshopService {
     var downloads: [SteamWorkshopDownloadRecord] = []
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? { reference.firstMatchingSource(in: downloads, id: { $0.id }) }
     var selectedDownloadInspectorItem: SteamWorkshopBrowserItem?
     var inspected: [String] = []
     var dismissals = 0

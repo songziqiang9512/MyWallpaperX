@@ -98,6 +98,7 @@ let webCompatibilityScriptMediaObservers = #"""
   // 经 window 级 holder（__mwxInstallWallpaperShadowObserver /
   // __mwxEnsureOptionalSliderControls）惰性桥接：包装器只读 window 属性，
   // 不直接引用回调作用域标识符，避免解析期调用命中 TDZ/未定义。
+  let wallpaperPendingShadowRoots;
   try {
     const originalAttachShadow = window.Element && window.Element.prototype &&
       typeof window.Element.prototype.attachShadow === 'function'
@@ -109,6 +110,8 @@ let webCompatibilityScriptMediaObservers = #"""
         try {
           if (typeof window.__mwxInstallWallpaperShadowObserver === 'function') {
             window.__mwxInstallWallpaperShadowObserver(shadowRoot);
+          } else if (wallpaperPendingShadowRoots !== null) {
+            (wallpaperPendingShadowRoots ??= []).push(new WeakRef(shadowRoot));
           }
         } catch (_) {}
         return shadowRoot;

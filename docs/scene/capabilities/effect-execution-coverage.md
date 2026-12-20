@@ -39,6 +39,8 @@ quad 由已编译 launch envelope 的完整准备结果、实际 sampler 与 gra
 
 Utility 在原触发点执行一次。帧预检只为同一捕获计划中的 utility 预约图事务；当前无执行入口时跳过该层，让健康层继续。seal 仍要求已预约事务确实消费。可见输出继续主合成，隐藏输出只供 named consumer。[资源与 ticket](render-graph-shader-coverage.md#named-input-ownership)仍归原 compositor。
 
+有可见 Project 背景捕获时继续保留既有容量检查；无可见层不查捕获计划。单项 utility 仍执行原准入检查，接纳时直接交原数组，多个按原序过滤。材质资格、截点与合成顺序不变。已准入的执行层 ID 由不可变材质能力目录一次提取，帧只按当前显隐和可用性投影；不会把隐藏 provider、拒绝层或跨代 claim 混入。
+
 无 child 的 captured-main source Program 在帧顺序中的当前层截点捕获并编码，读取同一 attachment 上已提交的颜色。source capture MVP 与最终 output MVP 分开；透视、深度、passthrough 和带依赖 utility 的支持范围由原 SourceRoute/Camera/Dependency owner 决定。声明依赖与实际来源的区分见[Framebuffer 来源合同](render-graph-shader-coverage.md#framebuffer-source-declarations)。
 
 源码：[Composition runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneUtilityLayerRuntimePlan.swift)、[Dependency runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneDependencyFrameRuntime.swift)、[Graph composition](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneResolvedMaterialGraphComposition.swift)。

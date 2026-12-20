@@ -193,12 +193,35 @@ enum WKContentWorld { case page }
                "the live ACK still replays the current full media snapshot")
     }
 
+    @MainActor static func exactMediaPaletteProjection() {
+        var selected = snapshot(UInt64.max, art: "same-ast")
+        selected.media = .init(current: nil, primaryColor: .init(0.5, 1.5, -1),
+                               secondaryColor: .init(-0.0, 0, 1.0 / 255),
+                               tertiaryColor: .init(1, .infinity, 0),
+                               textColor: .init(.nan, 0, 1),
+                               highContrastColor: .init(17.5 / 255, 34.5 / 255, 254.5 / 255),
+                               generation: 3, playbackState: nil, playbackGeneration: 0)
+        let noArt = Adapter.systemMediaPayload(selected, needsContent: true, includeArtwork: false)
+        expect(noArt["thumbnail"] == nil, "timeline-only publications must not project the palette")
+        let payload = Adapter.systemMediaPayload(selected, needsContent: true, includeArtwork: true)
+        expect(payload["revision"] as? String == String(UInt64.max), "publish the exact decimal identity")
+        let art = payload["thumbnail"] as? [String: String]
+        expect(art == ["thumbnail": "same-ast", "primaryColor": "#80ff00",
+                       "secondaryColor": "#000001", "tertiaryColor": "", "textColor": "",
+                       "highContrastColor": "#1223ff"], "all five colors preserve old rounding and invalid handling")
+        let cleared = Adapter.systemMediaPayload(selected, needsContent: false, includeArtwork: true)["thumbnail"]
+            as? [String: String]
+        expect(cleared?.count == 6 && cleared?.values.allSatisfy(\.isEmpty) == true,
+               "a content-free observer receives empty artwork and colors")
+    }
+
     @MainActor static func main() async {
         let scenario = CommandLine.arguments[1]
         switch scenario {
         case "media-sent": await sentSnapshotLifetime()
         case "media-retired": await retiredMediaEndpointLifetime()
         case "hello": await helloLifetime()
+        case "palette": exactMediaPaletteProjection()
         default: fatalError("unknown completion scenario")
         }
         print("web-frame-completion-pass: \(scenario)")

@@ -10,6 +10,18 @@ enum SceneCompositionLocalSourceChecks {
             SIMD4(0, 0.75, 0, 0), SIMD4(-0.125, 0, 0, 0),
             SIMD4(0, 0, 1, 0), SIMD4(0.125, 0.0625, 0.375, 1)
         )
+        // Three corners are finite, but the fourth alone has w=0. The
+        // utility cannot return the captured size from the first three.
+        let singularFourth = simd_float4x4(
+            SIMD4(1, 0, 0, -1), SIMD4(0, 1, 0, 1),
+            SIMD4(0, 0, 1, 0), SIMD4(0, 0, 0, 1)
+        )
+        precondition(SceneCaptureGeometryResolver.projectedPixelSize(
+            layerMVP: singularFourth, viewportSize: CGSize(width: 640, height: 360)
+        ) == nil)
+        precondition(SceneCaptureGeometryResolver.resolve(
+            kind: .composition, layerMVP: singularFourth, viewportSize: CGSize(width: 640, height: 360)
+        ) == nil)
         let source = SceneCompositionSourceGeometry(
             authoredRenderSizeWH: [80, 40], worldMVP: root
         )!

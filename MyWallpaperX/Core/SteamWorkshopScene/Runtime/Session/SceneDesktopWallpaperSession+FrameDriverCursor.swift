@@ -14,7 +14,7 @@ extension SceneDesktopWallpaperSession {
         staticWorldFrames: [Int: simd_float4x4],
         dynamicLayerIDs: Set<Int>,
         perspectiveReplayRootIDs: Set<Int>,
-        puppetAttachmentFramesBySurface: [CGDirectDisplayID: ScenePuppetAttachmentFrameSnapshot],
+        puppetPoseFrames: [CGDirectDisplayID: ScenePuppetScriptPoseFrame],
         worldFramesBySurface: inout [CGDirectDisplayID: [Int: simd_float4x4]]
     ) -> (batch: SceneScriptCursorFrameBatch, surfaceID: CGDirectDisplayID?, surface: SceneScriptSurfaceInput?,
           drainedEvents: [CGDirectDisplayID: SceneSurfacePointerEventBatch]) {
@@ -67,15 +67,17 @@ extension SceneDesktopWallpaperSession {
             view: SceneMetalView,
             requiresOwnerProjections: Bool
         ) -> [Int: simd_float4x4] {
-            if worldFramesBySurface[displayID] == nil,
-               view.requiresSceneScriptCameraWorldFrames || requiresOwnerProjections {
-                worldFramesBySurface[displayID] = view.sceneScriptCursorWorldFrames(
-                    dynamicValues: preliminaryForSceneScript,
-                    descriptor: descriptor, layersByID: layersByID,
-                    staticWorldFrames: staticWorldFrames, dynamicLayerIDs: dynamicLayerIDs,
-                    puppetAttachmentFrames: puppetAttachmentFramesBySurface[displayID] ?? .empty)
-            }
-            return worldFramesBySurface[displayID] ?? [:]
+            if let cached = worldFramesBySurface[displayID] { return cached }
+            let pose = puppetPoseFrames[displayID]
+            if let prepared = pose?.worldFrames, !prepared.isEmpty { return prepared }
+            guard view.requiresSceneScriptCameraWorldFrames || requiresOwnerProjections else { return [:] }
+            let resolved = view.sceneScriptCursorWorldFrames(
+                dynamicValues: preliminaryForSceneScript,
+                descriptor: descriptor, layersByID: layersByID,
+                staticWorldFrames: staticWorldFrames, dynamicLayerIDs: dynamicLayerIDs,
+                puppetAttachmentFrames: pose?.attachmentFrames ?? .empty)
+            worldFramesBySurface[displayID] = resolved
+            return resolved
         }
         var previousInput: SceneSurfacePointerEvent?
         func route(_ group: [Projection]) {

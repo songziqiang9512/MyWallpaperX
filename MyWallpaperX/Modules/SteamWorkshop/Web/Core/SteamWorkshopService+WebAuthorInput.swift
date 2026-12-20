@@ -193,7 +193,7 @@ extension SteamWorkshopService {
     nonisolated struct WebCapturedAuthorInput: Sendable {
         let ownProjectData: Data?
         let sourceProjectData: Data?
-        let topLevelNames: Set<String>
+        let folderMarkers: WebAuthorFolderMarkers
         let summary: ResolvedWebStaticContentSummary
         let candidateRoots: [WebAuthorBindingContext.Root]
         let inputs: WebRuntimeCacheManifestInputs
@@ -206,7 +206,8 @@ extension SteamWorkshopService {
               let entry = inputs.entryURL, let root = inputs.rootURL else { return nil }
         let ownData = reader.project(inputs.ownProjectURL)
         let sourceData = reader.project(source?.projectFileURL)
-        let fileNames = record.isDependencyBackedWeb ? [] : (reader.directoryNames(source?.folderURL ?? inputs.ownFolderURL) ?? [])
+        let folderMarkers = WebAuthorFolderMarkers(record.isDependencyBackedWeb ? [] :
+            (reader.directoryNames(source?.folderURL ?? inputs.ownFolderURL) ?? []))
         let summary = resolvedWebStaticContentSummary(entryURL: entry, rootURL: root,
             read: reader.summary, exists: reader.summaryDependencyExists,
             observeReference: { path, sourceURL, resolved in
@@ -216,7 +217,7 @@ extension SteamWorkshopService {
         // A changing optional script/directory only makes this result unsuitable
         // for caching. It does not revoke an otherwise playable HTML entry.
         return WebCapturedAuthorInput(ownProjectData: ownData, sourceProjectData: sourceData,
-            topLevelNames: Set(fileNames),
+            folderMarkers: folderMarkers,
             summary: summary, candidateRoots: inputs.candidateRoots, inputs: inputs)
     }
 }

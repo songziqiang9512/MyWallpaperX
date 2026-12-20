@@ -79,6 +79,7 @@ import simd
             vertices: [.init(x: position.x, y: position.y, z: position.z, u: 0.25, v: 0.75)],
             indices: [0, 0, 0])
         let image = try ScenePuppetAnimationEvaluator(mesh: mesh, rig: rig, additiveAnimations: animations)
+        // Both initializer inputs must prepare the exact bind-position value.
         var local = Array(repeating: matrix_identity_float4x4, count: count)
         var skin = local, world = local
         var xy = [SIMD2<Float>.zero]
@@ -91,6 +92,14 @@ import simd
                     worldMatricesScratch: &world, boneOverrides: overrides, blends: blends)
             }
             result["imageXY"] = [xy[0].x, xy[0].y]
+            var directXY = [SIMD2<Float>.zero]
+            try directXY.withUnsafeMutableBufferPointer {
+                try evaluator.writeDeformedPositions(selection: selection, frameSamples: samples,
+                    into: $0, localMatricesScratch: &local, skinMatricesScratch: &skin,
+                    worldMatricesScratch: &world, boneOverrides: overrides, blends: blends)
+            }
+            result["samePreparedXY"] = xy[0].x.bitPattern == directXY[0].x.bitPattern
+                && xy[0].y.bitPattern == directXY[0].y.bitPattern
         } catch { result["imageError"] = String(describing: error) }
         var output = Array(repeating: vertex, count: item.fault == "shortOutput" ? 0 : 1)
         do {

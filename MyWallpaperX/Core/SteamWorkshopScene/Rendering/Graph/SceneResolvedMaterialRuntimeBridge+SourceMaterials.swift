@@ -84,7 +84,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         if sourceMaterials[layerID] != nil {
             return .init(layerID: layerID, prototypeLayerID: layerID)
         }
-        guard let modelPath else { return nil }
+        guard !sourceMaterialPrototypeByModel.isEmpty, let modelPath else { return nil }
         let normalized = SceneModelResourceIdentity(modelPath).value
         guard let prototype = sourceMaterialPrototypeByModel[normalized],
               layerID < 0 || sourceMaterials[prototype]?.sharedModelPath != nil else { return nil }

@@ -4,9 +4,32 @@ import json
 import subprocess
 import tempfile
 import unittest
-from script.tests.support.scene_vector_vm_test_support import compile_vector_harness
+from script.tests.support.scene_vector_vm_test_support import SCENE, compile_vector_harness
+from script.tests.scene.test_scene_prepared_script_resource_catalog import swift_declaration
+
+# Keep the four real QuickJS owner types at the method boundary; the render
+# session and its Metal-only startup dependencies are not needed to publish.
+BONE_DISPATCH = SCENE / "Runtime/Session/SceneDesktopWallpaperLaunchContext+PuppetBones.swift"
+
 
 HARNESS = r'''
+final class SceneDesktopWallpaperLaunchContext {
+    struct Program<Value> { let bindings: [Value] }
+    struct Binding { let owner: SceneScriptValueOwner }
+    let propertyVectorScriptProgram: Program<Binding>
+    let sceneScriptScalarProgram: Program<SceneScriptValueOwner>
+    let sceneScriptStringProgram: Program<SceneScriptValueOwner>
+    let sceneScriptCursorProgram: Program<Binding>
+
+    init(vector: [SceneScriptValueOwner], scalar: [SceneScriptValueOwner],
+         string: [SceneScriptValueOwner], cursor: [SceneScriptValueOwner]) {
+        propertyVectorScriptProgram = .init(bindings: vector.map { .init(owner:$0) })
+        sceneScriptScalarProgram = .init(bindings: scalar)
+        sceneScriptStringProgram = .init(bindings: string)
+        sceneScriptCursorProgram = .init(bindings: cursor.map { .init(owner:$0) })
+    }
+}
+
 @main enum Harness {
     static func matrix(_ x: Double) -> [Double] { [1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1] }
     static func pairChecks(layerID: Int, root: String, tip: String, neighbor: String,
@@ -100,8 +123,51 @@ HARNESS = r'''
         output["healthyPeer"]=try evaluate(peer);peer.commitLayerMutations()
         return output
     }
+    static func ownerDispatch() throws -> [String:Any] {
+        let source = "export function update(v){return new Vec3(thisLayer.getLocalBoneOrigin('root').x,0,0)}"
+        let domain = try SceneScriptQuickJSDomain()
+        func row(_ id:Int) -> SceneRenderDescriptor.Layer {
+            .init(id:id,layerIndex:id == 42 ? 0 : 1,name:"puppet-\(id)",visible:true,
+                  originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[])
+        }
+        try domain.configureLayerCatalog(.init(layers:[row(42),row(87)]))
+        func make(_ id:Int,_ x:Double) throws -> SceneScriptValueOwner {
+            let owner=try SceneScriptValueOwner(domain:domain,source:source,
+                target:.layer(layerID:id,field:.origin),effectNames:[],generation:1,budget:.default)
+            try owner.configurePuppetBones(layerID:id,localMatrices:matrix(x),names:["root"])
+            return owner
+        }
+        let vector=try make(42,1),scalar=try make(42,2),string=try make(42,3),cursor=try make(42,4)
+        let other=try make(87,8)
+        let context=SceneDesktopWallpaperLaunchContext(
+            vector:[other,vector,vector],scalar:[vector,scalar],
+            string:[scalar,string],cursor:[string,cursor,vector])
+        let empty=SceneDesktopWallpaperLaunchContext(vector:[],scalar:[],string:[],cursor:[])
+        let frame=SceneScriptFrameInput(timing:.init(wallDate:Date(timeIntervalSince1970:0),simulationFrameTime:0.016,sceneTime:1))
+        func pose(_ owner:SceneScriptValueOwner) throws -> Double {
+            let result=try owner.evaluate(input:.vector3(0,0,0),frame:frame,
+              scriptPropertiesJSON:"",userPropertiesJSON:"{}",expectedGeneration:1,interruptBudget:nil).get()
+            owner.commitLayerMutations()
+            if case let .vector3(x,_,_)=result.value { return x }
+            return .infinity
+        }
+        var preparations=0
+        func prepare() -> ([Double],[Double]?,[Double]) {
+            preparations += 1
+            return (matrix(15),nil,matrix(0))
+        }
+        let noOwner=try context.configurePuppetBones(layerID:24,names:["root"],pose:prepare)
+        let noProgram=try empty.configurePuppetBones(layerID:42,names:["root"],pose:prepare)
+        let unusedPreparations=preparations
+        let owners=[vector,scalar,string,cursor,other]
+        let before=try owners.map(pose)
+        let accepted=try context.configurePuppetBones(layerID:42,names:["root"],pose:prepare)
+        return ["noOwner":noOwner,"noProgram":noProgram,"before":before,"accepted":accepted,
+                "after":try owners.map(pose),"unusedPreparations":unusedPreparations,"preparations":preparations]
+    }
+
     static func main() throws {
-        var output:[String:Any]=[:]
+        var output:[String:Any]=["ownerDispatch":try ownerDispatch()]
         for scenario in ["parentCount","cyclicParent","nonfinitePlacement","floatOverflow","productOverflow","valid"] {
             let domain=try SceneScriptQuickJSDomain()
             try domain.configureLayerCatalog(.init(layers:[.init(id:42,layerIndex:0,name:"puppet",visible:true,originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[])]))
@@ -136,10 +202,20 @@ class PuppetPosePublicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory(prefix="mwx-puppet-pose-vm-") as temp:
-            binary=compile_vector_harness(Path(temp),HARNESS,"pose-publication")
+            dispatch=swift_declaration(BONE_DISPATCH.read_text(encoding="utf-8"), "    func configurePuppetBones(")
+            # Swift declaration extraction preserves the production method.
+            harness=f"{HARNESS}\nextension SceneDesktopWallpaperLaunchContext {{\n{dispatch}\n}}\n"
+            binary=compile_vector_harness(Path(temp),harness,"pose-publication")
             run=subprocess.run([str(binary)],capture_output=True,text=True,check=True)
             cls.result=json.loads(run.stdout)
             print(json.dumps(cls.result,sort_keys=True))
+
+    def test_dispatch_updates_each_family_but_not_the_other_layer(self):
+        self.assertEqual(self.result["ownerDispatch"], {
+            "noOwner":False, "noProgram":False, "accepted":True,
+            "before":[1,2,3,4,8], "after":[15,15,15,15,8],
+            "unusedPreparations":0, "preparations":1,
+        })
 
     def test_invalid_refresh_keeps_pose_hierarchy_and_names(self):
         for name in ("parentCount","cyclicParent","nonfinitePlacement","floatOverflow","productOverflow"):

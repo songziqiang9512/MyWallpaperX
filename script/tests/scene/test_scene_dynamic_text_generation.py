@@ -556,7 +556,7 @@ def store_harness() -> str:
     return STORE_HARNESS.replace("__VIEW_SUBMISSION_METHODS__", methods).replace("__FRAME_ASSEMBLY_METHOD__", assembly)
 
 
-# Reuse only the DTOs above; this probe never allocates a texture or submits GPU work.
+# Reuse the DTOs above. The drain probe creates small textures but does not submit GPU work.
 STORE_DRAIN_HARNESS = STORE_HARNESS.split("final class ControlledRasterProducer", 1)[0] + r"""
 enum SceneResourceView { final class Root {} }
 final class ControlledFontWork: @unchecked Sendable {
@@ -593,10 +593,29 @@ enum SceneTextTextureLoader {
             print("{\"metalUnavailable\":true}"); return
         }
         let work = SceneTextTextureLoader.work
-        let store = SceneDynamicTextTextureStore(descriptor: .init(layers: [.init(id: 7)]),
-            resourceView: nil, device: device, initialRasters: [:],
-            dynamicTextFieldsByLayerID: [7:[.content]],
-            onPublication: { _ in work.note("publication") })
+        func raster(_ label: String) -> SceneTextTextureLoader.RasterizedTexture {
+            autoreleasepool {
+                let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
+                    width: 4, height: 4, mipmapped: false)
+                descriptor.usage = .shaderRead
+                let texture = device.makeTexture(descriptor: descriptor)!
+                texture.label = label
+                return .init(texture: texture, renderSizeWH: [4, 4], centerOffsetY: 0, sourceFont: label)
+            }
+        }
+        let store: SceneDynamicTextTextureStore
+        weak var workerRaster: MTLTexture?
+        weak var peerRaster: MTLTexture?
+        do {
+            let active = raster("working-raster"), peer = raster("idle-peer")
+            workerRaster = active.texture
+            peerRaster = peer.texture
+            store = SceneDynamicTextTextureStore(descriptor: .init(layers: [.init(id: 7), .init(id: 8)]),
+                resourceView: nil, device: device, initialRasters: [7: active, 8: peer],
+                dynamicTextFieldsByLayerID: [7:[.content]],
+                onPublication: { _ in work.note("publication") })
+        }
+        var delivered: SceneDynamicTextTextureStore.Snapshot? = store.snapshot()
         func update(_ content: String) {
             store.update(from: .init(values: [.text(layerID:7,field:.content):.init(value:.string(content))]),
                 dynamicTextFieldsByLayerID: [7:[.content]])
@@ -609,6 +628,10 @@ enum SceneTextTextureLoader {
         update("D")
         store.update(from:.init(values:[:]),dynamicLayers:[.init(id:8)])
         var output = ["drainPendingWhileActualWorkerHeld":drained.wait(timeout:.now()) == .timedOut]
+        output["readerSnapshotSurvivesClose"] = delivered?.layerSources[7]?.texture.label == "working-raster"
+            && delivered?.layerSources[8]?.texture.label == "idle-peer" && store.snapshot().layerSources.isEmpty
+        delivered = nil
+        output["closedProducerDoesNotPinHandedOutTextures"] = workerRaster == nil && peerRaster == nil
         work.release.signal()
         precondition(drained.wait(timeout:.now()+5) == .success)
         precondition(drained.wait(timeout:.now()+5) == .success)

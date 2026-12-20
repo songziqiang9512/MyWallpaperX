@@ -57,6 +57,18 @@ final class SteamWorkshopService: ObservableObject {
         }
     }
 
+    /// Library cards, covers and inspectors may borrow an already-warm
+    /// browser position, never build the prefix or cache a source record.
+    @inline(__always)
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? {
+        // For a short prefix the original byte scan is as cheap as probing.
+        if indexedDownloadCount >= 128, let index = gridDownloadPositions[reference.sourceID],
+           reference.matchesSourceID(downloads[index].id) {
+            return downloads[index]
+        }
+        return reference.firstMatchingSource(in: downloads, id: { $0.id })
+    }
+
     /// Visible cards never wait for, or pay to build, the prefetch index.
     func gridDownloadRecord(for itemID: String, prefetch: Bool = false) -> SteamWorkshopDownloadRecord? {
         if !prefetch, indexedDownloadCount == 0 { return latestDownloadRecord(for: itemID) }

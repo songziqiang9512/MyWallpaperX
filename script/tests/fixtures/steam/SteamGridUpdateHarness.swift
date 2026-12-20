@@ -111,7 +111,7 @@ final class GridCell: NSCollectionViewItem {
     var applyingSnapshotCount = 0
     var isApplyingSnapshot: Bool { applyingSnapshotCount > 0 }
     let cardTransitions = GridCardTransitionController()
-    var cardTransitionTicket: GridCardTransitionController.Ticket?
+    // BROWSER_RECEIPT
     var onContentCommitted: (() -> Void)?
     var pendingLayoutItemSizeUpdate = false
     var hasResolvedInitialItemSize = true
@@ -285,8 +285,7 @@ final class GridCell: NSCollectionViewItem {
         browser.service.onConsume = nil
         // A warm author return should start applying before another main-queue
         // turn, but must never use an obsolete same-ID payload or scroll receipt.
-        browser.cardTransitionTicket = browser.cardTransitions.begin(.routeChange, collection: nil,
-            overlayHost: root, policy: .online(animated: false))
+        browser.beginRouteTransition(overlayHost: root, animated: false)
         var old = all
         old[0].title = "Superseded"
         update(old); update(all)

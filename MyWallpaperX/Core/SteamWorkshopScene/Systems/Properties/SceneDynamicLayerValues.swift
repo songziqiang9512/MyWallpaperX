@@ -49,9 +49,7 @@ nonisolated enum SceneDynamicLayerValues {
     // Native light and legacy shader color share one lookup, but legacy
     // shader admission still validates the original typed value separately.
     static func color(_ value: SceneDynamicValue?, authoredValue: [Float]?) -> SIMD3<Float> {
-        if case let .vector3(x, y, z)? = value, x.isFinite, y.isFinite, z.isFinite {
-            return normalizedColor(x, y, z)
-        }
+        if let resolved = resolvedColor(value) { return resolved }
         guard let authoredValue else {
             return SIMD3(repeating: 1)
         }
@@ -60,6 +58,19 @@ nonisolated enum SceneDynamicLayerValues {
             authoredComponent(at: 1, in: authoredValue),
             authoredComponent(at: 2, in: authoredValue)
         )
+    }
+
+    static func color(
+        layerID: Int,
+        preparedFallback: SIMD3<Float>,
+        snapshot: SceneDynamicSnapshot
+    ) -> SIMD3<Float> {
+        resolvedColor(snapshot[.layer(layerID: layerID, field: .color)]?.value) ?? preparedFallback
+    }
+
+    private static func resolvedColor(_ value: SceneDynamicValue?) -> SIMD3<Float>? {
+        guard case let .vector3(x, y, z)? = value, x.isFinite, y.isFinite, z.isFinite else { return nil }
+        return normalizedColor(x, y, z)
     }
 
     /// Resolves the one typed intensity lane shared by model-lighting and the

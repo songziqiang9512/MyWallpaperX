@@ -375,6 +375,10 @@ class ScenePuppetPreparationTests(unittest.TestCase):
             (bone, "jointA" if name == "tip" else name, local)
             for bone, name, local in [attachments[2], attachments[1], attachments[0]]])
         files["attachment-unique.mdl"] = fixture_mdl(attachment_records=attachments[:2])
+        files["case-demand.mdl"] = fixture_mdl(animation_records=[
+            animation_record(101, "First demanded", 1, 2, fps=1),
+            animation_record(202, "Second demanded", 1, 2, fps=1),
+        ])
         def channels(end: float) -> dict[int, list[tuple[float, ...]]]:
             pose = lambda x: (x, 0, 0, 0, 0, 0, 1, 1, 1)
             return {0: [pose(4), pose(end)], 1: [pose(2), pose(2)]}
@@ -450,6 +454,7 @@ class ScenePuppetPreparationTests(unittest.TestCase):
             with self.subTest(label=label):
                 row = rows[label]
                 self.assertEqual(row["rawNames"], raw_names)
+                self.assertTrue(row["missingWorldsRejected"])
                 self.assertEqual(row["cold"][12:15], cold)
                 self.assertEqual(row["frames"][0][socket], row["cold"])
                 self.assertEqual(row["frames"][1][socket][12:15], live)
@@ -459,6 +464,17 @@ class ScenePuppetPreparationTests(unittest.TestCase):
                 self.assertEqual(row["points"], rows["unique"]["points"])
         self.assertEqual(rows["unique"]["points"][0][0], [-10, -20])
         self.assertEqual(rows["unique"]["points"][1][0], [16, -20])
+
+    def test_shared_puppet_demand_preserves_first_source_and_distinct_layer_poses(self) -> None:
+        row = self.result["shared-demand"]
+        self.assertTrue(row["emptyWithoutResourceWork"], row)
+        self.assertEqual(row["keys"], ["case-demand.mdl"], row)
+        self.assertEqual(row["physicalSpelling"], "case-demand.mdl", row)
+        self.assertEqual(row["poseIDs"], [41, 42, 43], row)
+        self.assertEqual(row["first"]["animationIDs"], [101], row)
+        self.assertEqual(row["alias"]["animationIDs"], [202], row)
+        self.assertEqual(row["repeat"]["animationIDs"], [101], row)
+        self.assertEqual(row["default"]["animationIDs"], [], row)
 
     def test_shared_mesh_merges_real_authored_demand_in_both_source_orders(self) -> None:
         for key in ("plain-first", "animated-first", "renamed"):

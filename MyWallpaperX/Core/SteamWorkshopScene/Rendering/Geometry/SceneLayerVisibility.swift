@@ -108,7 +108,37 @@ nonisolated enum SceneLayerVisibility {
         snapshot: SceneDynamicSnapshot
     ) -> Bool {
         guard let layer = layersByID[layerID] else { return false }
-        return isEffectivelyVisible(layer, layersByID: layersByID, snapshot: snapshot)
+        guard layer.id == layerID else {
+            return isEffectivelyVisible(layer, layersByID: layersByID, snapshot: snapshot)
+        }
+        // Check the current layer and each parent once on an acyclic path.
+        // The anchor changes at doubling intervals, detecting revisits without
+        // building a Set on every camera or particle visibility query.
+        var anchorID = layer.id
+        var strideLimit = 1, remaining = 1
+        var unvisitedKeyBudget = layersByID.count
+        var candidate = layer
+        while hasCurrentSourceDisplayAuthority(for: candidate, snapshot: snapshot) {
+            guard let parentID = candidate.parentID, let parent = layersByID[parentID] else { return true }
+            if parent.id == layerID || parent.id == anchorID { return false }
+            // Preserve the original repeated-row identity rule even if a
+            // caller supplied an index whose key and row identity disagree.
+            guard parent.id == parentID else {
+                return isEffectivelyVisible(layer, layersByID: layersByID, snapshot: snapshot)
+            }
+            // Every accepted hop uses its actual dictionary identity. A
+            // path longer than the index necessarily revisits a row.
+            unvisitedKeyBudget -= 1
+            if unvisitedKeyBudget == 0 { return false }
+            remaining -= 1
+            if remaining == 0 {
+                anchorID = parentID
+                strideLimit = strideLimit <= Int.max / 2 ? strideLimit * 2 : Int.max
+                remaining = strideLimit
+            }
+            candidate = parent
+        }
+        return false
     }
 
     /// Source passthrough consumes the same highest-priority committed Boolean
@@ -119,27 +149,13 @@ nonisolated enum SceneLayerVisibility {
         for layer: SceneRenderDescriptor.Layer,
         snapshot: SceneDynamicSnapshot?
     ) -> Bool {
-        let resolved = snapshot?[
-            .layer(layerID: layer.id, field: .visibility)
-        ]
-        if let ownership = layer.displayScriptOwnership,
-           !ownership.isEmpty {
-            guard ownership.alpha != true,
-                  ownership.visible == true else { return false }
-            if let resolved, case let .bool(value) = resolved.value {
-                return value
-            }
-            if snapshot == nil {
-                // Launch admission runs before any script: the authored value
-                // is only the seed a visibility script may override. Treat the
-                // script-owned field as visible so routes and plans are not
-                // frozen dead by the seed; every per-frame consumer passes a
-                // snapshot and keeps gating by the published value.
-                return true
-            }
-            return layer.visible != false
+        if let ownership = layer.displayScriptOwnership, !ownership.isEmpty {
+            guard ownership.visible && !ownership.alpha else { return false }
+            // Before the first script publication the authored value is a seed,
+            // not a reason to exclude this layer from startup admission.
+            if snapshot == nil { return true }
         }
-        if let resolved, case let .bool(value) = resolved.value {
+        if case let .bool(value)? = snapshot?[.layer(layerID: layer.id, field: .visibility)]?.value {
             return value
         }
         return layer.visible != false

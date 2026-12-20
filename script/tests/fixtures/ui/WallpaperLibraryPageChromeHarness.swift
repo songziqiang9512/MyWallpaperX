@@ -804,11 +804,24 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == importsBeforeWheel + 1
 
         let headerPlaylist = lists[0]
+        let inspectOnly = WallpaperContentItem(reference: reference(80), providerReference: reference(80), locator: .init(mediaKind: .video),
+            title: "Preview 封面", kind: .video, publishedAvailability: .available, capabilities: [.inspect],
+            metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
         probe.setHeaderEntries([.init(id: headerPlaylist.id, name: headerPlaylist.name,
             count: values.count, coverReference: nil),
             .init(id: headerPlaylist.id, name: "Unexpected duplicate header", count: 0, coverReference: nil)])
         var headerState = state(.playlist(headerPlaylist.id))
-        headerState.queryResult = .init(items: values, unfilteredCount: values.count)
+        let headerItems = Array(values.dropLast()) + [inspectOnly]
+        let headerSnapshot = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [headerPlaylist],
+            members: headerItems.enumerated().map {
+                .init(playlistID: headerPlaylist.id, reference: $0.element.reference, position: $0.offset, addedAt: Date())
+            }, favorites: [], recent: [], aliases: [], locators: [])
+        func projectHeader(_ query: WallpaperLibraryQueryState) throws -> WallpaperLibraryPageResult {
+            try WallpaperLibraryQuery.prepareLocation(page: .playlist(headerPlaylist.id), state: query,
+                catalog: .init(videos: headerItems), relationships: headerSnapshot,
+                omitsPendingMembers: true, locating: nil).countingPlaylistPlayability().materialized()
+        }
+        headerState.queryResult = try projectHeader(.init())
         probe.applyHeader(headerState)
         grid.update(page: headerState.page, items: values, selection: .init(), preferredColumns: 5,
             permitsDragging: false, scrollAnchor: nil, scrollAtTop: true,
@@ -819,17 +832,15 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let headerButtons = descendants(probe.header, NSButton.self)
         let retainedPlay = headerButtons.first { $0.tag == 0 }!
         let retainedRandom = headerButtons.first { $0.tag == 1 }!
-        let inspectOnly = WallpaperContentItem(reference: reference(80), providerReference: reference(80), locator: .init(mediaKind: .video),
-            title: "Preview", kind: .video, publishedAvailability: .available, capabilities: [.inspect],
-            metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
         var filteredHeader = headerState
-        filteredHeader.query.search = "subset"
-        filteredHeader.queryResult = .init(items: [inspectOnly], unfilteredCount: values.count)
+        filteredHeader.query.search = "Preview"
+        filteredHeader.queryResult = try projectHeader(filteredHeader.query)
         probe.applyHeader(filteredHeader)
         checks["header-with-no-playable-results-disables-both-actions"] = !retainedPlay.isEnabled && !retainedRandom.isEnabled
-        filteredHeader.queryResult = .init(items: [values[0], inspectOnly, values[1]], unfilteredCount: values.count)
+        filteredHeader.query.search = "封面"
+        filteredHeader.queryResult = try projectHeader(filteredHeader.query)
         probe.applyHeader(filteredHeader)
-        let scope = String(localized: " the \(2) playable wallpapers in the current results")
+        let scope = String(localized: " the \(values.count - 1) playable wallpapers in the current results")
         checks["header-counts-only-playable-visible-results"] = retainedPlay.isEnabled && retainedRandom.isEnabled
             && retainedPlay.toolTip == String(localized: "Play") + scope && retainedRandom.toolTip == String(localized: "Shuffle") + scope
         probe.applyHeader(headerState)

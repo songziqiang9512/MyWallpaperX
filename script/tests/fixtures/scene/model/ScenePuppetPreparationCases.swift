@@ -83,9 +83,23 @@ private func bones(_ asset: ScenePuppetLayerLoad.AssetPreparation) -> [String: A
           let configuration = ScenePuppetLayerLoad.boneConfiguration(for: asset) else {
         return ["available": false]
     }
-    return ["available": true, "names": configuration.names,
-        "parents": configuration.parentIndices,
-        "local": configuration.localMatrices, "world": configuration.worldMatrices]
+    let parents = configuration.parentIndices.map(Int.init)
+    let rows = parents.indices.map { index -> SceneMdlPuppetRig.Bone in
+        let values = configuration.localMatrices[index*16..<(index+1)*16].map(Float.init)
+        return .init(name: configuration.names[index], parentIndex: parents[index], bindLocalMatrixColumnMajor: values)
+    }
+    let matrices = rows.map { ScenePuppetAnimationEvaluator.matrix(fromColumnMajor: $0.bindLocalMatrixColumnMajor) }
+    // Rebuild the expected script-visible world from the same flat locals
+    // that the VM now consumes, not from an unused product cache.
+    guard let frame = try? ScenePuppetBoneTransformFrame(rig: .init(bones: rows, vertexWeights: []),
+                                                        animatedLocalMatrices: matrices) else {
+        return ["available": false, "invalidPublishedWorld": true]
+    }
+    let actualWorld = frame.worldMatrices.flatMap { matrix in
+        (0..<4).flatMap { column in (0..<4).map { row in Double(matrix[column][row]) } }
+    }
+    return ["available": true, "names": configuration.names, "parents": parents,
+            "local": configuration.localMatrices, "world": actualWorld]
 }
 
 private func failure(_ preparation: ScenePuppetLayerLoad.AssetPreparation) -> [String: Any] {
@@ -486,6 +500,7 @@ private enum ScenePuppetPreparationCases {
                 attachmentOrder[label] = try describe(pose)
                 continue
             }
+            let attachmentProjection = ScenePuppetAttachmentPoseProjection.Prepared(raw.attachments)
             var frames: [[String: [Float]]] = []
             var points: [[[Float]]] = []
             for phase in [0, 1] {
@@ -493,8 +508,7 @@ private enum ScenePuppetPreparationCases {
                     ScenePuppetAnimationEvaluator.FrameSample(frameA: phase, frameB: phase)
                 }
                 let transforms = try evaluator.boneTransforms(selection: selection, frameSamples: samples)
-                let projected = ScenePuppetAttachmentPoseProjection.frames(
-                    attachments: raw.attachments, boneWorldMatrices: transforms.world) ?? [:]
+                let projected = attachmentProjection.frames(boneWorldMatrices: transforms.world) ?? [:]
                 frames.append(projected.mapValues { value in
                     (0..<4).flatMap { column in (0..<4).map { row in value[column][row] } }
                 })
@@ -503,7 +517,8 @@ private enum ScenePuppetPreparationCases {
             }
             attachmentOrder[label] = ["rawNames": raw.attachments.map(\.name),
                 "cold": raw.attachments.first?.sceneBindFrameColumnMajor ?? [],
-                "frames": frames, "points": points]
+                "frames": frames, "points": points,
+                "missingWorldsRejected": attachmentProjection.frames(boneWorldMatrices: []) == nil]
         }
         output["attachment-order"] = attachmentOrder
         output["optional-hidden"] = try optionalHiddenChecks(asset("shared.mdl"))
@@ -528,6 +543,34 @@ private enum ScenePuppetPreparationCases {
                 "default": try describe(resources.defaultPose(for: animated))]
         }
         output["resource-orders"] = orders
+        let noMesh = SceneRenderDescriptor.Layer(id: 40, puppetMeshPath: nil,
+            puppetAnimationLayers: [], hasInlineScript: false)
+        // The first source spelling remains authoritative even when a later
+        // layer uses the same lookup key. PreparedAsset exposes the original
+        // spelling even when the underlying volume ignores case.
+        let path = "case-demand.mdl"
+        let firstCase = sourceLayer(41, mesh: path, animated: true, animationID: 101)
+        let alias = sourceLayer(42, mesh: "CASE-DEMAND.MDL", animated: true, animationID: 202)
+        let repeated = sourceLayer(43, mesh: path, animated: true, animationID: 101)
+        let batched = try ScenePreparedPuppetResources.prepare(
+            descriptor: .init(layers: [noMesh, firstCase, alias, repeated]),
+            resourceView: resourceView, cancellationCheck: {})
+        guard case let .ready(caseAsset)? = batched.assetsByMeshPath[path] else { throw ProbeStop.stopped }
+        var emptyChecks = 0
+        let emptyBatch = try ScenePreparedPuppetResources.prepare(
+            descriptor: .init(layers: [noMesh]), resourceView: resourceView,
+            cancellationCheck: { emptyChecks += 1 })
+        output["shared-demand"] = [
+            "emptyWithoutResourceWork": emptyBatch.assetsByMeshPath.isEmpty
+                && emptyBatch.posesByLayerID.isEmpty && emptyChecks == 0,
+            "keys": batched.assetsByMeshPath.keys.sorted(),
+            "physicalSpelling": caseAsset.meshPath,
+            "poseIDs": batched.posesByLayerID.keys.sorted(),
+            "first": try describe(batched.posesByLayerID[41]),
+            "alias": try describe(batched.posesByLayerID[42]),
+            "repeat": try describe(batched.posesByLayerID[43]),
+            "default": try describe(batched.defaultPose(for: alias))
+        ]
         let withSourceScript = sourceLayer(3, mesh: "shared.mdl", animated: true, script: true)
         output["default-reference"] = try describe(ScenePuppetLayerLoad.preparePose(
             for: withSourceScript, asset: asset("shared.mdl"), usesDefaultConfiguration: true))

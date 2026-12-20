@@ -141,6 +141,48 @@ import Foundation
             output["wrongRecord"] = ["accepted": [show, wrongRecord],
                 "before": before, "after": after, "final": snapshot(session, resources)]
         }
+        do {
+            let (session, resources, _) = make()
+            let registry = session.soundPlaybackRegistry!
+            let runtime = session.launchContext!.sceneScriptDynamicLayerRuntime
+            registry.hasSources = false
+            let initial = session.evaluationTransaction.prepare(frameIndex: 17,
+                index: SceneDynamicSnapshotResolver.prepare(definitions: []))
+            session.commitSceneDynamicEvaluation(initial)
+            let committedFirst = session.evaluationTransaction.committedSnapshot?.frameIndex ?? 0
+            let scalar = apply(session, ["level": .number(0.7)])
+            let revision = session.launchContext!.liveState.revision
+            let deferred = apply(session, ["A": .string("on")])
+            resources.statuses[11] = .ready
+            session.promotePendingDeferredLayerVisibilityIfReady()
+            let promoted = session.launchContext!.liveState.revision
+            let silentReads = runtime.soundOwnerReads
+            let silentApplies = registry.applies + registry.frameApplies
+
+            let retired = session.evaluationTransaction.prepare(frameIndex: 18,
+                index: SceneDynamicSnapshotResolver.prepare(definitions: []))
+            session.commitSceneDynamicEvaluation(retired, excludingLayerIDs: [91])
+            let committedSecond = session.evaluationTransaction.committedSnapshot?.frameIndex ?? 0
+            let retiredReads = runtime.soundOwnerReads
+
+            registry.hasSources = true // active ownership can still be paused or muted
+            runtime.committedSoundOwners = [12, 51]
+            let ready = session.evaluationTransaction.prepare(frameIndex: 19,
+                index: SceneDynamicSnapshotResolver.prepare(definitions: []))
+            session.commitSceneDynamicEvaluation(ready, excludingLayerIDs: [91])
+            let committedThird = session.evaluationTransaction.committedSnapshot?.frameIndex ?? 0
+            let activeScalar = apply(session, ["level": .number(0.4)])
+            output["soundPublication"] = [
+                "inactiveReads": [silentReads, silentApplies, retiredReads],
+                "allRevisions": [revision, promoted, session.launchContext!.liveState.revision],
+                "modelFrames": [committedFirst, committedSecond, committedThird],
+                "activeGain": [registry.frameApplies, Int(registry.lastFrame ?? 0),
+                    runtime.soundOwnerReads - retiredReads, registry.lastExcluding.first ?? 0],
+                "activeOwners": [registry.lastFrameOwners.sorted(), registry.lastPropertyOwners.sorted()],
+                "activeProperty": [registry.applies - silentApplies, Int(registry.lastPropertyFrame ?? 0)],
+                "accepted": [scalar, deferred, activeScalar],
+            ]
+        }
         for (name, ids, selected) in [("choice", [101, 102, 103], "selected"),
                                      ("renamed_mode", [711, 722, 733], "equivalent_option")] {
             let key = "\(name)_layout"

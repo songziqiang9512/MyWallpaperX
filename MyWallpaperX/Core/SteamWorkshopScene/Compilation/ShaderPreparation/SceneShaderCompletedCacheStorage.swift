@@ -68,8 +68,15 @@ nonisolated enum SceneShaderCacheDiskRetention {
         guard let files = try? manager.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
         ), files.count > retainedEntryLimit else { return }
-        let ordered = files.map { url in
-            (url, (try? url.resourceValues(forKeys: keys).contentModificationDate) ?? .distantPast)
+        let ordered = files.map { url -> (URL, Date) in
+            do {
+                let modification = try url.resourceValues(forKeys: keys).contentModificationDate
+                return (url, modification ?? .distantPast)
+            } catch {
+                // A vanished or unreadable cache entry is still a prune
+                // candidate, not a reason to keep it or abort cache writes.
+                return (url, .distantPast)
+            }
         }.sorted { $0.1 > $1.1 }
         for (url, _) in ordered.dropFirst(retainedEntryLimit) {
             try? manager.removeItem(at: url)

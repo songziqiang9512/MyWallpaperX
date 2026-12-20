@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-import re
+import os
 import shutil
 import subprocess
 import tempfile
@@ -26,16 +26,12 @@ AUDIO_SPECTRUM_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/
 FRAME_DRIVER_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift"
 )
-SURFACE_TEARDOWN_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceTeardown.swift"
-)
-FRAME_CONTEXT_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneFrameContext.swift"
-FRAME_PREFLIGHT_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneResolvedMaterialFramePreflight.swift"
-)
-RESOLVED_CAPABILITY_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapability.swift"
-)
+TEXTURE_FRAME_SOURCE = SCENE_ROOT / "Rendering/Frame/SceneMetalRenderer+TextureFrame.swift"
+COMPOSITION_SOURCE = SCENE_ROOT / "Rendering/Composition/SceneResolvedMaterialGraphComposition.swift"
+RUNTIME_SOURCE = SCENE_ROOT / "Rendering/Graph/SceneResolvedMaterialRuntimeBridge.swift"
+AUTHORED_FRAME_SOURCE = SCENE_ROOT / "Rendering/Bindings/SceneAuthoredShaderFrameInputs.swift"
+FRAME_INPUT_PROJECTION = AUTHORED_FRAME_SOURCE.with_name("SceneAuthoredShaderFrameInputs+FrameContext.swift")
+RESOLVED_FRAME_SOURCE = SCENE_ROOT / "Compilation/Material/SceneResolvedMaterialProgramFinalizer.swift"
 
 
 def swift_body(source: str, signature: str) -> str:
@@ -73,22 +69,33 @@ final class StubScriptProgram {
     init(hasAudioConsumers: Bool) { self.hasAudioConsumers = hasAudioConsumers }
     func hasAudioConsumers(excludingTargets: Set<Int>) -> Bool { hasAudioConsumers }
 }
-struct StubLayer { let id: Int; let imagePath: String? }
+struct SceneRenderDescriptor {
+    struct Layer { let id: Int; let imagePath: String? }
+    var layers: [Layer] = []
+}
 struct SceneScriptLayerTopologySnapshot {
     var destroyedAuthoredLayerIDs: Set<Int> = []
-    var dynamicLayers: [StubLayer] = []
+    var dynamicLayers: [SceneRenderDescriptor.Layer] = []
 }
 final class StubTopology {
     var current = SceneScriptLayerTopologySnapshot()
     func snapshot() -> SceneScriptLayerTopologySnapshot { current }
 }
-struct StubDescriptor { var layers: [StubLayer] = [] }
-struct StubRuntimeInput { var renderDescriptor = StubDescriptor() }
+struct StubRuntimeInput { var renderDescriptor = SceneRenderDescriptor() }
 final class StubSourceRuntime {
-    struct Material { let hasAudioSpectrumConsumer: Bool; var sharedModelPath: String? = nil }
+    struct Material {
+        let hasAudioSpectrumConsumer: Bool
+        var sharedModelPath: String? = nil
+        var scriptModelPath: String? = nil
+        var requiresSceneEnvironment = false
+        var directLightSlots = (point: 0, spot: 0)
+    }
+    typealias PreparedSourceMaterial = Material
     struct SourceMaterialConsumer { let layerID: Int; let prototypeLayerID: Int }
-    var sourceMaterials: [Int: Material] = [:]
-    var sourceMaterialPrototypeByModel: [String: Int] = [:]
+    SOURCE_MATERIAL_STORAGE
+    private(set) var sourceMaterialPrototypeByModel: [String: Int] = [:]
+    private(set) var hasSourceMaterialSceneEnvironmentConsumer = false
+    private(set) var sourceDirectLightSlots = (point: 0, spot: 0)
     SOURCE_MATERIAL_CONSUMER
 }
 struct StubCompositor { let resolvedMaterialRuntime: StubSourceRuntime? }
@@ -262,7 +269,6 @@ enum AudioDemandTransitionHarness {
 
         let sharedSource = StubSourceRuntime()
         sharedSource.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")
-        sharedSource.sourceMaterialPrototypeByModel["models/shared.json"] = 1
         var aliasContext = SceneDesktopWallpaperLaunchContext()
         aliasContext.runtimeInput.renderDescriptor.layers = [.init(id: 1, imagePath: "models/shared.json")]
         aliasContext.sceneScriptDynamicLayerRuntime.current.destroyedAuthoredLayerIDs = [1]
@@ -274,6 +280,35 @@ enum AudioDemandTransitionHarness {
         aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = []
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(!aliasHost.audioDemand.spectrum)
+
+        let unprepared = StubSourceRuntime()
+        unprepared.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: false, sharedModelPath: "models/shared.json")
+        aliasHost.surfaces[1] = .init(metalView: .init(renderer: .init(imageCompositor: .init(resolvedMaterialRuntime: unprepared))))
+        aliasHost.surfaces[3] = .init(metalView: .init(renderer: .init(imageCompositor: .init(resolvedMaterialRuntime: sharedSource))))
+        aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = [.init(id: -1, imagePath: " Models\\Shared.JSON ")]
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(aliasHost.audioDemand.spectrum)
+        sharedSource.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: false, sharedModelPath: "models/shared.json")
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(!aliasHost.audioDemand.spectrum)
+        sharedSource.sourceMaterials = [3: .init(hasAudioSpectrumConsumer: true, scriptModelPath: "models/shared.json")]
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(aliasHost.audioDemand.spectrum)
+        aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = []
+        aliasContext.runtimeInput.renderDescriptor.layers = [.init(id: 42, imagePath: "models/shared.json")]
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(!aliasHost.audioDemand.spectrum, "authored layers cannot borrow script-only sources")
+        sharedSource.sourceMaterials = [3: .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")]
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(aliasHost.audioDemand.spectrum)
+        sharedSource.sourceMaterials.removeAll()
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(!aliasHost.audioDemand.spectrum)
+
+        precondition(!SceneDesktopWallpaperSession.requiresAudioSpectrum(
+            resolvedMaterialExecutionCapabilities: .init(audioConsumerLayerIDs: [2, 3]), excludingLayerIDs: [2,3,9]))
+        precondition(SceneDesktopWallpaperSession.requiresAudioSpectrum(
+            resolvedMaterialExecutionCapabilities: .init(audioConsumerLayerIDs: [2, 3]), excludingLayerIDs: [2,9]))
 
         let playbackHost = SceneDesktopWallpaperHost()
         playbackHost.activeSession = initialParticleHost
@@ -299,6 +334,9 @@ enum AudioDemandTransitionHarness {
         signature = "    func sourceMaterialConsumer(layerID: Int, modelPath: String?) -> SourceMaterialConsumer?"
         body = swift_body(bridge, signature)
         harness = harness.replace("    SOURCE_MATERIAL_CONSUMER", signature + " {" + body + "}")
+        material_storage = (SCENE_ROOT / "Rendering/Graph/SceneResolvedMaterialRuntimeBridge.swift").read_text()
+        signature = "    var sourceMaterials: [Int: PreparedSourceMaterial] = [:]"
+        harness = harness.replace("    SOURCE_MATERIAL_STORAGE", signature + " {" + swift_body(material_storage, signature) + "}")
         signature = "    func reconcileAudioDemand()"
         body = swift_body(HOST_ACTIVATION_SOURCE.read_text(), signature)
         harness = harness.replace("    HOST_AUDIO_DEMAND", signature + " {" + body + "}")
@@ -312,6 +350,7 @@ enum AudioDemandTransitionHarness {
             compile_result = subprocess.run(
                 [
                     shutil.which("swiftc") or "swiftc",
+                    os.environ.get("MWX_SCENE_AUDIO_SWIFT_MODE", "-Onone"),
                     str(DEMAND_SOURCE),
                     str(SCENE_ROOT / "Resources/Assets/SceneModelResourceIdentity.swift"),
                     str(harness_path),
@@ -388,6 +427,7 @@ enum AudioCaptureDemandHarness {
             compile_result = subprocess.run(
                 [
                     shutil.which("swiftc") or "swiftc",
+                    os.environ.get("MWX_SCENE_AUDIO_SWIFT_MODE", "-Onone"),
                     str(AUDIO_SPECTRUM_SOURCE),
                     str(harness_path),
                     "-o",
@@ -439,14 +479,43 @@ enum AudioCaptureDemandHarness {
             "频谱必须每帧采样一次并广播，不能逐 surface 各取一次",
         )
 
+    @unittest.skipUnless(shutil.which("swiftc"), "swiftc is required")
     def test_spectrum_reaches_the_unified_executor_inputs(self) -> None:
-        self.assertIn("let audioSpectrum: SceneAudioSpectrumSnapshot", FRAME_CONTEXT_SOURCE.read_text(encoding="utf-8"))
-        frame_preflight = FRAME_PREFLIGHT_SOURCE.read_text(encoding="utf-8")
-        self.assertIn(
-            "audioSpectrum: frameContext.audioSpectrum",
-            frame_preflight,
-            "统一 GraphExecutor 的 frame inputs 必须收到同一帧频谱",
-        )
+        """Compile the shared frame entry through to its accepted Graph input."""
+        fixture = REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneAudioGraphFrameInputHarness.swift"
+        harness = fixture.read_text()
+        declarations = {
+            "TEXTURE_FRAME": (TEXTURE_FRAME_SOURCE, "func beginTextureFrame("),
+            "COMPOSITION_FRAME": (COMPOSITION_SOURCE, "func beginResolvedMaterialFrame("),
+            "RUNTIME_FRAME": (RUNTIME_SOURCE, "func beginFrame("),
+            "SPECTRUM_INPUT": (AUTHORED_FRAME_SOURCE, "nonisolated struct SceneAuthoredShaderAudioSpectrumInputs"),
+            "AUTHORED_FRAME": (AUTHORED_FRAME_SOURCE, "nonisolated struct SceneAuthoredShaderFrameInputs"),
+            "AUTHORED_PROJECTION": (FRAME_INPUT_PROJECTION, "nonisolated extension SceneAuthoredShaderFrameInputs"),
+        }
+        for key, (source, signature) in declarations.items():
+            text = source.read_text()
+            start = text.index(signature)
+            end = text.index("{", start)
+            harness = harness.replace("/* " + key + " */", text[start:end] + "{"
+                                      + swift_body(text, signature) + "}")
+        frame_source = RESOLVED_FRAME_SOURCE.read_text()
+        start = frame_source.index("nonisolated struct SceneResolvedMaterialFrameSnapshot {")
+        end = frame_source.index("    func finalizationInput(", start)
+        harness = harness.replace("/* RESOLVED_FRAME */", frame_source[start:end] + "}")
+        with tempfile.TemporaryDirectory(prefix="mwx-scene-audio-frame-route-") as directory:
+            root = Path(directory)
+            fixture_source = root / "AudioGraphFrameInputHarness.swift"
+            fixture_source.write_text(harness)
+            executable = root / "audio-graph-frame-input"
+            compiled = subprocess.run(
+                ["swiftc", "-parse-as-library", os.environ.get("MWX_SCENE_AUDIO_SWIFT_MODE", "-Onone"),
+                 str(fixture_source), "-o", str(executable)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            checked = subprocess.run([str(executable)], capture_output=True, text=True)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertEqual(checked.stdout.strip(), "audio-graph-frame-input-ok")
 
 
 

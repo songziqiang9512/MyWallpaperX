@@ -132,6 +132,12 @@ class ScenePuppetDirectSkinningTests(unittest.TestCase):
                 self.vector(row["normal"], [2, 1, 0])
                 self.vector(row["tangent"], [1, -2, 1, -1])
 
+    def test_image_and_direct_bind_inputs_prepare_identical_legacy_xy(self):
+        valid = [row for row in self.rows.values() if "imageXY" in row]
+        self.assertGreater(len(valid), 20)
+        for row in valid:
+            self.assertTrue(row.get("samePreparedXY"), row)
+
     def test_invalid_direct_frames_reject_without_tightening_legacy_xy(self):
         for name, reason in {
             "singular-zero": "singularSkinFrame", "singular-rigid-blend": "singularSkinFrame",

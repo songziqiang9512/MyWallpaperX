@@ -375,11 +375,15 @@ MDLV0013 的 52 字节顶点布局与已有 position/UV bind mesh 消费者相�
 MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记的首次位置；可选动画仍区分缺失、版本冲突及 MDMP 尾内的其他标记。定位后先核对轨道完整字节数，再从原缓冲直接读每个 36 字节的平移、旋转、缩放记录和可选逐骨 alpha，不将打包的三分量按带填充的 SIMD 内存布局读取。Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 auxiliary presence；Selector/Evaluator 决定实际可执行通道。会话 AnimationPlaybackRuntime 唯一持当前有序实例、clip 位置、rate、blend、命令和事件；每屏 Surface 持派生 selection、pose/physics 与骨骼写入，不另定实例寿命。
 
 - 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。
+- 图片 Puppet 的准备直接从原网格顶点取 XYZ 写入最终蒙皮顶点值，不再单独构建临时坐标数组；DirectModel 的现有输入和顶点、uv、法线/切线、失败顺序不变。
+- 图像与 DirectModel 原初始骨骼准备仍验证同一 Float 父链、绑定和参考姿态。准备对象只保存实际交给 VM 的 Double locals、骨名、Int32 父索引和物理可用位；VM 如前按真实放置构建 world，省去一个不会被读取的整份冷 Double world 副本。
 - Surface 随已提交成员投影 clip 的姿态不变属性。准备候选与最近成功发布的 pose 签名借两份独立缓冲交换，只在实际发布时前移；复用旧结果或发生无效输入时不把临时值发布。骨骼修订独立于各 clip，空成员仍可感知骨骼写入。
 - 新 rate 保当前 phase 后重锚，不按 `sceneTime × 新rate` 从头计算。已准备的合法参数 Timeline 与 String 条件选择使用原 typed producer，当前坏值不覆盖上一健康播放。
 - 一个实际 active 的 non-additive clip 使用其完整 absolute pose 和真实 blend；额外准备的隐藏 clip 不改它的算法。translation/scale 线性插值，rotation 用现 quaternion 最短弧，不能线性插 Euler 导致跨界绕远路。
 - additive 与多个 opaque/reference contributor 受现选择和 evaluator 范围限制；bind-equivalent reference 不等于所有独立 reference 都已支持。
 - 骨 alpha 是该骨的实际贡献，不沿 parent 重复相乘。DirectModel 的非中性 alpha、未消费 auxiliary/shape 和非空 attachment 仍可触发 typed bind-only 降级；必需 mesh/rig 坏数据不能被当作可选动画缺席。
+
+冷准备按已有模型键原地合并作者动画需求；同键保留最先的作者路径和值域，而非用规范化键替代读取。后续各层按原次序选 pose，默认创建仍用独立中性选择，读取失败与取消不提前或转义。 无 Puppet 的描述符不生成需求或姿态。
 
 Surface 退休已销毁成员的 CPU/GPU/clock 引用，重建不复活；准备模板与共享资产保留。Puppet geometry storage 与 paint/PSO 准备分开，出生只读准备结果，不重新读取 paint 或编译 clipping pipeline。
 
@@ -455,7 +459,7 @@ MDLA 和 MDMP 以四字节关联值的位模式配对，同一值按 Float32 解
 
 目标是让子层持续跟随父 Puppet 的实际挂点，保原图层层级、动画与唯一 world/output。MDAT 是有序记录，名称重复不使整表失效；名称绑定选该名称的首条记录，后续同名记录仍保原 ordinal、骨索引与矩阵，不能重排、覆盖首条或伪造名称。现有 Reader 在入口完成结构、骨索引和有限仿射矩阵检查，并用已有名称 Set 的插入结果保存每条记录不可变的 `isNamedBinding`；这是解析事实，不增加缓存、名称 owner 或逐帧去重。
 
-`MDAT → typed attachment records → 原 Catalog/Descriptor 的 bind frame 与 PreparedPuppet 的 live frame → Surface 当前 pose → 原 LayerWorldFrameResolver(parent × attachment × child) → geometry/compositor`。冷、热两个消费者都只采用选中记录；退出 Reader 的重名抛错、Descriptor 对未筛选重名的 unique-key 构造及 live 投影的重名整表拒绝。两张结果表分别属于准备期 bind 与当前 pose，不合并成第二状态源；普通帧不重读 MDL、不重新决定名称。保原 model→Scene 的 Y 共轭：骨姿态和 MDAT 保模型域，父/子 layer 与最终 geometry 的坐标边界共同完成投影，公开作者 API 的相对平移不能单独授权删除反射。
+`MDAT → typed attachment records → 原 Catalog/Descriptor 的 bind frame 与 PreparedPuppet 的 live frame → Surface 当前 pose → 原 LayerWorldFrameResolver(parent × attachment × child) → geometry/compositor`。冷、热两个消费者都只采用选中记录；退出 Reader 的重名抛错、Descriptor 对未筛选重名的 unique-key 构造及 live 投影的重名整表拒绝。两张结果表分别属于准备期 bind 与当前 pose，不合并成第二状态源；普通帧不重读 MDL、不重新决定名称。每个表面 Puppet 的播放状态在构造时固定已选名称和局部矩阵；预脚本与实际上传沿同一当前世界骨姿态投影。移动、命中和世界 fallback 规则不变，也不在这里保存另一个当前姿态。保原 model→Scene 的 Y 共轭：骨姿态和 MDAT 保模型域，父/子 layer 与最终 geometry 的坐标边界共同完成投影，公开作者 API 的相对平移不能单独授权删除反射。
 
 坏结构/骨/矩阵仍沿原资源局部失败与 bind/parent fallback，不能因允许重名而吞掉坏记录。未找到名称继续使用原 fallback；独立健康模型和层不受影响。本批不新增数字挂点 Script API、不改 BoneCatalog 的名称规则、不解其他样本运动幅度，也不迁移矩阵 owner。首条规则的官方依据限定为固定客户端的同名记录、顺序互换及名称/资源改名对照，资格与未覆盖版本归[运行证据](runtime-evidence-current.md#puppet-attachments)。
 
@@ -554,6 +558,10 @@ MDLA6 `modernBoundsAuxiliary` 的 framing/presence 被 Reader 保留，但未消
 
 <a id="spot-light-frame"></a>
 ## 可见 SpotLight 的准备与帧消费
+
+冷准备按同一图层 ID 逐项读作者脚本证据，不复制过滤列表。无脚本标记但存在同层证据、错层级/作者身份及未准入目标，仍按原规则拒绝当前聚光锥。帧内阴影灯保持定向、聚光、点光及各自原顺序，直接收集入队；没有图预算的失败接收者只读是否还有合格阴影灯，不分配候选列表，保原不可用回执。
+
+已经准入的聚光锥把原作者 RGB fallback 直接留在 Plan，不在每个 draw 把 SIMD3 转成数组；有 typed 色由原共享合法向量归一化路径取代，无值／拒绝值和正零位保持。四顶点继续按原 96 字节及 slot 0 同步复制给 encoder；直接借不可变顶点数组，不建立新的 GPU buffer、命令队列或顶点副本。矩阵、Uniform、材质混合、顺序及 Metal 验收不改。
 
 可见 volumetric `lspot` 光锥沿共享帧进入普通父层、composition/project 的局部 source 和最终合成。帧分发仅在已有可绘计划时建立体积帧。显式 `castvolumetrics=true` 的坏 Plan、pipeline、worldFrame 或 encoder 仍由原 Debug owner 记录失败，false／省略不产生失败遥测，表面直接光继续由独立LightSnapshot供货。原 light plan、共享 world frame、MainPass 和 cone pipeline 各保原职责；model 的逆深度、一般体积散射及官方精确公式分别取证，不用已有错误实现定义新合同。
 

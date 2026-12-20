@@ -285,6 +285,20 @@ enum Harness {
             expectedReason: "geometry-provider-publication-extent-invalid"
         )
 
+        let geometryUnrepresentableExtentRejected = [
+            SIMD2<Float>(Float(Int.max), 3), SIMD2<Float>(4, .greatestFiniteMagnitude)
+        ].allSatisfy { extent in
+            geometryReservationRejected(
+                product: SceneGeometryProduct(
+                    ownerLayerID: 800, samplingTexture: geometryAtlas,
+                    resourceGeneration: 7, isPreparedForPublication: { _ in true },
+                    encode: { _, _, _, _, _, _ in true }, authoredSize: extent,
+                    effectSourceExtentContract: .exactSamplingTexture),
+                providerTexture: geometryAtlas,
+                expectedReason: "geometry-provider-publication-extent-invalid"
+            )
+        }
+
         let staleGeometryRuntime = geometryRuntime()
         var staleGeometryFailure: String?
         _ = staleGeometryRuntime.reserveEffectInput(
@@ -782,6 +796,7 @@ enum Harness {
             "geometryWrongGenerationRejected": geometryWrongGenerationRejected,
             "geometryInvalidAuthoredExtentRejected": geometryInvalidAuthoredExtentRejected,
             "geometryFractionalAuthoredExtentRejected": geometryFractionalAuthoredExtentRejected,
+            "geometryUnrepresentableExtentRejected": geometryUnrepresentableExtentRejected,
             "staleGeometryRejected": staleGeometryRejected,
             "geometryPoseNotReadyRejected": geometryPoseNotReadyRejected,
             "geometryEncodeFailureRejected": geometryEncodeFailureRejected,

@@ -27,6 +27,7 @@ SWIFT_SOURCES = [
     VM / "SceneScriptDynamicLayerRuntime+ParticlePlayback.swift",
     SCENE / "Runtime/Frame/SceneStaticModelMaterialBindings.swift",
     SCENE / "Format/SceneJSONValue.swift",
+    SCENE / "Format/SceneAuthoredNumericInput.swift",
     SCENE / "Format/SceneDirectionalLightDefinition.swift",
     SCENE / "Format/ScenePointLightDefinition.swift",
     SCENE / "Format/SceneTubeLightDefinition.swift",

@@ -71,6 +71,18 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
         }
     }
 
+    /// Resident identity and LRU order come from the same immutable view.
+    private static func residentExtrema(_ residents: [Resident]) -> (Int, UInt64) {
+        if residents.count <= 1 { return (residents.first?.id ?? -1, residents.first?.lastAccess ?? 0) }
+        var nextID = Int.min
+        var access: UInt64 = 0
+        for entry in residents {
+            nextID = max(nextID, entry.id)
+            access = max(access, entry.lastAccess)
+        }
+        return (nextID, access)
+    }
+
     static func evaluate(
         plans: [SceneLayerGraphTargetPlan],
         residents: [Resident],
@@ -88,8 +100,7 @@ nonisolated enum SceneOffscreenTextureFramePreflight {
             return .rejected(reasonCode: "frame-target-plan-invalid")
         }
         var values = residents
-        var nextID = (values.map(\.id).max() ?? -1)
-        var access = values.map(\.lastAccess).max() ?? 0
+        var (nextID, access) = residentExtrema(values)
         // Small batches do not amortize a key index. For larger ones, simulate
         // the simple prefix in place; the first replacement or budget miss hands
         // that exact state to the general simulation for the rest of the frame.

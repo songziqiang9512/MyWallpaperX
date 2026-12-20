@@ -138,6 +138,7 @@ nonisolated struct Lifecycle {
     var preparedSourceIdentitiesByModel: [Int: Int] = [:]
     var sourceIdentitiesByLayer: [Int: Int] = [:]
     var observationIndexByLayer: [Int: Int] = [:]
+    var renderSourcesByDevice: [UInt64: [Int: SceneVideoTextureSource]] = [:]
     var pausedHostTime: TimeInterval?
     var isStopped = false
     func bind(_ identity: SourceIdentity, to layerID: Int) {}

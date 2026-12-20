@@ -179,6 +179,7 @@ class SceneDependencyGraphOutputRuntimeTests(unittest.TestCase):
                     "geometryWrongGenerationRejected": True,
                     "geometryInvalidAuthoredExtentRejected": True,
                     "geometryFractionalAuthoredExtentRejected": True,
+                    "geometryUnrepresentableExtentRejected": True,
                     "staleGeometryRejected": True,
                     "geometryPoseNotReadyRejected": True,
                     "geometryEncodeFailureRejected": True,

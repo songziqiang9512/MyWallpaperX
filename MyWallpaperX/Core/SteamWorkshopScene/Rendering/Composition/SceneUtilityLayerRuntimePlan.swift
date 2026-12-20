@@ -48,9 +48,13 @@ nonisolated enum SceneUtilityLayerRuntimePlanner {
         var perspectiveReplayRootIDs: Set<Int> = []
 
         func hasProjectColorCapture(visibleLayerIDs: Set<Int>) -> Bool {
-            plansByTriggerLayerID.values.contains { plans in
-                plans.contains { $0.disposition == .projectColorBlend && visibleLayerIDs.contains($0.layerID) }
+            guard !visibleLayerIDs.isEmpty else { return false }
+            for plans in plansByTriggerLayerID.values {
+                for plan in plans where plan.disposition == .projectColorBlend {
+                    if visibleLayerIDs.contains(plan.layerID) { return true }
+                }
             }
+            return false
         }
     }
 

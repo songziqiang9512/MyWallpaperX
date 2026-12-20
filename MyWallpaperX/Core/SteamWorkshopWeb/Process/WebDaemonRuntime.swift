@@ -103,7 +103,7 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self,
-                      let event = WebRuntimeDiagnosticsStore.shared.recentEvents(recordID: self.host.currentRequest?.recordID, limit: 1).last else { return }
+                      let event = WebRuntimeDiagnosticsStore.shared.latestEvent(recordID: self.host.currentRequest?.recordID) else { return }
                 self.pendingDiagnostics.append(.init(type: event.type, severity: event.severity.rawValue,
                     message: event.message, screenID: event.screenID, url: event.url))
                 if self.pendingDiagnostics.count > 500 { self.pendingDiagnostics.removeFirst() }

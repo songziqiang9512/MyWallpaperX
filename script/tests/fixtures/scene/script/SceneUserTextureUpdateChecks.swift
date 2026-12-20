@@ -61,6 +61,9 @@ nonisolated final class SceneTextureLoader {
     private static let lock = NSLock()
     private static var calls = 0
     private static var mainCalls = 0
+    private static let heldDecode = (entry: DispatchSemaphore(value: 0), release: DispatchSemaphore(value: 0))
+    static func heldDecodeEntered() -> Bool { heldDecode.entry.wait(timeout: .now()) == .success }
+    static func allowHeldDecodeToFinish() { heldDecode.release.signal() }
     init(uploadCommandQueue: SceneTextureUploadCommandQueue = .init(), decodeCacheBudget: SceneTextureDecodeCacheBudget = .init()) {
         self.uploadCommandQueue = uploadCommandQueue; self.decodeCacheBudget = decodeCacheBudget
     }
@@ -81,6 +84,10 @@ nonisolated final class SceneTextureLoader {
         try checkCancellation?()
         let url = URL(fileURLWithPath: input.diagnosticPath)
         Self.lock.lock(); Self.calls += 1; if Thread.isMainThread { Self.mainCalls += 1 }; Self.lock.unlock()
+        if url.lastPathComponent == "held-lifetime.jpg" && colorSelection == nil {
+            Self.heldDecode.entry.signal()
+            precondition(Self.heldDecode.release.wait(timeout: .now() + 6) == .success)
+        }
         if url.lastPathComponent.hasPrefix("slow") { Thread.sleep(forTimeInterval: 0.05) }
         return Dictionary(uniqueKeysWithValues: purposes.map { purpose in
             let outcome: SceneTextureCandidateLoadOutcome
@@ -244,19 +251,23 @@ nonisolated final class SceneWallpaperLaunchCancellation: @unchecked Sendable {
 struct DemandCatalog { let userPropertyDemands: Set<SceneUserPropertyTextureIdentity> }
 struct RenderDescriptor { let texturePropertyKeys: [String] }
 struct RuntimeInput { let renderDescriptor: RenderDescriptor }
-struct BaseImages { let textureLoader = SceneTextureLoader(); var automaticMipDemand: Double = 0 }
+final class BaseImages { let textureLoader = SceneTextureLoader(); var automaticMipDemand: Double = 0 }
 struct DeviceResources {
     var device = MTLDevice(); let baseImages = BaseImages()
     var staticModels = DemandCatalog(userPropertyDemands: [])
 }
-final class ScriptDomain {
+final class SceneScriptQuickJSDomain {
     var configuredVideoSources: [[String: Int]] = []
     func configurePreparedVideoSources(_ references: [String: Int]) throws {
         configuredVideoSources.append(references)
     }
 }
-struct ScriptProgram { var generation: UInt64 = 42; var domain: ScriptDomain? = .init() }
+struct ScriptProgram { var generation: UInt64 = 42; var domain: SceneScriptQuickJSDomain? = .init() }
+final class FixturePreparedGraph {
+    let data = Data(repeating: 7, count: 8 * 1_024 * 1_024)
+}
 struct SceneDesktopWallpaperLaunchContext {
+    var fixturePreparedGraph: FixturePreparedGraph? = nil
     let recordID: String? = "record"
     var liveState: ScenePropertyLiveUpdateState
     let resolvedMaterialCatalog: DemandCatalog
@@ -482,6 +493,8 @@ final class SceneDesktopWallpaperSession {
         results.merge(videoChecks()) { _, new in new }
         results.merge(initialPreparationChecks()) { _, new in new }
         results.merge(automaticPromotionChecks()) { _, new in new }
+        results.merge(userImagePreparationLifetimeChecks()) { _, new in new }
+        results.merge(initialMediaPreparationLifetimeChecks()) { _, new in new }
         let blocked = SceneDesktopWallpaperSession()
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         blocked.userTexturePreparationQueue.async { entered.signal(); release.wait() }

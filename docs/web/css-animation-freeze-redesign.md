@@ -22,6 +22,8 @@
 
 播放门唯一 owner 不变（`WebWallpaperPlaybackScript.swift`，注入每 frame，`__MWX_INITIAL_PAUSED__` 种子）。本设计只改冻结/恢复的执行机制，不动 rAF/定时器记账、帧间 postMessage 传播、状态请求补齐。
 
+同一播放门只为定时器记录本次启动的单调时间，暂停时用它扣除已过的时长。动画帧仍按原编号排队、取消和恢复，回调收到 WebKit 原生时间戳，不为 RAF 单独读取定时器起点。
+
 ## 方案设计与选型
 
 选 **(a) CSSAnimation 走样式表冻结、WAAPI/CSSTransition 保留原生 API 的双轨制**。候选 (b) 全量继续原生 API + 恢复时重建动画（cancel+重触发）被否决：重建改变动画身份（startTime/effect 关联丢失、作者持有的引用失效），比解耦更破坏页面。

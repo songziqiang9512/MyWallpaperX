@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 nonisolated struct SceneParticleDefinitionParser {
@@ -438,12 +439,8 @@ nonisolated struct SceneParticleDefinitionParser {
             return .scalar(number.doubleValue)
         }
         if let value = rawValue as? String {
-            let parts = value.split { $0 == " " || $0 == "," || $0 == "\t" }
-            let numbers = parts.compactMap(Double.init)
-            guard numbers.count == parts.count else { return nil }
-            if numbers.count == 1 { return .scalar(numbers[0]) }
-            if numbers.count > 1 { return .vector(numbers) }
-            return nil
+            guard let numbers = SceneAuthoredNumericInput.parse(value, Double.init) else { return nil }
+            return numbers.count == 1 ? .scalar(numbers[0]) : .vector(numbers)
         }
         if let values = rawValue as? [Any] {
             let numbers = values.compactMap { number($0) }
