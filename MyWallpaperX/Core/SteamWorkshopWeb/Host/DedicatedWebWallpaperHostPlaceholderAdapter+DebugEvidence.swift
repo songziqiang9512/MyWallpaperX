@@ -8,26 +8,27 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         guard let outputDirectory = debugEvidenceOutputDirectory() else { return }
         let evidenceSurfaces = surfaces.values.sorted { $0.screenID < $1.screenID }
         for surface in evidenceSurfaces {
+            let screenID = surface.screenID
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self, weak webView = surface.webView] in
-                guard let self, let webView, self.surfaces[surface.screenID]?.webView === webView else { return }
-                self.collectDebugDOMEvidence(from: webView, screenID: surface.screenID, reason: "ready")
+                guard let self, let webView, self.surfaces[screenID]?.webView === webView else { return }
+                self.collectDebugDOMEvidence(from: webView, screenID: screenID, reason: "ready")
                 self.captureDebugWebSnapshot(
                     from: webView,
-                    screenID: surface.screenID,
+                    screenID: screenID,
                     reason: "ready",
                     outputDirectory: outputDirectory
                 )
             }
             // Exercise buttoned input after the compatibility layer's six-second protection window.
             DispatchQueue.main.asyncAfter(deadline: .now() + 6.25) { [weak self, weak webView = surface.webView] in
-                guard let self, let webView, self.surfaces[surface.screenID]?.webView === webView else { return }
-                self.dispatchDebugInteractionEvidence(to: webView, screenID: surface.screenID)
+                guard let self, let webView, self.surfaces[screenID]?.webView === webView else { return }
+                self.dispatchDebugInteractionEvidence(to: webView, screenID: screenID)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
-                    guard let self, let webView, self.surfaces[surface.screenID]?.webView === webView else { return }
-                    self.collectDebugDOMEvidence(from: webView, screenID: surface.screenID, reason: "after-interaction")
+                    guard let self, let webView, self.surfaces[screenID]?.webView === webView else { return }
+                    self.collectDebugDOMEvidence(from: webView, screenID: screenID, reason: "after-interaction")
                     self.captureDebugWebSnapshot(
                         from: webView,
-                        screenID: surface.screenID,
+                        screenID: screenID,
                         reason: "after-interaction",
                         outputDirectory: outputDirectory
                     )

@@ -4849,6 +4849,8 @@
     {
       "id": "web-diagnostic-delivery",
       "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DebugEvidence.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationProbe.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonRuntime.swift",
         "script/tests/web/test_web_diagnostic_delivery.py"

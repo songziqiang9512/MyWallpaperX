@@ -81,7 +81,161 @@ import Foundation
 """
 
 
+SURFACE_LIFETIME = r"""
+import Foundation
+final class NativeView {}
+final class NativeWindow {}
+struct Surface { let screenID: UInt32; let window: NativeWindow; let webView: NativeView }
+enum DispatchQueue {
+    final class Scheduler {
+        private var callbacks: [(DispatchTime, ()->Void)] = []
+        private(set) var now = DispatchTime(uptimeNanoseconds: 0)
+        var count: Int { callbacks.count }
+        func asyncAfter(deadline: DispatchTime, execute: @escaping ()->Void) { callbacks.append((deadline, execute)) }
+        func runNext() {
+            let index = callbacks.indices.min { callbacks[$0].0 < callbacks[$1].0 }!
+            let (deadline, execute) = callbacks.remove(at: index)
+            now = deadline
+            execute()
+        }
+        func drain() { while count > 0 { runNext() } }
+    }
+    @MainActor static let main = Scheduler()
+}
+struct DispatchTime: Comparable {
+    let uptimeNanoseconds: UInt64
+    @MainActor static func now() -> Self { DispatchQueue.main.now }
+    static func + (base: Self, seconds: Double) -> Self {
+        Self(uptimeNanoseconds: base.uptimeNanoseconds + UInt64(seconds * 1_000_000_000))
+    }
+    static func < (left: Self, right: Self) -> Bool { left.uptimeNanoseconds < right.uptimeNanoseconds }
+}
+struct ProcessInfo {
+    @MainActor static var processInfo = Self()
+    var arguments: [String] = ["fixture"]
+}
+@MainActor final class Host {
+    static let webNavigationProbeArgument = "--mwx-debug-web-nav-probe"
+    var surfaces: [UInt32:Surface] = [:]
+    var called: [String] = []
+    var capturesEnabled = false
+    func debugEvidenceOutputDirectory() -> URL? { capturesEnabled ? URL(fileURLWithPath: "/test") : nil }
+    private func record(_ event: String, _ webView: NativeView, _ screenID: UInt32) {
+        precondition(surfaces[screenID]?.webView === webView, "a stale view passed the original endpoint guard")
+        called.append("\(screenID):\(event)")
+    }
+    func collectDebugDOMEvidence(from: NativeView, screenID: UInt32, reason: String) { record(reason, from, screenID) }
+    func captureDebugWebSnapshot(from: NativeView, screenID: UInt32, reason: String, outputDirectory: URL) { record("snapshot "+reason, from, screenID) }
+    func dispatchDebugInteractionEvidence(to: NativeView, screenID: UInt32) { record("interaction", to, screenID) }
+    func runNavigationProbeClickStage(from: NativeView, screenID: UInt32) { record("navigation", from, screenID) }
+    PRODUCTION
+}
+@main enum Check {
+    @MainActor static func main() {
+
+        let h = Host()
+        let scheduler = DispatchQueue.main
+        func install(_ id: UInt32) {
+            h.surfaces[id] = .init(screenID:id, window:NativeWindow(), webView:NativeView())
+        }
+        install(4)
+        h.scheduleDebugEvidenceIfNeeded()
+        h.scheduleWebNavigationProbeIfNeeded()
+        precondition(scheduler.count == 0, "opt-out unexpectedly scheduled diagnostics")
+        h.capturesEnabled = true
+        ProcessInfo.processInfo.arguments.append(Host.webNavigationProbeArgument)
+        weak let oldView = h.surfaces[4]!.webView
+        weak let oldWindow = h.surfaces[4]!.window
+        h.scheduleDebugEvidenceIfNeeded()
+        let scheduledEvidence = scheduler.count
+        h.surfaces[4] = nil
+        let evidenceRetired = oldView == nil && oldWindow == nil
+        install(4)
+        scheduler.drain()
+
+        weak let probeView = h.surfaces[4]!.webView
+        weak let probeWindow = h.surfaces[4]!.window
+        h.scheduleWebNavigationProbeIfNeeded()
+        let scheduledNavigation = scheduler.count
+        h.surfaces[4] = nil
+        let navigationRetired = probeView == nil && probeWindow == nil
+        install(4)
+        scheduler.drain()
+        precondition(h.called.isEmpty, "old evidence or navigation ran on the replacement")
+        h.scheduleDebugEvidenceIfNeeded()
+        h.scheduleWebNavigationProbeIfNeeded()
+        scheduler.drain()
+        #if DEBUG
+        precondition(scheduledEvidence == 2 && scheduledNavigation == 1)
+        precondition(h.called == ["4:ready","4:snapshot ready","4:navigation","4:interaction","4:after-interaction","4:snapshot after-interaction"])
+        h.called.removeAll()
+        h.scheduleDebugEvidenceIfNeeded()
+        scheduler.runNext()
+        scheduler.runNext()
+        weak let stageTwoView = h.surfaces[4]!.webView
+        weak let stageTwoWindow = h.surfaces[4]!.window
+        h.surfaces[4] = nil
+        let stageTwoRetired = stageTwoView == nil && stageTwoWindow == nil
+        install(4)
+        scheduler.drain()
+        precondition(h.called == ["4:ready","4:snapshot ready","4:interaction"], "stale Stage 2 evidence was emitted")
+        h.called.removeAll()
+        install(2)
+        let externallyRetained = h.surfaces[4]!.webView
+        h.scheduleDebugEvidenceIfNeeded()
+        h.scheduleWebNavigationProbeIfNeeded()
+        install(4)
+        withExtendedLifetime(externallyRetained) { scheduler.drain() }
+        precondition(h.called == ["2:ready","2:snapshot ready","2:navigation","2:interaction",
+                                  "2:after-interaction","2:snapshot after-interaction"],
+                     "a still-alive retired view interfered with the unchanged screen")
+        print("debug-retire", evidenceRetired, navigationRetired, stageTwoRetired)
+        #else
+        precondition(scheduledEvidence == 0 && scheduledNavigation == 0 && evidenceRetired && navigationRetired && h.called.isEmpty)
+        print("release-no-queued-observation")
+        #endif
+
+    }
+}
+"""
+
+
 class WebDiagnosticDeliveryTests(unittest.TestCase):
+    def test_delayed_debug_evidence_does_not_retain_replaced_native_surfaces(self):
+        swift = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not swift:
+            self.skipTest("swiftc unavailable")
+        methods = (
+            ("DebugEvidence", "func scheduleDebugEvidenceIfNeeded()"),
+            ("NavigationProbe", "func scheduleWebNavigationProbeIfNeeded()"),
+        )
+        parent = os.environ.get("MWX_WEB_DIAGNOSTIC_COMPARE_WITH")
+        with tempfile.TemporaryDirectory(prefix="mwx-web-debug-evidence-") as raw:
+            folder = Path(raw)
+            for revision in (None, parent) if parent else (None,):
+                extracted = []
+                for leaf, signature in methods:
+                    path = WEB / "Host" / f"DedicatedWebWallpaperHostPlaceholderAdapter+{leaf}.swift"
+                    text = path.read_text() if revision is None else subprocess.check_output(
+                        ["git", "show", f"{revision}:{path.relative_to(ROOT).as_posix()}"], cwd=ROOT, text=True
+                    )
+                    extracted.append(source_block(text, signature))
+                (folder / "Harness.swift").write_text(SURFACE_LIFETIME.replace("PRODUCTION", "\n".join(extracted)))
+                for mode, debug in (("-Onone", True), ("-O", True), ("-O", False)):
+                    with self.subTest(revision=revision, mode=mode, debug=debug):
+                        flags = ["-D", "DEBUG"] if debug else []
+                        compile = subprocess.run([swift, "-swift-version", "6", mode, "-parse-as-library",
+                                                  *flags, "Harness.swift", "-o", "probe"],
+                                                 cwd=raw, capture_output=True, text=True, timeout=80)
+                        self.assertEqual(compile.returncode, 0, compile.stderr)
+                        run = subprocess.run(["./probe"], cwd=raw, capture_output=True, text=True, timeout=20)
+                        self.assertEqual(run.returncode, 0, run.stderr)
+                        expected = "release-no-queued-observation"
+                        if debug:
+                            expected = "debug-retire false false false" if revision else "debug-retire true true true"
+                        self.assertEqual(run.stdout.strip(), expected)
+                        print("historical" if revision else "candidate", mode, run.stdout.strip())
+
     def test_latest_record_and_bounded_delivery_match_the_debug_history(self):
         swiftc = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not swiftc:
