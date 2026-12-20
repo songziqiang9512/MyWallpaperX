@@ -4889,6 +4889,33 @@
       ]
     },
     {
+      "id": "scene-source-material-consumers",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialRuntimeCatalog.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialRuntimeBridge+SourceMaterials.swift"
+      ],
+      "modules": [
+        "test_scene_hidden_property_consumers"
+      ]
+    },
+    {
+      "id": "scene-audio-material-demand",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneAuthoredShaderFrameInputs*.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneResolvedMaterialGraphComposition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+TextureFrame.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialRuntimeBridge*.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialProgramFinalizer.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+AudioDemand.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneAudioSpectrum.swift",
+        "script/tests/fixtures/SceneAudioGraphFrameInputHarness.swift",
+        "script/tests/scene/test_scene_audio_demand.py"
+      ],
+      "modules": [
+        "test_scene_audio_demand"
+      ]
+    },
+    {
       "id": "web-benchmark-matrix",
       "patterns": [
         "script/data/web_wallpaper_sample_matrix.json"

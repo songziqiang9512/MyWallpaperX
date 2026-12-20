@@ -545,6 +545,14 @@ HARNESS = r'''
         ])
         let candidates = sourceCatalog.sourceMaterialCandidateConsumerLayerIDs(
             in: .init(layers: [effectedImage, alias, failed, absent, currentMain, currentMainAlias]))
+        var directCatalog = sourceCatalog
+        directCatalog.sourceMaterialEntries[4]?.sharedModelPath = nil
+        let onlyDirect = directCatalog.sourceMaterialCandidateConsumerLayerIDs(
+            in: .init(layers: [effectedImage, alias, failed, absent, currentMain, currentMainAlias]))
+        rows["directOnlySourceCandidateProjection"] = [
+            "directLayersKeepTheirCandidate": onlyDirect == [4],
+            "ordinaryAliasDoesNotBorrowAnUnpreparedPrototype": !onlyDirect.contains(alias.id),
+        ]
         rows["currentMainAssetProjection"] = [
             "templateNotClaimed": !candidates.contains(currentMain.id),
             "normalizedAliasNotClaimed": !candidates.contains(currentMainAlias.id),
@@ -812,6 +820,11 @@ class SceneHiddenPropertyConsumerTests(unittest.TestCase):
             cls.temp.cleanup()
             raise AssertionError(result.stderr)
         cls.rows = json.loads(result.stdout)
+
+    def test_direct_only_source_material_does_not_admit_unprepared_aliases(self) -> None:
+        actual = self.rows["directOnlySourceCandidateProjection"]
+        self.assertTrue(actual["directLayersKeepTheirCandidate"])
+        self.assertTrue(actual["ordinaryAliasDoesNotBorrowAnUnpreparedPrototype"])
 
     def test_defined_unbound_booleans_keep_revision_reset_and_runtime_guards(self) -> None:
         facts = self.rows["unboundBoolean"]

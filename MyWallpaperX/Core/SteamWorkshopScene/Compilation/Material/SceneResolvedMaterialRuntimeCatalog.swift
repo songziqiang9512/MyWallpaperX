@@ -179,6 +179,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 sharedModels.insert(SceneModelResourceIdentity(model).value)
             }
         }
+        guard !sharedModels.isEmpty else { return consumers }
         for layer in descriptor.layers {
             if let model = layer.imagePath,
                sharedModels.contains(SceneModelResourceIdentity(model).value) {
