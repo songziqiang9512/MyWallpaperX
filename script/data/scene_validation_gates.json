@@ -4813,6 +4813,15 @@
       ]
     },
     {
+      "id": "web-diagnostic-delivery",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonRuntime.swift",
+        "script/tests/web/test_web_diagnostic_delivery.py"
+      ],
+      "modules": ["test_web_diagnostic_delivery"]
+    },
+    {
       "id": "release-diagnostic-exclusion",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/ScenePerformanceCounterHub.swift",
