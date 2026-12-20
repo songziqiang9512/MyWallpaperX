@@ -256,13 +256,13 @@ struct DeviceResources {
     var device = MTLDevice(); let baseImages = BaseImages()
     var staticModels = DemandCatalog(userPropertyDemands: [])
 }
-final class ScriptDomain {
+final class SceneScriptQuickJSDomain {
     var configuredVideoSources: [[String: Int]] = []
     func configurePreparedVideoSources(_ references: [String: Int]) throws {
         configuredVideoSources.append(references)
     }
 }
-struct ScriptProgram { var generation: UInt64 = 42; var domain: ScriptDomain? = .init() }
+struct ScriptProgram { var generation: UInt64 = 42; var domain: SceneScriptQuickJSDomain? = .init() }
 final class FixturePreparedGraph {
     let data = Data(repeating: 7, count: 8 * 1_024 * 1_024)
 }
@@ -494,6 +494,7 @@ final class SceneDesktopWallpaperSession {
         results.merge(initialPreparationChecks()) { _, new in new }
         results.merge(automaticPromotionChecks()) { _, new in new }
         results.merge(userImagePreparationLifetimeChecks()) { _, new in new }
+        results.merge(initialMediaPreparationLifetimeChecks()) { _, new in new }
         let blocked = SceneDesktopWallpaperSession()
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         blocked.userTexturePreparationQueue.async { entered.signal(); release.wait() }

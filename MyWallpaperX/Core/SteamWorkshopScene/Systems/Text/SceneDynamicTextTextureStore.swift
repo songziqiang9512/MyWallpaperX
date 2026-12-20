@@ -171,8 +171,9 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
         guard !closed else { return }
         closed = true
         generationState.reset()
-        // A previously returned snapshot remains valid; the closed store
-        // owns no new frame publication.
+        // Submitted snapshots still own their textures; a running render only
+        // borrows its prepared font. Neither needs this closed store's rasters.
+        currentRasters.removeAll()
         layerSources.removeAll()
     }
 

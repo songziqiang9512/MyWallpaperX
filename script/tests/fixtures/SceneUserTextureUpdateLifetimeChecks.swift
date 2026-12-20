@@ -80,4 +80,65 @@ extension Checks {
         }
         return results
     }
+
+    static func initialMediaPreparationLifetimeChecks() -> [String: Bool] {
+        func wait(_ label: String, _ condition: () -> Bool) {
+            let deadline = Date().addingTimeInterval(2)
+            while !condition() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+            precondition(condition(), "Initial media lifetime: " + label)
+        }
+        let key = SceneUserPropertyTextureIdentity(propertyKey: "other", purpose: .premultipliedColor)!
+        func declaration(_ name: String) -> SceneUserPropertyVideoDeclaration {
+            let url = URL(fileURLWithPath: "/fixture/" + name + ".mp4")
+            return .init(identity: key, file: SceneVideoOwnedFile(url), source: SceneTextureLoader.currentSourceKey(for: url)!)
+        }
+        let old = SceneDesktopWallpaperSession()
+        let metadata = SceneVideoTextureSource(declaration("late-metadata"))
+        let registry = old.videoTextureSourceRegistry!
+        registry.pendingSceneScriptMetadataSources = [metadata]
+        registry.preparedVideoSourceReferences = ["late-metadata": 7]
+        weak var unrelatedGraph: FixturePreparedGraph?
+        weak let sourceDomain = old.launchContext!.propertyVectorScriptProgram.domain
+        do {
+            let graph = FixturePreparedGraph()
+            old.launchContext!.fixturePreparedGraph = graph
+            unrelatedGraph = graph
+        }
+        let accepted = old.prepareInitialVideos()
+        wait("metadata started") { metadata.metadataStarted }
+        old.initialVideoPreparation?.cancel()
+        old.initialVideoPreparation = nil
+        old.surfaces.removeAll()
+        old.launchContext = nil
+        old.videoTextureSourceRegistry = nil
+        let earlyRelease = unrelatedGraph == nil
+        let stillWaiting = sourceDomain != nil && old.retiringSurfaceDrain.wait(timeout: .now()) == .timedOut
+        metadata.completeMetadata()
+        wait("true fence and domain terminal") {
+            old.retiringSurfaceDrain.wait(timeout: .now()) == .success && sourceDomain == nil
+        }
+        let terminal = unrelatedGraph == nil && registry.metadataCompletions == 0 && old.staticFrameRequests == 0
+
+        let active = SceneDesktopWallpaperSession()
+        let activeRegistry = active.videoTextureSourceRegistry!
+        let currentMetadata = SceneVideoTextureSource(declaration("original-metadata"))
+        activeRegistry.pendingSceneScriptMetadataSources = [currentMetadata]
+        activeRegistry.preparedVideoSourceReferences = ["original-metadata": 9]
+        let originalDomain = active.launchContext!.propertyVectorScriptProgram.domain!
+        _ = active.prepareInitialVideos()
+        wait("active metadata started") { currentMetadata.metadataStarted }
+        // Changing only the active context's synthetic domain keeps the original
+        // authority test focused: the admitted call still configures its domain.
+        let alternate = SceneScriptQuickJSDomain()
+        active.launchContext!.propertyVectorScriptProgram.domain = alternate
+        currentMetadata.completeMetadata()
+        wait("active metadata terminal") { active.retiringSurfaceDrain.wait(timeout: .now()) == .success }
+        return [
+            "initialMediaDoesNotOwnRetiredPreparedGraph": earlyRelease && accepted,
+            "initialMediaKeepsOriginalDomainAndFenceUntilActualReturn": stillWaiting && terminal,
+            "initialMediaSuccessConfiguresOriginalDomain": originalDomain.configuredVideoSources == [["original-metadata": 9]]
+                && alternate.configuredVideoSources.isEmpty && active.initialVideoPreparation == nil
+                && active.staticFrameRequests == 1 && activeRegistry.metadataCompletions == 1,
+        ]
+    }
 }

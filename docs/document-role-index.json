@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eafd6fd2d2784365ca6456f0c04b3a060118e1624ec572ebd866afca0bfa990c",
+        "sourceSHA256": "2e49ac975d5d4be63c6f3aa69b338139d5ece3293a47ecab41378eb04c221359",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。本次另核逐 stage 提交准入，以及准备和完成的 tail 投影边界。核实内嵌 WebM 转封装和发布终态接入现有请求退休屏障。另核 SceneScript owner fixed point、粒子空路径及退休集合。另核手动换图、覆盖重试与 Auto 升档的异步输入及真退休边界。",
-        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。SceneScript 此次只核 Swift owner 事务，Mac 原生 VM 路由与帧耗时待验。用户图只实证控制面对象的 ARC 释放；Mac 真实 ImageIO、Metal 和物理内存待验。"
+        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。本次另核逐 stage 提交准入，以及准备和完成的 tail 投影边界。核实内嵌 WebM 转封装和发布终态接入现有请求退休屏障。另核 SceneScript owner fixed point、粒子空路径及退休集合。另核手动换图、覆盖重试与 Auto 升档的异步输入及真退休边界。另核已关闭文字 Store、在途栅格与已交快照各自资源所有权。",
+        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。SceneScript 此次只核 Swift owner 事务，Mac 原生 VM 路由与帧耗时待验。用户图只实证控制面对象的 ARC 释放；Mac 真实 ImageIO、Metal 和物理内存待验。文字复验未执行真实 CoreText、Metal 与进程内存测量。"
       }
     },
     {
@@ -944,10 +944,10 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c672dbdc1643e912e39d582f519ce6d5d222948df5c65b16d7b464d68dd80dc2",
+        "sourceSHA256": "d4daa75734a978e995ba29112c0aba7f78076eaf851f772bb55230ba5a0d6c80",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。",
-        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。"
+        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。核首轮视频准备的借用范围、取消后真实完成以及原脚本域身份。",
+        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。首次视频内存对照为原 Session 与脚本化 Source，真实 AV/Metal 与进程占用待验。"
       }
     },
     {

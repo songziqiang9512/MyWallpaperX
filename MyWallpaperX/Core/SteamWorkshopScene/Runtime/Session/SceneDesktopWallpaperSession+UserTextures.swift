@@ -315,10 +315,14 @@ extension SceneDesktopWallpaperSession {
         let pendingMetadata = registry.pendingSceneScriptMetadataSources
         let declarations = evaluationTransaction.committedSnapshot == nil
             ? userPropertyTextureLoad.videoDeclarations : [:]
-        if pendingMetadata.isEmpty && declarations.isEmpty {
-            return releaseInitialVideoPreparation(context: context, registry: registry, candidates: [])
-        }
         let device = context.preparedDeviceResources.device
+        let domain = context.propertyVectorScriptProgram.domain
+        if pendingMetadata.isEmpty && declarations.isEmpty {
+            return releaseInitialVideoPreparation(device: device, domain: domain, registry: registry, candidates: [])
+        }
+        // AV may not return immediately on cancellation. It does not borrow
+        // anything else from the retiring launch's prepared graph.
+        let recordID = context.recordID
         let retirementDrain = retiringSurfaceDrain
         retirementDrain.enter()
         initialVideoPreparation = Task { @MainActor [weak self] in
@@ -341,8 +345,9 @@ extension SceneDesktopWallpaperSession {
                 candidates.append(candidate)
             }
             guard !Task.isCancelled, let self, self.videoTextureSourceRegistry === registry,
-                  self.launchContext?.recordID == context.recordID else { return }
-            if !self.releaseInitialVideoPreparation(context: context, registry: registry, candidates: candidates),
+                  self.launchContext?.recordID == recordID else { return }
+            if !self.releaseInitialVideoPreparation(device: device, domain: domain,
+                registry: registry, candidates: candidates),
                let screen = self.surfaces.keys.first {
                 self.initialVideoPreparation = nil
                 self.onFirstFrameCompletion?(screen, false)
@@ -352,14 +357,13 @@ extension SceneDesktopWallpaperSession {
     }
 
     private func releaseInitialVideoPreparation(
-        context: SceneDesktopWallpaperLaunchContext,
+        device: MTLDevice, domain: SceneScriptQuickJSDomain?,
         registry: SceneVideoTextureSourceRegistry,
         candidates: [SceneVideoTextureSourceRegistry.UserPropertyCandidate]
     ) -> Bool {
         registry.completeSceneScriptMetadataPreparation()
         do {
-            try context.propertyVectorScriptProgram.domain?
-                .configurePreparedVideoSources(registry.preparedVideoSourceReferences)
+            try domain?.configurePreparedVideoSources(registry.preparedVideoSourceReferences)
         } catch { return false }
         guard candidates.allSatisfy(registry.canAdoptUserPropertyCandidate) else { return false }
         let hostTime = CACurrentMediaTime()
@@ -374,7 +378,7 @@ extension SceneDesktopWallpaperSession {
         }
         initialVideoPreparation = nil
         if !candidates.isEmpty {
-            publishUserPropertyTextureBindings(registry: registry, device: context.preparedDeviceResources.device)
+            publishUserPropertyTextureBindings(registry: registry, device: device)
         }
         startFrameDriver()
         return true
