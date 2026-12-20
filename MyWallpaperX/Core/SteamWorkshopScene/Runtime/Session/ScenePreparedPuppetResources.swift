@@ -12,14 +12,20 @@ nonisolated struct ScenePreparedPuppetResources {
         resourceView: SceneResourceView,
         cancellationCheck: () throws -> Void
     ) throws -> Self {
-        let layers = descriptor.layers.filter { $0.puppetMeshPath != nil }
+        // Keep the first authored spelling for reads and each original
+        // layer's position for pose selection. No Puppet still means no work.
+        guard let first = descriptor.layers.firstIndex(where: { $0.puppetMeshPath != nil }) else {
+            return .init(assetsByMeshPath: [:], posesByLayerID: [:], defaultPosesByMeshPath: [:])
+        }
+        var layerKeys: [(index: Int, key: String)] = []
         var demands: [String: (path: String, animationIDs: Set<Int>)] = [:]
-        for layer in layers {
-            guard let path = layer.puppetMeshPath else { continue }
+        for index in first..<descriptor.layers.endIndex {
+            guard let path = descriptor.layers[index].puppetMeshPath else { continue }
             let key = path.lowercased()
-            let previous = demands[key]
-            demands[key] = (previous?.path ?? path,
-                (previous?.animationIDs ?? []).union(layer.puppetAnimationLayers.compactMap(\.animationID)))
+            layerKeys.append((index, key))
+            demands[key, default: (path, [])].animationIDs.formUnion(
+                descriptor.layers[index].puppetAnimationLayers.lazy.compactMap(\.animationID)
+            )
         }
         var assets: [String: ScenePuppetLayerLoad.AssetPreparation] = [:]
         for (key, demand) in demands {
@@ -30,9 +36,10 @@ nonisolated struct ScenePreparedPuppetResources {
         }
         var poses: [Int: ScenePuppetLayerLoad.PreparedPose] = [:]
         var defaults: [String: ScenePuppetLayerLoad.PreparedPose] = [:]
-        for layer in layers {
+        for (index, key) in layerKeys {
             try cancellationCheck()
-            guard let key = layer.puppetMeshPath?.lowercased(), let asset = assets[key] else { continue }
+            guard let asset = assets[key] else { continue }
+            let layer = descriptor.layers[index]
             poses[layer.id] = ScenePuppetLayerLoad.preparePose(for: layer, asset: asset)
             // An unavailable mesh does not qualify a newly created geometry.
             guard defaults[key] == nil, case .ready = asset else { continue }

@@ -529,6 +529,34 @@ private enum ScenePuppetPreparationCases {
                 "default": try describe(resources.defaultPose(for: animated))]
         }
         output["resource-orders"] = orders
+        let noMesh = SceneRenderDescriptor.Layer(id: 40, puppetMeshPath: nil,
+            puppetAnimationLayers: [], hasInlineScript: false)
+        // The first source spelling remains authoritative even when a later
+        // layer uses the same lookup key. PreparedAsset exposes the original
+        // spelling even when the underlying volume ignores case.
+        let path = "case-demand.mdl"
+        let firstCase = sourceLayer(41, mesh: path, animated: true, animationID: 101)
+        let alias = sourceLayer(42, mesh: "CASE-DEMAND.MDL", animated: true, animationID: 202)
+        let repeated = sourceLayer(43, mesh: path, animated: true, animationID: 101)
+        let batched = try ScenePreparedPuppetResources.prepare(
+            descriptor: .init(layers: [noMesh, firstCase, alias, repeated]),
+            resourceView: resourceView, cancellationCheck: {})
+        guard case let .ready(caseAsset)? = batched.assetsByMeshPath[path] else { throw ProbeStop.stopped }
+        var emptyChecks = 0
+        let emptyBatch = try ScenePreparedPuppetResources.prepare(
+            descriptor: .init(layers: [noMesh]), resourceView: resourceView,
+            cancellationCheck: { emptyChecks += 1 })
+        output["shared-demand"] = [
+            "emptyWithoutResourceWork": emptyBatch.assetsByMeshPath.isEmpty
+                && emptyBatch.posesByLayerID.isEmpty && emptyChecks == 0,
+            "keys": batched.assetsByMeshPath.keys.sorted(),
+            "physicalSpelling": caseAsset.meshPath,
+            "poseIDs": batched.posesByLayerID.keys.sorted(),
+            "first": try describe(batched.posesByLayerID[41]),
+            "alias": try describe(batched.posesByLayerID[42]),
+            "repeat": try describe(batched.posesByLayerID[43]),
+            "default": try describe(batched.defaultPose(for: alias))
+        ]
         let withSourceScript = sourceLayer(3, mesh: "shared.mdl", animated: true, script: true)
         output["default-reference"] = try describe(ScenePuppetLayerLoad.preparePose(
             for: withSourceScript, asset: asset("shared.mdl"), usesDefaultConfiguration: true))

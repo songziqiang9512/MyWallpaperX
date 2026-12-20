@@ -381,6 +381,8 @@ MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记�
 - additive 与多个 opaque/reference contributor 受现选择和 evaluator 范围限制；bind-equivalent reference 不等于所有独立 reference 都已支持。
 - 骨 alpha 是该骨的实际贡献，不沿 parent 重复相乘。DirectModel 的非中性 alpha、未消费 auxiliary/shape 和非空 attachment 仍可触发 typed bind-only 降级；必需 mesh/rig 坏数据不能被当作可选动画缺席。
 
+冷准备按已有模型键原地合并作者动画需求；同键保留最先的作者路径和值域，而非用规范化键替代读取。后续各层按原次序选 pose，默认创建仍用独立中性选择，读取失败与取消不提前或转义。 无 Puppet 的描述符不生成需求或姿态。
+
 Surface 退休已销毁成员的 CPU/GPU/clock 引用，重建不复活；准备模板与共享资产保留。Puppet geometry storage 与 paint/PSO 准备分开，出生只读准备结果，不重新读取 paint 或编译 clipping pipeline。
 
 <a id="puppet-translation-with-rotation"></a>
