@@ -19,6 +19,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func startGlobalMouseForwarding() {
         stopGlobalMouseForwarding()
         activeInputForwardingStartedAt = ProcessInfo.processInfo.systemUptime
+        // A removed monitor cannot cancel a callback already on MainActor.
+        let installationID = UUID()
+        pointerInputInstallationID = installationID
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel]
         ) { [weak self] event in
@@ -29,13 +32,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel]
         ) { [weak self] event in
             Task { @MainActor [weak self] in
-                self?.forwardMouseEventToWallpaper(event)
+                guard let self, self.pointerInputInstallationID == installationID else { return }
+                self.forwardMouseEventToWallpaper(event)
             }
         }
-        startPointerLocationPolling()
+        startPointerLocationPolling(installationID)
     }
 
     func stopGlobalMouseForwarding() {
+        pointerInputInstallationID = nil
         cancelAdmittedDesktopGestures()
         clearSyntheticHoverState()
         resetDesktopInputEligibilityCache()
@@ -54,12 +59,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         activeInputForwardingStartedAt = nil
     }
 
-    func startPointerLocationPolling() {
+    private func startPointerLocationPolling(_ installationID: UUID) {
         pointerPollingTimer?.invalidate()
         lastPassivePointerLocation = nil
         pointerPollingTimer = Timer.scheduledTimer(withTimeInterval: Self.pointerMoveThrottleInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.forwardPolledPointerLocationToWallpaper()
+                guard let self, self.pointerInputInstallationID == installationID else { return }
+                self.forwardPolledPointerLocationToWallpaper()
             }
         }
         pointerPollingTimer?.tolerance = Self.pointerMoveThrottleInterval * 0.5

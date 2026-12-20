@@ -4813,6 +4813,16 @@
       ]
     },
     {
+      "id": "web-passive-pointer-delivery",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+InputForwarding*.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+InteractiveRegions.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift",
+        "script/tests/web/test_web_passive_pointer_delivery.py"
+      ],
+      "modules": ["test_web_passive_pointer_delivery"]
+    },
+    {
       "id": "web-diagnostic-delivery",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift",

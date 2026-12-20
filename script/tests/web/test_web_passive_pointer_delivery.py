@@ -1,5 +1,7 @@
 """Exercise both production passive input paths with desktop hit-test changes."""
 from pathlib import Path
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -235,8 +237,112 @@ struct Screen { let frame: NSRect }
 }
 '''
 
+MONITOR_HARNESS = r"""
+import Foundation
+
+@MainActor final class NSEvent: Sendable {
+    enum Mask {
+        case mouseMoved, leftMouseDragged, rightMouseDragged, otherMouseDragged, leftMouseDown,
+             leftMouseUp, rightMouseDown, rightMouseUp, otherMouseDown, otherMouseUp, scrollWheel
+    }
+    static var global: ((NSEvent) -> Void)?
+    static var local: ((NSEvent) -> NSEvent)?
+    static func addLocalMonitorForEvents(matching: [Mask], handler: @escaping (NSEvent) -> NSEvent) -> Any? {
+        local = handler
+        return 1
+    }
+    static func addGlobalMonitorForEvents(matching: [Mask], handler: @escaping (NSEvent) -> Void) -> Any? {
+        global = handler
+        return 2
+    }
+    static func removeMonitor(_ item: Any) {
+        if item as? Int == 1 { local = nil }
+        if item as? Int == 2 { global = nil }
+    }
+}
+@MainActor final class Monitor {
+    static let pointerMoveThrottleInterval = 100.0
+    var defersPresentation = false, outputActivityAllowed = false
+    var localMouseMonitor: Any?, globalMouseMonitor: Any?, pointerPollingTimer: Timer?
+    var pointerInputInstallationID: UUID?
+    var activeInputForwardingStartedAt: TimeInterval?, lastPassivePointerLocation: Int?
+    var lastPointerMoveForwardedAt = 0.0
+    var forwarded = 0, polled = 0, cancellations = 0
+    func forwardMouseEventToWallpaper(_: NSEvent) { forwarded += 1 }
+    func forwardPolledPointerLocationToWallpaper() { polled += 1 }
+    func cancelAdmittedDesktopGestures() { cancellations += 1 }
+    func clearSyntheticHoverState() {}
+    func resetDesktopInputEligibilityCache() {}
+    // PRODUCTION
+}
+@main struct Check {
+    static func main() async throws {
+        let monitor = Monitor()
+        monitor.startSyntheticInputForwardingIfNeeded()
+        precondition(NSEvent.global == nil && monitor.pointerPollingTimer == nil)
+        monitor.outputActivityAllowed = true
+        monitor.startSyntheticInputForwardingIfNeeded()
+        let timer = monitor.pointerPollingTimer
+        monitor.startSyntheticInputForwardingIfNeeded()
+        precondition(timer === monitor.pointerPollingTimer, "already active is not a new installation")
+        NSEvent.global?(NSEvent())
+        monitor.pointerPollingTimer?.fire()
+        try await Task.sleep(for: .milliseconds(10))
+        precondition(monitor.forwarded == 1 && monitor.polled == 1)
+        NSEvent.global?(NSEvent())
+        monitor.pointerPollingTimer?.fire()
+        monitor.stopGlobalMouseForwarding()
+        try await Task.sleep(for: .milliseconds(10))
+        let stopped = (monitor.forwarded, monitor.polled)
+        monitor.startGlobalMouseForwarding()
+        NSEvent.global?(NSEvent())
+        monitor.pointerPollingTimer?.fire()
+        monitor.startGlobalMouseForwarding()
+        NSEvent.global?(NSEvent())
+        monitor.pointerPollingTimer?.fire()
+        try await Task.sleep(for: .milliseconds(10))
+        print(stopped.0, stopped.1, monitor.forwarded, monitor.polled)
+        monitor.stopGlobalMouseForwarding()
+        precondition(monitor.cancellations == 5 && NSEvent.local == nil && NSEvent.global == nil)
+    }
+}
+"""
+
 
 class WebPassivePointerDeliveryTests(unittest.TestCase):
+    def test_native_stop_and_restart_discard_queued_input_from_the_old_installation(self):
+        compiler = shutil.which("swiftc")
+        if not compiler:
+            self.skipTest("swiftc unavailable")
+        path = HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+InputForwardingMonitors.swift"
+        compare = os.environ.get("MWX_INPUT_MONITOR_COMPARE_WITH")
+        sources = [("current", path.read_text())]
+        if compare:
+            baseline = subprocess.check_output(
+                ["git", "show", f"{compare}:{path.relative_to(ROOT)}"], cwd=ROOT, text=True
+            )
+            sources.append(("parent", baseline))
+        with tempfile.TemporaryDirectory(prefix="mwx-web-input-installation-") as raw:
+            root = Path(raw)
+            for side, body in sources:
+                production = "\n".join(source_block(body, function) for function in (
+                    "func startSyntheticInputForwardingIfNeeded(", "func startGlobalMouseForwarding(",
+                    "func stopGlobalMouseForwarding(", "func startPointerLocationPolling(",
+                ))
+                (root / "Monitor.swift").write_text(MONITOR_HARNESS.replace("// PRODUCTION", production))
+                for mode in ("-Onone", "-O"):
+                    with self.subTest(side=side, mode=mode):
+                        result = subprocess.run(
+                            [compiler, "-swift-version", "6", "-default-isolation", "MainActor", mode,
+                             "-parse-as-library", "Monitor.swift", "-o", "probe"],
+                            cwd=root, capture_output=True, text=True, timeout=90
+                        )
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        checked = subprocess.run(["./probe"], cwd=root, capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
+                        expected = "2 2 4 4" if side == "parent" else "1 1 2 2"
+                        self.assertEqual(checked.stdout.strip(), expected)
+
     def test_event_poll_coalescing_keeps_desktop_admission_and_gestures(self):
         forwarding = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+InputForwarding.swift").read_text()
         hit_testing = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+InputForwardingHitTesting.swift").read_text()
