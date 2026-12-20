@@ -588,10 +588,10 @@ function tick(stamp) {
   if (stamps.length < 3) raf.context.requestAnimationFrame(tick);
 }
 raf.context.requestAnimationFrame(tick);
-assert.equal(raf.clockCalls(), 1, 'one clock read belongs to the actual arm, never entry construction');
+assert.equal(raf.clockCalls(), 0, 'requestAnimationFrame does not compute a timer age');
 for (const stamp of [16, 32, 48]) raf.frame(stamp);
 assert.deepEqual(stamps, [16, 32, 48]);
-assert.equal(raf.clockCalls(), 3, 'each recurring author RAF only reads its actual scheduling time');
+assert.equal(raf.clockCalls(), 0, 'recurrent frames receive native stamps and never sample timer age');
 const cancelledRAF = raf.context.requestAnimationFrame(() => assert.fail('cancelled RAF fired'));
 const beforeCancel = raf.clockCalls();
 raf.context.cancelAnimationFrame(String(cancelledRAF));
@@ -640,10 +640,24 @@ held.context.setTimeout(() => heldCalls.push(['timer']), 25);
 assert.equal(held.clockCalls(), 0, 'initially paused work never captures an unused initial clock');
 held.advance(1000); assert.deepEqual(heldCalls, []);
 held.pause(false);
-assert.equal(held.clockCalls(), 2);
+assert.equal(held.clockCalls(), 1, 'resuming mixed work samples only its one actual timer');
 held.frame(1001); held.advance(25);
 assert.deepEqual(heldCalls, [['raf', 1001], ['timer']]);
 assert.equal(held.timers.size, 0);
+const mixed = page(), ordered = [];
+mixed.context.requestAnimationFrame(stamp => ordered.push(['raf', stamp]));
+mixed.context.setTimeout(() => ordered.push(['timer', mixed.clock()]), 100);
+const removedFrame = mixed.context.requestAnimationFrame(() => assert.fail('cancelled held frame fired'));
+const removedTimer = mixed.context.setTimeout(() => assert.fail('cancelled timer fired'), 5);
+mixed.context.cancelAnimationFrame(String(removedTimer));
+mixed.advance(10); mixed.pause(true);
+mixed.context.clearTimeout(String(removedFrame));
+assert.equal(mixed.clockCalls(), 3, 'two timer arms plus a pause sample for the one live timer');
+mixed.advance(150); mixed.pause(false);
+assert.equal(mixed.clockCalls(), 4, 'a remaining RAF and a timer sample only once on resume');
+mixed.frame(220); mixed.advance(90);
+assert.deepEqual(ordered, [['raf', 220], ['timer', 250]]);
+
 console.log('web-scheduler-clock-and-pause-pass');
 '''.replace("PRODUCTION", json.dumps(production))
         result = subprocess.run(["node", "-e", fixture], capture_output=True, text=True, timeout=15)
