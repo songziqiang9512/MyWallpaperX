@@ -12,10 +12,10 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+from script.tests.support.git_fixture import isolated_git_fixture
 from script.governance.document_registry import managed_documents
 from script.governance.document_links import markdown_anchors, relative_link_violations
 from script.governance.source_authority import (
@@ -68,19 +68,6 @@ def frozen_git_swift_sources(base_ref: str, roots: list[str]) -> dict[str, str]:
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
         return {member.name: archive.extractfile(member).read().decode("utf-8")
                 for member in archive if member.isfile() and member.name.endswith(".swift")}
-
-
-@contextmanager
-def isolated_git_fixture(prefix: str | None = None):
-    # A caller may be inspecting another checkout or index; none of its
-    # repository-specific environment should affect these local Git fixtures.
-    local_git_vars = set(subprocess.check_output(
-        ["git", "rev-parse", "--local-env-vars"], text=True,
-        env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
-    ).splitlines()) | {"GIT_NAMESPACE"}
-    fixture_env = {name: value for name, value in os.environ.items() if name not in local_git_vars}
-    with patch.dict(os.environ, fixture_env, clear=True), tempfile.TemporaryDirectory(prefix=prefix) as folder:
-        yield Path(folder)
 
 
 class SceneSemanticsCoverageTests(unittest.TestCase):

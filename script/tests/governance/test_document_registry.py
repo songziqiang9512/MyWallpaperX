@@ -4,17 +4,15 @@ import copy
 import json
 from pathlib import Path
 import subprocess
-import tempfile
 import unittest
 
+from script.tests.support.git_fixture import isolated_git_fixture
 from script.governance.document_registry import ROOT, INDEX, managed_documents, query, validate, audit, local_targets, first_read_lines, ROLES, REQUIRED
 
 
 class DocumentRegistryTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='mwx-doc-registry-')
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = self.enterContext(isolated_git_fixture(prefix='mwx-doc-registry-'))
         subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
         (self.root / 'docs').mkdir()
         (self.root / 'docs/a.md').write_text('# A\n')
@@ -34,6 +32,19 @@ class DocumentRegistryTests(unittest.TestCase):
                             'nearestTestGroups': ['sample-tests'],
                             'verificationPhases': [{'phase': 'inner', 'gateRefs': ['focused-tests'], 'requiredArguments': ['--path']}]}],
         }
+
+    def test_moved_source_does_not_leave_a_valid_empty_directory_route(self):
+        self.index['taskRoutes'][0]['sourcePaths'] = ['App/Toolbar']
+        directory = self.root / 'App/Toolbar'
+        directory.mkdir(parents=True)
+        source = directory / 'Controls.swift'
+        source.write_text('struct Controls {}')
+        self.assertEqual(validate(self.root, self.index), [])
+        subprocess.run(['git', 'add', 'App'], cwd=self.root, check=True)
+        source.rename(self.root / 'App/Controls.swift')
+        (self.root / '.gitignore').write_text('*.cache\n')
+        (directory / 'build.cache').touch()
+        self.assertIn('sample: source directory has no repository files App/Toolbar', validate(self.root, self.index))
 
     def test_unmarked_untracked_document_is_discovered_and_rejected(self):
         self.assertEqual(validate(self.root, self.index), [])

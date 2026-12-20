@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4a8aebbde34becc5d61e101461a1d5483e5ad721924a2c156fac723fb33ee9c0",
+        "sourceSHA256": "9d3ed254609ba696787eaf01663ddbde10143d33728f178392f58010022cd693",
         "method": "document_registry --audit + document_health --check",
-        "scope": "渲染和宿主采证职责",
+        "scope": "源码归属与文档路由的目录迁移核查",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -335,9 +335,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fe6c1a038d557a84bf2d44318ec4b3a235914c5e8fe56926f83f19911889b27a",
+        "sourceSHA256": "1955ac868b76382b711d894fdd07bd07f64687f00fc2f9188720d0469399fbf8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "主窗口资料库与播放装配的归属",
+        "scope": "源码归属与文档路由的目录迁移核查",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

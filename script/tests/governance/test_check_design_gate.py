@@ -1,9 +1,8 @@
 import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 from script.governance import check_design_gate as gate
+from script.tests.support.git_fixture import isolated_git_fixture
 
 
 class DesignGateEvidenceTests(unittest.TestCase):
@@ -24,15 +23,15 @@ class DesignGateEvidenceTests(unittest.TestCase):
         self.assertEqual(gate.evaluate(["Other/a.swift"], {"areas": [self.area("approved")]}), ([], []))
 
     def test_only_unchanged_same_target_moves_skip_design_review(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "ROOT", Path(tmp)):
+        with isolated_git_fixture() as tmp, patch.object(gate, "ROOT", tmp):
             def git(*args):
                 subprocess.run(["git", *args], cwd=tmp, check=True, capture_output=True)
 
             git("init")
-            app = Path(tmp) / "MyWallpaperX"
+            app = tmp / "MyWallpaperX"
             app.mkdir()
             source = app / "Panel.swift"
-            source.write_text("struct Panel {}\n")
+            source.write_text("struct Panel {\n    var width = 10\n    var height = 20\n}\n")
             git("add", "MyWallpaperX")
             git("-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-m", "base")
             target = app / "Shell/Panel.swift"
@@ -42,8 +41,8 @@ class DesignGateEvidenceTests(unittest.TestCase):
             path = "MyWallpaperX/Shell/Panel.swift"
             self.assertEqual(gate.changed_paths("HEAD", []), [])
             self.assertEqual(gate.changed_paths(None, [path]), [path])
-            target.write_text("struct Panel { var hidden: Bool }\n")
-            self.assertIn(path, gate.changed_paths("HEAD", []))
+            target.write_text(target.read_text().replace("10", "12"))
+            self.assertEqual(gate.changed_paths("HEAD", []), [path])
 
     def test_existing_settings_fields_and_immersive_window_have_distinct_designs(self):
         registry = gate.load_registry()

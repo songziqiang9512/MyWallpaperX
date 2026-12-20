@@ -35,7 +35,7 @@ def changed_paths(base: str | None, explicit_paths: Sequence[str]) -> list[str]:
         cleaned = [p if Path(p).is_absolute() else p.strip("/") for p in explicit_paths]
         return sorted({p for p in cleaned if p})
     completed = subprocess.run(
-        ["git", "diff", "--name-status", "-z", "--find-renames=100%", base or "HEAD"],
+        ["git", "diff", "--name-status", "-z", "--find-renames", base or "HEAD"],
         cwd=ROOT,
         check=True,
         capture_output=True,
@@ -45,10 +45,10 @@ def changed_paths(base: str | None, explicit_paths: Sequence[str]) -> list[str]:
     paths = set()
     for status in fields:
         source = next(fields)
-        if status == "R100":
+        if status.startswith("R"):
             destination = next(fields)
             # Xcode discovers these unchanged sources in the same target.
-            if (source.startswith("MyWallpaperX/") and destination.startswith("MyWallpaperX/")
+            if (status == "R100" and source.startswith("MyWallpaperX/") and destination.startswith("MyWallpaperX/")
                     and source.endswith(".swift") and Path(source).name == Path(destination).name):
                 continue
             paths.add(destination)

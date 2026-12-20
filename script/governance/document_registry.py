@@ -134,6 +134,7 @@ def validate(root: Path, index: dict, discovered: set[str] | None = None) -> lis
         errors.append('discovery.additionalPaths must exactly match current role markers')
     routes = index.get('taskRoutes', [])
     route_ids = set()
+    source_dirs = []
     for route in routes:
         key = route.get('id')
         if not isinstance(key, str) or not key or key in route_ids:
@@ -147,6 +148,18 @@ def validate(root: Path, index: dict, discovered: set[str] | None = None) -> lis
         for path in route.get('sourcePaths', []):
             if not valid_path(path) or not (root / path).exists():
                 errors.append(f'{key}: source path missing {path}')
+            elif (root / path).is_dir():
+                source_dirs.append((key, path))
+
+    # Xcode or a build can leave an empty directory behind after a move.
+    if source_dirs:
+        entries = subprocess.check_output(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
+             *sorted({path for _, path in source_dirs})], cwd=root, text=True,
+        ).split('\0')
+        for key, path in source_dirs:
+            if not any(p.startswith(path + '/') and (root / p).is_file() for p in entries):
+                errors.append(f'{key}: source directory has no repository files {path}')
     errors.extend(validate_routing(root, index))
     return errors
 
