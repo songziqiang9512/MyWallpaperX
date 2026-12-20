@@ -123,7 +123,7 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 ## 一帧与可见时间
 
 1. Session 固定单调时间、wall date、音频、媒体和输入，读取已提交 topology，并求得属性/Timeline 的前置值。
-2. 在 VM 前同步 Puppet 成员。推进动画时每个片段采样一次，动画快照与可见姿态共用结果。隐藏片段仍提供快照，不参与姿态混合。各 Surface 推进骨骼 physics 并准备 pose、attachment/world；本帧 [光标路由](../capabilities/runtime-input-property-coverage.md#cursor-puppet-surface)确定共享骨查询和 `input` 的来源。随后一次发布共享脚本快照。
+2. 在 VM 前同步 Puppet 成员。推进动画时每个片段采样一次，动画快照与可见姿态共用结果。隐藏片段仍提供快照，不参与姿态混合。各 Surface 推进骨骼 physics 并准备 pose、attachment/world；本帧 [光标路由](../capabilities/runtime-input-property-coverage.md#cursor-puppet-surface)确定共享骨查询和 `input` 的来源。随后一次发布共享脚本快照。 [共享骨骼查询派发](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchContext%2BPuppetBones.swift)按 vector、scalar、string、cursor 的原次序遍历已快照的现役绑定；只向同层的不同 VM owner 各交一份，不生成合并 owner 列表。只在首个 VM 消费者命中时把同帧 pose 转成查询和渲染矩阵，供该层其他 VM 共用；无接收者不做转换，附件和本屏姿态照常准备。第一项失败仍中止后续派发，原先完成的接收者不倒带。
 3. SceneScript 按原阶段执行回调，收集 owner effects、typed 值和骨骼等命令。模块 heap、副作用与 typed mutation 不是同一种事务。
 4. 形成准入后的最终 typed snapshot；各 Surface 先应用骨骼写入，再完成 skinning/attachment、当前 world/camera 和粒子模拟，冻结 SimulationFrame。没有 drawable 仍推进一次模拟。
 5. 每个 Surface 独立准备资源、编码和提交。未提交候选取消自身资源，不撤销另一屏已提交工作。

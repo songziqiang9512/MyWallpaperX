@@ -138,15 +138,16 @@ extension SceneDesktopWallpaperSession.Surface {
 #endif
         for (layerID, pose) in poseFrame.posesByLayerID {
             guard let layer = layersByID[layerID] else { continue }
-            let locals = pose.scriptLocals()
             let meshToWorld = pose.meshToWorld
             let configured = try context.configurePuppetBones(
-                layerID: layerID, localMatrices: locals.query,
-                renderLocalMatrices: locals.render,
-                queryWorldAnchor: pose.queryAnchor?.index,
+                layerID: layerID,
                 // Names were installed at launch; frame refresh never reallocates them.
-                names: [], parents: pose.parentIndices,
-                layerToWorld: SceneScriptLayerWorldTransformProjection.columnMajorValues(meshToWorld))
+                names: [], parents: pose.parentIndices, queryWorldAnchor: pose.queryAnchor?.index
+            ) {
+                let locals = pose.scriptLocals()
+                return (locals.query, locals.render,
+                    SceneScriptLayerWorldTransformProjection.columnMajorValues(meshToWorld))
+            }
             published = published || configured
 #if DEBUG
             if configured, SceneDesktopWallpaperHost.usesDebugEvidenceWindow,

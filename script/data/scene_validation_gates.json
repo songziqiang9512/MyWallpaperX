@@ -5192,6 +5192,7 @@
         "script/tests/scene/test_scene_puppet_imported_clips.py",
         "script/tests/scene/test_scene_puppet_direct_skinning.py",
         "script/tests/scene/test_scene_puppet_direct_playback.py",
+        "script/tests/scene/test_scene_puppet_pose_publication.py",
         "script/tests/fixtures/ScenePuppetDirectSkinningHarness.swift",
         "script/tests/fixtures/ScenePuppetDirectPlaybackHarness.swift"
       ],
@@ -5199,7 +5200,8 @@
         "test_scene_puppet_animation_bounds",
         "test_scene_puppet_imported_clips",
         "test_scene_puppet_direct_skinning",
-        "test_scene_puppet_direct_playback"
+        "test_scene_puppet_direct_playback",
+        "test_scene_puppet_pose_publication"
       ]
     },
     {
