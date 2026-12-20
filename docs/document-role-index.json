@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-13",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d3fcacc812187e31a7d00fd9b61c660d05659f99acef6e091b588823aa94930d",
+        "sourceSHA256": "c629567d215faba5f2fe9e4b5beca0b2da3bebc7186073c521e17489b998043a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频目录的索引订阅、可用性探测和导入入口。",
-        "limitations": "只核对变更范围内的职责与链接，不据此判断真实用户库的性能。"
+        "scope": "逐项核对视频索引增量、设置读数和验证入口。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {

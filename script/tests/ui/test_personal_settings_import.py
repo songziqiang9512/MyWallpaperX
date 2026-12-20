@@ -56,7 +56,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
         images_path = ROOT / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
         index_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift'
         video_index_path = index_path.with_name('VideoLibraryIndex.swift')
-        sources.append(ROOT / 'MyWallpaperX/Models/WallpaperIndexStartupChanges.swift')
+        sources.append(ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift')
         fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsImportHarness.swift'
         sort_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsVideoSortHarness.swift'
         screen_saver_fixture_path = ROOT / 'script/tests/fixtures/ScreenSaverPreferencesChecks.swift'

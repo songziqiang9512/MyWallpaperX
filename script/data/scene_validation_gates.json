@@ -1248,7 +1248,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant+ProviderSlots.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+Diagnostics.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+ExecutionTelemetry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderPreparationCoordination.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderProgramArtifact.swift",
@@ -1610,7 +1609,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant+ProviderSlots.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+Diagnostics.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+ExecutionTelemetry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderPreparationCoordination.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderProgramArtifact.swift",
@@ -1636,9 +1634,6 @@
         "script/tests/fixtures/SceneRuntimeLoopBoundProducerChecks.swift",
         "script/tests/scene/test_scene_runtime_loop_bound_producers.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+GraphSelection.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+Launch.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+LaunchColor.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+LaunchSelection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureSelection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift",
@@ -2001,7 +1996,7 @@
     {
       "id": "scene-background-color-input",
       "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+Launch.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialShaderSchema+SamplerPurpose.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant+Artifact.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant+Frontend.swift",
@@ -2175,7 +2170,7 @@
     {
       "id": "particle-playback-author",
       "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+ParticlePlayback.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+ParticleEmission.swift",
@@ -2612,7 +2607,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant+ProviderSlots.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityVariant.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+Diagnostics.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+ExecutionTelemetry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderPreparationCoordination.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderProgramArtifact.swift",
@@ -2636,9 +2630,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialTextureSlotPurpose.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialRuntimeLoopBoundResolver.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+GraphSelection.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+Launch.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+LaunchColor.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver+LaunchSelection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureResolver.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialTextureSelection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift",
@@ -3686,7 +3677,6 @@
         "script/tests/fixtures/SteamDetailInvalidationSupport.swift",
         "script/tests/fixtures/SteamPreviewLifecycleHarness.swift",
         "script/tests/fixtures/SteamPreviewStateChecks.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItemSupportViews.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet+Notice.swift"
       ],
@@ -3974,7 +3964,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
-        "MyWallpaperX/Shell/AppKitMainSplitView+SteamSelection.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift"
       ],
       "modules": [
@@ -4462,7 +4452,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopSubscriptionStore.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridLayoutSupport.swift",
         "script/tests/fixtures/SteamQueryHarness.swift",
         "script/tests/fixtures/SteamGridUpdateHarness.swift",
@@ -4481,7 +4471,6 @@
     {
       "id": "library-toolbar-interactions",
       "patterns": [
-        "MyWallpaperX/Shell/UIActionHelper.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift",
@@ -4537,7 +4526,7 @@
       "patterns": [
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
-        "MyWallpaperX/Shell/SidebarViews.swift",
+        "MyWallpaperX/Shell/WallpaperLibrarySidebarController.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "script/tests/ui/test_ui_projection_efficiency.py",
         "script/tests/fixtures/UIProjectionEfficiencyHarness.swift"
@@ -4973,7 +4962,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+SceneScriptCursorInteraction.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+ParticlePlayback.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SoundProperties.swift",
         "script/tests/test_scene_native_camera_frame_*.py",
@@ -5309,14 +5298,12 @@
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserItem.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
         "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
         "script/tests/ui/test_grid_scroll_interaction.py",
@@ -5328,8 +5315,7 @@
         "MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift",
         "script/tests/ui/test_wallpaper_card_controls.py",
         "script/tests/fixtures/WallpaperCardControlsHarness.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Cells.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItemSupportViews.swift",
+        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "script/tests/fixtures/GridContextMenuHoverChecks.swift",
@@ -5368,18 +5354,15 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Interaction.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Prefetch.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseStateRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
@@ -5467,7 +5450,6 @@
         "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
         "script/tests/ui/test_library_keyboard_navigation.py",
         "script/tests/fixtures/LibraryKeyboardNavigationHarness.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Selection.swift",
         "MyWallpaperX/Shared/UI/GridCardTransitionController.swift"
       ],
       "modules": [
@@ -5485,7 +5467,6 @@
       "id": "inspector-native-presentation",
       "patterns": [
         "MyWallpaperX/Shared/UI/InspectorHostBridge.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSupportViews.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailFooterView.swift"
       ],
       "modules": [
@@ -5508,7 +5489,6 @@
     {
       "id": "steam-query-scheduling",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopNetworkScheduler.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopQueryClient.swift"
       ],
       "modules": [
@@ -5559,7 +5539,6 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/WebStaticFileSignalScanner.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimePreconditions.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
@@ -5678,11 +5657,10 @@
         "MyWallpaperX/Shell/AppKitListBackgroundTint.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
+        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopListThumbnailTint.swift",
@@ -5703,7 +5681,7 @@
       "patterns": [
         "MyWallpaperX/Core/LibraryCollections/*.swift",
         "MyWallpaperX/Models/WallpaperReference.swift",
-        "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
         "MyWallpaperX/Models/WallpaperContent.swift",
         "MyWallpaperX/Models/VideoWallpaper.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
@@ -5744,9 +5722,7 @@
     {
       "id": "sil-native-square-cards",
       "patterns": [
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILWaterfallLayout.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
         "script/tests/ui/test_sil_square_cards.py",
         "script/tests/fixtures/SILSquareCardHarness.swift"
       ],
@@ -5878,10 +5854,8 @@
       "id": "main-library-startup-admission",
       "patterns": [
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
-        "MyWallpaperX/Shell/UIActionHelper.swift",
-        "MyWallpaperX/Shell/SidebarViews+DataSource.swift",
-        "MyWallpaperX/Shell/SidebarViews+Delegate.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Cells.swift"
+        "MyWallpaperX/Shell/WallpaperLibrarySidebarController.swift",
+        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift"
       ],
       "modules": [
         "test_library_collections_startup",
@@ -5894,8 +5868,7 @@
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ProfileSettings.swift",
         "script/tests/ui/test_library_profile_readonly.py",
-        "script/tests/fixtures/LibraryProfileReadOnlyHarness.swift",
-        "MyWallpaperX/Shell/UIActionHelper.swift"
+        "script/tests/fixtures/LibraryProfileReadOnlyHarness.swift"
       ],
       "modules": [
         "test_library_profile_readonly"
@@ -5945,9 +5918,6 @@
         "script/tests/fixtures/WallpaperLibraryCellAdapterHarness.swift",
         "script/tests/fixtures/SILThumbnailDemandHarness.swift",
         "script/tests/fixtures/NativeAppHarness.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILQuickLookController.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsSupport.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsView.swift",
         "script/tests/fixtures/VideoVisiblePreviewRepairChecks.swift",
         "script/tests/support/sil_unified_grid_fixture.py",
         "script/tests/fixtures/WallpaperLibraryGridCardReflowChecks.swift"
@@ -6158,11 +6128,8 @@
         "script/tests/fixtures/WallpaperLibraryRestorationChecks.swift",
         "script/tests/fixtures/WallpaperLibraryOrganizationCompletionChecks.swift",
         "MyWallpaperX/App/SettingsWindowController.swift",
-        "MyWallpaperX/Shell/AppKitMainSplitView+ModuleRouting.swift",
-        "MyWallpaperX/Shell/AppKitMainSplitView+SteamSelection.swift",
-        "MyWallpaperX/Shell/AppKitSidebarNode.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         "MyWallpaperX/Shell/ContentViewSupport.swift",
-        "MyWallpaperX/Shell/WallpaperSelectionContext.swift",
         "script/tests/fixtures/WallpaperLibraryGridViewportHarness.swift",
         "script/tests/ui/test_wallpaper_library_page_chrome.py",
         "script/tests/fixtures/WallpaperLibraryPageChromeHarness.swift",
@@ -6208,8 +6175,6 @@
         "script/tests/ui/test_library_window_toolbar.py",
         "script/tests/fixtures/LibraryWindowToolbarHarness.swift",
         "MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/Toolbar/SILToolbarController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Toolbar/VideoLibraryToolbarController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarIdentifiers.swift"
       ],
       "modules": [
@@ -6303,7 +6268,6 @@
       "id": "main-library-modal-presentation",
       "patterns": [
         "MyWallpaperX/Shared/UI/ModalPresentation.swift",
-        "MyWallpaperX/Shared/UI/AppCenteredAlertPresentation.swift",
         "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
         "script/tests/ui/test_app_modal_presentation.py",
         "script/tests/fixtures/AppModalPresentationHarness.swift",
@@ -6374,6 +6338,8 @@
         "MyWallpaperX/App/SettingsWindowController.swift",
         "MyWallpaperX/Shared/Settings/AppSettingsPanelDependency.swift",
         "MyWallpaperX/Shared/Settings/AppKitSettingsView.swift",
+        "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
+        "MyWallpaperX/Shared/Settings/AppKitSettingsView+SceneRenderReadouts.swift",
         "script/tests/ui/test_settings_cache_actions.py",
         "script/tests/fixtures/SettingsCacheActionsHarness.swift",
         "script/tests/fixtures/SettingsIntervalEditingHarness.swift"

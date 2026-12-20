@@ -142,8 +142,7 @@
       "designDoc": "docs/scene/capabilities/scenescript-api-coverage.md",
       "design_notes": "",
       "matchPatterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedPuppetResources.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+PuppetResources.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedPuppetResources.swift"
       ],
       "contentPatterns": [
         "ScenePreparedPuppetResources"
@@ -206,7 +205,7 @@
       "design_notes": "2026-10-17 已实施 main-App唯一 SystemMediaService、Scene typed IPC原图分片/ACK/lease恢复、Web D5媒体需求与唯一reducer，daemon旧采集撤销；渠道/选源/授权保持，真实音乐验收见Web现役状态。冻结独审关闭legacy异步注册与IPC永久旧状态反例；未覆盖播放器和发布范围不预支。 2026-10-20 M2按消费者派生Web封面见D6：Subscription缺省非Web、聚合媒体需求独立于Web需求revision，Web-only变更不得reloadSource或重启Scene源；原utility串行队列按(epoch,artwork generation,Web需求revision)双端接纳，取消/ABA/晚订阅不污染原图、颜色与Scene。真实运行与反例另验，不增加Release诊断或第二缓存。",
       "matchPatterns": [
         "MyWallpaperX/Core/Playback/SystemMedia*.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneSystemMediaProvider.swift",
+        "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaService.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+MediaState.swift",
         "MyWallpaperX/Core/Playback/SystemMedia/**",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemon*Media*.swift"
@@ -507,13 +506,13 @@
       "designDoc": "docs/scene/capabilities/runtime-input-property-coverage.md",
       "design_notes": "",
       "matchPatterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMusicPlayerSource.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneSystemMediaProvider.swift",
+        "MyWallpaperX/Core/Playback/SystemMedia/SystemMusicPlayerSource.swift",
+        "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaService.swift",
         "MyWallpaperX/Shared/Settings/SceneMediaSourcePreference.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneSystemMediaSource.swift",
+        "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaSource.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/Observer/SceneMediaObserver.m",
         "script/build/build-scene-media-observer.sh",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMediaArtworkPalette.swift"
+        "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaArtworkPalette.swift"
       ],
       "contentPatterns": [
         "publishMediaSession"
@@ -1192,8 +1191,8 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+SceneDrawing.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+StaticModels.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+PuppetBones.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+PuppetResources.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedPuppetResources.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneSourceUpdateTransaction.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneStaticModelPipeline.swift",
@@ -1203,7 +1202,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationEvaluator*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetLayerLoad.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetPlaybackState*.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetBoneEvidence.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/ScenePuppetBoneEvidence.swift"
       ],
       "contentPatterns": []
     },
@@ -1252,7 +1251,7 @@
       "design_notes": "2026-10-20 U2资格后窄片：JSON原顺序先发布，immutable缺尺寸请求后台header；同generation/id/path且当前字段仍缺才补，保用户其他字段，reset/load撤代。批次完成仅实际补值才原save，不改writer/JSON/退出，不引入完整loader/delta/cache；真实迟到/失败与App回归另验。 consumer同ID/同列数尺寸变化沿原Waterfall显式失效，仅受影响可见cell重配；原snapshot串行完成再投最新拓扑和待重配ID，不改变timer。",
       "matchPatterns": [
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift"
+        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift"
       ],
       "contentPatterns": [
         "invalidatePendingMetadataLoad"
@@ -1325,14 +1324,12 @@
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserItem.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailDecoder.swift",
         "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
         "MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift"
@@ -1361,19 +1358,16 @@
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserItem.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDownloadTasksPopover.swift",
+        "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Interaction.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView+Prefetch.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseStateRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift"
@@ -1433,7 +1427,6 @@
       "designDoc": "docs/scene/capabilities/render-graph-shader-coverage.md",
       "design_notes": "",
       "matchPatterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneDirectDrawAuthoredDomain.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneResolvedMaterialPreparedFrameInput.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialProgram+PreparedUniformResolution.swift"
       ],
@@ -1473,11 +1466,10 @@
         "MyWallpaperX/Shell/AppKitListBackgroundTint.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridView.swift",
-        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridContainerView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
+        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopListThumbnailTint.swift",
@@ -1555,7 +1547,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoTextureSourceRegistry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Animation/SceneMultiImageSpritePlayback.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyTextureLoader.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+PuppetResources.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextFontResolver.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextTextureLoader.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneDynamicTextTextureStore.swift",
@@ -1772,7 +1763,7 @@
         "MyWallpaperX/Shell/*Playlist*.swift",
         "MyWallpaperX/Shared/Components/WallpaperCard*.swift",
         "MyWallpaperX/Models/WallpaperContent.swift",
-        "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift",
@@ -1815,7 +1806,6 @@
         "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
         "MyWallpaperX/Shared/WallpaperSourceFileDeletion.swift",
         "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
-        "MyWallpaperX/Shared/UI/AppCenteredAlertPresentation.swift",
         "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
         "MyWallpaperX/Shared/UI/ModalPresentation.swift",
         "MyWallpaperX/Models/WallpaperSettings.swift",
@@ -2113,7 +2103,6 @@
       "design_notes": "Existing component execution contracts: docs/scene/capabilities/render-graph-shader-coverage.md#source-channel-layout and docs/scene/capabilities/runtime-input-property-coverage.md#effect-linked-timeline. Preserve one prepared resource/value chain, clock and output; replace old admission or duplicate work in the responsible owner. Verification and limits belong to those contracts. Property target-local fallback and no-writer rebuild retirement: docs/scene/capabilities/runtime-input-property-coverage.md#property-target-fallback. Reuse the validated project Slider default for the binding definition of a direct empty-seed effect constant. Prepared non-array float consumers conserve typed property publication and reject false readiness. Preserve authored material declarations, other consumers rebuild marks and atomic live updates. Source-free quad dependency and hierarchy contract: docs/scene/capabilities/effect-execution-coverage.md#source-free-quad. Existing prepared sampler/input facts and nearest raster own execution; no blanket slot0 or parentless permission. Emitter numeric preparation: docs/scene/capabilities/particle-component-coverage.md#emitter-speed and #emitter-sign. Prepare finite ordered speed endpoints and shape-owned integer direction selection in the existing cold SpawnPlan; ignore unused Box sign at the original Parser while preserving other shapes and parse each used numeric field once; reuse original radial sampling/RNG and final multiplied Float birth checks. Retire arbitrary numeric permission without changing space or scheduling semantics. Periodic count contract: docs/scene/capabilities/particle-component-coverage.md#periodic-emission. Consume the existing typed cap in original EmitterState windows, one natural-usage scalar, live count scaling and carried fraction; preserve original no-cap arithmetic, clocks/RNG and value snapshots. Retire the blanket cap nil gate without moving it to playback or adding permission state. Full-capacity scheduling and early explicit/natural phase differences remain separately tracked, with no parity claim. Control point position precedence: docs/scene/capabilities/particle-component-coverage.md#control-point-position. Reuse the original CP owner for dynamic/instance replacement and original component origins/pointer addition. Split offset parse failure from id/flags/angles/parent metadata in the immutable parsed CP and retire its aggregate field. Angle consumes metadata; the original selected-default branch consumes offset. Preserve both for current world-force/reduce/vortex consumers, typed current frames and real invalid-input boundaries. No wrapper, new owner, state, cache, frame scan or space expansion; require actual old-App failure and new position pixels. Particle CP component ownership: docs/scene/architecture/runtime-architecture.md#particle-control-point-components. Typed position, single-CP radius and two-CP endpoint consumers share original prepared plans and frame transactions. Single-CP radius prepares consumed numeric inputs once. Bounded official controls and docs/scene/capabilities/particle-component-coverage.md#control-point-radius define single-CP radius/default/step strength and preserved-velocity scope. Moving-CP controls require prior-point transport; keep point/endpoint history in the original Simulator snapshot owner, without a parallel cache or per-particle history. Preserve the explicitly unqualified fractional blend, singular point and same-cadence explicit-birth combinations. Reuse current CP conversion and original root/child reference offsets based on actual consumer demand. No raw-flag combination admission, sample/path dispatch, new per-particle history or second CP owner. World translation ownership: docs/scene/architecture/runtime-architecture.md#particle-world-translation. Reuse the original static reference, typed current frame, child origin/birth-origin tables and batch/model owner; connect ancestor translation and creation/prewarm consistently without renderer-name permission, duplicate offsets or false parent death on freeze. Unknown child flags and unimplemented spatial consumers retain their independent boundary. Prewarm work ownership: docs/scene/capabilities/particle-component-coverage.md#prewarm-work and #initializer-execution. Original Host preparation transfers independent complete PlaybackStates per Surface, preserving steps/events/RNG/history, cancellation and final base-image retry outcome. Original initializer plan becomes one ordered typed enum; retire per-birth raw-initializer copies, aggregate optional payload copies and impossible random-writer guards. Preserve every ordinal, genuine unavailable/strict diagnostics, live event/audio/CP inputs and exact random arithmetic/draw order. Existing CP demand and explicit work consume that same plan; no new owner, cache, shared mutable simulator, clock or live accounting. Require frozen optimized equivalence and measured benefit before retaining the candidate. Event inheritance contract: docs/scene/capabilities/particle-component-coverage.md#event-value-inheritance. Replace color-only raw-key admission with typed operations and the existing runtime event context projection of color/size/alpha. Preserve original snapshots/follow refresh, local unavailable writers and final birth checks; retire whole-template admission and duplicate initializer permission. Numerical units and repeated random-writer semantics require bounded official controls and native event-to-output verification; no sample dispatch or extra state owner. RopeTrail omitted length: docs/scene/capabilities/particle-component-coverage.md#rope-trail-length. Normalize only an absent renderer length member to one at the original DefinitionParser; preserve explicit null/malformed/nonpositive boundaries and the existing RopeTrailPlan/history/Metal consumers. No state, new owner, budget or unit expansion; qualify omitted/explicit-one pixel equivalence, author execution and an independent trail. Display reconciliation and user-texture completion: docs/scene/architecture/runtime-architecture.md#display-reconciliation and #display-user-texture-updates. Original desired/actual maps, Session/clock/source ownership, retained instances and independent new-surface work remain authoritative. Drop actual-nonempty from user-texture request currentness during disjoint preparation; preserve context/program/device/registry/revision/cancellation and real consumer/adoption boundaries. New views adopt the original current publication. Verify empty-actual completion and real new-view pixels without fake screens, a publication permission table or a second resource owner; keep exact cancellation/drain and independent stop/UI qualification. Material Script/Timeline numeric source handoff follows docs/scene/capabilities/render-graph-shader-coverage.md#script-timeline-uniform: keep original ordered proven valueContributors, one primary identity and one snapshot value authority; retire the sole-source assumption and material callback-name recognition. Preserve actual producer availability, unknown attachments, user/ABI/range/resource failures and Script consumer instantiation; reuse successful actual-source DEBUG receipt, no state/clock/owner/cache addition. Property/Script animation events and Puppet instances follow docs/scene/capabilities/runtime-input-property-coverage.md#timeline-events, docs/scene/capabilities/scenescript-api-coverage.md#animation-events and #image-single-animation, and docs/scene/capabilities/advanced-object-coverage.md#puppet-instances. Reuse original clock, ordered journal/admission, Domain queue and Surface pose; Cursor transports existing command/registration fields through the same owner effects and rollback. Retire replaced fixed-membership, sole-source and source-text value-role assumptions; public basic contracts remain distinct from unobserved official defaults/boundaries. Inactive terminal color placement follows render-graph-shader-coverage.md#inactive-terminal-source-capture. Reuse the actual entry texture for a stateless compositor-bound terminal activation bypass; preserve the logical publication, pair lease, typed completion and authored plan for active/intermediate/explicit target or named consumers. Report the actual DEBUG member and verify hot switching and same-input GPU cost. Scene canvas display fit follows runtime-architecture.md#scene-display-fit: existing Video fill preference and typed Scene daemon playback projection, same content rectangle for the drawable and pointer, no second render pass. The accepted glyph fallback baseline contract is in runtime-input-property-coverage.md#text-fallback-line-metrics; use prepared primary baselines and original CoreText layout and ink.",
       "matchPatterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextScript*.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextMediaPropertiesCompiler.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptStringProgram*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSValueHost.c",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSHostTypes.h",
@@ -2146,7 +2135,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePreparation.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+Shutdown.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneBaseImageTextureLoad.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMediaThumbnailCoordinator.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMediaThumbnailInbox.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneFrameLayerTextureAssembly.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+Geometry.swift",
@@ -2250,7 +2239,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Particles/SceneParticleMetalPipeline.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Particles/SceneParticleMetalInstanceBuffer.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneGraphExecutionTelemetry.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialGenericShaderArtifactCache+ExecutionTelemetry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapability+Material.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapability+ProgramFirstStages.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapability+DependencyOwnership.swift",
