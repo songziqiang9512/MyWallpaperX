@@ -431,7 +431,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
         cls.temporary_directory = tempfile.TemporaryDirectory(prefix="mwx-scene-condition-")
         directory = Path(cls.temporary_directory.name)
         scene = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties"
-        source = (REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift").read_text()
+        source = (REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift").read_text()
         bridge = directory / "SceneConditions.swift"
         bridge.write_text(
             "import Foundation\n" + method_body(source, "struct SteamWorkshopScenePropertyContext {")
@@ -446,7 +446,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
         subprocess.run(
             [swiftc, *map(str, SWIFT_SOURCES), str(scene / "SceneUserProperty.swift"),
              str(scene / "SceneUserPropertyDefinitionParser.swift"),
-             str(REPOSITORY_ROOT / "MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift"),
+             str(REPOSITORY_ROOT / "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift"),
              str(REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchModels.swift"),
              str(bridge), str(harness),
              "-module-cache-path", str(directory / "cache"), "-o", str(cls.binary)],

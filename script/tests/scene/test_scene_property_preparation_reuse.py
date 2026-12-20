@@ -435,7 +435,7 @@ class ScenePropertyPreparationReuseTests(unittest.TestCase):
             probe = work / 'Probe.swift'
             probe.write_text(PROBE)
             binary = work / 'probe'
-            build = subprocess.run(['swiftc', '-O', str(PROPERTY_MODEL), str(ROOT / 'MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift'), str(ROOT / 'MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift'), str(source), str(probe),
+            build = subprocess.run(['swiftc', '-O', str(PROPERTY_MODEL), str(ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift'), str(ROOT / 'MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift'), str(source), str(probe),
                 '-module-cache-path', str(work / 'cache'), '-o', str(binary)], capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([str(binary), str((work / 'input').resolve())], capture_output=True, text=True, timeout=30)

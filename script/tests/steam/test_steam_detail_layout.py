@@ -83,7 +83,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
             fragments.append(declaration(read(core / 'SteamWorkshopPreviewImageSupport.swift'),
                 'nonisolated func steamWorkshopLocalPreviewCacheKey('))
             fragments.append(declaration(read(ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift'), 'enum WallpaperCardProgressPalette'))
-            service = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift')
+            service = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift')
             fragments.append('extension SteamWorkshopService {\n' + '\n\n'.join(declaration(service, prefix) for prefix in [
                 'private enum ScenePropertyOverrideStore', '    func scenePropertyOverrides(',
                 '    func updateScenePropertyValue(', '    func saveScenePropertyOverrides(']) + '\n}')

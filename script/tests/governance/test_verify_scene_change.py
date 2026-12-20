@@ -324,7 +324,7 @@ class SceneValidationSelectionTests(unittest.TestCase):
             "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Performance.swift",
             (
                 "MyWallpaperX/Modules/SteamWorkshop/Scene/"
-                "SteamWorkshopSceneService+ScenePlayback.swift"
+                "SteamWorkshopService+ScenePlayback.swift"
             ),
             "MyWallpaperX/Core/Playback/SystemAudioSceneSpectrumAnalyzer.swift",
         ]

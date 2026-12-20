@@ -31,7 +31,7 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
             "MyWallpaperX/App/StatusBarController.swift",
             "MyWallpaperX/Core/Playback/WallpaperEngine.swift",
             "MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift",
-            "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift",
+            "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift",
             "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopSceneInspectionController.swift",
         ]
         for relative_path in product_callers:

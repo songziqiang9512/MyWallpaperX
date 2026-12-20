@@ -28,6 +28,7 @@ SCENE_PRODUCT_PATTERNS = (
     "MyWallpaperX/Core/SteamWorkshopScene/**",
     "MyWallpaperX/App/*DebugScenePlaybackRunner*.swift",
     "MyWallpaperX/Modules/SteamWorkshop/Scene/**",
+    "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScene*.swift",
     "MyWallpaperX/Core/Playback/*Scene*",
 )
 PRODUCT_PREFIXES = (

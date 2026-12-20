@@ -14,9 +14,14 @@ class SteamPlaybackLifetimeTests(unittest.TestCase):
         events = (ipc / 'SceneDaemonClient+Events.swift').read_text()
         storage = (ipc / 'SceneDaemonClient+ScriptStorage.swift').read_text()
         reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
-        scene = CORE.parent / 'Scene/SteamWorkshopSceneService+ScenePlayback.swift'
+        scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
         harness = r'''
 import AppKit
+struct SteamWorkshopScenePreset {
+    init(record: SteamWorkshopDownloadRecord) {}
+    let values: [String:SceneUserPropertyValue] = [:]
+    let textures: [String:ScenePlaybackTextureReference] = [:]
+}
 struct SceneUserPropertyValue {}
 enum WallpaperPlaybackSequence { struct Pending {} }
 enum WallpaperProvider { case steamWorkshop }
@@ -53,6 +58,7 @@ extension Notification.Name {
     static let steamWorkshopSceneReadyToRender = Notification.Name("render")
 }
 @MainActor final class SceneDaemonClient {
+    var warmSessionPending = false
     var pendingSwitchTicket: Int?, activeSwitchTicket: Int?
     var queuedSwitchPreparation: Int?
     struct CommittedSwitchRecovery { let ticket: Int }
@@ -170,7 +176,7 @@ struct SteamWorkshopDownloadRecord {
     let title: String
     let folderURL: URL
     let contentType = ContentType.scene
-    let dependencyHostFolderURL: URL? = nil
+    let scenePresetHost: (id: String, folder: URL)? = nil
     let dependencyItemID: String? = nil
 }
 struct SteamWorkshopDownloadMetadataSnapshot: Codable {

@@ -13,7 +13,7 @@ CHECKS = r'''
     static func main() {
         typealias Rules = SteamWorkshopService
         func color(_ text: String) -> [Double] {
-            guard let (r, g, b) = Rules.parseWebColorComponents(from: text) else { return [] }
+            guard let (r, g, b) = WorkshopPropertyColor.components(from: text) else { return [] }
             return [r, g, b]
         }
         precondition(color(" RGB(garbage, 1, 2, 3, 255) ") == [1.0/255, 2.0/255, 3.0/255])
@@ -58,20 +58,17 @@ class WebAuthorPropertyValueTests(unittest.TestCase):
         compiler = shutil.which("swiftc")
         if compiler is None:
             self.skipTest("swiftc is unavailable")
-        normalization = (WEB / "SteamWorkshopService+WebPropertyNormalizationSupport.swift").read_text()
+        color = ROOT / "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift"
         project = (WEB / "SteamWorkshopService+WebProjectSupport.swift").read_text()
         def span(source, first, after):
             start = source.index(first)
             return source[start:source.index(after, start)]
         controls = span(project, "    enum WebFallbackResourceSemantic", "\n}\n\nextension")
-        colors = span(normalization, "    nonisolated static func parseWebColorComponents(",
-                      "    private nonisolated static func normalizedWebDisplaySegments(")
-        parser = normalization[normalization.index("    private nonisolated static func firstWebColorTriplet("):]
         with tempfile.TemporaryDirectory(prefix="mwx-web-author-values-") as directory:
             source = Path(directory) / "Probe.swift"
             executable = Path(directory) / "probe"
-            source.write_text("import Foundation\nstruct SteamWorkshopService {\n" + controls + "\n" + colors + parser + CHECKS)
-            result = subprocess.run([compiler, "-swift-version", "6", "-parse-as-library", str(source), "-o",
+            source.write_text("import Foundation\nstruct SteamWorkshopService {\n" + controls + "\n" + "}" + CHECKS)
+            result = subprocess.run([compiler, "-swift-version", "6", "-parse-as-library", str(color), str(source), "-o",
                                      str(executable)], capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=20)

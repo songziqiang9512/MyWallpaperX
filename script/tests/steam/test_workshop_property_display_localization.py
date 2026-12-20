@@ -9,7 +9,7 @@ import unittest
 from script.tests.scene.test_scene_property_live_routing import method_body
 
 ROOT = Path(__file__).resolve().parents[3]
-RESOLVER = ROOT / 'MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift'
+RESOLVER = ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift'
 RESOURCE = ROOT / 'MyWallpaperX/Resources/WorkshopPropertyDisplayStrings.json'
 SCENE = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene'
 NORMALIZATION = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyNormalizationSupport.swift'

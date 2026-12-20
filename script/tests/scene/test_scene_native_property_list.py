@@ -12,8 +12,8 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
 MODULE = ROOT / 'MyWallpaperX/Modules/SteamWorkshop'
-SERVICE = MODULE / 'Scene/SteamWorkshopSceneService+SceneProperties.swift'
-EDITOR = MODULE / 'Scene/SteamWorkshopScenePropertyEditorView.swift'
+SERVICE = MODULE / 'Scene/SteamWorkshopService+SceneProperties.swift'
+EDITOR = MODULE / 'Properties/SteamWorkshopScenePropertyEditorView.swift'
 NORMALIZATION = MODULE / 'Web/Core/SteamWorkshopService+WebPropertyNormalizationSupport.swift'
 
 
@@ -1177,9 +1177,9 @@ class NativeScenePropertyListTests(unittest.TestCase):
             method_body(web, '    func setWebPropertyAudioListening(').replace('WallpaperEngine.shared.', 'self.'),
         ]
         names = ['normalizedWebPropertyTitleText', 'normalizedWebDisplayText', 'normalizedWebDisplaySegments',
-                 'collapseRepeatedWebDisplaySegments', 'parseWebColorComponents', 'normalizeWebColorTriplet', 'parseHexWebColor']
+                 'collapseRepeatedWebDisplaySegments']
         for name in names:
-            prefix = '    private nonisolated static func ' if name in {'normalizedWebDisplaySegments', 'collapseRepeatedWebDisplaySegments', 'normalizeWebColorTriplet', 'parseHexWebColor'} else '    nonisolated static func '
+            prefix = '    private nonisolated static func ' if name in {'normalizedWebDisplaySegments', 'collapseRepeatedWebDisplaySegments'} else '    nonisolated static func '
             methods.append(method_body(normalization, prefix + name + '('))
         with tempfile.TemporaryDirectory(prefix='mwx-native-property-', dir='/private/tmp') as folder:
             runtime_home = Path(folder) / 'home'
@@ -1194,9 +1194,10 @@ class NativeScenePropertyListTests(unittest.TestCase):
             # can be delivered after hidden/closed; nonce/window/row owner stays production.
             editor.write_text(EDITOR.read_text().replace('NSOpenPanel()', 'PickerProbe()'))
             web_editor = Path(folder) / 'WebEditor.swift'
-            web_editor.write_text((MODULE / 'UI/SteamWorkshopWebPropertyEditorView.swift').read_text().replace('NSOpenPanel()', 'PickerProbe()'))
+            web_editor.write_text((MODULE / 'Properties/SteamWorkshopWebPropertyEditorView.swift').read_text().replace('NSOpenPanel()', 'PickerProbe()'))
             (Path(folder) / 'WorkshopPropertyDisplayStrings.json').write_bytes((ROOT / 'MyWallpaperX/Resources/WorkshopPropertyDisplayStrings.json').read_bytes())
-            sources = [ROOT / 'MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift',
+            sources = [ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift',
+                       ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperFormFieldStyle.swift',
                        ROOT / 'MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift',
@@ -1209,10 +1210,10 @@ class NativeScenePropertyListTests(unittest.TestCase):
                        MODULE / 'Web/Core/SteamWorkshopService+WebDisplayConditionParsing.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
-                       ROOT / 'MyWallpaperX/Shared/UI/WorkshopPropertyPanelViews.swift',
+                       ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertyPanelViews.swift',
                        web_editor, ROOT / 'script/tests/fixtures/SceneCommonPropertyPresentationChecks.swift',
-                       MODULE / 'Scene/SteamWorkshopSceneCommonPropertyRows.swift',
-                       MODULE / 'UI/WorkshopPropertySlider.swift', editor, path]
+                       MODULE / 'Properties/SteamWorkshopSceneCommonPropertyRows.swift',
+                       MODULE / 'Properties/WorkshopPropertySlider.swift', editor, path]
             if active_app:
                 sources.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
             binary = prepare_native_app(Path(folder), 'Probe') if active_app else Path(folder) / 'Probe'

@@ -68,7 +68,7 @@ extension SteamWorkshopService {
         let normalizedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\\", with: "/")
             .lowercased()
-        if parseWebColorComponents(from: normalizedPath) != nil {
+        if WorkshopPropertyColor.components(from: normalizedPath) != nil {
             return nil
         }
 

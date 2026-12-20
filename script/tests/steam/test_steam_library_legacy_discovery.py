@@ -23,7 +23,7 @@ TEST = Path('script/tests/steam/test_steam_library_legacy_discovery.py')
 PRODUCT_SOURCES = [
     *(path.relative_to(ROOT) for path in TRANSACTION_SOURCES),
     CORE / 'SteamWorkshopModels.swift', CORE / 'SteamWorkshopService+Constants.swift',
-    Path('MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneDetection.swift'),
+    Path('MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneDetection.swift'),
     Path('MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift'),
     Path('MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift'),
 ]

@@ -24,7 +24,7 @@
       "status": "approved",
       "designDoc": "docs/architecture/steam-workshop-acquisition-contract.md",
       "design_notes": "workshop-presets 决定直接宿主、双版本寿命和覆盖顺序。两类入口、编辑重置与缺失恢复验收后回归常规维护。",
-      "matchPatterns": ["MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+ScenePreset.swift"],
+      "matchPatterns": ["MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePreset.swift"],
       "contentPatterns": []
     },
     {
@@ -71,7 +71,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneDependencyFrameRuntime+Geometry.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneTubeLightDefinition.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+SceneDrawing.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift"
       ],
       "contentPatterns": [
         "SceneLitMaterial",
@@ -694,8 +694,8 @@
       "designDoc": "docs/scene/architecture/runtime-architecture.md",
       "design_notes": "#scene-work-presentation defines record overrides over the shared fallback, request-scoped updates, a single camera/output, pointer reflection, independent simulation and media timing, spectrum gating and shared reset. Color treatment remains outside the approved changes.",
       "matchPatterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneCommonPropertyRows.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopSceneCommonPropertyRows.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneFrameContext.swift",
         "MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift"
       ],
@@ -709,7 +709,7 @@
       "designDoc": "docs/scene/capabilities/runtime-input-property-coverage.md",
       "design_notes": "",
       "matchPatterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebDisplayConditionSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebDisplayConditionParsing.swift"
       ],
@@ -823,8 +823,8 @@
       "designDoc": "docs/scene/architecture/scene-launch-responsiveness-contract.md",
       "design_notes": "",
       "matchPatterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneTextureProperties.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneTextureProperties.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+Events.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+UserTextures.swift"
@@ -1029,8 +1029,8 @@
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/WorkshopPropertySlider.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertySlider.swift"
       ],
       "contentPatterns": [
         "boundedColorLongEdge",
@@ -1562,7 +1562,7 @@
         "MyWallpaperX/Core/SteamWorkshopStorage/*.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryPublication.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+ScenePlayback.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopSceneInspectionController.swift",
         "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift",
@@ -1581,8 +1581,8 @@
       "designDoc": "docs/web/web-project-json-runtime-model.md",
       "design_notes": "属性面板与逐作品通用调节。复用 Scene 的原生控件，作者值沿原作用域投影，按 Web 请求筛选音频需求与分发，恢复默认统一清除。",
       "matchPatterns": [
-        "MyWallpaperX/Shared/UI/WorkshopPropertyPanelViews.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertyPanelViews.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebProperties.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift",
@@ -1824,8 +1824,8 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController*.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamLoginPanelView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemMenu.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
@@ -2458,8 +2458,6 @@
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/WorkshopPropertySlider.swift",
         "MyWallpaperX/App/MainWindowController.swift",
         "MyWallpaperX/App/WallpaperLibraryWindowComposition*.swift",
         "MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift",

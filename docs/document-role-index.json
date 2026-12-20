@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "925bfb39629977f9cd486c82ce01949bf9d535530202caccb399de8a45a2c943",
+        "sourceSHA256": "1156cc008ce6d3f565794fd3cb989514e09d6d44c3bcfef1a3a4fa1f75c82e98",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频预览清理、延迟任务、路径发布和桌面保护项。",
+        "scope": "核对工坊属性编辑器、共用解析、来源服务和测试路径。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
@@ -2247,8 +2247,8 @@
         "MyWallpaperX/Shared/Components",
         "MyWallpaperX/Modules/SteamWorkshop/UI",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar",
-        "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopScenePropertyEditorView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
         "MyWallpaperX/Modules/Pixabay/UI",
         "MyWallpaperX/Modules/Pixabay/Toolbar",
         "MyWallpaperX/Modules/VideoLibrary/UI",

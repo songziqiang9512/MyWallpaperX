@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[3]
 MODULE = ROOT / "MyWallpaperX/Modules/SteamWorkshop"
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 TYPES = ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift"
-STORE = MODULE / "Scene/SteamWorkshopSceneService+SceneShortcutProperties.swift"
-SERVICE = MODULE / "Scene/SteamWorkshopSceneService+SceneProperties.swift"
+STORE = MODULE / "Scene/SteamWorkshopService+SceneShortcutProperties.swift"
+SERVICE = MODULE / "Scene/SteamWorkshopService+SceneProperties.swift"
 
 STORE_CARRIERS = r'''
 import Foundation

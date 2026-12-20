@@ -495,7 +495,8 @@ def harness_source() -> str:
     validation = (WEB / 'SteamWorkshopWebValidationModels.swift').read_text()
     grant = (ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift').read_text()
     bridge = (ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift').read_text()
-    pieces = [SUPPORT, (ROOT / 'MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift').read_text(),
+    pieces = [SUPPORT, (ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift').read_text(),
+        (ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift').read_text(),
         'enum DedicatedWebWallpaperHostPlaceholderAdapter {\n' + source_block(bridge, 'static func normalizedNetworkBridgeHost(') + '\n}']
     query = (CORE / 'SteamWorkshopQueryClient.swift').read_text()
     pieces += [source_block(query, 'nonisolated struct ' + name + ':') for name in ('SteamWorkshopStagingLeaseIdentity', 'SteamWorkshopStagedReceipt')]

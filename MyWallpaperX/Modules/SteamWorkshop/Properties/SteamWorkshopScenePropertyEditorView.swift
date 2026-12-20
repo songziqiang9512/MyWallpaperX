@@ -805,7 +805,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             }
             colorWell?.setAccessibilityLabel(title)
             if colorSession == nil, let colorWell {
-                if let raw = value?.stringValue, let color = SteamWorkshopService.parseWebColorComponents(from: raw) {
+                if let raw = value?.stringValue, let color = WorkshopPropertyColor.components(from: raw) {
                     colorWell.color = NSColor(deviceRed: color.red, green: color.green, blue: color.blue, alpha: 1)
                 } else {
                     colorWell.color = .white

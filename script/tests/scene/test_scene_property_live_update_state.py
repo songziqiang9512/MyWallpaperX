@@ -17,7 +17,7 @@ TARGET_MAPPING_SOURCE = (
 )
 SERVICE_SOURCE = REPOSITORY_ROOT / (
     "MyWallpaperX/Modules/SteamWorkshop/Scene/"
-    "SteamWorkshopSceneService+SceneProperties.swift"
+    "SteamWorkshopService+SceneProperties.swift"
 )
 SWIFT_SOURCES = [
     SOURCE_ROOT / "Format/SceneJSONValue.swift",

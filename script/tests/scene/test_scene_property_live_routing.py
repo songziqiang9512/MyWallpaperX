@@ -17,21 +17,21 @@ from script.tests.support.scene_video_segment_delegate_fixture import compile_se
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SERVICE_SOURCE = REPOSITORY_ROOT / (
     "MyWallpaperX/Modules/SteamWorkshop/Scene/"
-    "SteamWorkshopSceneService+SceneProperties.swift"
+    "SteamWorkshopService+SceneProperties.swift"
 )
 TEXTURE_SOURCE = REPOSITORY_ROOT / (
     "MyWallpaperX/Modules/SteamWorkshop/Scene/"
-    "SteamWorkshopSceneService+SceneTextureProperties.swift"
+    "SteamWorkshopService+SceneTextureProperties.swift"
 )
 EDITOR_SOURCE = REPOSITORY_ROOT / (
-    "MyWallpaperX/Modules/SteamWorkshop/Scene/"
+    "MyWallpaperX/Modules/SteamWorkshop/Properties/"
     "SteamWorkshopScenePropertyEditorView.swift"
 )
 LIVE_CONSUMERS_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+LiveConsumers.swift"
 LAYER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor+Layer.swift"
 RUNTIME_MODEL_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRuntimeModel.swift"
 SCENE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
-PLAYBACK_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+ScenePlayback.swift"
+PLAYBACK_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift"
 
 
 SELECTION_PROBE = r'''
@@ -830,7 +830,7 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
             REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
             SCENE_ROOT / "Format/SceneWebMContainer.swift",
             REPOSITORY_ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift",
-            TEXTURE_SOURCE, PLAYBACK_SOURCE, PLAYBACK_SOURCE.with_name("SteamWorkshopSceneService+ScenePreset.swift"), harness,
+            TEXTURE_SOURCE, PLAYBACK_SOURCE, PLAYBACK_SOURCE.with_name("SteamWorkshopScenePreset.swift"), harness,
         ]
         binary = cls.work / "selection"
         delegate_arguments = compile_segment_delegate(cls.work)

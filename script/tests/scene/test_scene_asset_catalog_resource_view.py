@@ -37,7 +37,7 @@ SWIFT_SOURCES = [
     SCENE_ROOT / "Format/SceneCompatibilityContext.swift",
     SCENE_ROOT / "Format/SceneDocument+ShaderValue.swift",
     SCENE_ROOT / "Format/SceneDocument+NumericParsing.swift",
-    Path(__file__).resolve().parents[3] / "MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift",
+    Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift",
     SCENE_ROOT / "Format/SceneProject.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyDefinitionParser.swift",

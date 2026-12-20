@@ -40,7 +40,7 @@ class SceneSourceAdmissionTests(unittest.TestCase):
         reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
         manager = (ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift').read_text()
         app = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
-        scene = CORE.parent / 'Scene/SteamWorkshopSceneService+ScenePlayback.swift'
+        scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
         command = (ROOT / 'MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift').read_text()
         text = r'''
 import Foundation

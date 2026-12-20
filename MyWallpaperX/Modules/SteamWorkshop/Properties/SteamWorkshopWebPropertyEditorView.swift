@@ -443,7 +443,7 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
     }
 
     private func color(from raw: String) -> NSColor {
-        guard let components = SteamWorkshopService.parseWebColorComponents(from: raw) else {
+        guard let components = WorkshopPropertyColor.components(from: raw) else {
             return .black
         }
         return NSColor(
