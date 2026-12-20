@@ -69,21 +69,7 @@ enum MainWindowCoordinator {
         // The window is hidden, not retired: keep its controller so the Dock or
         // an app reopen reuses the same live composition instead of reviving a
         // closed window whose subscriptions were already torn down.
-        resetModuleStateForClosedMainWindow()
         setDockIconVisible(false)
-    }
-
-    private static func resetModuleStateForClosedMainWindow() {
-        NotificationCenter.default.post(
-            name: .pixabayModeDidChange,
-            object: nil,
-            userInfo: ["enabled": false]
-        )
-        NotificationCenter.default.post(
-            name: .steamWorkshopModeDidChange,
-            object: nil,
-            userInfo: ["enabled": false]
-        )
     }
 
     private static func makeMainWindowController() -> MainWindowController {

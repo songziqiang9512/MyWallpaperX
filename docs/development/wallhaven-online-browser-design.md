@@ -22,7 +22,7 @@ Wallhaven首版闭环：浏览/搜索 → 按需详情 → 下载原图 → 统�
 | `Modules/OnlineLibrary/Core/PixabayService.swift` | 当前是Pixabay视频、Int ID和MP4下载，不能直接承接图片 |
 | `Shell/WallpaperLibraryGridController.swift`与Shared网格/控件/Inspector | 已有布局、输入、焦点、模态及缩略图需求规则，复用而非重写另一种网格 |
 | `App/WallpaperLibraryCatalogController.swift:publish` | 当前下载是Steam/Pixabay成对拼接；必须改为按provider替换自己的子集，保留其他来源 |
-| `Core/LibraryCollections/WallpaperLibraryQuery.swift`、`App/WallpaperLibraryWindowToolbar.swift` | 下载来源写死两种，且下载筛选跳过image；两处必须一并扩充 |
+| `Core/LibraryCollections/WallpaperLibraryQuery.swift`、`App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift` | 下载来源写死两种，且下载筛选跳过image；两处必须一并扩充 |
 | `App/WallpaperLibraryPlaybackRouting.swift` | 继续调用`manager.setStaticWallpaper(url, libraryPending:)`，不在新模块直接调用NSWorkspace |
 | `App/WallpaperLibraryPlaybackRestoration.swift`、Workspace及DownloadRecovery | 补齐下载来源依赖、显式恢复和重试分发，不能把新增来源默认视为已加载或不可恢复 |
 | `Core/LibraryCollections/UserCollectionsStore.swift` | 收藏、列表、最近及aliases已有唯一owner；远端未发布卡不具有organize/play能力 |

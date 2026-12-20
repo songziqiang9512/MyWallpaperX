@@ -70,8 +70,8 @@
 | 位置 | 当前写法 | 目标 |
 |---|---|---|
 | `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift:230` | `message.contains("不一致")` | helper 返回错误码，App 按码判定账号不一致；`message` 仅诊断 |
-| `MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Configuration.swift:30` | `statusMessage.hasPrefix("需要登录")` | 服务暴露登录状态枚举，工具栏按状态取图标与 tooltip |
-| `MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController.swift:141` | `$0.hasPrefix("需要登录")` | 同上 |
+| `MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Configuration.swift:30` | `statusMessage.hasPrefix("需要登录")` | 服务暴露登录状态枚举，工具栏按状态取图标与 tooltip |
+| `MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls.swift:141` | `$0.hasPrefix("需要登录")` | 同上 |
 | `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift:231` | `statusMessage = "需要登录，请使用工具栏的「登录 Steam」。"` | 状态 + 参数，文案在展示点生成 |
 | `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopDetailRefreshSupport.swift:11` | `name != "未知作者"` | 作者名改为 `Optional` 或未知状态 |
 | `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+ItemDetailPresentation.swift:288` | `author == "未知作者"` | 同上 |

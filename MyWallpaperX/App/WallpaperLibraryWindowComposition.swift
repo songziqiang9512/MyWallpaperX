@@ -31,6 +31,7 @@ import Combine
     var picker: WallpaperPlaylistPickerController?
     private var backgroundStyle = WallpaperSettings.defaults.libraryBackgroundStyle
     private weak var listTintSource: ListThumbnailTintSource?
+    var onBrowsePageChanged: ((WallpaperLibraryPage?) -> Void)?
     var onGridLayoutChanged, onNavigationContextChanged: (() -> Void)?
     private struct DirectoryReturnContext: Equatable {
         let playlistID: UUID
@@ -538,7 +539,7 @@ import Combine
             playbackBar.resetScrollForPageTransition(); inspector.closeInspector(); inspector.closePreview()
             InspectorHostActions.postClose()
             lastPage = state.page
-            publishRemoteMode(state.page)
+            onBrowsePageChanged?(state.page)
         }
         updateDirectoryFacts()
         let headerIDs: Set<UUID>

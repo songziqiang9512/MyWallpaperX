@@ -1,14 +1,24 @@
 //
-//  SteamWorkshopToolbarController.swift
+//  SteamWorkshopBrowseControls.swift
 //  MyWallpaperX
 //
 
 import AppKit
 import Combine
 
-final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
+extension NSToolbarItem.Identifier {
+    static let steamAuthorBack = NSToolbarItem.Identifier("ToolbarSteamAuthorBack")
+    static let steamSort = NSToolbarItem.Identifier("ToolbarSteamSort")
+    static let steamPersonalList = NSToolbarItem.Identifier("ToolbarSteamPersonalList")
+    static let steamTrendingWindow = NSToolbarItem.Identifier("ToolbarSteamTrendingWindow")
+    static let steamFilter = NSToolbarItem.Identifier("ToolbarSteamFilter")
+    static let steamAccount = NSToolbarItem.Identifier("ToolbarSteamAccount")
+    static let steamZoom = NSToolbarItem.Identifier("ToolbarSteamZoom")
+    static let steamSearch = NSToolbarItem.Identifier("ToolbarSteamSearch")
+}
 
-    weak var toolbar: NSToolbar?
+final class SteamWorkshopBrowseControls: NSObject, NSSearchFieldDelegate {
+
     weak var window: NSWindow?
     var titleUpdateHandler: ((String) -> Void)?
     var makeZoomAction: ((Int) -> (() -> Void)?)?
@@ -25,7 +35,6 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
         apply: { [weak self] edit in self?.applyQueryEdit(edit) })
 
     private(set) var isSteamWorkshopMode = false
-    private var observers: [NSObjectProtocol] = []
     /// One field owns one unsubmitted draft and deadline. Page exit cancels
     /// the deadline; returning to the same navigation can consume the draft.
     var searchDebounceWorkItem: DispatchWorkItem?
@@ -33,9 +42,6 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     private let discoveryBrowserIdentifiers: [NSToolbarItem.Identifier] = [
-        .sidebarTrackingSeparator,
-        NSToolbarItem.Identifier("ToolbarTitle"),
-        .flexibleSpace,
         .steamAccount, NSToolbarItem.Identifier("downloadTasks"),
         .space,
         .steamTrendingWindow,
@@ -48,9 +54,6 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
     ]
 
     private let authorWorkshopBrowserIdentifiers: [NSToolbarItem.Identifier] = [
-        .sidebarTrackingSeparator,
-        NSToolbarItem.Identifier("ToolbarTitle"),
-        .flexibleSpace,
         .steamAuthorBack,
         .space,
         .steamAccount, NSToolbarItem.Identifier("downloadTasks"),
@@ -69,8 +72,7 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
             : discoveryBrowserIdentifiers
     }
 
-    init(toolbar: NSToolbar, window: NSWindow?) {
-        self.toolbar = toolbar
+    init(window: NSWindow?) {
         self.window = window
         super.init()
         installObservers()
@@ -78,43 +80,9 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
 
     deinit {
         searchDebounceWorkItem?.cancel()
-        observers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     private func installObservers() {
-        if let window {
-            let changes = [window.publisher(for: \.isVisible, options: [.new]).map { _ in true }.eraseToAnyPublisher()]
-                + [NSWindow.willMiniaturizeNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification].map {
-                    NotificationCenter.default.publisher(for: $0, object: window)
-                        .map { $0.name != NSWindow.willMiniaturizeNotification }.eraseToAnyPublisher()
-                } + [NSApplication.didHideNotification, NSApplication.didUnhideNotification].map {
-                    NotificationCenter.default.publisher(for: $0, object: NSApp).map { _ in true }.eraseToAnyPublisher()
-                }
-            Publishers.MergeMany(changes).receive(on: DispatchQueue.main).sink { [weak self] canSubmit in
-                self?.searchDebounceWorkItem?.cancel()
-                self?.searchDebounceWorkItem = nil
-                if canSubmit { self?.submitPendingSearch() }
-            }.store(in: &cancellables)
-        }
-        let modeObserver = NotificationCenter.default.addObserver(
-            forName: .steamWorkshopModeDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            let enabled = notification.userInfo?["enabled"] as? Bool ?? false
-            self?.switchMode(enabled: enabled)
-        }
-        observers.append(modeObserver)
-
-        let browseContextObserver = NotificationCenter.default.addObserver(
-            forName: .steamWorkshopBrowseContextDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.syncBrowserContextControls()
-        }
-        observers.append(browseContextObserver)
-
         // SK2.2：账号按钮随新登录路线状态刷新。
         SteamWorkshopService.shared.steamAuth.$phase
             .receive(on: RunLoop.main)
@@ -204,7 +172,14 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
             .store(in: &cancellables)
     }
 
-    private func switchMode(enabled: Bool) {
+    func windowVisibilityChanged(canSubmit: Bool) {
+        guard isSteamWorkshopMode else { return }
+        searchDebounceWorkItem?.cancel()
+        searchDebounceWorkItem = nil
+        if canSubmit { submitPendingSearch() }
+    }
+
+    func setActive(_ enabled: Bool) {
         searchDebounceWorkItem?.cancel()
         searchDebounceWorkItem = nil
         guard enabled else {
@@ -214,7 +189,6 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
         }
         isSteamWorkshopMode = true
         submitPendingSearch()
-        titleUpdateHandler?(SteamWorkshopService.shared.browserSectionTitle)
         syncBrowserContextControls()
         configureAuthItems()
         zoomToolbarItem.menuFormRepresentation = zoomControl.menuRepresentation()
@@ -381,5 +355,52 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
         item.view = accountButton
         return item
     }()
+
+}
+
+extension SteamWorkshopBrowseControls {
+    func makeItem(for identifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
+        switch identifier {
+        case .steamAuthorBack:
+            configureAuthorBackItem()
+            return authorBackToolbarItem
+        case .steamSort:
+            syncSortPopup()
+            return sortToolbarItem
+        case .steamPersonalList:
+            syncPersonalListPopup()
+            return personalListToolbarItem
+        case .steamTrendingWindow:
+            syncTrendingWindowPopup()
+            return trendingWindowToolbarItem
+        case .steamFilter:
+            configureFilterItem()
+            return filterToolbarItem
+        case .steamAccount:
+            configureAuthItems()
+            return accountToolbarItem
+        case .steamZoom: return zoomToolbarItem
+        case .steamSearch:
+            syncSearchField()
+            return searchToolbarItem
+        default: return nil
+        }
+    }
+
+    var personalBrowserIdentifiers: [NSToolbarItem.Identifier] {
+        [
+            .steamAuthorBack,
+            .space,
+            .steamAccount, NSToolbarItem.Identifier("downloadTasks"),
+            .space,
+            .steamPersonalList,
+            .space,
+            .steamSort, .steamFilter,
+            .space,
+            .steamZoom,
+            .space,
+            .steamSearch
+        ]
+    }
 
 }

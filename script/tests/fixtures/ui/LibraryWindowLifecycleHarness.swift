@@ -33,8 +33,6 @@ final class WallpaperEngine {
 }
 
 extension Notification.Name {
-    static let pixabayModeDidChange = Notification.Name("fixture-pixabay-mode")
-    static let steamWorkshopModeDidChange = Notification.Name("fixture-steam-mode")
 }
 
 final class StubOnlineImages { var closes = 0; func close() { closes += 1 } }
@@ -86,7 +84,7 @@ final class FakeComposition {
     let playbackBar = StubPlaybackBar()
     let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
 
-    private func publishRemoteMode(_ page: String) { publishedPages.append(page) }
+    lazy var onBrowsePageChanged: ((String?) -> Void)? = { [weak self] page in self?.publishedPages.append(page ?? "closed") }
     private func render() { renders += 1 }
 
     // EXTRACTED_LIFECYCLE_METHODS
@@ -135,7 +133,7 @@ struct LibraryWindowLifecycleChecks {
             && fake.workspace.catalog.cleared == 1 && fake.commands.playlists?.closes == 1
         fake.resumeAfterWindowOpen()
         checks["resumeRestoresRendering"] = !fake.isSuspended && fake.lastRenderSignature == nil
-            && fake.publishedPages == ["workshop"] && fake.renders == 1
+            && fake.publishedPages == ["closed", "workshop"] && fake.renders == 1
 
         let data = try! JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))

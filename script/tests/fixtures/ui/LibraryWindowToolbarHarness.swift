@@ -150,15 +150,16 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
     static let shared = SteamWorkshopService()
     var browserSectionTitle = "创意工坊"
 }
-@MainActor final class SteamWorkshopToolbarController {
-    static var latest: SteamWorkshopToolbarController!
+@MainActor final class SteamWorkshopBrowseControls {
+    static var latest: SteamWorkshopBrowseControls!
     var titleUpdateHandler: ((String) -> Void)?
-    let browserIdentifiers: [NSToolbarItem.Identifier] = [.sidebarTrackingSeparator, .init("ToolbarTitle"), .flexibleSpace,
+    func syncBrowserContextControls() {}
+    let browserIdentifiers: [NSToolbarItem.Identifier] = [
         .steamAccount, .init("downloadTasks"), .init("fixture-steam-filter"), .init("fixture-steam-search")]
     var queries = "kept steam server query", focused = 0
     var makeZoomAction: ((Int) -> (() -> Void)?)?
     private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
-    init(toolbar: NSToolbar, window: NSWindow?) { Self.latest = self }
+    init(window: NSWindow?) { Self.latest = self }
     func makeItem(for id: NSToolbarItem.Identifier) -> NSToolbarItem? {
         guard browserIdentifiers.contains(id), id != .sidebarTrackingSeparator, id != .flexibleSpace, id.rawValue != "ToolbarTitle" else { return nil }
         if let existing = items[id] { return existing }
@@ -166,12 +167,14 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         item.image = NSImage(systemSymbolName: "square", accessibilityDescription: nil); items[id] = item
         return item
     }
+    func windowVisibilityChanged(canSubmit: Bool) {}
+    func setActive(_ enabled: Bool) {}
     var layoutUpdates = 0
     func configureZoom(preferredColumns: Int, clipWidth: CGFloat) { layoutUpdates += 1 }
     func focusSearch() { focused += 1 }
 }
-@MainActor final class PixabayToolbarController {
-    static var latest: PixabayToolbarController!
+@MainActor final class PixabayBrowseControls {
+    static var latest: PixabayBrowseControls!
     var titleUpdateHandler: ((String) -> Void)?
     // ACTUAL_PIXABAY_IDENTIFIERS
     var queries = "kept Pixabay server query", focused = 0
@@ -185,6 +188,8 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         item.image = NSImage(systemSymbolName: "square", accessibilityDescription: nil); items[id] = item
         return item
     }
+    func windowVisibilityChanged(canSubmit: Bool) {}
+    func setActive(_ enabled: Bool) {}
     var layoutUpdates = 0
     func configureZoom(preferredColumns: Int, clipWidth: CGFloat) { layoutUpdates += 1 }
     func focusSearch() { focused += 1 }
@@ -408,17 +413,17 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         _ = workspace.presentation.setQueryState(.init())
         _ = workspace.presentation.switchPage(.workshop)
         try await Task.sleep(nanoseconds: 30_000_000)
-        let beforeRemoteScroll = SteamWorkshopToolbarController.latest.layoutUpdates
+        let beforeRemoteScroll = SteamWorkshopBrowseControls.latest.layoutUpdates
         let beforeRemoteRefresh = OnlineImageToolbarController.latest.refreshes
         workspace.presentation.setScrollAnchor(steam.reference, offset: 70, atTop: false)
         try await Task.sleep(nanoseconds: 30_000_000)
-        checks["remote-scroll-receipt-does-not-reconfigure-source-layout"] = SteamWorkshopToolbarController.latest.layoutUpdates == beforeRemoteScroll
+        checks["remote-scroll-receipt-does-not-reconfigure-source-layout"] = SteamWorkshopBrowseControls.latest.layoutUpdates == beforeRemoteScroll
             && OnlineImageToolbarController.latest.refreshes == beforeRemoteRefresh
         commands.availabilityInvalidations.send()
-        checks["availability-invalidation-keeps-its-independent-refresh-path"] = SteamWorkshopToolbarController.latest.layoutUpdates == beforeRemoteScroll + 1
+        checks["availability-invalidation-keeps-its-independent-refresh-path"] = SteamWorkshopBrowseControls.latest.layoutUpdates == beforeRemoteScroll + 1
             && OnlineImageToolbarController.latest.refreshes == beforeRemoteRefresh + 1
-        SteamWorkshopToolbarController.latest.titleUpdateHandler?("current source title")
-        checks["source-title-callback-keeps-its-independent-refresh-path"] = SteamWorkshopToolbarController.latest.layoutUpdates == beforeRemoteScroll + 2
+        SteamWorkshopBrowseControls.latest.titleUpdateHandler?("current source title")
+        checks["source-title-callback-keeps-its-independent-refresh-path"] = SteamWorkshopBrowseControls.latest.layoutUpdates == beforeRemoteScroll + 2
             && OnlineImageToolbarController.latest.refreshes == beforeRemoteRefresh + 2
         page(.videos)
         checks["window-owns-one-native-toolbar-with-one-title-and-search"] = window.toolbar === controller.toolbar
@@ -708,22 +713,22 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         _ = workspace.presentation.setQueryState(.init()); controller.refresh()
         page(.workshop)
         SteamWorkshopService.shared.browserSectionTitle = "作者的创意工坊"
-        SteamWorkshopToolbarController.latest.titleUpdateHandler?("作者的创意工坊")
+        SteamWorkshopBrowseControls.latest.titleUpdateHandler?("作者的创意工坊")
         checks["original-source-title-callback-updates-native-accessibility-and-item-metadata"] = titleMetadataMatches("作者的创意工坊")
         workspace.refresh(); controller.refresh()
         NotificationCenter.default.post(name: .steamWorkshopBrowseContextDidChange, object: nil)
         checks["source-context-title-survives-relationship-echo-and-context-notification"] = titleMetadataMatches("作者的创意工坊")
         SteamWorkshopService.shared.browserSectionTitle = "创意工坊"
-        SteamWorkshopToolbarController.latest.titleUpdateHandler?("迟到的作者标题")
+        SteamWorkshopBrowseControls.latest.titleUpdateHandler?("迟到的作者标题")
         checks["returning-to-discovery-reads-current-source-facts-instead-of-a-held-title-string"] = titleMetadataMatches("创意工坊")
         let sourceItem = item("fixture-steam-search")
-        let staleSteamZoom = SteamWorkshopToolbarController.latest.makeZoomAction?(1)
+        let staleSteamZoom = SteamWorkshopBrowseControls.latest.makeZoomAction?(1)
         controller.focusSearch(); controller.performZoom(delta: 1)
-        checks["workshop-retains-original-items-and-search-with-one-page-column-owner"] = SteamWorkshopToolbarController.latest.focused == 1
+        checks["workshop-retains-original-items-and-search-with-one-page-column-owner"] = SteamWorkshopBrowseControls.latest.focused == 1
             && workspace.presentation.queryState.preferredColumns == 4 && !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "search" }
-        let steamBeforeResize = SteamWorkshopToolbarController.latest.layoutUpdates
+        let steamBeforeResize = SteamWorkshopBrowseControls.latest.layoutUpdates
         NotificationCenter.default.post(name: NSWindow.didResizeNotification, object: window)
-        checks["active-steam-controls-recompute-layout-from-the-window-owner"] = SteamWorkshopToolbarController.latest.layoutUpdates == steamBeforeResize + 1
+        checks["active-steam-controls-recompute-layout-from-the-window-owner"] = SteamWorkshopBrowseControls.latest.layoutUpdates == steamBeforeResize + 1
         page(.videos)
         let localDensity = workspace.presentation.queryState
         staleSteamZoom?()
@@ -734,11 +739,11 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         let pixabayOrder = controller.toolbar.items.map(\.itemIdentifier)
         checks["real-pixabay-toolbar-places-sort-before-filter"] = pixabayOrder.firstIndex(of: .pixabayOrder)! < pixabayOrder.firstIndex(of: .pixabayFilter)!
         controller.focusSearch(); controller.performZoom(delta: -1)
-        checks["pixabay-retains-settings-filter-search-with-one-page-column-owner"] = PixabayToolbarController.latest.focused == 1
+        checks["pixabay-retains-settings-filter-search-with-one-page-column-owner"] = PixabayBrowseControls.latest.focused == 1
             && workspace.presentation.queryState.preferredColumns == 6 && controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "ToolbarPixabaySettings" }
-        let onlineBeforeResize = PixabayToolbarController.latest.layoutUpdates
+        let onlineBeforeResize = PixabayBrowseControls.latest.layoutUpdates
         NotificationCenter.default.post(name: NSWindow.didResizeNotification, object: window)
-        checks["active-pixabay-controls-recompute-shared-zoom-without-a-retired-category-width-owner"] = PixabayToolbarController.latest.layoutUpdates == onlineBeforeResize + 1
+        checks["active-pixabay-controls-recompute-shared-zoom-without-a-retired-category-width-owner"] = PixabayBrowseControls.latest.layoutUpdates == onlineBeforeResize + 1
         for imagePage in [WallpaperLibraryPage.wallhaven, .pixiv] {
             page(imagePage)
             let focused = OnlineImageToolbarController.latest.focused
@@ -759,11 +764,11 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
             checks["online-image-author-return-restores-source-title-\(imagePage.persistenceKey)"] = titleMetadataMatches(imagePage.title())
         }
         page(.videos)
-        let localOnlineLayouts = PixabayToolbarController.latest.layoutUpdates
-        let localSteamLayouts = SteamWorkshopToolbarController.latest.layoutUpdates
+        let localOnlineLayouts = PixabayBrowseControls.latest.layoutUpdates
+        let localSteamLayouts = SteamWorkshopBrowseControls.latest.layoutUpdates
         NotificationCenter.default.post(name: NSWindow.didResizeNotification, object: window)
-        checks["local-window-resize-does-not-update-inactive-remote-controls"] = PixabayToolbarController.latest.layoutUpdates == localOnlineLayouts
-            && SteamWorkshopToolbarController.latest.layoutUpdates == localSteamLayouts
+        checks["local-window-resize-does-not-update-inactive-remote-controls"] = PixabayBrowseControls.latest.layoutUpdates == localOnlineLayouts
+            && SteamWorkshopBrowseControls.latest.layoutUpdates == localSteamLayouts
         let zoom = item("zoom").view as! NSSegmentedControl
         checks["local-zoom-pair-retains-native-steam-shape-and-icon-order"] = zoom.segmentStyle == .capsule && zoom.segmentCount == 2
             && zoom.trackingMode == .momentary
@@ -883,8 +888,8 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         page(.pixabay); page(.videos)
         checks["page-search-restores-local-state-without-erasing-remote-query"] = search.searchField.stringValue == "local only"
             && workspace.presentation.queryState.search == "local only"
-            && SteamWorkshopToolbarController.latest.queries == "kept steam server query"
-            && PixabayToolbarController.latest.queries == "kept Pixabay server query"
+            && SteamWorkshopBrowseControls.latest.queries == "kept steam server query"
+            && PixabayBrowseControls.latest.queries == "kept Pixabay server query"
         var query = workspace.presentation.queryState; query.search = ""; _ = workspace.presentation.setQueryState(query)
         workspace.presentation.setEditingAllowed(false); controller.refresh()
         checks["recovery-readonly-disables-mutations-without-disabling-view-controls"] = !item("importFiles").isEnabled

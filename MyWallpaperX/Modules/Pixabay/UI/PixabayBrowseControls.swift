@@ -1,10 +1,9 @@
 //
-//  PixabayToolbarController.swift
-//  MyWallpaperX — Modules/Pixabay/Toolbar
+//  PixabayBrowseControls.swift
+//  MyWallpaperX — Modules/Pixabay/UI
 //
 //  Pixabay 专用工具栏控制器。
-//  缩放度量由 Shared/WallpaperLibraryGridMetrics 计算，偏好与命令由 App 注入。
-//  通知名 pixabayModeDidChange 定义在 Shell/ContentViewSupport.swift
+//  缩放度量由 Shared/Components/WallpaperLibraryGridMetrics 计算，偏好与命令由 App 注入。
 //
 
 import AppKit
@@ -21,36 +20,24 @@ extension NSToolbarItem.Identifier {
 
 }
 
-// MARK: - PixabayToolbarController
+// MARK: - PixabayBrowseControls
 
-final class PixabayToolbarController: NSObject, NSSearchFieldDelegate {
-
-    private enum Title {
-        static let browser = String(localized: "Pixabay Library")
-    }
+final class PixabayBrowseControls: NSObject, NSSearchFieldDelegate {
 
     weak var window:  NSWindow?
 
     private let filterPopover: NSPopover = { let value = NSPopover(); value.behavior = .transient; return value }()
     private lazy var filterScrollDismissal = ToolbarPopoverScrollDismissal(popover: filterPopover)
 
-    /// 由主工具栏控制器注入，在线浏览页模式下用于同步左侧标题。
-    var titleUpdateHandler: ((String) -> Void)?
     var makeZoomAction: ((Int) -> (() -> Void)?)?
 
     private(set) var isPixabayMode = false
-    private var observers:    [NSObjectProtocol] = []
     private var subscriptions = Set<AnyCancellable>()
     /// 搜索防抖 Task，每次输入时取消上一次，延迟 400ms 后真正触发请求
     private var searchDebounceTask: Task<Void, Never>?
     private var pendingSearchAPIKey: String?
 
-    // 在线浏览页工具栏布局
-    // sidebar | title | flexibleSpace | 设置/下载管理 | 分类 | 排序 | 缩放 | 搜索
     let pixabayIdentifiers: [NSToolbarItem.Identifier] = [
-        .sidebarTrackingSeparator,
-        NSToolbarItem.Identifier("ToolbarTitle"),
-        .flexibleSpace,
         .pixabaySettings, NSToolbarItem.Identifier("downloadTasks"),
         .space,
         .pixabayOrder,
@@ -72,34 +59,11 @@ final class PixabayToolbarController: NSObject, NSSearchFieldDelegate {
 
     deinit {
         searchDebounceTask?.cancel()
-        observers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     // MARK: - Observers
 
     private func installObservers() {
-        if let window {
-            let changes = [window.publisher(for: \.isVisible, options: [.new]).map { _ in true }.eraseToAnyPublisher()]
-                + [NSWindow.willMiniaturizeNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification].map {
-                    NotificationCenter.default.publisher(for: $0, object: window)
-                        .map { $0.name != NSWindow.willMiniaturizeNotification }.eraseToAnyPublisher()
-                } + [NSApplication.didHideNotification, NSApplication.didUnhideNotification].map {
-                    NotificationCenter.default.publisher(for: $0, object: NSApp).map { _ in true }.eraseToAnyPublisher()
-                }
-            Publishers.MergeMany(changes).receive(on: DispatchQueue.main).sink { [weak self] canSubmit in
-                self?.searchDebounceTask?.cancel()
-                self?.searchDebounceTask = nil
-                if canSubmit { self?.submitPendingSearch() }
-            }.store(in: &subscriptions)
-        }
-        // 模式切换（Shell 层发出）
-        let modeObs = NotificationCenter.default.addObserver(
-            forName: .pixabayModeDidChange, object: nil, queue: .main
-        ) { [weak self] note in
-            let enabled = note.userInfo?["enabled"] as? Bool ?? false
-            self?.switchMode(pixabay: enabled)
-        }
-        observers.append(modeObs)
         let service = PixabayService.shared
         service.$currentParams.removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -118,7 +82,14 @@ final class PixabayToolbarController: NSObject, NSSearchFieldDelegate {
 
     // MARK: - 模式切换
 
-    private func switchMode(pixabay: Bool) {
+    func windowVisibilityChanged(canSubmit: Bool) {
+        guard isPixabayMode else { return }
+        searchDebounceTask?.cancel()
+        searchDebounceTask = nil
+        if canSubmit { submitPendingSearch() }
+    }
+
+    func setActive(_ pixabay: Bool) {
         isPixabayMode = pixabay
         guard pixabay else {
             searchDebounceTask?.cancel(); searchDebounceTask = nil
@@ -128,7 +99,6 @@ final class PixabayToolbarController: NSObject, NSSearchFieldDelegate {
         // Preserve a draft left before its debounce fired, but submit it only
         // when the user returns to this source, through the original query owner.
         submitPendingSearch()
-        titleUpdateHandler?(Title.browser)
         syncFilterControl()
         syncSearchField()
         syncOrderMenu()
@@ -252,7 +222,7 @@ final class PixabayToolbarController: NSObject, NSSearchFieldDelegate {
 
 // MARK: - Zoom presentation (the page owns its preferred columns)
 
-extension PixabayToolbarController {
+extension PixabayBrowseControls {
 
     func configureZoom(preferredColumns: Int, clipWidth: CGFloat) {
         zoomControl.update(preferredColumns: preferredColumns, clipWidth: clipWidth, canDispatch: makeZoomAction != nil)
@@ -269,7 +239,7 @@ extension PixabayToolbarController {
 
 // MARK: - Actions
 
-extension PixabayToolbarController {
+extension PixabayBrowseControls {
 
     @objc private func handleFilterAction() {
         guard isPixabayMode, WallpaperLibrarySheetPresentation.permitsInput(in: window),

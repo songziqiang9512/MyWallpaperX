@@ -47,6 +47,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         shouldCascadeWindows = false
         window.delegate = self
+        composition.onBrowsePageChanged = { [weak self] in self?.toolbar.activateBrowseControls(for: $0) }
         composition.onGridLayoutChanged = { [weak self] in self?.toolbar.refreshSourceLayout() }
         toolbar.onFilterEdited = { [weak composition] in composition?.render() }
         composition.onNavigationContextChanged = { [weak self] in self?.toolbar.refresh() }

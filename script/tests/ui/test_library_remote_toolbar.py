@@ -287,6 +287,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
 
     def test_original_source_commands_and_native_overflow(self):
         relative = [
+            'App/MainWindow/Toolbar/BrowseSearchVisibility.swift',
             'Shared/Components/ActionMenuItem.swift', 'Shared/Components/WallpaperLibraryGridMetrics.swift',
             'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/UI/ToolbarMenuPopover.swift',
             'Shared/Components/WallpaperLibraryControlStyle.swift',
@@ -301,14 +302,12 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift',
             'Modules/SteamWorkshop/UI/SteamWorkshopFilterPanel.swift',
             'Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadTaskProjection.swift',
-            'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarIdentifiers.swift',
-            'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController.swift',
-            'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Actions.swift',
-            'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Configuration.swift',
-            'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Layouts.swift',
+            'Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls.swift',
+            'Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Actions.swift',
+            'Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Configuration.swift',
             'Modules/Pixabay/Core/PixabayModels.swift',
-            'Modules/Pixabay/Toolbar/PixabayToolbarController.swift',
-            'Modules/Pixabay/Toolbar/PixabayFilterPanel.swift',
+            'Modules/Pixabay/UI/PixabayBrowseControls.swift',
+            'Modules/Pixabay/UI/PixabayFilterPanel.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]
         paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')

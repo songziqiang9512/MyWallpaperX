@@ -4545,7 +4545,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController*.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls*.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
@@ -4578,7 +4578,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Actions.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Actions.swift",
         "script/tests/fixtures/steam/SteamDownloadSortingHarness.swift",
         "script/tests/fixtures/steam/SteamDownloadExecutionHarness.swift",
         "script/tests/fixtures/ui/LibraryToolbarBehaviorHarness.swift"
@@ -4669,7 +4669,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseFetching.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowserFooterSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Configuration.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Configuration.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowsePageLoading.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
@@ -6328,12 +6328,12 @@
     {
       "id": "main-library-window-toolbar",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift",
+        "MyWallpaperX/App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift",
         "MyWallpaperX/Shared/Components/WallpaperLibraryZoomControl.swift",
         "script/tests/ui/test_library_window_toolbar.py",
         "script/tests/fixtures/ui/LibraryWindowToolbarHarness.swift",
-        "MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarIdentifiers.swift"
+        "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowseControls.swift",
+        "MyWallpaperX/App/MainWindow/Toolbar/BrowseSearchVisibility.swift"
       ],
       "modules": [
         "test_library_window_toolbar"
@@ -6344,8 +6344,9 @@
       "patterns": [
         "MyWallpaperX/Shared/Components/WallpaperLibraryZoomControl.swift",
         "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController*.swift",
-        "MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift",
+        "MyWallpaperX/App/MainWindow/Toolbar/BrowseSearchVisibility.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls*.swift",
+        "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowseControls.swift",
         "script/tests/ui/test_library_remote_toolbar.py",
         "script/tests/fixtures/ui/LibraryRemoteToolbarHarness.swift",
         "script/tests/fixtures/ui/RemoteZoomHarness.swift",
@@ -6590,12 +6591,12 @@
         "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift",
         "MyWallpaperX/App/OnlineImageFilterPanel.swift",
-        "MyWallpaperX/App/OnlineImageToolbarController.swift",
+        "MyWallpaperX/App/MainWindow/Toolbar/OnlineImageToolbarController.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageLibrary.swift",
         "MyWallpaperX/Modules/Wallhaven/Core/*",
         "MyWallpaperX/Modules/Pixiv/Core/PixivSession.swift",
         "MyWallpaperX/Modules/Pixiv/Core/PixivClient.swift",
-        "MyWallpaperX/Modules/Pixabay/Toolbar/PixabayFilterPanel.swift",
+        "MyWallpaperX/Modules/Pixabay/UI/PixabayFilterPanel.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopFilterPanel.swift",
         "script/tests/test_online_image_*.py",
         "script/tests/fixtures/library/OnlineImage*.swift",

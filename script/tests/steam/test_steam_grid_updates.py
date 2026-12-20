@@ -21,12 +21,12 @@ SELECTION_SOURCES += [UI / 'SteamWorkshopKeyboardCollectionView.swift',
 
 class SteamGridUpdateTests(unittest.TestCase):
     def test_remote_zoom_controls_dispatch_one_injected_page_command(self):
-        steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Toolbar'
-        pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift'
+        steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI'
+        pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/UI/PixabayBrowseControls.swift'
         shared = ROOT / 'MyWallpaperX/Shared/Components'
         fixture = ROOT / 'script/tests/fixtures/ui/RemoteZoomHarness.swift'
-        inputs = [steam / 'SteamWorkshopToolbarController.swift',
-                  steam / 'SteamWorkshopToolbarController+Configuration.swift', pixabay,
+        inputs = [steam / 'SteamWorkshopBrowseControls.swift',
+                  steam / 'SteamWorkshopBrowseControls+Configuration.swift', pixabay,
                   shared / 'WallpaperLibraryGridMetrics.swift', shared / 'WallpaperLibraryZoomControl.swift',
                   shared / 'ActionMenuItem.swift', fixture]
         digests = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}

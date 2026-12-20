@@ -30,7 +30,7 @@
         "基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收",
         "74-提取-steam-卡片的具体方法"
       ],
-      "preservedBodySHA256": "8f3c72572a912dca4856680580ba02cce0f7d9812b5139eff62d628cc6d0404d",
+      "preservedBodySHA256": "7049d4134f2b5923779d3b1001fd5f820db06cdd7ff9440a1d73672c92f0b430",
       "originalBodySHA256": "180ec813275c27b185af098dac4f1e649e4dac7ee2520fb3b6ed6ef035c4d92a",
       "originalLines": 167,
       "originalBytes": 38851
@@ -57,7 +57,7 @@
         "ui-audit-findings",
         "user-ui-revision-15"
       ],
-      "preservedBodySHA256": "d750d1e991119366694746ab29b244b84e703203d3e8098c093f22d87327f863",
+      "preservedBodySHA256": "03c484dd42a5df9e397d5f0ac53b7b4c254a33fad54281e2fa82a4cf34089e57",
       "originalBodySHA256": "83351af135dfd7ca7eb5242160adee17d5dcf34aaf35288edf6e40a417684e78",
       "originalLines": 92,
       "originalBytes": 24093
@@ -131,11 +131,20 @@
     {
       "section": "archives",
       "path": "docs/history/development/main-window-playlists-foundation-2026-10-25.md",
-      "before": "294c9dc44799b43f4e31bf47047c02f384646cd901cd885a595d511e3a25dca2",
-      "after": "27cc3b8e3623c971e6ddbe3a90a03155e6fa9042dfd50d07155e44840bf4cb66",
-      "owner": "VideoLibraryIndex",
-      "reason": "初载合并已迁入 VideoLibraryIndex，归档保留原文件名并撤掉失效链接。",
-      "decision": "docs/architecture/technology-stack-boundaries.md#playback-boundary"
+      "before": "27cc3b8e3623c971e6ddbe3a90a03155e6fa9042dfd50d07155e44840bf4cb66",
+      "after": "e3e00e269b9250cabccd9d7fe4154412f749ef18287fa25e7b3e7b70f46e073c",
+      "owner": "repository-maintainer",
+      "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
+      "decision": "docs/architecture/repository-map.md"
+    },
+    {
+      "section": "archives",
+      "path": "docs/history/development/main-window-playlists-ui-n15-2026-10-25.md",
+      "before": "e7b2eafb08d27427398a302e3b08f358ed6e3b546d181a46eb864c21bcd0c585",
+      "after": "e4e9c77a3ed21ec08397be1991503ee061b517eacbdc3ac348f3099cb2962a71",
+      "owner": "repository-maintainer",
+      "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
+      "decision": "docs/architecture/repository-map.md"
     }
   ]
 }

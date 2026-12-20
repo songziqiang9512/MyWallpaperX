@@ -239,14 +239,6 @@ import AppKit
             actionIdentities: actionIdentities)
     }
 
-    func publishRemoteMode(_ page: WallpaperLibraryPage) {
-        NotificationCenter.default.post(
-            name: .steamWorkshopModeDidChange, object: nil,
-            userInfo: ["enabled": page == .workshop])
-        NotificationCenter.default.post(
-            name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": page == .pixabay])
-    }
-
     func showPicker(for id: UUID) {
         guard permitsInput, commands.canOrganize, picker == nil else { return }
         let picker = WallpaperPlaylistPickerController(
@@ -300,6 +292,7 @@ import AppKit
     /// grid visible while every action renders nothing.
     func suspendForWindowClose() {
         isSuspended = true
+        onBrowsePageChanged?(nil)
         playbackBar.setWindowVisible(false)
         onlineImages.close()
         creationNotice.dismiss()
@@ -318,7 +311,7 @@ import AppKit
         guard isSuspended else { return }
         isSuspended = false
         lastRenderSignature = nil
-        publishRemoteMode(workspace.presentation.page)
+        onBrowsePageChanged?(workspace.presentation.page)
         render()
     }
 }

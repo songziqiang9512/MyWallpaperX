@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "23017c0d7daf813c44286a8f390f9f664cf7f8bf416f0d5d10ec02647cff6a2d",
+        "sourceSHA256": "3656a965cdae58a600025f3d9a2e48cd2a89728d423426f4e5917834df235f18",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频索引与预览、共享传输与删除、设置窗口、工坊服务和测试夹具的入口与职责。",
-        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
+        "scope": "工具栏公共布局、来源控件、草稿与窗口可见性。",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -300,13 +300,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-20",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bcac8468f735f4f7c6a5f5c335560e91342b65d8daaf46a9521c94602bf36a47",
+        "sourceSHA256": "9834e737d2eb6439dea98efac64d2e62e9aa77d3593cc790840ca0a5da76eaba",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录缩放和在线往返复用、单引用解析与别名错误边界，以及收藏和自建列表的在线来源预热、筛选及重试；Pixabay 的来源与网格共用同一份结果回执，核对重叠页、取消、重试及旧回执。自建列表同时核对规范成员的去重、别名日期和位置决胜、待加载来源及筛选前计数；轮换计时核对同值刷新、代际、暂停及旧回调；播放可用性刷新核对两票据共享解析、独立回退及在播封面回调后替换来源。核对菜单快照、目录页头与封面租约的可见需求及单次分辨率筛选的标签复用、Unicode 与长度边界；复核撤销/重做的成员位置界限、错误优先级和事务别名查询语句复用；复核网格稀疏多选和 Shift 锚点复用的当前行号、重复身份与顺序。核对随机轮换失败后的剩余排名、历史顺序、票据和来源改版边界。复核目录会话与启动、手动恢复在未知列表、确定删除及晚回执下的关系快照消费。 核对宿主及作者网格就绪、卡片实例顺序、减少动态与 Steam 多状态同轮发布。 复核名称稀疏搜索在连续/交错列表中的首成员、去重和原序。 复核 Pixabay 元数据更新不重建快照、重入按原生顺序找行与正常键盘定位。 对照播放列表封面同序回执、拖排与延后动作，以及两类网格首个原生布局锚点。 核对详情在相同关系存储上的徽标复用、同版本不同快照及坏别名回退。 核对列表页头可播放计数沿已接收过滤结果、定位重新排序与选择快照复用。 核对页眉随机播放的组件显示顺序、重复权重、当前和准备中三层可播回退。",
-        "limitations": "Linux 下使用受控来源（含 URLProtocol 响应）和合成目录，未验收原生 AppKit 动画、真实账号网络、媒体播放及磁盘扫描。"
+        "scope": "工具栏公共布局、来源控件、草稿与窗口可见性。",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -2095,7 +2095,7 @@
       "sourcePaths": [
         "MyWallpaperX/Shell",
         "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
-        "MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift",
+        "MyWallpaperX/App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift",
         "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
         "MyWallpaperX/Shell/Settings"
       ],

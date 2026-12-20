@@ -57,7 +57,11 @@ class DesignGateEvidenceTests(unittest.TestCase):
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
         violations, _ = gate.evaluate(["MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"], registry)
         self.assertFalse(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
-        violations, _ = gate.evaluate(["MyWallpaperX/App/MainWindowCoordinator.swift"], registry)
+        violations, advisory = gate.evaluate(["MyWallpaperX/App/MainWindowCoordinator.swift",
+                                              "MyWallpaperX/App/MainWindow/Toolbar/BrowseSearchVisibility.swift"], registry)
+        self.assertEqual(violations, [])
+        self.assertTrue(any(entry.startswith("main-window-mixed-playlists:") for entry in advisory))
+        violations, _ = gate.evaluate(["MyWallpaperX/App/ImmersiveWindow.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
         violations, _ = gate.evaluate(["MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"], registry)
         self.assertFalse(any(entry.startswith("immersive-main-window-ui:") for entry in violations))

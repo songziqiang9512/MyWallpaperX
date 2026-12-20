@@ -1,6 +1,6 @@
 import AppKit
 
-@MainActor func checkSteamKeywordToolbar(_ steam: SteamWorkshopToolbarController, service: SteamWorkshopService,
+@MainActor func checkSteamKeywordToolbar(_ steam: SteamWorkshopBrowseControls, service: SteamWorkshopService,
                                         menu: (NSToolbarItem) -> NSMenu, checks: inout [String: Bool]) {
     menu(steam.trendingWindowToolbarItem).performActionForItem(at: SteamWorkshopTrendingWindow.allCases.firstIndex(of: .month)!)
     checks["steam-native-overflow-chooses-the-original-time-window-enum"] = service.trendingWindow == .month

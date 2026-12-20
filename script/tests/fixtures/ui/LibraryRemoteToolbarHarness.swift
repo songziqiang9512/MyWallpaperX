@@ -166,9 +166,7 @@ struct ToolbarActivity {
     // ACTUAL_TASK_COMMANDS
 }
 extension Notification.Name {
-    static let steamWorkshopModeDidChange = Self("fixture-steam-mode")
     static let steamWorkshopBrowseContextDidChange = Self("fixture-steam-context")
-    static let pixabayModeDidChange = Self("fixture-online-mode")
 }
 extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTasks") }
 @MainActor final class RemoteToolbarDelegate: NSObject, NSToolbarDelegate {
@@ -248,8 +246,10 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let toolbar = NSToolbar(identifier: .init("remote-fixture")), delegate = RemoteToolbarDelegate()
         toolbar.delegate = delegate; toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
-        let steam = SteamWorkshopToolbarController(toolbar: toolbar, window: window)
-        let pixabay = PixabayToolbarController(window: window)
+        let steam = SteamWorkshopBrowseControls(window: window)
+        let pixabay = PixabayBrowseControls(window: window)
+        let visibility = observeBrowseSearchVisibility(in: window, steam: steam, pixabay: pixabay)
+        defer { visibility.cancel() }
         let taskCommands = ToolbarTaskCommands()
         let downloadController = taskCommands.makePopoverController()
         let downloadItem = NSToolbarItem(itemIdentifier: .downloadTasks)
@@ -369,9 +369,8 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         }
 
         func groups() -> [[NSToolbarItem.Identifier]] {
-            guard let start = toolbar.items.firstIndex(where: { $0.itemIdentifier == .flexibleSpace }) else { return [] }
             var result: [[NSToolbarItem.Identifier]] = [[]]
-            for item in toolbar.items.dropFirst(start + 1) {
+            for item in toolbar.items {
                 if item.itemIdentifier == .space { result.append([]) }
                 else { result[result.count - 1].append(item.itemIdentifier) }
             }
@@ -387,7 +386,7 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
             return geometry && imageStyle && button.controlSize == .regular
                 && button.bezelStyle == .texturedRounded && button.isBordered
         }
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": true, "isDownloads": false])
+        steam.setActive(true)
         await install(steam.browserIdentifiers, factory: steam.makeItem(for:))
         window.center(); window.makeKeyAndOrderFront(nil); app.activate()
         let activationDeadline = Date().addingTimeInterval(2)
@@ -523,11 +522,11 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let beforeLeavingSteam = service.queries.count
         steam.searchField.stringValue = "retired page draft"
         steam.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: steam.searchField))
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": false])
+        steam.setActive(false)
         await settle(0.30)
         checks["steam-leaving-retires-the-deadline-without-dropping-the-unsubmitted-draft"] = service.queries.count == beforeLeavingSteam
             && steam.searchDebounceWorkItem == nil && steam.pendingSearchInput?.text == "retired page draft"
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": true, "isDownloads": false])
+        steam.setActive(true)
         await settle(0.30)
         checks["steam-return-to-the-same-navigation-consumes-the-draft-once"] = service.queries.count == beforeLeavingSteam + 1
             && service.browserQuery == "retired page draft" && steam.searchField.stringValue == "retired page draft"
@@ -535,19 +534,19 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let beforeDownloads = service.queries.count
         steam.searchField.stringValue = "draft before downloads"
         steam.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: steam.searchField))
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": false])
+        steam.setActive(false)
         await settle(0.30)
         checks["steam-downloads-does-not-submit-the-previous-browser-draft"] = service.queries.count == beforeDownloads
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": true, "isDownloads": false])
+        steam.setActive(true)
         checks["steam-return-from-downloads-keeps-the-same-browser-draft"] = service.queries.count == beforeDownloads + 1
             && service.browserQuery == "draft before downloads" && steam.pendingSearchInput == nil
         let beforeChangedNavigation = service.queries.count
         steam.searchField.stringValue = "obsolete navigation draft"
         steam.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: steam.searchField))
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": false])
+        steam.setActive(false)
         service.navigationVersion += 1
         service.browserQuery = "new feed query"
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": true, "isDownloads": false])
+        steam.setActive(true)
         await settle(0.30)
         checks["steam-return-after-real-navigation-retires-the-previous-draft"] = service.queries.count == beforeChangedNavigation + 1
             && service.browserQuery == "new feed query" && steam.searchField.stringValue == "new feed query"
@@ -754,8 +753,8 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
             && taskCommands.progressLeases == 0 && taskCommands.endedProgressLeases > endedBeforeClose
             && taskRoot.map { descendants($0, DownloadTaskRowView.self).allSatisfy { $0.displayedTask == nil } } == true
         window.setContentSize(NSSize(width: 600, height: 500)); await settle()
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil, userInfo: ["enabled": false])
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": true])
+        steam.setActive(false)
+        pixabay.setActive(true)
         await install(pixabay.pixabayIdentifiers, factory: pixabay.makeItem(for:))
         checks["pixabay-has-five-native-groups-and-one-settings-download-source-group"] = groups() == [[.pixabaySettings, .downloadTasks],
             [.pixabayOrder], [.pixabayFilter], [.pixabayZoom], [.pixabaySearch]]
@@ -921,7 +920,7 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let submittedQuery = pixabayService.currentParams.query
         pixabay.searchField.stringValue = "draft retained for return"
         pixabay.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: pixabay.searchField))
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": false])
+        pixabay.setActive(false)
         let countBeforeLeaving = pixabayService.searches.count
         NSApp.sendAction(heldCategory.action!, to: heldCategory.target, from: heldCategory)
         apiMenu.performActionForItem(at: 2)
@@ -929,12 +928,12 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         await settle(0.45)
         checks["pixabay-leaving-retires-pending-network-work-without-dropping-the-draft"] = pixabayService.searches.count == countBeforeLeaving
             && pixabayService.toolbarQuery == "draft retained for return" && pixabayService.currentParams.query == submittedQuery
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": true])
+        pixabay.setActive(true)
         await settle(0.45)
         checks["pixabay-return-submits-the-unfulfilled-draft-once-through-the-original-owner"] = pixabayService.searches.count == countBeforeLeaving + 1
             && pixabayService.searches.last?.query == "draft retained for return"
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": false])
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": true])
+        pixabay.setActive(false)
+        pixabay.setActive(true)
         await settle(0.45)
         checks["pixabay-fulfilled-query-does-not-request-again-on-a-page-roundtrip"] = pixabayService.searches.count == countBeforeLeaving + 1
         let beforeHiddenPixabay = pixabayService.searches.count
@@ -955,10 +954,10 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         window.deminiaturize(nil); await settle(0.45)
         checks["pixabay-deminiaturizing-submits-the-draft-once"] = pixabayService.searches.count == beforeMiniPixabay + 1
             && pixabayService.currentParams.query == "pixabay minimized draft"
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": false])
+        pixabay.setActive(false)
         pixabayService.hasLoadedOnce = false
         pixabayService.toolbarQuery = "initial draft"
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": true])
+        pixabay.setActive(true)
         await settle()
         checks["pixabay-first-load-stays-with-the-original-browser-initialization-owner"] = pixabayService.searches.count == beforeMiniPixabay + 1
         let stock = NSSearchToolbarItem(itemIdentifier: .init("native-stock-search"))

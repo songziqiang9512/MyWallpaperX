@@ -4,6 +4,18 @@
 
 从用户动作查现役调用关系。决定职责放在哪里看[全仓架构](technology-stack-boundaries.md#product-architecture)，确定如何验证看[开发工作流](../development/repository-workflow.md#并行与验证)。
 
+## 职责整理顺序
+
+按可独立验证的用户动作推进，每步保留唯一决策入口。对应测试和路径随实现迁移，失败时只回退该步。
+
+1. 主窗口决定工具栏布局、页面切换与窗口可见性，来源保留查询和账号语义。
+2. 隔离调试入口与生产代码，核对普通 Release 的可执行文件和独立诊断配置。
+3. App 按主窗口、资料库、状态栏与播放装配归类，Shell 保留可复用窗口交互。
+4. 将业务专用视图从 Shared 归还功能域，保留真实共用的原生控件。
+5. 跨引擎切换由公共播放层承接，保持单一事务与资源交接顺序。
+6. Scene 和 Web 归并同一职责的重复实现，避免扩大单帧工作。
+7. 按 Git 跟踪的源码复查旧路径、构建、测试选择与文档，复跑交叉场景。
+
 ## 目录与验证入口
 
 | 修改范围 | 验证重点 |
@@ -44,8 +56,8 @@
 |---|---|---|
 | App 装配、Shell、菜单、选择 | [应用入口](../../MyWallpaperX/App/MyWallpaperXApplication.swift)、[主窗口装配](../../MyWallpaperX/App/WallpaperLibraryWindowComposition.swift)、[播放切换](../../MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift) | [AppKit 路线](appkit-migration.md)；UI 变更须实际操作对应路径 |
 | 主窗播放条与封面 | [播放条](../../MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift)、[已提交播放投影](../../MyWallpaperX/App/StatusBarPanelPresentation.swift)、[共享封面请求](../../MyWallpaperX/App/CurrentWallpaperCoverRequest.swift)、[网格滚动](../../MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift) | [主窗播放条合同](../development/immersive-ui-design.md#focus-and-playback) |
-| 本地网格点击、键盘、拖放与选择 | [原生集合视图](../../MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift)、[网格控制器](../../MyWallpaperX/Shell/WallpaperLibraryGridController.swift)、[选择回执](../../MyWallpaperX/Shell/WallpaperLibraryPresentation.swift) | 集合视图跟踪原生按压，控制器拥有同页范围锚点和可见顺序。Presentation 的选择供[工具栏](../../MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift)消费。 [AppKit 路线](appkit-migration.md#shell-层) |
-| 原生筛选弹层 | [共享复选面板](../../MyWallpaperX/Shared/UI/WallpaperFilterPanelController.swift)、[本地绑定](../../MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift)、[库查询](../../MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift)、[在线图片绑定](../../MyWallpaperX/App/OnlineImageFilterPanel.swift) | 库筛选用来源已发布的元数据，独立来源保各自查询。 [本地筛选合同](../development/main-window-playlists-redesign.md#library-filters) |
+| 本地网格点击、键盘、拖放与选择 | [原生集合视图](../../MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift)、[网格控制器](../../MyWallpaperX/Shell/WallpaperLibraryGridController.swift)、[选择回执](../../MyWallpaperX/Shell/WallpaperLibraryPresentation.swift) | 集合视图跟踪原生按压，控制器拥有同页范围锚点和可见顺序。Presentation 的选择供[工具栏](../../MyWallpaperX/App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift)消费。 [AppKit 路线](appkit-migration.md#shell-层) |
+| 原生筛选弹层 | [共享复选面板](../../MyWallpaperX/Shared/UI/WallpaperFilterPanelController.swift)、[本地绑定](../../MyWallpaperX/App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift)、[库查询](../../MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift)、[在线图片绑定](../../MyWallpaperX/App/OnlineImageFilterPanel.swift) | 库筛选用来源已发布的元数据，独立来源保各自查询。 [本地筛选合同](../development/main-window-playlists-redesign.md#library-filters) |
 | 用户关系、设置导入与混合轮换 | [关系 Store](../../MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift)、[命令与回执队列](../../MyWallpaperX/Core/LibraryCollections/UserCollectionsController.swift)、[个人设置](../../MyWallpaperX/Core/LibraryCollections/LibraryPersonalSettings.swift)、[导入装配](../../MyWallpaperX/App/PersonalSettingsImportCoordinator.swift)、[播放序列](../../MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift) | [播放列表专项](../development/main-window-playlists-redesign.md)；关系持久化、来源查询与原播放事务各有唯一 owner。完整重置的登录项收尾由[管理器](../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager%2BPersistence.swift)执行 |
 | 在线来源浏览、解码与分页 | [Pixabay服务](../../MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift)、[Pixabay值模型](../../MyWallpaperX/Modules/Pixabay/Core/PixabayModels.swift)、[Wallhaven](../../MyWallpaperX/Modules/Wallhaven/Core/WallhavenClient.swift)、[Pixiv](../../MyWallpaperX/Modules/Pixiv/Core/PixivClient.swift)、[共享图片浏览会话](../../MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift) | 来源入口解码与过滤、分页/账号代次、Shell展示各保原职责；[Pixabay HTTP门](../../script/tests/ui/test_pixabay_pagination.py)、[Pixiv HTTP门](../../script/tests/ui/test_pixiv_client.py)使用受控响应，不证明真实账号/服务可用性 |
 | 多来源下载任务与本机历史 | [App来源接线](../../MyWallpaperX/App/DownloadTasksController.swift)、[通用面板](../../MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift)、[非Steam终态历史](../../MyWallpaperX/Modules/Downloads/Core/DownloadHistoryStore.swift) | 各来源保原执行/发布；查看本机历史无登录门槛；[主界面专项](../development/main-window-playlists-redesign.md#ui-simplification-sixteen) |

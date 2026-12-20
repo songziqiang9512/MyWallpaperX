@@ -23,6 +23,7 @@ import Combine
     private let filterPopover: NSPopover = { let value = NSPopover(); value.behavior = .transient; return value }()
     private lazy var filterScrollDismissal = ToolbarPopoverScrollDismissal(popover: filterPopover)
     private var filterPage: WallpaperLibraryPage?
+    private var searchVisibility: AnyCancellable?
     private var browserObserver: NSObjectProtocol?
     private var layoutObservers: [NSObjectProtocol] = []
     private let titleLabel = NSTextField(labelWithString: "")
@@ -35,8 +36,8 @@ import Combine
     private var items: [Action: NSToolbarItem] = [:]
     private var menuActions: [ObjectIdentifier: Action] = [:]
     let toolbar: NSToolbar
-    private let steam: SteamWorkshopToolbarController
-    private let pixabay: PixabayToolbarController
+    private let steam: SteamWorkshopBrowseControls
+    private let pixabay: PixabayBrowseControls
     private let imageTools: OnlineImageToolbarController
     private let onlineImages: WallpaperLibraryOnlineImages
     private lazy var zoomControl: WallpaperLibraryZoomControl = {
@@ -55,8 +56,8 @@ import Combine
         self.makeDirectoryReturnAction = makeDirectoryReturnAction
         let toolbar = NSToolbar(identifier: .init("MainWindowToolbar"))
         self.toolbar = toolbar
-        steam = SteamWorkshopToolbarController(toolbar: toolbar, window: window)
-        pixabay = PixabayToolbarController(window: window)
+        steam = SteamWorkshopBrowseControls(window: window)
+        pixabay = PixabayBrowseControls(window: window)
         imageTools = OnlineImageToolbarController(images: onlineImages, workspace: workspace, window: window)
         super.init()
         toolbar.delegate = self
@@ -80,7 +81,7 @@ import Combine
             guard let self, [.workshop].contains(self.workspace.presentation.page) else { return }
             self.refresh()
         }
-        pixabay.titleUpdateHandler = { [weak self] _ in self?.refresh() }
+        searchVisibility = observeBrowseSearchVisibility(in: window, steam: steam, pixabay: pixabay)
         onlineImages.onChange = { [weak self] in self?.refresh() }
         steam.makeZoomAction = { [weak self] in self?.makeZoomAction(delta: $0) }
         pixabay.makeZoomAction = { [weak self] in self?.makeZoomAction(delta: $0) }
@@ -111,7 +112,11 @@ import Combine
         }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refresh() }
         availabilitySubscription = commands.availabilityChanges.sink { [weak self] _ in self?.refresh() }
         browserObserver = NotificationCenter.default.addObserver(forName: .steamWorkshopBrowseContextDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard let self, self.workspace.presentation.page == .workshop else { return }
+                self.steam.syncBrowserContextControls()
+                self.refresh()
+            }
         }
         layoutObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshSourceLayout() }
@@ -247,10 +252,10 @@ import Combine
             prefix += grouped(selection) + [.space]
         }
         if page == .workshop {
-            return prefix + steam.browserIdentifiers.filter { $0 != .sidebarTrackingSeparator && $0 != Action.title.id && $0 != .flexibleSpace }
+            return prefix + steam.browserIdentifiers
         }
         if page == .pixabay {
-            return prefix + pixabay.pixabayIdentifiers.filter { $0 != .sidebarTrackingSeparator && $0 != Action.title.id && $0 != .flexibleSpace }
+            return prefix + pixabay.pixabayIdentifiers
         }
         if page == .wallhaven || page == .pixiv { return prefix + imageTools.identifiers }
         let groups: [[Action]]
@@ -273,6 +278,11 @@ import Combine
         groups.filter { !$0.isEmpty }.enumerated().flatMap { index, group in
             (index == 0 ? [] : [.space]) + group.map(\.id)
         }
+    }
+
+    func activateBrowseControls(for page: WallpaperLibraryPage?) {
+        steam.setActive(page == .workshop)
+        pixabay.setActive(page == .pixabay)
     }
 
     func refresh() {

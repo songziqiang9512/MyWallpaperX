@@ -26,19 +26,20 @@ class LibraryWindowToolbarTests(unittest.TestCase):
             'Core/OnlineImages/OnlineImageModels.swift',
             'Core/LibraryCollections/UserCollectionsStore.swift', 'Core/LibraryCollections/UserCollectionsController.swift',
             'Core/LibraryCollections/WallpaperLibraryQuery.swift', 'Shell/WallpaperLibraryPresentation.swift',
+            'App/MainWindow/Toolbar/BrowseSearchVisibility.swift',
             'Shared/Components/ActionMenuItem.swift', 'Shared/Components/WallpaperLibraryControlStyle.swift', 'Shared/Components/WallpaperLibraryGridMetrics.swift',
-            'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/UI/UIInteractionAnimation.swift', 'App/WallpaperLibraryWindowToolbar.swift',
+            'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/UI/UIInteractionAnimation.swift', 'App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift',
             'Shared/UI/WallpaperFilterPanelController.swift', 'Shared/UI/ToolbarMenuPopover.swift',
         ]
         paths = [Path(os.environ.get('MWX_LIBRARY_TOOLBAR_SOURCE', ROOT / 'MyWallpaperX' / name))
-                 if name == 'App/WallpaperLibraryWindowToolbar.swift' else ROOT / 'MyWallpaperX' / name for name in relative]
+                 if name == 'App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift' else ROOT / 'MyWallpaperX' / name for name in relative]
         paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
         paths.append(ROOT / 'script/tests/fixtures/ui/NativeFilterPanelSnapshot.swift')
         paths.append(ROOT / 'script/tests/fixtures/ui/ToolbarMenuAnchorChecks.swift')
         fixture = ROOT / 'script/tests/fixtures/ui/LibraryWindowToolbarHarness.swift'
         catalog = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
         sheet = ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift'
-        pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift'
+        pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/UI/PixabayBrowseControls.swift'
         pixabay_source = pixabay.read_text()
         layout_start = pixabay_source.index('    let pixabayIdentifiers:')
         pixabay_layout = pixabay_source[layout_start:pixabay_source.index('\n    ]', layout_start) + len('\n    ]')]

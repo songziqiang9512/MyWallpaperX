@@ -1,11 +1,11 @@
 //
-//  SteamWorkshopToolbarController+Configuration.swift
+//  SteamWorkshopBrowseControls+Configuration.swift
 //  MyWallpaperX
 //
 
 import AppKit
 
-extension SteamWorkshopToolbarController {
+extension SteamWorkshopBrowseControls {
     var accountActionsEnabled: Bool {
         switch SteamWorkshopService.shared.steamAuth.displayState {
         case .connecting, .awaitingInput: return false
@@ -163,7 +163,6 @@ extension SteamWorkshopToolbarController {
 
     func syncBrowserContextControls() {
         guard isSteamWorkshopMode else { return }
-        titleUpdateHandler?(SteamWorkshopService.shared.browserSectionTitle)
         configureAuthorBackItem()
         syncSortPopup()
         syncPersonalListPopup()
@@ -185,10 +184,6 @@ extension SteamWorkshopToolbarController {
         views.forEach {
             $0.needsLayout = true
             $0.needsDisplay = true
-        }
-        toolbar?.items.forEach { item in
-            item.view?.needsLayout = true
-            item.view?.needsDisplay = true
         }
     }
 

@@ -29,7 +29,7 @@ class OnlineImageToolbarTests(unittest.TestCase):
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",
             "Models/WallpaperLibraryPage.swift", "Core/OnlineImages/OnlineImageModels.swift",
             "Modules/Wallhaven/Core/WallhavenQuery.swift", "Modules/Pixiv/Core/PixivQuery.swift",
-            "App/OnlineImageToolbarController.swift", "Shared/UI/ToolbarMenuPopover.swift",
+            "App/MainWindow/Toolbar/OnlineImageToolbarController.swift", "Shared/UI/ToolbarMenuPopover.swift",
             "App/OnlineImageFilterPanel.swift", "Shared/UI/WallpaperFilterPanelController.swift",
             "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/ActionMenuItem.swift",
         ]

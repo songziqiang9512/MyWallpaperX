@@ -1,11 +1,11 @@
 //
-//  SteamWorkshopToolbarController+Actions.swift
+//  SteamWorkshopBrowseControls+Actions.swift
 //  MyWallpaperX
 //
 
 import AppKit
 
-extension SteamWorkshopToolbarController {
+extension SteamWorkshopBrowseControls {
     enum PublicQueryScope {
         case browse, keywords, item
     }
