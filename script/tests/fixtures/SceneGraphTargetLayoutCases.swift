@@ -128,6 +128,22 @@ extension Harness {
                 Preflight.evaluate(plans: [exact], residents: [blocked, row(60, 1, plan: exact,
                     location: .currentGraph(exact.key))], byteBudget: exact.residentByteCost * 3)
                     == .rejected(reasonCode: "frame-target-current-ambiguous"),
+            "residentExtremaKeepOverflowAndInvalidPrecedence":
+                Preflight.evaluate(plans: [exact], residents: [row(-8, 1, plan: exact),
+                    row(.max, 2, plan: alternate), row(-4, 0, plan: exact)],
+                    byteBudget: exact.residentByteCost * 4)
+                    == .rejected(reasonCode: "frame-target-identity-overflow")
+                && Preflight.evaluate(plans: [exact], residents: [row(-8, 1, plan: exact),
+                    row(-4, .max, plan: alternate), row(-6, 0, plan: exact)],
+                    byteBudget: exact.residentByteCost * 4)
+                    == .rejected(reasonCode: "frame-target-identity-overflow")
+                && Preflight.evaluate(plans: [exact], residents: [row(.max, .max, plan: exact),
+                    row(-6, 0, plan: exact, historyPins: -1)],
+                    byteBudget: exact.residentByteCost * 4)
+                    == .rejected(reasonCode: "frame-target-plan-invalid"),
+            "firstPairCanConsumeFinalRepresentableIdentity":
+                Preflight.evaluate(plans: [exact], residents: [row(.max - 1, .max - 1, plan: exact)],
+                    byteBudget: exact.residentByteCost * 4) == .ready,
             "temporaryBlockerIsNotAQuotaFailure":
                 Preflight.evaluate(plans: [exact], residents: [row(55, 1, plan: exact, pins: 2)],
                     byteBudget: exact.residentByteCost) == .temporarilyBlocked

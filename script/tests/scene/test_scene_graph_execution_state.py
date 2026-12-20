@@ -98,6 +98,8 @@ class SceneGraphExecutionStateTests(unittest.TestCase):
             "pinnedAndResetTargetsStayResident": True,
             "overflowSafePinCount": True,
             "ambiguousCurrentWinsOverCapacity": True,
+            "residentExtremaKeepOverflowAndInvalidPrecedence": True,
+            "firstPairCanConsumeFinalRepresentableIdentity": True,
             "temporaryBlockerIsNotAQuotaFailure": True,
         }
         self.assertEqual(self.result["preflight"], expected)

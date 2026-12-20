@@ -131,14 +131,7 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
                 // never edit a generation or stamp a newer revision onto the old one.
                 rebased.append(.init(historyRehydrateCopiesByEffect: input.historyRehydrateCopiesByEffect,
                     cache: self, candidate: input.candidate, reservation: reservation))
-                protected.formUnion([
-                    reservation.cachedAllocation?.generation,
-                    reservation.reusableAllocation?.generation,
-                    reservation.sharedPair?.identity.generation,
-                    reservation.historySeedGeneration,
-                    reservation.replacedCurrentGeneration,
-                    reservation.consumedRetiredGeneration
-                ].compactMap { $0 })
+                reservation.forEachProtectedGeneration { protected.insert($0) }
             }
             for generation in protected {
                 guard let key = rebasedAdmission.generations.uniqueKey(forGeneration: generation),
@@ -302,14 +295,10 @@ nonisolated extension SceneOffscreenTextureAllocationCache {
         var selectedDependencies: Set<UInt64>? = selected.count == inputs.count ? nil : []
         for (index, input) in inputs.enumerated() {
             let original = input.reservation
-            let dependencies = [
-                original.cachedAllocation?.generation, original.reusableAllocation?.generation,
-                original.sharedPair?.identity.generation, original.historySeedGeneration,
-                original.replacedCurrentGeneration, original.consumedRetiredGeneration
-            ].compactMap { $0 }
-            protected.formUnion(dependencies)
-            if selectedDependencies != nil, selected.contains(index) {
-                selectedDependencies?.formUnion(dependencies)
+            let preservesDependency = selectedDependencies != nil && selected.contains(index)
+            original.forEachProtectedGeneration { generation in
+                protected.insert(generation)
+                if preservesDependency { selectedDependencies?.insert(generation) }
             }
             if original.cachedAllocation == nil && original.reusableAllocation == nil {
                 guard case .layerGraph(let graph) = input.candidate.allocation,

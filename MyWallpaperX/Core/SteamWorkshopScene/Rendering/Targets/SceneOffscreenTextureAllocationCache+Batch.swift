@@ -53,11 +53,7 @@ nonisolated final class SceneGraphAllocationRecoveryBatch {
             $0.resetEpoch == resetEpoch
         }), hasCurrentEpoch else { return false }
         for value in reservations {
-            protectedGenerations.formUnion([
-                value.cachedAllocation?.generation, value.reusableAllocation?.generation,
-                value.sharedPair?.identity.generation, value.historySeedGeneration,
-                value.replacedCurrentGeneration, value.consumedRetiredGeneration
-            ].compactMap { $0 })
+            value.forEachProtectedGeneration { protectedGenerations.insert($0) }
         }
         return true
     }
@@ -101,6 +97,17 @@ nonisolated struct SceneLayerGraphAllocationReservation {
     let replacedCurrentGeneration: UInt64?
     let consumedRetiredGeneration: UInt64?
     let sharedPair: SceneOffscreenTextureAllocationCache.SharedPair?
+
+    /// The same six generations are protected during allocation recovery,
+    /// pending admission and atomic finalization. None grants a new pin.
+    func forEachProtectedGeneration(_ visit: (UInt64) -> Void) {
+        if let generation = cachedAllocation?.generation { visit(generation) }
+        if let generation = reusableAllocation?.generation { visit(generation) }
+        if let generation = sharedPair?.identity.generation { visit(generation) }
+        if let generation = historySeedGeneration { visit(generation) }
+        if let generation = replacedCurrentGeneration { visit(generation) }
+        if let generation = consumedRetiredGeneration { visit(generation) }
+    }
 }
 nonisolated extension SceneOffscreenTextureAllocationCache {
     /// A projection of one immutable, lock-local view. Never retain it across

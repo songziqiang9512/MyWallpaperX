@@ -2165,11 +2165,14 @@
         "script/tests/scene/test_scene_allocation_recovery.py",
         "script/tests/scene/test_scene_graph_allocation_recovery.py",
         "script/tests/fixtures/SceneAllocationRecoveryHarness.swift",
-        "script/tests/fixtures/scene_graph_allocation_recovery.swift"
+        "script/tests/fixtures/scene_graph_allocation_recovery.swift",
+        "script/tests/scene/test_scene_reservation_protected_generations.py",
+        "script/tests/fixtures/SceneProtectedReservationHarness.swift"
       ],
       "modules": [
         "test_scene_allocation_recovery",
-        "test_scene_graph_allocation_recovery"
+        "test_scene_graph_allocation_recovery",
+        "test_scene_reservation_protected_generations"
       ]
     },
     {
