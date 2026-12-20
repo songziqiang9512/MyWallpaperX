@@ -74,7 +74,10 @@
                     try replace(sourceReplacement ? [("B", b), ("A", replacement)] : [("A", replacement), ("B", b)])
                 }
                 mutationPublished = await wait { items().first { $0.reference == aRef }?.locator.path == replacement.path }
-                if provider == .videoLibrary, mutationPublished { await controller.videoTask?.value }
+                if mutationPublished {
+                    if provider == .videoLibrary { await controller.videoTask?.value }
+                    else if mutation == "selectionReplace" { await controller.imageTask?.value }
+                }
             case "delete":
                 try replace([("B", b)])
                 mutationPublished = await wait { items().map(\.reference) == [bRef] }
@@ -96,6 +99,18 @@
                 if sourceReplacement {
                     let completed = await wait { CatalogFileProbe.shared.scans.visits["refresh-finished", default: 0] > 0 }
                     mutationPublished = mutationPublished && completed
+                }
+                if mutation == "selectionReplace" {
+                    let scans = CatalogFileProbe.shared.scans
+                    checks[prefix + "replacedSelectionNeverOpensRetiredPath"] =
+                        scans.visits["file-path:" + a.path, default: 0] == 0 && repairs == 0
+                    // Re-enter the production cadence body against the same
+                    // lease to isolate this check from wall-clock scheduling.
+                    await controller.refreshVisibleAvailability()
+                    let later = CatalogFileProbe.shared.scans.visits
+                    let checkedReplacement = later["selection-" + provider.rawValue, default: 0] > 1
+                        && later["file-path:" + replacement.path, default: 0] > scans.visits["file-path:" + replacement.path, default: 0]
+                    checks[prefix + "sameViewportStillChecksReplacementOnNextCadence"] = checkedReplacement
                 }
                 controller.setVisibleReferences([], sourceToken: token)
                 _ = await wait { controller.visibleAvailabilityTask == nil }
@@ -175,11 +190,52 @@
         ]
     }
 
+    @MainActor static func samePathReadiness(root: URL) async throws -> [String: Bool] {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("warm.mp4")
+        try Data([7]).write(to: file)
+        let manager = VideoLibraryIndex()
+        manager.wallpapers = [.init(id: "movie", title: "Warm", path: file.path)]
+        let controller = WallpaperLibraryCatalogController(videoLibrary: manager, images: SILService(),
+                                                           steam: SteamWorkshopService(), pixabay: PixabayService())
+        await controller.videoTask?.value
+        let reference = WallpaperReference(provider: .videoLibrary, sourceID: "movie")
+        let token = UUID()
+        let probe = CatalogFileProbe.shared
+        probe.resetScans()
+        let held = probe.holdScan("selection-videoLibrary")
+        defer { held.signal(); controller.setVisibleReferences([], sourceToken: token) }
+        var repairs = 0
+        let subscription = controller.visibleLocalFactsRefreshed.sink { repairs += 1 }
+        defer { subscription.cancel() }
+        controller.setVisibleReferences([reference], sourceToken: token)
+        let entered = await wait { probe.scans.visits["selection-videoLibrary", default: 0] == 1 }
+        let previous = controller.revisions[.videoLibrary]
+        manager.didFinishInitialIndexLoad = true
+        let revised = await wait { controller.revisions[.videoLibrary] != previous }
+        await controller.videoTask?.value
+        let pathKey = "file-path:" + file.path
+        let beforeRelease = probe.scans.visits[pathKey, default: 0]
+        held.signal()
+        let completed = await wait { probe.scans.visits["refresh-finished", default: 0] == 1 }
+        let oldRepair = repairs
+        let oldPathWork = probe.scans.visits[pathKey, default: 0] - beforeRelease
+        await controller.refreshVisibleAvailability()
+        return [
+            "video-same-path-readiness-receipt-skips-retired-selection":
+                entered && revised && completed && oldPathWork == 0,
+            "video-same-path-readiness-receipt-preserves-repair":
+                entered && revised && completed && oldRepair == 0 && repairs == 1
+                && probe.scans.visits[pathKey, default: 0] == beforeRelease + oldPathWork + 1,
+        ]
+    }
+
     @MainActor static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         var checks = try await audit(.videoLibrary, root: root)
         checks.merge(try await audit(.staticImageLibrary, root: root)) { _, next in next }
         checks.merge(try await atomicVideoReplacement(root: root.appendingPathComponent("atomic"))) { _, next in next }
+        checks.merge(try await samePathReadiness(root: root.appendingPathComponent("readiness"))) { _, next in next }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
 }

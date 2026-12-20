@@ -66,7 +66,14 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryContent.swift",
     ]
     controller_path = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
-    controller = re.sub(r"\bprivate\s+", "", source(controller_path))
+    controller = observe_catalog_controller(source(controller_path))
+    inputs = dict(read_inputs)
+    inputs.update({p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths + [controller_path]})
+    return fixture, controller, paths, inputs
+
+
+def observe_catalog_controller(source):
+    controller = re.sub(r"\bprivate\s+", "", source)
     selection = "        guard let rows = positions[provider] else { return [] }"
     merge = "        into previous: [WallpaperContentItem], positions: Positions) async -> [WallpaperContentItem]? {"
     if controller.count(selection) != 1 or controller.count(merge) != 1:
@@ -79,9 +86,7 @@ def assemble_catalog_fixture(main_fixture=None):
         raise AssertionError("Visible refresh completion observation must be unique")
     controller = controller.replace(refresh,
         refresh + '\n        defer { CatalogFileProbe.shared.noteScan("refresh-finished") }', 1)
-    inputs = dict(read_inputs)
-    inputs.update({p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths + [controller_path]})
-    return fixture, controller, paths, inputs
+    return controller
 
 
 def write_catalog_sources(work, paths):
@@ -101,6 +106,12 @@ def write_catalog_sources(work, paths):
                 raise AssertionError("Provider work observation entry must be unique: " + path)
             prefix = seam[:len(seam) - len(seam.lstrip())]
             instrumented = instrumented.replace(seam, prefix + f'CatalogFileProbe.shared.noteScan("{tag}")\n' + seam)
+            probe, probe_path = ((seam, "value.path") if path.endswith("VideoLibraryLocalFiles.swift")
+                                 else ("                    var directory: ObjCBool = false", "path"))
+            if original.count(probe) != 1:
+                raise AssertionError("Local resource probe entry must be unique: " + path)
+            prefix = probe[:len(probe) - len(probe.lstrip())]
+            instrumented = instrumented.replace(probe, prefix + f'CatalogFileProbe.shared.noteScan("file-path:" + {probe_path})\n' + probe)
             copy = work / Path(path).name
             copy.write_text(instrumented)
             compiled.append(str(copy))

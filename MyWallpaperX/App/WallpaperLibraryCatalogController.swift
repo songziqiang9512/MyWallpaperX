@@ -173,7 +173,9 @@ import Foundation
             let values = videoLibrary.wallpapers
             let indices = await Self.visibleSourceIndices(localPositions, references: references, provider: .videoLibrary)
             guard !Task.isCancelled, generation == visibleAvailabilityGeneration else { return }
-            videoValues = indices.map { values[$0] }
+            // The viewport may still request the same ID after its source is
+            // replaced. Do not open the old files merely to reject them later.
+            videoValues = revisions[.videoLibrary] == videoRevision ? indices.map { values[$0] } : []
         } else { videoValues = [] }
         if !videoValues.isEmpty {
             let updates = await VideoLibraryLocalFiles.items(for: videoValues)
@@ -188,7 +190,7 @@ import Foundation
             let values = images.wallpapers
             let indices = await Self.visibleSourceIndices(localPositions, references: references, provider: .staticImageLibrary)
             guard !Task.isCancelled, generation == visibleAvailabilityGeneration else { return }
-            imageValues = indices.map { values[$0] }
+            imageValues = revisions[.staticImageLibrary] == imageRevision ? indices.map { values[$0] } : []
         } else { imageValues = [] }
         if !imageValues.isEmpty {
             let updates = await images.libraryContentItems(from: imageValues)
