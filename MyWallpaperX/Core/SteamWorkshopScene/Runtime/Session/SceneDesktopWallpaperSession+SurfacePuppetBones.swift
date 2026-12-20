@@ -55,8 +55,8 @@ extension SceneDesktopWallpaperSession.Surface {
         layersByID: [Int: SceneRenderDescriptor.Layer],
         staticWorldFrames: [Int: simd_float4x4],
         dynamicLayerIDs: Set<Int>
-    ) -> ScenePuppetScriptPoseFrame {
-        guard !puppetPlaybackStates.isEmpty else { return .empty }
+    ) -> ScenePuppetScriptPoseFrame? {
+        guard !puppetPlaybackStates.isEmpty else { return nil }
         var posesByLayerID: [Int: ScenePuppetPlaybackState.PoseConfiguration] = [:]
         var framesByParentLayerID: [Int: [String: simd_float4x4]] = [:]
         posesByLayerID.reserveCapacity(puppetPlaybackStates.count)

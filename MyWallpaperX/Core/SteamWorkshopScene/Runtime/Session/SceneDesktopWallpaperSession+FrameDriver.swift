@@ -326,21 +326,22 @@ extension SceneDesktopWallpaperSession {
         _ = launchContext.sceneScriptStorageSession?.beginFrameTransaction()
         let sceneScriptTopology = surfaces.values.first!.metalView.renderer
             .resolveFrameTopology(layerTopology: layerMutationSnapshot)
-        let puppetPoseFrames = surfaces.mapValues {
-            $0.prepareSceneScriptPuppetPoseFrame(
+        // Only Puppet owners supply prepared poses. Cursor fallback worlds
+        // remain phase-local; rendering resolves the subsequent snapshot.
+        var puppetPoseFrames: [CGDirectDisplayID: ScenePuppetScriptPoseFrame] = [:]
+        for (displayID, surface) in surfaces {
+            if let pose = surface.prepareSceneScriptPuppetPoseFrame(
                 timing: timing, puppetAnimationFrame: puppetAnimationFrame,
                 dynamicValues: preliminaryForSceneScript,
                 descriptor: sceneScriptTopology.descriptor, layersByID: sceneScriptTopology.layersByID,
                 staticWorldFrames: sceneScriptTopology.staticWorldFrames,
                 dynamicLayerIDs: sceneScriptTopology.dynamicLayerIDs
-            )
+            ) {
+                if puppetPoseFrames.isEmpty { puppetPoseFrames.reserveCapacity(surfaces.count) }
+                puppetPoseFrames[displayID] = pose
+            }
         }
-        // One phase-local hierarchy serves callback surface, bones and cursor.
-        // Rendering resolves the subsequently committed typed snapshot separately.
         var scriptWorldFrames: [CGDirectDisplayID: [Int: simd_float4x4]] = [:]
-        for (displayID, pose) in puppetPoseFrames where !pose.worldFrames.isEmpty {
-            scriptWorldFrames[displayID] = pose.worldFrames
-        }
         let cursor = prepareSceneScriptCursorBatch(
             launchContext: launchContext, timing: timing,
             preliminaryForSceneScript: preliminaryForSceneScript,
@@ -348,12 +349,13 @@ extension SceneDesktopWallpaperSession {
             staticWorldFrames: sceneScriptTopology.staticWorldFrames,
             dynamicLayerIDs: sceneScriptTopology.dynamicLayerIDs,
             perspectiveReplayRootIDs: sceneScriptTopology.utilityExecution.perspectiveReplayRootIDs,
-            puppetAttachmentFramesBySurface: puppetPoseFrames.mapValues(\.attachmentFrames),
+            puppetPoseFrames: puppetPoseFrames,
             worldFramesBySurface: &scriptWorldFrames
         )
         let scriptSurface = cursor.surfaceID.flatMap { surfaces[$0] }
         let sceneScriptPuppetPoseFrame = cursor.surfaceID.flatMap { puppetPoseFrames[$0] } ?? .empty
-        let worldFrames = cursor.surfaceID.flatMap { scriptWorldFrames[$0] } ?? [:]
+        let worldFrames = cursor.surfaceID.flatMap { scriptWorldFrames[$0] }
+            ?? sceneScriptPuppetPoseFrame.worldFrames
         let sceneScriptFrame = prepareSceneScriptFrame(launchContext, timing: timing, surface: cursor.surface)
         let particleLayerIDs = launchContext.particleLayerIDs
         let particleInstanceLayerIDs = preparedParticleLayers(in: launchContext)
