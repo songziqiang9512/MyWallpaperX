@@ -39,7 +39,7 @@ extension SteamWorkshopService {
         var baseline = Dictionary(uniqueKeysWithValues: definitions.map { ($0.key, $0.defaultValue) })
         baseline.merge(presets) { _, preset in preset }
         let count = ((sourceRoot?["general"] as? [String: Any])?["properties"] as? [String: Any])?.count ?? 0
-        let structure = Self.webSampleStructure(record: record, propertyCount: count, fileNames: captured.topLevelNames)
+        let structure = captured.folderMarkers.sampleStructure(usesDependencyHost: record.isDependencyBackedWeb, propertyCount: count)
         let summary = captured.summary.withDirectoryModes(definitions: definitions)
         let flags = Array(Set(Self.resolvedWebStructuralRiskFlags(record: record, sampleStructure: structure,
             propertyDefinitions: definitions)).union(resolvedWebStaticContentRiskFlags(from: summary))).sorted { $0.rawValue < $1.rawValue }

@@ -198,6 +198,32 @@ CHECKS = r'''
         let changedDirectory = await service.prepareWebPlaybackContext(for: record)!
         check(changedDirectory.descriptor.runtimeRiskFlags.contains(.highLoadStructure), "top-level directory changes refresh structure")
 
+        // Only the existing top-level names determine this cold classification.
+        let media = own.appendingPathComponent("video")
+        let spine = own.appendingPathComponent("spine-player4.1.js")
+        try fm.createDirectory(at: media, withIntermediateDirectories: true)
+        let shadersFirst = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        try write("", spine.lastPathComponent, own)
+        let spineFirst = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        check(shadersFirst.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .shaderOrCanvasWeb
+            && spineFirst.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .spineWebCharacter,
+            "captured marker precedence is stable across directory edits")
+        check(spineFirst.folderMarkers.sampleStructure(usesDependencyHost: true, propertyCount: 151) == .dependencyBackedShell,
+            "dependency shell overrides unrelated captured markers")
+        try fm.removeItem(at: spine)
+        try fm.removeItem(at: own.appendingPathComponent("shaders"))
+        let mediaOnly = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        check(mediaOnly.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 150) == .multimediaDashboardWeb
+            && mediaOnly.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .megaConfigDashboardWeb,
+            "raw property count preserves its exact boundary against media names")
+        try fm.removeItem(at: media)
+        try write("", "Spine-player.js", own)
+        try write("", "vid\u{034f}eo", own)
+        let ordinaryNames = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        check(ordinaryNames.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 0) == .basicHTMLWeb
+            && ordinaryNames.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 1) == .propertyDrivenHTMLWeb,
+            "nonexact directory names never select a structural class")
+
         // Dependency-host definitions and shell presets remain distinct.
         try write(#"{"file":"index.html","general":{"properties":{"hostValue":{"type":"textinput","value":"host"}}}}"#, "project.json", host)
         try write("<html>host</html>", "index.html", host)
