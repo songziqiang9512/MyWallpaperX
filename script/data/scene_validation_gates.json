@@ -6366,9 +6366,12 @@
         "script/tests/fixtures/WallpaperLibrarySidebarHarness.swift",
         "script/tests/fixtures/PlaylistDirectoryHarness.swift",
         "MyWallpaperX/Shared/UI/WallpaperPlaylistArtwork.swift",
-        "script/tests/fixtures/ArtworkSteamSourceLifetimeChecks.swift"
+        "script/tests/fixtures/ArtworkSteamSourceLifetimeChecks.swift",
+        "script/tests/fixtures/WallpaperArtworkTintBoundaryHarness.swift",
+        "script/tests/ui/test_wallpaper_artwork_tint_boundary.py"
       ],
       "modules": [
+        "test_wallpaper_artwork_tint_boundary",
         "test_wallpaper_library_artwork",
         "test_wallpaper_library_sidebar",
         "test_playlist_directory"
