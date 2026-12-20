@@ -305,8 +305,8 @@ struct SceneTextureProviderPublication {
 struct SceneLayerSourcePublication {
     let publication: SceneTextureProviderPublication
     let renderSizeWH: [Float]?
-    let effectRenderSizeWH: [Float]? = nil
-    let textPlacement: (centerOffsetY: Float, rasterOffsetY: Float)? = nil
+    var effectRenderSizeWH: [Float]? = nil
+    var textPlacement: (centerOffsetY: Float, rasterOffsetY: Float)? = nil
     var texture: MTLTexture { publication.texture }
 
     static func supportsDirectTextureLane(
@@ -335,6 +335,8 @@ enum Harness {
             height: 4,
             mipmapped: false
         )
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .shared
         let video = device.makeTexture(descriptor: descriptor)!
         let replacement = device.makeTexture(descriptor: descriptor)!
         let unresolvedVideo = SceneTextureProviderPublication(
@@ -358,8 +360,8 @@ enum Harness {
             candidate: .init(texture: replacement), contentGeneration: 12
         )
         let textAtom = SceneLayerSourcePublication(
-            publication: completeText,
-            renderSizeWH: [640, 320]
+            publication: completeText, renderSizeWH: [640, 320],
+            effectRenderSizeWH: [800, 200], textPlacement: (2.5, -1.5)
         )
         let textSnapshot = SceneBaseImageTextureStore().snapshot(
             replacementTextures: [13: replacement],
@@ -376,6 +378,42 @@ enum Harness {
               )?.texture === replacement else {
             fatalError("atomic text lane was not preferred")
         }
+        let fallbackEffectAtom = SceneLayerSourcePublication(
+            publication: completeText, renderSizeWH: [31.25, 22.0]
+        )
+        let fallbackEffectSnapshot = textSnapshot.replacingLayerSources([13: fallbackEffectAtom])
+        let wrongLayer = textSnapshot.replacingLayerSources([14: textAtom])
+        let explicitOnly = textSnapshot.replacingLayerSources([13: .init(
+            publication: completeText, renderSizeWH: nil
+        )])
+        guard textSnapshot.layerSourceEffectRenderSize(for: 13) == [800, 200],
+              textSnapshot.layerSourceTextPlacement(for: 13)?.centerOffsetY == 2.5,
+              textSnapshot.layerSourceTextPlacement(for: 13)?.rasterOffsetY == -1.5,
+              fallbackEffectSnapshot.layerSourceEffectRenderSize(for: 13) == [31.25, 22.0],
+              fallbackEffectSnapshot.layerSourceTextPlacement(for: 13) == nil,
+              wrongLayer[14] == nil, wrongLayer.layerSourceEffectRenderSize(for: 14) == nil,
+              wrongLayer.layerSourceTextPlacement(for: 14) == nil,
+              wrongLayer.layerSourceEffectRenderSize(for: 13) == [800, 200],
+              explicitOnly[13] === replacement, explicitOnly.layerSourceRenderSize(for: 13) == nil,
+              explicitOnly.layerSourceEffectRenderSize(for: 13) == nil,
+              explicitOnly.layerSourceTextPlacement(for: 13) == nil else {
+            fatalError("frame metadata failed immutable source ownership or effect extent fallback")
+        }
+        // Dirty pixel contents are mutable; the same Metal object cannot
+        // change texture dimensions, usage or format. It keeps this frame's
+        // metadata and slot identity until a new source atom is installed.
+        var newPixels = [UInt8](repeating: 47, count: 4 * 4 * 4)
+        newPixels.withUnsafeMutableBytes { bytes in
+            replacement.replace(region: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0,
+                withBytes: bytes.baseAddress!, bytesPerRow: 4 * 4)
+        }
+        guard textSnapshot.layerSourceRenderSize(for: 13) == [640, 320],
+              textSnapshot.layerSourceEffectRenderSize(for: 13) == [800, 200],
+              textSnapshot.layerSourceTextPlacement(for: 13)?.rasterOffsetY == -1.5,
+              textSnapshot.explicitLayerSourcePublication(for: 13, matching: replacement)?
+                .contentGeneration == 12 else {
+            fatalError("writing pixels on the same texture changed published metadata")
+        }
         let replacedSnapshot = videoSnapshot.replacingLayerSources([13: textAtom])
         guard replacedSnapshot[13] === replacement,
               replacedSnapshot.candidate(for: 13, matching: replacement)?.texture === replacement,
@@ -389,6 +427,8 @@ enum Harness {
         )
         guard mismatchedAtomSnapshot[13] == nil,
               mismatchedAtomSnapshot.layerSourceRenderSize(for: 13) == nil,
+              mismatchedAtomSnapshot.layerSourceEffectRenderSize(for: 13) == nil,
+              mismatchedAtomSnapshot.layerSourceTextPlacement(for: 13) == nil,
               mismatchedAtomSnapshot.initialVideoReadiness == [13: .pending] else {
             fatalError("mismatched atom did not fail closed")
         }
