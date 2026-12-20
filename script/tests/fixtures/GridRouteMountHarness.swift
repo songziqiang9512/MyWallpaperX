@@ -229,3 +229,178 @@ func routeChecks() -> (checks: [String: Bool], work: [String: Int]) {
         "outgoingVisibilityQueries": localExtra + steamExtra, "hiddenGridHeld": hiddenHeld ? 1 : 0,
         "attachWillDisplayReveals": attachReceipt ? 1 : 0])
 }
+
+final class SteamMountProbe {
+    enum Load: Equatable { case idle, loading, loaded, failed(String) }
+    struct Service { var browserState: Load = .idle }
+    var service = Service()
+    var orderedIDs: [String] = []
+    let collectionView = NSCollectionView(1)
+    let cardTransitions = GridCardTransitionController()
+    // ACTUAL_STEAM_RECEIPT
+    var pendingItems: [Int]?
+    var onContentCommitted: (() -> Void)?
+    let root = NSView(6)
+    init() { collectionView.window = true }
+    func finish(_ ticket: GridCardTransitionController.Ticket?) { finishContentCommit(ticket) }
+    @discardableResult
+    func begin(_ animated: Bool = true) -> Bool {
+        // ACTUAL_STEAM_TEST_BEGIN
+    }
+    // ACTUAL_STEAM_GRID_ROUTE
+}
+final class SteamWrapperProbe {
+    let gridView = SteamMountProbe()
+    let contentHost = NSView(900)
+    let animatesContentAppearance = true
+    var authorTransitionWatchdog: DispatchWorkItem?
+    var authorTransitionPending = false
+    var clears: [Bool] = []
+    var syncs = 0
+    func syncContent() { syncs += 1 }
+    func clearGridForAuthorTransition(allowRestoredRows: Bool, watchdog: DispatchWorkItem) {
+        clears.append(allowRestoredRows)
+    }
+    func beginReturning(_ returning: Bool) {
+        beginAuthorRoute(Notification(name: .init("Fixture route entry"), userInfo: ["returnsToBrowse": returning]))
+    }
+    // ACTUAL_STEAM_WRAPPER_ROUTE
+}
+
+func steamRouteReceiptChecks() -> [String: Bool] {
+    var checks: [String:Bool] = [:]
+    let item = NSCollectionViewItem(100)
+    let probe = SteamMountProbe()
+    var commits = 0
+    probe.onContentCommitted = { commits += 1 }
+
+    probe.begin()
+    let initial=probe.cardTransitionTicket!
+    probe.service.browserState = .loading
+    probe.finish(initial)
+    checks["loading_empty_is_not_terminal"] = probe.cardTransitionTicket == initial && commits == 0
+    probe.service.browserState = .failed("offline")
+    probe.finish(initial)
+    checks["failed_empty_is_left_to_feedback_owner"] = probe.cardTransitionTicket == initial && commits == 0
+    probe.cancelRouteTransition()
+
+    probe.begin(false)
+    let disabled = probe.cardTransitionTicket!
+    probe.orderedIDs = ["one"]
+    probe.service.browserState = .loaded
+    probe.collectionView.nativeItems = [item]
+    let beforeDisabled = probe.collectionView.queries
+    probe.finish(disabled)
+    checks["reduced_motion_no_read_or_animation_but_success"] = probe.collectionView.queries == beforeDisabled
+        && probe.cardTransitions.animations.isEmpty && probe.cardTransitionTicket == nil && commits == 1
+
+    probe.begin()
+    let first = probe.cardTransitionTicket!
+    probe.collectionView.onReadVisible = { probe.begin() }
+    probe.finish(first)
+    let replacement = probe.cardTransitions.active
+    checks["native_read_new_route_keeps_new_ticket_and_old_suppressed"] =
+        replacement != nil && replacement != first && probe.cardTransitionTicket == replacement && commits == 1
+    checks["native_read_old_animation_has_not_used_new_cards"] = probe.cardTransitions.animations.isEmpty
+    if let replacement { probe.finish(replacement) }
+    checks["replacement_commits_once_only"] = commits == 2 && probe.cardTransitionTicket == nil
+        && probe.cardTransitions.animations == [100]
+
+    let empty = SteamMountProbe()
+    var emptyCommits = 0
+    empty.onContentCommitted = { emptyCommits += 1 }
+    empty.begin()
+    let emptyTicket = empty.cardTransitionTicket!
+    empty.service.browserState = .loaded
+    empty.cardTransitions.onCancel = { empty.begin() }
+    empty.finish(emptyTicket)
+    checks["empty_cancel_reentry_does_not_notify_or_clear_new_owner"] =
+        empty.cardTransitions.active != nil && empty.cardTransitionTicket == empty.cardTransitions.active && emptyCommits == 0
+    if let new = empty.cardTransitions.active { empty.finish(new) }
+    checks["new_terminal_empty_notifies_once"] = emptyCommits == 1 && empty.cardTransitionTicket == nil
+
+    let cancel = SteamMountProbe()
+    cancel.begin()
+    let oldCancel = cancel.cardTransitionTicket
+    cancel.cardTransitions.snapshot?.onRemove = { cancel.begin() }
+    cancel.cancelRouteTransition()
+    checks["explicit_cancel_cannot_clear_nested_ticket"] = cancel.cardTransitionTicket != nil
+        && cancel.cardTransitionTicket == cancel.cardTransitions.active && cancel.cardTransitionTicket != oldCancel
+
+    let setup = SteamMountProbe()
+    setup.cardTransitions.onCapture = { setup.cardTransitions.onCapture = nil; setup.begin() }
+    setup.begin()
+    checks["begin_capture_reentry_cannot_install_old_ticket"] = setup.cardTransitionTicket == setup.cardTransitions.active
+        && setup.cardTransitionTicket?.id == 2
+
+    let beforeTransient = setup.cardTransitionTicket
+    setup.finish(nil)
+    checks["older_unscoped_ordinary_completion_cannot_notify_live_transition"] = setup.cardTransitionTicket == beforeTransient
+    let wrapper = SteamWrapperProbe()
+    wrapper.gridView.cardTransitions.onCapture = {
+        wrapper.gridView.cardTransitions.onCapture = nil
+        wrapper.beginReturning(true)
+    }
+    wrapper.beginReturning(false)
+    checks["superseded_wrapper_does_not_clear_after_restored_route"] = wrapper.clears == [true]
+        && wrapper.authorTransitionPending && wrapper.syncs == 0
+
+    let prepare = SteamMountProbe()
+    prepare.collectionView.nativeItems = [item]
+    prepare.collectionView.onReadVisible = { prepare.begin(false) }
+    let didBegin = prepare.begin()
+    checks["prepare_native_read_does_not_modify_new_reduced_motion_route"] =
+        !didBegin && prepare.cardTransitionTicket == prepare.cardTransitions.active
+        && prepare.cardTransitions.prepared.allObjects.isEmpty
+
+    let beginCanceled = SteamMountProbe()
+    beginCanceled.cardTransitions.onCapture = { beginCanceled.cancelRouteTransition() }
+    let canceled = beginCanceled.begin()
+    checks["cancel_during_capture_retires_both_outer_owners"] =
+        !canceled && beginCanceled.cardTransitionTicket == nil && beginCanceled.cardTransitions.active == nil
+    let teardown = SteamMountProbe()
+    teardown.collectionView.nativeItems = [item]
+    teardown.begin()
+    teardown.cardTransitions.snapshot?.onRemove = {
+        teardown.begin()
+        precondition(teardown.cardTransitionTicket != nil)
+    }
+    let outer = teardown.begin()
+    checks["old_overlay_teardown_cannot_override_or_clear_nested_preparation"] =
+        !outer && teardown.cardTransitionTicket == teardown.cardTransitions.active
+        && teardown.cardTransitions.prepared.allObjects.count == 1
+        && teardown.cardTransitions.snapshot?.superview === teardown.root
+    for animated in [true, false] {
+        let overlayCancel = SteamMountProbe()
+        overlayCancel.begin()
+        overlayCancel.cardTransitions.snapshot?.onRemove = { overlayCancel.cancelRouteTransition() }
+        let accepted = overlayCancel.begin(animated)
+        checks[animated ? "explicit_overlay_cancel_revokes_animated_begin" : "explicit_overlay_cancel_revokes_reduced_motion_begin"] =
+            !accepted && overlayCancel.cardTransitionTicket == nil && overlayCancel.cardTransitions.active == nil
+            && overlayCancel.cardTransitions.snapshot == nil && overlayCancel.root.subviews.isEmpty
+    }
+
+    let loadDuringPrepare = SteamMountProbe()
+    let preparedOnLoad = NSCollectionViewItem(200)
+    loadDuringPrepare.collectionView.nativeItems = [preparedOnLoad]
+    preparedOnLoad.onLoadView = { loadDuringPrepare.begin(false) }
+    let preparedOuter = loadDuringPrepare.begin()
+    checks["prepare_card_native_view_load_must_keep_new_ticket_clean"] =
+        !preparedOuter && loadDuringPrepare.cardTransitionTicket == loadDuringPrepare.cardTransitions.active
+        && loadDuringPrepare.cardTransitions.prepared.allObjects.isEmpty
+
+    let loadDuringCommit = SteamMountProbe()
+    let visibleOnLoad = NSCollectionViewItem(300)
+    loadDuringCommit.begin()
+    loadDuringCommit.collectionView.nativeItems = [visibleOnLoad]
+    loadDuringCommit.orderedIDs = ["native"]
+    let beforeLoad = loadDuringCommit.cardTransitionTicket!
+    visibleOnLoad.onLoadView = { loadDuringCommit.begin(false) }
+    var commitsAfterLoad = 0
+    loadDuringCommit.onContentCommitted = { commitsAfterLoad += 1 }
+    loadDuringCommit.finish(beforeLoad)
+    checks["commit_card_native_view_load_must_not_animate_new_ticket"] =
+        commitsAfterLoad == 0 && loadDuringCommit.cardTransitionTicket == loadDuringCommit.cardTransitions.active
+        && loadDuringCommit.cardTransitionTicket != nil && loadDuringCommit.cardTransitions.animations.isEmpty
+    return checks
+}

@@ -6150,6 +6150,7 @@
         "MyWallpaperX/Shared/UI/GridCardTransitionController.swift",
         "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "script/tests/ui/test_grid_reveal_work.py",
         "script/tests/ui/test_grid_switch_projection.py",
         "script/tests/fixtures/GridRevealWorkHarness.swift",

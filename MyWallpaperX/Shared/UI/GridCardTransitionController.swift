@@ -47,9 +47,10 @@ final class GridCardTransitionController {
     @discardableResult
     func begin(_ intent: Intent, collection: NSCollectionView?,
                overlayHost: NSView, policy: Policy? = nil) -> Ticket {
-        cancelAll()
         nextTicket &+= 1
         let ticket = Ticket(raw: nextTicket)
+        retireTransition()
+        guard nextTicket == ticket.raw else { return ticket }
         active = ticket
         self.policy = (policy ?? Policy()).resolved
         guard self.policy.animated else { return ticket }
@@ -71,26 +72,37 @@ final class GridCardTransitionController {
 
     func prepareVisible(in collection: NSCollectionView, for ticket: Ticket) {
         guard active == ticket, policy.animated else { return }
-        for item in collection.visibleItems() { prepare(item) }
+        for item in collection.visibleItems() {
+            guard active == ticket else { return }
+            prepare(item, for: ticket)
+        }
     }
 
     func prepare(_ item: NSCollectionViewItem) {
-        guard active != nil, policy.animated else { return }
-        prepare(item.view)
+        guard let ticket = active, policy.animated else { return }
+        prepare(item, for: ticket)
+    }
+
+    private func prepare(_ item: NSCollectionViewItem, for ticket: Ticket) {
+        let view = item.view
+        guard active == ticket else { return }
+        prepare(view)
     }
 
     func commit(_ ticket: Ticket, visibleItems: @autoclosure () -> [NSCollectionViewItem],
                 displayedItems: [NSCollectionViewItem] = []) {
         guard active == ticket else { return }
-        active = nil
-        guard policy.animated else { return }
+        guard policy.animated else { active = nil; return }
         var candidates = visibleItems()
+        guard active == ticket else { return }
         for item in displayedItems where !candidates.contains(where: { $0 === item }) {
             candidates.append(item)
         }
-        let visible = Set(candidates.map(\.view))
-        for item in candidates {
-            let card = item.view
+        let cards = candidates.map(\.view)
+        guard active == ticket else { return }
+        active = nil
+        let visible = Set(cards)
+        for card in cards {
             if !prepared.contains(card) { prepare(card) }
             addIncomingAnimation(to: card)
         }
@@ -114,8 +126,15 @@ final class GridCardTransitionController {
     }
 
     func cancelAll() {
+        nextTicket &+= 1
+        retireTransition()
+    }
+
+    private func retireTransition() {
         active = nil
+        let ticket = nextTicket
         clearSnapshots()
+        guard ticket == nextTicket else { return }
         restorePrepared()
     }
 

@@ -39,7 +39,10 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     var opensDetailsOnSingleClick: () -> Bool = { false }
     let cardTransitions = GridCardTransitionController()
     var allowsHitTesting = true
-    private var cardTransitionTicket: GridCardTransitionController.Ticket?
+    // A nil ticket in a present route means its native begin/retirement is
+    // still on the stack. An unrelated snapshot completion cannot settle it.
+    private var routeTransition: (id: UUID, ticket: GridCardTransitionController.Ticket?)?
+    private var cardTransitionTicket: GridCardTransitionController.Ticket? { routeTransition?.ticket }
     var onContentCommitted: (() -> Void)?
     var makeOrganization: ((SteamWorkshopBrowserItem) -> AppKitSteamWorkshopBrowserItem.OrganizationPresentation?)? {
         didSet { refreshLibraryActions() }
@@ -66,7 +69,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             configureCell(cell, for: id)
         }
     }
-
     private var cancellables = Set<AnyCancellable>()
     private var itemsByID = SteamWorkshopGridItems()
     private var orderedIDs: [String] { itemsByID.orderedIDs }
@@ -102,7 +104,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         return scrollView
     }()
-
     private lazy var collectionView: SteamWorkshopKeyboardCollectionView = {
         let collectionView = SteamWorkshopKeyboardCollectionView(selection: selection)
         collectionView.isSelectable = false
@@ -148,7 +149,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         menu.requireAppActionPermission { [weak self] in self?.selection.current().sessionID == receipt }
         return menu
     }
-
     private lazy var flowLayout: NSCollectionViewFlowLayout = {
         let layout = SteamWorkshopBrowserFlowLayout()
         layout.minimumInteritemSpacing = WallpaperLibraryGridMetrics.horizontalSpacing
@@ -156,7 +156,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         layout.sectionInset = SteamWorkshopGridLayoutSupport.sectionInset
         return layout
     }()
-
     private lazy var dataSource: NSCollectionViewDiffableDataSource<Section, String> = {
         let dataSource = NSCollectionViewDiffableDataSource<Section, String>(collectionView: collectionView) { [weak self] _, indexPath, id in
             guard let self else { return nil }
@@ -398,7 +397,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             self.applyPendingItemsIfReady()
         }
     }
-
     private func applyPendingItemsIfReady() {
         guard !isItemsApplyScheduled, !isApplyingSnapshot,
               updateLayoutItemSize(),
@@ -475,29 +473,39 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func finishContentCommit(_ ticket: GridCardTransitionController.Ticket?) {
-        guard cardTransitionTicket == ticket else { return }
-        if let ticket {
-            guard !orderedIDs.isEmpty || service.browserState == .loaded else { return }
-            if orderedIDs.isEmpty { cardTransitions.cancel(ticket) }
-            else { cardTransitions.commit(ticket, visibleItems: collectionView.visibleItems()) }
-            cardTransitionTicket = nil
+        guard let route = routeTransition else {
+            if ticket == nil { onContentCommitted?() }
+            return
         }
+        guard let ticket, route.ticket == ticket,
+              !orderedIDs.isEmpty || service.browserState == .loaded else { return }
+        // Native visibility/display and teardown can enter a newer route.
+        routeTransition?.ticket = nil
+        if orderedIDs.isEmpty { cardTransitions.cancel(ticket) }
+        else { cardTransitions.commit(ticket, visibleItems: collectionView.visibleItems()) }
+        guard routeTransition?.id == route.id else { return }
+        routeTransition = nil
         onContentCommitted?()
     }
 
-    func beginRouteTransition(overlayHost: NSView, animated: Bool = true) {
+    @discardableResult
+    func beginRouteTransition(overlayHost: NSView, animated: Bool = true) -> Bool {
         pendingItems = nil
+        let route = UUID()
+        routeTransition = (route, nil)
         let ticket = cardTransitions.begin(.routeChange, collection: collectionView,
             overlayHost: overlayHost, policy: .online(animated: animated))
-        cardTransitionTicket = ticket
+        guard routeTransition?.id == route else { return false }
+        routeTransition?.ticket = ticket
         cardTransitions.prepareVisible(in: collectionView, for: ticket)
+        return routeTransition?.id == route
     }
 
     func cancelRouteTransition() {
-        if let ticket = cardTransitionTicket { cardTransitions.cancel(ticket) }
-        cardTransitionTicket = nil
+        guard routeTransition != nil else { return }
+        routeTransition = nil
+        cardTransitions.cancelAll()
     }
-
     func clearForRouteTransition() {
         pendingItems = nil; itemsByID = SteamWorkshopGridItems()
         var empty = NSDiffableDataSourceSnapshot<Section, String>(); empty.appendSections([.main])
@@ -507,7 +515,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             self?.applyPendingItemsIfReady()
         }
     }
-
     private func reloadVisibleMetadata(from previous: SteamWorkshopGridItems) {
         guard !previous.sharesRowStorage(with: itemsByID) else { return }
         for indexPath in collectionView.indexPathsForVisibleItems() {
@@ -532,7 +539,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             configureCell(cell, for: id)
         }
     }
-
     private func forceReloadVisiblePreviews() {
         for indexPath in collectionView.indexPathsForVisibleItems() {
             guard let id = dataSource.itemIdentifier(for: indexPath), id != SteamWorkshopBrowserFooterSupport.itemID else { continue }
@@ -541,7 +547,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             cell.forceReloadPreview()
         }
     }
-
     private func syncVisiblePreviewAnimationStates(isVisible: Bool) {
         for visibleItem in collectionView.visibleItems() {
             guard let item = visibleItem as? AppKitSteamWorkshopBrowserItem else { continue }
@@ -737,14 +742,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         guard let index = itemIndex(for: id) else { return nil }
         return IndexPath(item: index, section: 0)
     }
-
     private func cancelPreviewPrefetch() {
         previewPrefetchWorkItem?.cancel()
         previewPrefetchWorkItem = nil
         lastPrefetchOffsetY = nil
         previewPrefetch.cancelAll()
     }
-
     private func prioritizeVisibleItemsForHydration() {
         guard thumbnailDemandIsVisible else {
             cancelPreviewPrefetch(); return
@@ -758,7 +761,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         previewPrefetchWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: work)
     }
-
     private func prefetchCurrentViewport() {
         guard thumbnailDemandIsVisible else {
             cancelPreviewPrefetch(); return
@@ -807,7 +809,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         lastReportedClipWidth = width
         onClipWidthChange?(width)
     }
-
     private func scheduleLayoutItemSizeUpdate() {
         guard pendingLayoutItemSizeUpdate == false else { return }
         pendingLayoutItemSizeUpdate = true

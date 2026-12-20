@@ -190,22 +190,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             .sink { [weak self] _ in self?.gridView.resetSelection() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: service)
-            .sink { [weak self] notification in
-                guard let self else { return }
-                self.authorTransitionPending = true
-                self.authorTransitionWatchdog?.cancel()
-                let watchdog = DispatchWorkItem { [weak self] in
-                    guard let self, self.authorTransitionPending else { return }
-                    self.authorTransitionPending = false
-                    self.gridView.cancelRouteTransition()
-                    self.syncContent()
-                }
-                self.authorTransitionWatchdog = watchdog
-                DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: watchdog)
-                self.gridView.beginRouteTransition(overlayHost: self.contentHost, animated: self.animatesContentAppearance)
-                self.clearGridForAuthorTransition(allowRestoredRows: notification.userInfo?["returnsToBrowse"] as? Bool == true,
-                    watchdog: watchdog)
-            }
+            .sink { [weak self] notification in self?.beginAuthorRoute(notification) }
             .store(in: &cancellables)
         let syncPublishers: [AnyPublisher<Void, Never>] = [
             service.$displayedBrowserItems.map { _ in () }.eraseToAnyPublisher(),
@@ -230,6 +215,23 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
                 self.syncSelectedInspectorItem(self.service.selectedBrowserItem)
             }
             .store(in: &cancellables)
+    }
+
+    private func beginAuthorRoute(_ notification: Notification) {
+        authorTransitionPending = true
+        authorTransitionWatchdog?.cancel()
+        let watchdog = DispatchWorkItem { [weak self] in
+            guard let self, self.authorTransitionPending else { return }
+            self.authorTransitionPending = false
+            self.gridView.cancelRouteTransition()
+            self.syncContent()
+        }
+        authorTransitionWatchdog = watchdog
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: watchdog)
+        guard gridView.beginRouteTransition(overlayHost: contentHost, animated: animatesContentAppearance),
+              authorTransitionWatchdog === watchdog else { return }
+        clearGridForAuthorTransition(allowRestoredRows: notification.userInfo?["returnsToBrowse"] as? Bool == true,
+            watchdog: watchdog)
     }
 
     // MainActor publishers can emit several facts for one navigation. Read
