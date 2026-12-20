@@ -11,10 +11,27 @@ enum WebWallpaperHTMLTransformer {
         let valueRange: NSRange?
     }
 
-    private static let rawTextElementNames: Set<String> = [
-        "iframe", "noembed", "noframes", "noscript", "plaintext",
-        "script", "style", "textarea", "title", "xmp"
-    ]
+    private enum RawTextTag: String {
+        case iframe, noembed, noframes, noscript, plaintext
+        case script, style, textarea, title, xmp
+
+        static func at(_ start: Int, length: Int, in source: NSString) -> Self? {
+            switch (length, source.character(at: start) | 0x20) {
+            case (3, 120): return source.prefixAt("xmp", start) ? .xmp : nil
+            case (5, 115): return source.prefixAt("style", start) ? .style : nil
+            case (5, 116): return source.prefixAt("title", start) ? .title : nil
+            case (6, 105): return source.prefixAt("iframe", start) ? .iframe : nil
+            case (6, 115): return source.prefixAt("script", start) ? .script : nil
+            case (7, 110): return source.prefixAt("noembed", start) ? .noembed : nil
+            case (8, 110):
+                if source.prefixAt("noframes", start) { return .noframes }
+                return source.prefixAt("noscript", start) ? .noscript : nil
+            case (8, 116): return source.prefixAt("textarea", start) ? .textarea : nil
+            case (9, 112): return source.prefixAt("plaintext", start) ? .plaintext : nil
+            default: return nil
+            }
+        }
+    }
 
     static func lastLinkByteOffset(in data: Data) -> Int? {
         data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
@@ -58,17 +75,20 @@ enum WebWallpaperHTMLTransformer {
         in source: NSString, lastLinkByteOffset: Int, _ visit: (NSRange) -> Void
     ) {
         var cursor = 0
-        var rawTextElementName: String?
+        var rawTextElementName: RawTextTag?
 
         // A UTF-8 start offset is an upper bound on the UTF-16 position.
-        // Never truncate a tag: the full parser still decides what is eligible.
-        while cursor < source.length, cursor <= lastLinkByteOffset {
+        // Bound searches for candidate starts, not parsing an actual tag. In
+        // particular, a closing raw-text tag after the bound cannot expose a link.
+        let searchEnd = lastLinkByteOffset < source.length ? lastLinkByteOffset + 1 : source.length
+        while cursor < searchEnd {
             if let rawName = rawTextElementName {
-                if rawName == "plaintext" { break }
+                if rawName == .plaintext { break }
                 guard let closingOffset = rawTextClosingOffset(
-                    named: rawName,
+                    named: rawName.rawValue,
                     in: source,
-                    from: cursor
+                    from: cursor,
+                    before: searchEnd
                 ) else {
                     break
                 }
@@ -78,7 +98,7 @@ enum WebWallpaperHTMLTransformer {
                 continue
             }
 
-            let nextRange = NSRange(location: cursor, length: source.length - cursor)
+            let nextRange = NSRange(location: cursor, length: searchEnd - cursor)
             let lessThan = source.range(of: "<", options: [], range: nextRange).location
             guard lessThan != NSNotFound else { break }
 
@@ -96,16 +116,15 @@ enum WebWallpaperHTMLTransformer {
                 continue
             }
             cursor = NSMaxRange(tag.range)
-            guard let name = tag.name else { continue }
-            if name == "link" { visit(tag.range) }
-            if rawTextElementNames.contains(name) { rawTextElementName = name }
+            if tag.isLink { visit(tag.range) }
+            rawTextElementName = tag.rawText
         }
     }
 
     private static func consumeTag(
         in source: NSString,
         at offset: Int
-    ) -> (range: NSRange, name: String?)? {
+    ) -> (range: NSRange, isLink: Bool, rawText: RawTextTag?)? {
         guard offset < source.length, source.character(at: offset) == 60 else { return nil }
         var index = offset + 1
         guard index < source.length else { return nil }
@@ -113,7 +132,7 @@ enum WebWallpaperHTMLTransformer {
         let firstCharacter = source.character(at: index)
         if firstCharacter == 33 || firstCharacter == 63 {
             guard let end = tagClosingOffset(in: source, from: index + 1) else { return nil }
-            return (NSRange(location: offset, length: end - offset + 1), nil)
+            return (NSRange(location: offset, length: end - offset + 1), false, nil)
         }
 
         let isClosing = firstCharacter == 47
@@ -126,11 +145,11 @@ enum WebWallpaperHTMLTransformer {
               let end = tagClosingOffset(in: source, from: index) else {
             return nil
         }
-        let nameRange = NSRange(location: nameStart, length: index - nameStart)
-        return (
-            NSRange(location: offset, length: end - offset + 1),
-            isClosing ? nil : source.substring(with: nameRange).lowercased()
-        )
+        let range = NSRange(location: offset, length: end - offset + 1)
+        guard !isClosing else { return (range, false, nil) }
+        let nameLength = index - nameStart
+        if nameLength == 4 && source.prefixAt("link", nameStart) { return (range, true, nil) }
+        return (range, false, RawTextTag.at(nameStart, length: nameLength, in: source))
     }
 
     private static func tagClosingOffset(in source: NSString, from offset: Int) -> Int? {
@@ -153,12 +172,13 @@ enum WebWallpaperHTMLTransformer {
     private static func rawTextClosingOffset(
         named name: String,
         in source: NSString,
-        from offset: Int
+        from offset: Int,
+        before searchEnd: Int
     ) -> Int? {
         let needle = "</\(name)"
         var searchStart = offset
-        while searchStart < source.length {
-            let searchRange = NSRange(location: searchStart, length: source.length - searchStart)
+        while searchStart < searchEnd {
+            let searchRange = NSRange(location: searchStart, length: searchEnd - searchStart)
             let match = source.range(of: needle, options: [.caseInsensitive], range: searchRange)
             guard match.location != NSNotFound else { return nil }
             let boundary = NSMaxRange(match)
@@ -349,5 +369,16 @@ enum WebWallpaperHTMLTransformer {
         (character >= 48 && character <= 57) ||
             (character >= 65 && character <= 90) ||
             (character >= 97 && character <= 122)
+    }
+}
+
+private extension NSString {
+    func prefixAt(_ needle: StaticString, _ start: Int) -> Bool {
+        needle.withUTF8Buffer { letters in
+            for offset in 0..<letters.count where (character(at: start + offset) | 0x20) != UInt16(letters[offset]) {
+                return false
+            }
+            return true
+        }
     }
 }
