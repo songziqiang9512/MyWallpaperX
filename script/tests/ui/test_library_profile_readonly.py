@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class LibraryProfileReadOnlyTests(unittest.TestCase):
     def test_recovery_organization_and_import_ui_denial(self):
         paths = [ROOT / p for p in (
-            "script/tests/fixtures/LibraryProfileReadOnlyHarness.swift",
+            "script/tests/fixtures/ui/LibraryProfileReadOnlyHarness.swift",
             "MyWallpaperX/App/WallpaperLibraryCommands.swift",
             "MyWallpaperX/App/WallpaperLibraryImportCoordinator.swift",
             "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",

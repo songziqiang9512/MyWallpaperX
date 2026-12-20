@@ -19,7 +19,7 @@ class SceneSystemMediaIPCTests(unittest.TestCase):
                 ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMediaThumbnailInbox.swift',
                 IPC / 'SceneDaemonMediaProtocol.swift', IPC / 'SceneDaemonMediaReceiver.swift',
                 IPC / 'SceneDaemonClient+SystemMedia.swift',
-                ROOT / 'script/tests/fixtures/SceneSystemMediaIPCChecks.swift',
+                ROOT / 'script/tests/fixtures/scene/SceneSystemMediaIPCChecks.swift',
             ]
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
                 '-strict-concurrency=complete', '-warnings-as-errors',

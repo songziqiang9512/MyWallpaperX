@@ -11,7 +11,7 @@ SOURCES = [
     ROOT / "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner+Startup.swift",
     ROOT / "MyWallpaperX/App/Debug/DebugSceneStartupMeasurement.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
-    ROOT / "script/tests/fixtures/SceneStartupCrossRuntimeHarness.swift",
+    ROOT / "script/tests/fixtures/scene/SceneStartupCrossRuntimeHarness.swift",
 ]
 
 

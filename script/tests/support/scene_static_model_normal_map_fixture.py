@@ -4,7 +4,7 @@ import json
 
 from script.tests.support import scene_static_model_parts_fixture as parts
 
-HARNESS = parts.REPO / "script/tests/fixtures/SceneStaticModelNormalChecks.swift"
+HARNESS = parts.REPO / "script/tests/fixtures/scene/model/SceneStaticModelNormalChecks.swift"
 
 def cases():
     def row(name, **changes):

@@ -2,7 +2,7 @@
 """视频详情面板预览不随资源补齐刷新（问题 6）的行为测试。
 
 编译真实 VideoLibraryInspectorView + 共享 UI/缓存依赖，配最小 manager 桩
-（script/tests/fixtures/VideoInspectorPreviewHarness.swift），断言：
+（script/tests/fixtures/library/VideoInspectorPreviewHarness.swift），断言：
 - 初始缺图后缩略图生成完成，无需重开面板即显示预览；
 - 无关 publish 不破坏已显示预览；
 - 资源替换清空旧图、新源缩略图后到再次刷新；
@@ -43,7 +43,7 @@ METADATA_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/Wall
 PROVIDER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift"
 PIPELINE_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CachePipeline.swift"
 MANAGER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
-INSPECTOR_HARNESS_SOURCE = REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorPreviewHarness.swift"
+INSPECTOR_HARNESS_SOURCE = REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorPreviewHarness.swift"
 HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorHostViewController.swift"
 TOOLBAR_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
 INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
@@ -54,12 +54,12 @@ INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     FADING_SCROLL_SOURCE, FOOTER_METRICS_SOURCE, REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorBadgeView.swift",
     INSPECTOR_SUPPORT_SOURCE, INSPECTOR_VIEW_FACTORY_SOURCE, INSPECTOR_VIEW_SOURCE, METADATA_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/VideoTrackMetadataFixtures.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/library/VideoTrackMetadataFixtures.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/WallpaperInspectorActions.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/FinderRevealCoordinator.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
-    INSPECTOR_HARNESS_SOURCE, REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorHostBackfillChecks.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorSourceRevisionChecks.swift",
+    INSPECTOR_HARNESS_SOURCE, REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorHostBackfillChecks.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorSourceRevisionChecks.swift",
     HOST_VIEW_SOURCE, TOOLBAR_SOURCE,
     *[REPOSITORY_ROOT / "MyWallpaperX" / name for name in (
         "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",
@@ -67,7 +67,7 @@ INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
         "Shared/UI/WallpaperGridScrollView.swift",
         "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift", "Shell/InspectorDetailContainerViewController.swift",
         "Shared/UI/ModuleFocusable.swift", "Shared/Components/WallpaperCardControlsView.swift",
-        "Shared/Components/WallpaperCardSupportViews.swift")], REPOSITORY_ROOT / "script/tests/fixtures/NativeAppHarness.swift"]
+        "Shared/Components/WallpaperCardSupportViews.swift")], REPOSITORY_ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"]
 
 def prepare_inspector_sources(workdir: pathlib.Path, *, observe: bool = True) -> list[pathlib.Path]:
     sources = []

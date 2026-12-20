@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / 'MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift'
-FIXTURE = ROOT / 'script/tests/fixtures/PixabayDownloadedThumbnailHarness.swift'
+FIXTURE = ROOT / 'script/tests/fixtures/library/PixabayDownloadedThumbnailHarness.swift'
 
 
 def declaration(source, signature):

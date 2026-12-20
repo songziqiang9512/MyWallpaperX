@@ -28,14 +28,14 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                  "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
                  "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
                  "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
-                 "script/tests/fixtures/OnlineImageLibraryAppStub.swift",
+                 "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift",
                  "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift",
                  "MyWallpaperX/App/WallpaperLibraryWorkspace.swift",
-                 "script/tests/fixtures/WallpaperLibraryWorkspaceHarness.swift"]
+                 "script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift"]
         extra = ["MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift",
-                 "script/tests/fixtures/WallpaperLibraryRotationSourceChecks.swift",
+                 "script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift",
                  "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
                  "script/tests/ui/test_wallpaper_library_query.py"]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths + extra}

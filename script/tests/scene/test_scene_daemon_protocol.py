@@ -929,7 +929,7 @@ class SceneDaemonProtocolTests(unittest.TestCase):
 
 
     def test_actual_runtime_retirement_inbox_and_audio_scope(self) -> None:
-        fixture = ROOT / "script/tests/fixtures/SceneDaemonRequestRetirementHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/scene/SceneDaemonRequestRetirementHarness.swift"
         runtime = RUNTIME.read_text(encoding="utf-8")
         template = fixture.read_text(encoding="utf-8")
         markers = ("    private func drainPendingCommands()",

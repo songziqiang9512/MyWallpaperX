@@ -13,8 +13,8 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [ROOT / 'MyWallpaperX/Models/WallpaperReference.swift',
            ROOT / 'MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift',
-           ROOT / 'script/tests/fixtures/UserCollectionsSQLiteFaultHarness.swift']
-SHIM = ROOT / 'script/tests/fixtures/UserCollectionsSQLiteFault.c'
+           ROOT / 'script/tests/fixtures/ui/UserCollectionsSQLiteFaultHarness.swift']
+SHIM = ROOT / 'script/tests/fixtures/ui/UserCollectionsSQLiteFault.c'
 CHECKS = {'database_error_reported', 'original_full_error_retained',
           'rollback_io_error_retained', 'first_create_injected_once',
           'rollback_injected_once', 'failed_open_closes_exactly_once',

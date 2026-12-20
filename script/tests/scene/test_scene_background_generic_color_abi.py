@@ -21,7 +21,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = runpy.run_path(str(Path(__file__).with_name(
     "test_scene_resolved_material_program_finalizer.py")))
 SOURCES = list(dict.fromkeys([*FIXTURE["SWIFT_SOURCES"], FIXTURE["SUPPORT_SOURCE"]]))
-NAMED_PROVIDER_FIXTURE = REPOSITORY_ROOT / "script/tests/fixtures/SceneNamedProviderColorBoundaryProbe.swift"
+NAMED_PROVIDER_FIXTURE = REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneNamedProviderColorBoundaryProbe.swift"
 
 HARNESS = r'''
 import Foundation

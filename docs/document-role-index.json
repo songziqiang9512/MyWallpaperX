@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "71b6c296f8f4571fc261dc143a04a63bea94da756be62e9428f282bb014e5093",
+        "sourceSHA256": "23017c0d7daf813c44286a8f390f9f664cf7f8bf416f0d5d10ec02647cff6a2d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "scope": "按使用方组织的测试夹具、验证入口及跨目录引用。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
@@ -159,9 +159,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4a3e371f2cc8f9060432cd474b01262daa266af128a533654db8352ef4f02660",
+        "sourceSHA256": "0d87eb3351bf43b9d5b4ac087ff0dfec9a969fa93f3c8de0baa6887ade425fa7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "scope": "按使用方组织的测试夹具、验证入口及跨目录引用。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-19",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2780c0dadc7d54842e7a2b3f921b18d7bb9d7b31067495af99fd118018b7bfe9",
+        "sourceSHA256": "58d8fff44764789f699c97b430018f55cff1e466f4b76e7a674270f0c4dbf387",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对系统声音消费、频谱交付、形变图像的缩小过滤、纹理分档及 GPU 读回入口。本次另核预算退档的单共享尺寸捷径。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。"
+        "scope": "按使用方组织的测试夹具、验证入口及跨目录引用。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {

@@ -737,7 +737,7 @@ class ScenePerformanceCounterHubTests(unittest.TestCase):
     def test_shadow_encode_records_bind_and_draw_only_for_accepted_commands(self) -> None:
         from unittest.mock import patch
         from script.tests.scene import test_scene_spot_model_shadow as spot
-        fixture = REPOSITORY_ROOT / 'script/tests/fixtures/SceneShadowTelemetryHarness.swift'
+        fixture = REPOSITORY_ROOT / 'script/tests/fixtures/scene/model/SceneShadowTelemetryHarness.swift'
         support = ('import Foundation\nimport Metal\nimport simd\n' + spot.model.LIGHTING_STUB
                    + '\nenum SceneGPUStageTimestampHook { static func drew(_ encoder: MTLRenderCommandEncoder) {} }\n'
                    + fixture.read_text())

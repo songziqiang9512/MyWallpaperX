@@ -16,7 +16,7 @@ class SceneParticlePlaybackAuthorTests(unittest.TestCase):
         cls.binary = Path(cls.workspace.name) / "author"
         sources = [SCRIPT / "SceneQuickJS.c", *sorted(SCRIPT.glob("SceneQuickJS*Host.c")),
                    *[SCRIPT / "QuickJSNG" / name for name in ("quickjs.c", "dtoa.c", "libregexp.c", "libunicode.c")],
-                   FIXTURES / "SceneParticlePlaybackQuickJSHarness.c"]
+                   FIXTURES / "scene/particles/SceneParticlePlaybackQuickJSHarness.c"]
         result = subprocess.run(["clang", "-std=c11", "-O0", "-I", str(SCRIPT), "-I", str(SCRIPT / "QuickJSNG"),
                                  *map(str, sources), "-lm", "-o", str(cls.binary)], capture_output=True, text=True)
         if result.returncode:
@@ -28,7 +28,7 @@ class SceneParticlePlaybackAuthorTests(unittest.TestCase):
         cls.workspace.cleanup()
 
     def run_author(self, scenario):
-        return subprocess.run([str(self.binary), str(FIXTURES / "SceneParticlePlaybackAuthorFixture.js"), str(scenario)],
+        return subprocess.run([str(self.binary), str(FIXTURES / "scene/particles/SceneParticlePlaybackAuthorFixture.js"), str(scenario)],
                               capture_output=True, text=True)
 
     def test_real_layer_handle_control(self):

@@ -15,7 +15,7 @@ class SteamClientLifecycleTests(unittest.TestCase):
     def test_native_browser_visibility_drives_the_existing_idle_gate(self):
         view = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift').read_text()
         service = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift').read_text()
-        fixture = (ROOT / 'script/tests/fixtures/SteamBrowseVisibilityHarness.swift').read_text()
+        fixture = (ROOT / 'script/tests/fixtures/steam/SteamBrowseVisibilityHarness.swift').read_text()
         fixture = fixture.replace('// ACTUAL_DEMAND_STATE', next(line for line in service.splitlines()
             if 'private(set) var browsePanelAttachmentCount =' in line))
         fixture = fixture.replace('// ACTUAL_DEMAND_METHODS', '\n'.join(method(service, signature) for signature in (
@@ -31,7 +31,7 @@ class SteamClientLifecycleTests(unittest.TestCase):
             source.write_text(fixture)
             executable = prepare_native_app(work, 'SteamBrowseVisibility')
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
-                str(source), str(ROOT / 'script/tests/fixtures/NativeAppHarness.swift'),
+                str(source), str(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift'),
                 str(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamHelperIdleReaper.swift'),
                 '-module-cache-path', str(work / 'modules'), '-o', str(executable)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
@@ -62,7 +62,7 @@ class SteamClientLifecycleTests(unittest.TestCase):
             "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamHelperIdleReaper.swift",
-            "script/tests/fixtures/SteamServiceClientLifecycleHarness.swift",
+            "script/tests/fixtures/steam/SteamServiceClientLifecycleHarness.swift",
         ]
         with tempfile.TemporaryDirectory(prefix="mwx-steam-client-") as directory:
             executable = pathlib.Path(directory) / "client-tests"

@@ -12,9 +12,9 @@ from script.tests.scene.test_scene_property_binding_program import SWIFT_SOURCES
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition'
-HARNESS = ROOT / 'script/tests/fixtures/SceneBloomPostProcessHarness.swift'
+HARNESS = ROOT / 'script/tests/fixtures/scene/SceneBloomPostProcessHarness.swift'
 BLOOM_CHECKS = tuple(ROOT / 'script/tests/fixtures' / name for name in (
-    'SceneHDRBloomAttachmentChecks.swift', 'SceneStandardBloomResizeChecks.swift'))
+    'scene/SceneHDRBloomAttachmentChecks.swift', 'scene/SceneStandardBloomResizeChecks.swift'))
 FAULT_HEADER = r'''
 #import <Metal/Metal.h>
 NS_ASSUME_NONNULL_BEGIN

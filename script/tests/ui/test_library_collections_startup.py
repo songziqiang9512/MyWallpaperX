@@ -19,7 +19,7 @@ class LibraryCollectionsStartupTests(unittest.TestCase):
         paths = ["MyWallpaperX/Models/WallpaperReference.swift",
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift",
                  "MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift",
-                 "script/tests/fixtures/LibraryCollectionsStartupHarness.swift"]
+                 "script/tests/fixtures/ui/LibraryCollectionsStartupHarness.swift"]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-collections-startup-", dir="/private/tmp") as directory:
             work = Path(directory)

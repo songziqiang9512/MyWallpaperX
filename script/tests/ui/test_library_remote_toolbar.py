@@ -162,7 +162,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         app = ROOT / 'MyWallpaperX/App/WallpaperLibraryOnlineImages.swift'
         commands = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
         recovery = ROOT / 'MyWallpaperX/App/WallpaperLibraryDownloadRecovery.swift'
-        fixture = ROOT / 'script/tests/fixtures/OnlineImageMenuHarness.swift'
+        fixture = ROOT / 'script/tests/fixtures/library/OnlineImageMenuHarness.swift'
         sources = [ROOT / 'MyWallpaperX' / path for path in [
             'Shared/Components/ActionMenuItem.swift', 'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',
             'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift', 'Core/OnlineImages/OnlineImageModels.swift',
@@ -257,7 +257,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
 
     def test_signout_service_keeps_confirmed_account_intent(self):
         service = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'
-        fixture = ROOT / 'script/tests/fixtures/LibraryToolbarSignoutHarness.swift'
+        fixture = ROOT / 'script/tests/fixtures/ui/LibraryToolbarSignoutHarness.swift'
         parser = ROOT / 'script/tests/steam/test_steam_library_interactions.py'
         paths = [service, fixture, parser, CATALOG, Path(__file__)]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
@@ -311,11 +311,11 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Modules/Pixabay/Toolbar/PixabayFilterPanel.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]
-        paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
-        paths.append(ROOT / 'script/tests/fixtures/NativeFilterPanelSnapshot.swift')
-        paths.append(ROOT / 'script/tests/fixtures/ToolbarMenuAnchorChecks.swift')
-        paths.append(ROOT / 'script/tests/fixtures/SteamKeywordToolbarChecks.swift')
-        fixture = ROOT / 'script/tests/fixtures/LibraryRemoteToolbarHarness.swift'
+        paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
+        paths.append(ROOT / 'script/tests/fixtures/ui/NativeFilterPanelSnapshot.swift')
+        paths.append(ROOT / 'script/tests/fixtures/ui/ToolbarMenuAnchorChecks.swift')
+        paths.append(ROOT / 'script/tests/fixtures/steam/SteamKeywordToolbarChecks.swift')
+        fixture = ROOT / 'script/tests/fixtures/ui/LibraryRemoteToolbarHarness.swift'
         tasks = ROOT / 'MyWallpaperX/App/DownloadTasksController.swift'
         models = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift'
         service = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'

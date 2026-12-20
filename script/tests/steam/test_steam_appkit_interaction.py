@@ -515,7 +515,7 @@ final class TestItem: NSCollectionViewItem {
             sources = self._download_ui_sources(folder)
             sources += [ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
                         ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
-                        ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift']
+                        ROOT / 'script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift']
             path = folder / 'Harness.swift'
             path.write_text(harness)
             binary = folder / 'harness'

@@ -22,7 +22,7 @@ class ScenePreviousCompositeScaleTests(unittest.TestCase):
         bundle = compiler.fixture_compiler_bundle(root)
         support = root / "Support.swift"
         support.write_text(material.SUPPORT)
-        fixture = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePreviousCompositeScaleHarness.swift"
+        fixture = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/ScenePreviousCompositeScaleHarness.swift"
         harness = root / "RulerHarness.swift"
         harness.write_text(material.COORDINATE_HARNESS + fixture.read_text())
         sources = [*compiler.fixture_sources(root, bundle, compiler.GENERIC_SOURCES), support, harness]

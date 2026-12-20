@@ -154,19 +154,19 @@ SWIFT_SOURCES = [
 
 
 HARNESS_SOURCES = [
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleLayerImageCompilerChecks.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleMultipleRendererHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeLifecycleHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeChildrenHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeEventsHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeControlPointsHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeWorldFramesHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeTranslationHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeWorldPointerHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeRopeHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeRenderingHarness.swift",
-    Path(__file__).resolve().parents[1] / "fixtures/SceneParticleRuntimeAuthorSamplesHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleLayerImageCompilerChecks.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleMultipleRendererHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeLifecycleHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeChildrenHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeEventsHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeControlPointsHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeWorldFramesHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeTranslationHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeWorldPointerHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeRopeHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeRenderingHarness.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleRuntimeAuthorSamplesHarness.swift",
 ]
 
 

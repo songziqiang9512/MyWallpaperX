@@ -18,10 +18,10 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneParallaxDepthDefaultChecks.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneUserShortcutFallbackChecks.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneUserPropertyResolutionStub.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelMaterialBindingUnavailableStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneParallaxDepthDefaultChecks.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/script/SceneUserShortcutFallbackChecks.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/script/SceneUserPropertyResolutionStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelMaterialBindingUnavailableStub.swift",
     SOURCE_ROOT / "Runtime/Frame/SceneStaticModelMaterialBindings.swift",
     SOURCE_ROOT / "Runtime/Frame/SceneMaterialRenderState.swift",
     SOURCE_ROOT / "Compilation/Material/SceneMaterialRenderState+Compilation.swift",

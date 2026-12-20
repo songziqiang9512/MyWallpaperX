@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [
     ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift",
-    ROOT / "script/tests/fixtures/PlaybackPerformanceProfileProperties.swift",
+    ROOT / "script/tests/fixtures/playback/PlaybackPerformanceProfileProperties.swift",
 ]
 
 

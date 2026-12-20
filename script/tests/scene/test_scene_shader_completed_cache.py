@@ -28,7 +28,7 @@ from script.tests.scene.test_scene_generic_shader_program_artifact import (
 )
 
 
-HARNESS = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneShaderCompletedCacheHarness.swift"
+HARNESS = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneShaderCompletedCacheHarness.swift"
 SWIFT_SOURCES = list(dict.fromkeys([
     *ARTIFACT_SOURCES,
     *scene_swift_sources("authored_shader_preparation_implementation"),

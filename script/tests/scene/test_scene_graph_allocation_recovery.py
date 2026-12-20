@@ -14,7 +14,7 @@ from script.tests.scene import test_scene_offscreen_texture_pool as pool_support
 from script.tests.scene.test_scene_directional_shadow import run_swift
 
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene_graph_allocation_recovery.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/graph/scene_graph_allocation_recovery.swift"
 
 
 class SceneGraphAllocationRecoveryTests(unittest.TestCase):

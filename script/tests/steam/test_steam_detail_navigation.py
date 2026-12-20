@@ -135,7 +135,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 'WallpaperLibrarySheetPresentation.swift')]
             sources += [ROOT / 'MyWallpaperX/Models' / name for name in
                 ('WallpaperReference.swift', 'WallpaperContent.swift', 'WallpaperLibraryPage.swift')]
-            sources.append(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift')
+            sources.append(ROOT / 'script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift')
             binary = work / 'checks'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-swift-version', '5',
                 '-default-isolation', 'MainActor', *map(str, sources), str(actual), '-o', str(binary)],
@@ -181,7 +181,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 'static func detailCacheFileURL(id: String) -> URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"]!).appendingPathComponent(id + ".json") }\n'
                 + method(cache, '    nonisolated static func loadDetailCache(') + '\n'
                 + method(cache, '    nonisolated static func loadDetailCacheSnapshot(') + '\n}')
-            wire = (ROOT / 'script/tests/fixtures/SteamQueryHarness.swift').read_text()
+            wire = (ROOT / 'script/tests/fixtures/steam/SteamQueryHarness.swift').read_text()
             fragments.append(method(wire, 'final class QueryTransport'))
             fragments.append(browse[browse.index('@MainActor\nfinal class SteamKitBrowseStore'):])
             start = browse.index('extension SteamWorkshopBrowserItem {')
@@ -222,7 +222,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             actual = work/'ActualOwners.swift'
             actual.write_text('\n'.join(fragments))
             fixture = work/'SteamDetailNavigationHarness.swift'
-            fixture.write_text((ROOT/'script/tests/fixtures/SteamDetailNavigationHarness.swift').read_text()
+            fixture.write_text((ROOT/'script/tests/fixtures/steam/SteamDetailNavigationHarness.swift').read_text()
                 .replace('// ACTUAL_BROWSE_FEEDBACK', feedback)
                 .replace('// ACTUAL_GRID_STATE', method(controls, '    static func gridState(')))
             sources = [ROOT/'MyWallpaperX/Models/WallpaperReference.swift', ROOT/'MyWallpaperX/Models/WallpaperContent.swift',

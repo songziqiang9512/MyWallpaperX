@@ -40,9 +40,9 @@ PARAMETER_SOURCES = list(dict.fromkeys([
     SCENE_ROOT / "Systems/Puppet/ScenePuppetAnimationControl.swift",
     SCENE_ROOT / "Format/SceneMdlPuppetAnimationReader.swift",
 ]))
-PARAMETER_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePuppetParameterTimelineChecks.swift"
-REFERENCE_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePuppetReferenceEquivalenceChecks.swift"
-PARAMETER_CARRIERS = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneTimelineTargetCompilerHarness.swift").read_text().split("@main", 1)[0]
+PARAMETER_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/ScenePuppetParameterTimelineChecks.swift"
+REFERENCE_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/ScenePuppetReferenceEquivalenceChecks.swift"
+PARAMETER_CARRIERS = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/script/SceneTimelineTargetCompilerHarness.swift").read_text().split("@main", 1)[0]
 
 def prepare_reference_asset(directory: Path) -> None:
     """Read only the scene declaration and one MDL; real media stays untouched."""

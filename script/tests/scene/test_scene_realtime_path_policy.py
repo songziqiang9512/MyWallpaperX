@@ -107,7 +107,7 @@ class SceneRealtimePathPolicyTests(unittest.TestCase):
             compiled = subprocess.run([
                 "xcrun", "swiftc", "-parse-as-library",
                 str(SCENE / "Rendering/Composition/SceneDynamicLayerRenderTopologyCache.swift"),
-                str(ROOT / "script/tests/fixtures/SceneDynamicTopologyProjectionHarness.swift"),
+                str(ROOT / "script/tests/fixtures/scene/SceneDynamicTopologyProjectionHarness.swift"),
                 "-module-cache-path", str(root / "modules"), "-o", str(binary),
             ], capture_output=True, text=True, timeout=60)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)

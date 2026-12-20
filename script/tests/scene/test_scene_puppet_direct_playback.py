@@ -16,7 +16,7 @@ import unittest
 
 from script.tests.scene.test_scene_puppet_playback import SCENE_ROOT, SWIFT_SOURCES
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePuppetDirectPlaybackHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/ScenePuppetDirectPlaybackHarness.swift"
 METAL_PIPELINE = SCENE_ROOT / "Rendering/Metal/SceneMetalPipeline.swift"
 EXTRA_SOURCES = [
     "Format/SceneMdlStaticModel.swift", "Format/SceneMdlPuppetAttachmentReader.swift",

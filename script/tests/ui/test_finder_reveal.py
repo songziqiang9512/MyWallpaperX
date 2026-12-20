@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class FinderRevealTests(unittest.TestCase):
     def test_native_notification_timer_return_and_cancellation_boundaries(self):
         product = ROOT / "MyWallpaperX/Shared/UI/FinderRevealCoordinator.swift"
-        fixture = ROOT / "script/tests/fixtures/FinderRevealHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/FinderRevealHarness.swift"
         inputs = [product, fixture, Path(__file__).resolve()]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         source = product.read_text().replace("import AppKit\n", "")

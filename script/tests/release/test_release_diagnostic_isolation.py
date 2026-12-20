@@ -212,7 +212,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
     def test_shared_audio_keeps_real_configuration_without_diagnostic_frame_or_release_readback(self):
         source = ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureDeviceFactory.swift"
         capture = ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureBuffer.swift"
-        checks = ROOT / "script/tests/fixtures/SystemAudioDiagnosticBoundaryChecks.swift"
+        checks = ROOT / "script/tests/fixtures/playback/SystemAudioDiagnosticBoundaryChecks.swift"
         parent = os.environ.get("MWX_AUDIO_MEDIA_DIAGNOSTIC_EVIDENCE")
         if parent:
             Path(parent).mkdir(parents=True, exist_ok=True)

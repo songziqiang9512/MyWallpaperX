@@ -13,7 +13,7 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [ROOT / 'MyWallpaperX/Models/WallpaperReference.swift',
            ROOT / 'MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift',
-           ROOT / 'script/tests/fixtures/UserCollectionsStoreHarness.swift']
+           ROOT / 'script/tests/fixtures/ui/UserCollectionsStoreHarness.swift']
 
 
 class UserCollectionsStoreTests(unittest.TestCase):

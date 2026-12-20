@@ -12,7 +12,7 @@ from script.tests.scene.test_scene_prepared_script_resource_catalog import swift
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 RESOLVER = SCENE / "Compilation/Material/SceneResolvedMaterialRuntimeLoopBoundResolver.swift"
-FIXTURE = ROOT / "script/tests/fixtures/SceneRuntimeLoopBoundProducerChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneRuntimeLoopBoundProducerChecks.swift"
 
 
 def fixture_support():

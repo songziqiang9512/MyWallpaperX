@@ -36,10 +36,10 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             'Shared/UI/WallpaperInspectorActions.swift',
             'App/WallpaperLibraryRelationshipUndo.swift')]
         commands = (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text()
-        paths.append(ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift')
+        paths.append(ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift')
         factory = '\n'.join(declaration(commands, signature) for signature in (
             '    func makePrimaryAction(', '    func makeApplyAction(', '    func stop(', '    func playDisplayed('))
-        fixture = (ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift').read_text()
+        fixture = (ROOT / 'script/tests/fixtures/ui/WallpaperLibraryCommandTransactionsHarness.swift').read_text()
         # The unrelated published-state UI leaf does no I/O in removal tests;
         # actual publication/leases have their own production integration gate.
         fixture += """
@@ -84,14 +84,14 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         hides += '\n' + '\n'.join(declaration(catalog, signature) for signature in (
             '    func hideDownloads(', '    func downloadHideRevisions(', '    func restoreDownload(', '    private func publishDownloadHides('))
         workspace_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryWorkspace.swift'
-        restoration_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryRestorationChecks.swift'
-        image_removal_fixture = ROOT / 'script/tests/fixtures/OnlineImageCommandRemovalChecks.swift'
+        restoration_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRestorationChecks.swift'
+        image_removal_fixture = ROOT / 'script/tests/fixtures/library/OnlineImageCommandRemovalChecks.swift'
         fixture += '\n' + restoration_fixture.read_text() + '\n' + image_removal_fixture.read_text()
         fixture = fixture.replace('// ACTUAL_DOWNLOAD_HIDES', hides)
         fixture = fixture.replace('// ACTUAL_HIDE_REVISIONS', declaration(workspace_path.read_text(), '    func libraryHideRevisions('))
         organization_path = ROOT / 'MyWallpaperX/Shell/PlaylistOrganizationActions.swift'
-        completion_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryOrganizationCompletionChecks.swift'
-        recent_sidebar_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryRecentMenuChecks.swift'
+        completion_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryOrganizationCompletionChecks.swift'
+        recent_sidebar_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRecentMenuChecks.swift'
         # The real action owner and SQLite transactions run here. The editor
         # is a controlled draft UI; its native lifecycle has a separate gate.
         fixture += '\n' + organization_path.read_text() + '\n' + completion_fixture.read_text()
@@ -106,7 +106,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         end = composition.index(binding_end, start) + len(binding_end)
         self.assertEqual(fixture.count('// ACTUAL_STEAM_NAVIGATION_BINDING'), 1)
         fixture = fixture.replace('// ACTUAL_STEAM_NAVIGATION_BINDING', composition[start:end])
-        projection_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift'
+        projection_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryCompositionProjectionChecks.swift'
         fixture += '\n' + projection_fixture.read_text().replace('RenderSignature', 'WallpaperLibraryRenderSignature')
         inspector_start = composition.index('    lazy var inspector = WallpaperLibraryInspectorCoordinator(')
         inspector_end = composition.index('    lazy var adapter:', inspector_start)
@@ -132,7 +132,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace('// ACTUAL_RENDER_SIGNATURE', signature)
         fixture = fixture.replace('// ACTUAL_FILE_DROP_BINDING', declaration(composition, '    private func configureFileDrop('))
         grid_path = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
-        grid_fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryGridDragChecks.swift'
+        grid_fixture_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryGridDragChecks.swift'
         grid = grid_path.read_text()
         fixture = fixture.replace('// ACTUAL_FILE_DROP_RECEIPT', '\n'.join(declaration(grid, signature) for signature in (
             '    func collectionView(_ collectionView: NSCollectionView, validateDrop',
@@ -146,7 +146,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '    private func bindSelectedBrowserAction(', '    func selectedBrowserOrganizationActions(')))
         fixture = fixture.replace('// ACTUAL_STEAM_ORGANIZATION', declaration(steam_path.read_text(), '    struct OrganizationPresentation'))
         inputs = paths + [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift',
-                          ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, signature_path, steam_path,
+                          ROOT / 'script/tests/fixtures/ui/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, signature_path, steam_path,
                           grid_path, grid_fixture_path, restoration_fixture, image_removal_fixture, projection_fixture,
                           organization_path, completion_fixture, recent_sidebar_fixture, catalog_path, workspace_path, CATALOG, Path(__file__),
                           ROOT / 'script/tests/ui/test_wallpaper_library_query.py']

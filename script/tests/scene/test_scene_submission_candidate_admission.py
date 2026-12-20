@@ -11,7 +11,7 @@ PRODUCT = ROOT / (
     "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/"
     "SceneResolvedMaterialSubmissionCoordinator+FrameCommit.swift"
 )
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/SceneSubmissionCandidateAdmissionHarness.swift"
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scene/SceneSubmissionCandidateAdmissionHarness.swift"
 
 
 class SceneSubmissionCandidateAdmissionTests(unittest.TestCase):

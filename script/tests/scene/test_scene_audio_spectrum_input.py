@@ -29,7 +29,7 @@ GRAPH_PREPARATION_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialGraphExecutor+Preparation.swift"
 )
 
-HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/SceneAudioSpectrumInputHarness.swift").read_text(encoding="utf-8")
+HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneAudioSpectrumInputHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneAudioSpectrumInputTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class SceneAudioSpectrumInputTests(unittest.TestCase):
                 str(SNAPSHOT_SOURCE),
                 str(CAPTURE_BUFFER_SOURCE),
                 str(ANALYZER_SOURCE),
-                str(REPOSITORY_ROOT / "script/tests/fixtures/SystemAudioSpectrumTestCapture.swift"),
+                str(REPOSITORY_ROOT / "script/tests/fixtures/shared/SystemAudioSpectrumTestCapture.swift"),
                 str(harness),
                 "-o",
                 str(binary),

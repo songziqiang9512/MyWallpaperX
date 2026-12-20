@@ -1,6 +1,5 @@
 """Actual terminal owner: attachment pixels, preparation faults and budget order."""
 import unittest
-from pathlib import Path
 
 from script.tests.scene.test_scene_persistent_color_output import _compile_and_run
 
@@ -8,9 +7,7 @@ from script.tests.scene.test_scene_persistent_color_output import _compile_and_r
 class ScenePersistentColorAttachmentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        name = "ScenePersistentColorAttachmentHarness.swift"
-        source = (Path(__file__).resolve().parents[1] / "fixtures" / name).read_text()
-        cls.result = _compile_and_run(name, source=source)
+        cls.result = _compile_and_run("scene/ScenePersistentColorAttachmentHarness.swift")
 
     def test_frame_eligibility_preserves_upstream_budget_and_lazy_demand(self):
         for name, passed in self.result["admissionChecks"].items():

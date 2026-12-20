@@ -18,7 +18,7 @@ DIAGNOSTICS = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics"
 SOURCES = [
     DIAGNOSTICS / "SceneFramePerformanceTelemetry.swift",
     DIAGNOSTICS / "SceneGPUStageTimestampObservation.swift",
-    ROOT / "script/tests/fixtures/SceneGPUStageTimestampChecks.swift",
+    ROOT / "script/tests/fixtures/scene/SceneGPUStageTimestampChecks.swift",
 ]
 EXPECTED_FACTS = {
     "valid-draw-stage", "clock-ratio-units", "render-sentinel-rejected",

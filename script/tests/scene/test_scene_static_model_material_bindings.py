@@ -25,7 +25,7 @@ from . import test_scene_static_model_material_properties as property_fixture
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE_ROOT = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneStaticModelMaterialBindingsHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/SceneStaticModelMaterialBindingsHarness.swift"
 SOURCES = list(dict.fromkeys([
     *schema_fixture.SWIFT_SOURCES,
     *property_fixture.SOURCES,

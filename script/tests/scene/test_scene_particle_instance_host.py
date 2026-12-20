@@ -20,7 +20,7 @@ class SceneParticleInstanceHostTests(unittest.TestCase):
     def setUpClass(cls):
         cls._temporary = tempfile.TemporaryDirectory(prefix="mwx-particle-instance-host-")
         cls.binary = Path(cls._temporary.name) / "harness"
-        harness = ROOT / "script/tests/fixtures/SceneParticleInstanceHostHarness.c"
+        harness = ROOT / "script/tests/fixtures/scene/particles/SceneParticleInstanceHostHarness.c"
         result = subprocess.run(
             [shutil.which("clang"), "-std=c11", "-O0", "-I", str(VM), "-I", str(QUICKJS),
              *map(str, C_SOURCES), str(harness), "-lm", "-o", str(cls.binary)],

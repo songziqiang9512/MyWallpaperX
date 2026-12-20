@@ -26,9 +26,9 @@ class SteamLoginModalTests(unittest.TestCase):
             'MyWallpaperX/Shared/UI/ModalPresentation.swift',
             'MyWallpaperX/Modules/SteamWorkshop/UI/SteamLoginPanelController.swift',
             'MyWallpaperX/Modules/SteamWorkshop/UI/SteamLoginPanelView.swift',
-            'script/tests/fixtures/SteamLoginModalHarness.swift',
-            'script/tests/fixtures/WallpaperLibraryModalInputChecks.swift',
-            'script/tests/fixtures/NativeAppHarness.swift')]
+            'script/tests/fixtures/steam/SteamLoginModalHarness.swift',
+            'script/tests/fixtures/ui/WallpaperLibraryModalInputChecks.swift',
+            'script/tests/fixtures/shared/NativeAppHarness.swift')]
         observed = [*paths, Path(__file__), ROOT / 'script/tests/support/native_app_harness.py',
                     ROOT / 'script/tests/ui/test_video_thumbnail_prefetch.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}

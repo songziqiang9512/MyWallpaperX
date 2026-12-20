@@ -25,7 +25,7 @@ class LibraryBackgroundStyleTests(unittest.TestCase):
         settings_path = APP / "Shell/Settings/AppKitSettingsView.swift"
         layout_path = APP / "Shell/Settings/AppKitSettingsView+Layout.swift"
         composition_path = APP / "App/WallpaperLibraryWindowComposition.swift"
-        fixture_path = ROOT / "script/tests/fixtures/LibraryBackgroundStyleHarness.swift"
+        fixture_path = ROOT / "script/tests/fixtures/ui/LibraryBackgroundStyleHarness.swift"
         components = APP / "Shared/Components/AppKitSettingsComponents.swift"
         models = [APP / "Models/WallpaperKeyboardShortcut.swift", APP / "Models/WallpaperControls.swift", APP / "Models/WallpaperSettings.swift",
                   APP / "Models/ScreenSaverPreferences.swift", APP / "Models/WallpaperReference.swift",

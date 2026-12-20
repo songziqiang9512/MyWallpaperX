@@ -10,7 +10,7 @@ from script.tests.scene import test_scene_static_model_pipeline as lighting
 class ScenePointVolumeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fixture = gpu.REPO / "script/tests/fixtures/ScenePointVolumeChecks.swift"
+        fixture = gpu.REPO / "script/tests/fixtures/scene/ScenePointVolumeChecks.swift"
         scene = gpu.SCENE
         cls.pixels = gpu.run_swift(
             [

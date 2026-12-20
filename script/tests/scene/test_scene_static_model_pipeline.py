@@ -32,7 +32,7 @@ MODEL_SUPPORT_SOURCES = [SCENE_ROOT / "Format" / name for name in [
     LIGHTING_INPUT_SOURCE,
     SCENE_ROOT / "Rendering/Metal/SceneStaticModelVertexStream.swift",
     SCENE_ROOT / "Rendering/Frame/SceneSourceUpdateTransaction.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelFixture.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelFixture.swift",
 ]
 SAMPLING_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureSampling.swift"
 UV_TRANSFORM_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureUVTransform.swift"
@@ -134,7 +134,7 @@ class SceneStaticModelPipelineTests(unittest.TestCase):
                    DYNAMIC_SNAPSHOT_SOURCE, DYNAMIC_LAYER_VALUES_SOURCE, PERFORMANCE_COUNTER_SOURCE,
                    BINDINGS_SOURCE, MATERIAL_SOURCE, PIPELINE_SOURCE, SHADOW_SOURCE,
                    SCENE_ROOT / "Resources/Textures/SceneResourceBudget.swift"]
-        harness = (REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelUploadChecks.swift").read_text()
+        harness = (REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelUploadChecks.swift").read_text()
         cases = [
             ("source16", 3, 0, (0, 1, 2), 2),
             ("source32-shrinks", 3, 1, (2, 0, 1), 2),
@@ -339,7 +339,7 @@ fragment half4 sceneStaticModelFragment(
                        PERFORMANCE_COUNTER_SOURCE, BINDINGS_SOURCE, MATERIAL_SOURCE, PIPELINE_SOURCE, SHADOW_SOURCE,
                        SCENE_ROOT / "Resources/Textures/SceneResourceBudget.swift"]
             support = LIGHTING_STUB + (
-                REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelLightCountHarness.swift"
+                REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelLightCountHarness.swift"
             ).read_text(encoding="utf-8")
             report = run_swift(sources, support, label="light-count", metal_sources=[probe_shader])
             self.assertEqual(report["counts"], [[0, count, 0] for count in range(5)])
@@ -710,7 +710,7 @@ enum MaterialHarness {
         if swiftc is None:
             self.skipTest("swiftc is unavailable")
         harness_source = (
-            REPOSITORY_ROOT / "script/tests/fixtures/SceneLightSnapshotHarness.swift"
+            REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneLightSnapshotHarness.swift"
         ).read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory(prefix="mwx-light-snapshot-") as tmp:
             root = Path(tmp)

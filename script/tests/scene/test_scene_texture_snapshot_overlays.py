@@ -13,7 +13,7 @@ import unittest
 from script.tests.scene.test_scene_frame_texture_registry import SWIFT_SOURCES, TEST_ACCESS_SOURCE
 
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneTextureSnapshotOverlayHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneTextureSnapshotOverlayHarness.swift"
 REGISTRY_TEST_ACCESS = TEST_ACCESS_SOURCE + r'''
 extension SceneFrameTextureRegistry {
     func testSetResourceLessReady(_ texture: MTLTexture, for identity: SceneFrameTextureIdentity) {

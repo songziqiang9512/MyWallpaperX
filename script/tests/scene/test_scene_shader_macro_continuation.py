@@ -11,7 +11,7 @@ import unittest
 from script.tests.scene.test_scene_shader_preprocessor import REPO_ROOT, SWIFT_SOURCES
 
 
-HARNESS = REPO_ROOT / "script/tests/fixtures/SceneShaderMacroContinuationChecks.swift"
+HARNESS = REPO_ROOT / "script/tests/fixtures/scene/material/SceneShaderMacroContinuationChecks.swift"
 DEFINITION = "#define USER_FN(x) ((x) + 1.0)\n"
 
 

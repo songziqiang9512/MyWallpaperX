@@ -16,7 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / "MyWallpaperX/Modules/Wallhaven/Core"
-FIXTURE = ROOT / "script/tests/fixtures/WallhavenClientHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/ui/WallhavenClientHarness.swift"
 
 
 @unittest.skipUnless(sys.platform == "darwin", "requires macOS Foundation URLSession")

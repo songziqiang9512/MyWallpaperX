@@ -56,16 +56,16 @@ SWIFT_SOURCES = [
 
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SUPPORT = (FIXTURES / "SceneOffscreenPoolSupport.swift").read_text(encoding="utf-8")
+SUPPORT = (FIXTURES / "scene/graph/SceneOffscreenPoolSupport.swift").read_text(encoding="utf-8")
 HARNESS = SUPPORT + "".join(
     (FIXTURES / name).read_text(encoding="utf-8")
     for name in (
-        "SceneOffscreenPoolHarness.swift",
-        "SceneOffscreenPoolPlanningChecks.swift",
-        "SceneOffscreenPoolSharedBatchChecks.swift",
-        "SceneOffscreenPoolInFlightResidencyChecks.swift",
-        "SceneOffscreenPoolHistoryChecks.swift",
-        "SceneOffscreenPoolHistoryProjectionChecks.swift",
+        "scene/graph/SceneOffscreenPoolHarness.swift",
+        "scene/graph/SceneOffscreenPoolPlanningChecks.swift",
+        "scene/graph/SceneOffscreenPoolSharedBatchChecks.swift",
+        "scene/graph/SceneOffscreenPoolInFlightResidencyChecks.swift",
+        "scene/graph/SceneOffscreenPoolHistoryChecks.swift",
+        "scene/graph/SceneOffscreenPoolHistoryProjectionChecks.swift",
     )
 )
 

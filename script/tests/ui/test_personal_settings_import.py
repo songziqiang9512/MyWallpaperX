@@ -57,11 +57,11 @@ class PersonalSettingsImportTests(unittest.TestCase):
         index_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift'
         video_index_path = index_path.with_name('VideoLibraryIndex.swift')
         sources.append(ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift')
-        fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsImportHarness.swift'
-        sort_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsVideoSortHarness.swift'
-        screen_saver_fixture_path = ROOT / 'script/tests/fixtures/ScreenSaverPreferencesChecks.swift'
-        source_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsSourcePersistenceChecks.swift'
-        playlist_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsPlaylistMetadataChecks.swift'
+        fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsImportHarness.swift'
+        sort_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsVideoSortHarness.swift'
+        screen_saver_fixture_path = ROOT / 'script/tests/fixtures/playback/ScreenSaverPreferencesChecks.swift'
+        source_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsSourcePersistenceChecks.swift'
+        playlist_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsPlaylistMetadataChecks.swift'
         inputs = sources + [persistence_path, images_path, index_path, video_index_path, fixture_path,
                             sort_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}

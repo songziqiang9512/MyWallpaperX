@@ -21,7 +21,7 @@ class GridWindowThumbnailLifecycleTests(unittest.TestCase):
             "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift"]
         sources = [ROOT / "MyWallpaperX" / path for path in paths]
         sources += [ROOT / "script/tests/fixtures" / name for name in
-            ["NativeAppHarness.swift", "WallpaperLibraryGridViewportHarness.swift"]]
+            ["shared/NativeAppHarness.swift", "ui/WallpaperLibraryGridViewportHarness.swift"]]
         with tempfile.TemporaryDirectory(prefix="mwx-local-viewport-", dir="/private/tmp") as directory:
             work = Path(directory)
             binary = prepare_native_app(work, "WallpaperLibraryGridViewport")
@@ -57,7 +57,7 @@ class GridWindowThumbnailLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-grid-window-demand-', dir='/private/tmp') as directory:
             work = Path(directory)
             source = work / 'Window.swift'
-            template = (ROOT / 'script/tests/fixtures/GridWindowThumbnailLifecycleHarness.swift').read_text()
+            template = (ROOT / 'script/tests/fixtures/ui/GridWindowThumbnailLifecycleHarness.swift').read_text()
             source.write_text(template.replace('// PRODUCTION_CLASSES', '\n'.join(classes)))
             binary = work / 'window'
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', str(source),

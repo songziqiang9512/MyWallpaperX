@@ -16,7 +16,7 @@ UI = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI'
 SELECTION_SOURCES = [ROOT / 'MyWallpaperX/Models' / name for name in
                      ('WallpaperReference.swift', 'WallpaperContent.swift', 'WallpaperLibraryPage.swift')]
 SELECTION_SOURCES += [UI / 'SteamWorkshopKeyboardCollectionView.swift',
-                      ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift']
+                      ROOT / 'script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift']
 
 
 class SteamGridUpdateTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class SteamGridUpdateTests(unittest.TestCase):
         steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Toolbar'
         pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift'
         shared = ROOT / 'MyWallpaperX/Shared/Components'
-        fixture = ROOT / 'script/tests/fixtures/RemoteZoomHarness.swift'
+        fixture = ROOT / 'script/tests/fixtures/ui/RemoteZoomHarness.swift'
         inputs = [steam / 'SteamWorkshopToolbarController.swift',
                   steam / 'SteamWorkshopToolbarController+Configuration.swift', pixabay,
                   shared / 'WallpaperLibraryGridMetrics.swift', shared / 'WallpaperLibraryZoomControl.swift',
@@ -73,7 +73,7 @@ class SteamGridUpdateTests(unittest.TestCase):
                 signatures += ['    private func calculateColumnCount(']
             classes.append(f'final class P{index}: Probe {{\n' + '\n'.join(
                 method(source, signature) for signature in signatures) + ('\nfunc restoreAuthorReturnScrollIfNeeded() {}' if index == 1 else '') + '\n}')
-        template = (ROOT / 'script/tests/fixtures/GridViewportSizingHarness.swift').read_text()
+        template = (ROOT / 'script/tests/fixtures/ui/GridViewportSizingHarness.swift').read_text()
         with tempfile.TemporaryDirectory(prefix='mwx-grid-viewport-', dir='/private/tmp') as folder:
             work = Path(folder)
             source = work / 'Sizing.swift'
@@ -103,7 +103,7 @@ class SteamGridUpdateTests(unittest.TestCase):
             owner = (UI.parent / 'Core/SteamWorkshopService.swift').read_text()
             projection = owner[owner.index('    private var gridDownloadPositions:'):owner.index('    var removingDownloadIDs:')]
             harness = work / 'Harness.swift'
-            harness.write_text((ROOT / 'script/tests/fixtures/SteamBrowserContainerHarness.swift').read_text()
+            harness.write_text((ROOT / 'script/tests/fixtures/steam/SteamBrowserContainerHarness.swift').read_text()
                                .replace('    // PRODUCTION_DOWNLOAD_PROJECTION', projection))
             source.write_text((UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text().replace('private ', '')
                               + '\nextension SteamWorkshopService {\n' + lookups + '\n}\n')
@@ -118,7 +118,7 @@ class SteamGridUpdateTests(unittest.TestCase):
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift']
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
-            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift',
+            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ui/ListThumbnailTintSteamModelLeaves.swift',
                         ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift', *SELECTION_SOURCES]
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
                                     *map(str, sources), '-o', str(binary)], capture_output=True, text=True, timeout=120)
@@ -164,7 +164,7 @@ class SteamGridUpdateTests(unittest.TestCase):
         start = browser.index('        Publishers.CombineLatest3(\n            service.$isLoadingMoreBrowserItems')
         end = browser.index('.store(in: &cancellables)', start) + len('.store(in: &cancellables)')
         bindings += '\n' + browser[start:end]
-        template = (ROOT / 'script/tests/fixtures/SteamGridUpdateHarness.swift').read_text()
+        template = (ROOT / 'script/tests/fixtures/steam/SteamGridUpdateHarness.swift').read_text()
         with tempfile.TemporaryDirectory(prefix='mwx-steam-grid-test-', dir='/private/tmp') as folder:
             work = Path(folder)
             source = work / 'Harness.swift'
@@ -176,7 +176,7 @@ class SteamGridUpdateTests(unittest.TestCase):
             sources = [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift', UI / 'SteamWorkshopGridLayoutSupport.swift', UI / 'SteamWorkshopBrowserFooterSupport.swift',
                 UI / 'AppKitSteamWorkshopBrowserFooterComponents.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryGridMetrics.swift', source]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
-            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift',
+            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ui/ListThumbnailTintSteamModelLeaves.swift',
                         *SELECTION_SOURCES]
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor', *map(str, sources),
                 '-module-cache-path', str(work / 'modules'), '-o', str(binary)], capture_output=True, text=True, timeout=120)

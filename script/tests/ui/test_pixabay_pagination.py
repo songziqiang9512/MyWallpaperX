@@ -20,7 +20,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 ROOT = Path(__file__).resolve().parents[3]
 SERVICE = ROOT / "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift"
 MODELS = ROOT / "MyWallpaperX/Modules/Pixabay/Core/PixabayModels.swift"
-FIXTURE = ROOT / "script/tests/fixtures/PixabayPaginationHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/library/PixabayPaginationHarness.swift"
 
 
 @unittest.skipUnless(sys.platform == "darwin", "Combine/AppKit require macOS")

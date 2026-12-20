@@ -23,7 +23,7 @@ from script.tests.steam.test_steam_library_transaction import SOURCES as LIBRARY
 
 REPO = Path(__file__).resolve().parents[3]
 SCENE = REPO / 'MyWallpaperX/Core/SteamWorkshopScene'
-HARNESS = REPO / 'script/tests/fixtures/ScenePackageSourceInputHarness.swift'
+HARNESS = REPO / 'script/tests/fixtures/scene/ScenePackageSourceInputHarness.swift'
 BEFORE_ENV = 'MWX_SCENE_PACKAGE_BEFORE_SOURCE'
 EVIDENCE_ENV = 'MWX_SCENE_PACKAGE_INPUT_EVIDENCE'
 

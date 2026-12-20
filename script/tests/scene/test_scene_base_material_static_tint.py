@@ -23,7 +23,7 @@ from script.tests.scene import test_scene_sampler_default_purpose as schema_fixt
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneBaseMaterialStaticTintHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneBaseMaterialStaticTintHarness.swift"
 SOURCES = list(dict.fromkeys([
     *schema_fixture.SWIFT_SOURCES,
     SCENE / "Compilation/ShaderContract/SceneShaderCacheIdentity.swift",

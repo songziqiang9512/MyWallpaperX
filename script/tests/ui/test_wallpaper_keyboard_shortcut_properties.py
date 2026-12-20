@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [
     ROOT / "MyWallpaperX/Models/WallpaperKeyboardShortcut.swift",
-    ROOT / "script/tests/fixtures/WallpaperKeyboardShortcutProperties.swift",
+    ROOT / "script/tests/fixtures/ui/WallpaperKeyboardShortcutProperties.swift",
 ]
 
 

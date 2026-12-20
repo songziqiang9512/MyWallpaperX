@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class WallpaperContentProjectionTests(unittest.TestCase):
     def test_four_source_identity_publication_capabilities_and_update_independence(self):
-        fixture = (ROOT / "script/tests/fixtures/WallpaperContentProjectionHarness.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/library/WallpaperContentProjectionHarness.swift").read_text()
         sil = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         fixture = fixture.replace("// PRODUCTION_STATIC_IMAGE_MODEL", declaration(sil, "struct SILWallpaper:"))
         fixture += '\n' + declaration((ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift').read_text(),

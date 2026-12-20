@@ -37,7 +37,7 @@ SHARED_UI = ROOT / "MyWallpaperX/Shared/UI"
 SOURCES = [
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     SHARED_UI / "WallpaperLibrarySheetPresentation.swift",
-    ROOT / "script/tests/fixtures/NativeAppHarness.swift",
+    ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift",
     ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
     ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
     CORE / "Preview/SteamWorkshopPreviewSource.swift",

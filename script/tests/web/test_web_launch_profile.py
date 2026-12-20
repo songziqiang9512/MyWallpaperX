@@ -282,7 +282,7 @@ nonisolated extension WallpaperEngine {
 class WebLaunchProfileTests(unittest.TestCase):
     def test_descriptor_only_profile_preserves_compatibility_policy(self):
         source = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeRiskFlags.swift"
-        fixture = ROOT / "script/tests/fixtures/WebLaunchProfileChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/web/WebLaunchProfileChecks.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-web-launch-profile-") as raw:
             directory = Path(raw)
             binary = directory / "check"

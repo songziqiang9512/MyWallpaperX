@@ -59,5 +59,7 @@
 ## 测试与 fixtures
 
 - `tests/**/test_*.py` 是行为/合同测试，按 `run_scene_tests.py` 的模块名运行。
-- `tests/fixtures/` 是 harness、输入和生成数据；由测试显式引用。删除 fixture 前确认没有测试、registry pattern 或夹具间 include 引用。
+- `tests/fixtures/` 下按主要使用方选目录。`ui/` 放界面交互，`library/` 放来源与入库，`playback/` 放播放和系统桌面，`steam/` 和 `web/` 分别放工坊服务和 Web。跨域共用的宿主放 `shared/`。
+- `tests/fixtures/scene/` 下的 `graph/`、`material/`、`model/`、`particles/`、`script/` 分别对应图与资源、材质与着色器、模型与阴影、粒子、脚本与属性。跨阶段用例留在 `scene/`。独立协议和对照数据集沿用各自目录。
+- 测试直接引用夹具。移动或删除时同时核对 Python 导入、Swift 和 C 源码列表、相对引用及验证规则中的通配符。
 - 测试与产品源码的映射权威是 `scene_validation_gates.json`；未映射测试在改动验证中不会被选中，只会在全量回归中运行。

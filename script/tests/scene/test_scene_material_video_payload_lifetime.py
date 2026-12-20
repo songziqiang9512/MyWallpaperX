@@ -16,7 +16,7 @@ SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 
 class SceneMaterialVideoPayloadLifetimeTests(unittest.TestCase):
     def test_surface_install_releases_only_successfully_transferred_media(self):
-        fixture = ROOT / "script/tests/fixtures/SceneMaterialVideoPayloadLifetime.swift"
+        fixture = ROOT / "script/tests/fixtures/scene/material/SceneMaterialVideoPayloadLifetime.swift"
         loader = (SCENE / "Resources/Textures/SceneTextureLoader.swift").read_text()
         catalog = (SCENE / "Resources/Textures/SceneMaterialAssetTextureCatalog.swift").read_text()
         registry = (SCENE / "Resources/Providers/SceneVideoTextureSourceRegistry.swift").read_text()
@@ -73,7 +73,7 @@ class SceneMaterialVideoPayloadLifetimeTests(unittest.TestCase):
 
     def test_retirement_joins_the_registered_webm_worker(self):
         """Real worker/registry/Session/Host bodies with controlled native leaves."""
-        fixture = (ROOT / "script/tests/fixtures/SceneWebMPayloadRetirement.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/scene/SceneWebMPayloadRetirement.swift").read_text()
         providers = SCENE / "Resources/Providers"
         runtime = SCENE / "Runtime/Session"
         products = (

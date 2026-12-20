@@ -26,9 +26,9 @@ class WallpaperFormFieldTests(unittest.TestCase):
             "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
             "MyWallpaperX/Shared/UI/ModalPresentation.swift",
             "MyWallpaperX/Shared/UI/WallpaperAPIKeyPanelController.swift",
-            "script/tests/fixtures/NativeAppHarness.swift")]
+            "script/tests/fixtures/shared/NativeAppHarness.swift")]
         producer = ROOT / "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift"
-        fixture = ROOT / "script/tests/fixtures/WallpaperFormFieldHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/WallpaperFormFieldHarness.swift"
         observed = paths + [producer, fixture, Path(__file__), ROOT / "script/tests/support/native_app_harness.py",
                             ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                             ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]

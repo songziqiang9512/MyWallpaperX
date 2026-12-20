@@ -28,7 +28,7 @@ SIL = ROOT / "MyWallpaperX/Modules/StaticImageLibrary"
 @unittest.skipUnless(sys.platform == "darwin", "requires native AppKit")
 class SILThumbnailDemandTests(unittest.TestCase):
     def _prepare_fixture(self, work):
-        fixture_path = ROOT / "script/tests/fixtures/SILThumbnailDemandHarness.swift"
+        fixture_path = ROOT / "script/tests/fixtures/library/SILThumbnailDemandHarness.swift"
         fixture = fixture_path.read_text()
         inspector = SIL / "UI/SILInspectorView.swift"
         for marker, signature in (("PREVIEW_LOAD", "    private func loadPreviewImage("),
@@ -37,9 +37,9 @@ class SILThumbnailDemandTests(unittest.TestCase):
             fixture = fixture.replace("// ACTUAL_INSPECTOR_" + marker, declaration(inspector.read_text(), signature))
         sources, originals = assemble(work, cache_name='(CommandLine.arguments.contains("--resident-return") || CommandLine.arguments.contains("--adaptive-return")) ? SILThumbnailStore.sharedCache : SILLoadObservation.cache',
                                      observe_loads=True, observe_failure_signatures=True)
-        sources += [ROOT / "script/tests/fixtures/GridCardInteractionChecks.swift",
-                    ROOT / "script/tests/fixtures/NativeAppHarness.swift",
-                    ROOT / "script/tests/fixtures/WallpaperLibraryGridCardReflowChecks.swift"]
+        sources += [ROOT / "script/tests/fixtures/ui/GridCardInteractionChecks.swift",
+                    ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift",
+                    ROOT / "script/tests/fixtures/ui/WallpaperLibraryGridCardReflowChecks.swift"]
         originals += [fixture_path, inspector, Path(__file__).resolve(), *sources[-3:]]
         # Only the decoded owner is exposed for the failure-bypass then
         # successful disk-return check. Product cache API stays unchanged.

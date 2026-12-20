@@ -61,7 +61,7 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
                 core / "Preview/SteamWorkshopDownloadThumbnailPipeline.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
-                ROOT / "script/tests/fixtures/ThumbnailReturnReuseChecks.swift"]
+                ROOT / "script/tests/fixtures/ui/ThumbnailReturnReuseChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             adapter_source = ROOT / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
             adapter = adapter_source.read_text()

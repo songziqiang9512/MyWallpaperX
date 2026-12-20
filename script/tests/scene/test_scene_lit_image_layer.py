@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from script.tests.scene import test_scene_texture_candidate as texture_fixture
-from script.tests.fixtures import scene_reflection_oracle as reflection_oracle
+from script.tests.fixtures.scene.material import scene_reflection_oracle as reflection_oracle
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene'
@@ -344,7 +344,7 @@ class SceneLitImageLayerTests(unittest.TestCase):
             compiled = subprocess.run(['xcrun', 'swiftc', '-D', 'SCENE_LIT_PACK_ONLY',
                 '-parse-as-library', *map(str, dict.fromkeys(texture_fixture.SWIFT_SOURCES
                     + [SCENE / s for s in sources])), str(support),
-                str(ROOT / 'script/tests/fixtures/SceneLitImageLayerHarness.swift'),
+                str(ROOT / 'script/tests/fixtures/scene/material/SceneLitImageLayerHarness.swift'),
                 '-module-cache-path', str(work / 'module-cache'), '-o', str(binary)],
                 capture_output=True, text=True)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
@@ -378,7 +378,7 @@ class SceneLitImageLayerTests(unittest.TestCase):
             (work/'ReflectionHarness.swift').write_text(REFLECTION_HARNESS);binary=work/'fixture'
             compiled=subprocess.run(['xcrun','swiftc','-D','SCENE_AUTHORED_NORMAL','-parse-as-library',
                 *map(str,dict.fromkeys(texture_fixture.SWIFT_SOURCES+[SCENE/s for s in sources])),str(work/'Support.swift'),
-                str(ROOT/'script/tests/fixtures/SceneLitImageLayerHarness.swift'),str(work/'ReflectionHarness.swift'),
+                str(ROOT/'script/tests/fixtures/scene/material/SceneLitImageLayerHarness.swift'),str(work/'ReflectionHarness.swift'),
                 '-module-cache-path',str(work/'cache'),'-o',str(binary)],capture_output=True,text=True)
             self.assertEqual(compiled.returncode,0,compiled.stderr)
             run=subprocess.run([str(binary),str(library),str(work/'vectors.json')],capture_output=True,text=True)
@@ -460,7 +460,7 @@ class SceneLitImageLayerTests(unittest.TestCase):
             support = work / 'Support.swift'
             support.write_text(TEXTURE_SUPPORT + 'import simd\nenum SceneMatrix { static func scale(_ v: SIMD3<Float>) -> simd_float4x4 { simd_float4x4(diagonal: SIMD4(v,1)) } }\n')
             binary = work / 'fixture'
-            compiled = subprocess.run(['xcrun','swiftc','-parse-as-library',*[str(p) for p in dict.fromkeys(texture_fixture.SWIFT_SOURCES + [SCENE / s for s in sources])],str(support),str(ROOT/'script/tests/fixtures/SceneLitImageLayerHarness.swift'),'-module-cache-path',str(work/'module-cache'),'-o',str(binary)],capture_output=True,text=True)
+            compiled = subprocess.run(['xcrun','swiftc','-parse-as-library',*[str(p) for p in dict.fromkeys(texture_fixture.SWIFT_SOURCES + [SCENE / s for s in sources])],str(support),str(ROOT/'script/tests/fixtures/scene/material/SceneLitImageLayerHarness.swift'),'-module-cache-path',str(work/'module-cache'),'-o',str(binary)],capture_output=True,text=True)
             self.assertEqual(compiled.returncode,0,compiled.stderr)
             result = subprocess.run([str(binary),str(library)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)

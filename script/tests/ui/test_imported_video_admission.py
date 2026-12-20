@@ -61,10 +61,10 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
             '    @discardableResult\n    func setLocalFileAsWallpaper(',
             'private func existingDownloadedURL(', 'private func publishDownloadedContent(',
         ])
-        support = (ROOT / 'script/tests/fixtures/ImportedVideoAdmissionSupport.swift').read_text()
+        support = (ROOT / 'script/tests/fixtures/library/ImportedVideoAdmissionSupport.swift').read_text()
         support = support.replace('// IMPORT_AND_APPLY_METHODS', methods).replace('// ONLINE_METHODS', online_methods)
         support = support.replace('// IMPORT_CACHE_METHODS', video_import_cache_methods(ROOT))
-        program = (ROOT / 'script/tests/fixtures/ImportedVideoAdmissionHarness.swift').read_text()
+        program = (ROOT / 'script/tests/fixtures/library/ImportedVideoAdmissionHarness.swift').read_text()
         program += '\n' + thumbnail_cache_key(ROOT)
         with tempfile.TemporaryDirectory(prefix='mwx-import-admission-', dir='/private/tmp') as temporary:
             work = Path(temporary)

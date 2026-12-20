@@ -28,7 +28,7 @@ class LibraryWindowLifecycleTests(unittest.TestCase):
         controller = APP / "App/MainWindowController.swift"
         composition = APP / "App/WallpaperLibraryWindowComposition.swift"
         composition_chrome = APP / "App/WallpaperLibraryWindowComposition+PageChrome.swift"
-        fixture = ROOT / "script/tests/fixtures/LibraryWindowLifecycleHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/LibraryWindowLifecycleHarness.swift"
         coordinator_text = coordinator.read_text()
         controller_text = controller.read_text()
         composition_text = composition.read_text()

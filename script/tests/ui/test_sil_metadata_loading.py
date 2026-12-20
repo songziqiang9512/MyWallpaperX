@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class SILMetadataLoadingTests(unittest.TestCase):
     def test_initial_publication_and_safe_metadata_field_patches(self):
         product = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
-        fixture = (ROOT / "script/tests/fixtures/SILMetadataLoadingHarness.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/library/SILMetadataLoadingHarness.swift").read_text()
         state = next(line for line in product.splitlines() if "private var metadataLoadGeneration:" in line)
         state += "\n" + declaration(product, "    nonisolated private struct MissingImageDimensions:")
         load = declaration(product, "    func load()")
@@ -51,7 +51,7 @@ class SILMetadataLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mwx-sil-metadata-", dir="/private/tmp") as directory:
             work = Path(directory)
             dependencies, originals = assemble(work, count_layout=True, count_collection=True, observe_configures=True)
-            originals += [Path(__file__).resolve(), ROOT / "script/tests/fixtures/SILMetadataLoadingHarness.swift"]
+            originals += [Path(__file__).resolve(), ROOT / "script/tests/fixtures/library/SILMetadataLoadingHarness.swift"]
             hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in originals}
             swift = work / "Checks.swift"
             swift.write_text(source)

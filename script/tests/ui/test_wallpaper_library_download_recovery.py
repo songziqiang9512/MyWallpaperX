@@ -32,11 +32,11 @@ class WallpaperLibraryDownloadRecoveryTests(unittest.TestCase):
             "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
             "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",
-            "script/tests/fixtures/WallpaperLibraryDownloadRecoveryHarness.swift", "script/tests/ui/test_wallpaper_library_download_recovery.py",
+            "script/tests/fixtures/ui/WallpaperLibraryDownloadRecoveryHarness.swift", "script/tests/ui/test_wallpaper_library_download_recovery.py",
         ]
         support = ["MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
                    "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
-                   "script/tests/fixtures/OnlineImageLibraryAppStub.swift"]
+                   "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift"]
         before = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in paths + support}
         fixture = (ROOT / paths[-2]).read_text()
         fixture = fixture.replace("// ACTUAL_STEAM_ID_VALIDATION", declaration((ROOT / paths[6]).read_text(), "    func isValidWorkshopItemID("))

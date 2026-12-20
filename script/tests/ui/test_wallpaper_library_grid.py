@@ -37,10 +37,10 @@ class WallpaperLibraryGridTests(unittest.TestCase):
                  "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
                  "MyWallpaperX/Shell/WallpaperLibraryGridController+PageTransition.swift",
                  "MyWallpaperX/Shell/WallpaperLibraryPageChrome.swift",
-                 "script/tests/fixtures/NativeAppHarness.swift", "script/tests/fixtures/WallpaperLibraryGridHarness.swift",
-                 "script/tests/fixtures/WallpaperLibraryGridDragChecks.swift",
-                 "script/tests/fixtures/WallpaperLibraryGridAnimationChecks.swift",
-                 "script/tests/fixtures/WallpaperPlaylistHeaderChecks.swift"]
+                 "script/tests/fixtures/shared/NativeAppHarness.swift", "script/tests/fixtures/ui/WallpaperLibraryGridHarness.swift",
+                 "script/tests/fixtures/ui/WallpaperLibraryGridDragChecks.swift",
+                 "script/tests/fixtures/ui/WallpaperLibraryGridAnimationChecks.swift",
+                 "script/tests/fixtures/ui/WallpaperPlaylistHeaderChecks.swift"]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-library-grid-", dir="/private/tmp") as directory:
             work = Path(directory)

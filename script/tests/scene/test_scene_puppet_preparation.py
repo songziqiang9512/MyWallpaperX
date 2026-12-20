@@ -22,7 +22,7 @@ from script.tests.support.scene_pkg_fixture import make_package
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 LAYER_LOAD = SCENE / "Systems/Puppet/ScenePuppetLayerLoad.swift"
-CASES = ROOT / "script/tests/fixtures/ScenePuppetPreparationCases.swift"
+CASES = ROOT / "script/tests/fixtures/scene/model/ScenePuppetPreparationCases.swift"
 SOURCES = [
     "../SteamWorkshopStorage/ScenePlaybackSource.swift",
     "Format/ScenePkgReader.swift",

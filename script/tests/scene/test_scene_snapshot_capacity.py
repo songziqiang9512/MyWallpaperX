@@ -18,7 +18,7 @@ SOURCES=[SCENE/p for p in [
  'Rendering/Composition/SceneMainPassEncoder.swift',
  'Diagnostics/SceneEffectExecutionFrameTrace.swift','Diagnostics/SceneEffectExecutionTelemetry.swift']]
 SOURCES.append(REPO / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift")
-TIMESTAMP_FIXTURE=REPO/'script/tests/fixtures/SceneColorBlendCaptureRegionHarness.swift'
+TIMESTAMP_FIXTURE=REPO/'script/tests/fixtures/scene/SceneColorBlendCaptureRegionHarness.swift'
 _timestamp_fixture=TIMESTAMP_FIXTURE.read_text()
 # Reuse the existing no-request observation leaf. render/blit still create
 # real Metal encoders; this copy/capacity gate does not measure timestamps.

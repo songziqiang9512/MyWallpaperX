@@ -134,7 +134,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
                        *[CORE / name for name in ['SteamServiceProtocol.swift', 'SteamServiceClient.swift',
                         'Browse/SteamWorkshopQueryClient.swift', 'Downloads/SteamWorkshopSubscriptionStore.swift',
                         'Browse/SteamWorkshopBrowseFilters.swift', 'Browse/SteamWorkshopAgeRatingSupport.swift']],
-                       extracted, ROOT / 'script/tests/fixtures/SteamQueryHarness.swift']
+                       extracted, ROOT / 'script/tests/fixtures/steam/SteamQueryHarness.swift']
             binary = folder / 'queries'
             subprocess.run(['xcrun', 'swiftc', '-parse-as-library', *map(str, sources), '-o', str(binary)], check=True, timeout=120)
             subprocess.run([str(binary)], check=True, timeout=30)

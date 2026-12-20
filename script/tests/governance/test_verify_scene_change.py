@@ -116,15 +116,15 @@ class SceneValidationSelectionTests(unittest.TestCase):
     def test_shared_material_harness_changes_select_real_consumers(self) -> None:
         cases = {
             'script/tests/support/scene_harness_io.py': {'test_scene_animated_material_visual_failure', 'test_scene_source_color_graph'},
-            'script/tests/fixtures/SceneGraphTexturePublicationHarness.swift': {
+            'script/tests/fixtures/scene/graph/SceneGraphTexturePublicationHarness.swift': {
                 'test_scene_graph_texture_publication', 'test_scene_resolved_material_graph_executor', 'test_scene_source_color_graph'},
-            'script/tests/fixtures/SceneParticleFixedGeometryHarness.swift': {
+            'script/tests/fixtures/scene/particles/SceneParticleFixedGeometryHarness.swift': {
                 'test_scene_particle_rendering', 'test_scene_particle_affine_trail', 'test_scene_particle_coverage_rendering'},
             'script/tests/support/scene_video_segment_delegate_fixture.py': {
                 'test_scene_video_repeated_commands', 'test_scene_material_video_asset', 'test_scene_hidden_property_consumers', 'test_scene_user_property_video'},
-            'script/tests/fixtures/SceneVideoPackageReadObserver.c': {'test_scene_material_video_asset', 'test_scene_package_resource_backing'},
-            'script/tests/fixtures/SceneGenericShaderSharedAnalysisCases.swift': {'test_scene_generic_shader_typed_input_lowering'},
-            'script/tests/fixtures/SceneDependencyGraphOutputHarness.swift': {
+            'script/tests/fixtures/scene/SceneVideoPackageReadObserver.c': {'test_scene_material_video_asset', 'test_scene_package_resource_backing'},
+            'script/tests/fixtures/scene/material/SceneGenericShaderSharedAnalysisCases.swift': {'test_scene_generic_shader_typed_input_lowering'},
+            'script/tests/fixtures/scene/graph/SceneDependencyGraphOutputHarness.swift': {
                 'test_scene_dependency_graph_output_runtime', 'test_scene_dependency_frame_demand'},
             'script/tests/scene/test_scene_resolved_material_program_finalizer.py': {'test_scene_background_material_provider'},
         }
@@ -142,20 +142,20 @@ class SceneValidationSelectionTests(unittest.TestCase):
             'LICENSE': 'test_apple_silicon_release_contract',
             'NOTICE.md': 'test_apple_silicon_release_contract',
             'MyWallpaperX/Core/System/ScreenSaverIntegration.swift': 'test_screen_saver_integration',
-            'script/tests/fixtures/ScreenSaverActivityChecks.swift': 'test_screen_saver_integration',
-            'script/tests/fixtures/ScreenSaverPreferencesChecks.swift': 'test_personal_settings_import',
+            'script/tests/fixtures/playback/ScreenSaverActivityChecks.swift': 'test_screen_saver_integration',
+            'script/tests/fixtures/playback/ScreenSaverPreferencesChecks.swift': 'test_personal_settings_import',
             'MyWallpaperX/Shared/VideoStillFrame.swift': 'test_video_thumbnail_prefetch',
             'script/scene/scene_diagnostic_report_io.py': 'test_scene_diagnostic_report',
-            'script/tests/fixtures/GridViewportSizingHarness.swift': 'test_steam_grid_updates',
-            'script/tests/fixtures/SteamBrowserContainerHarness.swift': 'test_steam_grid_updates',
-            'script/tests/fixtures/SceneLayerPerspectiveQuickJSCases.c': 'test_scene_script_quickjs',
-            'script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift': 'test_scene_particle_rendering',
-            'script/tests/fixtures/SceneNamedProviderColorBoundaryProbe.swift': 'test_scene_background_generic_color_abi',
-            'script/tests/fixtures/ScenePBRMapHarness.swift': 'test_scene_authored_pbr_map',
-            'script/tests/fixtures/ScenePBRScalarHarness.swift': 'test_scene_pbr_scalar',
-            'script/tests/fixtures/SceneParticleOffscreenReadbackHarness.swift': 'test_scene_particle_rendering',
-            'script/tests/fixtures/ScenePropertyPresentationChecks.swift': 'test_scene_native_property_list',
-            'script/tests/fixtures/WebPropertyPresentationChecks.swift': 'test_scene_native_property_list',
+            'script/tests/fixtures/ui/GridViewportSizingHarness.swift': 'test_steam_grid_updates',
+            'script/tests/fixtures/steam/SteamBrowserContainerHarness.swift': 'test_steam_grid_updates',
+            'script/tests/fixtures/scene/script/SceneLayerPerspectiveQuickJSCases.c': 'test_scene_script_quickjs',
+            'script/tests/fixtures/scene/script/SceneLayerPerspectiveSnapshotHarness.swift': 'test_scene_particle_rendering',
+            'script/tests/fixtures/scene/SceneNamedProviderColorBoundaryProbe.swift': 'test_scene_background_generic_color_abi',
+            'script/tests/fixtures/scene/material/ScenePBRMapHarness.swift': 'test_scene_authored_pbr_map',
+            'script/tests/fixtures/scene/material/ScenePBRScalarHarness.swift': 'test_scene_pbr_scalar',
+            'script/tests/fixtures/scene/particles/SceneParticleOffscreenReadbackHarness.swift': 'test_scene_particle_rendering',
+            'script/tests/fixtures/scene/script/ScenePropertyPresentationChecks.swift': 'test_scene_native_property_list',
+            'script/tests/fixtures/web/WebPropertyPresentationChecks.swift': 'test_scene_native_property_list',
             'script/tests/support/scene_resolved_material_pass_encoder_fixture.py': 'test_scene_material_texture_transform',
             'script/tests/support/scene_particle_render_test_support.py': 'test_scene_particle_upload_ownership',
             'script/tests/support/scene_wallpaper_graph_output_test_support.py': 'test_scene_wallpaper_graph_terminals',
@@ -522,7 +522,7 @@ class SceneValidationSelectionTests(unittest.TestCase):
 
     def test_media_playback_command_fixture_selects_its_executable_consumer(self) -> None:
         gates, _ = verify.build_plan(
-            ["script/tests/fixtures/SceneVideoRepeatedCommandsHarness.swift"],
+            ["script/tests/fixtures/scene/SceneVideoRepeatedCommandsHarness.swift"],
             arguments(), self.registry,
         )
         self.assertFalse(any(gate.unresolved for gate in gates))
@@ -929,7 +929,7 @@ class ProductTestMappingTests(unittest.TestCase):
         reader = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
         self.assertEqual(verify.mapped_tests([reader], self.registry)[0], metadata)
         for path in ["MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
-                     "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"]:
+                     "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift"]:
             with self.subTest(path=path):
                 modules, _, _ = verify.mapped_tests([path], self.registry)
                 self.assertEqual(modules, {"test_video_index_ordered_save"})

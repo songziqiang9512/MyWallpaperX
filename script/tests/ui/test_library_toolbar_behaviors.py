@@ -28,7 +28,7 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
                    ROOT / 'MyWallpaperX/Models/WallpaperReference.swift', ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
                    ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
                    ROOT / 'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift',
-                   core / 'SteamWorkshopModels.swift', ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift',
+                   core / 'SteamWorkshopModels.swift', ROOT / 'script/tests/fixtures/ui/LibraryToolbarBehaviorHarness.swift',
                    ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                    ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
                    core / 'Browse/SteamWorkshopBrowseFilters.swift', core / 'Browse/SteamWorkshopAgeRatingSupport.swift',
@@ -50,7 +50,7 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
         # Count reads at the unchanged history input leaf; production visibility,
         # merge, value guards and jobs/history publisher subscription stay real.
         steam_methods = steam_methods.replace('downloadJobStore.history.lazy', 'downloadJobStore.historyForProjection.lazy')
-        template = (ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift').read_text()
+        template = (ROOT / 'script/tests/fixtures/ui/LibraryToolbarBehaviorHarness.swift').read_text()
         template = template.replace('// ACTUAL_BROWSER_CONTENT_MODE', method(service, '    @Published var browserContentMode:'))
         recovery = method((core / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text(), '    func clearAllCachedState(')
         start = recovery.index('        suppressAutomaticBrowseNavigation = true')

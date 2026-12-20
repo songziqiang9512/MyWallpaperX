@@ -33,9 +33,9 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
             "Shared/UI/WallpaperArtworkDemandObservation.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryGridController+PageTransition.swift", "Shell/WallpaperLibraryCollectionView.swift",
             "Shell/AppKitPlaylistDirectoryController.swift", "Shell/AppKitDetailHostViewController.swift",
             "Shell/WallpaperLibraryPageChrome.swift")]
-        fixture = ROOT / "script/tests/fixtures/WallpaperLibraryPageChromeHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/WallpaperLibraryPageChromeHarness.swift"
         catalog = ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"
-        initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
+        initialization = ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
         composition_chrome = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition+PageChrome.swift"
         artwork = ROOT / "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"

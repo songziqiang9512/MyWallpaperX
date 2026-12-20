@@ -8,9 +8,9 @@ from script.tests.support.scene_particle_render_test_support import run_particle
 from script.tests.scene.test_scene_particle_rendering import HARNESS_SUPPORT_SOURCE, SWIFT_SOURCES
 
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/SceneParticleUploadOwnershipHarness.swift"
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scene/particles/SceneParticleUploadOwnershipHarness.swift"
 SOURCES = tuple(path for path in SWIFT_SOURCES if path.name not in {
-    "SceneParticleFixedGeometryHarness.swift", "SceneParticleCameraRenderingHarness.swift",
+    "scene/particles/SceneParticleFixedGeometryHarness.swift", "scene/particles/SceneParticleCameraRenderingHarness.swift",
 })
 # Reuse the existing transport declarations; this cut executes neither the old
 # @main nor its unrelated camera/geometry probes.

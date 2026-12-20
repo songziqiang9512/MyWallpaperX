@@ -22,7 +22,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
     def test_explicit_source_receipts_preserve_identity(self):
         removal = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift"
         model = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
-        fixture = ROOT / "script/tests/fixtures/VideoRemovalReceiptsHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/library/VideoRemovalReceiptsHarness.swift"
         runtime = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift"
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
         images = ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"

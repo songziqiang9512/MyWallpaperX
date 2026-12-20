@@ -223,13 +223,9 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
     // MARK: - commands.json taxonomy conformance（fixture 做双端相等锚）
 
     @MainActor static func commandTaxonomyConformance() {
-        // #filePath = <repo>/script/tests/fixtures/SteamServiceClientLifecycleHarness.swift
-        var repoRoot = (#filePath as NSString).deletingLastPathComponent // …/script/tests/fixtures
-        for _ in 0..<3 {
-            repoRoot = (repoRoot as NSString).deletingLastPathComponent
-        }
-        let fixtureURL = URL(fileURLWithPath: (repoRoot as NSString)
-            .appendingPathComponent("script/tests/fixtures/steam-protocol/commands.json"))
+        let fixtureURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("steam-protocol/commands.json")
         let root = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as! [String: Any]
         let commands = root["commands"] as! [String: [String: Bool]]
         func fixtureSet(_ property: String) -> Set<String> {

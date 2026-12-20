@@ -143,12 +143,12 @@ extension SceneResolvedMaterialRuntimeBridge.FrameInputs {
 
 HARNESS_PATH = (
     (Path(__file__).resolve().parents[1] / "fixtures")
-    / "SceneMaterialCopyHistoryRenderingHarness.swift"
+    / "scene/material/SceneMaterialCopyHistoryRenderingHarness.swift"
 )
 HARNESS = HARNESS_PATH.read_text(encoding="utf-8") + HARNESS_PATH.with_name(
     "SceneMaterialCopyHistoryRetirementChecks.swift"
 ).read_text(encoding="utf-8") + _declaration(
-    HARNESS_PATH.with_name("SceneSubmissionScenarioInputs.swift").read_text(),
+    (HARNESS_PATH.parents[1] / "SceneSubmissionScenarioInputs.swift").read_text(),
     "LogRecorder", marker="private final class LogRecorder: @unchecked Sendable {",
 )
 RETIREMENT_SURFACE_SUPPORT = HARNESS_PATH.with_name(

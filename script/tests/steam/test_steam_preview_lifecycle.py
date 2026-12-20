@@ -28,8 +28,8 @@ class SteamPreviewLifecycleTests(unittest.TestCase):
                 "@Published var source: Int = 0",
                 "@Published var source: Int = 0\n    @Published var previewReloadToken: Int = 0"))
             sources = [*SOURCES, UI / "SteamWorkshopItemDetailPreviewSupport.swift",
-                       ROOT / "script/tests/fixtures/GridCardInteractionChecks.swift",
-                       ROOT / "script/tests/fixtures/NativeAppHarness.swift"]
+                       ROOT / "script/tests/fixtures/ui/GridCardInteractionChecks.swift",
+                       ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"]
             sources += [ROOT / "MyWallpaperX" / name for name in (
                 "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
                 "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/UI/BoxSelectionState.swift",
@@ -54,11 +54,11 @@ class SteamPreviewLifecycleTests(unittest.TestCase):
                         ROOT / "MyWallpaperX/Modules/Downloads/UI/DownloadTaskRowPresentation.swift"]
             probe = work / "PopoverPreviewProbe.swift"
             probe.write_text(POPOVER_PROBE)
-            harness = ROOT / "script/tests/fixtures/SteamPreviewLifecycleHarness.swift"
+            harness = ROOT / "script/tests/fixtures/steam/SteamPreviewLifecycleHarness.swift"
             binary = work / "preview"
             build = subprocess.run([
                 "xcrun", "swiftc", "-parse-as-library", *map(str, sources),
-                str(support), str(harness), str(probe), str(ROOT / "script/tests/fixtures/SteamPreviewStateChecks.swift"), "-module-cache-path", str(work / "modules"),
+                str(support), str(harness), str(probe), str(ROOT / "script/tests/fixtures/steam/SteamPreviewStateChecks.swift"), "-module-cache-path", str(work / "modules"),
                 "-o", str(binary)], capture_output=True, text=True, timeout=150)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             home = work / "home"

@@ -20,7 +20,7 @@ class DownloadHistoryTests(unittest.TestCase):
             "MyWallpaperX/Models/DownloadTask.swift",
             "MyWallpaperX/Modules/Downloads/Core/DownloadHistoryStore.swift",
             "MyWallpaperX/Modules/Downloads/Core/DownloadTaskProjection.swift",
-            "script/tests/fixtures/DownloadHistoryHarness.swift",
+            "script/tests/fixtures/ui/DownloadHistoryHarness.swift",
         )]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         with tempfile.TemporaryDirectory(prefix="mwx-download-history-", dir="/private/tmp") as directory:

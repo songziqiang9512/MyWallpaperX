@@ -11,15 +11,15 @@ class SteamItemMenuTests(unittest.TestCase):
             binary = pathlib.Path(folder) / 'menu'
             grid = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift').read_text()
             source = pathlib.Path(folder) / 'Checks.swift'
-            fixture = (ROOT / 'script/tests/fixtures/SteamItemMenuHarness.swift').read_text()
+            fixture = (ROOT / 'script/tests/fixtures/steam/SteamItemMenuHarness.swift').read_text()
             commands = (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text()
-            composition = (ROOT / 'script/tests/fixtures/WallpaperLibraryMenuCompositionChecks.swift').read_text()
+            composition = (ROOT / 'script/tests/fixtures/ui/WallpaperLibraryMenuCompositionChecks.swift').read_text()
             composition = composition.replace('// ACTUAL_LIBRARY_FAVORITE_STATE', declaration(commands, 'nonisolated struct WallpaperLibraryFavoriteActionState'))
             composition = composition.replace('// ACTUAL_LIBRARY_FAVORITE_FACTORY', declaration(commands, '    func makeFavoriteAction('))
             composition = composition.replace('// ACTUAL_LIBRARY_CONTEXT_MENU', declaration(commands, '    func contextMenu('))
             open_with = (ROOT / 'MyWallpaperX/Shared/UI/WallpaperOpenWithMenu.swift').read_text()
             self.assertEqual(open_with.count('NSWorkspace.shared'), 1)
-            leaf = declaration((ROOT / 'script/tests/fixtures/WallpaperOpenWithMenuChecks.swift').read_text(), '@MainActor final class OpenWithWorkspaceLeaf')
+            leaf = declaration((ROOT / 'script/tests/fixtures/ui/WallpaperOpenWithMenuChecks.swift').read_text(), '@MainActor final class OpenWithWorkspaceLeaf')
             source.write_text(fixture.replace('// ACTUAL_BROWSER_ITEM_MENU', declaration(grid, '    private func itemMenu('))
                 + '\n' + composition + '\n' + leaf + '\n' + open_with.replace('NSWorkspace.shared', 'OpenWithWorkspaceLeaf.shared'))
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',

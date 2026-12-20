@@ -641,7 +641,7 @@ class VideoPreparationCancellationTests(unittest.TestCase):
         sources += [ENGINE / "DaemonProtocol.swift", ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
                     ROOT / "MyWallpaperX/Core/DaemonKit/DaemonParentLifetime.swift",
                     ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackSurfaceVisibility.swift",
-                    ROOT / "script/tests/fixtures/VideoSpectrumLayerLifecycleChecks.swift"]
+                    ROOT / "script/tests/fixtures/library/VideoSpectrumLayerLifecycleChecks.swift"]
         self.compile_run(sources, HELPER_HARNESS, "video-slot-cancellation-pass")
 
     # Parent transaction/cancellation/retirement now executes the actual typed

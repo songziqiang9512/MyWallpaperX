@@ -29,8 +29,8 @@ class NativeUIEquivalenceTests(unittest.TestCase):
             binary = prepare_native_app(work, 'NativeUIEquivalence')
             override = os.environ.get('MWX_NATIVE_UI_SOURCE_DIR')
             sources = [Path(override) / Path(p).name if override else ROOT / p for p in PRODUCT]
-            sources += [ROOT / 'script/tests/fixtures/NativeAppHarness.swift',
-                        ROOT / 'script/tests/fixtures/NativeUIEquivalenceHarness.swift']
+            sources += [ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift',
+                        ROOT / 'script/tests/fixtures/ui/NativeUIEquivalenceHarness.swift']
             identities = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
             frozen = work / 'source'
             frozen.mkdir()
@@ -63,8 +63,8 @@ class NativeUIEquivalenceTests(unittest.TestCase):
         source = ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridNoticeView.swift'
         if override := os.environ.get('MWX_NATIVE_UI_SOURCE_DIR'):
             source = Path(override) / source.name
-        fixture = ROOT / 'script/tests/fixtures/OnlineDownloadToastChecks.swift'
-        native = ROOT / 'script/tests/fixtures/NativeAppHarness.swift'
+        fixture = ROOT / 'script/tests/fixtures/ui/OnlineDownloadToastChecks.swift'
+        native = ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift'
         with tempfile.TemporaryDirectory(prefix='mwx-toast-native-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             identities = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in [source, fixture, native]}

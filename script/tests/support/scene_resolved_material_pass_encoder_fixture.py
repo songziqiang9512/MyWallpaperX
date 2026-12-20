@@ -35,7 +35,7 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialPassEncoder+Warmup.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialPassEncoder.swift",
     SCENE_ROOT / "Rendering/Composition/SceneMainPassEncoder.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneMaterialPipelinePreparation.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneMaterialPipelinePreparation.swift",
 ]
 
 SUPPORT = r'''

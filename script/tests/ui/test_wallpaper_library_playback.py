@@ -110,8 +110,8 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         source = source.replace('var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }', '')
         source = source.replace('let timer = Timer(timeInterval:', 'let timer = DeliveryTimer(timeInterval:')
         source = source.replace('RunLoop.main.add(timer, forMode: .common)', 'DeliveryTimer.add(timer)')
-        fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryPlaybackHarness.swift'
-        desktop_fixture = ROOT / 'script/tests/fixtures/SystemDesktopWallpaperChecks.swift'
+        fixture_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryPlaybackHarness.swift'
+        desktop_fixture = ROOT / 'script/tests/fixtures/ui/SystemDesktopWallpaperChecks.swift'
         host_path = ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift'
         context_path = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift'
         host = host_path.read_text()
@@ -135,7 +135,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
             for original in [*GATE_SOURCES,
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift',
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift',
-                             ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift',
+                             ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift',
                              ROOT / 'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift', app, navigator]:
                 copied = work / original.name
                 copied.write_bytes(original.read_bytes()); paths.append(str(copied))

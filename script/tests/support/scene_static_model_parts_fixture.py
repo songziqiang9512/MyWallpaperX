@@ -76,14 +76,14 @@ def native_fixture(count, *, bad=False, overlap=False, equivalent_paths=False, r
     entries['project.json']=json.dumps({'type':'scene','file':'scene.json'}).encode()
     return entries, expected
 
-BUILDER_MAIN = (REPO/'script/tests/fixtures/SceneStaticModelPartsDependencyChecks.swift').read_text()
+BUILDER_MAIN = (REPO/'script/tests/fixtures/scene/model/SceneStaticModelPartsDependencyChecks.swift').read_text()
 
 def builder_support():
     return builder.HARNESS_SOURCE.split('@main',1)[0]+BUILDER_MAIN
 
 # Native transport only. All material flags/extraction, reader, mesh upload and
 # partial allocation policy remain inside the production resource owner.
-RESOURCE_TRANSPORT=(REPO/'script/tests/fixtures/SceneStaticModelPreparationSupport.swift').read_text()
+RESOURCE_TRANSPORT=(REPO/'script/tests/fixtures/scene/model/SceneStaticModelPreparationSupport.swift').read_text()
 
 def resource_support():
     s=frame.SHELL
@@ -150,6 +150,6 @@ NATIVE_SOURCES=list(dict.fromkeys([*frame.SOURCES,*reader.SWIFT_SOURCES,*puppet.
     SCENE/'Rendering/Geometry/SceneLayerWorldFrameResolver.swift',
     SCENE/'Rendering/Geometry/SceneLayerDynamicWorldFrameResolver.swift',
     SCENE/'Systems/Puppet/ScenePuppetAttachmentFrameSnapshot.swift',
-    REPO/'script/tests/fixtures/SceneStaticModelAnimationAttachmentChecks.swift',
-    REPO/'script/tests/fixtures/SceneStaticModelMaterialSelectionChecks.swift',
-    REPO/'script/tests/fixtures/SceneStaticModelVertexBasisChecks.swift']))
+    REPO/'script/tests/fixtures/scene/model/SceneStaticModelAnimationAttachmentChecks.swift',
+    REPO/'script/tests/fixtures/scene/model/SceneStaticModelMaterialSelectionChecks.swift',
+    REPO/'script/tests/fixtures/scene/model/SceneStaticModelVertexBasisChecks.swift']))

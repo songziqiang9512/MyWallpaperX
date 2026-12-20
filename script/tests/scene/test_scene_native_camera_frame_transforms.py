@@ -18,7 +18,7 @@ from script.tests.scene import test_scene_default_2d_camera_inputs as shared
 
 ROOT = shared.ROOT
 SCENE = shared.SCENE
-FIXTURE = ROOT / "script/tests/fixtures/SceneNativeCameraFrameTransformChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneNativeCameraFrameTransformChecks.swift"
 CAMERA_OWNER = SCENE / "Rendering/Frame/SceneMetalRenderer+Camera.swift"
 
 

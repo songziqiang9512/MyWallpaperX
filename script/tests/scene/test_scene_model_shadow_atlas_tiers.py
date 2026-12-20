@@ -53,7 +53,7 @@ class SceneDirectionalShadowDensityTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        fixture = Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneDirectionalShadowDensityChecks.swift'
+        fixture = Path(__file__).resolve().parents[1] / 'fixtures' / 'scene/model/SceneDirectionalShadowDensityChecks.swift'
         support = (POOL_SUPPORT + SHELL
                    + UNUSED_ORDERED_SUPPORT + fixture.read_text())
         cls.cases = model_shadow_density_cases()

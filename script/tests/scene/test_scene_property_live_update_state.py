@@ -848,7 +848,7 @@ class ScenePropertyLiveUpdateStateTests(unittest.TestCase):
         binary = directory / "scene-property-live-update-state"
         compilation = subprocess.run(
             ["swiftc", *(str(path) for path in SWIFT_SOURCES),
-             str(REPOSITORY_ROOT / "script/tests/fixtures/SceneRetiredCallbackLiveUpdateChecks.swift"),
+             str(REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneRetiredCallbackLiveUpdateChecks.swift"),
              str(harness), "-o", str(binary)],
             capture_output=True,
             text=True,

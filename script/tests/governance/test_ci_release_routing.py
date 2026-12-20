@@ -36,14 +36,14 @@ class CIReleaseRoutingTests(unittest.TestCase):
             'script/release/sign-steam-helper.sh': 'test_steam_helper_signing',
             'script/build/scene_diagnostic_build.xcconfig': 'test_steam_helper_signing',
             'script/web/playback_process_isolation_benchmark.py': 'test_playback_process_isolation',
-            'script/tests/fixtures/SceneAudioSpectrumInputHarness.swift': 'test_scene_audio_spectrum_input',
-            'script/tests/fixtures/SceneDefault2DCameraInputChecks.swift': 'test_scene_default_2d_camera_inputs',
-            'script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift': 'test_scene_spot_model_shadow',
-            'script/tests/fixtures/SceneParticleCameraRenderingHarness.swift': 'test_scene_particle_rendering',
-            'script/tests/fixtures/SceneDependencyRenderPlanTestSupport.swift': 'test_scene_dependency_render_plan',
-            'script/tests/fixtures/scene_timeline_combined_cases.py': 'test_scene_timeline_target_compiler',
+            'script/tests/fixtures/scene/SceneAudioSpectrumInputHarness.swift': 'test_scene_audio_spectrum_input',
+            'script/tests/fixtures/scene/SceneDefault2DCameraInputChecks.swift': 'test_scene_default_2d_camera_inputs',
+            'script/tests/fixtures/scene/model/SceneNamedModelShadowOrderedHarness.swift': 'test_scene_spot_model_shadow',
+            'script/tests/fixtures/scene/particles/SceneParticleCameraRenderingHarness.swift': 'test_scene_particle_rendering',
+            'script/tests/fixtures/scene/graph/SceneDependencyRenderPlanTestSupport.swift': 'test_scene_dependency_render_plan',
+            'script/tests/fixtures/scene/script/scene_timeline_combined_cases.py': 'test_scene_timeline_target_compiler',
             'script/tests/fixtures/variant_analysis_v22/multi-seven.json': 'test_scene_persistent_cache_behavior',
-            'script/tests/fixtures/WebLegacyMediaDemandChecks.js': 'test_web_audio_demand',
+            'script/tests/fixtures/web/WebLegacyMediaDemandChecks.js': 'test_web_audio_demand',
         }
         for path, consumer in cases.items():
             with self.subTest(path=path):

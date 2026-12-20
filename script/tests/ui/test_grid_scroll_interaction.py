@@ -19,10 +19,10 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 ROOT = Path(__file__).resolve().parents[3]
 REQUEST = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift"
 PRODUCTION = ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"
-FIXTURE = ROOT / "script/tests/fixtures/GridScrollInteractionChecks.swift"
-MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuHoverChecks.swift"
-PLAYBACK_BAR_FIXTURE = ROOT / "script/tests/fixtures/GridPlaybackBarScrollChecks.swift"
-NATIVE_MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuNativeInputChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/ui/GridScrollInteractionChecks.swift"
+MENU_FIXTURE = ROOT / "script/tests/fixtures/ui/GridContextMenuHoverChecks.swift"
+PLAYBACK_BAR_FIXTURE = ROOT / "script/tests/fixtures/ui/GridPlaybackBarScrollChecks.swift"
+NATIVE_MENU_FIXTURE = ROOT / "script/tests/fixtures/ui/GridContextMenuNativeInputChecks.swift"
 COLLECTION = ROOT / "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift"
 CARD_INTERACTION = ROOT / "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift"
 
@@ -290,7 +290,7 @@ class GridScrollInteractionTests(unittest.TestCase):
 
     def test_playback_capsule_keeps_center_and_fades_contents_across_reversal(self):
         source = (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift").read_text()
-        fixture = ROOT / "script/tests/fixtures/PlaybackBarCapsuleMotionChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/playback/PlaybackBarCapsuleMotionChecks.swift"
         with tempfile.TemporaryDirectory(dir=self.work) as folder:
             work = Path(folder)
             binary = prepare_native_app(work, "PlaybackCapsuleChecks")
@@ -308,7 +308,7 @@ class GridScrollInteractionTests(unittest.TestCase):
             view_source = view_source.replace("NSWorkspace.shared.accessibilityDisplayShouldReduceMotion",
                                               "PlaybackBarCapsuleMotionChecks.reduceMotion")
             combined.write_text(fixture.read_text() + "\n" + view_source)
-            harness = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
+            harness = ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"
             compiled = subprocess.run(
                 ["xcrun", "swiftc", "-parse-as-library", str(harness), str(combined), str(REQUEST), str(PRODUCTION), "-o", str(binary)],
                 capture_output=True, text=True, timeout=60)

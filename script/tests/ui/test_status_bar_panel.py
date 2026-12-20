@@ -26,7 +26,7 @@ class StatusBarPanelTests(unittest.TestCase):
 
     def test_quit_confirmed_without_main_window_can_finish_async_termination(self):
         controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
-        fixture = (ROOT / "script/tests/fixtures/StatusBarQuitHarness.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/ui/StatusBarQuitHarness.swift").read_text()
         fixture = fixture.replace("    // PRODUCTION_CLOSE", method(controller, "    private func closeThen("))
         fixture = fixture.replace("    // PRODUCTION_QUIT", method(controller, "    @objc private func quitApp("))
         with tempfile.TemporaryDirectory(prefix="mwx-status-quit-", dir="/private/tmp") as folder:
@@ -38,7 +38,7 @@ class StatusBarPanelTests(unittest.TestCase):
             sources = [ROOT / name for name in (
                 "MyWallpaperX/Shared/UI/ModalPresentation.swift",
                 "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
-                "script/tests/fixtures/NativeAppHarness.swift")]
+                "script/tests/fixtures/shared/NativeAppHarness.swift")]
             built = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors",
                                     "-parse-as-library", *map(str, sources), str(source),
                                     "-module-cache-path", str(work / "modules"), "-o", str(binary)],
@@ -65,7 +65,7 @@ class StatusBarPanelTests(unittest.TestCase):
             self.compile_chinese_resources(binary)
             harness = work / "Checks.swift"
             controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
-            template = (ROOT / "script/tests/fixtures/StatusBarPanelHarness.swift").read_text()
+            template = (ROOT / "script/tests/fixtures/ui/StatusBarPanelHarness.swift").read_text()
             reference = (ROOT / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
             template = template.replace("// PRODUCTION_MEDIA_KIND", declaration(reference, "nonisolated enum WallpaperMediaKind:"))
             settings = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift").read_text()
@@ -109,14 +109,14 @@ class StatusBarPanelTests(unittest.TestCase):
         toggle = method(controller, "    @objc private func togglePanel()")
         self.assertIn("NSApp.activate(ignoringOtherApps: true)", toggle)
         self.assertIn("makeFirstResponder(self.panelController.panel)", toggle)
-        harness = (ROOT / "script/tests/fixtures/StatusBarPanelFocusHarness.swift").read_text()
+        harness = (ROOT / "script/tests/fixtures/ui/StatusBarPanelFocusHarness.swift").read_text()
         harness = harness.replace("    // PRODUCTION_TOGGLE", toggle)
         with tempfile.TemporaryDirectory(prefix="mwx-status-focus-", dir="/private/tmp") as folder:
             work = Path(folder)
             source = work / "Checks.swift"
             source.write_text(harness)
             binary = prepare_native_app(work, "StatusBarPanelFocus")
-            initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
+            initialization = ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"
             built = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors",
                                     "-parse-as-library", str(source), str(initialization),
                                     "-module-cache-path", str(work / "modules"), "-o", str(binary)],

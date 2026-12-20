@@ -22,7 +22,7 @@ from script.tests.support.scene_compiler_fixture import compiler_bundle, fixture
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneDirectDrawVertexAttributesHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneDirectDrawVertexAttributesHarness.swift"
 GRAPH = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph"
 SOURCES = list(dict.fromkeys([
     *SWIFT_SOURCES, SUPPORT_SOURCE,

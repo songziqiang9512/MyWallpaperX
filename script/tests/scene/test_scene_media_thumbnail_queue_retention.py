@@ -13,7 +13,7 @@ from script.tests.scene.test_scene_wallpaper_async_launch import function_body
 ROOT = Path(__file__).resolve().parents[3]
 STORE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift"
 INBOX = ROOT / "MyWallpaperX/Core/Playback/SystemMedia/SystemMediaSnapshotStore.swift"
-FIXTURE = ROOT / "script/tests/fixtures/SceneMediaThumbnailQueueRetention.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailQueueRetention.swift"
 
 
 class SceneMediaThumbnailQueueRetentionTests(unittest.TestCase):

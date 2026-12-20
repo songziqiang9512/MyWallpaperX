@@ -36,8 +36,8 @@ LEASE = SCENE_ROOT / "Rendering/Targets/SceneGraphRenderTargetLease.swift"
 HARNESS = "".join(
     ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
     for name in (
-        "SceneGraphExecutionStateSupport.swift", "SceneGraphExecutionStateCases.swift",
-        "SceneGraphTargetLayoutCases.swift",
+        "scene/graph/SceneGraphExecutionStateSupport.swift", "scene/graph/SceneGraphExecutionStateCases.swift",
+        "scene/graph/SceneGraphTargetLayoutCases.swift",
     )
 )
 

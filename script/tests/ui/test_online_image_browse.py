@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class OnlineImageBrowseTests(unittest.TestCase):
     def test_real_viewport_paginates_on_last_visible_and_recovers_after_scroll(self):
         controller = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
-        fixture = ROOT / "script/tests/fixtures/OnlineImagePagingViewportHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/library/OnlineImagePagingViewportHarness.swift"
         text = controller.read_text()
         content = fixture.read_text()
         for marker, signature in (("REFRESH", "        grid.scrollView.onRefresh ="),
@@ -75,7 +75,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
             "MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift",
             "MyWallpaperX/Modules/Wallhaven/Core/WallhavenQuery.swift",
             "MyWallpaperX/Modules/Pixiv/Core/PixivQuery.swift",
-            "script/tests/fixtures/OnlineImageBrowseHarness.swift",
+            "script/tests/fixtures/library/OnlineImageBrowseHarness.swift",
         ]
         controller = "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-browse-", dir="/private/tmp") as directory:

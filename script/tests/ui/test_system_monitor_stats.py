@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class SystemMonitorStatsTests(unittest.TestCase):
     def test_visible_process_sampling_identity_units_and_lifetime(self):
         product = ROOT / "MyWallpaperX/Core/System/SystemMonitor.swift"
-        fixture = ROOT / "script/tests/fixtures/SystemMonitorStatsHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/SystemMonitorStatsHarness.swift"
         inputs = [product, fixture, Path(__file__).resolve()]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         source = product.read_text()

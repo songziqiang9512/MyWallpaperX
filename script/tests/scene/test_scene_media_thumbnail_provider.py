@@ -36,11 +36,11 @@ SOURCES = [
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneImageTextureUploader.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneImageTextureUploader+Resample.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift",
-    ROOT / "script/tests/fixtures/SceneMediaThumbnailTestSupport.swift",
-    ROOT / "script/tests/fixtures/SceneMediaThumbnailLifecycleChecks.swift",
-    ROOT / "script/tests/fixtures/SceneMediaThumbnailEventChecks.swift",
-    ROOT / "script/tests/fixtures/SceneMediaThumbnailFallbackChecks.swift",
-    ROOT / "script/tests/fixtures/SceneMediaThumbnailMaskChecks.swift",
+    ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailTestSupport.swift",
+    ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailLifecycleChecks.swift",
+    ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailEventChecks.swift",
+    ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailFallbackChecks.swift",
+    ROOT / "script/tests/fixtures/scene/SceneMediaThumbnailMaskChecks.swift",
 ]
 
 HARNESS = r'''

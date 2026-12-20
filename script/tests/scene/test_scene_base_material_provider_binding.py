@@ -27,7 +27,7 @@ VISIBILITY_SOURCE = (
 
 RUNTIME_CATALOG_SOURCE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialRuntimeCatalog.swift"
 
-HARNESS = (ROOT / "script/tests/fixtures/SceneBaseMaterialProviderBindingHarness.swift").read_text(
+HARNESS = (ROOT / "script/tests/fixtures/scene/material/SceneBaseMaterialProviderBindingHarness.swift").read_text(
     encoding="utf-8"
 )
 
@@ -58,9 +58,9 @@ class SceneBaseMaterialProviderBindingTests(unittest.TestCase):
                     str(ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneMaterialRenderState+Compilation.swift"),
                     str(ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Assets/SceneModelResourceIdentity.swift"),
                     str(VISIBILITY_SOURCE),
-                    str(ROOT / "script/tests/fixtures/SceneBaseMaterialAlphaChecks.swift"),
-                    str(ROOT / "script/tests/fixtures/SceneBaseMaterialUserColorChecks.swift"),
-                    str(ROOT / "script/tests/fixtures/ScenePreparedImageMaterialChecks.swift"),
+                    str(ROOT / "script/tests/fixtures/scene/material/SceneBaseMaterialAlphaChecks.swift"),
+                    str(ROOT / "script/tests/fixtures/scene/material/SceneBaseMaterialUserColorChecks.swift"),
+                    str(ROOT / "script/tests/fixtures/scene/ScenePreparedImageMaterialChecks.swift"),
                     str(admission), str(harness), "-module-cache-path", str(root / "cache"), "-o", str(binary),
                 ],
                 check=True,

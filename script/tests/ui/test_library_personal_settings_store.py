@@ -21,7 +21,7 @@ class LibraryPersonalSettingsStoreTests(unittest.TestCase):
         sources = [ROOT / 'MyWallpaperX' / path for path in (
             'Models/WallpaperReference.swift', 'Core/LibraryCollections/UserCollectionsStore.swift',
             'Core/LibraryCollections/UserCollectionsController.swift')]
-        sources.append(ROOT / 'script/tests/fixtures/LibraryPersonalSettingsStoreHarness.swift')
+        sources.append(ROOT / 'script/tests/fixtures/ui/LibraryPersonalSettingsStoreHarness.swift')
         inputs = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
         with tempfile.TemporaryDirectory(prefix='mwx-profile-store-', dir='/private/tmp') as directory:
             work = Path(directory); binary = work / 'checks'

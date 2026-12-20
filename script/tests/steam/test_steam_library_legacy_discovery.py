@@ -18,7 +18,7 @@ OWNER = CORE / 'Library/SteamWorkshopService+LibraryRecords.swift'
 SYNC = CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift'
 API = CORE / 'SteamWorkshopAPIModels.swift'
 PARSING = CORE / 'SteamWorkshopService+ParsingUtilities.swift'
-FIXTURE = Path('script/tests/fixtures/SteamLibraryLegacyDiscoveryChecks.swift')
+FIXTURE = Path('script/tests/fixtures/steam/SteamLibraryLegacyDiscoveryChecks.swift')
 TEST = Path('script/tests/steam/test_steam_library_legacy_discovery.py')
 PRODUCT_SOURCES = [
     *(path.relative_to(ROOT) for path in TRANSACTION_SOURCES),

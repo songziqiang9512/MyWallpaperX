@@ -50,7 +50,7 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyTextureLoader.swift",
 ]
 
-HARNESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneUserPropertyTextureHarness.swift").read_text(encoding="utf-8")
+HARNESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/script/SceneUserPropertyTextureHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneUserPropertyTextureTests(unittest.TestCase):

@@ -11,7 +11,7 @@ from script.tests.scene import test_scene_directional_shadow as native
 
 REPO = Path(__file__).resolve().parents[3]
 SOURCE = REPO / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneStaticModelShadow.swift"
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneDirectionalShadowFitChecks.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/SceneDirectionalShadowFitChecks.swift"
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 ZERO = [0] * 16
 

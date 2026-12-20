@@ -28,7 +28,7 @@ SOURCES = [
     ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift",
     VM / "SceneScriptUserShortcutDispatch.swift",
     SCENE / "Systems/Script/SceneScriptLayerTopologyModels.swift",
-    ROOT / "script/tests/fixtures/SceneProgramResourcePlanningUnavailableStub.swift",
+    ROOT / "script/tests/fixtures/scene/SceneProgramResourcePlanningUnavailableStub.swift",
     SCENE / "Format/SceneTimelineAnimation.swift",
     SCENE / "Systems/Timeline/SceneTimelineEvaluator.swift",
     SCENE / "Systems/Timeline/SceneTimelineRuntime.swift",
@@ -105,15 +105,15 @@ SOURCES = [
 
 FIXTURES = ROOT / "script/tests/fixtures"
 FIXTURE_NAMES = (
-    'ScenePropertyVectorSupport.swift',
-    'ScenePropertyVectorBindings.swift',
-    'ScenePropertyVectorHarness.swift',
-    'ScenePropertyVectorPassCases.swift',
-    'ScenePropertyVectorPropertyCases.swift',
-    'ScenePropertyVectorParticleCases.swift',
-    'ScenePropertyVectorLayerCases.swift',
-    'ScenePropertyVectorMediaCases.swift',
-    'ScenePropertyVectorMaterialCases.swift',
+    'scene/script/ScenePropertyVectorSupport.swift',
+    'scene/script/ScenePropertyVectorBindings.swift',
+    'scene/script/ScenePropertyVectorHarness.swift',
+    'scene/script/ScenePropertyVectorPassCases.swift',
+    'scene/script/ScenePropertyVectorPropertyCases.swift',
+    'scene/script/ScenePropertyVectorParticleCases.swift',
+    'scene/script/ScenePropertyVectorLayerCases.swift',
+    'scene/script/ScenePropertyVectorMediaCases.swift',
+    'scene/script/ScenePropertyVectorMaterialCases.swift',
 )
 HARNESS = "\n".join((FIXTURES / name).read_text(encoding="utf-8") for name in FIXTURE_NAMES)
 DOCUMENT_MODELS = SCENE / "Format/SceneDocumentObject.swift"
@@ -766,7 +766,7 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         self.assertTrue(value["propertyRevisionChangedDelta"])
 
 
-SEED_HARNESS = (FIXTURES / "ScenePropertyVectorSeedHarness.swift").read_text(encoding="utf-8")
+SEED_HARNESS = (FIXTURES / "scene/script/ScenePropertyVectorSeedHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneEffectVisibilitySeedTests(unittest.TestCase):

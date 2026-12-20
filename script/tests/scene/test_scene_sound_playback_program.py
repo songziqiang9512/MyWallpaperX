@@ -385,7 +385,7 @@ enum Harness {
 '''
 
 PLAYBACK_HARNESS_SOURCE = (
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneSoundPlaybackRegistryHarness.swift"
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneSoundPlaybackRegistryHarness.swift"
 ).read_text(encoding="utf-8")
 
 

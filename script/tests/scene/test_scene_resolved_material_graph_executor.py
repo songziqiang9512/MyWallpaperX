@@ -156,44 +156,44 @@ DEPENDENCY_MODEL += (DEPENDENCY_ROOT / "SceneDependencyRenderPlan+StaticModel.sw
     "extension SceneDependencyRenderPlan {", 1)[0]
 SUPPORT = (
     PUBLICATION_FIXTURE["SUPPORT"]
-    + (FIXTURE_ROOT / "SceneGraphExecutorRuntimeSupport.swift").read_text(encoding="utf-8").replace(
+    + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorRuntimeSupport.swift").read_text(encoding="utf-8").replace(
         "/* SOURCE_MATERIAL_DECLARATIONS */", framebuffer_source_material_declarations()
     ).replace("/* DEPENDENCY_PLAN_MODEL */", DEPENDENCY_MODEL)
 )
 HARNESS_SUPPORT_SOURCE = "".join(
     (FIXTURE_ROOT / name).read_text(encoding="utf-8")
     for name in (
-        "SceneGraphExecutorGraphInputs.swift",
-        "SceneGraphExecutorShaderInputs.swift",
-        "SceneGraphExecutorResourceSupport.swift",
-        "SceneGraphExecutorLitCaptureScenarios.swift",
-        "SceneGraphExecutorReadbackSupport.swift",
-        "SceneGraphExecutorHistoryFunctionScenarios.swift",
-        "SceneGraphExecutorCapabilitySupport.swift",
-        "SceneGraphExecutorContinuityScenarios.swift",
+        "scene/graph/SceneGraphExecutorGraphInputs.swift",
+        "scene/graph/SceneGraphExecutorShaderInputs.swift",
+        "scene/graph/SceneGraphExecutorResourceSupport.swift",
+        "scene/graph/SceneGraphExecutorLitCaptureScenarios.swift",
+        "scene/graph/SceneGraphExecutorReadbackSupport.swift",
+        "scene/graph/SceneGraphExecutorHistoryFunctionScenarios.swift",
+        "scene/graph/SceneGraphExecutorCapabilitySupport.swift",
+        "scene/graph/SceneGraphExecutorContinuityScenarios.swift",
     )
 )
 EXECUTOR_SCENARIOS_SOURCE = "".join(
     (FIXTURE_ROOT / name).read_text(encoding="utf-8")
     for name in (
-        "SceneGraphExecutorActivationCases.swift",
-        "SceneGraphExecutorCopyHistoryCases.swift",
-        "SceneGraphExecutorNamedDependencyCases.swift",
-        "SceneGraphExecutorStageChainCases.swift",
-        "SceneGraphExecutorVisualFailureCases.swift",
-        "SceneGraphExecutorOptionalProviderCases.swift",
-        "SceneGraphExecutorMultiNodeCases.swift",
-        "SceneGraphExecutorFeedbackCases.swift",
-        "SceneGraphExecutorTypedDataCases.swift",
-        "SceneGraphExecutorSamplerFramebufferCases.swift",
-        "SceneGraphExecutorCompositionCases.swift",
-        "SceneGraphExecutorOrdinaryFrameCacheCases.swift",
-        "SceneGraphExecutorFinalAdmissionCases.swift",
-        "SceneGraphExecutorMainHarness.swift",
+        "scene/graph/SceneGraphExecutorActivationCases.swift",
+        "scene/graph/SceneGraphExecutorCopyHistoryCases.swift",
+        "scene/graph/SceneGraphExecutorNamedDependencyCases.swift",
+        "scene/graph/SceneGraphExecutorStageChainCases.swift",
+        "scene/graph/SceneGraphExecutorVisualFailureCases.swift",
+        "scene/graph/SceneGraphExecutorOptionalProviderCases.swift",
+        "scene/graph/SceneGraphExecutorMultiNodeCases.swift",
+        "scene/graph/SceneGraphExecutorFeedbackCases.swift",
+        "scene/graph/SceneGraphExecutorTypedDataCases.swift",
+        "scene/graph/SceneGraphExecutorSamplerFramebufferCases.swift",
+        "scene/graph/SceneGraphExecutorCompositionCases.swift",
+        "scene/graph/SceneGraphExecutorOrdinaryFrameCacheCases.swift",
+        "scene/graph/SceneGraphExecutorFinalAdmissionCases.swift",
+        "scene/graph/SceneGraphExecutorMainHarness.swift",
     )
 )
 HARNESS = HARNESS_SUPPORT_SOURCE + EXECUTOR_SCENARIOS_SOURCE + (
-    FIXTURE_ROOT / "SceneGraphExecutorDefaultHarness.swift"
+    FIXTURE_ROOT / "scene/graph/SceneGraphExecutorDefaultHarness.swift"
 ).read_text(encoding="utf-8")
 
 
@@ -203,7 +203,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
         from . import test_scene_property_binding_program as property_inputs
 
         harness = HARNESS_SUPPORT_SOURCE + (
-            FIXTURE_ROOT / "SceneGraphExecutorPropertyFallbackHarness.swift"
+            FIXTURE_ROOT / "scene/graph/SceneGraphExecutorPropertyFallbackHarness.swift"
         ).read_text(encoding="utf-8")
         evidence = None
         if parent := os.environ.get("MWX_SCENE_INTEGRATION_EVIDENCE"):
@@ -287,7 +287,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                     self.assertEqual(row["activationBypasses"], [reason, reason], row)
 
     def test_named_inputs_each_contribute_through_prepared_slot_vectors(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorNamedDependencyCases.swift").read_text() + r'''
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorNamedDependencyCases.swift").read_text() + r'''
 @main private enum NamedVectorHarness {
     static func main() throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
@@ -352,7 +352,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                     self.assertEqual(row["bindings"], ["z-first:0:5=902"])
 
     def test_signal_raw_passthrough_crosses_effects_and_keeps_actual_fallback(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorRawSignalHarness.swift").read_text(encoding="utf-8")
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorRawSignalHarness.swift").read_text(encoding="utf-8")
         compilation, completed = compile_lit_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)
         self.assertIsNotNone(completed)
@@ -370,7 +370,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                     self.assertTrue(passed, (assertion, row))
 
     def test_typed_scalar_and_pair_producers_feed_color_consumers_without_association(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorTypedDataHarness.swift").read_text(encoding="utf-8")
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorTypedDataHarness.swift").read_text(encoding="utf-8")
         compilation, completed = compile_lit_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)
         self.assertIsNotNone(completed)
@@ -387,7 +387,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                     self.assertTrue(passed, (format_name, assertion, report))
 
     def test_regular_color_channel_reads_use_actual_straight_or_pma_input(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorColorChannelHarness.swift").read_text(encoding="utf-8")
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorColorChannelHarness.swift").read_text(encoding="utf-8")
         compilation, completed = compile_lit_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)
         self.assertIsNotNone(completed)
@@ -407,7 +407,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                         self.assertTrue(passed, (probe, name, row))
 
     def test_generated_straight_color_survives_previous_effect_and_pma_fallback(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorStraightContinuityHarness.swift").read_text(encoding="utf-8")
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorStraightContinuityHarness.swift").read_text(encoding="utf-8")
         compilation, completed = compile_lit_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)
         self.assertIsNotNone(completed)
@@ -427,7 +427,7 @@ class SceneResolvedMaterialGraphExecutorTests(unittest.TestCase):
                     self.assertTrue(passed, (name, row))
 
     def test_same_layer_names_consume_latest_effect_output_without_snapshot(self) -> None:
-        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "SceneGraphExecutorSelfCompositeHarness.swift").read_text(encoding="utf-8")
+        harness = HARNESS_SUPPORT_SOURCE + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorSelfCompositeHarness.swift").read_text(encoding="utf-8")
         compilation, completed = compile_lit_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)
         self.assertIsNotNone(completed)

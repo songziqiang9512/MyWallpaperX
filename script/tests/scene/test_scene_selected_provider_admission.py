@@ -16,7 +16,7 @@ from script.tests.scene import test_scene_resolved_material_graph_executor as gr
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneSelectedProviderAdmissionChecks.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/graph/SceneSelectedProviderAdmissionChecks.swift"
 
 
 def production_inputs():

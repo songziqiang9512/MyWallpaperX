@@ -101,25 +101,25 @@ SWIFT_SOURCES = [
 SWIFT_SOURCES = list(dict.fromkeys(SWIFT_SOURCES))
 
 FIXTURE_ROOT = REPOSITORY_ROOT / "script/tests/fixtures"
-SUPPORT_SOURCE = FIXTURE_ROOT / "SceneResolvedMaterialFinalizerSupport.swift"
+SUPPORT_SOURCE = FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerSupport.swift"
 SHARED_FIXTURE_SOURCES = [
     SUPPORT_SOURCE,
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerShaderFixtures.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerFrameFixtures.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerColorEligibilityCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerTextureResolutionCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerGraphInputCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerPreparationCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerFramebufferCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerDynamicUniformCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerProviderResourceCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerFailureCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialPreparedVariantCases.swift",
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerSharedState.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerShaderFixtures.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerFrameFixtures.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerColorEligibilityCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerTextureResolutionCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerGraphInputCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerPreparationCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerFramebufferCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerDynamicUniformCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerProviderResourceCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerFailureCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialPreparedVariantCases.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerSharedState.swift",
 ]
 FIXTURE_SOURCES = [
     *SHARED_FIXTURE_SOURCES,
-    FIXTURE_ROOT / "SceneResolvedMaterialFinalizerHarness.swift",
+    FIXTURE_ROOT / "scene/material/SceneResolvedMaterialFinalizerHarness.swift",
 ]
 
 

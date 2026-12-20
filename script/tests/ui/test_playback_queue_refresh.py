@@ -24,7 +24,7 @@ LIBRARY = (
     "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",
 )
 QUERY = LIBRARY[3]
-FIXTURE = "script/tests/fixtures/PlaybackQueueRefreshChecks.swift"
+FIXTURE = "script/tests/fixtures/playback/PlaybackQueueRefreshChecks.swift"
 LINUX_LOCALIZATION = """
 import Foundation
 extension String {

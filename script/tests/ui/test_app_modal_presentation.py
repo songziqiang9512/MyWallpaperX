@@ -19,8 +19,8 @@ class AppModalPresentationTests(unittest.TestCase):
         sources = [ROOT / path for path in (
             'MyWallpaperX/Shared/UI/ModalPresentation.swift',
             'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'script/tests/fixtures/AppModalPresentationHarness.swift',
-            'script/tests/fixtures/NativeAppHarness.swift')]
+            'script/tests/fixtures/ui/AppModalPresentationHarness.swift',
+            'script/tests/fixtures/shared/NativeAppHarness.swift')]
         settings = ROOT / 'MyWallpaperX/Shell/Settings/AppKitSettingsView.swift'
         tasks = ROOT / 'MyWallpaperX/App/DownloadTasksController.swift'
         steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'

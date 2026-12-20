@@ -193,7 +193,7 @@ class SceneSpotModelShadowDepthTests(unittest.TestCase):
 
 def radiance_vectors():
     """Finite light segments and coverage policy, independent of shadow-map math."""
-    from script.tests.fixtures.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
+    from script.tests.fixtures.scene.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
     specs = [
         ('opaque', [92,48,0], rectangle(84,88,44,52)),
         ('healthy', [68,48,0], rectangle(84,88,44,52)),
@@ -316,7 +316,7 @@ class SceneSpotModelShadowRadianceTests(unittest.TestCase):
 
 def authored_cone_vectors():
     """World-space rays distinguish authored off-axis angles from full openings."""
-    from script.tests.fixtures.scene_directional_shadow_oracle import rectangle
+    from script.tests.fixtures.scene.scene_directional_shadow_oracle import rectangle
     vectors = []
     # atan(24/40) is about 31 degrees; atan(80/40) is about 63 degrees.
     # Both rays lie in the authored transition ring and outside the old cone.
@@ -546,7 +546,7 @@ MULTI_MAIN = r'''
 
 
 def multi_vectors():
-    from script.tests.fixtures.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
+    from script.tests.fixtures.scene.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
     result=[]
     positions=[[80,48,40],[100,48,40],[80,68,40],[100,68,40]]
     point=[92,48,0]
@@ -805,7 +805,7 @@ def named_spot_main():
 class SceneSpotModelShadowNamedTests(unittest.TestCase):
     def test_named_caster_and_two_cast_false_receivers_share_current_source(self):
         from script.tests.support import scene_named_model_shadow_fixture as named
-        from script.tests.fixtures.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
+        from script.tests.fixtures.scene.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
         triangles=rectangle(20,36,20,44,z=10)['triangles']
         light=[116,32,100]
         # Pre-execution world-ray checks; no product matrix or sampled map consulted.

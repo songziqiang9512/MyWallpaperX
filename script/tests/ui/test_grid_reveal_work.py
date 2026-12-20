@@ -11,7 +11,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "MyWallpaperX"
-FIXTURE = ROOT / "script/tests/fixtures/GridRevealWorkHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/ui/GridRevealWorkHarness.swift"
 
 
 def source_for_harness(read, *, original=False):

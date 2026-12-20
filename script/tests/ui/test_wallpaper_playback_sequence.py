@@ -22,7 +22,7 @@ class WallpaperPlaybackSequenceTests(unittest.TestCase):
                  "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
                  "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",
                  "MyWallpaperX/Core/PlaybackControl/WallpaperRotationDeadline.swift",
-                 "script/tests/fixtures/WallpaperPlaybackSequenceHarness.swift"]
+                 "script/tests/fixtures/playback/WallpaperPlaybackSequenceHarness.swift"]
         panel = "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift"
         observed = paths + [panel]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}

@@ -11,7 +11,7 @@ from script.tests.web.test_web_compat_parity import source_block
 ROOT = Path(__file__).resolve().parents[3]
 HOST = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
 MEDIA = ROOT / "MyWallpaperX/Core/Playback/SystemMedia"
-FIXTURE = ROOT / "script/tests/fixtures/WebFrameCompletionLifetimeChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/web/WebFrameCompletionLifetimeChecks.swift"
 
 
 class WebFrameCompletionLifetimeTests(unittest.TestCase):

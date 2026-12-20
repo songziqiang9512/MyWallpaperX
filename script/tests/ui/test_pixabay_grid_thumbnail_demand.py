@@ -24,7 +24,7 @@ ADAPTER = ROOT / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
 GRID = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
 GRID_TRANSITION = ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift'
 HELPER = ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift'
-FIXTURE = ROOT / 'script/tests/fixtures/PixabayGridThumbnailDemandHarness.swift'
+FIXTURE = ROOT / 'script/tests/fixtures/library/PixabayGridThumbnailDemandHarness.swift'
 MODELS = MODULE / 'Core/PixabayModels.swift'
 GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
@@ -32,7 +32,7 @@ GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Shared/Components/WallpaperLibraryGridMetrics.swift', 'Shared/Components/WallpaperCardInteractionView.swift',
     'Core/Thumbnails/ThumbnailRequest.swift', 'Core/Thumbnails/GridThumbnailDecoder.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift')]
 GRID_SOURCES.extend([GRID.with_name('WallpaperLibraryCollectionView.swift'),
-                     ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift'])
+                     ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift'])
 SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, GRID_TRANSITION, HELPER, FIXTURE, MODELS, *GRID_SOURCES]
 
 

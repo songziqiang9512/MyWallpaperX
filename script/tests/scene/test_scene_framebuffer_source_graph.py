@@ -12,7 +12,7 @@ import unittest
 from script.tests.scene import test_scene_resolved_material_graph_executor as graph
 
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneFramebufferSourceGraphChecks.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneFramebufferSourceGraphChecks.swift"
 
 
 @unittest.skipUnless(shutil.which("swiftc"), "swiftc is required")

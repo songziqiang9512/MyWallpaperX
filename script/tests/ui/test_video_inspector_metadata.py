@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SUPPORT = Path(os.environ.get("MWX_VIDEO_METADATA_SUPPORT_SOURCE", ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift"))
 TRACK_DETAILS = ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift"
 MODEL = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
-FIXTURE = ROOT / "script/tests/fixtures/VideoInspectorMetadataHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/library/VideoInspectorMetadataHarness.swift"
 MEDIA_FIXTURE = FIXTURE.with_name("VideoTrackMetadataFixtures.swift")
 METADATA = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
 

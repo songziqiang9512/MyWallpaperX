@@ -13,11 +13,11 @@ from script.tests.support.scene_particle_render_test_support import run_particle
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/script/SceneLayerPerspectiveSnapshotHarness.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneParticleFixedGeometryHarness.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneParticleCameraRenderingHarness.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneParticleOffscreenReadbackHarness.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/particles/SceneParticleFixedGeometryHarness.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/particles/SceneParticleCameraRenderingHarness.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/particles/SceneParticleOffscreenReadbackHarness.swift",
     SOURCE_ROOT / "Systems/Input/SceneCameraProjection.swift",
     SOURCE_ROOT / "Rendering/Geometry/SceneLayerScreenAnchor.swift",
     SOURCE_ROOT / "Systems/Particles/SceneParticleCameraFrame.swift",
@@ -73,14 +73,14 @@ SWIFT_SOURCES = [
 
 
 FIXTURE_ROOT = (Path(__file__).resolve().parents[1] / "fixtures")
-HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "SceneParticleRenderingSupport.swift").read_text(encoding="utf-8")
+HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "scene/particles/SceneParticleRenderingSupport.swift").read_text(encoding="utf-8")
 HARNESS_SOURCE = HARNESS_SUPPORT_SOURCE + "".join(
     (FIXTURE_ROOT / name).read_text(encoding="utf-8")
     for name in (
-        "SceneParticleRenderingHarness.swift",
-        "SceneParticleRenderingDrawCases.swift",
-        "SceneParticleRenderingTrailCases.swift",
-        "SceneParticleRenderingRefractionSamplingCases.swift",
+        "scene/particles/SceneParticleRenderingHarness.swift",
+        "scene/particles/SceneParticleRenderingDrawCases.swift",
+        "scene/particles/SceneParticleRenderingTrailCases.swift",
+        "scene/particles/SceneParticleRenderingRefractionSamplingCases.swift",
     )
 )
 
@@ -121,7 +121,7 @@ class SceneParticleRenderingTests(unittest.TestCase):
         results = [r for r in self.result["fixedGeometry"] if not r["mode"].startswith("localScreen")]
         if not results:
             self.skipTest("Metal vertex readback is unavailable")
-        oracle = json.loads((REPOSITORY_ROOT / "script/tests/fixtures/scene_particle_fixed_geometry.json").read_text())
+        oracle = json.loads((REPOSITORY_ROOT / "script/tests/fixtures/scene/particles/scene_particle_fixed_geometry.json").read_text())
         self.assertEqual(len(results), len(oracle["cases"]))
         for actual, expected in zip(results, oracle["cases"]):
             with self.subTest(mode=expected["mode"], case=expected["name"]):

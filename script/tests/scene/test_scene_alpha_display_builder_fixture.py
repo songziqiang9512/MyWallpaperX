@@ -47,8 +47,8 @@ SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/SteamWorkshopStorageTree.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneProgramResourcePlanningUnavailableStub.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelMaterialBindingUnavailableStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneProgramResourcePlanningUnavailableStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelMaterialBindingUnavailableStub.swift",
     SOURCE_ROOT / "Runtime/Frame/SceneStaticModelMaterialBindings.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
     SOURCE_ROOT / "Diagnostics/ScenePerformanceCounterHub.swift",

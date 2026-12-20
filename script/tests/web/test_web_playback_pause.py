@@ -652,7 +652,7 @@ console.log('web-scheduler-clock-and-pause-pass');
 
     def test_native_media_gate_reentrant_policy_and_navigation(self):
         gate = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebMediaPlaybackGate.swift"
-        fixture = ROOT / "script/tests/fixtures/WebMediaPlaybackGateChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/web/WebMediaPlaybackGateChecks.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-native-media-gate-") as directory:
             output = Path(directory) / "harness"
             for mode in ("-Onone", "-O"):

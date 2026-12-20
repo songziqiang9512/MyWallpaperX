@@ -15,7 +15,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCENE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
     (Path(__file__).resolve().parents[1] / "fixtures")
-    / "SceneDependencyRenderPlanTestSupport.swift",
+    / "scene/graph/SceneDependencyRenderPlanTestSupport.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneNamedTextureReference.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneImageLayerBlendDependencyContract.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneNamedTextureDependencyReferenceAnalysis.swift",

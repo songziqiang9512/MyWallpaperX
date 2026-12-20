@@ -40,8 +40,8 @@ class OnlineImageInspectorTests(unittest.TestCase):
             "MyWallpaperX/Shared/UI/InspectorViewFactory.swift",
             "MyWallpaperX/Modules/StaticImageLibrary/UI/SILInspectorSupport.swift",
             "MyWallpaperX/Shared/UI/OnlineImageInspectorView.swift",
-            "script/tests/fixtures/OnlineImageLibraryAppStub.swift",
-            "script/tests/fixtures/OnlineImageInspectorHarness.swift",
+            "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift",
+            "script/tests/fixtures/library/OnlineImageInspectorHarness.swift",
         )]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [*paths, Path(__file__)]}
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-inspector-", dir="/private/tmp") as directory:

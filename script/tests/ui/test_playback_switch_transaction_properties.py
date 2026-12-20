@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [
     ROOT / "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
     ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
-    ROOT / "script/tests/fixtures/PlaybackSwitchTransactionProperties.swift",
+    ROOT / "script/tests/fixtures/playback/PlaybackSwitchTransactionProperties.swift",
 ]
 
 

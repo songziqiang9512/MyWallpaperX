@@ -24,7 +24,7 @@ from script.tests.scene import test_scene_shader_preprocessor as preprocessor
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneShaderFragmentOutputHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneShaderFragmentOutputHarness.swift"
 SWIFT_SOURCES = list(dict.fromkeys([*color.SWIFT_SOURCES, *preprocessor.SWIFT_SOURCES]))
 POSITIVE = {
     "old-whole", "old-component-add", "mix", "renamed-equivalent",

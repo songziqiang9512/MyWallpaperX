@@ -32,10 +32,10 @@ class LibraryWindowToolbarTests(unittest.TestCase):
         ]
         paths = [Path(os.environ.get('MWX_LIBRARY_TOOLBAR_SOURCE', ROOT / 'MyWallpaperX' / name))
                  if name == 'App/WallpaperLibraryWindowToolbar.swift' else ROOT / 'MyWallpaperX' / name for name in relative]
-        paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
-        paths.append(ROOT / 'script/tests/fixtures/NativeFilterPanelSnapshot.swift')
-        paths.append(ROOT / 'script/tests/fixtures/ToolbarMenuAnchorChecks.swift')
-        fixture = ROOT / 'script/tests/fixtures/LibraryWindowToolbarHarness.swift'
+        paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
+        paths.append(ROOT / 'script/tests/fixtures/ui/NativeFilterPanelSnapshot.swift')
+        paths.append(ROOT / 'script/tests/fixtures/ui/ToolbarMenuAnchorChecks.swift')
+        fixture = ROOT / 'script/tests/fixtures/ui/LibraryWindowToolbarHarness.swift'
         catalog = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
         sheet = ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift'
         pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift'

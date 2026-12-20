@@ -23,7 +23,7 @@ class OnlineImageLibraryStoreTests(unittest.TestCase):
                  "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
                  "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
                  "MyWallpaperX/Core/OnlineImages/OnlineImageLibraryStore.swift",
-                 "script/tests/fixtures/OnlineImageLibraryStoreHarness.swift"]
+                 "script/tests/fixtures/library/OnlineImageLibraryStoreHarness.swift"]
         identities = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-store-", dir="/private/tmp") as directory:
             work = Path(directory)

@@ -15,7 +15,7 @@ from script.tests.scene.test_scene_persistent_cache_behavior import HARNESS, SUP
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = ROOT / "script/tests/fixtures/SceneShaderDependencyCacheChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/material/SceneShaderDependencyCacheChecks.swift"
 
 
 @unittest.skipUnless(shutil.which("swiftc"), "swiftc is required")

@@ -20,7 +20,7 @@ SOURCES = [
     ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackCommandMultiplexer.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
-    ROOT / "script/tests/fixtures/PlaybackCommandMultiplexerProperties.swift",
+    ROOT / "script/tests/fixtures/playback/PlaybackCommandMultiplexerProperties.swift",
 ]
 
 

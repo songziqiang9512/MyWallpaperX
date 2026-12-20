@@ -430,7 +430,7 @@ class WebAudioDemandTests(unittest.TestCase):
         opening = bootstrap.index("  let wallpaperLastMediaDemand = '';")
         ending = bootstrap.index("  let wallpaperMediaDemandRefreshQueued", opening)
         production = bootstrap[opening:ending]
-        fixture = ROOT / "script/tests/fixtures/WebLegacyMediaDemandChecks.js"
+        fixture = ROOT / "script/tests/fixtures/web/WebLegacyMediaDemandChecks.js"
         program = fixture.read_text(encoding="utf-8").replace("PRODUCTION", json.dumps(production))
         result = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -11,7 +11,7 @@ SOURCE = ROOT / (
     "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/"
     "SceneOffscreenTextureAllocationCache+PreparationAdmission.swift"
 )
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/ScenePreparationHistoryIdentityHarness.swift"
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/scene/ScenePreparationHistoryIdentityHarness.swift"
 
 
 class ScenePreparationHistoryIdentityTests(unittest.TestCase):

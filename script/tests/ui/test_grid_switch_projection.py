@@ -21,7 +21,7 @@ FIXTURES = ROOT / "script/tests/fixtures"
 
 def source(read):
     # Use the portable @Published leaf already tested by the grid fixture.
-    root = (FIXTURES / "GridRevealWorkHarness.swift").read_text().split("class NSView: Hashable", 1)[0]
+    root = (FIXTURES / "ui/GridRevealWorkHarness.swift").read_text().split("class NSView: Hashable", 1)[0]
     root = root.replace("    init(localized: String)", "    nonisolated init(localized: String)")
     root = root.replace("    nonisolated init(localized: String) { self = localized }",
         "    nonisolated init(localized: String) { self = localized }\n"
@@ -31,7 +31,7 @@ def source(read):
     workspace = read("App/WallpaperLibraryWorkspace.swift")
     commands = read("App/WallpaperLibraryCommands.swift")
     ticket = read("Core/PlaybackControl/PlaybackSwitchTransaction.swift")
-    code = (FIXTURES / "GridSwitchProjectionHarness.swift").read_text()
+    code = (FIXTURES / "ui/GridSwitchProjectionHarness.swift").read_text()
     return "\n".join([root, "protocol ObservableObject {}",
         *[read(path) for path in (
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",

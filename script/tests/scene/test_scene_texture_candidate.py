@@ -23,7 +23,7 @@ IMAGE_LAYER_METAL_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopSce
 FOG_HEADER = IMAGE_LAYER_METAL_SOURCE.with_name("SceneDistanceFog.metalh")
 SWIFT_SOURCES = [
     *scene_swift_sources("scene_resource_input"),
-    Path(__file__).resolve().parents[1] / "fixtures/SceneTextureSamplingReadback.swift",
+    Path(__file__).resolve().parents[1] / "fixtures/scene/SceneTextureSamplingReadback.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/ScenePerformanceCounterHub.swift",
     SCENE_ROOT / "Format/SceneJSONValue.swift",
@@ -66,15 +66,15 @@ CATALOG_SOURCES = [
 
 
 FIXTURE_ROOT = (Path(__file__).resolve().parents[1] / "fixtures")
-HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "SceneTextureCandidateTransport.swift").read_text(encoding="utf-8")
+HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "scene/graph/SceneTextureCandidateTransport.swift").read_text(encoding="utf-8")
 HARNESS = HARNESS_SUPPORT_SOURCE + "".join(
     (FIXTURE_ROOT / name).read_text(encoding="utf-8")
     for name in (
-        "SceneTextureCandidateHarness.swift",
-        "SceneTextureCandidateSupport.swift",
-        "SceneTextureCandidateMetadataCases.swift",
-        "SceneTextureCandidateUploadCases.swift",
-        "SceneTextureCandidateBaseAndSpriteCases.swift",
+        "scene/graph/SceneTextureCandidateHarness.swift",
+        "scene/graph/SceneTextureCandidateSupport.swift",
+        "scene/graph/SceneTextureCandidateMetadataCases.swift",
+        "scene/graph/SceneTextureCandidateUploadCases.swift",
+        "scene/graph/SceneTextureCandidateBaseAndSpriteCases.swift",
     )
 )
 

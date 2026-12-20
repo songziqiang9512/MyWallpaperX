@@ -19,7 +19,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 DECLARATIONS = SCENE / "Systems/Timeline/SceneTimelineTargetCompiler.swift"
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneTimelineFrameEvidenceHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/script/SceneTimelineFrameEvidenceHarness.swift"
 SWIFT_SOURCES = [SCENE / path for path in [
     "Format/SceneTimelineAnimation.swift",
     "Systems/Properties/SceneDynamicSnapshot.swift",

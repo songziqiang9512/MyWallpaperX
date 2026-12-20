@@ -27,7 +27,7 @@ class UILibraryAlgorithmsTests(unittest.TestCase):
     def test_metadata_batch_preserves_values_notifications_and_failure_inputs(self):
         imports = (VIDEO_CORE / "VideoLibraryIndex.swift").read_text()
         manager = (VIDEO_CORE / "WallpaperManager.swift").read_text()
-        template = (ROOT / "script/tests/fixtures/UILibraryAlgorithmsHarness.swift").read_text()
+        template = (ROOT / "script/tests/fixtures/ui/UILibraryAlgorithmsHarness.swift").read_text()
         for marker, fragment in {
             "// PRODUCTION_METADATA_TYPE": declaration(
                 imports, "    nonisolated struct ImportedAssetMetadataUpdate:"

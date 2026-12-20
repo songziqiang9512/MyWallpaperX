@@ -72,7 +72,7 @@ class SceneAuthoredNormalTests(unittest.TestCase):
 ''').replace('let contentKind: String\n        let brightness:', 'var imagePath: String? = nil\n        var staticBaseTexturePath: String? = nil\n        let contentKind: String\n        let brightness:')
             support.write_text(support_text+'\nenum SceneMatrix { static func scale(_ v: SIMD3<Float>) -> simd_float4x4 { simd_float4x4(diagonal: SIMD4(v,1)) } }\n')
             binary=work/'probe'
-            command=['xcrun','swiftc','-D','SCENE_AUTHORED_NORMAL','-parse-as-library',*[str(p) for p in sources],str(support),str(ROOT/'script/tests/fixtures/SceneLitImageLayerHarness.swift'),str(ROOT/'script/tests/fixtures/SceneAuthoredNormalHarness.swift'),'-module-cache-path',str(work/'module-cache'),'-o',str(binary)]
+            command=['xcrun','swiftc','-D','SCENE_AUTHORED_NORMAL','-parse-as-library',*[str(p) for p in sources],str(support),str(ROOT/'script/tests/fixtures/scene/material/SceneLitImageLayerHarness.swift'),str(ROOT/'script/tests/fixtures/scene/material/SceneAuthoredNormalHarness.swift'),'-module-cache-path',str(work/'module-cache'),'-o',str(binary)]
             compiled=subprocess.run(command,capture_output=True,text=True)
             self.assertEqual(compiled.returncode,0,compiled.stderr)
             result=subprocess.run([str(binary),str(library),str(work)],capture_output=True,text=True)

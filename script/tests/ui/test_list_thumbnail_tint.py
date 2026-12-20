@@ -24,7 +24,7 @@ STEAM_UI = APP / "Modules/SteamWorkshop/UI"
 STEAM_IMAGE_SUPPORT = APP / "Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift"
 STEAM_SOURCES = [TINT_SOURCE, STEAM_UI / "SteamWorkshopPreviewState.swift",
                  STEAM_UI / "SteamWorkshopListThumbnailTint.swift",
-                 FIXTURES / "ListThumbnailTintSteamLeaves.swift"]
+                 FIXTURES / "ui/ListThumbnailTintSteamLeaves.swift"]
 
 
 def steam_source_projection():
@@ -74,26 +74,26 @@ class ListThumbnailTintTests(unittest.TestCase):
             return report
 
     def test_real_source_controller_and_sampler(self):
-        self.run_case("controller", [TINT_SOURCE, TINT_CONTROLLER, FIXTURES / "ListThumbnailTintChecks.swift"])
+        self.run_case("controller", [TINT_SOURCE, TINT_CONTROLLER, FIXTURES / "ui/ListThumbnailTintChecks.swift"])
 
     def test_real_window_animation_and_passive_roots(self):
-        self.run_case("animation", [TINT_SOURCE, TINT_CONTROLLER, FIXTURES / "ListThumbnailTintAnimationChecks.swift"])
+        self.run_case("animation", [TINT_SOURCE, TINT_CONTROLLER, FIXTURES / "ui/ListThumbnailTintAnimationChecks.swift"])
 
     def test_live_remote_first_item_projections(self):
         paths = {
             "ONLINE": APP / "Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
             "STEAM": STEAM_UI / "AppKitSteamWorkshopBrowserGridView.swift",
         }
-        template = (FIXTURES / "ListThumbnailTintProjectionChecks.swift").read_text()
+        template = (FIXTURES / "ui/ListThumbnailTintProjectionChecks.swift").read_text()
         for key, path in paths.items():
             fragment = declaration(path.read_text(), "    private func publishListThumbnailTint(")
             marker = "// " + key + "_METHODS"
             self.assertEqual(template.count(marker), 1)
             template = template.replace(marker, fragment.replace("private func ", "func "))
         preview_path, preview = steam_source_projection()
-        self.run_case("projections", [*STEAM_SOURCES, APP / "Core/Thumbnails/ThumbnailRequest.swift", FIXTURES / "ListThumbnailTintCacheLeaves.swift"],
+        self.run_case("projections", [*STEAM_SOURCES, APP / "Core/Thumbnails/ThumbnailRequest.swift", FIXTURES / "ui/ListThumbnailTintCacheLeaves.swift"],
             fragments=template + "\n" + preview, originals=[*paths.values(), preview_path, STEAM_IMAGE_SUPPORT,
-                FIXTURES / "ListThumbnailTintProjectionChecks.swift"])
+                FIXTURES / "ui/ListThumbnailTintProjectionChecks.swift"])
 
 
 if __name__ == "__main__":

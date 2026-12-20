@@ -17,8 +17,8 @@ class ThumbnailDemandSchedulingTests(unittest.TestCase):
             sources = [ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
                        Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift")),
                        ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
-                       ROOT / "script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift",
-                       ROOT / "script/tests/fixtures/ThumbnailImagePublicationChecks.swift"]
+                       ROOT / "script/tests/fixtures/ui/ThumbnailDemandSchedulingHarness.swift",
+                       ROOT / "script/tests/fixtures/ui/ThumbnailImagePublicationChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             # Disk-return cases evict decoded memory without clearing files.
             # Expose the original owner only in this compiled copy.

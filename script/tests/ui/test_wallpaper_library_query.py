@@ -30,8 +30,8 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
                  "MyWallpaperX/Models/VideoWallpaper.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
                  "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
-                 "script/tests/fixtures/WallpaperLibraryQueryHarness.swift",
-                 "script/tests/fixtures/WallpaperLibraryResolutionChecks.swift"]
+                 "script/tests/fixtures/ui/WallpaperLibraryQueryHarness.swift",
+                 "script/tests/fixtures/ui/WallpaperLibraryResolutionChecks.swift"]
         catalog = 'MyWallpaperX/Resources/Localizable.xcstrings'
         observed = paths + [catalog, 'script/tests/ui/test_wallpaper_library_query.py']
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}

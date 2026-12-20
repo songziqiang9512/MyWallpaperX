@@ -18,7 +18,7 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneCaptureGeometry.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneLayerCursorGeometry.swift",
 ]
-LOCAL_SOURCE_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneCompositionLocalSourceChecks.swift"
+LOCAL_SOURCE_FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneCompositionLocalSourceChecks.swift"
 
 HARNESS_SOURCE = r'''
 import CoreGraphics

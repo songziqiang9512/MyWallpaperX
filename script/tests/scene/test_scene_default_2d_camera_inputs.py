@@ -17,9 +17,9 @@ from script.tests.scene.test_scene_particle_camera_frame import SWIFT_SOURCES as
 
 ROOT = vm.ROOT
 SCENE = vm.SCENE
-FIXTURE = ROOT / "script/tests/fixtures/SceneDefault2DCameraInputChecks.swift"
-SETTER_FIXTURE = ROOT / "script/tests/fixtures/SceneDefault2DCameraSetterChecks.swift"
-GENERAL_ZOOM_FIXTURE = ROOT / "script/tests/fixtures/SceneGeneralCameraZoomChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneDefault2DCameraInputChecks.swift"
+SETTER_FIXTURE = ROOT / "script/tests/fixtures/scene/SceneDefault2DCameraSetterChecks.swift"
+GENERAL_ZOOM_FIXTURE = ROOT / "script/tests/fixtures/scene/SceneGeneralCameraZoomChecks.swift"
 
 # Reuse the full descriptor/parser gate, replacing its deliberately unavailable
 # property resolver with the real property family used by the VM gate.

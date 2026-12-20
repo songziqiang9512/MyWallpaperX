@@ -35,8 +35,8 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
             "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
             "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
             "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift",
-            "script/tests/fixtures/WallpaperLibraryArtworkHarness.swift",
-            "script/tests/fixtures/ArtworkSteamSourceLifetimeChecks.swift")
+            "script/tests/fixtures/ui/WallpaperLibraryArtworkHarness.swift",
+            "script/tests/fixtures/ui/ArtworkSteamSourceLifetimeChecks.swift")
         paths = [ROOT / name for name in names]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         proof = Path(os.environ["MWX_ARTWORK_PROOF_DIR"]) / "steam" if os.environ.get("MWX_ARTWORK_PROOF_DIR") else None
@@ -134,8 +134,8 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Shared/UI/WallpaperPlaylistArtwork.swift", "MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift",
             "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
             "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift", "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
-            "script/tests/fixtures/OnlineImageLibraryAppStub.swift",
-            "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift", "script/tests/fixtures/WallpaperLibraryArtworkHarness.swift")]
+            "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift",
+            "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift", "script/tests/fixtures/ui/WallpaperLibraryArtworkHarness.swift")]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         proof = Path(os.environ["MWX_ARTWORK_PROOF_DIR"]) if os.environ.get("MWX_ARTWORK_PROOF_DIR") else None
         if proof: proof.mkdir(parents=True, exist_ok=True)

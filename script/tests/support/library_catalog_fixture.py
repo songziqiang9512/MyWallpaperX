@@ -18,8 +18,8 @@ def assemble_catalog_fixture(main_fixture=None):
         data = (ROOT / path).read_bytes()
         read_inputs[path] = hashlib.sha256(data).hexdigest()
         return data.decode()
-    fixture = source("script/tests/fixtures/WallpaperLibraryCatalogSupport.swift")
-    fixture += source(main_fixture or "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift")
+    fixture = source("script/tests/fixtures/library/WallpaperLibraryCatalogSupport.swift")
+    fixture += source(main_fixture or "script/tests/fixtures/library/WallpaperLibraryCatalogHarness.swift")
     replacements = {
         "// STATIC_IMAGE_MODEL": declaration(source("MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"), "struct SILWallpaper:"),
         "// CONTENT_RATING_SUPPORT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift"), "nonisolated enum SteamWorkshopContentRatingSupport"),
@@ -48,7 +48,7 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Models/WallpaperContent.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
-        "script/tests/fixtures/OnlineImageLibraryAppStub.swift",
+        "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayModels.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift",
         "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",

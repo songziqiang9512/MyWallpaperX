@@ -18,8 +18,8 @@ SOURCES = [ROOT / "MyWallpaperX" / path for path in (
     "Models/WallpaperReference.swift",
     "Core/LibraryCollections/UserCollectionsStore.swift",
     "Core/LibraryCollections/UserCollectionsController.swift")]
-FIXTURE = ROOT / "script/tests/fixtures/LibraryPlaylistMetadataHarness.swift"
-SHIM = ROOT / "script/tests/fixtures/PlaylistMetadataSQLiteFault.c"
+FIXTURE = ROOT / "script/tests/fixtures/ui/LibraryPlaylistMetadataHarness.swift"
+SHIM = ROOT / "script/tests/fixtures/ui/PlaylistMetadataSQLiteFault.c"
 
 
 class LibraryPlaylistMetadataTests(unittest.TestCase):

@@ -34,7 +34,7 @@ class WallpaperLibrarySidebarTests(unittest.TestCase):
                  "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
                  "MyWallpaperX/Shell/WallpaperPlaylistEditorController.swift",
                  "MyWallpaperX/Shell/PlaylistOrganizationActions.swift", "MyWallpaperX/Shell/WallpaperLibrarySidebarController.swift",
-                 "script/tests/fixtures/NativeAppHarness.swift", "script/tests/fixtures/WallpaperLibrarySidebarHarness.swift"]
+                 "script/tests/fixtures/shared/NativeAppHarness.swift", "script/tests/fixtures/ui/WallpaperLibrarySidebarHarness.swift"]
         paths = [*paths, "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift"]
         observed = paths + [ str(Path(__file__).relative_to(ROOT)), "script/tests/ui/test_ui_library_algorithms.py"]
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}

@@ -21,7 +21,7 @@ class WallpaperLibraryViewPreferencesTests(unittest.TestCase):
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsController.swift",
                  "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
                  "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
-                 "script/tests/fixtures/WallpaperLibraryViewPreferencesHarness.swift"]
+                 "script/tests/fixtures/ui/WallpaperLibraryViewPreferencesHarness.swift"]
         observed = paths + ['script/tests/ui/test_wallpaper_library_view_preferences.py', 'script/tests/ui/test_wallpaper_library_query.py']
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-library-view-preferences-", dir="/private/tmp") as directory:

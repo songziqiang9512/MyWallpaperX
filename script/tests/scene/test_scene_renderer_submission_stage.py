@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 FRAME = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame"
 STAGE = FRAME / "SceneMetalRenderer+Submission.swift"
-FIXTURE = ROOT / "script/tests/fixtures/SceneRendererSubmissionStageHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneRendererSubmissionStageHarness.swift"
 
 
 class SceneRendererSubmissionStageTests(unittest.TestCase):

@@ -25,7 +25,7 @@ SWIFT_SOURCES = [
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneShaderMalformedMetadataAdmission.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneShaderPreprocessor.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneShaderPreprocessor+Directive.swift",
-    "script/tests/fixtures/SceneShaderImplicitDisabledOptionHarness.swift",
+    "script/tests/fixtures/scene/material/SceneShaderImplicitDisabledOptionHarness.swift",
 ]
 
 

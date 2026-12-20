@@ -26,7 +26,7 @@ from script.tests.ui.test_ui_request_schedulers import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'MyWallpaperX/Modules/Pixabay/Core'
-FIXTURE = ROOT / 'script/tests/fixtures/PixabayDownloadTransferHarness.swift'
+FIXTURE = ROOT / 'script/tests/fixtures/library/PixabayDownloadTransferHarness.swift'
 PAYLOAD = bytes(range(256)) * 2048
 
 

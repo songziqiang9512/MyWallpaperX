@@ -20,20 +20,20 @@ except ImportError:
 
 FIXTURES = ROOT / "script/tests/fixtures"
 FIXTURE_SOURCES = [
-    FIXTURES / "SceneLayerPerspectiveQuickJSCases.c",
-    FIXTURES / "SceneScriptQuickJSLegacyCaptureCases.c",
-    FIXTURES / "SceneScriptQuickJSMain.c",
-    FIXTURES / "SceneScriptQuickJSRuntimeSupport.c",
-    FIXTURES / "SceneScriptQuickJSLayerSupport.c",
-    FIXTURES / "SceneScriptQuickJSRuntimeCases.c",
-    FIXTURES / "SceneScriptQuickJSValueCases.c",
-    FIXTURES / "SceneScriptQuickJSLayerReadCases.c",
-    FIXTURES / "SceneScriptQuickJSAnimationCases.c",
-    FIXTURES / "SceneScriptQuickJSEventCases.c",
-    FIXTURES / "SceneScriptQuickJSJobTimerCases.c",
-    FIXTURES / "SceneScriptQuickJSLayerMutationCases.c",
-    FIXTURES / "SceneScriptQuickJSLayerTopologyCases.c",
-    FIXTURES / "SceneScriptQuickJSStorageCases.c",
+    FIXTURES / "scene/script/SceneLayerPerspectiveQuickJSCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSLegacyCaptureCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSMain.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSRuntimeSupport.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSLayerSupport.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSRuntimeCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSValueCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSLayerReadCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSAnimationCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSEventCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSJobTimerCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSLayerMutationCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSLayerTopologyCases.c",
+    FIXTURES / "scene/script/SceneScriptQuickJSStorageCases.c",
 ]
 
 
@@ -149,7 +149,7 @@ class SceneScriptQuickJSTest(unittest.TestCase):
                 shutil.which("clang"), "-std=c11", "-O1",
                 "-DFORCE_GC_AT_MALLOC", "-I", str(VM), "-I", str(QUICKJS),
                 *map(str, C_SOURCES),
-                str(FIXTURES / "SceneScriptQuickJSLegacyCaptureCases.c"),
+                str(FIXTURES / "scene/script/SceneScriptQuickJSLegacyCaptureCases.c"),
                 str(main), "-lm", "-o", str(binary),
             ],
             cwd=ROOT, capture_output=True, text=True,

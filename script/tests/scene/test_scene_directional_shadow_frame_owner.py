@@ -27,7 +27,7 @@ SOURCES = list(dict.fromkeys([
     SCENE/'Diagnostics/SceneEffectExecutionFrameTrace.swift',
     SCENE/'Diagnostics/SceneEffectExecutionTelemetry.swift',
     *model_fixture.MODEL_SUPPORT_SOURCES,
-    *(p for p in particle_fixture.SWIFT_SOURCES if p.parent.name != 'fixtures'),
+    *(p for p in particle_fixture.SWIFT_SOURCES if not p.is_relative_to(REPO / 'script/tests/fixtures')),
     *(getattr(model_fixture, name) for name in [
         'MODEL_SOURCE', 'DIRECTIONAL_LIGHT_SOURCE', 'POINT_LIGHT_SOURCE', 'TUBE_LIGHT_SOURCE',
         'SPOT_LIGHT_SOURCE', 'LIGHT_SOURCE', 'VISIBILITY_SOURCE', 'DYNAMIC_SNAPSHOT_SOURCE',
@@ -499,7 +499,7 @@ def model_shadow_coverage_cases():
 
 # Prepared geometry inputs only: the real camera, frame producer, all three
 # shadow projections and the unique drawShadow encode remain unchanged.
-CULL_MAIN = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneModelShadowCameraFamilyChecks.swift").read_text(encoding="utf-8")
+CULL_MAIN = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/SceneModelShadowCameraFamilyChecks.swift").read_text(encoding="utf-8")
 
 
 def model_normal_consumer_cases():
@@ -830,7 +830,7 @@ class SceneModelShadowCameraFamilyTests(unittest.TestCase):
 class SceneZeroOpacityReceiverRoleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        main = (Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneZeroOpacityReceiverRoleChecks.swift').read_text()
+        main = (Path(__file__).resolve().parents[1] / 'fixtures' / 'scene/model/SceneZeroOpacityReceiverRoleChecks.swift').read_text()
         support = POOL_SUPPORT + SHELL + UNUSED_ORDERED_SUPPORT + main
         cls.report = shadow_fixture.run_swift(SOURCES, support, label='zero-opacity-receiver-role',
                          metal_sources=[SCENE/'Rendering/Composition/SceneStaticModel.metal'])

@@ -32,7 +32,7 @@ class UIVolumeActionsTests(unittest.TestCase):
         events = engine.with_name("WallpaperEngine+DaemonEvents.swift")
         daemon = app / "Core/Playback/DaemonProtocol.swift"
         scene = app / "Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift"
-        fixture = ROOT / "script/tests/fixtures/UIVolumeActionsHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/UIVolumeActionsHarness.swift"
         dependencies = [app / name for name in (
             "Core/DaemonKit/DaemonNewlineJSON.swift",
             "Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",

@@ -33,17 +33,17 @@ SWIFT_SOURCES = [
     REGISTRY_SOURCE,
 ]
 
-TEST_ACCESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneFrameTextureRegistryTestAccess.swift").read_text(encoding="utf-8")
+TEST_ACCESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/graph/SceneFrameTextureRegistryTestAccess.swift").read_text(encoding="utf-8")
 
 FIXTURE_ROOT = (Path(__file__).resolve().parents[1] / "fixtures")
-HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "SceneFrameTextureRegistrySupport.swift").read_text(encoding="utf-8")
+HARNESS_SUPPORT_SOURCE = (FIXTURE_ROOT / "scene/graph/SceneFrameTextureRegistrySupport.swift").read_text(encoding="utf-8")
 HARNESS_SOURCE = HARNESS_SUPPORT_SOURCE + "".join(
     (FIXTURE_ROOT / name).read_text(encoding="utf-8")
     for name in (
-        "SceneFrameTextureRegistryHarness.swift",
-        "SceneFrameTextureRegistryCurrentCases.swift",
-        "SceneFrameTextureRegistryPublicationCases.swift",
-        "SceneFrameTextureRegistryLifecycleCases.swift",
+        "scene/graph/SceneFrameTextureRegistryHarness.swift",
+        "scene/graph/SceneFrameTextureRegistryCurrentCases.swift",
+        "scene/graph/SceneFrameTextureRegistryPublicationCases.swift",
+        "scene/graph/SceneFrameTextureRegistryLifecycleCases.swift",
     )
 )
 

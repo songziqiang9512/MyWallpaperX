@@ -30,7 +30,7 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     manager = (core / "WallpaperManager.swift").read_text()
     store = (core / "WallpaperIndexStore.swift").read_text()
     startup = (tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "VideoLibraryIndex.swift").read_text()
-    fixture_path = fixture_tree / "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"
+    fixture_path = fixture_tree / "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift"
     fixture = fixture_path.read_text() + "\n" + thumbnail_cache_key(tree)
     # Only widen access for controlled state seeding and queue observations.
     startup = startup.replace("private(set) ", "").replace("    private ", "    ")

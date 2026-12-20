@@ -20,7 +20,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 class WallpaperLibraryRelocationTests(unittest.TestCase):
     def test_explicit_relocation_preserves_relationships_and_rejects_stale_proofs(self):
         paths, assembled, inputs = actual_import_fixture()
-        fixture = ROOT / "script/tests/fixtures/WallpaperLibraryRelocationHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/WallpaperLibraryRelocationHarness.swift"
         inputs += [fixture, Path(__file__), ROOT / "script/tests/ui/test_wallpaper_library_import.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         prelude = assembled.split("@main struct WallpaperLibraryImportHarness")[0]

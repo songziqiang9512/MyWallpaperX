@@ -65,9 +65,9 @@ def source_block(source: str, marker: str) -> str:
     raise AssertionError(f"声明未闭合: {marker}")
 
 
-HARNESS = (ROOT / "script/tests/fixtures/WebCompatibilityParityHarness.swift").read_text()
-NETWORK_FIXTURE = ROOT / "script/tests/fixtures/WebCompatibilityNetworkChecks.swift"
-AUDIO_FIXTURE = ROOT / "script/tests/fixtures/WebCompatibilityAudioOutputChecks.swift"
+HARNESS = (ROOT / "script/tests/fixtures/web/WebCompatibilityParityHarness.swift").read_text()
+NETWORK_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityNetworkChecks.swift"
+AUDIO_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityAudioOutputChecks.swift"
 
 
 class WebCompatibilityParityTests(unittest.TestCase):

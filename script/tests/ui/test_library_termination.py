@@ -32,7 +32,7 @@ class LibraryTerminationTests(unittest.TestCase):
         owner_paths = [ROOT / 'MyWallpaperX' / name for name in relative]
         delegate_path = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
         app_path = ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift'
-        harness_path = ROOT / 'script/tests/fixtures/LibraryTerminationHarness.swift'
+        harness_path = ROOT / 'script/tests/fixtures/ui/LibraryTerminationHarness.swift'
         observed = owner_paths + [delegate_path, app_path, harness_path]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         delegate, app = delegate_path.read_text(), app_path.read_text()

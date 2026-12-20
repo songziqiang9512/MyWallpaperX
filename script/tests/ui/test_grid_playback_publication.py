@@ -19,7 +19,7 @@ class GridPlaybackPublicationTests(unittest.TestCase):
     def test_grid_follows_committed_selection_through_delayed_retirement(self):
         product = ROOT / 'MyWallpaperX'
         source = product_harness()
-        workspace_fixture = (ROOT / 'script/tests/fixtures/WallpaperLibraryWorkspaceHarness.swift').read_text()
+        workspace_fixture = (ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift').read_text()
         source += '\n' + declaration(workspace_fixture, '@MainActor final class ScreenSaverCoordinator')
         source += '\n' + declaration(workspace_fixture, '@MainActor enum WallpaperLibraryCommands')
         source = source.replace('var libraryPlaybackStopped:(()->Void)?', 'var libraryPlaybackStopped:(()->Void)?\n    var libraryPlaybackResetRequested:(()->Void)?\n    var libraryBackingPublished:((WallpaperContentBackingPublication)->Void)?')
@@ -37,7 +37,7 @@ class GridPlaybackPublicationTests(unittest.TestCase):
         start = composition.index('        workspace.playbackChanges.sink')
         end = composition.index('.store(in: &subscriptions)', start) + len('.store(in: &subscriptions)')
         subscription = composition[start:end].replace('&subscriptions', '&cancellables')
-        fixture = (ROOT / 'script/tests/fixtures/GridPlaybackPublicationChecks.swift').read_text()
+        fixture = (ROOT / 'script/tests/fixtures/ui/GridPlaybackPublicationChecks.swift').read_text()
         fixture = fixture.replace('// WORKSPACE_BINDINGS', declaration(workspace, '    private func installPlaybackBindings('))
         self.assertEqual(fixture.count('// CARD_STATE_PROJECTION'), 1)
         fixture = fixture.replace('// CARD_STATE_PROJECTION', '\n'.join(declaration(commands, signature) for signature in (
@@ -50,7 +50,7 @@ class GridPlaybackPublicationTests(unittest.TestCase):
             executable = folder / 'checks'
             paths = [*GATE_SOURCES, product / 'Core/LibraryCollections/WallpaperLibraryQuery.swift',
                      product / 'Core/OnlineImages/OnlineImageModels.swift', product / 'Core/OnlineImages/OnlineImageContentProjection.swift',
-                     ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift']
+                     ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift']
             copies = []
             for path in paths:
                 copy = folder / path.name; copy.write_bytes(path.read_bytes()); copies.append(str(copy))

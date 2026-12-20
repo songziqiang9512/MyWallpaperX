@@ -30,7 +30,7 @@ class UIRequestSchedulerTests(unittest.TestCase):
             'import Foundation',
             declaration(thumbnail_pipeline, 'nonisolated enum OnlineImageThumbnailRequestPriority'),
             declaration(thumbnail_pipeline, 'actor OnlineImageThumbnailRequestScheduler'),
-            (ROOT / 'script/tests/fixtures/UIRequestSchedulerHarness.swift').read_text(),
+            (ROOT / 'script/tests/fixtures/ui/UIRequestSchedulerHarness.swift').read_text(),
         ])
         with tempfile.TemporaryDirectory(prefix='mwx-ui-schedulers-', dir='/private/tmp') as directory:
             work = Path(directory)

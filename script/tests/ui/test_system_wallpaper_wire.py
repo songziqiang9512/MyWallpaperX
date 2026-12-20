@@ -19,7 +19,7 @@ class SystemWallpaperWireTests(unittest.TestCase):
         sources = [ROOT / name for name in (
             "ScreenSaverSources/Native/SystemWallpaperWire.swift", "ScreenSaverSources/Native/SystemWallpaperCatalog.swift",
             "ScreenSaverSources/Native/SystemWallpaperVideoSurface.swift", "ScreenSaverSources/ScreenSaverConfiguration.swift",
-            *extra_sources, f"script/tests/fixtures/{fixture}.swift",
+            *extra_sources, f"script/tests/fixtures/playback/{fixture}.swift",
         )]
         with tempfile.TemporaryDirectory(prefix="mwx-system-wallpaper-", dir="/private/tmp") as temporary:
             directory = Path(temporary)

@@ -90,7 +90,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
             actual = work / 'ActualFragments.swift'
             actual.write_text('\n\n'.join(fragments))
             sources.append(actual)
-            for name in ['SteamDetailInvalidationSupport.swift', 'SteamDetailInvalidationHarness.swift', 'VideoTrackMetadataFixtures.swift']:
+            for name in ['steam/SteamDetailInvalidationSupport.swift', 'steam/SteamDetailInvalidationHarness.swift', 'library/VideoTrackMetadataFixtures.swift']:
                 path = ROOT / 'script/tests/fixtures' / name
                 read(path)
                 sources.append(path)
@@ -129,7 +129,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
                 str(ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift'),
                 str(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailFooterView.swift'),
-                str(bar), str(ROOT / 'script/tests/fixtures/SteamDetailFooterHarness.swift'), '-o', str(binary)],
+                str(bar), str(ROOT / 'script/tests/fixtures/steam/SteamDetailFooterHarness.swift'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30)

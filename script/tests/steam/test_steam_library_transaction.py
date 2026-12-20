@@ -500,7 +500,7 @@ class SteamLibraryTransactionTests(unittest.TestCase):
         harness = folder / 'Harness.swift'
         harness.write_text(HARNESS)
         cls.binary = folder / 'transaction'
-        checks = ROOT / 'script/tests/fixtures/SteamPublishedMetadataChecks.swift'
+        checks = ROOT / 'script/tests/fixtures/steam/SteamPublishedMetadataChecks.swift'
         subprocess.run(['xcrun', 'swiftc', '-parse-as-library', *map(str, SOURCES), str(checks), str(harness), '-o', str(cls.binary)],
                        check=True, timeout=120)
 

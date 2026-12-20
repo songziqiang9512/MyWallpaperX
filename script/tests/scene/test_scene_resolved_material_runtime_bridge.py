@@ -106,7 +106,7 @@ REAL_RESOURCE_PHASE_SWIFT_SOURCES = [
 # The legacy one-phase fixture uses a nil-only, trap-on-new-phase adapter.
 # Real pool/target fixtures add REAL_RESOURCE_PHASE_SWIFT_SOURCES instead.
 RESOURCE_PHASE_UNAVAILABLE_SUPPORT = (
-    (Path(__file__).resolve().parents[1] / "fixtures") / "SceneFrameResourcePhaseUnavailable.swift"
+    (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneFrameResourcePhaseUnavailable.swift"
 ).read_text(encoding="utf-8")
 RESOURCE_PHASE_UNAVAILABLE_HANDLE_SUPPORT = RESOURCE_PHASE_UNAVAILABLE_SUPPORT.split(
     "// COORDINATOR_RESOURCE_PHASE_UNAVAILABLE", 1
@@ -171,7 +171,7 @@ STATIC_SOURCE_DRAW_ONLY_SOURCES = [
 
 
 VFS_SUPPORT = (
-    (Path(__file__).resolve().parents[1] / "fixtures") / "SceneTextureVFSSupport.swift"
+    (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneTextureVFSSupport.swift"
 ).read_text(encoding="utf-8")
 
 
@@ -203,21 +203,21 @@ extension SceneGPUCensus {
 ''' + SCENE_DEPENDENCY_AGGREGATE_SUPPORT + "\n".join(
     ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
     for name in (
-        "SceneSubmissionCoordinatorDependencies.swift",
-        "SceneSubmissionTerminalReplayChecks.swift",
-        "SceneSubmissionScenarioInputs.swift",
-        "SceneSubmissionAdmissionChecks.swift",
-        "SceneSubmissionPublicationChecks.swift",
-        "SceneSubmissionAtomicPreparationChecks.swift",
-        "SceneSubmissionRuntimeBridgeChecks.swift",
-        "SceneSubmissionLifecycleChecks.swift",
-        "SceneSubmissionCoordinatorMain.swift",
+        "scene/SceneSubmissionCoordinatorDependencies.swift",
+        "scene/SceneSubmissionTerminalReplayChecks.swift",
+        "scene/SceneSubmissionScenarioInputs.swift",
+        "scene/SceneSubmissionAdmissionChecks.swift",
+        "scene/SceneSubmissionPublicationChecks.swift",
+        "scene/SceneSubmissionAtomicPreparationChecks.swift",
+        "scene/SceneSubmissionRuntimeBridgeChecks.swift",
+        "scene/SceneSubmissionLifecycleChecks.swift",
+        "scene/SceneSubmissionCoordinatorMain.swift",
     )
 ) + SCENE_DEPENDENCY_BINDING_SUPPORT + RESOURCE_PHASE_UNAVAILABLE_SUPPORT
 
 
 STATIC_SOURCE_DRAW_ONLY_HARNESS = (
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticSourceDrawOnlyHarness.swift"
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneStaticSourceDrawOnlyHarness.swift"
 ).read_text(encoding="utf-8") + RESOURCE_PHASE_UNAVAILABLE_HANDLE_SUPPORT
 layer_uniforms_source = (SCENE_ROOT / "Rendering/Metal/SceneMetalPipeline.swift").read_text(encoding="utf-8")
 STATIC_SOURCE_DRAW_ONLY_HARNESS += "\n".join(
@@ -226,7 +226,7 @@ STATIC_SOURCE_DRAW_ONLY_HARNESS += "\n".join(
     )
 )
 STATIC_SOURCE_DRAW_ONLY_HARNESS += "\n" + _declaration(
-    ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneColorBlendCaptureRegionHarness.swift").read_text(encoding="utf-8"),
+    ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneColorBlendCaptureRegionHarness.swift").read_text(encoding="utf-8"),
     "SceneGPUStageTimestampHook", marker="enum SceneGPUStageTimestampHook {",
 )
 
@@ -236,7 +236,7 @@ class SceneResolvedMaterialRuntimeBridgeTests(unittest.TestCase):
         from script.tests.scene.test_scene_wallpaper_async_launch import function_body
         body = function_body(CAPABILITY_STAGES.read_text(), "private static func attachment(")
         harness = (
-            (Path(__file__).resolve().parents[1] / "fixtures") / "SceneTypedDataAttachmentHarness.swift"
+            (Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneTypedDataAttachmentHarness.swift"
         ).read_text(encoding="utf-8").replace("__BODY__", body)
         with tempfile.TemporaryDirectory(prefix="mwx-data-attachment-") as directory:
             root = Path(directory)
@@ -638,7 +638,7 @@ class SceneResolvedMaterialRuntimeBridgeTests(unittest.TestCase):
         # Compile the actual terminal helper and submission owner; the carrier
         # supplies app dependencies. This does not execute the full renderer.
         from script.tests.scene.test_scene_persistent_color_output import _compile_and_run
-        result = _compile_and_run("SceneTerminalSealHarness.swift")
+        result = _compile_and_run("scene/SceneTerminalSealHarness.swift")
         self.assertEqual(result["accepted"], [True, False, True])
         self.assertEqual(result["beforeSubmit"], [True, True, True])
         self.assertEqual(result["marker"], [11, 0, 33])

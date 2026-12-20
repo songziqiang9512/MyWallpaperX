@@ -15,7 +15,7 @@ from script.tests.scene import test_scene_resolved_material_program_finalizer as
 
 ROOT = finalizer.REPOSITORY_ROOT
 SCENE = finalizer.SCENE_ROOT
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePreparedUniformQueryChecks.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/ScenePreparedUniformQueryChecks.swift"
 SOURCES = list(dict.fromkeys([
     *finalizer.SWIFT_SOURCES,
     *finalizer.SHARED_FIXTURE_SOURCES,

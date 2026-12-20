@@ -18,7 +18,7 @@ class SceneDebugDoubleClickTests(unittest.TestCase):
         sources = [debug / f"DebugScenePlaybackRunner+{part}.swift"
                    for part in ("EvidenceSchedule", "PointerDrag", "Arguments")]
         sources += [root / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
-                    root / "script/tests/fixtures/SceneDebugPointerScheduleHarness.swift"]
+                    root / "script/tests/fixtures/scene/SceneDebugPointerScheduleHarness.swift"]
         subprocess.run(["swiftc", "-D", "DEBUG", "-parse-as-library", *map(str, sources),
                         "-module-cache-path", str(output / "modules"), "-o", str(cls.binary)],
                        capture_output=True, text=True, check=True, timeout=120)

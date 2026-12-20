@@ -52,10 +52,10 @@ class PlaylistDirectoryTests(unittest.TestCase):
                  "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift",
                  "MyWallpaperX/Shell/PlaylistOrganizationActions.swift",
                  "MyWallpaperX/Shell/WallpaperPlaylistCreationNotice.swift",
-                 "script/tests/fixtures/NativeAppHarness.swift",
-                 "script/tests/fixtures/PlaylistDirectoryReorderChecks.swift",
-                 "script/tests/fixtures/PlaylistDirectoryAnimationChecks.swift",
-                 "script/tests/fixtures/PlaylistDirectoryHarness.swift"]
+                 "script/tests/fixtures/shared/NativeAppHarness.swift",
+                 "script/tests/fixtures/ui/PlaylistDirectoryReorderChecks.swift",
+                 "script/tests/fixtures/ui/PlaylistDirectoryAnimationChecks.swift",
+                 "script/tests/fixtures/ui/PlaylistDirectoryHarness.swift"]
         directory = "MyWallpaperX/Shell/AppKitPlaylistDirectoryController.swift"
         selected = {path: ROOT / path for path in paths}
         override = os.environ.get("MWX_PLAYLIST_DIRECTORY_SOURCE")

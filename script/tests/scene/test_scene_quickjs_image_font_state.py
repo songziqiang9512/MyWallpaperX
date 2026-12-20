@@ -24,7 +24,7 @@ class SceneQuickJSImageFontStateTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory(prefix="mwx-image-font-")
         cls.work = Path(cls.temporary.name)
         cls.binary = cls.work / "image-font-state"
-        fixture = ROOT / "script/tests/fixtures/SceneImageFontStateQuickJSCases.c"
+        fixture = ROOT / "script/tests/fixtures/scene/script/SceneImageFontStateQuickJSCases.c"
         # Optional fixed old-source input permits a semantic RED without
         # reverting shared product files. QuickJSNG itself stays unchanged.
         source_root = Path(os.environ.get("MWX_SCENE_IMAGE_FONT_SOURCE_ROOT", VM))

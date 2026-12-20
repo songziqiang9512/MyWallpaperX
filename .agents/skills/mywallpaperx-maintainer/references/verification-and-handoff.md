@@ -33,7 +33,7 @@ python3.12 -B -m unittest script.tests.ui.test_wallpaper_library_query
 先保留首个有区分度的失败。固定产品版本，对照真实入口和测试入口，逐一改变可疑变量。优先检查容易误判的差异。
 
 - **编译输入和资源**是否一致。对照 target 和夹具的源码清单、隔离参数、实际打包资源与偏好域。例如[本地化查询](../../../../script/tests/ui/test_wallpaper_library_query.py)加载产品字符串目录，避免在夹具复制译文。
-- **观察时点**是否晚于输入、状态更新和实际消费。[网格夹具](../../../../script/tests/fixtures/SteamBrowserContainerHarness.swift)先等主队列收到已排入的输入，再等快照与布局完成。输入尚未送达时也可能看似空闲。保留超时和最终内容断言。
+- **观察时点**是否晚于输入、状态更新和实际消费。[网格夹具](../../../../script/tests/fixtures/steam/SteamBrowserContainerHarness.swift)先等主队列收到已排入的输入，再等快照与布局完成。输入尚未送达时也可能看似空闲。保留超时和最终内容断言。
 - **比较基线**是否能回答归因。用同一输入、启动方式和断言复核改动前后。基线也失败时仍要检查影响是否扩大。改夹具后应保留能识别产品错误的反例。
 
 ## 首次隔离运行

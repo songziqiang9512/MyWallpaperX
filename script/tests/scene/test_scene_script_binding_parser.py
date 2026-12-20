@@ -350,10 +350,10 @@ enum Harness {
 }
 '''
 
-GENERIC_DOCUMENT_HARNESS = (FIXTURES / "SceneScriptBindingGenericDocumentHarness.swift").read_text(encoding="utf-8")
+GENERIC_DOCUMENT_HARNESS = (FIXTURES / "scene/script/SceneScriptBindingGenericDocumentHarness.swift").read_text(encoding="utf-8")
 
 
-LAYER_COMPATIBILITY_HARNESS = (FIXTURES / "SceneScriptBindingLayerCompatibilityHarness.swift").read_text(encoding="utf-8")
+LAYER_COMPATIBILITY_HARNESS = (FIXTURES / "scene/script/SceneScriptBindingLayerCompatibilityHarness.swift").read_text(encoding="utf-8")
 
 
 ALPHA_PROJECTION_HARNESS = r'''

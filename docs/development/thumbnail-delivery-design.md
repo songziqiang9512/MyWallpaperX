@@ -153,11 +153,11 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 ## 唯一职责与交付规则
 
 1. **来源身份归原来源owner。** 传消费者真正需要的当前文件/远端版本、帧选规则、账户scope；不把完整业务模型下传缓存，不在内部反复stat/hash。相同文件的调用者回到同一已有来源入口，不按面板另建命名空间或缓存。不同路径不做全文哈希去重。
-   [Steam 预览键](../../MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift)只在小写主机名以 `steamusercontent.com` 结尾，且 `URL.path` 去掉至多一个末尾斜杠后仍含 `/ugc/` 时，按小写主机名和该路径复用原始数据。其他远端来源保留完整 URL。本地每次构造键仍重新读取属性，只在本次调用内复用标准化路径；属性可用时，同路径、同大小、同时间的原子替换仍按设备号和文件号区分。见[来源与迟到回调测试](../../script/tests/fixtures/SteamPreviewStateChecks.swift)。
+   [Steam 预览键](../../MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift)只在小写主机名以 `steamusercontent.com` 结尾，且 `URL.path` 去掉至多一个末尾斜杠后仍含 `/ugc/` 时，按小写主机名和该路径复用原始数据。其他远端来源保留完整 URL。本地每次构造键仍重新读取属性，只在本次调用内复用标准化路径；属性可用时，同路径、同大小、同时间的原子替换仍按设备号和文件号区分。见[来源与迟到回调测试](../../script/tests/fixtures/steam/SteamPreviewStateChecks.swift)。
    [工坊网格预取](../../MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseHydration.swift)中，同一张卡的主图和备图指向同一远端 URL 时，只在这次准备中计算一次静态图键，仍保留主备双键身份。已安装的本地预览和独立的远端备图分别算键，前者失败才请求后者。
 2. **显示需求是二维backing像素及fill/fit语义。** 尺寸档只在共享入口计算一次，visible与prefetch用同一需求；方卡、矩形详情、48pt小行均显式传入实际需要，退出旧16:9假设和散落的256/520×300/800默认值。
 3. **共同的准备只做一次。** 原`ThumbnailCache`及解码/LRU实现承接请求、合并、优先级、取消与发布；来源provider只做本地/网络/视频的必要获取。在线原owner保HTTP/账户/重试，但重复的解码、变体匹配、就绪缓存和预取算法应迁入共享实现，不能只在外面加wrapper。
-   [共享缩略图队列](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。可取消的可见消费者在原请求锁内随登记和撤销增减计数；选队不再扫描消费者，最后一个撤销才降档。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ThumbnailDemandSchedulingHarness.swift)。
+   [共享缩略图队列](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)只分可见和预取两档。只要有一个可见消费者（包括不可取消的调用），就按可见请求调度。可取消的可见消费者在原请求锁内随登记和撤销增减计数；选队不再扫描消费者，最后一个撤销才降档。从队首向后取第一个可见请求；如果全部是预取，就取队首。同档按实际入队顺序处理。加入预取消费者不会提级，不重复扫描来源队列；可见消费者加入时仍立即检查来源队列。任务入队和槽位释放仍触发对应队列的调度，已占用的来源槽按入场类别归还。见[共享、提级和取消用例](../../script/tests/fixtures/ui/ThumbnailDemandSchedulingHarness.swift)。
    静图和原图字节各用自己的请求键，登记消费者时在锁内按键查一次在途表。已交付但尚在写盘的静图请求不能再接新消费者；若需重新登记，先将旧请求移出表，迟到的写盘结果不能覆盖新任务。仍在等待的请求沿用首个获取任务和原有缓存权限，单个消费者取消不能撤销其他消费者的需求。
 4. **先复用兼容就绪图。** 源版本、有效像素和完整构图足够就同步交付；足够大的未裁图可给小方卡沿原UI裁切，已经裁掉边缘的方图不能假充宽详情。相同构图只保必要质量；完整图已覆盖方图时不额外常驻重复结果。
    同一来源的不同构图按变体淘汰，保留仍可用的其他构图。移除整源时一次取出该组，清空时断开 LRU 链并归零条目数和成本。 磁盘裁剪仍先删过期文件，再按最后使用时间和枚举顺序淘汰。大目录仅略超字节预算时先找最旧的少数文件；如移除失败或未回收足够字节，再按原顺序从未尝试位置继续。目录限频、读取权限和失败字节计费不变。
@@ -187,7 +187,7 @@ R121选定：SIL正文/section复用本轮入口已解模型，退出单用gette
 
 R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。一次成功 HTTP 回执或一次原盘读取各生成原字节与 32B 内容签名的同一不可变值；同传输消费者和压缩数据内存命中直接复用，尺寸变化不再哈希同一份 bytes。同一传输的消费者登记与单项撤销直接更改 actor 所有的在途表项，不复制共享请求的消费者表；最后一个离开才取消传输，账号范围和旧回执拒绝不变。冷 decode 与 LRU 仍按签名隔离同 URL 的不同内容；暖图、缓存格式、账户范围、成功原字节写权与取消准入不变。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
 
-[在线缩略图原始缓存](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift)。
+[在线缩略图原始缓存](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/library/OnlineImageThumbnailSchedulingHarness.swift)。
 
 - R114先贯穿共享缓存、SIL/Video、原Grid/Adapter/picker和两类详情。共用`ThumbnailRequest`只含实际二维backing像素和fill/fit，置于`Shared`值类型层，Core不依赖UI缓存；矩形比例不因两轴独立取档改变，原方卡64px档仍可用于方形需求。
 - 覆盖匹配允许每轴1个整数栅格像素的舍入，仍如实记录实际像素；两像素不足拒绝，旧225派生不能据此冒原生上限。真实AV的576px fit目标曾返回575×324，严格比较使候选重复提帧；此规则修正实际舍入语义，不加重试上限掩盖问题。

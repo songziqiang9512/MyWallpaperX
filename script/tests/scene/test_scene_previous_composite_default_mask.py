@@ -62,7 +62,7 @@ SWIFT_SOURCES = list(dict.fromkeys([
 ]))
 
 SUPPORT_SOURCE = (
-    (Path(__file__).resolve().parents[1] / "fixtures") / "SceneResolvedMaterialFinalizerSupport.swift"
+    (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneResolvedMaterialFinalizerSupport.swift"
 )
 
 HARNESS = r'''

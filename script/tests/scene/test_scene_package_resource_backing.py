@@ -19,7 +19,7 @@ from script.tests.support.scene_pkg_fixture import make_package
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = scene_swift_sources("shader_contract_resource_resolution")
-IO_OBSERVER = ROOT / "script/tests/fixtures/SceneVideoPackageReadObserver.c"
+IO_OBSERVER = ROOT / "script/tests/fixtures/scene/SceneVideoPackageReadObserver.c"
 
 HARNESS = r'''
 import Foundation

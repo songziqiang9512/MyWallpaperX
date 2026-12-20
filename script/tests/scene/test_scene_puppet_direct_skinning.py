@@ -12,7 +12,7 @@ import unittest
 
 from script.tests.scene.test_scene_puppet_playback import SCENE_ROOT, SWIFT_SOURCES as PLAYBACK_SOURCES
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePuppetDirectSkinningHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/ScenePuppetDirectSkinningHarness.swift"
 SWIFT_SOURCES = [*PLAYBACK_SOURCES, SCENE_ROOT / "Format/SceneMdlStaticModel.swift",
                  SCENE_ROOT / "Systems/Puppet/ScenePuppetAnimationEvaluator+Skinning.swift"]
 

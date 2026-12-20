@@ -66,16 +66,16 @@ DEPENDENCIES = [
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     SHARED / "WallpaperInspectorActions.swift",
     SHARED / "WallpaperLibrarySheetPresentation.swift",
-    ROOT / "script/tests/fixtures/GridCardInteractionChecks.swift",
-    ROOT / "script/tests/fixtures/WallpaperLibraryGridCardReflowChecks.swift",
-    ROOT / "script/tests/fixtures/PixabayCardPresentationChecks.swift",
-    ROOT / "script/tests/fixtures/PixabayNativeCardClickChecks.swift",
-    ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift",
+    ROOT / "script/tests/fixtures/ui/GridCardInteractionChecks.swift",
+    ROOT / "script/tests/fixtures/ui/WallpaperLibraryGridCardReflowChecks.swift",
+    ROOT / "script/tests/fixtures/library/PixabayCardPresentationChecks.swift",
+    ROOT / "script/tests/fixtures/library/PixabayNativeCardClickChecks.swift",
+    ROOT / "script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridKeyboardNavigation.swift",
 ]
 DEPENDENCIES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
-FIXTURE = ROOT / "script/tests/fixtures/GridCardLifecycleChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/ui/GridCardLifecycleChecks.swift"
 CLICK_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
     "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/UI/BoxSelectionState.swift",

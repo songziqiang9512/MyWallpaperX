@@ -40,7 +40,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
         controller = ROOT / "MyWallpaperX/App/ScreenSaverWindowController.swift"
         artwork = ROOT / "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"
         cache = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
-        fixture = ROOT / "script/tests/fixtures/ScreenSaverThumbnailChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/playback/ScreenSaverThumbnailChecks.swift"
         inputs = [*sources, controller, artwork, cache, fixture, Path(__file__).resolve()]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         text = fixture.read_text().replace("// ACTUAL_ARTWORK_IDENTITY", declaration(artwork.read_text(), "    struct Identity:"))
@@ -70,7 +70,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
         sources = [ROOT / path for path in (
             "MyWallpaperX/Core/System/ScreenSaverActivityMonitor.swift",
             "ScreenSaverSources/ScreenSaverActivityClient.swift",
-            "script/tests/fixtures/ScreenSaverActivityChecks.swift",
+            "script/tests/fixtures/playback/ScreenSaverActivityChecks.swift",
         )]
         configuration = ROOT / "ScreenSaverSources/ScreenSaverConfiguration.swift"
         inputs = [*sources, configuration, Path(__file__).resolve()]
@@ -110,7 +110,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
             "MyWallpaperX/Core/System/ScreenSaverIntegration.swift",
             "MyWallpaperX/Shared/VideoStillFrame.swift",
             "ScreenSaverSources/ScreenSaverConfiguration.swift",
-            "script/tests/fixtures/ScreenSaverIntegrationChecks.swift",
+            "script/tests/fixtures/playback/ScreenSaverIntegrationChecks.swift",
         )]
         inputs = [*sources, Path(__file__).resolve()]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
@@ -143,7 +143,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
             "MyWallpaperX/Core/System/ScreenSaverIntegration.swift",
             "MyWallpaperX/Shared/VideoStillFrame.swift",
             "ScreenSaverSources/ScreenSaverConfiguration.swift",
-            "script/tests/fixtures/ScreenSaverLeaseOpenFailureChecks.swift",
+            "script/tests/fixtures/playback/ScreenSaverLeaseOpenFailureChecks.swift",
         )]
         inputs = [*sources, Path(__file__).resolve(), ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}

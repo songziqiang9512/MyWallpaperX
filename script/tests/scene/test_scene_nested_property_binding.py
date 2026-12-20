@@ -15,7 +15,7 @@ from script.tests.scene.test_scene_property_live_update_state import SOURCE_ROOT
 from script.tests.support.scene_vector_vm_test_support import compile_vector_harness
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = ROOT / "script/tests/fixtures/SceneNestedPropertyBindingChecks.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/SceneNestedPropertyBindingChecks.swift"
 SOURCES = [*SWIFT_SOURCES,
            SOURCE_ROOT / "Format/SceneScriptBindingDefinition.swift",
            SOURCE_ROOT / "Systems/Properties/SceneUserPropertyDefinitionParser.swift",

@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 VALUE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneInitialPresentationCohort.swift"
-HARNESS = ROOT / "script/tests/fixtures/SceneInitialPresentationCohortHarness.swift"
+HARNESS = ROOT / "script/tests/fixtures/scene/SceneInitialPresentationCohortHarness.swift"
 
 
 class InitialPresentationCohortTests(unittest.TestCase):

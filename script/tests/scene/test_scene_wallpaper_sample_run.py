@@ -163,7 +163,7 @@ class SceneWallpaperSampleRunTests(unittest.TestCase):
 
     def test_complete_collected_result_preserves_frozen_public_report(self) -> None:
         expected = json.loads((SCRIPT_DIR / (
-            "tests/fixtures/scene_wallpaper_sample_report_golden.json"
+            "tests/fixtures/scene/scene_wallpaper_sample_report_golden.json"
         )).read_text())
         for field in ("composition_observations", "particle_component_observations"):
             expected["runtime"][field]["source_line_numbers"] = []

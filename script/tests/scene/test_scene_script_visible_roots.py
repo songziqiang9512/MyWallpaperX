@@ -782,7 +782,7 @@ class ScriptVisibleRootTests(unittest.TestCase):
             direct.write_text('import Foundation\nnonisolated enum SceneDirectBoolEffectVisibilityRouteAdmission {\n'
                               + direct_source[second:])
             harness = root / 'Harness.swift'
-            launch_cases = ROOT / "script/tests/fixtures/SceneVisibilityLaunchCases.swift"
+            launch_cases = ROOT / "script/tests/fixtures/scene/SceneVisibilityLaunchCases.swift"
             harness.write_text(HARNESS + launch_cases.read_text())
             cls.binary = root / 'run'
             flags = [] if os.environ.get('MWX_SCENE_VISIBILITY_PREPARATION_API') == '0' else ['-D', 'PREPARATION_API']

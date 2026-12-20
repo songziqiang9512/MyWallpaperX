@@ -17,7 +17,7 @@ class UserCollectionsControllerTests(unittest.TestCase):
         paths = ["MyWallpaperX/Models/WallpaperReference.swift",
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift",
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsController.swift",
-                 "script/tests/fixtures/UserCollectionsControllerHarness.swift"]
+                 "script/tests/fixtures/ui/UserCollectionsControllerHarness.swift"]
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-collections-controller-", dir="/private/tmp") as directory:
             work = Path(directory)

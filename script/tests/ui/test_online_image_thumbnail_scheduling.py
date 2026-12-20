@@ -22,7 +22,7 @@ SOURCES = [ROOT / 'MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift', 
            ROOT / 'MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift',
            ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift',
            ROOT / 'MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift',
-           ROOT / 'script/tests/fixtures/OnlineImageThumbnailSchedulingHarness.swift']
+           ROOT / 'script/tests/fixtures/library/OnlineImageThumbnailSchedulingHarness.swift']
 SOURCES.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
 
 

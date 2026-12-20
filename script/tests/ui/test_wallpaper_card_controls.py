@@ -18,8 +18,8 @@ class WallpaperCardControlsTests(unittest.TestCase):
         paths = ["MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift",
                  "MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift",
                  "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
-                 "script/tests/fixtures/NativeAppHarness.swift",
-                 "script/tests/fixtures/WallpaperCardControlsHarness.swift"]
+                 "script/tests/fixtures/shared/NativeAppHarness.swift",
+                 "script/tests/fixtures/ui/WallpaperCardControlsHarness.swift"]
         observed = paths + [str(Path(__file__).relative_to(ROOT)), "script/tests/support/native_app_harness.py",
                             "script/tests/ui/test_video_thumbnail_prefetch.py"]
         hashes = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in observed}

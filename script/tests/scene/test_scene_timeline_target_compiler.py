@@ -19,8 +19,8 @@ from pathlib import Path
 
 from . import test_scene_particle_simulator as particle_simulator
 from script.tests.support.scene_initial_video_resource_readiness_fixture import declaration
-from script.tests.fixtures.scene_timeline_combined_cases import accepted_combined_scenes, combined_scene, linked_effect_constants, rejected_combined_scenes
-from script.tests.fixtures.scene_timeline_layer_color_cases import assert_layer_color_result, layer_color_cases
+from script.tests.fixtures.scene.script.scene_timeline_combined_cases import accepted_combined_scenes, combined_scene, linked_effect_constants, rejected_combined_scenes
+from script.tests.fixtures.scene.script.scene_timeline_layer_color_cases import assert_layer_color_result, layer_color_cases
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
@@ -34,7 +34,7 @@ SWIFT_SOURCES = [
     SOURCE_ROOT / "Systems/Properties/SceneUserPropertyBindings.swift",
     SOURCE_ROOT / "Systems/Properties/SceneUserPropertyResolver.swift",
     SOURCE_ROOT / "Systems/Properties/SceneDefault2DCameraInputProfile.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelMaterialBindingUnavailableStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelMaterialBindingUnavailableStub.swift",
     SOURCE_ROOT / "Runtime/Frame/SceneStaticModelMaterialBindings.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
     SOURCE_ROOT / "Diagnostics/ScenePerformanceCounterHub.swift",
@@ -523,7 +523,7 @@ SCENE_FIXTURE = {
     ],
 }
 
-HARNESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneTimelineTargetCompilerHarness.swift").read_text(encoding="utf-8")
+HARNESS_SOURCE = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/script/SceneTimelineTargetCompilerHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneTimelineTargetCompilerTests(unittest.TestCase):

@@ -22,7 +22,7 @@ IDENTITY = SCENE / "Resources/Assets/SceneModelResourceIdentity.swift"
 STATE = SCENE / "Runtime/Frame/SceneMaterialRenderState.swift"
 STATE_COMPILER = SCENE / "Compilation/Material/SceneMaterialRenderState+Compilation.swift"
 QUICKJS_HEADER = SCENE / "Systems/Script/SceneQuickJS.h"
-FIXTURE = ROOT / "script/tests/fixtures/ScenePreparedScriptResourceCatalogHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/ScenePreparedScriptResourceCatalogHarness.swift"
 
 
 def swift_declaration(source: str, signature: str) -> str:

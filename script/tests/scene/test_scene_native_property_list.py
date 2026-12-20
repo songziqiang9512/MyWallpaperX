@@ -1138,10 +1138,10 @@ LOCALIZATION_HARNESS = r'''
 
 class NativeScenePropertyListTests(unittest.TestCase):
     def test_web_scene_shared_property_presentation(self):
-        self.run_probe((ROOT / "script/tests/fixtures/WebPropertyPresentationChecks.swift").read_text(), active_app=True)
+        self.run_probe((ROOT / "script/tests/fixtures/web/WebPropertyPresentationChecks.swift").read_text(), active_app=True)
 
     def test_authored_paragraphs_types_and_narrow_layout(self):
-        self.run_probe((ROOT / "script/tests/fixtures/ScenePropertyPresentationChecks.swift").read_text())
+        self.run_probe((ROOT / "script/tests/fixtures/scene/script/ScenePropertyPresentationChecks.swift").read_text())
 
     def test_localized_display_and_unchanged_hidden_values(self):
         self.run_probe(LOCALIZATION_HARNESS)
@@ -1211,11 +1211,11 @@ class NativeScenePropertyListTests(unittest.TestCase):
                        ROOT / 'MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
                        ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertyPanelViews.swift',
-                       web_editor, ROOT / 'script/tests/fixtures/SceneCommonPropertyPresentationChecks.swift',
+                       web_editor, ROOT / 'script/tests/fixtures/scene/SceneCommonPropertyPresentationChecks.swift',
                        MODULE / 'Properties/SteamWorkshopSceneCommonPropertyRows.swift',
                        MODULE / 'Properties/WorkshopPropertySlider.swift', editor, path]
             if active_app:
-                sources.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
+                sources.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
             binary = prepare_native_app(Path(folder), 'Probe') if active_app else Path(folder) / 'Probe'
             compiled = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-Onone', '-parse-as-library', *map(str, sources), '-o', str(binary)],
                                       capture_output=True, text=True, timeout=90, env=runtime_environment)

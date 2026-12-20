@@ -18,7 +18,7 @@ class ThumbnailCacheLeaseTests(unittest.TestCase):
             core = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
             sources = [ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", pathlib.Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift")),
                 core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift", core / "Preview/SteamWorkshopPreviewImageSupport.swift", core / "Preview/SteamWorkshopPreviewSource.swift", core / "SteamWorkshopModels.swift",
-                ROOT / "script/tests/fixtures/SteamThumbnailLeaseChecks.swift"]
+                ROOT / "script/tests/fixtures/steam/SteamThumbnailLeaseChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             coordinator = core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift"
             source = coordinator.read_text()

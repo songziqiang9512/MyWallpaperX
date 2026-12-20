@@ -21,7 +21,7 @@ class SteamBrowseFailureFooterTests(unittest.TestCase):
             fixture = Path(folder) / "Checks.swift"
             actual = declaration((CORE / "Browse/SteamWorkshopService+BrowsePageLoading.swift").read_text(),
                                  "    func retryLoadingMoreBrowserItems()")
-            fixture.write_text((ROOT / "script/tests/fixtures/SteamBrowseFooterHarness.swift").read_text()
+            fixture.write_text((ROOT / "script/tests/fixtures/steam/SteamBrowseFooterHarness.swift").read_text()
                                .replace("// ACTUAL_RETRY", actual))
             subprocess.run(
                 [

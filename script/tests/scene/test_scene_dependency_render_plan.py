@@ -35,7 +35,7 @@ SWIFT_SOURCES = [
     UTILITY_RUNTIME_PLAN_SOURCE,
     SOURCE_ROOT / "Rendering/Targets/SceneOffscreenResolutionPolicy.swift",
     (Path(__file__).resolve().parents[1] / "fixtures")
-    / "SceneDependencyRenderPlanTestSupport.swift",
+    / "scene/graph/SceneDependencyRenderPlanTestSupport.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneNamedTextureReference.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneImageLayerBlendDependencyContract.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Dependencies/SceneNamedTextureDependencyReferenceAnalysis.swift",
@@ -52,13 +52,13 @@ HARNESS_FIXTURE_DIRECTORY = (Path(__file__).resolve().parents[1] / "fixtures")
 HARNESS_SOURCE = "\n".join(
     (HARNESS_FIXTURE_DIRECTORY / name).read_text(encoding="utf-8")
     for name in (
-        'SceneDependencyRenderPlanFixtureInputs.swift',
-        'SceneDependencyRenderPlanHarness.swift',
-        'SceneDependencyRenderPlanNamedUtilityCases.swift',
-        'SceneDependencyRenderPlanProgramProviderCases.swift',
-        'SceneDependencyRenderPlanMultiProviderCases.swift',
-        'SceneDependencyRenderPlanXRayCases.swift',
-        'SceneDependencyRenderPlanImageBlendCases.swift',
+        'scene/graph/SceneDependencyRenderPlanFixtureInputs.swift',
+        'scene/graph/SceneDependencyRenderPlanHarness.swift',
+        'scene/graph/SceneDependencyRenderPlanNamedUtilityCases.swift',
+        'scene/graph/SceneDependencyRenderPlanProgramProviderCases.swift',
+        'scene/graph/SceneDependencyRenderPlanMultiProviderCases.swift',
+        'scene/graph/SceneDependencyRenderPlanXRayCases.swift',
+        'scene/graph/SceneDependencyRenderPlanImageBlendCases.swift',
     )
 )
 

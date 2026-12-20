@@ -52,7 +52,7 @@ class SceneDebugEvidenceScheduleTests(unittest.TestCase):
         ]
         sources.extend([
             root / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
-            SCRIPT_DIR / "tests/fixtures/SceneDebugPointerScheduleHarness.swift",
+            SCRIPT_DIR / "tests/fixtures/scene/SceneDebugPointerScheduleHarness.swift",
         ])
         result = subprocess.run(
             ["swiftc", "-D", "DEBUG", "-parse-as-library", *map(str, sources),

@@ -193,7 +193,7 @@ nonisolated enum ReadProbe {
             '    nonisolated static func localFileSizeBytes(', '    nonisolated static func directoryTotalBytes('])
         methods += '\n' + method(parsing, '    nonisolated static func fileSizeText(forBytes')
         methods += '\n' + method(sync, '    private func writeDownloadMetadataSnapshot(')
-        template = (ROOT / 'script/tests/fixtures/SteamDownloadSortingHarness.swift').read_text()
+        template = (ROOT / 'script/tests/fixtures/steam/SteamDownloadSortingHarness.swift').read_text()
         with tempfile.TemporaryDirectory(prefix='mwx-steam-sort-', dir='/private/tmp') as directory:
             work = Path(directory)
             source = work / 'Harness.swift'

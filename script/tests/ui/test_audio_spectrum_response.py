@@ -23,9 +23,9 @@ class AudioSpectrumResponseTests(unittest.TestCase):
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioSceneSpectrumAnalyzer.swift"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioOverlaySpectrumAnalyzer.swift"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureBuffer.swift"),
-                str(ROOT / "script/tests/fixtures/SystemAudioSpectrumTestCapture.swift"),
+                str(ROOT / "script/tests/fixtures/shared/SystemAudioSpectrumTestCapture.swift"),
                 str(ROOT / "MyWallpaperX/Core/Playback/SystemAudioCaptureDeviceFactory.swift"),
-                str(ROOT / "script/tests/fixtures/SystemAudioSpectrumResponseHarness.swift"),
+                str(ROOT / "script/tests/fixtures/playback/SystemAudioSpectrumResponseHarness.swift"),
                 "-o", str(binary),
             ], check=True, capture_output=True, text=True)
             result = subprocess.run([str(binary)], check=True, capture_output=True, text=True)

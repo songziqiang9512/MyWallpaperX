@@ -110,7 +110,7 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
             path = Path(directory)
             owner = path / "Deferral.swift"
             owner.write_text(source, encoding="utf-8")
-            harness = ROOT / "script/tests/fixtures/SceneDeferredBaseImageChecks.swift"
+            harness = ROOT / "script/tests/fixtures/scene/SceneDeferredBaseImageChecks.swift"
             binary = path / "harness"
             compiled = subprocess.run(
                 ["swiftc", "-parse-as-library", str(owner), str(harness), "-o", str(binary)],

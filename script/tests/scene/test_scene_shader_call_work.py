@@ -94,7 +94,7 @@ class SceneShaderCallWorkTests(unittest.TestCase):
         compile = subprocess.run([
             swift, "-parse-as-library", "-j", "2",
             *map(str, scene_swift_sources("authored_shader_frontend_core")),
-            str(ROOT / "script/tests/fixtures/SceneShaderCallWorkHarness.swift"),
+            str(ROOT / "script/tests/fixtures/scene/material/SceneShaderCallWorkHarness.swift"),
             "-module-cache-path", str(path / "modules"), "-o", str(binary),
         ], timeout=240, capture_output=True, text=True)
         if compile.returncode:

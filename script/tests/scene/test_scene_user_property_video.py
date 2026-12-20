@@ -46,7 +46,7 @@ class SceneUserPropertyVideoGPUTests(unittest.TestCase):
         sources = list(dict.fromkeys(textures.SWIFT_SOURCES + [SCENE / path for path in extras]))
         # Reuse the existing draw helpers and envelopes without compiling that
         # fixture's unrelated entry point and storage/asset cases.
-        fixture = ROOT / "script/tests/fixtures/SceneMaterialVideoAssetHarness.swift"
+        fixture = ROOT / "script/tests/fixtures/scene/material/SceneMaterialVideoAssetHarness.swift"
         support = cls.work / "MaterialVideoFixtureSupport.swift"
         fixture_text = fixture.read_text()
         if fixture_text.count("@main enum Harness {") != 1:
@@ -65,7 +65,7 @@ class SceneUserPropertyVideoGPUTests(unittest.TestCase):
         compiled = subprocess.run([
             "swiftc", "-parse-as-library", "-D", "DEBUG", "-default-isolation", "MainActor",
             *delegate_arguments, *map(str, sources), str(readiness.write_readiness_source(cls.work)), str(support),
-            str(ROOT / "script/tests/fixtures/SceneUserPropertyVideoHarness.swift"),
+            str(ROOT / "script/tests/fixtures/scene/script/SceneUserPropertyVideoHarness.swift"),
             "-module-cache-path", str(cls.work / "swift-cache"), "-o", str(cls.work / "probe"),
         ], cwd=ROOT, env=cls.environment, capture_output=True, text=True, timeout=180)
         if compiled.returncode:

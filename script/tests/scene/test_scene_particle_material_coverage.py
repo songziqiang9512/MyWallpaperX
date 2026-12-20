@@ -23,8 +23,8 @@ else:
     from script.tests.support.scene_particle_runtime_configuration_cases import NO_TIMESTAMP_OBSERVATION_SUPPORT
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-BASE_HARNESS = FIXTURES / "SceneParticleRuntimeHarness.swift"
-COVERAGE_HARNESS = FIXTURES / "SceneParticleMaterialCoverageHarness.swift"
+BASE_HARNESS = FIXTURES / "scene/particles/SceneParticleRuntimeHarness.swift"
+COVERAGE_HARNESS = FIXTURES / "scene/particles/SceneParticleMaterialCoverageHarness.swift"
 # Imported groups can spell the same file through Scene/../Storage or Storage.
 # Resolve full paths before de-duplication; distinct files never collapse by name.
 SWIFT_SOURCES = list(dict.fromkeys(path.resolve() for path in [*RUNTIME_SOURCES, *ASSET_SOURCES]))

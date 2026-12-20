@@ -27,8 +27,8 @@ class WallpaperLibraryCellAdapterTests(unittest.TestCase):
             "Shared/Components/ActionMenuItem.swift", "Shared/UI/WallpaperLibrarySheetPresentation.swift",
             "App/WallpaperLibraryCellAdapter.swift", "Shared/Components/WallpaperCardInteractionView.swift",
             "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Shared/UI/WallpaperGridScrollView.swift")]
-        sources.append(ROOT / "script/tests/fixtures/OnlineImageLibraryAppStub.swift")
-        sources.append(ROOT / "script/tests/fixtures/WallpaperLibraryCellAdapterHarness.swift")
+        sources.append(ROOT / "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift")
+        sources.append(ROOT / "script/tests/fixtures/ui/WallpaperLibraryCellAdapterHarness.swift")
         card = ROOT / "MyWallpaperX/Shared/UI/OnlineImageGridItem.swift"
         commands = ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
         inputs = sources + [card, commands]

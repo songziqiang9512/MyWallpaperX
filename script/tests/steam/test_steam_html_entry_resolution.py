@@ -19,7 +19,7 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
 OWNER = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift'
-FIXTURE = ROOT / 'script/tests/fixtures/SteamHTMLResolutionHarness.swift'
+FIXTURE = ROOT / 'script/tests/fixtures/steam/SteamHTMLResolutionHarness.swift'
 CHECKS = {
     'emptyDirectoryHasNoEntry', 'missingDirectoryHasNoEntry',
     'nonHTMLFilesAndHTMLNamedDirectoriesAreRejected',

@@ -18,7 +18,7 @@ EXECUTOR_FIXTURE = runpy.run_path(str(EXECUTOR_GATE))
 SUPPORT = EXECUTOR_FIXTURE["SUPPORT"]
 compile_harness = EXECUTOR_FIXTURE["compile_harness"]
 HARNESS = EXECUTOR_FIXTURE["HARNESS_SUPPORT_SOURCE"] + EXECUTOR_FIXTURE["EXECUTOR_SCENARIOS_SOURCE"] + (
-    (Path(__file__).resolve().parents[1] / "fixtures") / "SceneGraphExecutorExternalPrimaryHarness.swift"
+    (Path(__file__).resolve().parents[1] / "fixtures") / "scene/graph/SceneGraphExecutorExternalPrimaryHarness.swift"
 ).read_text(encoding="utf-8")
 
 

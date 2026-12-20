@@ -37,7 +37,7 @@ class SceneUserTextureControlPlaneTests(unittest.TestCase):
             handlers += "\n" + method_body((EVENTS.parent / "SceneDaemonClient+SwitchEndpoint.swift").read_text(), "func commitPresentedScene(")
             handlers += "\n" + method_body(CLIENT.read_text(), "func cancelPreparationForRuntimeSwitch(")
             probe = work / "Probe.swift"
-            probe.write_text((ROOT / "script/tests/fixtures/SceneUserTextureControlChecks.swift").read_text()
+            probe.write_text((ROOT / "script/tests/fixtures/scene/script/SceneUserTextureControlChecks.swift").read_text()
                 + "\n@MainActor extension SceneDaemonClient {\n" + handlers + "\n}\n")
             sources = [
                 SCENE / "Systems/Properties/SceneUserProperty.swift",

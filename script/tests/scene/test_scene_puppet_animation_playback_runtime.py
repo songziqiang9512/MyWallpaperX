@@ -13,7 +13,7 @@ from pathlib import Path
 from script.tests.scene.test_scene_puppet_playback import SCENE_ROOT, SWIFT_SOURCES
 
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePuppetAnimationPlaybackRuntimeCases.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/model/ScenePuppetAnimationPlaybackRuntimeCases.swift"
 HARNESS = FIXTURE.read_text(encoding="utf-8")
 
 

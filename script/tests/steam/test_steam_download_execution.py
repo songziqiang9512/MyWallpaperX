@@ -118,10 +118,10 @@ class SteamDownloadExecutionTests(unittest.TestCase):
                         str(ROOT / 'MyWallpaperX/Models/WallpaperSourceImportResult.swift'),
                         str(CORE / 'SteamWorkshopServiceSupport.swift'),
                         str(executor), str(publisher),
-                        str(ROOT / 'script/tests/fixtures/SteamReadyUpdateDeletionFixture.swift'),
-                        str(ROOT / 'script/tests/fixtures/SteamOpaqueDeletionFixture.swift'),
-                        str(ROOT / 'script/tests/fixtures/SteamDownloadLateCleanupFixture.swift'),
-                        str(ROOT / 'script/tests/fixtures/SteamDownloadExecutionHarness.swift'), '-o', str(cls.binary)],
+                        str(ROOT / 'script/tests/fixtures/steam/SteamReadyUpdateDeletionFixture.swift'),
+                        str(ROOT / 'script/tests/fixtures/steam/SteamOpaqueDeletionFixture.swift'),
+                        str(ROOT / 'script/tests/fixtures/steam/SteamDownloadLateCleanupFixture.swift'),
+                        str(ROOT / 'script/tests/fixtures/steam/SteamDownloadExecutionHarness.swift'), '-o', str(cls.binary)],
                        check=True, timeout=120)
 
     @classmethod

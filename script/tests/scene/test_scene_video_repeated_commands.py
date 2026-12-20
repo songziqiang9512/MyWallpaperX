@@ -42,7 +42,7 @@ def compile_probe(work):
         str(SCENE / "Resources/Textures/SceneResourceBudget.swift"),
         str(PROVIDERS / "SceneVideoTextureSource.swift"),
         str(readiness_source),
-        str(ROOT / "script/tests/fixtures/SceneVideoRepeatedCommandsHarness.swift"),
+        str(ROOT / "script/tests/fixtures/scene/SceneVideoRepeatedCommandsHarness.swift"),
         "-module-cache-path", str(work / "module-cache"),
         "-o", str(work / "probe")
     ], capture_output=True, text=True, timeout=120)

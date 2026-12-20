@@ -509,7 +509,7 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
         sources = [cls.product_root / path.relative_to(ROOT) for path in sources]
         readiness_input = cls.product_root / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneBaseImageTextureLoad.swift"
         readiness_source = cls.work / "SceneOrdinaryVideoFrameReadiness.swift"
-        harness = ROOT / "script/tests/fixtures/SceneMaterialVideoAssetHarness.swift"
+        harness = ROOT / "script/tests/fixtures/scene/material/SceneMaterialVideoAssetHarness.swift"
         carriers, carrier_inputs = video_carrier_source(cls.product_root / "MyWallpaperX/Core/SteamWorkshopScene")
         readiness_source.write_text("import Foundation\n" + readiness.declaration(readiness_input.read_text(),
             "enum SceneOrdinaryVideoFrameReadiness:") + "\n" + carriers + "\n" + NATIVE_ASSET_CASES)
@@ -519,7 +519,7 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
             Path(compile_segment_delegate.__code__.co_filename), readiness_input, *carrier_inputs, harness, Path(__file__),
             Path(textures.__file__), Path(readiness.__file__), Path(make_package.__code__.co_filename),
             shader, shader.with_name("SceneDistanceFog.metalh")]))
-        cls.io_fixture = ROOT / "script/tests/fixtures/SceneVideoPackageReadObserver.c"
+        cls.io_fixture = ROOT / "script/tests/fixtures/scene/SceneVideoPackageReadObserver.c"
         cls.source_inputs.append(cls.io_fixture)
         cls.before_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in cls.source_inputs}
         cls.environment = os.environ.copy()

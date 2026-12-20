@@ -19,7 +19,7 @@ from script.tests.support.native_app_harness import prepare_native_app, run_nati
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = ROOT / "script/tests/fixtures/OnlineImageToolbarHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/library/OnlineImageToolbarHarness.swift"
 
 
 @unittest.skipUnless(sys.platform == "darwin", "requires native macOS AppKit")
@@ -34,8 +34,8 @@ class OnlineImageToolbarTests(unittest.TestCase):
             "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/ActionMenuItem.swift",
         ]
         sources = [ROOT / "MyWallpaperX" / name for name in relative]
-        sources += [ROOT / "script/tests/fixtures/NativeAppHarness.swift",
-                    ROOT / "script/tests/fixtures/NativeFilterPanelSnapshot.swift", FIXTURE]
+        sources += [ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift",
+                    ROOT / "script/tests/fixtures/ui/NativeFilterPanelSnapshot.swift", FIXTURE]
         observed = [*sources, Path(__file__), ROOT / "script/tests/support/native_app_harness.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         proof = None

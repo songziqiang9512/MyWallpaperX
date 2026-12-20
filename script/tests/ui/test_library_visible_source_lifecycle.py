@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class LibraryVisibleSourceLifecycleTests(unittest.TestCase):
     def test_real_blocked_video_and_image_receipts_preserve_current_sources(self):
         fixture, controller, paths, inputs = assemble_catalog_fixture(
-            "script/tests/fixtures/LibraryVisibleSourceLifecycleHarness.swift")
+            "script/tests/fixtures/ui/LibraryVisibleSourceLifecycleHarness.swift")
         with tempfile.TemporaryDirectory(prefix="mwx-visible-source-lifecycle-", dir="/private/tmp") as directory:
             work = Path(directory)
             (work / "Checks.swift").write_text(fixture)

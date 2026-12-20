@@ -13,7 +13,7 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift"
-FIXTURE = ROOT / "script/tests/fixtures/GridThumbnailPrefetchDemandProperties.swift"
+FIXTURE = ROOT / "script/tests/fixtures/ui/GridThumbnailPrefetchDemandProperties.swift"
 
 
 class GridThumbnailPrefetchDemandPropertyTests(unittest.TestCase):

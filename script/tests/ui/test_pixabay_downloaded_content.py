@@ -21,7 +21,7 @@ MODULE = ROOT / "MyWallpaperX/Modules/Pixabay"
 SERVICE = MODULE / "Core/PixabayService.swift"
 CONTENT = MODULE / "Core/PixabayDownloadedContent.swift"
 INSPECTOR = MODULE / "UI/PixabayDownloadsInspectorSupport.swift"
-FIXTURE = ROOT / "script/tests/fixtures/PixabayDownloadedContentHarness.swift"
+FIXTURE = ROOT / "script/tests/fixtures/library/PixabayDownloadedContentHarness.swift"
 
 
 class PixabayDownloadedContentTests(unittest.TestCase):

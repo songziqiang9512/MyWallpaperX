@@ -268,7 +268,7 @@ enum AppKitSteamWorkshopBrowserItem {
                 ["xcrun", "swiftc", "-parse-as-library", "-warnings-as-errors", str(collection), str(KEYBOARD),
                  *[str(ROOT / "MyWallpaperX/Models" / name) for name in
                    ("WallpaperReference.swift", "WallpaperContent.swift", "WallpaperLibraryPage.swift")],
-                 str(ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift"),
+                 str(ROOT / "script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift"),
                  str(ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"),
                  str(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift"), str(source), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120,

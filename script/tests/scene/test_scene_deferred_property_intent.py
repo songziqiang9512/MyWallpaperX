@@ -46,9 +46,9 @@ def declaration(source: str, signature: str) -> str:
     raise ValueError(f"unterminated production declaration: {signature}")
 
 
-SHELL = (ROOT / "script/tests/fixtures/SceneDeferredPropertyIntentSupport.swift").read_text(encoding="utf-8")
+SHELL = (ROOT / "script/tests/fixtures/scene/SceneDeferredPropertyIntentSupport.swift").read_text(encoding="utf-8")
 
-HARNESS = (ROOT / "script/tests/fixtures/SceneDeferredPropertyIntentHarness.swift").read_text(encoding="utf-8")
+HARNESS = (ROOT / "script/tests/fixtures/scene/SceneDeferredPropertyIntentHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneDeferredPropertyIntentTests(unittest.TestCase):

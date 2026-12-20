@@ -47,7 +47,7 @@ GLSLANG = (
 )
 
 
-HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/SceneScalarVectorBuiltInHarness.swift").read_text(encoding="utf-8")
+HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneScalarVectorBuiltInHarness.swift").read_text(encoding="utf-8")
 
 LOOP_HELPER = """
 float sampleCount(float first, float stop) {
@@ -73,7 +73,7 @@ class SceneShaderScalarVectorBuiltInCanonicalizationTests(unittest.TestCase):
             print(f"Intrinsic width evidence: {cls.probe_root}", flush=True)
         cls.probe_root.mkdir(exist_ok=True)
         cls.identity_paths = [Path(__file__), *SWIFT_SOURCES,
-            REPOSITORY_ROOT / "script/tests/fixtures/SceneScalarVectorBuiltInHarness.swift",
+            REPOSITORY_ROOT / "script/tests/fixtures/scene/SceneScalarVectorBuiltInHarness.swift",
             GLSLANG, GLSLANG.with_name("spirv-cross")]
         cls.source_hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                              for p in cls.identity_paths if p.is_file()}

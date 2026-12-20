@@ -132,7 +132,7 @@ nonisolated struct SceneResolvedMaterialNode {
 }
 '''
 
-HARNESS = ((Path(__file__).resolve().parents[1] / "fixtures") / "ScenePersistentCacheBehaviorChecks.swift").read_text(encoding="utf-8")
+HARNESS = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/ScenePersistentCacheBehaviorChecks.swift").read_text(encoding="utf-8")
 
 EXPECTED_TIER_CHECKS = {
     "generic": [
@@ -452,7 +452,7 @@ class SceneVariantAnalysisCacheWireTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory(prefix="mwx-variant-wire-")
         cls.work = Path(cls.temporary.name)
         cls.binary = cls.work / "wire-probe"
-        cls.fixture = REPOSITORY_ROOT / "script/tests/fixtures/SceneVariantAnalysisCacheWireChecks.swift"
+        cls.fixture = REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneVariantAnalysisCacheWireChecks.swift"
         cls.legacy = cls.fixture.parent / "variant_analysis_v22"
         cls.proof = Path(os.environ["MWX_VARIANT_WIRE_PROOF"]) if os.environ.get("MWX_VARIANT_WIRE_PROOF") else None
         command = ["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library",

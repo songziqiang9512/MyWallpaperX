@@ -358,7 +358,7 @@ struct SceneAssetTextureIdentity: Equatable, Sendable {
             support=support.replace('struct SceneRenderDescriptor {','struct SceneRenderDescriptor { struct ModelMaterialLink { let modelPath:String; let materialPath:String? }; struct MaterialPass { let materialPath:String; let texturePaths:[String] }; var modelMaterialLinks:[ModelMaterialLink]=[]; var materialPasses:[MaterialPass]=[];')
             support=support.replace('let contentKind: String\n        let brightness:', 'var imagePath:String?=nil\n        var staticBaseTexturePath:String?=nil\n        let contentKind: String\n        let brightness:')
             (work/'Support.swift').write_text(support+'\nimport simd\nenum SceneMatrix { static func scale(_ v: SIMD3<Float>) -> simd_float4x4 { simd_float4x4(diagonal: SIMD4(v,1)) } }')
-            binary=work/'probe';compiled=subprocess.run(['xcrun','swiftc','-parse-as-library',*map(str,sources),str(work/'Support.swift'),str(root/'script/tests/fixtures/ScenePBRMapHarness.swift'),'-module-cache-path',str(work/'cache'),'-o',str(binary)],capture_output=True,text=True)
+            binary=work/'probe';compiled=subprocess.run(['xcrun','swiftc','-parse-as-library',*map(str,sources),str(work/'Support.swift'),str(root/'script/tests/fixtures/scene/material/ScenePBRMapHarness.swift'),'-module-cache-path',str(work/'cache'),'-o',str(binary)],capture_output=True,text=True)
             self.assertEqual(compiled.returncode,0,compiled.stderr)
             run=subprocess.run([str(binary),str(library),str(work)],capture_output=True,text=True)
             self.assertEqual(run.returncode,0,run.stderr)

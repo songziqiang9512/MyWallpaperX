@@ -33,10 +33,10 @@ class OnlineImageLibraryTests(unittest.TestCase):
             "MyWallpaperX/Core/OnlineImages/OnlineImageLibrary.swift",
             "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
             "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
-            "script/tests/fixtures/OnlineImageLibraryHarness.swift",
-            "script/tests/fixtures/OnlineImageLocalDiscoveryChecks.swift",
-            "script/tests/fixtures/OnlineImageAccountMetadataChecks.swift",
-            "script/tests/fixtures/OnlineImageOriginalCacheChecks.swift",
+            "script/tests/fixtures/library/OnlineImageLibraryHarness.swift",
+            "script/tests/fixtures/library/OnlineImageLocalDiscoveryChecks.swift",
+            "script/tests/fixtures/library/OnlineImageAccountMetadataChecks.swift",
+            "script/tests/fixtures/library/OnlineImageOriginalCacheChecks.swift",
         ]
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-service-", dir="/private/tmp") as directory:
             work = Path(directory)

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / 'MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift'
 CORE = ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift'
 TRACK_DETAILS = ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift'
-FIXTURE = ROOT / 'script/tests/fixtures/PixabayDownloadedIdentityHarness.swift'
+FIXTURE = ROOT / 'script/tests/fixtures/library/PixabayDownloadedIdentityHarness.swift'
 CACHE = ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift'
 MEMORY = ROOT / 'MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift'
 
@@ -31,7 +31,7 @@ MEMORY = ROOT / 'MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift'
 class PixabayDownloadedThumbnailIdentityTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('ffmpeg'), 'owned video fixture generator required')
     def test_real_av_target_sizes_rotation_and_legacy_derivative_upgrade(self):
-        fixture = ROOT / 'script/tests/fixtures/PixabayThumbnailGenerationChecks.swift'
+        fixture = ROOT / 'script/tests/fixtures/library/PixabayThumbnailGenerationChecks.swift'
         decoder = MEMORY.with_name('GridThumbnailDecoder.swift')
         request = ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'
         paths = [SOURCE, CORE, TRACK_DETAILS, fixture, CACHE, MEMORY, decoder, request]

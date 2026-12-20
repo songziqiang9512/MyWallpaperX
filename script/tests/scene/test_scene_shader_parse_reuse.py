@@ -17,7 +17,7 @@ from script.scene.scene_swift_source_sets import scene_swift_sources
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = list(scene_swift_sources("authored_shader_frontend_core"))
-FIXTURE = ROOT / "script/tests/fixtures/SceneAuthoredShaderParseReuseBenchmark.swift"
+FIXTURE = ROOT / "script/tests/fixtures/scene/material/SceneAuthoredShaderParseReuseBenchmark.swift"
 
 
 class SceneShaderParseReuseTests(unittest.TestCase):

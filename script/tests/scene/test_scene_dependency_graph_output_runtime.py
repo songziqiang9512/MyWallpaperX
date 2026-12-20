@@ -50,9 +50,9 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 HARNESS_SOURCE = "\n".join(
     (FIXTURES / name).read_text(encoding="utf-8")
     for name in (
-        "SceneDependencyGraphOutputTypes.swift",
-        "SceneDependencyGraphOutputHarness.swift",
-        "SceneDependencyGraphOutputReservations.swift",
+        "scene/graph/SceneDependencyGraphOutputTypes.swift",
+        "scene/graph/SceneDependencyGraphOutputHarness.swift",
+        "scene/graph/SceneDependencyGraphOutputReservations.swift",
     )
 )
 

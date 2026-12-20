@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class WallpaperNetworkSessionTests(unittest.TestCase):
     def test_retirement_task_creation_and_cancellation(self):
         sources = [ROOT / "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
-                   ROOT / "script/tests/fixtures/WallpaperNetworkSessionHarness.swift"]
+                   ROOT / "script/tests/fixtures/ui/WallpaperNetworkSessionHarness.swift"]
         with tempfile.TemporaryDirectory(prefix="mwx-network-session-", dir="/private/tmp") as directory:
             work = Path(directory)
             home = work / "home"

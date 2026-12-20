@@ -533,7 +533,7 @@ private func terminalCase(
 
 '''
 
-DENSITY_FIXTURE = graph_fixture.FIXTURE_ROOT / 'SceneTerminalColorGraphDensityCases.swift'
+DENSITY_FIXTURE = graph_fixture.FIXTURE_ROOT / 'scene/SceneTerminalColorGraphDensityCases.swift'
 HARNESS += DENSITY_FIXTURE.read_text() + r'''
 @main struct TerminalRasterHarness {
  static func main() throws {

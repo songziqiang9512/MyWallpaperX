@@ -28,7 +28,7 @@ from script.tests.scene.test_scene_shader_scalar_vector_builtin_canonicalization
 )
 from script.tests.scene.test_scene_shader_preprocessor import SWIFT_SOURCES as PREPROCESSOR_SOURCES
 
-FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneVaryingValueParameterPrefixHarness.swift"
+FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneVaryingValueParameterPrefixHarness.swift"
 SWIFT_SOURCES = list(dict.fromkeys([
     *CANONICALIZER_SOURCES,
     *PREPROCESSOR_SOURCES,

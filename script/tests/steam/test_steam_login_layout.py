@@ -16,7 +16,7 @@ class SteamLoginLayoutTests(unittest.TestCase):
                 str(ROOT / 'MyWallpaperX/Shared/Components/WallpaperFormFieldStyle.swift'),
                 str(ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift'),
                 str(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/SteamLoginPanelView.swift'),
-                str(ROOT / 'script/tests/fixtures/SteamLoginLayoutHarness.swift'), '-o', str(binary)],
+                str(ROOT / 'script/tests/fixtures/steam/SteamLoginLayoutHarness.swift'), '-o', str(binary)],
                 check=True, capture_output=True, text=True, timeout=60)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

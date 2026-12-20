@@ -32,7 +32,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
     def test_production_projection_outputs_and_bounded_work(self):
         pixabay = (APP / 'Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift').read_text()
         models = (APP / 'Modules/Pixabay/Core/PixabayModels.swift').read_text()
-        template = (ROOT / 'script/tests/fixtures/UIProjectionEfficiencyHarness.swift').read_text()
+        template = (ROOT / 'script/tests/fixtures/ui/UIProjectionEfficiencyHarness.swift').read_text()
 
         # Keep the real subscription block, including throttle and all low-frequency
         # refreshes. Only setup's unrelated AppKit hierarchy construction is omitted.
@@ -82,11 +82,11 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 str(APP / 'Models/WallpaperLibraryPage.swift'),
                 str(APP / 'Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift'),
                 str(APP / 'Shared/UI/WallpaperGridScrollView.swift'),
-                str(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift'),
+                str(ROOT / 'script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift'),
                 str(APP / 'Core/Thumbnails/ThumbnailRequest.swift'),
                 str(APP / 'Shared/UI/ListThumbnailTintSource.swift'),
                 str(APP / 'Shared/UI/WallpaperInspectorActions.swift'),
-                str(ROOT / 'script/tests/fixtures/ListThumbnailTintCacheLeaves.swift'),
+                str(ROOT / 'script/tests/fixtures/ui/ListThumbnailTintCacheLeaves.swift'),
                 '-module-cache-path', str(work / 'modules'), '-o', str(binary),
             ], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)

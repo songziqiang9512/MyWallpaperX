@@ -62,9 +62,9 @@ SWIFT_SOURCES = [
 ]
 
 
-SPHERE_SAMPLING_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleSphereSamplingChecks.swift"
-COMPONENT_OBSERVATION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleComponentObservationChecks.swift"
-LAYER_IMAGE_EMISSION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneParticleLayerImageEmissionMapChecks.swift"
+SPHERE_SAMPLING_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/particles/SceneParticleSphereSamplingChecks.swift"
+COMPONENT_OBSERVATION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/particles/SceneParticleComponentObservationChecks.swift"
+LAYER_IMAGE_EMISSION_SOURCE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/particles/SceneParticleLayerImageEmissionMapChecks.swift"
 
 HARNESS_SOURCE = r'''
 import Foundation

@@ -20,7 +20,7 @@ SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 # The retired-callback checks execute with their own live-update Harness. This
 # probe borrows only product dependencies and supplies its own main below.
 SWIFT_SOURCES = [path for path in LIVE_UPDATE_SWIFT_SOURCES
-    if path != ROOT / "script/tests/fixtures/SceneRetiredCallbackLiveUpdateChecks.swift"]
+    if path != ROOT / "script/tests/fixtures/scene/SceneRetiredCallbackLiveUpdateChecks.swift"]
 HOST_SOURCE = SCENE / "Runtime/Session/SceneDesktopWallpaperHost+LiveConsumers.swift"
 LAYER_SOURCE = SCENE / "Runtime/Frame/SceneRenderDescriptor+Layer.swift"
 CATALOG_SOURCE = SCENE / "Compilation/Material/SceneResolvedMaterialRuntimeCatalog.swift"

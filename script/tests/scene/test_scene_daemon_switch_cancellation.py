@@ -1023,7 +1023,7 @@ struct SceneScreenTopology: Equatable {
                 "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
                 "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             )))
-            fixture = ROOT / "script/tests/fixtures/SceneDaemonCancellationAndPresentationHarness.swift"
+            fixture = ROOT / "script/tests/fixtures/scene/SceneDaemonCancellationAndPresentationHarness.swift"
             source.write_text(support + "\n".join(methods) + "\n}\n")
             binary = root / "harness"
             shared = []

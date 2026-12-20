@@ -158,7 +158,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             sources[sources.index(index)] = observed_index
             harness = sources[-1]
             prefix = harness.read_text().split("@main enum SteamLibraryLegacyDiscoveryChecks {", 1)[0]
-            catalog_fixture = ROOT / "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift"
+            catalog_fixture = ROOT / "script/tests/fixtures/library/WallpaperLibraryCatalogHarness.swift"
             browser = declaration(catalog_fixture.read_text(), "    static func browser(")
             harness.write_text(prefix + r"""
 @main struct CatalogReplayChecks {

@@ -21,8 +21,8 @@ from script.scene.scene_swift_source_sets import scene_swift_sources
 
 
 SWIFT_SOURCES = [
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneGenericShaderTypedInputGPUCases.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneGenericShaderSharedAnalysisCases.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneGenericShaderTypedInputGPUCases.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneGenericShaderSharedAnalysisCases.swift",
     *scene_swift_sources("authored_shader_frontend_core"),
     *scene_swift_sources("shader_variant_environment"),
     SCENE_ROOT / "Resources/Textures/SceneTextureSampling.swift",

@@ -18,7 +18,7 @@ class WallpaperOpenWithMenuTests(unittest.TestCase):
     def test_system_handlers_fixed_multiselection_and_async_failure(self):
         product = ROOT / "MyWallpaperX/Shared/UI/WallpaperOpenWithMenu.swift"
         actions = ROOT / "MyWallpaperX/Shared/Components/ActionMenuItem.swift"
-        fixture = ROOT / "script/tests/fixtures/WallpaperOpenWithMenuChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/ui/WallpaperOpenWithMenuChecks.swift"
         inputs = [product, actions, fixture, Path(__file__)]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         source = product.read_text()

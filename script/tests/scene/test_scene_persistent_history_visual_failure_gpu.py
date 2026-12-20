@@ -479,7 +479,7 @@ private enum Harness {
 class ScenePersistentHistoryVisualFailureGPUTests(unittest.TestCase):
     def test_runtime_failure_keeps_split_history_and_healthy_stages(self) -> None:
         harness = EXECUTOR_FIXTURE["HARNESS_SUPPORT_SOURCE"] + (
-            (Path(__file__).resolve().parents[1] / "fixtures") / "ScenePersistentHistoryRuntimeFailureHarness.swift"
+            (Path(__file__).resolve().parents[1] / "fixtures") / "scene/ScenePersistentHistoryRuntimeFailureHarness.swift"
         ).read_text(encoding="utf-8")
         compilation, completed = compile_harness(SUPPORT, harness)
         self.assertEqual(compilation.returncode, 0, compilation.stderr)

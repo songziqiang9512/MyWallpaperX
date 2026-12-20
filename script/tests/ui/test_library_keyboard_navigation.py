@@ -23,8 +23,8 @@ class LibraryKeyboardNavigationTests(unittest.TestCase):
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Shared/Components/WallpaperLibraryGridMetrics.swift",
             "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift", "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
             "MyWallpaperX/Shared/UI/BoxSelectionState.swift", "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
-            "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift", "script/tests/fixtures/NativeAppHarness.swift",
-            "script/tests/fixtures/LibraryKeyboardNavigationHarness.swift"]
+            "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift", "script/tests/fixtures/shared/NativeAppHarness.swift",
+            "script/tests/fixtures/ui/LibraryKeyboardNavigationHarness.swift"]
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-library-keyboard-", dir="/private/tmp") as directory:
             work = Path(directory)

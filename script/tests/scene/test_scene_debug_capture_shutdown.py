@@ -730,7 +730,7 @@ def preparation_sources():
 
 
 def shutdown_harness(template):
-    fixture = (ROOT / "script/tests/fixtures/SceneSurfacePreparationHarness.swift").read_text()
+    fixture = (ROOT / "script/tests/fixtures/scene/SceneSurfacePreparationHarness.swift").read_text()
     leaves = fixture.split("// PREPARATION_LEAVES_BEGIN\n", 1)[1].split("// PREPARATION_LEAVES_END", 1)[0]
     cancellation, types, pending, _ = preparation_sources()
     return (template.replace("// SHARED_PREPARATION_LEAVES", leaves)
@@ -742,7 +742,7 @@ def shutdown_harness(template):
 class SceneDebugCaptureShutdownTests(unittest.TestCase):
     def test_display_reconciliation_preserves_actual_members_and_reuses_resolution(self):
         cancellation, types, pending, coordinator = preparation_sources()
-        fixture = (ROOT / "script/tests/fixtures/SceneSurfacePreparationHarness.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/scene/SceneSurfacePreparationHarness.swift").read_text()
         source = (fixture.replace("// PRODUCTION_CANCELLATION", cancellation)
                   .replace("// PRODUCTION_PREPARATION_TYPES", types)
                   .replace("// PRODUCTION_DISPLAY_METHODS", coordinator))

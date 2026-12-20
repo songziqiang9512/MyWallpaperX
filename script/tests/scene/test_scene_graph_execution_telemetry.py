@@ -20,7 +20,7 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneGraphExecutionTelemetry.swift",
 ]
 
-HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/SceneGraphExecutionTelemetryHarness.swift").read_text(encoding="utf-8")
+HARNESS = (REPOSITORY_ROOT / "script/tests/fixtures/scene/graph/SceneGraphExecutionTelemetryHarness.swift").read_text(encoding="utf-8")
 
 
 class SceneGraphExecutionTelemetryTests(unittest.TestCase):

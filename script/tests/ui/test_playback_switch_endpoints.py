@@ -241,7 +241,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 '''
 
 
-HARNESS_PATH = ROOT / "script/tests/fixtures/PlaybackSwitchEndpointChecks.swift"
+HARNESS_PATH = ROOT / "script/tests/fixtures/playback/PlaybackSwitchEndpointChecks.swift"
 HARNESS = HARNESS_PATH.read_text()
 WEB_HARNESS_PATH = ROOT / "script/tests/fixtures/playback-lifecycle/WebPlaybackSwitchEndpointChecks.swift"
 
@@ -377,7 +377,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
 
         engine_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine.swift'
         commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
-        fixture_path = ROOT / 'script/tests/fixtures/PlaybackExplicitStopHarness.swift'
+        fixture_path = ROOT / 'script/tests/fixtures/playback/PlaybackExplicitStopHarness.swift'
         event_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift'
         pause_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift'
         types_path = ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift'

@@ -17,7 +17,7 @@ class SceneUserShortcutDispatchTests(unittest.TestCase):
                 "MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift",
                 "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol+UserShortcuts.swift",
                 "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+UserShortcuts.swift",
-                "script/tests/fixtures/SceneUserShortcutControlHarness.swift",
+                "script/tests/fixtures/scene/script/SceneUserShortcutControlHarness.swift",
             ]
             result = subprocess.run(["xcrun", "swiftc", "-parse-as-library",
                 *[str(ROOT / path) for path in sources], "-module-cache-path",
@@ -38,7 +38,7 @@ class SceneUserShortcutDispatchTests(unittest.TestCase):
                 str(ROOT / "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift"),
                 str(ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackDesktopInputAdmission.swift"),
                 str(ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+UserShortcuts.swift"),
-                str(ROOT / "script/tests/fixtures/SceneUserShortcutDispatchHarness.swift"),
+                str(ROOT / "script/tests/fixtures/scene/script/SceneUserShortcutDispatchHarness.swift"),
                 "-module-cache-path", str(Path(temporary) / "module-cache"), "-o", str(binary),
             ], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)

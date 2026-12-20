@@ -13,7 +13,7 @@ from script.tests.support.scene_color_blend_capture_test_support import (
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSITION = PROJECTION_SOURCE.parent
 DESCRIPTORS = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor+AuthoredAssets.swift"
-VECTORS = Path(__file__).resolve().parents[1] / "fixtures/SceneSourceFallbackGeometryChecks.swift"
+VECTORS = Path(__file__).resolve().parents[1] / "fixtures/scene/SceneSourceFallbackGeometryChecks.swift"
 
 
 def source_coverage():

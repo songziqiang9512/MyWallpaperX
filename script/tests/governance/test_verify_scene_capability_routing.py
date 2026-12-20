@@ -193,7 +193,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
         gates, groups = verify.build_plan(
             [
                 "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
-                "script/tests/fixtures/SteamDownloadExecutionHarness.swift",
+                "script/tests/fixtures/steam/SteamDownloadExecutionHarness.swift",
             ],
             arguments(),
             self.registry,

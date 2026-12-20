@@ -182,7 +182,7 @@ def _compile_and_run(name: str, *, source: str | None = None) -> dict:
 class ScenePersistentColorOutputTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.result = _compile_and_run("ScenePersistentColorOutputHarness.swift")
+        cls.result = _compile_and_run("scene/ScenePersistentColorOutputHarness.swift")
 
     def test_accumulating_hdr_is_bounded_on_every_terminal_export(self):
         # Display saturation must not alter the retained HDR source.

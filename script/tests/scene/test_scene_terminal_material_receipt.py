@@ -37,11 +37,11 @@ MAIN = r"""
 """
 
 FIXTURE_INPUTS = [(Path(__file__).resolve().parents[1] / "fixtures") / name for name in (
-    "SceneSubmissionCoordinatorDependencies.swift", "SceneSubmissionTerminalReplayChecks.swift",
-    "SceneSubmissionScenarioInputs.swift", "SceneSubmissionAdmissionChecks.swift",
-    "SceneSubmissionPublicationChecks.swift", "SceneSubmissionAtomicPreparationChecks.swift",
-    "SceneSubmissionRuntimeBridgeChecks.swift", "SceneSubmissionLifecycleChecks.swift",
-    "SceneSubmissionCoordinatorMain.swift",
+    "scene/SceneSubmissionCoordinatorDependencies.swift", "scene/SceneSubmissionTerminalReplayChecks.swift",
+    "scene/SceneSubmissionScenarioInputs.swift", "scene/SceneSubmissionAdmissionChecks.swift",
+    "scene/SceneSubmissionPublicationChecks.swift", "scene/SceneSubmissionAtomicPreparationChecks.swift",
+    "scene/SceneSubmissionRuntimeBridgeChecks.swift", "scene/SceneSubmissionLifecycleChecks.swift",
+    "scene/SceneSubmissionCoordinatorMain.swift",
 )]
 
 

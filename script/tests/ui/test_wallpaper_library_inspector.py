@@ -50,9 +50,9 @@ DOWNLOADED_CARD_DEPENDENCIES = [ROOT / "MyWallpaperX" / name for name in (
 def prepare_image_primary_sources(tree, work):
     """Reuse the established image command leaves with real ticket reducers."""
     tree, work = Path(tree), Path(work)
-    leaves = tree / "script/tests/fixtures/SILSquareCardHarness.swift"
+    leaves = tree / "script/tests/fixtures/library/SILSquareCardHarness.swift"
     commands = tree / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
-    fixture = tree / "script/tests/fixtures/InspectorImagePlaybackFixture.swift"
+    fixture = tree / "script/tests/fixtures/ui/InspectorImagePlaybackFixture.swift"
     body = "\n".join(declaration(leaves.read_text(), signature) for signature in (
         "@MainActor final class WallpaperManager", "@MainActor final class AppliedImageWorkspace",
         "@MainActor final class AppliedImagePresentation", "@MainActor final class WallpaperLibraryImportCoordinator",
@@ -150,7 +150,7 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
     sources += [tree / path.relative_to(ROOT) for path in DOWNLOADED_CARD_DEPENDENCIES]
     sources.append(downloaded_store)
     fixture_dir = (Path(fixture_tree) if fixture_tree is not None else tree) / "script/tests/fixtures"
-    sources += [fixture_dir / name for name in ("WallpaperInspectorOrganizationHarness.swift", "PixabayInspectorDownloadChecks.swift", "InspectorMountReceiptChecks.swift")]
+    sources += [fixture_dir / name for name in ("ui/WallpaperInspectorOrganizationHarness.swift", "library/PixabayInspectorDownloadChecks.swift", "ui/InspectorMountReceiptChecks.swift")]
     primary_sources, primary_inputs = prepare_image_primary_sources(tree, work)
     sources += [p for p in primary_sources if p not in sources]
     inputs = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in [
@@ -178,9 +178,9 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
             "Modules/Pixabay/Core/PixabayModels.swift", "Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
             "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
         paths += [*DOWNLOADED_CARD_DEPENDENCIES, DOWNLOADED_STORE,
-                  ROOT / "script/tests/fixtures/WallpaperInspectorOrganizationHarness.swift",
-                  ROOT / "script/tests/fixtures/PixabayInspectorDownloadChecks.swift",
-                  ROOT / "script/tests/fixtures/InspectorMountReceiptChecks.swift"]
+                  ROOT / "script/tests/fixtures/ui/WallpaperInspectorOrganizationHarness.swift",
+                  ROOT / "script/tests/fixtures/library/PixabayInspectorDownloadChecks.swift",
+                  ROOT / "script/tests/fixtures/ui/InspectorMountReceiptChecks.swift"]
         observed = [*paths, DOWNLOADED_STORE, DOWNLOADED_IDENTITY, Path(__file__)]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-image-inspector-required-actions-", dir="/private/tmp") as directory:
@@ -203,10 +203,10 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
 
     def test_fixed_identity_host_and_native_preview(self):
         sources = list(INSPECTOR_COORDINATOR_SOURCES)
-        sources.append(ROOT / "script/tests/fixtures/OnlineImageLibraryAppStub.swift")
-        sources.append(ROOT / "script/tests/fixtures/NativeAppHarness.swift")
-        sources.append(ROOT / "script/tests/fixtures/InspectorPresentationRefreshChecks.swift")
-        harness = ROOT / "script/tests/fixtures/WallpaperLibraryInspectorHarness.swift"
+        sources.append(ROOT / "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift")
+        sources.append(ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift")
+        sources.append(ROOT / "script/tests/fixtures/ui/InspectorPresentationRefreshChecks.swift")
+        harness = ROOT / "script/tests/fixtures/ui/WallpaperLibraryInspectorHarness.swift"
         module = ROOT / "MyWallpaperX/Shared/UI/ModuleFocusable.swift"
         commands = ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
         undo = ROOT / "MyWallpaperX/App/WallpaperLibraryRelationshipUndo.swift"
@@ -301,10 +301,10 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
             "Shared/UI/InspectorViewFactory.swift",
             "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Shared/UI/OnlineImageInspectorView.swift")]
         sources += [ROOT / "script/tests/fixtures" / name for name in (
-            "OnlineImageLibraryAppStub.swift", "NativeAppHarness.swift", "InspectorOnlineFirstTurnChecks.swift")]
-        routing = ROOT / "script/tests/fixtures/WallpaperLibraryInspectorHarness.swift"
-        presentation_checks = ROOT / "script/tests/fixtures/InspectorPresentationRefreshChecks.swift"
-        online_leaves = ROOT / "script/tests/fixtures/OnlineImageInspectorHarness.swift"
+            "library/OnlineImageLibraryAppStub.swift", "shared/NativeAppHarness.swift", "ui/InspectorOnlineFirstTurnChecks.swift")]
+        routing = ROOT / "script/tests/fixtures/ui/WallpaperLibraryInspectorHarness.swift"
+        presentation_checks = ROOT / "script/tests/fixtures/ui/InspectorPresentationRefreshChecks.swift"
+        online_leaves = ROOT / "script/tests/fixtures/library/OnlineImageInspectorHarness.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
         module = ROOT / "MyWallpaperX/Shared/UI/ModuleFocusable.swift"
         popover = ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
@@ -374,7 +374,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
         self.assertEqual(hashes, {str(path): hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in inputs})
 
     def test_sil_render_resolves_large_library_model_once_per_update(self):
-        fixture = ROOT / "script/tests/fixtures/SILInspectorRenderSnapshotChecks.swift"
+        fixture = ROOT / "script/tests/fixtures/library/SILInspectorRenderSnapshotChecks.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-sil-render-snapshot-", dir="/private/tmp") as directory:
             work = Path(directory)
             frozen, hashes = prepare_sil_inspector_sources(ROOT, work)

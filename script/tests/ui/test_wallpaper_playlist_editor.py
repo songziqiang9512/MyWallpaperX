@@ -29,17 +29,17 @@ class WallpaperPlaylistEditorTests(unittest.TestCase):
             "Shared/Components/WallpaperFormFieldStyle.swift",
             "Shared/UI/ListThumbnailTintSource.swift", "Shared/UI/WallpaperLibrarySheetPresentation.swift",
             "Shared/UI/ModalPresentation.swift")]
-        native = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
+        native = ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"
         editor = Path(os.environ.get("MWX_PLAYLIST_EDITOR_SOURCE",
             ROOT / "MyWallpaperX/Shell/WallpaperPlaylistEditorController.swift")).resolve()
-        harness = ROOT / "script/tests/fixtures/WallpaperPlaylistEditorHarness.swift"
+        harness = ROOT / "script/tests/fixtures/ui/WallpaperPlaylistEditorHarness.swift"
         observed = paths + [native, editor, harness, Path(__file__), ROOT / "script/tests/support/native_app_harness.py",
                             ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-playlist-editor-", dir="/private/tmp") as directory:
             work = Path(directory)
             sources = []
-            input_checks = ROOT / "script/tests/fixtures/WallpaperLibraryModalInputChecks.swift"
+            input_checks = ROOT / "script/tests/fixtures/ui/WallpaperLibraryModalInputChecks.swift"
             hashes[str(input_checks)] = hashlib.sha256(input_checks.read_bytes()).hexdigest()
             observed.append(input_checks)
             for path in paths + [native, input_checks]:

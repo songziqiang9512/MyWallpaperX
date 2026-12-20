@@ -18,18 +18,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from script.tests.fixtures.scene_timeline_combined_cases import accepted_combined_scenes, mixed_combined_scenes
+from script.tests.fixtures.scene.script.scene_timeline_combined_cases import accepted_combined_scenes, mixed_combined_scenes
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 SWIFT_SOURCES = [
-    (Path(__file__).resolve().parents[1] / "fixtures") / "SceneTimelineCombinedPlaybackChecks.swift",
+    (Path(__file__).resolve().parents[1] / "fixtures") / "scene/script/SceneTimelineCombinedPlaybackChecks.swift",
     SOURCE_ROOT / "Systems/Properties/SceneUserProperty.swift",
     SOURCE_ROOT / "Systems/Properties/ScenePuppetAnimationPropertyTarget.swift",
     SOURCE_ROOT / "Systems/Properties/SceneUserPropertyDefinitionParser.swift",
     SOURCE_ROOT / "Systems/Properties/SceneUserPropertyBindings.swift",
     SOURCE_ROOT / "Systems/Properties/SceneUserPropertyResolver.swift",
-    REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticModelMaterialBindingUnavailableStub.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/scene/model/SceneStaticModelMaterialBindingUnavailableStub.swift",
     SOURCE_ROOT / "Runtime/Frame/SceneStaticModelMaterialBindings.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
     SOURCE_ROOT / "Diagnostics/ScenePerformanceCounterHub.swift",

@@ -56,7 +56,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     video_path = Path(import_processing_override) if import_processing_override is not None else core / 'WallpaperManager+ImportProcessing.swift'
     image_path = Path(sil_service_override) if sil_service_override is not None else tree / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
-    fixture_path = fixture_tree / 'script/tests/fixtures/WallpaperLibraryImportHarness.swift'
+    fixture_path = fixture_tree / 'script/tests/fixtures/ui/WallpaperLibraryImportHarness.swift'
     manager_path = core / 'WallpaperManager.swift'
     preview = core.parent / 'Preview'
     cache_path = preview / 'WallpaperManager+CachePipeline.swift'
@@ -229,14 +229,14 @@ class WallpaperLibraryImportTests(unittest.TestCase):
             'Core/PlaybackControl/WallpaperRotationDeadline.swift',
             'Shell/WallpaperLibraryPresentation.swift', 'Shared/UI/WallpaperInterfaceSettings.swift',
             'App/WallpaperLibraryWorkspace.swift')]
-        paths.append('script/tests/fixtures/OnlineImageLibraryAppStub.swift')
-        leaf_path = ROOT / 'script/tests/fixtures/WallpaperLibraryWorkspaceHarness.swift'
-        fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryWorkspaceAliasHarness.swift'
+        paths.append('script/tests/fixtures/library/OnlineImageLibraryAppStub.swift')
+        leaf_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift'
+        fixture_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceAliasHarness.swift'
         startup_path = ROOT / 'MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift'
         gate_path = ROOT / 'MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift'
         navigation_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift'
         settings_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift'
-        rotation_path = ROOT / 'script/tests/fixtures/WallpaperLibraryRotationSourceChecks.swift'
+        rotation_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift'
         inputs = [ROOT / p for p in paths] + [leaf_path, fixture_path, startup_path, gate_path,
                                             navigation_path, settings_path, rotation_path]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}

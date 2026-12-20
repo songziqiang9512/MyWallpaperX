@@ -24,7 +24,7 @@ SOURCES = list(dict.fromkeys([
     SCENE_ROOT / "Compilation/Material/SceneResolvedMaterialGenericShaderProgramArtifact.swift",
     SCENE_ROOT / "Compilation/Material/SceneResolvedMaterialGenericShaderRequest.swift",
 ]))
-HARNESS = (Path(__file__).resolve().parents[1] / "fixtures") / "SceneShaderDeadBindingProjectionHarness.swift"
+HARNESS = (Path(__file__).resolve().parents[1] / "fixtures") / "scene/material/SceneShaderDeadBindingProjectionHarness.swift"
 FRAGMENT = """uniform sampler2D g_Texture0;
 uniform sampler2D g_Texture1;
 varying vec4 v_Coordinates;

@@ -36,15 +36,15 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]
-        paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
-        paths.append(ROOT / 'script/tests/fixtures/WallpaperLibraryModalInputChecks.swift')
-        fixture = ROOT / 'script/tests/fixtures/WallpaperPlaylistPickerHarness.swift'
-        menu_fixture = ROOT / 'script/tests/fixtures/MainMenuCommandsHarness.swift'
+        paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
+        paths.append(ROOT / 'script/tests/fixtures/ui/WallpaperLibraryModalInputChecks.swift')
+        fixture = ROOT / 'script/tests/fixtures/ui/WallpaperPlaylistPickerHarness.swift'
+        menu_fixture = ROOT / 'script/tests/fixtures/ui/MainMenuCommandsHarness.swift'
         delegate = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
         commands = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
         observed = [*paths, CATALOG, fixture, menu_fixture, delegate, commands, Path(__file__),
                     ROOT / 'script/tests/support/native_app_harness.py', ROOT / 'script/tests/ui/test_ui_library_algorithms.py',
-                    ROOT / 'script/tests/ui/test_main_menu_commands.py', ROOT / 'script/tests/fixtures/MainMenuBrowserSelectionHarness.swift',
+                    ROOT / 'script/tests/ui/test_main_menu_commands.py', ROOT / 'script/tests/fixtures/ui/MainMenuBrowserSelectionHarness.swift',
                     ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift',
                     ROOT / 'script/tests/ui/test_wallpaper_library_query.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}

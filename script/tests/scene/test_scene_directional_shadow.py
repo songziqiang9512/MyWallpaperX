@@ -12,11 +12,11 @@ import unittest
 
 from script.tests.scene import test_scene_offscreen_texture_pool as pool_fixture
 from script.tests.scene import test_scene_static_model_pipeline as model_fixture
-from script.tests.fixtures.scene_directional_shadow_oracle import freeze_vectors, expected_visibility
+from script.tests.fixtures.scene.scene_directional_shadow_oracle import freeze_vectors, expected_visibility
 
 REPO = Path(__file__).resolve().parents[3]
 SCENE = REPO / 'MyWallpaperX/Core/SteamWorkshopScene'
-COHORT_FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneShadowCohortResourceChecks.swift'
+COHORT_FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures' / 'scene/model/SceneShadowCohortResourceChecks.swift'
 
 POOL_MAIN = r'''
 @main enum ShadowPoolProbe {
@@ -210,7 +210,7 @@ def run_swift(sources, support, *, label, metal_sources=(), input_value=None, sw
     metal_headers = {metal.parent/header for metal in metal_sources
                      for header in ['SceneDistanceFog.metalh', 'SceneSurfaceResponse.metalh']
                      if (metal.parent/header).is_file()}
-    identity_paths = [Path(__file__), REPO/'script/tests/fixtures/scene_directional_shadow_oracle.py',
+    identity_paths = [Path(__file__), REPO/'script/tests/fixtures/scene/scene_directional_shadow_oracle.py',
                       *sources, *metal_sources, *sorted(metal_headers)]
     source_identity = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in identity_paths}
     (work/'source-identity.json').write_text(json.dumps(source_identity, indent=2))
@@ -486,7 +486,7 @@ kernel void shadowFilterProbe(constant float4 *points [[buffer(0)]],
 }
 '''
 
-FILTER_FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneShadowFilterChecks.swift'
+FILTER_FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures' / 'scene/model/SceneShadowFilterChecks.swift'
 
 class SceneShadowFilterFootprintTests(unittest.TestCase):
     @classmethod
@@ -658,7 +658,7 @@ SKINNY_PLANE_INPUT = {'receiver': [-1.1132866558811105, -0.8784986201299999, -0.
  'native_shadow': True}
 
 def skinny_plane_vectors():
-    from script.tests.fixtures.scene_directional_shadow_oracle import ray_triangle, cross, sub, dot
+    from script.tests.fixtures.scene.scene_directional_shadow_oracle import ray_triangle, cross, sub, dot
     # Oblique coplanar strip and declared fixed frustum: tiny projected
     # triangles expose raster-depth error without changing the receiver bias.
     base=SKINNY_PLANE_INPUT

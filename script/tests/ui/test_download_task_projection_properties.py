@@ -15,7 +15,7 @@ SOURCES = [
     ROOT / "MyWallpaperX/Models/WallpaperContent.swift",
     ROOT / "MyWallpaperX/Models/DownloadTask.swift",
     ROOT / "MyWallpaperX/Modules/Downloads/Core/DownloadTaskProjection.swift",
-    ROOT / "script/tests/fixtures/DownloadTaskProjectionProperties.swift",
+    ROOT / "script/tests/fixtures/ui/DownloadTaskProjectionProperties.swift",
 ]
 
 

@@ -187,7 +187,7 @@ class AuthoredShaderFrontendHarness:
         binary = self.binary.parent / 'expression-probe'
         if not binary.exists():
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', str((Path(__file__).resolve().parents[1] / 'fixtures') /
-                'SceneShaderExpressionProbe.swift'), '-o', str(binary)],
+                'scene/material/SceneShaderExpressionProbe.swift'), '-o', str(binary)],
                 capture_output=True, text=True)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
         with tempfile.TemporaryDirectory() as temporary:

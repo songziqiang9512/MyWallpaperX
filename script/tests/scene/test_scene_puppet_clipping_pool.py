@@ -9,7 +9,7 @@ import unittest
 from script.tests.scene.test_scene_offscreen_texture_pool import SWIFT_SOURCES
 
 
-SUPPORT = ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneOffscreenPoolSupport.swift").read_text()
+SUPPORT = ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/graph/SceneOffscreenPoolSupport.swift").read_text()
 HARNESS = r'''
 @main enum Harness {
     static func main() throws {

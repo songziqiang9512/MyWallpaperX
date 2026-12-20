@@ -17,7 +17,7 @@ from script.tests.support.scene_compiler_fixture import compiler_bundle, fixture
 from script.tests.scene.test_scene_generic_shader_program_artifact import REPOSITORY_ROOT, SWIFT_SOURCES
 
 
-CHECKS = REPOSITORY_ROOT / "script/tests/fixtures/SceneGenericShaderPreparedNormalizationChecks.swift"
+CHECKS = REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneGenericShaderPreparedNormalizationChecks.swift"
 
 
 def source_hashes(paths: list[Path]) -> dict[str, str]:

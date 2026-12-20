@@ -18,7 +18,7 @@ class SILSquareCardTests(unittest.TestCase):
         product = ROOT / "MyWallpaperX/Modules/StaticImageLibrary/UI"
         card = declaration((product / "SILGridItemView.swift").read_text(), "final class SILGridItem:")
         card = re.sub(r"\bprivate\s+", "", card)
-        fixture = (ROOT / "script/tests/fixtures/SILSquareCardHarness.swift").read_text()
+        fixture = (ROOT / "script/tests/fixtures/library/SILSquareCardHarness.swift").read_text()
         model = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         fixture = fixture.replace("// PRODUCTION_MODEL", declaration(model, "struct SILWallpaper:"))
         fixture = fixture.replace("// PRODUCTION_RESULT", declaration((product / "SILThumbnailProvider.swift").read_text(), "enum SILThumbnailLoadResult"))
@@ -39,7 +39,7 @@ class SILSquareCardTests(unittest.TestCase):
             "WallpaperRuntimeSwitch.swift", "PlaybackSwitchTransaction.swift", "WallpaperPlaybackSequence.swift")]
         sources += [shared / "Components/WallpaperLibraryControlStyle.swift", shared / "Components/WallpaperCardInteractionView.swift",
                     shared / "Components/WallpaperCardSupportViews.swift", shared / "Components/WallpaperCardControlsView.swift",
-                    ROOT / "script/tests/fixtures/NativeAppHarness.swift"]
+                    ROOT / "script/tests/fixtures/shared/NativeAppHarness.swift"]
         with tempfile.TemporaryDirectory(prefix="mwx-sil-square-", dir="/private/tmp") as folder:
             work = Path(folder)
             (work / "Card.swift").write_text("import AppKit\nimport QuartzCore\n" + card)
