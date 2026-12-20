@@ -893,7 +893,7 @@ class ProductTestMappingTests(unittest.TestCase):
 
     def test_exact_producers_and_consumers_select_nearest_existing_contracts(self) -> None:
         cases = {
-            "MyWallpaperX/App/ImportedVideoPlaybackObserver.swift": "test_imported_video_autoplay_gate",
+            "MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift": "test_imported_video_autoplay_gate",
@@ -901,7 +901,7 @@ class ProductTestMappingTests(unittest.TestCase):
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift": "test_playback_policy",
             "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryPublication.swift": "test_steam_library_publication",
             "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction.swift": "test_steam_library_transaction",
-            "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift": "test_steam_library_interactions",
+            "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift": "test_steam_library_interactions",
             "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift": "test_video_inspector_preview_reload",
             "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift": "test_ui_projection_efficiency",
         }

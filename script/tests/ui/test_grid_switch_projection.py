@@ -27,16 +27,16 @@ def source(read):
         "    nonisolated init(localized: String) { self = localized }\n"
         "    nonisolated init(localized: String, defaultValue: String, comment: String) { self = defaultValue }")
     presentation = read("Shell/WallpaperLibraryPresentation.swift").replace("import Combine", "")
-    projection = read("App/WallpaperLibraryWindowComposition.swift")
-    workspace = read("App/WallpaperLibraryWorkspace.swift")
-    commands = read("App/WallpaperLibraryCommands.swift")
+    projection = read("App/MainWindow/WallpaperLibraryWindowComposition.swift")
+    workspace = read("App/Library/WallpaperLibraryWorkspace.swift")
+    commands = read("App/Library/WallpaperLibraryCommands.swift")
     ticket = read("Core/PlaybackControl/PlaybackSwitchTransaction.swift")
     code = (FIXTURES / "ui/GridSwitchProjectionHarness.swift").read_text()
     return "\n".join([root, "protocol ObservableObject {}",
         *[read(path) for path in (
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
             "Core/PlaybackControl/WallpaperRuntimeSwitch.swift", "Core/PlaybackControl/WallpaperPlaybackSequence.swift",
-            "App/WallpaperLibraryRenderSignature.swift",
+            "App/Library/WallpaperLibraryRenderSignature.swift",
         )],
         instrument_catalog_preparations(read("Core/LibraryCollections/WallpaperLibraryQuery.swift")),
         presentation, declaration(ticket, "nonisolated struct PlaybackSwitchTicket:"),

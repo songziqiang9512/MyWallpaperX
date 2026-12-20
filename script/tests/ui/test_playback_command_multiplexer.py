@@ -346,7 +346,7 @@ class PlaybackCommandMultiplexerTests(unittest.TestCase):
 
     def test_product_scene_handler_is_daemon_client(self):
         application = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
-        status_bar = (ROOT / 'MyWallpaperX/App/StatusBarController.swift').read_text()
+        status_bar = (ROOT / 'MyWallpaperX/App/StatusBar/StatusBarController.swift').read_text()
         client = (ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift").read_text()
         self.assertIn('register(SceneDaemonClient.shared)', application)
         self.assertNotIn('register(SceneDesktopWallpaperHost.shared)', status_bar)

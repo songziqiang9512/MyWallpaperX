@@ -38,7 +38,7 @@ class ScreenSaverIntegrationTests(unittest.TestCase):
             "MyWallpaperX/Models/ScreenSaverPreferences.swift", "ScreenSaverSources/ScreenSaverConfiguration.swift",
         )]
         controller = ROOT / "MyWallpaperX/App/ScreenSaverWindowController.swift"
-        artwork = ROOT / "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"
+        artwork = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift"
         cache = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
         fixture = ROOT / "script/tests/fixtures/playback/ScreenSaverThumbnailChecks.swift"
         inputs = [*sources, controller, artwork, cache, fixture, Path(__file__).resolve()]

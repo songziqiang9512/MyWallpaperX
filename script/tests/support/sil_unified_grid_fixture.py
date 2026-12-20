@@ -17,7 +17,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     model_path = app / "Modules/StaticImageLibrary/Core/SILService.swift"
     card_path = app / "Modules/StaticImageLibrary/UI/SILGridItemView.swift"
     provider_path = app / "Modules/StaticImageLibrary/UI/SILThumbnailProvider.swift"
-    adapter_path = app / "App/WallpaperLibraryCellAdapter.swift"
+    adapter_path = app / "App/Library/WallpaperLibraryCellAdapter.swift"
     grid_path = app / "Shell/WallpaperLibraryGridController.swift"
     grid_transition_path = app / "Shared/UI/GridCardTransitionController.swift"
     collection_path = grid_path.with_name("WallpaperLibraryCollectionView.swift")

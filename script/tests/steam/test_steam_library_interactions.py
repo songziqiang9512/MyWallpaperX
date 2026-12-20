@@ -19,7 +19,7 @@ class SteamLibraryInteractionTests(unittest.TestCase):
     def test_local_content_queue_actions_and_author_route(self):
         ui = (ROOT / 'MyWallpaperX/App/DownloadTasksController.swift').read_text()
         navigation = (CORE / 'Browse/SteamWorkshopService+BrowseNavigation.swift').read_text()
-        shell = (ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift').read_text()
+        shell = (ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift').read_text()
         pages = (ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift').read_text()
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
         records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()

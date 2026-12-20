@@ -10,7 +10,7 @@ import unittest
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
-OWNER = "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift"
+OWNER = "MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift"
 TINT = "MyWallpaperX/Shared/UI/ListThumbnailTintSource.swift"
 FIXTURE = "script/tests/fixtures/ui/WallpaperArtworkTintBoundaryHarness.swift"
 EXPECTED_REGRESSIONS = {

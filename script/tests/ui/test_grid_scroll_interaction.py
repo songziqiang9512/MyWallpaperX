@@ -289,7 +289,7 @@ class GridScrollInteractionTests(unittest.TestCase):
         self.check_case("playback-bar-wheel")
 
     def test_playback_capsule_keeps_center_and_fades_contents_across_reversal(self):
-        source = (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift").read_text()
+        source = (ROOT / "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperLibraryPlaybackBar.swift").read_text()
         fixture = ROOT / "script/tests/fixtures/playback/PlaybackBarCapsuleMotionChecks.swift"
         with tempfile.TemporaryDirectory(dir=self.work) as folder:
             work = Path(folder)
@@ -297,13 +297,13 @@ class GridScrollInteractionTests(unittest.TestCase):
             combined = work / "Checks.swift"
             view_source = "\n".join(declaration(source, "private final class " + name)
                                     for name in ("PlaybackBarCoverButton", "PlaybackBarDockView", "PlaybackBarGlassView"))
-            controls_source = (ROOT / "MyWallpaperX/App/StatusBarPanelControls.swift").read_text()
+            controls_source = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarPanelControls.swift").read_text()
             view_source += "\n" + declaration(controls_source, "class StatusBarPanelSymbolButton")
-            view_source += "\n" + (ROOT / "MyWallpaperX/App/PlaybackBarTransportButton.swift").read_text()
+            view_source += "\n" + (ROOT / "MyWallpaperX/App/MainWindow/PlaybackBar/PlaybackBarTransportButton.swift").read_text()
             card_source = (ROOT / "MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift").read_text()
             view_source += "\n" + declaration(card_source, "final class WallpaperCardMarqueeTextView")
-            view_source += "\n" + (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift").read_text()
-            queue_source = (ROOT / "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift").read_text()
+            view_source += "\n" + (ROOT / "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperLibraryPlaybackVolumeView.swift").read_text()
+            queue_source = (ROOT / "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperPlaybackQueuePanel.swift").read_text()
             view_source += "\n@MainActor " + declaration(queue_source, "private final class WallpaperPlaybackQueueScrollView")
             view_source = view_source.replace("NSWorkspace.shared.accessibilityDisplayShouldReduceMotion",
                                               "PlaybackBarCapsuleMotionChecks.reduceMotion")

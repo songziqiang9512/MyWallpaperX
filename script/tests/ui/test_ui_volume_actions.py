@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 class UIVolumeActionsTests(unittest.TestCase):
     def test_original_ui_actions_avoid_redundant_mute_but_preserve_boundary_and_explicit_intents(self):
         app = ROOT / "MyWallpaperX"
-        status = app / "App/StatusBarController.swift"
-        status_panel = app / "App/StatusBarPanelViewController.swift"
+        status = app / "App/StatusBar/StatusBarController.swift"
+        status_panel = app / "App/StatusBar/StatusBarPanelViewController.swift"
         settings = app / "Shell/Settings/AppKitSettingsView.swift"
         manager = app / "Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift"
         engine = app / "Core/Playback/WallpaperEngine.swift"

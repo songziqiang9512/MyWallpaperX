@@ -203,7 +203,7 @@ struct SPUUserUpdateState { let userInitiated: Bool }
 
 class StatusBarIconProjectionTests(unittest.TestCase):
     def test_production_icon_reuses_unchanged_metric_and_refreshes_appearance(self):
-        product = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
+        product = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarController.swift").read_text()
         updater = (ROOT / "MyWallpaperX/App/AppUpdateController.swift").read_text()
         fields = "\n".join(line for line in product.splitlines()
                            if "private var displayedIcon" in line)

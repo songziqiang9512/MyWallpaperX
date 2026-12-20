@@ -18,9 +18,9 @@
 
 ## 当前实现与可复用边界
 
-- `MyWallpaperX/App/StatusBarController.swift` 当前使用 `NSStatusItem + NSMenu`。菜单包含CPU/GPU、内存、上/下行速率、打开主界面、导入视频、下一张、暂停/继续、静音、设置和退出；无封面和名称。菜单栏自身显示GPU百分比，每2秒采样一次。这是实施前源码基线。
+- `MyWallpaperX/App/StatusBar/StatusBarController.swift` 当前使用 `NSStatusItem + NSMenu`。菜单包含CPU/GPU、内存、上/下行速率、打开主界面、导入视频、下一张、暂停/继续、静音、设置和退出；无封面和名称。菜单栏自身显示GPU百分比，每2秒采样一次。这是实施前源码基线。
 - 播放命令复用 `PlaybackCommandMultiplexer`；静音用 `PlaybackMuteState`，静音时滑块/百分比投影为0；解除静音显示原音量，保留真实保存增益。拖动到非零即解除静音并采用新值，拖到0沿原逻辑静音，再解除时用既有previousAudibleVolume恢复。音量用 `WallpaperManager.updateVolume` 与原有归一化状态。不得把壁纸音量接到系统音量或Apple Music音量。
-- 上/下一张复用 `App/CrossRuntimeWallpaperNavigator.swift`。它委托唯一Library Sequence，沿当前已提交来源作相邻导航；空来源不在打开面板时扫描全库或自动建队列，未恢复播放前先用播放键恢复成功来源。
+- 上/下一张复用 `App/Playback/CrossRuntimeWallpaperNavigator.swift`。它委托唯一Library Sequence，沿当前已提交来源作相邻导航；空来源不在打开面板时扫描全库或自动建队列，未恢复播放前先用播放键恢复成功来源。
 - 设置由 `SettingsWindowController` 装配；音量直接加入主面板。最新UI基线已统一四种媒体的来源序列、播放方式和轮换；本面板只分发相同设置，不重建Video专属队列。
 - Web/Scene属性调节复用既有详情入口和共享属性面板。仅点击入口时准备属性，打开状态栏不得触发Scene解析、编译或截图。
 

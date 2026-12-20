@@ -63,7 +63,7 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
                 ROOT / "script/tests/fixtures/ui/ThumbnailReturnReuseChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
-            adapter_source = ROOT / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
+            adapter_source = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift'
             adapter = adapter_source.read_text()
             branch = adapter.split('            case .steam(let value):', 1)[1].split('\n            case .onlineImage', 1)[0]
             prefetch = declaration(adapter, '    private final class Prefetch').replace('private final class', 'final class', 1)

@@ -26,7 +26,7 @@ class WallpaperPlaybackRestorationTests(unittest.TestCase):
     enum Command {case pause,resume}
     func dispatch(_ command:Command){isUserPaused = command == .pause;isPlaybackPaused=isUserPaused || isSystemPaused;onDispatch?()}
 ''')
-        component = ROOT / 'MyWallpaperX/App/WallpaperLibraryPlaybackRestoration.swift'
+        component = ROOT / 'MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRestoration.swift'
         fixture = ROOT / 'script/tests/fixtures/playback/WallpaperPlaybackRestorationHarness.swift'
         with tempfile.TemporaryDirectory(prefix='mwx-playback-restoration-', dir='/private/tmp') as directory:
             work = Path(directory)

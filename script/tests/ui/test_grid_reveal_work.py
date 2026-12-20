@@ -19,7 +19,7 @@ def source_for_harness(read, *, original=False):
     shell = read("Shell/AppKitDetailHostViewController.swift")
     author = read("Shared/UI/OnlineImageBrowserController.swift")
     page = read("Shell/WallpaperLibraryGridController+PageTransition.swift")
-    composition = read("App/WallpaperLibraryWindowComposition.swift")
+    composition = read("App/MainWindow/WallpaperLibraryWindowComposition.swift")
     render = declaration(composition, "    func render()")
     local_tail = render[render.index("        if entering, detail.hostedController === grid,"):
                         render.index("        let selection = state.selectionState, items = state.queryResult.items")]
@@ -89,7 +89,7 @@ def source_for_harness(read, *, original=False):
             ("    @discardableResult\n    func transitionPage(" if "    @discardableResult\n    func transitionPage(" in page
              else "    func transitionPage("), "    private func isPageReady(", "    private func finishPageTransition(",
             "    func leavePageTransition(") if marker in page),
-        "// ACTUAL_NAVIGATE_PAGE": declaration(read("App/WallpaperLibraryWindowComposition.swift"), "    private func navigatePage("),
+        "// ACTUAL_NAVIGATE_PAGE": declaration(read("App/MainWindow/WallpaperLibraryWindowComposition.swift"), "    private func navigatePage("),
         "// ACTUAL_MOUNT_INCOMING": declaration(controller, "    func mountIncoming(")
             if "    func mountIncoming(" in controller else "",
     })

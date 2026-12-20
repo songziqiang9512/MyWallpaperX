@@ -28,7 +28,7 @@ def compile_menu_catalog(binary: Path):
 
 
 def browser_menu_fixture():
-    composition = (ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift').read_text()
+    composition = (ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift').read_text()
     fixture = (ROOT / 'script/tests/fixtures/ui/MainMenuBrowserSelectionHarness.swift').read_text()
     return fixture.replace('// ACTUAL_BROWSER_MENU_FACTORIES', '\n'.join(declaration(composition, signature) for signature in (
         '    private var selectedBrowserReference:', '    private func bindSelectedBrowserAction(',
@@ -40,15 +40,15 @@ class MainMenuCommandTests(unittest.TestCase):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
             'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindow/MainWindowMenuCommands.swift')]
         paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
         delegate_path = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
-        commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
+        commands_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift'
         original_fixture = ROOT / 'script/tests/fixtures/ui/MainMenuCommandsHarness.swift'
         sheet_fixture = ROOT / 'script/tests/fixtures/ui/MainMenuSheetCommandsHarness.swift'
         inputs = [*paths, CATALOG, delegate_path, commands_path, original_fixture, sheet_fixture,
                   ROOT / 'script/tests/fixtures/ui/MainMenuBrowserSelectionHarness.swift',
-                  ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift',
+                  ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift',
                   Path(__file__), ROOT / 'script/tests/support/native_app_harness.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         delegate = delegate_path.read_text()
@@ -96,7 +96,7 @@ class MainMenuCommandTests(unittest.TestCase):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
             'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindow/MainWindowMenuCommands.swift')]
         delegate = (ROOT / 'MyWallpaperX/App/AppDelegate.swift').read_text()
         methods = declaration(delegate, ' func validateMenuItem(')
         actions = ['createPlaylist', 'import', 'undo', 'redo', 'toggleMultiSelect', 'deleteSelected',
@@ -105,7 +105,7 @@ class MainMenuCommandTests(unittest.TestCase):
         methods += '\n' + '\n'.join(declaration(delegate, ' @objc func ' + name + 'MenuAction(') for name in actions)
         fixture = (ROOT / 'script/tests/fixtures/ui/MainMenuCommandsHarness.swift').read_text().replace('// ACTUAL_DELEGATE_MENU', methods)
         fixture = fixture.replace('// ACTUAL_FAVORITE_ACTION_STATE', declaration(
-            (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text(), 'nonisolated struct WallpaperLibraryFavoriteActionState'))
+            (ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift').read_text(), 'nonisolated struct WallpaperLibraryFavoriteActionState'))
         fixture += '\n' + browser_menu_fixture()
         with tempfile.TemporaryDirectory(prefix='mwx-main-menu-', dir='/private/tmp') as directory:
             work = Path(directory); copies = []

@@ -94,7 +94,7 @@ PIPELINE_REPOSITORY_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneImageEffectPipelineRepository.swift"
 )
 COORDINATOR_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"
+    REPOSITORY_ROOT / "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift"
 )
 DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 DEBUG_ARGUMENTS_RUNNER_SOURCE = (

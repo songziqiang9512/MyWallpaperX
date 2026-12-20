@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "36f840a3334a52c16d0f10c770a5d349b002bc00433c0cf67143b56bf5f78b7e",
+        "sourceSHA256": "8e87f28cc7d6e85ce3719b193c50e5b304293a34ff1ee62da8b7c948c8bf52bd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "调试入口与引擎采证的编译边界",
+        "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -227,10 +227,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fec5e15e183fa1a1286cb17579102e69dbcb1b6ff9f1ac76a7c20cda43cdb05d",
+        "sourceSHA256": "03d7b9aaedc66bf3e131623527ae4f3eb149ef53a081031c73eef233012de231",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主窗口装配与设置表单的源码入口。",
-        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
+        "scope": "主窗口资料库与播放装配的归属",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -255,10 +255,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7dd1ac0a55485357866517f0ba84312706613e5d2a4aac614b11c13319ffcda9",
+        "sourceSHA256": "7a816e916f9e2d05cadc59f6dffa33abb13ef78ab63e66c470ce8457cfbb876c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。 复核静图已检查原路径、单个改址的后台合入与重复 ID 保守路径。 核对视频时长 64 位 SQLite 往返及启动日志无标签差分。 复核可见本地 Video/SIL 后台选行、源换代后的文件读取边界与下一轮检查。 补核静态图库规范化路径的临时展示和工坊入库入口。",
-        "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
+        "scope": "主窗口资料库与播放装配的归属",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -303,9 +303,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9834e737d2eb6439dea98efac64d2e62e9aa77d3593cc790840ca0a5da76eaba",
+        "sourceSHA256": "b4e07d8dde0fce22b367b65445bcc1eefd11e4e34e79a6264a11a599342e5fb0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "工具栏公共布局、来源控件、草稿与窗口可见性。",
+        "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -332,13 +332,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bd5911b439083e059c2fcc161f5e38af550a93251326adfbb05de838933d54bc",
+        "sourceSHA256": "fe6c1a038d557a84bf2d44318ec4b3a235914c5e8fe56926f83f19911889b27a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对文档角色与归档证据流程，及独立 Git 夹具的仓库级环境隔离。",
-        "limitations": "核对流程入口和链接，并在 Linux 临时仓对照接管边界；不据此推断全部治理或运行覆盖。"
+        "scope": "主窗口资料库与播放装配的归属",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -1326,8 +1326,8 @@
         "docs/development/repository-workflow.md"
       ],
       "sourcePaths": [
-        "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackRouting.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
+        "MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRouting.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift"
       ],
@@ -1799,7 +1799,7 @@
       ],
       "sourcePaths": [
         "MyWallpaperX/Core/PlaybackControl",
-        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift"
       ],
       "verification": "明确各 runtime owner；验证用户/系统暂停组合、迟到事件、切换与停止，不只运行单引擎门。",
       "owner": "MyWallpaperX/Core/PlaybackControl",
@@ -2094,9 +2094,9 @@
       ],
       "sourcePaths": [
         "MyWallpaperX/Shell",
-        "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
+        "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift",
         "MyWallpaperX/App/MainWindow/Toolbar/WallpaperLibraryWindowToolbar.swift",
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift",
         "MyWallpaperX/Shell/Settings"
       ],
       "verification": "P0 只设计/生图，等待用户确认；实施按阶段选择真实行为门、Debug build 与隔离窗口，不以生图代替原生验收。",
@@ -2176,14 +2176,14 @@
       "sourcePaths": [
         "MyWallpaperX/Shell",
         "MyWallpaperX/Models",
-        "MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift",
+        "MyWallpaperX/App/Playback/CrossRuntimeWallpaperNavigator.swift",
         "MyWallpaperX/Modules/VideoLibrary",
         "MyWallpaperX/Modules/StaticImageLibrary",
         "MyWallpaperX/Modules/Pixabay",
         "MyWallpaperX/Modules/SteamWorkshop",
         "MyWallpaperX/Core/LibraryCollections",
-        "MyWallpaperX/App/WallpaperLibraryWorkspace.swift",
-        "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift",
+        "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift",
         "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
         "MyWallpaperX/Shared/UI/ModalPresentation.swift",
         "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
@@ -2246,11 +2246,9 @@
         "MyWallpaperX/Shell/Settings",
         "MyWallpaperX/Shared/Components",
         "MyWallpaperX/Modules/SteamWorkshop/UI",
-        "MyWallpaperX/Modules/SteamWorkshop/Toolbar",
         "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
         "MyWallpaperX/Modules/Pixabay/UI",
-        "MyWallpaperX/Modules/Pixabay/Toolbar",
         "MyWallpaperX/Modules/VideoLibrary/UI",
         "MyWallpaperX/Modules/StaticImageLibrary/UI",
         "MyWallpaperX/Modules/Pixiv/UI",
@@ -2317,11 +2315,11 @@
       ],
       "sourcePaths": [
         "MyWallpaperX/Shared/UI",
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
-        "MyWallpaperX/App/WallpaperPlaylistPickerController.swift",
-        "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/Library/WallpaperPlaylistPickerController.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift",
         "MyWallpaperX/App/DownloadTasksController.swift",
-        "MyWallpaperX/App/StatusBarPanelViewController.swift",
+        "MyWallpaperX/App/StatusBar/StatusBarPanelViewController.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI",
         "MyWallpaperX/Modules/StaticImageLibrary/UI",

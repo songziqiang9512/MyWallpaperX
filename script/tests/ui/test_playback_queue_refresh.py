@@ -13,7 +13,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
-PANEL = "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift"
+PANEL = "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperPlaybackQueuePanel.swift"
 LIBRARY = (
     "MyWallpaperX/Models/WallpaperReference.swift",
     "MyWallpaperX/Models/WallpaperContent.swift",

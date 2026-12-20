@@ -129,7 +129,7 @@ case .steamDownloads: newModule = .steamWorkshop
 3. **幂等保护**：布局切换前必须比对当前 `items`，若一致则跳过重绘，避免闪烁。
 4. **回退逻辑**：当所有非视频库模块均未激活时，主控器负责恢复默认（视频库）布局。
 
-### 3.4 菜单命令路由与验证（App/MainWindowCoordinator.swift + App/AppDelegate.swift）
+### 3.4 菜单命令路由与验证（App/MainWindow/MainWindowCoordinator.swift + App/AppDelegate.swift）
 
 **菜单命令分发：** 所有菜单命令经 `MainWindowCoordinator` 分发，不直接调用模块 Service。新模块操作在对应分发方法中追加 `case`。搜索聚焦需在模块 `ToolbarController` 实现 `focusSearch()`，并在 `VideoLibraryToolbarController.focusSearch()` 末端追加分支。
 

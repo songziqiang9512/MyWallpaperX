@@ -376,7 +376,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         from script.tests.ui.test_ui_library_algorithms import declaration
 
         engine_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine.swift'
-        commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
+        commands_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift'
         fixture_path = ROOT / 'script/tests/fixtures/playback/PlaybackExplicitStopHarness.swift'
         event_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift'
         pause_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift'

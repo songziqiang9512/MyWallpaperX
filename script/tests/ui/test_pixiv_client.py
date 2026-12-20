@@ -28,7 +28,7 @@ class PixivClientTests(unittest.TestCase):
                    ROOT / "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
                    ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift"]
         fixture = ROOT / "script/tests/fixtures/library/PixivClientHarness.swift"
-        account_status = declaration((ROOT / "MyWallpaperX/App/WallpaperLibraryOnlineImages.swift").read_text(),
+        account_status = declaration((ROOT / "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift").read_text(),
             "    var pixivAccountStatus: String {")
         shared = ROOT / "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-pixiv-", dir="/private/tmp") as directory:

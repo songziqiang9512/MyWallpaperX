@@ -65,7 +65,7 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryContent.swift",
     ]
-    controller_path = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
+    controller_path = "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift"
     controller = observe_catalog_controller(source(controller_path))
     inputs = dict(read_inputs)
     inputs.update({p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths + [controller_path]})

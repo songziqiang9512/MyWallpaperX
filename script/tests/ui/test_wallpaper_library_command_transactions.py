@@ -34,8 +34,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             'Core/PlaybackControl/WallpaperPlaybackSequence.swift', 'Shared/Components/ActionMenuItem.swift',
             'Shared/Components/WallpaperLibrarySymbols.swift',
             'Shared/UI/WallpaperInspectorActions.swift',
-            'App/WallpaperLibraryRelationshipUndo.swift')]
-        commands = (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text()
+            'App/Library/WallpaperLibraryRelationshipUndo.swift')]
+        commands = (ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift').read_text()
         paths.append(ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift')
         factory = '\n'.join(declaration(commands, signature) for signature in (
             '    func makePrimaryAction(', '    func makeApplyAction(', '    func stop(', '    func playDisplayed(',
@@ -78,13 +78,13 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '    static func makeExplicitLibraryRestorationReceipt('))
         fixture = fixture.replace('// ACTUAL_RESTORATION_COMMANDS', restoration.replace(
             'in workspace: WallpaperLibraryWorkspace', 'in workspace: RemovalWorkspace'))
-        catalog_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCatalogController.swift'
+        catalog_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift'
         catalog = catalog_path.read_text()
         hides = '\n'.join(next(line for line in catalog.splitlines() if line.startswith(signature)) for signature in (
             '    private var downloadHides:', '    private var downloadHideRevision:'))
         hides += '\n' + '\n'.join(declaration(catalog, signature) for signature in (
             '    func hideDownloads(', '    func downloadHideRevisions(', '    func restoreDownload(', '    private func publishDownloadHides('))
-        workspace_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryWorkspace.swift'
+        workspace_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift'
         restoration_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRestorationChecks.swift'
         image_removal_fixture = ROOT / 'script/tests/fixtures/library/OnlineImageCommandRemovalChecks.swift'
         fixture += '\n' + restoration_fixture.read_text() + '\n' + image_removal_fixture.read_text()
@@ -97,7 +97,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         # is a controlled draft UI; its native lifecycle has a separate gate.
         fixture += '\n' + organization_path.read_text() + '\n' + completion_fixture.read_text()
         fixture += '\n' + recent_sidebar_fixture.read_text()
-        composition_path = Path(os.environ.get('MWX_LIBRARY_COMPOSITION_SOURCE', ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift'))
+        composition_path = Path(os.environ.get('MWX_LIBRARY_COMPOSITION_SOURCE', ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift'))
         steam_path = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift'
         composition = composition_path.read_text()
         binding_start = '        steam.$navigationVersion.dropFirst()'
@@ -128,7 +128,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace('// ACTUAL_PLAYBACK_ENTRIES', '\n'.join(declaration(workspace_path.read_text(), signature)
             for signature in ('    func playbackEntries(', '    private static func playbackEntry(')))
         fixture = fixture.replace('// ACTUAL_CARD_STATE_PREPARATION', declaration(composition, '    private func prepareCardState('))
-        signature_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryRenderSignature.swift'
+        signature_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryRenderSignature.swift'
         signature = declaration(signature_path.read_text(), 'struct WallpaperLibraryRenderSignature:')
         fixture = fixture.replace('// ACTUAL_RENDER_SIGNATURE', signature)
         fixture = fixture.replace('// ACTUAL_FILE_DROP_BINDING', declaration(composition, '    private func configureFileDrop('))
@@ -146,7 +146,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '    private func remoteOrganizationMenu(', '    private var selectedBrowserReference:',
             '    private func bindSelectedBrowserAction(', '    func selectedBrowserOrganizationActions(')))
         fixture = fixture.replace('// ACTUAL_STEAM_ORGANIZATION', declaration(steam_path.read_text(), '    struct OrganizationPresentation'))
-        inputs = paths + [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift',
+        inputs = paths + [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift',
                           ROOT / 'script/tests/fixtures/ui/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, signature_path, steam_path,
                           grid_path, grid_fixture_path, restoration_fixture, image_removal_fixture, projection_fixture,
                           organization_path, completion_fixture, recent_sidebar_fixture, catalog_path, workspace_path, CATALOG, Path(__file__),

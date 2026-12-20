@@ -251,7 +251,7 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 
 有选择模式的页面统一使用该模式的显式多选；不在本轮顺便换成另一套 Cmd/Shift 选择习惯。保留已有系统快捷键，新增命令先核对 MainMenuBuilder 冲突；不臆定一套覆盖用户快捷键的新组合。Editor/Picker存在时，App菜单/主窗口的上下张快捷域不操作下层：非文本控件禁用⌘←/⌘→，文本保行首/行尾；原壁纸继续播放，系统全局hotkey/状态栏原能力不受影响。后台窗口 hover 继续服从原 `.activeInActiveApp` 语义，不因为失焦怀疑而 makeKey/orderFront。
 
-菜单迁移必须同时覆盖 [MainMenuBuilder](../../MyWallpaperX/App/MainMenuBuilder.swift)、[AppDelegate 验证/转发](../../MyWallpaperX/App/AppDelegate.swift)、[主菜单动作](../../MyWallpaperX/App/MainWindowMenuCommands.swift)、[窗口键盘和预览绑定](../../MyWallpaperX/App/MainWindowController.swift)，不能只改 toolbar。采用稳定 command identifier/selector + 当前 PageID/引用能力验证，退出按显示标题匹配和落入 default:true 的旧准入；混合页不通过改 bridge.isActive 冒充来源页。
+菜单迁移必须同时覆盖 [MainMenuBuilder](../../MyWallpaperX/App/MainMenuBuilder.swift)、[AppDelegate 验证/转发](../../MyWallpaperX/App/AppDelegate.swift)、[主菜单动作](../../MyWallpaperX/App/MainWindow/MainWindowMenuCommands.swift)、[窗口键盘和预览绑定](../../MyWallpaperX/App/MainWindow/MainWindowController.swift)，不能只改 toolbar。采用稳定 command identifier/selector + 当前 PageID/引用能力验证，退出按显示标题匹配和落入 default:true 的旧准入；混合页不通过改 bridge.isActive 冒充来源页。
 
 | 既有入口 | 新命令与可用域 |
 |---|---|

@@ -133,10 +133,10 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     card_file = ui / 'AppKitLibraryGridItemView.swift'
     fields_file = tree / 'script/tests/fixtures/library/VideoCardProbeFields.swift'
     helper_file = tree / 'script/tests/ui/test_video_thumbnail_prefetch.py'
-    adapter_file = tree / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
+    adapter_file = tree / 'MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift'
     reference_file = tree / 'MyWallpaperX/Models/WallpaperReference.swift'
-    status_file = tree / 'MyWallpaperX/App/CurrentWallpaperCoverRequest.swift'
-    status_owner_file = tree / 'MyWallpaperX/App/StatusBarController.swift'
+    status_file = tree / 'MyWallpaperX/App/Playback/CurrentWallpaperCoverRequest.swift'
+    status_owner_file = tree / 'MyWallpaperX/App/StatusBar/StatusBarController.swift'
     dependency_paths = [generator_fixture, manager_file, assets_file, provider_file, card_file, fields_file, helper_file,
         Path(__file__).resolve(), fixture, status_file, status_owner_file, adapter_file, reference_file]
     original_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in dependency_paths}

@@ -11,7 +11,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "MyWallpaperX"
 CORE = APP / "Modules/SteamWorkshop/Core"
-ADAPTER = APP / "App/WallpaperLibraryCellAdapter.swift"
+ADAPTER = APP / "App/Library/WallpaperLibraryCellAdapter.swift"
 ACCESSOR = "    func libraryDownloadRecord("
 SOURCE_MARK = "    private var gridDownloadPositions:"
 

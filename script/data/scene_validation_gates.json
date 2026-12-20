@@ -659,9 +659,9 @@
         "MyWallpaperX/App/*DebugSceneDaemonClientRunner.swift",
         "MyWallpaperX/App/*DebugSceneDaemonSwitchControlPolicy.swift",
         "MyWallpaperX/App/*DebugSceneProductEntryPolicy.swift",
-        "MyWallpaperX/App/MainWindowCoordinator.swift",
-        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
-        "MyWallpaperX/App/StatusBarController.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift",
+        "MyWallpaperX/App/StatusBar/StatusBarController.swift",
         "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
         "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift",
         "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonSessionLifecycle.swift",
@@ -3948,12 +3948,12 @@
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
         "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackResourceLifetime.swift",
-        "MyWallpaperX/App/ImportedVideoPlaybackObserver.swift",
+        "MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
-        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift"
       ],
       "modules": [
         "test_imported_video_autoplay_gate"
@@ -4640,7 +4640,7 @@
     {
       "id": "library-visible-source-lifecycle",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
@@ -4737,7 +4737,7 @@
         "MyWallpaperX/Core/Playback/PlaybackSpectrumDelivery.swift",
         "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
         "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
-        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/App/Debug/Web/DebugWebProcessIsolationRunner.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
@@ -5409,10 +5409,10 @@
     {
       "id": "playback-bar-presentation",
       "patterns": [
-        "MyWallpaperX/App/PlaybackBarTransportButton.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift",
-        "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift",
+        "MyWallpaperX/App/MainWindow/PlaybackBar/PlaybackBarTransportButton.swift",
+        "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperLibraryPlaybackBar.swift",
+        "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperLibraryPlaybackVolumeView.swift",
+        "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperPlaybackQueuePanel.swift",
         "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
         "MyWallpaperX/Shared/UI/UIInteractionAnimation.swift",
         "script/tests/fixtures/playback/PlaybackBarCapsuleMotionChecks.swift",
@@ -5449,7 +5449,7 @@
         "MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift",
         "script/tests/ui/test_wallpaper_card_controls.py",
         "script/tests/fixtures/ui/WallpaperCardControlsHarness.swift",
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "script/tests/fixtures/ui/GridContextMenuHoverChecks.swift",
@@ -5562,9 +5562,9 @@
       "id": "system-status-display",
       "patterns": [
         "MyWallpaperX/Core/System/SystemMonitor.swift",
-        "MyWallpaperX/App/StatusBarController.swift",
-        "MyWallpaperX/App/StatusBarPanel*.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackRestoration.swift",
+        "MyWallpaperX/App/StatusBar/StatusBarController.swift",
+        "MyWallpaperX/App/StatusBar/StatusBarPanel*.swift",
+        "MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRestoration.swift",
         "script/tests/ui/test_status_bar_panel.py",
         "script/tests/fixtures/ui/StatusBarPanelHarness.swift",
         "script/tests/fixtures/ui/StatusBarPanelFocusHarness.swift",
@@ -5579,7 +5579,7 @@
     {
       "id": "video-selection-presentation",
       "patterns": [
-        "MyWallpaperX/App/MainWindowMenuCommands.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowMenuCommands.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
@@ -5637,9 +5637,9 @@
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
-        "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift",
-        "MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryInspectorCoordinator.swift",
         "script/tests/fixtures/steam/SteamLibraryRecordLookupHarness.swift",
         "script/tests/steam/test_steam_library_record_lookup.py"
       ],
@@ -5890,8 +5890,8 @@
       "patterns": [
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoPlaybackAdmission.swift",
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
-        "MyWallpaperX/App/ImportedVideoPlaybackObserver.swift",
-        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
+        "MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
@@ -5981,7 +5981,7 @@
     {
       "id": "main-library-live-catalog",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryContent.swift",
@@ -6002,7 +6002,7 @@
       "patterns": [
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Shell/WallpaperLibrarySidebarController.swift",
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift"
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift"
       ],
       "modules": [
         "test_library_collections_startup",
@@ -6056,7 +6056,7 @@
     {
       "id": "main-library-cell-adapter",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILThumbnailProvider.swift",
         "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift",
         "script/tests/ui/test_wallpaper_library_cell_adapter.py",
@@ -6080,9 +6080,9 @@
     {
       "id": "main-library-workspace-playback",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryWorkspace.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackRouting.swift",
-        "MyWallpaperX/App/WallpaperLibraryPlaybackRestoration.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift",
+        "MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRouting.swift",
+        "MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRestoration.swift",
         "script/tests/ui/test_wallpaper_library_workspace.py",
         "script/tests/ui/test_wallpaper_library_playback.py",
         "script/tests/ui/test_wallpaper_playback_restoration.py",
@@ -6092,7 +6092,7 @@
         "script/tests/fixtures/playback/WallpaperPlaybackRestorationHarness.swift",
         "script/tests/fixtures/ui/WallpaperLibraryWorkspaceAliasHarness.swift",
         "script/tests/fixtures/ui/WallpaperLibraryImportHarness.swift",
-        "MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift",
+        "MyWallpaperX/App/Playback/CrossRuntimeWallpaperNavigator.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
         "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
@@ -6111,8 +6111,8 @@
     {
       "id": "main-library-fixed-commands",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryCommands.swift",
-        "MyWallpaperX/App/WallpaperLibraryRelationshipUndo.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryRelationshipUndo.swift",
         "MyWallpaperX/Shared/Components/ActionMenuItem.swift",
         "script/tests/ui/test_wallpaper_library_command_transactions.py",
         "script/tests/ui/test_user_collections_controller.py",
@@ -6137,7 +6137,7 @@
     {
       "id": "main-library-import-receipts",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryImportCoordinator.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryImportCoordinator.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Models/WallpaperSourceImportResult.swift",
         "MyWallpaperX/Models/WallpaperReference.swift",
@@ -6161,8 +6161,8 @@
     {
       "id": "main-library-inspector",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift",
-        "MyWallpaperX/App/WallpaperLibraryDownloadRecovery.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryInspectorCoordinator.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryDownloadRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Integration.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService+SourcePage.swift",
@@ -6245,7 +6245,7 @@
     {
       "id": "playlist-header-random-play",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryCommands.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift",
         "script/tests/ui/test_wallpaper_library_shuffle.py",
         "script/tests/fixtures/ui/WallpaperLibraryShuffleChecks.swift"
       ],
@@ -6254,12 +6254,12 @@
     {
       "id": "main-library-window-composition",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift",
+        "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
-        "MyWallpaperX/App/WallpaperLibraryWindowComposition+PageChrome.swift",
-        "MyWallpaperX/App/WallpaperLibraryRenderSignature.swift",
-        "MyWallpaperX/App/WallpaperPlaylistPickerController.swift",
-        "MyWallpaperX/App/MainWindowController.swift",
+        "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition+PageChrome.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryRenderSignature.swift",
+        "MyWallpaperX/App/Library/WallpaperPlaylistPickerController.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowController.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
         "MyWallpaperX/Shared/UI/GridCardTransitionController.swift",
@@ -6353,7 +6353,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "script/tests/fixtures/ui/LibraryToolbarSignoutHarness.swift",
         "script/tests/fixtures/library/OnlineImageMenuHarness.swift",
-        "MyWallpaperX/App/WallpaperLibraryOnlineImages.swift"
+        "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
       ],
       "modules": [
         "test_library_remote_toolbar",
@@ -6364,7 +6364,7 @@
       "id": "main-library-main-menu",
       "patterns": [
         "MyWallpaperX/App/MainMenuBuilder.swift",
-        "MyWallpaperX/App/MainWindowMenuCommands.swift",
+        "MyWallpaperX/App/MainWindow/MainWindowMenuCommands.swift",
         "script/tests/ui/test_main_menu_commands.py",
         "script/tests/fixtures/ui/MainMenuCommandsHarness.swift",
         "script/tests/fixtures/ui/MainMenuBrowserSelectionHarness.swift",
@@ -6377,7 +6377,7 @@
     {
       "id": "main-library-artwork-demand",
       "patterns": [
-        "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift",
         "MyWallpaperX/Shared/UI/WallpaperArtworkDemandObservation.swift",
         "script/tests/ui/test_wallpaper_library_artwork.py",
         "script/tests/ui/test_wallpaper_library_sidebar.py",
@@ -6541,7 +6541,7 @@
     {
       "id": "ui-volume-actions",
       "patterns": [
-        "MyWallpaperX/App/StatusBarController.swift",
+        "MyWallpaperX/App/StatusBar/StatusBarController.swift",
         "MyWallpaperX/Shell/Settings/AppKitSettingsView.swift",
         "script/tests/ui/test_ui_volume_actions.py",
         "script/tests/fixtures/ui/UIVolumeActionsHarness.swift"

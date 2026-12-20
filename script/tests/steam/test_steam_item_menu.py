@@ -12,7 +12,7 @@ class SteamItemMenuTests(unittest.TestCase):
             grid = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift').read_text()
             source = pathlib.Path(folder) / 'Checks.swift'
             fixture = (ROOT / 'script/tests/fixtures/steam/SteamItemMenuHarness.swift').read_text()
-            commands = (ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift').read_text()
+            commands = (ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift').read_text()
             composition = (ROOT / 'script/tests/fixtures/ui/WallpaperLibraryMenuCompositionChecks.swift').read_text()
             composition = composition.replace('// ACTUAL_LIBRARY_FAVORITE_STATE', declaration(commands, 'nonisolated struct WallpaperLibraryFavoriteActionState'))
             composition = composition.replace('// ACTUAL_LIBRARY_FAVORITE_FACTORY', declaration(commands, '    func makeFavoriteAction('))

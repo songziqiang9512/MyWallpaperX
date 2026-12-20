@@ -1,4 +1,8 @@
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from script.governance import check_design_gate as gate
 
 
@@ -18,6 +22,28 @@ class DesignGateEvidenceTests(unittest.TestCase):
         violations, _ = gate.evaluate(["App/a.swift"], {"areas": [self.area("blocked-pending-design")]})
         self.assertEqual(len(violations), 1)
         self.assertEqual(gate.evaluate(["Other/a.swift"], {"areas": [self.area("approved")]}), ([], []))
+
+    def test_only_unchanged_same_target_moves_skip_design_review(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "ROOT", Path(tmp)):
+            def git(*args):
+                subprocess.run(["git", *args], cwd=tmp, check=True, capture_output=True)
+
+            git("init")
+            app = Path(tmp) / "MyWallpaperX"
+            app.mkdir()
+            source = app / "Panel.swift"
+            source.write_text("struct Panel {}\n")
+            git("add", "MyWallpaperX")
+            git("-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-m", "base")
+            target = app / "Shell/Panel.swift"
+            target.parent.mkdir()
+            source.rename(target)
+            git("add", "MyWallpaperX")
+            path = "MyWallpaperX/Shell/Panel.swift"
+            self.assertEqual(gate.changed_paths("HEAD", []), [])
+            self.assertEqual(gate.changed_paths(None, [path]), [path])
+            target.write_text("struct Panel { var hidden: Bool }\n")
+            self.assertIn(path, gate.changed_paths("HEAD", []))
 
     def test_existing_settings_fields_and_immersive_window_have_distinct_designs(self):
         registry = gate.load_registry()
@@ -55,15 +81,15 @@ class DesignGateEvidenceTests(unittest.TestCase):
         self.assertTrue(any(entry.startswith("local-library-loading:") for entry in advisory))
         violations, _ = gate.evaluate(["MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
-        violations, _ = gate.evaluate(["MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"], registry)
+        violations, _ = gate.evaluate(["MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift"], registry)
         self.assertFalse(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
-        violations, advisory = gate.evaluate(["MyWallpaperX/App/MainWindowCoordinator.swift",
+        violations, advisory = gate.evaluate(["MyWallpaperX/App/MainWindow/MainWindowCoordinator.swift",
                                               "MyWallpaperX/App/MainWindow/Toolbar/BrowseSearchVisibility.swift"], registry)
         self.assertEqual(violations, [])
         self.assertTrue(any(entry.startswith("main-window-mixed-playlists:") for entry in advisory))
         violations, _ = gate.evaluate(["MyWallpaperX/App/ImmersiveWindow.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
-        violations, _ = gate.evaluate(["MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"], registry)
+        violations, _ = gate.evaluate(["MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift"], registry)
         self.assertFalse(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
 
 

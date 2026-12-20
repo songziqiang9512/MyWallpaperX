@@ -45,10 +45,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
     var staticFrameCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-desktop-cache")
     var thumbnailCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-thumbnail-cache")
     let deletionQueue = DispatchQueue(label: "fixture.desktop-cache-deletion", qos: .utility)
-    struct PreviewTasks {
-        func clear(detaching: () -> Bool) -> Bool { detaching() }
-    }
-    let previewTasks = PreviewTasks()
+    let previewTasks = VideoPreviewTasks()
 '''
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {',
                                 '@MainActor final class WallpaperManager: ObservableObject {' + desktop_fields)
@@ -95,13 +92,16 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
             self.assertEqual(schedule.count(original), 1)
             schedule = schedule.replace(original, controlled, 1)
         source += '\n' + schedule
-        persistence_path = MANAGER / 'WallpaperManager+Persistence.swift'
-        persistence = persistence_path.read_text()
+        preview = MANAGER.parent / 'Preview'
+        assets = preview / 'WallpaperManager+CacheAssets.swift'
+        pipeline = preview / 'WallpaperManager+CachePipeline.swift'
+        preview_sources = [preview / 'VideoPreviewTasks.swift', ROOT / 'MyWallpaperX/Shared/VideoStillFrame.swift',
+                           ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift']
+        source += '\nimport ImageIO\n' + declaration(pipeline.read_text(), 'nonisolated struct VideoThumbnailAsset')
         methods += '\n' + '\n'.join([
             declaration(application, '    func restoreSystemDesktopWallpaperOnTermination('),
             declaration(application, '    func scheduleRuntimeFrameSystemWallpaperSync('),
-            declaration(persistence, '    func clearPreviewCacheArtifacts('),
-            declaration(persistence, '    private func clearUnprotectedStaticFrameFiles('),
+            declaration(assets.read_text(), '    func clearPreviewCacheArtifacts('),
         ])
         source += '\nextension WallpaperManager {\n' + methods + '\n}\n'
         # Keep the original Timer callback and all admission checks. Replace
@@ -121,18 +121,18 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         desktop_call = '        checks.merge(try runSystemDesktopWallpaperChecks(root: root), uniquingKeysWith: { _, newer in newer })'
         self.assertEqual(fixture.count(desktop_call), 1)
         fixture = fixture.replace(desktop_call, desktop_call + '\n        checks.merge(try runRuntimeFrameSystemWallpaperChecks(root: root), uniquingKeysWith: { _, newer in newer })', 1)
-        app = ROOT / 'MyWallpaperX/App/WallpaperLibraryPlaybackRouting.swift'
-        navigator = ROOT / 'MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift'
+        app = ROOT / 'MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRouting.swift'
+        navigator = ROOT / 'MyWallpaperX/App/Playback/CrossRuntimeWallpaperNavigator.swift'
         observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
             MANAGER / 'WallpaperManager+WallpaperApplication.swift',
             MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
-            desktop_path, sync_path, persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
+            desktop_path, sync_path, assets, pipeline, *preview_sources, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-library-playback-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             paths = []
-            for original in [*GATE_SOURCES,
+            for original in [*GATE_SOURCES, *preview_sources,
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift',
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift',
                              ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift',

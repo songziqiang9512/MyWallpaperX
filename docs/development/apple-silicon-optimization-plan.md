@@ -313,7 +313,7 @@ U2本轮资格后只推进局部旧 metadata 补齐：JSON读取／解码与库�
 
 ### U4｜P2：状态栏先省相同图标，再测采样体
 
-- **F／owner**：[StatusBarController](../../MyWallpaperX/App/StatusBarController.swift) 56 行每 2 s 主队列 refresh／update；75–97 行同百分比仍新建图标；[SystemMonitor](../../MyWallpaperX/Core/System/SystemMonitor.swift) 66 行起采 CPU／VM／网卡／GPU registry。SMC 温度已不在高频路径。
+- **F／owner**：[StatusBarController](../../MyWallpaperX/App/StatusBar/StatusBarController.swift) 56 行每 2 s 主队列 refresh／update；75–97 行同百分比仍新建图标；[SystemMonitor](../../MyWallpaperX/Core/System/SystemMonitor.swift) 66 行起采 CPU／VM／网卡／GPU registry。SMC 温度已不在高频路径。
 - **最小改法／依据**：先按已显示百分比及外观状态省重复绘制；采样本体若有成本，再由原唯一串行采样 owner 离主采集、主线程发布。菜单打开仍完整更新；A2/A4/A6。
 - **反例／验收**：需轻量采样／图标投影门；nil GPU、暗亮模式、网络差分首样、菜单打开的即时新鲜度、并发重入。固定播放 30 min 观察采样 CPU／wakeups／重绘次数。
 - **停止**：只减少代码调用却没有实际绘制／开销，或后台采样引入差分竞态。先不做第二套“菜单／图标”监控器。

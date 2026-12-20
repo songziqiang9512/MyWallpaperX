@@ -23,7 +23,7 @@ class WallpaperPlaybackSequenceTests(unittest.TestCase):
                  "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",
                  "MyWallpaperX/Core/PlaybackControl/WallpaperRotationDeadline.swift",
                  "script/tests/fixtures/playback/WallpaperPlaybackSequenceHarness.swift"]
-        panel = "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift"
+        panel = "MyWallpaperX/App/MainWindow/PlaybackBar/WallpaperPlaybackQueuePanel.swift"
         observed = paths + [panel]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-playback-sequence-", dir="/private/tmp") as folder:

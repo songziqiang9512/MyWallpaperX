@@ -23,7 +23,7 @@ FRAME_DRIVER = (
 SURFACE_TEARDOWN = (
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceTeardown.swift"
 )
-COORDINATOR = ROOT / "MyWallpaperX" / "App" / "MainWindowCoordinator+PlaybackRouting.swift"
+COORDINATOR = ROOT / "MyWallpaperX" / "App" / "MainWindow" / "MainWindowCoordinator+PlaybackRouting.swift"
 DEBUG_RUNNER = ROOT / "MyWallpaperX" / "App" / "Debug" / "Scene" / "DebugScenePlaybackRunner.swift"
 INSPECTION = (
     ROOT

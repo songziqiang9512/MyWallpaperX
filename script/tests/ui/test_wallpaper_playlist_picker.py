@@ -32,8 +32,8 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/Components/WallpaperCardInteractionView.swift',
             'Core/Thumbnails/ThumbnailRequest.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift',
             'Shared/UI/GridThumbnailPrefetchDemand.swift', 'Shared/UI/WallpaperInspectorActions.swift',
-            'Shared/UI/GridCardTransitionController.swift', 'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift', 'App/WallpaperPlaylistPickerController.swift',
-            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',
+            'Shared/UI/GridCardTransitionController.swift', 'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift', 'App/Library/WallpaperPlaylistPickerController.swift',
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindow/MainWindowMenuCommands.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]
         paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
@@ -41,11 +41,11 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
         fixture = ROOT / 'script/tests/fixtures/ui/WallpaperPlaylistPickerHarness.swift'
         menu_fixture = ROOT / 'script/tests/fixtures/ui/MainMenuCommandsHarness.swift'
         delegate = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
-        commands = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
+        commands = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift'
         observed = [*paths, CATALOG, fixture, menu_fixture, delegate, commands, Path(__file__),
                     ROOT / 'script/tests/support/native_app_harness.py', ROOT / 'script/tests/ui/test_ui_library_algorithms.py',
                     ROOT / 'script/tests/ui/test_main_menu_commands.py', ROOT / 'script/tests/fixtures/ui/MainMenuBrowserSelectionHarness.swift',
-                    ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift',
+                    ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift',
                     ROOT / 'script/tests/ui/test_wallpaper_library_query.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         prelude = menu_fixture.read_text().split('@main enum MainMenuCommandChecks')[0] + '\n' + browser_menu_fixture()

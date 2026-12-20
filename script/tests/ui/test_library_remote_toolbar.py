@@ -159,9 +159,9 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
 
 class LibraryRemoteToolbarTests(unittest.TestCase):
     def test_online_image_menu_disables_duplicate_starts_during_transfer(self):
-        app = ROOT / 'MyWallpaperX/App/WallpaperLibraryOnlineImages.swift'
-        commands = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
-        recovery = ROOT / 'MyWallpaperX/App/WallpaperLibraryDownloadRecovery.swift'
+        app = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift'
+        commands = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift'
+        recovery = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryDownloadRecovery.swift'
         fixture = ROOT / 'script/tests/fixtures/library/OnlineImageMenuHarness.swift'
         sources = [ROOT / 'MyWallpaperX' / path for path in [
             'Shared/Components/ActionMenuItem.swift', 'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',

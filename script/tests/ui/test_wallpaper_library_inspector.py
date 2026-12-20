@@ -36,7 +36,7 @@ INSPECTOR_COORDINATOR_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperCardControlsView.swift",
     "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/InspectorFooterMetrics.swift",
     "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift", "Shell/InspectorDetailContainerViewController.swift",
-    "App/WallpaperLibraryInspectorCoordinator.swift")]
+    "App/Library/WallpaperLibraryInspectorCoordinator.swift")]
 DOWNLOADED_STORE = ROOT / "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift"
 DOWNLOADED_IDENTITY = ROOT / "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift"
 DOWNLOADED_CARD_DEPENDENCIES = [ROOT / "MyWallpaperX" / name for name in (
@@ -51,7 +51,7 @@ def prepare_image_primary_sources(tree, work):
     """Reuse the established image command leaves with real ticket reducers."""
     tree, work = Path(tree), Path(work)
     leaves = tree / "script/tests/fixtures/library/SILSquareCardHarness.swift"
-    commands = tree / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
+    commands = tree / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
     fixture = tree / "script/tests/fixtures/ui/InspectorImagePlaybackFixture.swift"
     body = "\n".join(declaration(leaves.read_text(), signature) for signature in (
         "@MainActor final class WallpaperManager", "@MainActor final class AppliedImageWorkspace",
@@ -208,13 +208,13 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
         sources.append(ROOT / "script/tests/fixtures/ui/InspectorPresentationRefreshChecks.swift")
         harness = ROOT / "script/tests/fixtures/ui/WallpaperLibraryInspectorHarness.swift"
         module = ROOT / "MyWallpaperX/Shared/UI/ModuleFocusable.swift"
-        commands = ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
-        undo = ROOT / "MyWallpaperX/App/WallpaperLibraryRelationshipUndo.swift"
+        commands = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
+        undo = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryRelationshipUndo.swift"
         popover = ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
         image_browser = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
-        image_assembly = ROOT / "MyWallpaperX/App/WallpaperLibraryOnlineImages.swift"
+        image_assembly = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
-        composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
+        composition = ROOT / "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift"
         dependencies = sources + [harness, module, commands, undo, popover, image_browser, image_assembly, presentation, composition]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in dependencies}
         with tempfile.TemporaryDirectory(prefix="mwx-inspector-", dir="/private/tmp") as directory:

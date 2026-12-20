@@ -59,7 +59,7 @@ R130静帧职责：保原预览入口、缩略图通知/回调和静帧1.5秒排
 
 R131实施决定（详情回填）：Video详情第一次同步placeholder仍构造完整正文；挂载后保留原预览、标题、摘要、文件位置及滚动容器，仅更新实际字段。已有Style的facts工厂提供同步可选value绑定；固定标签结构只赋值，真实标签结构变化只替换facts子树，播放列表变化只替换其内容。原缺失文件提示在每个原刷新点重新检查并控制现有section，不缓存可用性。取消、预览请求、footer动作、元数据任务和Host侧滑owner保持；同轮currentWallpaper取一次局部，不新建模型快照、display key、持久缓存或调度层，旧整套rebuildContent同批退役。代价是持有少量实际UI引用及对局部结构变化的直接更新；不得以稳定身份或计数声称完整网格FPS。验收复用原预览门，并以真实Video View/Host的原生窗口，先稳定测试窗口首绘，在5000模型尾项的侧滑中回填metadata并发布非当前项变化，观察身份、动作、布局与presentation中间值；图片解码独立完成，不以IO赶在动画结束前作为合同；5000模型加单图不是持续大量解码压力。Steam下载的呈现前同步JSON及无关发布强制重建另行验证，不把Video结论外推所有来源。
 
-[混合页和选择器](../../MyWallpaperX/App/WallpaperLibraryCellAdapter.swift)的单卡取图、[列表封面和取色](../../MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift)、[详情视图的复用与创建](../../MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift)共用视频、静态图片和工坊下载的单条查找：每次读取当前来源，按原顺序选取首个 ID 字节相同的记录。视频和静态图片仅在这次查询内借用目标字节。混合网格、封面与详情的 Steam 查询可借同一服务已经预取的较大首匹配前缀；没有命中、原写法不同或索引不足时仍按当前记录的原始字节查首条，不为这些读取建立索引。Pixabay 仍先验证十进制 ID 往返一致。[工坊浏览页](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift)由视口预取按需记录本批已扫描区间内各 ID 的首个行号。卡片只借用已有行号，未覆盖时仍直接查询。字符串命中须逐字节相等，否则从头查首条精确记录。每次下载列表写入先清空行号再合并任务，不保存文件或账号状态。预览仍优先采用就绪记录的本地封面，远程候选依次取卡片和下载记录中的首个非文件 URL。可见卡片由显示回调直接发起需求，不等待合并的视口预取；下屏撤销、重入、结果校验、缓存和并发额度不变。
+[混合页和选择器](../../MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift)的单卡取图、[列表封面和取色](../../MyWallpaperX/App/Library/WallpaperLibraryArtworkProvider.swift)、[详情视图的复用与创建](../../MyWallpaperX/App/Library/WallpaperLibraryInspectorCoordinator.swift)共用视频、静态图片和工坊下载的单条查找：每次读取当前来源，按原顺序选取首个 ID 字节相同的记录。视频和静态图片仅在这次查询内借用目标字节。混合网格、封面与详情的 Steam 查询可借同一服务已经预取的较大首匹配前缀；没有命中、原写法不同或索引不足时仍按当前记录的原始字节查首条，不为这些读取建立索引。Pixabay 仍先验证十进制 ID 往返一致。[工坊浏览页](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift)由视口预取按需记录本批已扫描区间内各 ID 的首个行号。卡片只借用已有行号，未覆盖时仍直接查询。字符串命中须逐字节相等，否则从头查首条精确记录。每次下载列表写入先清空行号再合并任务，不保存文件或账号状态。预览仍优先采用就绪记录的本地封面，远程候选依次取卡片和下载记录中的首个非文件 URL。可见卡片由显示回调直接发起需求，不等待合并的视口预取；下屏撤销、重入、结果校验、缓存和并发额度不变。
 
 周期可见性由 `WallpaperLibraryCatalogController` 按视口登记本地视频和图片的引用。一个视口增删的引用仍被其他视口覆盖时，沿用在途检查。合并需求变化才更新代次，最后一个视口退出时取消任务，等待旧检查退出后才能再启动。
 
@@ -80,7 +80,7 @@ R131实施决定（详情回填）：Video详情第一次同步placeholder仍构
 | 小列表、封面及通用URL分支 | 48pt任务行已按真实backing/fit透传，Steam暖借大档及预取ready共用查询；封面额外强持源图的链已退出。Steam封面State、封面实际尺寸汇总及通用URL的namespace仍需沿调用核对。 |
 | 视频状态面板 | R113已移除nil后自行generate/reload的旧分支，生成期间的ready由当前Provider最终交付；空闲时外部资产就绪仍可刷新。通用图片来源路由和实际尺寸仍待统一。 |
 
-入口：[Grid/Adapter](../../MyWallpaperX/App/WallpaperLibraryCellAdapter.swift)、[缓存](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)、[在线管线](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)、[Steam来源](../../MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSource.swift)、[Pixabay下载图](../../MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift)。
+入口：[Grid/Adapter](../../MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift)、[缓存](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)、[在线管线](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)、[Steam来源](../../MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSource.swift)、[Pixabay下载图](../../MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift)。
 
 R113对R112原始时线的复核还证明：六页跳跃约跨103项，96项连续近邻的前64/后32均未覆盖下一落点；返程91次无图中85次在返程才遭淘汰，而返程起点491个驻留位已有229个登记可见项。盲扩预取会继续用未显示的中间项挤出回访图，不能只调缓存容量。这里的可见登记和nil回调不是屏幕呈现证明。
 

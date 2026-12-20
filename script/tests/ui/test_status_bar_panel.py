@@ -25,7 +25,7 @@ class StatusBarPanelTests(unittest.TestCase):
         self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
 
     def test_quit_confirmed_without_main_window_can_finish_async_termination(self):
-        controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
+        controller = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarController.swift").read_text()
         fixture = (ROOT / "script/tests/fixtures/ui/StatusBarQuitHarness.swift").read_text()
         fixture = fixture.replace("    // PRODUCTION_CLOSE", method(controller, "    private func closeThen("))
         fixture = fixture.replace("    // PRODUCTION_QUIT", method(controller, "    @objc private func quitApp("))
@@ -64,7 +64,7 @@ class StatusBarPanelTests(unittest.TestCase):
             binary = prepare_native_app(work, "StatusBarPanel")
             self.compile_chinese_resources(binary)
             harness = work / "Checks.swift"
-            controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
+            controller = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarController.swift").read_text()
             template = (ROOT / "script/tests/fixtures/ui/StatusBarPanelHarness.swift").read_text()
             reference = (ROOT / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
             template = template.replace("// PRODUCTION_MEDIA_KIND", declaration(reference, "nonisolated enum WallpaperMediaKind:"))
@@ -81,9 +81,10 @@ class StatusBarPanelTests(unittest.TestCase):
                     fragment = fragment.replace("private static func", "static func", 1)
                 template = template.replace("    // " + marker, fragment)
             harness.write_text(template)
-            sources = [ROOT / "MyWallpaperX/App" / name for name in [
+            sources = [ROOT / "MyWallpaperX/App/StatusBar" / name for name in [
                 "StatusBarPanelPresentation.swift", "StatusBarPanelControls.swift",
-                "StatusBarPanelView.swift", "StatusBarPanelViewController.swift", "CurrentWallpaperCoverRequest.swift"]]
+                "StatusBarPanelView.swift", "StatusBarPanelViewController.swift"]]
+            sources.append(ROOT / "MyWallpaperX/App/Playback/CurrentWallpaperCoverRequest.swift")
             sources.append(ROOT / "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift")
             sources.append(ROOT / "MyWallpaperX/Shared/Components/AppKitSettingsComponents.swift")
             sources.append(ROOT / "MyWallpaperX/Shell/Settings/AppKitInterfaceSettingsForm.swift")
@@ -103,8 +104,8 @@ class StatusBarPanelTests(unittest.TestCase):
             self.assertIn("status-panel-checks-passed", run.stdout)
 
     def test_native_panel_takes_keyboard_focus_when_opened(self):
-        controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
-        view = (ROOT / "MyWallpaperX/App/StatusBarPanelView.swift").read_text()
+        controller = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarController.swift").read_text()
+        view = (ROOT / "MyWallpaperX/App/StatusBar/StatusBarPanelView.swift").read_text()
         self.assertEqual(view.count("override var acceptsFirstResponder: Bool { true }"), 1)
         toggle = method(controller, "    @objc private func togglePanel()")
         self.assertIn("NSApp.activate(ignoringOtherApps: true)", toggle)

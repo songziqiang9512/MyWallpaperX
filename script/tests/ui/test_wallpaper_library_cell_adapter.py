@@ -25,12 +25,12 @@ class WallpaperLibraryCellAdapterTests(unittest.TestCase):
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift", "Models/VideoWallpaper.swift",
             "Core/OnlineImages/OnlineImageModels.swift", "Core/OnlineImages/OnlineImageContentProjection.swift",
             "Shared/Components/ActionMenuItem.swift", "Shared/UI/WallpaperLibrarySheetPresentation.swift",
-            "App/WallpaperLibraryCellAdapter.swift", "Shared/Components/WallpaperCardInteractionView.swift",
+            "App/Library/WallpaperLibraryCellAdapter.swift", "Shared/Components/WallpaperCardInteractionView.swift",
             "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Shared/UI/WallpaperGridScrollView.swift")]
         sources.append(ROOT / "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift")
         sources.append(ROOT / "script/tests/fixtures/ui/WallpaperLibraryCellAdapterHarness.swift")
         card = ROOT / "MyWallpaperX/Shared/UI/OnlineImageGridItem.swift"
-        commands = ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
+        commands = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
         inputs = sources + [card, commands]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
         with tempfile.TemporaryDirectory(prefix="mwx-cell-adapter-", dir="/private/tmp") as directory:

@@ -24,11 +24,11 @@ class WallpaperLibraryDownloadRecoveryTests(unittest.TestCase):
         paths = [
             "MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperContent.swift",
             "MyWallpaperX/Models/WallpaperLibraryPage.swift", "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
-            "MyWallpaperX/Shared/Components/ActionMenuItem.swift", "MyWallpaperX/App/WallpaperLibraryDownloadRecovery.swift",
+            "MyWallpaperX/Shared/Components/ActionMenuItem.swift", "MyWallpaperX/App/Library/WallpaperLibraryDownloadRecovery.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Integration.swift",
             "MyWallpaperX/Modules/Pixabay/Core/PixabayService+SourcePage.swift",
-            "MyWallpaperX/App/WallpaperLibraryCommands.swift",
+            "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift",
             "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
             "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",

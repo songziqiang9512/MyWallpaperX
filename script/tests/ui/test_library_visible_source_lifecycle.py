@@ -17,7 +17,7 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 ROOT = Path(__file__).resolve().parents[3]
 
 
-CATALOG_CONTROLLER = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
+CATALOG_CONTROLLER = "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift"
 
 
 class LibraryVisibleSourceLifecycleTests(unittest.TestCase):

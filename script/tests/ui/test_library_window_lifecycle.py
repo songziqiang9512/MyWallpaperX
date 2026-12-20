@@ -24,10 +24,10 @@ APP = ROOT / "MyWallpaperX"
 
 class LibraryWindowLifecycleTests(unittest.TestCase):
     def test_window_close_keeps_live_composition_and_reopen_resumes_rendering(self):
-        coordinator = APP / "App/MainWindowCoordinator.swift"
-        controller = APP / "App/MainWindowController.swift"
-        composition = APP / "App/WallpaperLibraryWindowComposition.swift"
-        composition_chrome = APP / "App/WallpaperLibraryWindowComposition+PageChrome.swift"
+        coordinator = APP / "App/MainWindow/MainWindowCoordinator.swift"
+        controller = APP / "App/MainWindow/MainWindowController.swift"
+        composition = APP / "App/MainWindow/WallpaperLibraryWindowComposition.swift"
+        composition_chrome = APP / "App/MainWindow/WallpaperLibraryWindowComposition+PageChrome.swift"
         fixture = ROOT / "script/tests/fixtures/ui/LibraryWindowLifecycleHarness.swift"
         coordinator_text = coordinator.read_text()
         controller_text = controller.read_text()

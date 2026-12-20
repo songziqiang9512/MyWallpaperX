@@ -76,7 +76,7 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
                          ROOT / 'MyWallpaperX/Shared/VideoStillFrame.swift',
                          ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift', ROOT / 'MyWallpaperX/Models/WallpaperSourceImportResult.swift',
                          ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift',
-                         ROOT / 'MyWallpaperX/App/ImportedVideoPlaybackObserver.swift']
+                         ROOT / 'MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift']
             copied = []
             for original in originals:
                 target = work / original.name

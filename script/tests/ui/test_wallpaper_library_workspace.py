@@ -30,7 +30,7 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                  "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
                  "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift",
                  "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift",
-                 "MyWallpaperX/App/WallpaperLibraryWorkspace.swift",
+                 "MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift",
                  "script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift"]
         extra = ["MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift",
                  "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
@@ -60,7 +60,7 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mwx-library-workspace-", dir="/private/tmp") as directory:
             work = Path(directory)
             for path in paths[:-1]:
-                if path == "MyWallpaperX/App/WallpaperLibraryWorkspace.swift":
+                if path == "MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift":
                     source = (ROOT / path).read_text()
                     refresh = "    private func refreshPlaybackAvailability()"
                     self.assertEqual(source.count(refresh), 1)

@@ -48,7 +48,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         'Core/LibraryCollections/UserCollectionsController.swift', 'Core/PlaybackControl/PlaybackResourceLifetime.swift',
         'Core/PlaybackControl/WallpaperRuntimeSwitch.swift', 'Core/PlaybackControl/PlaybackSwitchTransaction.swift',
         'Core/PlaybackControl/ImportedVideoPlaybackAdmission.swift', 'Core/PlaybackControl/ImportedVideoAutoplayGate.swift',
-        'App/WallpaperLibraryImportCoordinator.swift',
+        'App/Library/WallpaperLibraryImportCoordinator.swift',
         'Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift', 'Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift',
         'Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift',
         'Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift',
@@ -228,7 +228,7 @@ class WallpaperLibraryImportTests(unittest.TestCase):
             'Core/PlaybackControl/PlaybackSwitchTransaction.swift', 'Core/PlaybackControl/WallpaperPlaybackSequence.swift',
             'Core/PlaybackControl/WallpaperRotationDeadline.swift',
             'Shell/WallpaperLibraryPresentation.swift', 'Shared/UI/WallpaperInterfaceSettings.swift',
-            'App/WallpaperLibraryWorkspace.swift')]
+            'App/Library/WallpaperLibraryWorkspace.swift')]
         paths.append('script/tests/fixtures/library/OnlineImageLibraryAppStub.swift')
         leaf_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift'
         fixture_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceAliasHarness.swift'
@@ -356,7 +356,7 @@ class WallpaperLibraryImportTests(unittest.TestCase):
 
 
     def test_path_ranking_root_and_prefix_boundaries(self):
-        coordinator = ROOT / 'MyWallpaperX/App/WallpaperLibraryImportCoordinator.swift'
+        coordinator = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryImportCoordinator.swift'
         source = coordinator.read_text()
         marker = '    nonisolated static func rank('
         self.assertEqual(source.count(marker), 1)

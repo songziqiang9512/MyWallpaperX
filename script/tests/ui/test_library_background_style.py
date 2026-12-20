@@ -24,7 +24,7 @@ class LibraryBackgroundStyleTests(unittest.TestCase):
     def test_native_setting_projects_published_value_without_rebuilding_content(self):
         settings_path = APP / "Shell/Settings/AppKitSettingsView.swift"
         layout_path = APP / "Shell/Settings/AppKitSettingsView+Layout.swift"
-        composition_path = APP / "App/WallpaperLibraryWindowComposition.swift"
+        composition_path = APP / "App/MainWindow/WallpaperLibraryWindowComposition.swift"
         fixture_path = ROOT / "script/tests/fixtures/ui/LibraryBackgroundStyleHarness.swift"
         components = APP / "Shared/Components/AppKitSettingsComponents.swift"
         models = [APP / "Models/WallpaperKeyboardShortcut.swift", APP / "Models/WallpaperControls.swift", APP / "Models/WallpaperSettings.swift",

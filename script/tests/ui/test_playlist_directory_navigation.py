@@ -31,8 +31,8 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
             "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
             "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         ]
-        composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
-        online_images = ROOT / "MyWallpaperX/App/WallpaperLibraryOnlineImages.swift"
+        composition = ROOT / "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift"
+        online_images = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
         steam_models = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"
         fixture = ROOT / "script/tests/fixtures/ui/PlaylistDirectoryNavigationHarness.swift"
         paths = [ROOT / path for path in relative]

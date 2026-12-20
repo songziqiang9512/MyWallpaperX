@@ -19,7 +19,7 @@ class WallpaperLibraryShuffleTests(unittest.TestCase):
         compiler = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not compiler:
             self.skipTest("Requires Swift 6.2 or later")
-        source = ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift"
+        source = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
         fixture = ROOT / "script/tests/fixtures/ui/WallpaperLibraryShuffleChecks.swift"
         product = [ROOT / "MyWallpaperX" / file for file in (
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",

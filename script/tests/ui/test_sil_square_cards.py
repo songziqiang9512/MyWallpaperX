@@ -22,7 +22,7 @@ class SILSquareCardTests(unittest.TestCase):
         model = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         fixture = fixture.replace("// PRODUCTION_MODEL", declaration(model, "struct SILWallpaper:"))
         fixture = fixture.replace("// PRODUCTION_RESULT", declaration((product / "SILThumbnailProvider.swift").read_text(), "enum SILThumbnailLoadResult"))
-        commands = (ROOT / "MyWallpaperX/App/WallpaperLibraryCommands.swift").read_text()
+        commands = (ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift").read_text()
         fixture = fixture.replace("// PRODUCTION_PRIMARY_ACTIONS", "\n".join(declaration(commands, signature) for signature in (
             "    func makePrimaryAction(", "    func makeApplyAction(", "    func stop(")))
         shared = ROOT / "MyWallpaperX/Shared"
