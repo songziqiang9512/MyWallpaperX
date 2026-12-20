@@ -694,8 +694,12 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             if !relationshipsKnown, case .playlist = page {
                 prepared = .init(.init(items: [], unfilteredCount: 0))
             } else {
-                prepared = try WallpaperLibraryQuery.prepareLocation(page: page, state: query, catalog: catalog,
+                let rows = try WallpaperLibraryQuery.prepareLocation(page: page, state: query, catalog: catalog,
                     relationships: relationships, omitsPendingMembers: true, locating: locationAttempt == nil ? nil : locating)
+                // The header redraws on selection and artwork changes; only
+                // this fresh projection derives a count from the admitted rows.
+                if case .playlist = page { prepared = rows.countingPlaylistPlayability() }
+                else { prepared = rows }
             }
             if projectionInsertions >= 8 { clearProjections(keepingCapacity: true) }
             projectionCache[key] = prepared
@@ -735,7 +739,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 let target = Set(prepared.result.items.map(\.reference))
                 let rows = allRows.filter { target.contains($0.reference) }
                 if target.count == prepared.result.items.count, rows.count == target.count {
-                    projectionCache[attempt] = .init(.init(items: rows, unfilteredCount: prepared.result.unfilteredCount))
+                    projectionCache[attempt] = .init(.init(items: rows, unfilteredCount: prepared.result.unfilteredCount,
+                                                              playlistPlayableCount: prepared.result.playlistPlayableCount))
                     continue
                 }
             }
