@@ -36,6 +36,23 @@ extension SceneDesktopWallpaperSession {
         }
     }
 
+    // Cancellation cannot interrupt every decoder. A pending loader needs
+    // these four inputs, never the old Scene's complete prepared graph.
+    nonisolated private struct UserTextureLoadInput: Sendable {
+        let device: MTLDevice
+        let queue: SceneTextureUploadCommandQueue
+        let cache: SceneTextureDecodeCacheBudget
+        let mediaDirectory: URL
+
+        @MainActor init(_ context: SceneDesktopWallpaperLaunchContext) {
+            let resources = context.preparedDeviceResources
+            device = resources.device
+            queue = resources.baseImages.textureLoader.uploadCommandQueue
+            cache = resources.baseImages.textureLoader.decodeCacheBudget
+            mediaDirectory = context.privateMediaCacheDirectory
+        }
+    }
+
     func applyUserTextureUpdate(
         _ update: ScenePlaybackTextureUpdate,
         resolvedURLs: [String: URL],
@@ -105,31 +122,40 @@ extension SceneDesktopWallpaperSession {
                     && keys.allSatisfy { self.latestUserTextureRevisions[$0] == update.revision }
                     && !token.isCancelled && !Task.isCancelled
             }
-            guard isCurrent(), let initialContext = self.launchContext else {
-                pending.finish(.superseded); return
+            let input: UserTextureLoadInput
+            let budget: SceneUserPropertyTextureLoader.ColorBudget
+            do {
+                guard isCurrent(), let context = self.launchContext else {
+                    pending.finish(.superseded); return
+                }
+                input = .init(context)
+                budget = context.userTextureColorBudget.merging(
+                    SceneUserPropertyTextureLoader.projectedColorBudget(
+                        context.userTextureProjection, keys: selectedKeys,
+                        cover: self.currentUserTextureCover(in: context))
+                ) { _, projected in projected }
             }
-            let budget = initialContext.userTextureColorBudget.merging(
-                SceneUserPropertyTextureLoader.projectedColorBudget(
-                    initialContext.userTextureProjection, keys: selectedKeys,
-                    cover: self.currentUserTextureCover(in: initialContext))
-            ) { _, projected in projected }
             var loaded = await self.loadUserTextures(
-                urls: resolvedURLs, identities: identities, context: initialContext,
+                urls: resolvedURLs, identities: identities, input: input,
                 generation: generation, budget: budget, token: token
             )
-            guard isCurrent(), let updatedContext = self.launchContext else {
-                pending.finish(.superseded); return
+            let replacementInput: UserTextureLoadInput?
+            do {
+                guard isCurrent(), let context = self.launchContext else {
+                    pending.finish(.superseded); return
+                }
+                let needsReload = loaded.projectionReloadURLs.keys.contains { key in
+                    guard let use = context.userTextureProjection[key],
+                          let candidate = loaded.textureCandidates[key] else { return true }
+                    return use.maximumCoverScale(forMappedSize: candidate.mappedSize)
+                        < self.currentUserTextureCover(in: context)
+                }
+                replacementInput = needsReload ? .init(context) : nil
             }
-            if loaded.projectionReloadURLs.keys.contains(where: { key in
-                guard let use = updatedContext.userTextureProjection[key],
-                      let candidate = loaded.textureCandidates[key] else { return true }
-                return use.maximumCoverScale(forMappedSize: candidate.mappedSize)
-                    < self.currentUserTextureCover(in: updatedContext)
-            }) {
-                // Geometry overtook the selected file's preparation. Retry
-                // under the existing access scope, for the same file revision.
+            if let replacementInput {
+                // Geometry overtook preparation. Retry under the same access scope.
                 loaded = await self.loadUserTextures(
-                    urls: resolvedURLs, identities: identities, context: updatedContext, generation: generation,
+                    urls: resolvedURLs, identities: identities, input: replacementInput, generation: generation,
                     replacingGeneration: loaded.textureCandidates.values.first?.generation, token: token
                 )
                 guard isCurrent() else { pending.finish(.superseded); return }
@@ -182,27 +208,22 @@ extension SceneDesktopWallpaperSession {
 
     private func loadUserTextures(
         urls: [String: URL], identities: Set<SceneUserPropertyTextureIdentity>,
-        context: SceneDesktopWallpaperLaunchContext, generation: UInt64,
+        input: UserTextureLoadInput, generation: UInt64,
         budget: SceneUserPropertyTextureLoader.ColorBudget? = nil,
         replacingGeneration: SceneTextureResourceGeneration? = nil,
         opensScope: Bool = false,
         token: SceneWallpaperLaunchCancellation
     ) async -> SceneUserPropertyTextureLoadResult {
-        let resources = context.preparedDeviceResources
-        let queue = resources.baseImages.textureLoader.uploadCommandQueue
-        let cache = resources.baseImages.textureLoader.decodeCacheBudget
-        let device = resources.device
-        let privateMediaCacheDirectory = context.privateMediaCacheDirectory
-        return await withCheckedContinuation { continuation in
+        await withCheckedContinuation { continuation in
             userTexturePreparationQueue.async {
                 // Direct edits already hold the caller's scope through the transaction.
                 let scopes = !opensScope ? [] :
                     urls.values.filter { $0.startAccessingSecurityScopedResource() }
                 let loaded = SceneUserPropertyTextureLoader().load(
                     urlsByPropertyKey: urls, requestedIdentities: identities,
-                    textureUploadCommandQueue: queue, textureDecodeCacheBudget: cache,
-                    device: device, contentGeneration: generation, colorBudget: budget,
-                    replacingGeneration: replacingGeneration, videoCacheDirectory: privateMediaCacheDirectory,
+                    textureUploadCommandQueue: input.queue, textureDecodeCacheBudget: input.cache,
+                    device: input.device, contentGeneration: generation, colorBudget: budget,
+                    replacingGeneration: replacingGeneration, videoCacheDirectory: input.mediaDirectory,
                     isCancelled: { token.isCancelled }
                 )
                 scopes.forEach { $0.stopAccessingSecurityScopedResource() }
@@ -238,11 +259,12 @@ extension SceneDesktopWallpaperSession {
             let work = PendingUserTextureUpdate(promotedKey: key, blocksScriptFrame: blocksScriptFrame,
                 retirementDrain: retiringSurfaceDrain)
             pendingUserTextureUpdates[generation] = work
+            let input = UserTextureLoadInput(context)
             work.resourceTask = Task { @MainActor [weak self] in
                 defer { work.finishResourceWork() }
                 guard let self else { return }
                 let loaded = await self.loadUserTextures(
-                    urls: [key: url], identities: [identity], context: context, generation: generation,
+                    urls: [key: url], identities: [identity], input: input, generation: generation,
                     replacingGeneration: inHand.candidate.generation, opensScope: true, token: work.cancellation
                 )
                 self.pendingUserTextureUpdates.removeValue(forKey: generation)
@@ -253,7 +275,7 @@ extension SceneDesktopWallpaperSession {
                     self.userPropertyTextureLoad = self.userPropertyTextureLoad.replacing(
                         propertyKeys: [key], with: loaded)
                     self.publishUserPropertyTextureBindings(registry: registry,
-                        device: context.preparedDeviceResources.device, resetsPausedColorHistory: true)
+                        device: input.device, resetsPausedColorHistory: true)
                     published = true
                 }
                 self.promoteAutomaticUserTexturesIfNeeded()

@@ -4167,6 +4167,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/ScenePropertyLiveUpdateState.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyTextureLoader.swift",
         "script/tests/fixtures/SceneUserTextureUpdateChecks.swift",
+        "script/tests/fixtures/SceneUserTextureUpdateLifetimeChecks.swift",
         "script/tests/scene/test_scene_user_texture_updates.py",
         "script/tests/scene/test_scene_user_property_textures.py",
         "script/tests/fixtures/SceneUserPropertyTextureHarness.swift",

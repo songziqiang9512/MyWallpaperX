@@ -36,6 +36,7 @@ class SceneUserTextureUpdateTests(unittest.TestCase):
             SCENE / "Systems/Properties/SceneEvaluationTransaction.swift",
             SCENE / "Runtime/Session/SceneDesktopWallpaperSession+UserTextures.swift",
             ROOT / "script/tests/fixtures/SceneUserTextureUpdateChecks.swift",
+            ROOT / "script/tests/fixtures/SceneUserTextureUpdateLifetimeChecks.swift",
         ]
         clock_input = SCENE / "Runtime/Frame/SceneFrameContext.swift"
         inputs = sources + [clock_input, Path(__file__), Path(declaration.__code__.co_filename)]
