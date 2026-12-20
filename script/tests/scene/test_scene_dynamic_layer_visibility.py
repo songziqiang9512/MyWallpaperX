@@ -207,11 +207,63 @@ private func hierarchyVisibility() -> [String: [Int]] {
     ]
 }
 
+private func singleLayerChains() -> [String: [Bool]] {
+    typealias Layer = SceneRenderDescriptor.Layer
+    func make(parent: (_ id: Int) -> Int?, hidden: Int? = nil) -> [Int: Layer] {
+        Dictionary(uniqueKeysWithValues: (1...73).map { id in
+            (id, Layer(id: id, visible: id != hidden, parentID: parent(id), displayScriptOwnership: nil))
+        })
+    }
+    let full = make { $0 > 1 ? $0 - 1 : nil }
+    let missing = make { $0 > 1 ? $0 - 1 : 999 }
+    let cycle = make { $0 > 1 ? $0 - 1 : 28 }
+    let loop = make { $0 == 1 ? 1 : nil }
+    let hidden = make(parent: { $0 > 1 ? $0 - 1 : nil }, hidden: 16)
+    let sharedSnapshot = SceneDynamicSnapshot.empty(frameIndex: 42, generation: 20)
+    // Physically constructed production indices map each layer's actual id;
+    // if a caller passes a mismatched key, retain the public row rule exactly.
+    var mismatch = full
+    mismatch[100] = .init(id: 1, visible: true, parentID: 20, displayScriptOwnership: nil)
+    mismatch[101] = .init(id: 76, visible: true, parentID: 100, displayScriptOwnership: nil)
+    mismatch[102] = .init(id: 73, visible: true, parentID: nil, displayScriptOwnership: nil)
+    var lateMismatch = full
+    lateMismatch[1] = .init(id: 33, visible: true, parentID: 102, displayScriptOwnership: nil)
+    lateMismatch[102] = mismatch[102]
+    let dynamicFalse = SceneDynamicSnapshotResolver().resolve(
+        frameIndex: 43, generation: 21, definitions: definitions,
+        sceneScriptValues: [root: .bool(false)]).snapshot
+    let nonBooleanRoot = SceneDynamicSnapshotResolver().resolve(
+        frameIndex: 44, generation: 22,
+        definitions: [.init(target: root, valueType: .scalar, authoredValue: .scalar(0))],
+        sceneScriptValues: [root: .scalar(0)]).snapshot
+    func query(_ table: [Int: Layer], _ ids: [Int],
+               _ snapshot: SceneDynamicSnapshot = sharedSnapshot) -> [Bool] {
+        let descriptor = SceneRenderDescriptor(layers: Array(table.values))
+        return ids.map { id in
+            SceneLayerVisibility.isEffectivelyVisible(layerID: id, in: descriptor,
+                layersByID: table, snapshot: snapshot)
+        }
+    }
+    return [
+        "normal": query(full, [1, 2, 20, 73, 74]),
+        "missingParent": query(missing, [1, 20, 73]),
+        "cycle": query(cycle, [1, 2, 20, 73]),
+        "self": query(loop, [1, 2, 73]),
+        "hiddenAncestor": query(hidden, [15, 16, 20, 73]),
+        "keyMismatch": query(mismatch, [100, 101, 102, 73]),
+        "lateKeyMismatch": query(lateMismatch, [2, 20, 73]),
+        "committedFalse": query(full, [1, 73], dynamicFalse),
+        "nonBooleanFallsBackToAuthored": query(full, [1, 73], nonBooleanRoot),
+        "earlierSurfaceRetained": query(full, [1, 73])
+    ]
+}
+
 @main
 enum Harness {
     static func main() throws {
         let payload: [String: Any] = [
             "hierarchy": hierarchyVisibility(),
+            "singleLayerChains": singleLayerChains(),
             "rootRestored": visible([root: .bool(true), child: .bool(true)]),
             "rootRestoredPrepared": visibleWithPreparedIndex(
                 [root: .bool(true), child: .bool(true)]
@@ -307,6 +359,18 @@ class SceneDynamicLayerVisibilityTests(unittest.TestCase):
             "firstHidden": [4],
             "secondHidden": [9],
             "firstShownAgain": [1, 2, 3, 4],
+        })
+        self.assertEqual(value["singleLayerChains"], {
+            "normal": [True, True, True, True, False],
+            "missingParent": [True, True, True],
+            "cycle": [False, False, False, False],
+            "self": [False, True, True],
+            "hiddenAncestor": [True, False, False, False],
+            "keyMismatch": [False, False, True, True],
+            "lateKeyMismatch": [True, True, False],
+            "committedFalse": [False, False],
+            "nonBooleanFallsBackToAuthored": [True, True],
+            "earlierSurfaceRetained": [True, True],
         })
         self.assertEqual(value["rootRestored"], [1, 2, 3, 4])
         self.assertEqual(value["rootRestoredPrepared"], value["rootRestored"])

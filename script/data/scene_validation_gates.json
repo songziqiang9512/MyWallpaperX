@@ -5006,6 +5006,18 @@
       ]
     },
     {
+      "id": "scene-layer-visibility",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Geometry/SceneLayerVisibility.swift",
+        "script/tests/scene/test_scene_dynamic_layer_visibility.py"
+      ],
+      "modules": [
+        "test_scene_dynamic_layer_visibility",
+        "test_scene_default_2d_camera_inputs",
+        "test_scene_particle_camera_frame"
+      ]
+    },
+    {
       "id": "scene-native-camera-frame-transforms",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+Camera.swift",
