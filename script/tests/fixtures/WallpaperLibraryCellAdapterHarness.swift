@@ -34,6 +34,9 @@ final class SteamWorkshopService {
     var sourceReads = 0
     private var records: [SteamWorkshopDownloadRecord] = []
     var downloads: [SteamWorkshopDownloadRecord] { get { sourceReads += 1; return records } set { records = newValue } }
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? {
+        reference.firstMatchingSource(in: downloads, id: { $0.id })
+    }
     let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     var previewReloadToken = 0
     var downloadRequests: [String] = []; var cancellations: [String] = []

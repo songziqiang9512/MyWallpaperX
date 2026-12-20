@@ -41,7 +41,12 @@ final class SILThumbnailProvider {
 }
 struct SteamWorkshopBrowserItem { let id: String }
 struct SteamWorkshopDownloadRecord { let id: String; var displayItem: SteamWorkshopBrowserItem? { .init(id: id) }; var videoURL: URL? { nil } }
-final class SteamWorkshopService { var downloads: [SteamWorkshopDownloadRecord] = [] }
+final class SteamWorkshopService {
+    var downloads: [SteamWorkshopDownloadRecord] = []
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? {
+        reference.firstMatchingSource(in: downloads, id: { $0.id })
+    }
+}
 enum SteamWorkshopDownloadGridSupport { static func fallbackDisplayItem(for row: SteamWorkshopDownloadRecord) -> SteamWorkshopBrowserItem { .init(id: row.id) } }
 func steamWorkshopPreviewSources(item: SteamWorkshopBrowserItem, record: SteamWorkshopDownloadRecord) -> (primary: URL?, fallback: URL?) { (URL(fileURLWithPath: "/preview/" + item.id), nil) }
 final class SteamWorkshopPreviewState {

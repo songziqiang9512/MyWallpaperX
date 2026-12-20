@@ -5587,6 +5587,21 @@
       ]
     },
     {
+      "id": "steam-library-first-record-lookup",
+      "patterns": [
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift",
+        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/WallpaperLibraryArtworkProvider.swift",
+        "MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift",
+        "script/tests/fixtures/SteamLibraryRecordLookupHarness.swift",
+        "script/tests/steam/test_steam_library_record_lookup.py"
+      ],
+      "modules": [
+        "test_steam_library_record_lookup"
+      ]
+    },
+    {
       "id": "steam-download-read-projection",
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadTaskProjection.swift",

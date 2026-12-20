@@ -292,7 +292,7 @@ import Combine
         switch reference.provider {
         case .videoLibrary: return reference.firstMatchingSource(in: manager.wallpapers, id: { $0.id }).map(Source.video) ?? .missing
         case .staticImageLibrary: return reference.firstMatchingSource(in: images.wallpapers, id: { $0.id }).map(Source.image) ?? .missing
-        case .steamWorkshop: return reference.firstMatchingSource(in: steam.downloads, id: { $0.id }).map(Source.steam) ?? .missing
+        case .steamWorkshop: return steam.libraryDownloadRecord(for: reference).map(Source.steam) ?? .missing
         case .pixabay:
             guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)) else { return .missing }
             return pixabay.downloadedContent.entry(id: id).map(Source.pixabay) ?? .missing

@@ -376,7 +376,7 @@ import QuickLookUI
         case .staticImageLibrary:
             return source.firstMatchingSource(in: images.wallpapers, id: { $0.id }) != nil ? view is SILInspectorView : view is NSStackView
         case .steamWorkshop:
-            return source.firstMatchingSource(in: steam.downloads, id: { $0.id }) != nil ? view is AppKitSteamWorkshopItemDetailView : view is NSStackView
+            return steam.libraryDownloadRecord(for: source) != nil ? view is AppKitSteamWorkshopItemDetailView : view is NSStackView
         case .pixabay:
             let id = Int(source.sourceID)
             let found = id.map { id in String(id).utf8.elementsEqual(source.sourceID.utf8) && pixabay.downloadedContent.entry(id: id) != nil } ?? false
@@ -397,7 +397,7 @@ import QuickLookUI
                 return SILInspectorView(wallpaper: value, service: images, libraryActions: actions)
             }
         case .steamWorkshop:
-            if let record = source.firstMatchingSource(in: steam.downloads, id: { $0.id }) {
+            if let record = steam.libraryDownloadRecord(for: source) {
                 let item = record.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: record)
                 steam.presentDownloadInspector(item)
                 let view = AppKitSteamWorkshopItemDetailView(item: item, service: steam, libraryActions: actions)

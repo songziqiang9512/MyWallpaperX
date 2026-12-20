@@ -140,7 +140,13 @@ struct DownloadedSnapshot {
 }
 final class WallpaperManager { var wallpapers: [VideoWallpaper] = [] }
 final class SILService { var wallpapers: [SILWallpaper] = [] }
-final class SteamWorkshopService { var downloads: [SteamWorkshopDownloadRecord] = []; var previewReloadToken = 0 }
+final class SteamWorkshopService {
+    var downloads: [SteamWorkshopDownloadRecord] = []
+    var previewReloadToken = 0
+    func libraryDownloadRecord(for reference: WallpaperReference) -> SteamWorkshopDownloadRecord? {
+        reference.firstMatchingSource(in: downloads, id: { $0.id })
+    }
+}
 enum AppKitWallpaperItem { static let reuseIdentifier = NSUserInterfaceItemIdentifier("video") }
 enum SILGridItem { static let reuseID = NSUserInterfaceItemIdentifier("image") }
 enum AppKitSteamWorkshopBrowserItem { static let reuseIdentifier = NSUserInterfaceItemIdentifier("steam") }

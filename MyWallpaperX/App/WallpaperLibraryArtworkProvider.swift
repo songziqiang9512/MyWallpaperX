@@ -91,7 +91,7 @@ import AppKit
                 }
                 return { cancellation.cancel() }
             case .steamWorkshop:
-                guard let row = reference.firstMatchingSource(in: steam.downloads, id: { $0.id }) else { completion(nil); return {} }
+                guard let row = steam.libraryDownloadRecord(for: reference) else { completion(nil); return {} }
                 let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
                 let urls = steamWorkshopPreviewSources(item: item, record: row)
                 let state = SteamWorkshopPreviewState(loaders: .live(priority: .prefetch))
