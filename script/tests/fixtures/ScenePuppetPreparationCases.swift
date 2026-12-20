@@ -83,9 +83,23 @@ private func bones(_ asset: ScenePuppetLayerLoad.AssetPreparation) -> [String: A
           let configuration = ScenePuppetLayerLoad.boneConfiguration(for: asset) else {
         return ["available": false]
     }
-    return ["available": true, "names": configuration.names,
-        "parents": configuration.parentIndices,
-        "local": configuration.localMatrices, "world": configuration.worldMatrices]
+    let parents = configuration.parentIndices.map(Int.init)
+    let rows = parents.indices.map { index -> SceneMdlPuppetRig.Bone in
+        let values = configuration.localMatrices[index*16..<(index+1)*16].map(Float.init)
+        return .init(name: configuration.names[index], parentIndex: parents[index], bindLocalMatrixColumnMajor: values)
+    }
+    let matrices = rows.map { ScenePuppetAnimationEvaluator.matrix(fromColumnMajor: $0.bindLocalMatrixColumnMajor) }
+    // Rebuild the expected script-visible world from the same flat locals
+    // that the VM now consumes, not from an unused product cache.
+    guard let frame = try? ScenePuppetBoneTransformFrame(rig: .init(bones: rows, vertexWeights: []),
+                                                        animatedLocalMatrices: matrices) else {
+        return ["available": false, "invalidPublishedWorld": true]
+    }
+    let actualWorld = frame.worldMatrices.flatMap { matrix in
+        (0..<4).flatMap { column in (0..<4).map { row in Double(matrix[column][row]) } }
+    }
+    return ["available": true, "names": configuration.names, "parents": parents,
+            "local": configuration.localMatrices, "world": actualWorld]
 }
 
 private func failure(_ preparation: ScenePuppetLayerLoad.AssetPreparation) -> [String: Any] {

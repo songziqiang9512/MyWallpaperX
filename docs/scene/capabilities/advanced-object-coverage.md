@@ -376,6 +376,7 @@ MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记�
 
 - 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。
 - 图片 Puppet 的准备直接从原网格顶点取 XYZ 写入最终蒙皮顶点值，不再单独构建临时坐标数组；DirectModel 的现有输入和顶点、uv、法线/切线、失败顺序不变。
+- 图像与 DirectModel 原初始骨骼准备仍验证同一 Float 父链、绑定和参考姿态。准备对象只保存实际交给 VM 的 Double locals、骨名、Int32 父索引和物理可用位；VM 如前按真实放置构建 world，省去一个不会被读取的整份冷 Double world 副本。
 - Surface 随已提交成员投影 clip 的姿态不变属性。准备候选与最近成功发布的 pose 签名借两份独立缓冲交换，只在实际发布时前移；复用旧结果或发生无效输入时不把临时值发布。骨骼修订独立于各 clip，空成员仍可感知骨骼写入。
 - 新 rate 保当前 phase 后重锚，不按 `sceneTime × 新rate` 从头计算。已准备的合法参数 Timeline 与 String 条件选择使用原 typed producer，当前坏值不覆盖上一健康播放。
 - 一个实际 active 的 non-additive clip 使用其完整 absolute pose 和真实 blend；额外准备的隐藏 clip 不改它的算法。translation/scale 线性插值，rotation 用现 quaternion 最短弧，不能线性插 Euler 导致跨界绕远路。

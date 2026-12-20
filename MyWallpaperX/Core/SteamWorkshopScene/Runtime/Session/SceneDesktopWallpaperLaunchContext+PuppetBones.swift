@@ -8,7 +8,7 @@ extension SceneDesktopWallpaperLaunchContext {
                 if let bones = preparedDeviceResources.staticModels.animation(for: layer.id)?.initialBones {
                     _ = try configurePuppetBones(
                         layerID: layer.id, names: bones.names,
-                        parents: bones.parentIndices.map(Int32.init),
+                        parents: bones.parentIndices,
                         impulseUnavailable: bones.impulseUnavailable
                     ) { (bones.localMatrices, nil, Self.identityPuppetWorld) }
                 }
@@ -20,7 +20,7 @@ extension SceneDesktopWallpaperLaunchContext {
             else { continue }
             _ = try configurePuppetBones(
                 layerID: layer.id, names: bones.names,
-                parents: bones.parentIndices.map(Int32.init),
+                parents: bones.parentIndices,
                 impulseUnavailable: bones.impulseUnavailable
             ) { (bones.localMatrices, nil, Self.identityPuppetWorld) }
         }

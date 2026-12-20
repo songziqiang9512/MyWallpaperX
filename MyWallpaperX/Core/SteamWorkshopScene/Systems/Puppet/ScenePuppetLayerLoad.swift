@@ -9,8 +9,7 @@ nonisolated enum ScenePuppetLayerLoad {
     /// routing is involved.
     nonisolated struct BoneConfiguration {
         let names: [String]
-        let parentIndices: [Int]
-        let worldMatrices: [Double]
+        let parentIndices: [Int32]
         let localMatrices: [Double]
         var impulseUnavailable: [UInt8] = []
     }
@@ -190,18 +189,29 @@ nonisolated enum ScenePuppetLayerLoad {
                 ScenePuppetAnimationEvaluator.matrix(fromColumnMajor: $0.bindLocalMatrixColumnMajor)
             }
         }
-        guard let frame = try? ScenePuppetBoneTransformFrame(
+        // Preserve the existing Float hierarchy validation, including the
+        // finite world transform across parent chains. The VM receives only
+        // locals and recomputes its world matrices using the actual placement.
+        guard (try? ScenePuppetBoneTransformFrame(
             rig: rig, animatedLocalMatrices: localMatrices
-        ) else { return nil }
-        func flatten(_ matrix: simd_float4x4) -> [Double] {
-            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-                .flatMap { [Double($0.x), Double($0.y), Double($0.z), Double($0.w)] }
+        )) != nil else { return nil }
+        let payload = Array<Double>(unsafeUninitializedCapacity: 16 * localMatrices.count) { buffer, count in
+            var offset = 0
+            for matrix in localMatrices {
+                for column in 0..<4 {
+                    let values = matrix[column]
+                    for row in 0..<4 {
+                        buffer.initializeElement(at: offset, to: Double(values[row]))
+                        offset += 1
+                    }
+                }
+            }
+            count = offset
         }
         return BoneConfiguration(
             names: rig.bones.map(\.name),
-            parentIndices: rig.bones.map(\.parentIndex),
-            worldMatrices: frame.worldMatrices.flatMap(flatten),
-            localMatrices: frame.localMatrices.flatMap(flatten),
+            parentIndices: rig.bones.map { Int32($0.parentIndex) },
+            localMatrices: payload,
             impulseUnavailable: rig.bones.map { $0.physicsDiagnostic == nil ? 0 : 1 }
         )
     }
