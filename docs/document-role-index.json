@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ba50ac18c27450675cc122b4e444cc4f6a799b892dafc21783092baac91b09bb",
+        "sourceSHA256": "4a8aebbde34becc5d61e101461a1d5483e5ad721924a2c156fac723fb33ee9c0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "播放状态与设置归属和测试输入",
+        "scope": "渲染和宿主采证职责",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

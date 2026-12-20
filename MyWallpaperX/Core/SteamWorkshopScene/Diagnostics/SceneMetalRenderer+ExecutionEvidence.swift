@@ -1,7 +1,21 @@
+#if DEBUG
 import Metal
 
-#if DEBUG
 nonisolated extension SceneMetalRenderer {
+    func installResolvedMaterialExecutionEvidence(
+        reportLines: [String],
+        resolvedMaterialLayerIDs: Set<Int>,
+        subjects: [SceneResolvedMaterialRuntimeBridge.ExactEffectSubject]
+    ) {
+        effectExecutionTelemetry.installPreparedAdmission(
+            reportLines: reportLines,
+            resolvedMaterialLayerIDs: resolvedMaterialLayerIDs
+        )
+        imageCompositor.resolvedMaterialRuntime?.installExecutionEvidence(
+            subjects
+        )
+    }
+
     /// DEBUG-only evidence for the static-model light path: one snapshot
     /// line at compositor-seal time and one completion line when the shared
     /// command buffer lands, mirroring this frame's point-lit encode

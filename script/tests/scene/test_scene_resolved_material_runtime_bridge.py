@@ -30,8 +30,8 @@ COMPOSITOR = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/C
 CAPABILITY_STAGES = SCENE_ROOT / "Compilation/Material/SceneResolvedMaterialExecutionCapability+Stages.swift"
 LAYER_SOURCE_PASSTHROUGH_PLAN = SCENE_ROOT / "Rendering/Composition/SceneLayerSourcePassthroughPlan.swift"
 GRAPH_COMPOSITION = SCENE_ROOT / "Rendering/Composition/SceneResolvedMaterialGraphComposition.swift"
-RENDERER_DIAGNOSTICS = SCENE_ROOT / "Rendering/Frame/SceneMetalRenderer+Diagnostics.swift"
-RENDERER_EXECUTION_EVIDENCE = SCENE_ROOT / "Rendering/Frame/SceneMetalRenderer+ExecutionEvidence.swift"
+RENDERER_DIAGNOSTICS = SCENE_ROOT / "Diagnostics/SceneMetalRenderer+Diagnostics.swift"
+RENDERER_EXECUTION_EVIDENCE = SCENE_ROOT / "Diagnostics/SceneMetalRenderer+ExecutionEvidence.swift"
 FRAME_PREFLIGHT = SCENE_ROOT / "Rendering/Frame/SceneResolvedMaterialFramePreflight.swift"
 TARGET_ALLOCATOR = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/ScenePersistentGraphTargetAllocator.swift"

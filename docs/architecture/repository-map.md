@@ -22,6 +22,8 @@ App 下 MainWindow 负责窗口、工具栏和播放条装配，Library 负责�
 
 [在线图片浏览](../../MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift)包含 Wallhaven 与 Pixiv 的卡片、详情和筛选。来源请求与持久化仍从 Core/OnlineImages 进入。共享的 Inspector 宿主和原生弹层不依赖某个在线来源。
 
+Scene 渲染器的计时、报告和执行采证见 [Diagnostics](../../MyWallpaperX/Core/SteamWorkshopScene/Diagnostics)。和编译器或图执行阶段共享内部类型的专项探针留在原阶段，保留其依赖检查。Web 的延迟观察、截图与记录见 [Diagnostics](../../MyWallpaperX/Core/SteamWorkshopWeb/Diagnostics)，同一次像素遍历同时提供快照统计与运动对照。
+
 调试启动参数与场景驱动按 Scene、Web、Playback、System 放在 [App/Debug](../../MyWallpaperX/App/Debug)。需要宿主内部状态的采证代码随引擎放在 Diagnostics，入口和调用点都按配置编译。普通 Release 不接受命名提供者路由的测试覆盖。核对发布边界时对照 Debug 和 Release 可执行文件中的专用入口与开关，并运行[诊断隔离测试](../../script/tests/release/test_release_diagnostic_isolation.py)。Xcode 同步分组列出的文件名不能说明其中的调试逻辑已编入。
 
 ## 目录与验证入口

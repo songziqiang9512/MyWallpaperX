@@ -228,6 +228,40 @@ class WebDiagnosticDeliveryTests(unittest.TestCase):
                         self.assertEqual(run.stdout.strip(), expected)
                         print("historical" if revision else "candidate", mode, run.stdout.strip())
 
+    @unittest.skipUnless(os.uname().sysname == "Darwin", "AppKit bitmap")
+    def test_snapshot_luma_and_motion_use_the_same_pixel_order(self):
+        evidence = (WEB / "Diagnostics/DedicatedWebWallpaperHostPlaceholderAdapter+DebugEvidence.swift").read_text()
+        metrics = source_block(evidence, "static func snapshotMetrics(")
+        motion = source_block(evidence, "static func snapshotMotionMetrics(")
+        fixture = """
+import AppKit
+@main enum Check {
+    METRICS
+    MOTION
+    static func main() {
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 1,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .calibratedRGB, bytesPerRow: 8, bitsPerPixel: 32)!
+        let rgba = image.bitmapData!
+        rgba.update(from: [0, 0, 0, 255, 255, 255, 255, 255], count: 8)
+        let first = snapshotMetrics(image)
+        precondition(first.samples.count == 2 && first.samples[0] == 0 && first.samples[1] > 0.99)
+        precondition(abs(first.averageLuma - 0.5) < 0.01 && abs(first.lumaStdDev - 0.5) < 0.01)
+        precondition(first.nonBlackRatio == 0.5 && first.whiteRatio == 0.5 && first.coloredRatio == 0)
+        rgba[0] = 255
+        let next = snapshotMetrics(image)
+        precondition(next.coloredRatio == 0.5 && next.nonBlackRatio == 1)
+        precondition(snapshotMotionMetrics(from: first.samples, to: next.samples)?.changedRatio == 0.5)
+        precondition(snapshotMotionMetrics(from: first.samples, to: []) == nil)
+    }
+}
+""".replace("METRICS", metrics).replace("MOTION", motion)
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "Snapshot.swift").write_text(fixture)
+            subprocess.run([os.environ.get("SWIFTC") or "swiftc", "-parse-as-library", "Snapshot.swift", "-o", "probe"],
+                           cwd=directory, check=True, timeout=80)
+            subprocess.run(["./probe"], cwd=directory, check=True, timeout=20)
+
     def test_release_compiles_probe_files_without_any_host_or_surface_types(self):
         swift = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not swift:
@@ -240,7 +274,7 @@ class WebDiagnosticDeliveryTests(unittest.TestCase):
         swiftc = os.environ.get("SWIFTC") or shutil.which("swiftc")
         if not swiftc:
             self.skipTest("swiftc unavailable")
-        store = (WEB / "Host/WebRuntimeDiagnosticsStore.swift").read_text()
+        store = (WEB / "Diagnostics/WebRuntimeDiagnosticsStore.swift").read_text()
         if os.uname().sysname == "Linux":
             store = store.replace("import CoreGraphics", "typealias CGDirectDisplayID = UInt32")
         runtime = (WEB / "Process/WebDaemonRuntime.swift").read_text()

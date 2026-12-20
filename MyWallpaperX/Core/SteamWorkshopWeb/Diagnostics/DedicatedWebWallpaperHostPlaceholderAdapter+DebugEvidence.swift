@@ -281,7 +281,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
 
         let metrics = Self.snapshotMetrics(bitmap)
-        let lumaSamples = Self.snapshotLumaSamples(bitmap)
         let message = String(
             format: "source=%@ size=%dx%d avgLuma=%.3f nonBlack=%.4f lumaStdDev=%.3f colored=%.3f white=%.3f peakLuma=%.3f path=%@",
             source,
@@ -326,11 +325,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
         let hasVisibleContent = metrics.nonBlackRatio >= 0.00005 || metrics.lumaStdDev >= 0.0005
         if reason == "ready", hasVisibleContent {
-            debugSnapshotLumaSamplesByScreen[screenID, default: [:]][source] = lumaSamples
+            debugSnapshotLumaSamplesByScreen[screenID, default: [:]][source] = metrics.samples
         } else if reason != "ready",
                   hasVisibleContent,
                   let readySamples = debugSnapshotLumaSamplesByScreen[screenID]?[source],
-                  let motion = Self.snapshotMotionMetrics(from: readySamples, to: lumaSamples) {
+                  let motion = Self.snapshotMotionMetrics(from: readySamples, to: metrics.samples) {
             recordDiagnostic(
                 type: "evidence.motion",
                 severity: .info,
@@ -339,31 +338,12 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                     source,
                     motion.meanDelta,
                     motion.changedRatio,
-                    lumaSamples.count
+                    metrics.samples.count
                 ),
                 screenID: screenID,
                 url: webView.url?.absoluteString
             )
         }
-    }
-
-    private static func snapshotLumaSamples(_ bitmap: NSBitmapImageRep) -> [Double] {
-        guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return [] }
-        let xStep = max(1, bitmap.pixelsWide / 160)
-        let yStep = max(1, bitmap.pixelsHigh / 160)
-        var samples: [Double] = []
-        samples.reserveCapacity(160 * 160)
-        for y in stride(from: 0, to: bitmap.pixelsHigh, by: yStep) {
-            for x in stride(from: 0, to: bitmap.pixelsWide, by: xStep) {
-                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                samples.append(
-                    0.2126 * Double(color.redComponent)
-                    + 0.7152 * Double(color.greenComponent)
-                    + 0.0722 * Double(color.blueComponent)
-                )
-            }
-        }
-        return samples
     }
 
     private static func snapshotMotionMetrics(
@@ -386,8 +366,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     private static func snapshotMetrics(
         _ bitmap: NSBitmapImageRep
-    ) -> (averageLuma: Double, nonBlackRatio: Double, lumaStdDev: Double, coloredRatio: Double, whiteRatio: Double, peakLuma: Double) {
-        guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return (0, 0, 0, 0, 0, 0) }
+    ) -> (averageLuma: Double, nonBlackRatio: Double, lumaStdDev: Double, coloredRatio: Double, whiteRatio: Double, peakLuma: Double, samples: [Double]) {
+        guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return (0, 0, 0, 0, 0, 0, []) }
         let xStep = max(1, bitmap.pixelsWide / 160)
         let yStep = max(1, bitmap.pixelsHigh / 160)
         var lumaTotal = 0.0
@@ -396,7 +376,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         var coloredCount = 0
         var whiteCount = 0
         var peakLuma = 0.0
-        var sampleCount = 0
+        var samples: [Double] = []
+        samples.reserveCapacity(160 * 160)
         for y in stride(from: 0, to: bitmap.pixelsHigh, by: yStep) {
             for x in stride(from: 0, to: bitmap.pixelsWide, by: xStep) {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
@@ -416,11 +397,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 if color.alphaComponent > 0.01 && luma > 0.98 {
                     whiteCount += 1
                 }
-                sampleCount += 1
+                samples.append(luma)
             }
         }
-        guard sampleCount > 0 else { return (0, 0, 0, 0, 0, 0) }
-        let divisor = Double(sampleCount)
+        guard !samples.isEmpty else { return (0, 0, 0, 0, 0, 0, []) }
+        let divisor = Double(samples.count)
         let averageLuma = lumaTotal / divisor
         let variance = max(0, lumaSquareTotal / divisor - averageLuma * averageLuma)
         return (
@@ -429,7 +410,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             variance.squareRoot(),
             Double(coloredCount) / divisor,
             Double(whiteCount) / divisor,
-            peakLuma
+            peakLuma,
+            samples
         )
     }
 }

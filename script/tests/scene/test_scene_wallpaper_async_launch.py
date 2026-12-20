@@ -46,10 +46,10 @@ METAL_RENDERER = (
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer.swift"
 )
 RENDERER_DIAGNOSTICS = (
-    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+Diagnostics.swift"
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneMetalRenderer+Diagnostics.swift"
 )
 RENDERER_EXECUTION_EVIDENCE = (
-    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+ExecutionEvidence.swift"
+    ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneMetalRenderer+ExecutionEvidence.swift"
 )
 TEXT_LOADER = (
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextTextureLoader.swift"
@@ -94,7 +94,7 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
         cls.prepared_device_resources = PREPARED_DEVICE_RESOURCES.read_text(
             encoding="utf-8"
         ) + PREPARED_DEVICE_RESOURCES.with_name("SceneDesktopWallpaperLaunchContext.swift").read_text()
-        cls.metal_view = METAL_VIEW.read_text(encoding="utf-8") + "\n" + METAL_VIEW.with_name("SceneMetalView+Debug.swift").read_text(encoding="utf-8")
+        cls.metal_view = METAL_VIEW.read_text(encoding="utf-8") + "\n" + RENDERER_DIAGNOSTICS.with_name("SceneMetalView+Debug.swift").read_text(encoding="utf-8")
         cls.metal_renderer = read_source_family(METAL_RENDERER)
         cls.renderer_diagnostics = RENDERER_DIAGNOSTICS.read_text(encoding="utf-8")
         cls.text_loader = TEXT_LOADER.read_text(encoding="utf-8")

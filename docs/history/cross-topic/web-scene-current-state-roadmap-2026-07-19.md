@@ -146,7 +146,7 @@ Web 目前没有已确认的宿主 P0 阻断，当前 HEAD 的 34+5+3 已知样�
 - `script/web/web_wallpaper_benchmark.py` 可以启动真实 App、聚合日志、评分、生成 coverage，并与 baseline 比较；每次正式运行拒绝非空输出目录，只接受本次日志声明且位于当前样本目录内的截图路径。
 - benchmark 会严格验证签名 App、复制到独立 runtime bundle，并在运行前后核对 bundle/Team/CDHash/版本/可执行文件 SHA-256；报告记录这组身份，不再把被原地改写或来源不明的 App 当作本轮证据。
 - 已定义启动、导航、资源、属性、媒体、交互、视觉和性能八个评分维度。
-- 代码入口：[WebRuntimeDiagnosticsStore.swift](../../../MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift)、[web_wallpaper_benchmark.py](../../../script/web/web_wallpaper_benchmark.py)。
+- 代码入口：[WebRuntimeDiagnosticsStore.swift](../../../MyWallpaperX/Core/SteamWorkshopWeb/Diagnostics/WebRuntimeDiagnosticsStore.swift)、[web_wallpaper_benchmark.py](../../../script/web/web_wallpaper_benchmark.py)。
 
 #### 已关闭：文件属性类型与资源路径闭环
 

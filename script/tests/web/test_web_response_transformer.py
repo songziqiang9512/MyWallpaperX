@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 # 转换器 + mwx-local resolve：两类断言共用一次 swiftc 编译，覆盖 Support 层
 # 的响应改写与受控读取解析（resolve 百分号合同见 harness 末段）。
 TRANSFORMER_SOURCES = [
-    ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Diagnostics/WebRuntimeDiagnosticsStore.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler+Resolve.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler+IO.swift",
