@@ -17,7 +17,7 @@ class WallpaperCardControlsTests(unittest.TestCase):
     def test_native_font_metrics_symbols_and_original_commands(self):
         paths = ["MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift",
                  "MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift",
-                 "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
+                 "MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift",
                  "script/tests/fixtures/shared/NativeAppHarness.swift",
                  "script/tests/fixtures/ui/WallpaperCardControlsHarness.swift"]
         observed = paths + [str(Path(__file__).relative_to(ROOT)), "script/tests/support/native_app_harness.py",

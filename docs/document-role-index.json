@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ba0b2a178001eae5a87bbc1c7e6d1612f6dafc80aaad9ebe40527553af0d6e33",
+        "sourceSHA256": "67b99e155a0cf35f890a266e964cf66f74e14cf46d2508026b3cfeca76a7ea97",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对资料库切页的投影与 AppKit 批完成回执、工坊网格接纳、原 diffable 页脚查询与详情挂载回执，保原动画/滚动/关闭及票据边界。",
-        "limitations": "Linux 使用真实事务与受控原生叶子对照；macOS Debug 和 AppKit 布局、滑动与快速返回待复核。"
+        "scope": "在线图片页面与通用详情宿主边界",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {
@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8e87f28cc7d6e85ce3719b193c50e5b304293a34ff1ee62da8b7c948c8bf52bd",
+        "sourceSHA256": "93d2808a0f0cc9283e96255528a4061236571834180992c87eaa823d82052485",
         "method": "document_registry --audit + document_health --check",
-        "scope": "主窗口资料库与播放装配的归属",
+        "scope": "在线图片页面与通用详情宿主边界",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -2186,7 +2186,7 @@
         "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift",
         "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
         "MyWallpaperX/Shared/UI/ModalPresentation.swift",
-        "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift",
         "MyWallpaperX/Shared/Components/WallpaperFormFieldStyle.swift",
         "MyWallpaperX/Modules/Downloads",
         "MyWallpaperX/Models/DownloadTask.swift"
@@ -2251,6 +2251,7 @@
         "MyWallpaperX/Modules/Pixabay/UI",
         "MyWallpaperX/Modules/VideoLibrary/UI",
         "MyWallpaperX/Modules/StaticImageLibrary/UI",
+        "MyWallpaperX/Modules/OnlineImages/UI",
         "MyWallpaperX/Modules/Pixiv/UI",
         "MyWallpaperX/Core/System/SystemMonitor.swift",
         "MyWallpaperXHelp",

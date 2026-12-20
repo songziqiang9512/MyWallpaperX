@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 @unittest.skipUnless(sys.platform == "darwin", "Combine requires macOS")
 class OnlineImageBrowseTests(unittest.TestCase):
     def test_real_viewport_paginates_on_last_visible_and_recovers_after_scroll(self):
-        controller = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
+        controller = ROOT / "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift"
         fixture = ROOT / "script/tests/fixtures/library/OnlineImagePagingViewportHarness.swift"
         text = controller.read_text()
         content = fixture.read_text()
@@ -77,7 +77,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
             "MyWallpaperX/Modules/Pixiv/Core/PixivQuery.swift",
             "script/tests/fixtures/library/OnlineImageBrowseHarness.swift",
         ]
-        controller = "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
+        controller = "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift"
         with tempfile.TemporaryDirectory(prefix="mwx-online-image-browse-", dir="/private/tmp") as directory:
             work = Path(directory)
             sources = work / "sources"; sources.mkdir()

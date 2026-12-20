@@ -13,8 +13,8 @@ from script.tests.support.native_app_harness import prepare_native_app, run_nati
 
 ROOT = Path(__file__).resolve().parents[3]
 PRODUCT = [
-    'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift',
-    'MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift',
+    'MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift',
+    'MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift',
     'MyWallpaperX/Shared/Components/AppKitSettingsComponents.swift',
     'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
     'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',

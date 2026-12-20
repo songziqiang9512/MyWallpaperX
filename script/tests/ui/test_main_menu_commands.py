@@ -39,7 +39,7 @@ class MainMenuCommandTests(unittest.TestCase):
     def test_native_sheet_key_equivalents_do_not_borrow_background_page_commands(self):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
-            'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
+            'Shared/UI/Inspector/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
             'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindow/MainWindowMenuCommands.swift')]
         paths.append(ROOT / 'script/tests/fixtures/shared/NativeAppHarness.swift')
         delegate_path = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
@@ -95,7 +95,7 @@ class MainMenuCommandTests(unittest.TestCase):
     def test_native_menu_page_capabilities_and_responder_priority(self):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
-            'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
+            'Shared/UI/Inspector/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
             'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindow/MainWindowMenuCommands.swift')]
         delegate = (ROOT / 'MyWallpaperX/App/AppDelegate.swift').read_text()
         methods = declaration(delegate, ' func validateMenuItem(')

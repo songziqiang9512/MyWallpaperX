@@ -164,10 +164,10 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         recovery = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryDownloadRecovery.swift'
         fixture = ROOT / 'script/tests/fixtures/library/OnlineImageMenuHarness.swift'
         sources = [ROOT / 'MyWallpaperX' / path for path in [
-            'Shared/Components/ActionMenuItem.swift', 'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',
+            'Shared/Components/ActionMenuItem.swift', 'Shared/UI/Inspector/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',
             'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift', 'Core/OnlineImages/OnlineImageModels.swift',
             'Core/OnlineImages/OnlineImageContentProjection.swift']]
-        browser = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
+        browser = ROOT / "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift"
         observed = [app, browser, commands, recovery, fixture, *sources, CATALOG, Path(__file__),
                     ROOT / 'script/tests/steam/test_steam_library_interactions.py',
                     ROOT / 'script/tests/ui/test_ui_library_algorithms.py']

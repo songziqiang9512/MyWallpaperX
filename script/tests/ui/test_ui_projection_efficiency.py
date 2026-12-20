@@ -85,7 +85,7 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 str(ROOT / 'script/tests/fixtures/ui/WallpaperLibrarySelectionProbe.swift'),
                 str(APP / 'Core/Thumbnails/ThumbnailRequest.swift'),
                 str(APP / 'Shared/UI/ListThumbnailTintSource.swift'),
-                str(APP / 'Shared/UI/WallpaperInspectorActions.swift'),
+                str(APP / 'Shared/UI/Inspector/WallpaperInspectorActions.swift'),
                 str(ROOT / 'script/tests/fixtures/ui/ListThumbnailTintCacheLeaves.swift'),
                 '-module-cache-path', str(work / 'modules'), '-o', str(binary),
             ], capture_output=True, text=True, timeout=120)

@@ -22,7 +22,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     grid_transition_path = app / "Shared/UI/GridCardTransitionController.swift"
     collection_path = grid_path.with_name("WallpaperLibraryCollectionView.swift")
     leaves_path = ROOT / "script/tests/fixtures/ui/WallpaperLibraryCellAdapterHarness.swift"
-    online_card_path = app / "Shared/UI/OnlineImageGridItem.swift"
+    online_card_path = app / "Modules/OnlineImages/UI/OnlineImageGridItem.swift"
     online_library_stub = ROOT / "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift"
     product_model = model_path.read_text()
     model = "import AppKit\n" + declaration(product_model, "struct SILWallpaper:") + "\n"

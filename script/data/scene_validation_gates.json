@@ -2601,7 +2601,7 @@
         "MyWallpaperX/App/ScenePropertyWindowController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertySlider.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopWebPropertyEditorView.swift",
-        "MyWallpaperX/Shared/UI/InspectorHostViewController.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorHostViewController.swift",
         "script/tests/scene/test_scene_prepared_callback_properties.py",
         "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift",
         "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift",
@@ -3962,8 +3962,8 @@
     {
       "id": "shared-native-ui-equivalence",
       "patterns": [
-        "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
-        "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift",
         "MyWallpaperX/Shared/Components/AppKitSettingsComponents.swift",
         "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift",
         "MyWallpaperX/Shared/Components/SidebarComponents.swift",
@@ -3984,14 +3984,14 @@
       "patterns": [
         "MyWallpaperX/Models/VideoWallpaper.swift",
         "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
-        "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
-        "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorSupport.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift",
         "script/tests/fixtures/library/VideoInspectorPreviewHarness.swift",
         "script/tests/fixtures/library/VideoInspectorHostBackfillChecks.swift",
-        "MyWallpaperX/Shared/UI/InspectorBadgeView.swift"
+        "MyWallpaperX/Shared/UI/Inspector/InspectorBadgeView.swift"
       ],
       "modules": [
         "test_video_inspector_preview_reload"
@@ -5428,7 +5428,7 @@
       "id": "appkit-grid-scroll-presentation",
       "patterns": [
         "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
-        "MyWallpaperX/Shared/UI/OnlineImageGridItem.swift",
+        "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageGridItem.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserItem.swift",
         "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift",
@@ -5602,7 +5602,7 @@
     {
       "id": "inspector-native-presentation",
       "patterns": [
-        "MyWallpaperX/Shared/UI/InspectorHostBridge.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorHost.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailFooterView.swift"
       ],
       "modules": [
@@ -6168,7 +6168,7 @@
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService+SourcePage.swift",
         "script/tests/ui/test_wallpaper_library_download_recovery.py",
         "script/tests/fixtures/ui/WallpaperLibraryDownloadRecoveryHarness.swift",
-        "MyWallpaperX/Shared/UI/WallpaperInspectorActions.swift",
+        "MyWallpaperX/Shared/UI/Inspector/WallpaperInspectorActions.swift",
         "script/tests/ui/test_wallpaper_library_inspector.py",
         "script/tests/ui/test_video_inspector_preview_reload.py",
         "script/tests/steam/test_steam_detail_layout.py",
@@ -6201,10 +6201,10 @@
         "script/tests/fixtures/ui/WallpaperOpenWithMenuChecks.swift",
         "script/tests/fixtures/ui/InspectorOnlineFirstTurnChecks.swift",
         "script/tests/fixtures/library/SILInspectorRenderSnapshotChecks.swift",
-        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorViewFactory.swift",
         "MyWallpaperX/Shell/InspectorDetailContainerViewController.swift",
-        "MyWallpaperX/Shared/UI/InspectorHost.swift",
-        "MyWallpaperX/Shared/UI/InspectorHostActions.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorHost.swift",
+        "MyWallpaperX/Shared/UI/Inspector/InspectorHostActions.swift",
         "MyWallpaperX/Shared/UI/ModuleFocusable.swift"
       ],
       "modules": [
@@ -6263,7 +6263,7 @@
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
         "MyWallpaperX/Shared/UI/GridCardTransitionController.swift",
-        "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift",
+        "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "script/tests/ui/test_grid_reveal_work.py",
@@ -6587,10 +6587,10 @@
       "id": "online-image-panels",
       "patterns": [
         "MyWallpaperX/Shared/UI/WallpaperFilterPanelController.swift",
-        "MyWallpaperX/Shared/UI/OnlineImageInspectorView.swift",
-        "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift",
+        "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageInspectorView.swift",
+        "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift",
-        "MyWallpaperX/App/OnlineImageFilterPanel.swift",
+        "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageFilterPanel.swift",
         "MyWallpaperX/App/MainWindow/Toolbar/OnlineImageToolbarController.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageLibrary.swift",
         "MyWallpaperX/Modules/Wallhaven/Core/*",
@@ -6607,7 +6607,7 @@
         "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageLibraryStore.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
-        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift"
+        "MyWallpaperX/Shared/UI/Inspector/InspectorViewFactory.swift"
       ],
       "modules": [
         "test_online_image_inspector",

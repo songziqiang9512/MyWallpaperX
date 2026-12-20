@@ -186,7 +186,7 @@
 
 目标：
 
-- 替换 `InspectorHost.swift` 和 `InspectorHostBridge.swift`。
+- 详情宿主请求和展示参数由 [InspectorHost.swift](../../MyWallpaperX/Shared/UI/Inspector/InspectorHost.swift) 统一定义。
 - 视频库、图片库、在线下载、Steam 详情面板全部提供 AppKit inspector view。
 - Steam 登录 sheet、在线库 API key sheet、alert/empty/loading/toast 全部换为 AppKit view、sheet 或 panel。
 

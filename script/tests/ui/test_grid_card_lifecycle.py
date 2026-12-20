@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[3]
 UI = ROOT / "MyWallpaperX/Modules/Pixabay/UI"
 SHARED = ROOT / "MyWallpaperX/Shared/UI"
 CARDS = [UI / "AppKitPixabayBrowserItem.swift", UI / "AppKitPixabayDownloadsItem.swift",
-         SHARED / "OnlineImageGridItem.swift"]
+         ROOT / "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageGridItem.swift"]
 BROWSER = Path(os.environ.get("MWX_ONLINE_BROWSER_GRID_SOURCE", UI / "AppKitPixabayBrowserGridView.swift"))
 DEPENDENCIES = [
     ROOT / "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift",
@@ -64,7 +64,7 @@ DEPENDENCIES = [
     ROOT / "MyWallpaperX/Shared/Components/ActionMenuItem.swift",
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibrarySymbols.swift",
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
-    SHARED / "WallpaperInspectorActions.swift",
+    SHARED / "Inspector/WallpaperInspectorActions.swift",
     SHARED / "WallpaperLibrarySheetPresentation.swift",
     ROOT / "script/tests/fixtures/ui/GridCardInteractionChecks.swift",
     ROOT / "script/tests/fixtures/ui/WallpaperLibraryGridCardReflowChecks.swift",

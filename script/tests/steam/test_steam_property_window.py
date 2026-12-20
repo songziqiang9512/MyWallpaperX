@@ -245,7 +245,7 @@ final class TraversalView: NSView, WorkshopPropertyKeyTraversal {
 '''
         with tempfile.TemporaryDirectory(prefix='mwx-property-window-', dir='/private/tmp') as folder:
             path = pathlib.Path(folder) / 'Harness.swift'
-            card = (ROOT / 'MyWallpaperX/Shared/UI/InspectorHostViewController.swift').read_text()
+            card = (ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorHostViewController.swift').read_text()
             card = card[card.index('final class InspectorHostCardView:'): ]
             surface = declaration((ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift').read_text(),
                                   '@MainActor class WallpaperPanelSurface:')

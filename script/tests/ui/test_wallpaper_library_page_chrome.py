@@ -27,7 +27,7 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
             "Core/LibraryCollections/WallpaperLibraryQuery.swift",
             "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/Components/WallpaperLibrarySymbols.swift",
             "Shared/Components/WallpaperCardInteractionView.swift", "Shared/UI/BoxSelectionState.swift",
-            "Shared/Components/WallpaperCardControlsView.swift", "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/InspectorFooterMetrics.swift",
+            "Shared/Components/WallpaperCardControlsView.swift", "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/Inspector/InspectorFooterMetrics.swift",
             "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/UI/WallpaperGridNoticeView.swift",
             "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shared/UI/WallpaperGridScrollView.swift",
             "Shared/UI/WallpaperArtworkDemandObservation.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryGridController+PageTransition.swift", "Shell/WallpaperLibraryCollectionView.swift",

@@ -42,14 +42,14 @@ class SteamDetailLayoutTests(unittest.TestCase):
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',
                 core / 'Preview/SteamWorkshopPreviewSelection.swift',
                 core / 'Downloads/SteamWorkshopDownloadProgress.swift', core / 'Browse/SteamWorkshopDetailRefreshSupport.swift',
-                ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift',
+                ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift',
                 ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift',
                 ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
-                ROOT / 'MyWallpaperX/Shared/UI/WallpaperInspectorActions.swift',
-                ROOT / 'MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift',
+                ROOT / 'MyWallpaperX/Shared/UI/Inspector/WallpaperInspectorActions.swift',
+                ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift',
                 ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift',
                 ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift',
                 ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
@@ -127,7 +127,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
             bar = pathlib.Path(temporary) / 'ActualGlassBar.swift'
             bar.write_text('import AppKit\nimport QuartzCore\n' + support[support.index('enum WallpaperCardProgressPalette'):])
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
-                str(ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift'),
+                str(ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift'),
                 str(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailFooterView.swift'),
                 str(bar), str(ROOT / 'script/tests/fixtures/steam/SteamDetailFooterHarness.swift'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=60)

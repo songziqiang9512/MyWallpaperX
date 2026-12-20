@@ -1154,7 +1154,7 @@ class NativeScenePropertyListTests(unittest.TestCase):
     def test_full_access_projection_in_property_window(self):
         panel = (ROOT / 'MyWallpaperX/App/ScenePropertyWindowController.swift').read_text()
         panel = panel[panel.index('@MainActor\nfinal class ScenePropertyWindowController'):]
-        card = (ROOT / 'MyWallpaperX/Shared/UI/InspectorHostViewController.swift').read_text()
+        card = (ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorHostViewController.swift').read_text()
         card = card[card.index('final class InspectorHostCardView:'):]
         self.run_probe(KEYBOARD_HARNESS + panel + card)
 
@@ -1208,7 +1208,7 @@ class NativeScenePropertyListTests(unittest.TestCase):
                        MODULE / 'Web/Core/SteamWorkshopService+WebPropertyControlSupport.swift',
                        MODULE / 'Web/Core/SteamWorkshopService+WebDisplayConditionSupport.swift',
                        MODULE / 'Web/Core/SteamWorkshopService+WebDisplayConditionParsing.swift',
-                       ROOT / 'MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift',
+                       ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
                        ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Properties/WorkshopPropertyPanelViews.swift',
                        web_editor, ROOT / 'script/tests/fixtures/scene/SceneCommonPropertyPresentationChecks.swift',

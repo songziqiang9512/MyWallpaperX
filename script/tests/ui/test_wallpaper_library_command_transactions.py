@@ -33,7 +33,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             'Core/PlaybackControl/WallpaperRuntimeSwitch.swift', 'Core/PlaybackControl/PlaybackSwitchTransaction.swift',
             'Core/PlaybackControl/WallpaperPlaybackSequence.swift', 'Shared/Components/ActionMenuItem.swift',
             'Shared/Components/WallpaperLibrarySymbols.swift',
-            'Shared/UI/WallpaperInspectorActions.swift',
+            'Shared/UI/Inspector/WallpaperInspectorActions.swift',
             'App/Library/WallpaperLibraryRelationshipUndo.swift')]
         commands = (ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift').read_text()
         paths.append(ROOT / 'script/tests/fixtures/library/OnlineImageLibraryAppStub.swift')

@@ -34,35 +34,35 @@ REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 VIDEO_WALLPAPER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
 DECODER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift"
 THUMBNAIL_CACHE_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
-FADING_SCROLL_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift"
-FOOTER_METRICS_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift"
+FADING_SCROLL_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift"
+FOOTER_METRICS_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/InspectorFooterMetrics.swift"
 INSPECTOR_SUPPORT_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorSupport.swift"
-INSPECTOR_VIEW_FACTORY_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorViewFactory.swift"
+INSPECTOR_VIEW_FACTORY_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/InspectorViewFactory.swift"
 INSPECTOR_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift"
 METADATA_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift"
 PROVIDER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift"
 PIPELINE_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CachePipeline.swift"
 MANAGER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
 INSPECTOR_HARNESS_SOURCE = REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorPreviewHarness.swift"
-HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorHostViewController.swift"
+HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/InspectorHostViewController.swift"
 TOOLBAR_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
 INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/VideoStillFrame.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", PROVIDER_SOURCE, PIPELINE_SOURCE, MANAGER_SOURCE,
     DECODER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", THUMBNAIL_CACHE_SOURCE,
-    FADING_SCROLL_SOURCE, FOOTER_METRICS_SOURCE, REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorBadgeView.swift",
+    FADING_SCROLL_SOURCE, FOOTER_METRICS_SOURCE, REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/InspectorBadgeView.swift",
     INSPECTOR_SUPPORT_SOURCE, INSPECTOR_VIEW_FACTORY_SOURCE, INSPECTOR_VIEW_SOURCE, METADATA_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",
     REPOSITORY_ROOT / "script/tests/fixtures/library/VideoTrackMetadataFixtures.swift",
-    REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/WallpaperInspectorActions.swift",
+    REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/Inspector/WallpaperInspectorActions.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/FinderRevealCoordinator.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     INSPECTOR_HARNESS_SOURCE, REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorHostBackfillChecks.swift",
     REPOSITORY_ROOT / "script/tests/fixtures/library/VideoInspectorSourceRevisionChecks.swift",
     HOST_VIEW_SOURCE, TOOLBAR_SOURCE,
     *[REPOSITORY_ROOT / "MyWallpaperX" / name for name in (
-        "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",
+        "Shared/UI/Inspector/InspectorHost.swift", "Shared/UI/Inspector/InspectorHostActions.swift",
         "Shared/UI/ListThumbnailTintSource.swift", "Shared/UI/WallpaperLibrarySheetPresentation.swift",
         "Shared/UI/WallpaperGridScrollView.swift",
         "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift", "Shell/InspectorDetailContainerViewController.swift",

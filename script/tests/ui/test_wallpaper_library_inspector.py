@@ -30,11 +30,11 @@ INSPECTOR_COORDINATOR_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
     "Core/OnlineImages/OnlineImageModels.swift", "Core/OnlineImages/OnlineImageContentProjection.swift",
     "Modules/Pixabay/Core/PixabayModels.swift",
-    "Core/LibraryCollections/WallpaperLibraryQuery.swift", "Shared/UI/WallpaperInspectorActions.swift",
-    "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",
-    "Shared/UI/InspectorHostViewController.swift", "Shared/UI/ListThumbnailTintSource.swift",
+    "Core/LibraryCollections/WallpaperLibraryQuery.swift", "Shared/UI/Inspector/WallpaperInspectorActions.swift",
+    "Shared/UI/Inspector/InspectorHost.swift", "Shared/UI/Inspector/InspectorHostActions.swift",
+    "Shared/UI/Inspector/InspectorHostViewController.swift", "Shared/UI/ListThumbnailTintSource.swift",
     "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperCardControlsView.swift",
-    "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/InspectorFooterMetrics.swift",
+    "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/Inspector/InspectorFooterMetrics.swift",
     "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift", "Shell/InspectorDetailContainerViewController.swift",
     "App/Library/WallpaperLibraryInspectorCoordinator.swift")]
 DOWNLOADED_STORE = ROOT / "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift"
@@ -136,12 +136,12 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
     downloaded_identity = tree / "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift"
     sources = [tree / "MyWallpaperX" / name for name in (
         "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift", "Core/Thumbnails/ThumbnailCache.swift",
-        "Shared/UI/WallpaperInspectorActions.swift", "Shared/UI/InspectorFooterMetrics.swift",
-        "Shared/UI/InspectorBadgeView.swift", "Shared/UI/InspectorFadingScrollView.swift",
-        "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
-        "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostViewController.swift",
+        "Shared/UI/Inspector/WallpaperInspectorActions.swift", "Shared/UI/Inspector/InspectorFooterMetrics.swift",
+        "Shared/UI/Inspector/InspectorBadgeView.swift", "Shared/UI/Inspector/InspectorFadingScrollView.swift",
+        "Shared/UI/ModuleFocusable.swift", "Shared/UI/Inspector/InspectorHost.swift",
+        "Shared/UI/Inspector/InspectorHostActions.swift", "Shared/UI/Inspector/InspectorHostViewController.swift",
         "Shared/UI/WallpaperLibrarySheetPresentation.swift",
-        "Shared/UI/InspectorViewFactory.swift",
+        "Shared/UI/Inspector/InspectorViewFactory.swift",
         "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Modules/StaticImageLibrary/UI/SILInspectorView.swift",
         "Modules/Pixabay/Core/PixabayModels.swift", "Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
         "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
@@ -168,12 +168,12 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
     def test_unbound_image_inspector_cannot_be_constructed(self):
         paths = [ROOT / "MyWallpaperX" / name for name in (
             "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift", "Core/Thumbnails/ThumbnailCache.swift",
-            "Shared/UI/WallpaperInspectorActions.swift", "Shared/UI/InspectorFooterMetrics.swift",
-            "Shared/UI/InspectorBadgeView.swift", "Shared/UI/InspectorFadingScrollView.swift",
-            "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
-            "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostViewController.swift",
+            "Shared/UI/Inspector/WallpaperInspectorActions.swift", "Shared/UI/Inspector/InspectorFooterMetrics.swift",
+            "Shared/UI/Inspector/InspectorBadgeView.swift", "Shared/UI/Inspector/InspectorFadingScrollView.swift",
+            "Shared/UI/ModuleFocusable.swift", "Shared/UI/Inspector/InspectorHost.swift",
+            "Shared/UI/Inspector/InspectorHostActions.swift", "Shared/UI/Inspector/InspectorHostViewController.swift",
         "Shared/UI/WallpaperLibrarySheetPresentation.swift",
-            "Shared/UI/InspectorViewFactory.swift",
+            "Shared/UI/Inspector/InspectorViewFactory.swift",
             "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Modules/StaticImageLibrary/UI/SILInspectorView.swift",
             "Modules/Pixabay/Core/PixabayModels.swift", "Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
             "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
@@ -211,7 +211,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
         commands = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
         undo = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryRelationshipUndo.swift"
         popover = ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
-        image_browser = ROOT / "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift"
+        image_browser = ROOT / "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageBrowserController.swift"
         image_assembly = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
         composition = ROOT / "MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift"
@@ -297,9 +297,9 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
     def test_real_online_view_binds_initial_actions_through_coordinator_before_native_turn(self):
         sources = list(INSPECTOR_COORDINATOR_SOURCES) + [ROOT / "MyWallpaperX" / name for name in (
             "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
-            "Shared/UI/InspectorFadingScrollView.swift",
-            "Shared/UI/InspectorViewFactory.swift",
-            "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Shared/UI/OnlineImageInspectorView.swift")]
+            "Shared/UI/Inspector/InspectorFadingScrollView.swift",
+            "Shared/UI/Inspector/InspectorViewFactory.swift",
+            "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Modules/OnlineImages/UI/OnlineImageInspectorView.swift")]
         sources += [ROOT / "script/tests/fixtures" / name for name in (
             "library/OnlineImageLibraryAppStub.swift", "shared/NativeAppHarness.swift", "ui/InspectorOnlineFirstTurnChecks.swift")]
         routing = ROOT / "script/tests/fixtures/ui/WallpaperLibraryInspectorHarness.swift"

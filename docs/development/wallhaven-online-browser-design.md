@@ -82,7 +82,7 @@ flowchart LR
 |---|---|---|
 | 站点DTO、Query、client、按需详情 | `Modules/Wallhaven/Core/`、`Modules/Pixiv/Core/` | 网格布局、关系、播放计时 |
 | 图片值、两来源共用浏览会话、下载/发布 | `Core/OnlineImages/`；来源特定Query保留类型，不用任意字典抹平 | 站点认证、Shell页面、全库数据库 |
-| 两个浏览页及图片卡 | `Shared/UI/OnlineImageBrowserController.swift`、`OnlineImageGridItem.swift`，消费既有Grid/控件/Inspector | 第二个collection布局、缓存和播放状态 |
+| 两个浏览页及图片卡 | `Modules/OnlineImages/UI/OnlineImageBrowserController.swift`、`OnlineImageGridItem.swift`，消费既有Grid/控件/Inspector | 第二个collection布局、缓存和播放状态 |
 | 页面装配与能力路由 | `App/`显式装配；必要时按职责扩展现Composition，不继续往单文件堆分支 | service locator/插件注册平台 |
 | 用户关系与播放 | 原Workspace/Query/Commands/Store/Sequence | 远端全站扫描和认证 |
 

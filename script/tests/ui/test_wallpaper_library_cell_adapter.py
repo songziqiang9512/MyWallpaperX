@@ -29,7 +29,7 @@ class WallpaperLibraryCellAdapterTests(unittest.TestCase):
             "Core/Thumbnails/ThumbnailRequest.swift", "Core/Thumbnails/GridThumbnailDecoder.swift", "Shared/UI/WallpaperGridScrollView.swift")]
         sources.append(ROOT / "script/tests/fixtures/library/OnlineImageLibraryAppStub.swift")
         sources.append(ROOT / "script/tests/fixtures/ui/WallpaperLibraryCellAdapterHarness.swift")
-        card = ROOT / "MyWallpaperX/Shared/UI/OnlineImageGridItem.swift"
+        card = ROOT / "MyWallpaperX/Modules/OnlineImages/UI/OnlineImageGridItem.swift"
         commands = ROOT / "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
         inputs = sources + [card, commands]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
