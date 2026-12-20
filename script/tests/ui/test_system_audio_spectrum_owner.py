@@ -204,8 +204,8 @@ extension WallpaperEngine {
 class SystemAudioSpectrumOwnerTests(unittest.TestCase):
     def test_manager_seeds_spectrum_once_and_projects_real_changes_into_play_payloads(self):
         core = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core'
-        settings = (core / 'WallpaperManager+PlaybackSettings.swift').read_text()
-        manager = (core / 'WallpaperManager.swift').read_text()
+        settings = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift").read_text()
+        manager = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
         switching = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         application = (core / 'WallpaperManager+WallpaperApplication.swift').read_text()
         audio = (PLAYBACK / 'WallpaperEngine+SystemAudioSpectrum.swift').read_text()

@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0b553f4b9ddbbe4a71c92d6da6f9ae011bd35077a3323e833cd23aa78aa83052",
+        "sourceSHA256": "ba50ac18c27450675cc122b4e444cc4f6a799b892dafc21783092baac91b09bb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "跨来源切换接线与视频准备边界",
+        "scope": "播放状态与设置归属和测试输入",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
@@ -911,13 +911,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-20",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "54c8839f59abdd5d7a8cc4377eb30bb52b204355a1408545c867c3f345357057",
+        "sourceSHA256": "728564e4b3843b6220618361a90e6280bb5945a7db8ee811cc81212d2e32be30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对相机、视差与粒子同步、Surface 拓扑及 command-buffer 与具名输出的完成/退出边界。本次另核逐 stage 提交准入，以及准备和完成的 tail 投影边界。核实内嵌 WebM 转封装和发布终态接入现有请求退休屏障。另核 SceneScript owner fixed point、粒子空路径及退休集合。另核手动换图、覆盖重试与 Auto 升档的异步输入及真退休边界。另核已关闭文字 Store、在途栅格与已交快照各自资源所有权。 另核 Scene GPU 正常完成、suffix 重放与事务资源映射的逐项收据和原历史 pin 边界。另核单层可见性、环检测上界和旧索引身份回退。 另核 Puppet 同层四类 SceneScript owner 的共享骨查询派发、无接收者的矩阵准备与错误顺序。另核同帧 Puppet 的按屏姿态、光标 world 回退与粒子附件取用。",
-        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。SceneScript 此次只核 Swift owner 事务，Mac 原生 VM 路由与帧耗时待验。用户图只实证控制面对象的 ARC 释放；Mac 真实 ImageIO、Metal 和物理内存待验。文字复验未执行真实 CoreText、Metal 与进程内存测量。 收据检查为 Linux Swift 双档同输入对照，不代替 Apple Metal 实际发布/回滚验收。 Puppet 派发比较为 Linux Swift/QuickJS，原生多屏显示上的真实脚本与帧时间仍待验。稀疏姿态仅 CPU 阶段与隔离 QuickJS 路由，真实 AppKit 鼠标、Metal 提交和随粒子渲染待验。"
+        "scope": "播放状态与设置归属和测试输入",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },
     {

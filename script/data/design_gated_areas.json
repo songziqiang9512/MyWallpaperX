@@ -1004,7 +1004,7 @@
         "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift",
         "MyWallpaperX/Shell/Settings/AppKitSettingsView+Layout.swift",
         "MyWallpaperX/App/SettingsWindowController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift",
         "MyWallpaperX/App/PersonalSettingsImportCoordinator.swift",
         "MyWallpaperX/App/Library/WallpaperLibraryInspectorCoordinator.swift",
         "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
@@ -1239,7 +1239,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
+        "MyWallpaperX/App/Playback/WallpaperManager.swift"
       ],
       "contentPatterns": []
     },
@@ -1624,7 +1624,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
@@ -1714,7 +1714,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+UserTextures.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift"
       ],

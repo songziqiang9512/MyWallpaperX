@@ -27,7 +27,7 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     fixture_tree = Path(fixture_tree) if fixture_tree is not None else tree
     core = tree / "MyWallpaperX/Modules/VideoLibrary/Core"
     persistence = (core / "WallpaperManager+Persistence.swift").read_text()
-    manager = (core / "WallpaperManager.swift").read_text()
+    manager = (tree / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
     store = (core / "WallpaperIndexStore.swift").read_text()
     startup = (tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "VideoLibraryIndex.swift").read_text()
     fixture_path = fixture_tree / "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift"
@@ -120,9 +120,9 @@ extension WallpaperIndexStore {
     actual_store.write_text(store)
     model = tree / "MyWallpaperX/Models/VideoWallpaper.swift"
     inputs = [core / name for name in (
-        "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
+        "WallpaperManager+Persistence.swift", "WallpaperIndexStore.swift",
         "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift")]
-    inputs += [still_frame, tree / THUMBNAIL_CACHE, core.parent / "Preview" / "WallpaperManager+CachePipeline.swift",
+    inputs += [tree / "MyWallpaperX/App/Playback/WallpaperManager.swift", still_frame, tree / THUMBNAIL_CACHE, core.parent / "Preview" / "WallpaperManager+CachePipeline.swift",
         core.parent / "Preview" / "WallpaperManager+StaticFramePipeline.swift",
         Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",

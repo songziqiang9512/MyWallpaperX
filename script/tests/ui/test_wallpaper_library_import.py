@@ -57,7 +57,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     video_path = Path(import_processing_override) if import_processing_override is not None else core / 'WallpaperManager+ImportProcessing.swift'
     image_path = Path(sil_service_override) if sil_service_override is not None else tree / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
     fixture_path = fixture_tree / 'script/tests/fixtures/ui/WallpaperLibraryImportHarness.swift'
-    manager_path = core / 'WallpaperManager.swift'
+    manager_path = tree / "MyWallpaperX/App/Playback/WallpaperManager.swift"
     preview = core.parent / 'Preview'
     cache_path = preview / 'WallpaperManager+CachePipeline.swift'
     static_path = preview / 'WallpaperManager+StaticFramePipeline.swift'
@@ -235,7 +235,7 @@ class WallpaperLibraryImportTests(unittest.TestCase):
         startup_path = ROOT / 'MyWallpaperX/Core/LibraryCollections/LibraryCollectionsStartupAdmission.swift'
         gate_path = ROOT / 'MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift'
         navigation_path = ROOT / 'MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift'
-        settings_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift'
+        settings_path = ROOT / 'MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift'
         rotation_path = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift'
         inputs = [ROOT / p for p in paths] + [leaf_path, fixture_path, startup_path, gate_path,
                                             navigation_path, settings_path, rotation_path]

@@ -3934,7 +3934,7 @@
       "id": "video-settings-policy",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackPolicyController.swift"
       ],
       "modules": [
@@ -5581,7 +5581,7 @@
       "id": "video-selection-presentation",
       "patterns": [
         "MyWallpaperX/App/MainWindow/MainWindowMenuCommands.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
@@ -5696,7 +5696,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "script/tests/web/test_web_author_preparation.py",
         "script/tests/web/test_web_preparation_intent.py",
@@ -5898,7 +5898,7 @@
         "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
         "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
+        "MyWallpaperX/App/Playback/WallpaperManager.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",

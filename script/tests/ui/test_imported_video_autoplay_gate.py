@@ -193,9 +193,9 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
 
 
 def product_harness():
-    manager = (MANAGER / "WallpaperManager.swift").read_text()
+    manager = (REPO_ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
     routing = (REPO_ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
-    settings = (MANAGER / "WallpaperManager+PlaybackSettings.swift").read_text()
+    settings = (REPO_ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift").read_text()
     methods = [method(manager, signature) for signature in (
         "func beginPlaybackIntent(runtime: WallpaperRuntimeKind? = nil) -> UInt64",
     )]

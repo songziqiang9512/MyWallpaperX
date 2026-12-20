@@ -20,7 +20,7 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         source = product_harness().replace('struct VideoWallpaper {let path:String;var id:String{path}}', '')
         source = source.replace('import Foundation', 'import AppKit\nimport QuartzCore\nimport CryptoKit\nimport UniformTypeIdentifiers\nimport Foundation', 1)
         source = source.replace('var autoSwitchEnabled=true,randomInterval=', 'var volume: Double = 100\n        var autoSwitchEnabled=true,randomInterval=')
-        normalized = declaration((MANAGER / 'WallpaperManager.swift').read_text(), '    func normalizedPath(')
+        normalized = declaration((ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text(), '    func normalizedPath(')
         source = source.replace('func normalizedPath(_ path:String)->String{path}', normalized.strip(), 1)
         fields = '''
     var wallpaperIndexSaveEpoch: UInt64 = 0

@@ -24,7 +24,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         model = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
         fixture = ROOT / "script/tests/fixtures/library/VideoRemovalReceiptsHarness.swift"
         runtime = ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift"
-        manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
+        manager = ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift"
         images = ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"
         shared = [ROOT / "MyWallpaperX" / p for p in (
             "Models/WallpaperReference.swift", "Models/WallpaperSourceImportResult.swift",

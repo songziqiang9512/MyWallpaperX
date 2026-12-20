@@ -248,7 +248,7 @@ WEB_HARNESS_PATH = ROOT / "script/tests/fixtures/playback-lifecycle/WebPlaybackS
 
 class PlaybackSwitchEndpointTests(unittest.TestCase):
     def test_product_intent_cancels_preparation_after_advancing_epoch(self):
-        manager = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift").read_text()
+        manager = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
         assembly = (ROOT / "MyWallpaperX/App/MyWallpaperXApplication.swift").read_text()
         harness_source = r'''
 import Foundation
@@ -407,7 +407,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
         owner = owner.replace('var librarySequenceMode: WallpaperPlaybackSequence.Mode { .sequential }', '')
-        model = (MANAGER / 'WallpaperManager.swift').read_text()
+        model = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
         owner = owner.replace(source_block(owner, 'func normalizedPath('), source_block(model, 'func normalizedPath('))
         control = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackControl.swift").read_text()
         routing = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
@@ -422,7 +422,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         )))
         owner = owner.replace('@discardableResult func advanceLibraryPlayback(cause:WallpaperPlaybackCause)->Bool{timerFires += 1;return false}',
             'var fixturePlaybackMode: PlaybackMode = .sequential\n    func playbackMode() -> PlaybackMode { fixturePlaybackMode }')
-        settings = (MANAGER / 'WallpaperManager+PlaybackSettings.swift').read_text()
+        settings = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift").read_text()
         loop_projection = '\n'.join(source_block(settings, signature) for signature in (
             'func projectLoopPolicyToEngine(', 'func shouldLoopCurrentItemInEngine('))
         owner = owner.replace('    func shouldLoopCurrentItemInEngine()->Bool{true}',

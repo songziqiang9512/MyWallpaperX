@@ -12,7 +12,7 @@
 
 ## 目录更新与选择
 
-新增来源或重构 Manager 时，用现有目录交付能力与可用性。沿[目录更新](../../../../MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift)中的 `refreshPlaybackAvailability` 区分更新原队列与发起新选择。前者保留原成员与顺序，后者才有新的播放意图。核对待选和已提交票据、[轮换期限](../../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager%2BPlaybackSettings.swift)与[启动恢复](../../../../MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRestoration.swift)各自的修改范围。
+新增来源或重构 Manager 时，用现有目录交付能力与可用性。沿[目录更新](../../../../MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift)中的 `refreshPlaybackAvailability` 区分更新原队列与发起新选择。前者保留原成员与顺序，后者才有新的播放意图。核对待选和已提交票据、[轮换期限](../../../../MyWallpaperX/App/Playback/WallpaperManager%2BPlaybackSettings.swift)与[启动恢复](../../../../MyWallpaperX/App/Playback/WallpaperLibraryPlaybackRestoration.swift)各自的修改范围。
 
 一个有区分度的反例是混合列表正在播放 Web 时重扫视频库。核对当前桌面、候选和队列。若发生切换，按票据查定时轮换、失败恢复或新选择的来源，不能仅凭时间相邻归因。
 

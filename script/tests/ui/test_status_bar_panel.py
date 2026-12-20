@@ -68,7 +68,7 @@ class StatusBarPanelTests(unittest.TestCase):
             template = (ROOT / "script/tests/fixtures/ui/StatusBarPanelHarness.swift").read_text()
             reference = (ROOT / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
             template = template.replace("// PRODUCTION_MEDIA_KIND", declaration(reference, "nonisolated enum WallpaperMediaKind:"))
-            settings = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift").read_text()
+            settings = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift").read_text()
             template = template.replace("    // PRODUCTION_MANAGER_CYCLE", method(settings, "    func cyclePlaybackMode("))
             for marker, signature in [
                 ("PRODUCTION_CAPTURE", "    private func capturePresentation("),

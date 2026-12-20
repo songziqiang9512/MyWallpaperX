@@ -48,7 +48,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     """Compile real generator/path/clear owners; observe only copied API leaves."""
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     pipeline = core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift'
-    manager = core / 'WallpaperManager.swift'
+    manager = tree / "MyWallpaperX/App/Playback/WallpaperManager.swift"
     assets = core.parent / 'Preview/WallpaperManager+CacheAssets.swift'
     static_frames = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     import_processing = core / 'WallpaperManager+ImportProcessing.swift'
@@ -126,7 +126,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     ui = tree / 'MyWallpaperX/Modules/VideoLibrary/UI'
     shared = tree / 'MyWallpaperX/Shared/UI'
     generator_fixture = tree / 'script/tests/fixtures/library/VideoThumbnailGeneratorChecks.swift'
-    manager_file = core / 'WallpaperManager.swift'
+    manager_file = tree / "MyWallpaperX/App/Playback/WallpaperManager.swift"
     assets_file = core.parent / "Preview" / 'WallpaperManager+CacheAssets.swift'
     static_file = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     provider_file = ui / 'AppKitLibraryGridSupport.swift'
@@ -258,7 +258,7 @@ def thumbnail_path_methods(pipeline: str) -> list[str]:
 def with_actual_video_cache_paths(tree: Path, fixture: str) -> str:
     """Supply the real pure path owner to controlled Manager leaves."""
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
-    manager = (core / 'WallpaperManager.swift').read_text()
+    manager = (tree / "MyWallpaperX/App/Playback/WallpaperManager.swift").read_text()
     start = manager.index('    let thumbnailCacheDirectory:')
     field = manager[start:manager.index('\n\n', start)]
     pipeline = (core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift').read_text()
@@ -283,13 +283,13 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
     combined.write_text(fixture.read_text() + '\n' + shared)
     sources, hashes = prepare_video_thumbnail_generator_sources(tree, work, combined)
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
-    manager = core / 'WallpaperManager.swift'
+    manager = tree / "MyWallpaperX/App/Playback/WallpaperManager.swift"
     application = core / 'WallpaperManager+WallpaperApplication.swift'
     removal = core / 'WallpaperManager+Removal.swift'
     types = core / 'WallpaperLibrarySupport.swift'
     support = sources[-1]
     body = support.read_text()
-    playback_settings = core / 'WallpaperManager+PlaybackSettings.swift'
+    playback_settings = tree / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift"
     sync = tree / 'MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift'
     settings = declaration(manager.read_text(), '    @Published var settings:')
     body = body.replace('// ACTUAL_SETTINGS', settings.replace('@Published ', '').replace('WallpaperSettings', 'Settings'))
@@ -381,7 +381,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
         ui = ROOT / 'MyWallpaperX/Modules/VideoLibrary/UI'
         shared = ROOT / 'MyWallpaperX/Shared/UI'
         fixture = ROOT / 'script/tests/fixtures/library/VideoNilThumbnailChecks.swift'
-        inputs = [core / 'WallpaperManager.swift', core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift',
+        inputs = [ROOT / "MyWallpaperX/App/Playback/WallpaperManager.swift", core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift',
             ui / 'AppKitLibraryGridSupport.swift', ui / 'AppKitLibraryGridItemView.swift',
             ROOT / 'script/tests/fixtures/library/VideoCardProbeFields.swift', fixture, shared.parent / 'VideoStillFrame.swift', core.parent / "Preview" / 'VideoPreviewTasks.swift']
         before = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
@@ -455,7 +455,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             sources = [source, ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift", shared.parent / 'VideoStillFrame.swift', ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
                 ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift", ROOT / 'script/tests/fixtures/library/VideoVisiblePreviewRepairChecks.swift']
             prepared_fixture = work / 'VideoVisiblePreviewRepairChecks.swift'
-            normalizer = declaration((ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift').read_text(), '    func normalizedPath(')
+            normalizer = declaration((ROOT / 'MyWallpaperX/App/Playback/WallpaperManager.swift').read_text(), '    func normalizedPath(')
             prepared_fixture.write_text(with_actual_video_cache_paths(ROOT, sources[-1].read_text())
                 + '\nextension WallpaperManager {\n' + normalizer + '\n}\n')
             sources[-1] = prepared_fixture

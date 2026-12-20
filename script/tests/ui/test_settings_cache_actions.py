@@ -121,7 +121,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
         dependency = ROOT / "MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift"
         fixture = ROOT / "script/tests/fixtures/ui/SettingsCacheActionsHarness.swift"
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core"
-        playback = manager / "WallpaperManager+PlaybackSettings.swift"
+        playback = ROOT / "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift"
         persistence = manager / "WallpaperManager+Persistence.swift"
         app_delegate = ROOT / "MyWallpaperX/App/AppDelegate.swift"
         paths = [controller, settings, dependency, fixture, playback, persistence, app_delegate, SHORTCUT, Path(__file__).resolve()]

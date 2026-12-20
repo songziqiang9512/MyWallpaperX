@@ -27,7 +27,7 @@ class UIVolumeActionsTests(unittest.TestCase):
         status = app / "App/StatusBar/StatusBarController.swift"
         status_panel = app / "App/StatusBar/StatusBarPanelViewController.swift"
         settings = app / "Shell/Settings/AppKitSettingsView.swift"
-        manager = app / "Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift"
+        manager = app / "App/Playback/WallpaperManager+PlaybackSettings.swift"
         engine = app / "Core/Playback/WallpaperEngine.swift"
         events = engine.with_name("WallpaperEngine+DaemonEvents.swift")
         daemon = app / "Core/Playback/DaemonProtocol.swift"

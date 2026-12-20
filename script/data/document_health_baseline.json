@@ -30,7 +30,7 @@
         "基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收",
         "74-提取-steam-卡片的具体方法"
       ],
-      "preservedBodySHA256": "10449503dfe1f923168e78eb2cd567eecbee10f8a8f36a37705ad0c0993cb5eb",
+      "preservedBodySHA256": "5c9b5d5dea9dc56ae8adcabaa7cde33da0353c9e404cf1a7acf7fd1331177dc1",
       "originalBodySHA256": "180ec813275c27b185af098dac4f1e649e4dac7ee2520fb3b6ed6ef035c4d92a",
       "originalLines": 167,
       "originalBytes": 38851
@@ -149,8 +149,8 @@
     {
       "section": "archives",
       "path": "docs/history/development/main-window-playlists-foundation-2026-10-25.md",
-      "before": "bb077b4bfe3aaf7bea2f328c198cf2415fa323d46388707e9eb770b7fd00098a",
-      "after": "d28edba5dd70e4ba36e0aa6e1cd05f2439fd5f9226c68a872e2e04f658c07307",
+      "before": "d28edba5dd70e4ba36e0aa6e1cd05f2439fd5f9226c68a872e2e04f658c07307",
+      "after": "f950f57cef1f32da9489c69b91e56f35ca7335ffb6243b2fd499903193951ab7",
       "owner": "repository-maintainer",
       "reason": "仅同步源码移动后的相对链接，保留历史正文和锚点。",
       "decision": "docs/architecture/repository-map.md"
