@@ -53,6 +53,7 @@ class SceneSpotPreparedColorTests(unittest.TestCase):
             exe = folder / "check"
             compile_result = subprocess.run([
                 "swiftc", "-parse-as-library", str(source), str(plan), "-o", str(exe),
+                str(formats / "SceneAuthoredNumericInput.swift"),
                 str(formats / "SceneSpotLightDefinition.swift"), str(formats / "SceneDirectionalLightDefinition.swift"),
                 str(SCENE / "Systems/Properties/SceneDynamicSnapshot.swift"),
                 str(SCENE / "Systems/Properties/SceneDynamicLayerValues.swift"),

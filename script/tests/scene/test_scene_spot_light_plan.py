@@ -23,6 +23,7 @@ SOURCES = [SCENE_ROOT / path for path in [
     "Rendering/Geometry/SceneMatrix.swift",
     "Rendering/Geometry/SceneLayerWorldFrameResolver.swift",
     "Rendering/Geometry/SceneLayerDynamicWorldFrameResolver.swift",
+    "Format/SceneAuthoredNumericInput.swift",
     "Format/SceneSpotLightDefinition.swift",
     "Format/SceneDirectionalLightDefinition.swift",
     "Rendering/Lighting/SceneSpotLightPlan.swift",

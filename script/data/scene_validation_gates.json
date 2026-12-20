@@ -1081,6 +1081,26 @@
       ]
     },
     {
+      "id": "authored-numeric-input",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneAuthoredNumericInput.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDirectionalLightDefinition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDocument+NumericParsing.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDocument+ShaderValue.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePointLightDefinition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneSpotLightDefinition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneTubeLightDefinition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinition.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinitionParser.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleInitializer.swift",
+        "script/tests/scene/test_scene_authored_numeric_input.py",
+        "script/tests/fixtures/SceneAuthoredNumericInputHarness.swift"
+      ],
+      "modules": [
+        "test_scene_authored_numeric_input"
+      ]
+    },
+    {
       "id": "point-light-volume",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePointLightDefinition.swift",

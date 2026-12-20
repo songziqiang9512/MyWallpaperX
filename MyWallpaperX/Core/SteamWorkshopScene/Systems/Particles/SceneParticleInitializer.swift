@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 nonisolated enum SceneParticleInitializerKind: Equatable, Sendable {

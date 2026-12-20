@@ -45,6 +45,7 @@ SWIFT_SOURCES = [
     SOURCE_ROOT / "Format/ScenePointLightDefinition.swift",
     SOURCE_ROOT / "Format/SceneTubeLightDefinition.swift",
     SOURCE_ROOT / "Format/SceneSpotLightDefinition.swift",
+    SOURCE_ROOT / "Format/SceneAuthoredNumericInput.swift",
     SOURCE_ROOT / "Format/SceneDocument+NumericParsing.swift",
     SOURCE_ROOT / "Format/ScenePuppetAnimationLayer.swift",
     SOURCE_ROOT / "Format/SceneTimelineAnimation.swift",

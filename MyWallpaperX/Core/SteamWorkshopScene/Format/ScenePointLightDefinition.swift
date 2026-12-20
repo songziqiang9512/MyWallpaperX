@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 
 /// Loss-preserving point-light inputs consumed by the shared frame lighting
@@ -37,45 +36,22 @@ nonisolated struct ScenePointLightDefinition: Codable, Equatable {
         guard kind == "lpoint" || kind == "point" else { return nil }
         let shadow = SceneShadowCastIntent.parse(root["castshadow"])
         let volume: Volume?
-        if let density = number(resolvedValue(root["density"])), density >= 0,
-           let exponent = number(resolvedValue(root["volumetricsexponent"])), exponent >= 0 {
+        if let density = SceneAuthoredNumericInput.lightNumber(root["density"]), density >= 0,
+           let exponent = SceneAuthoredNumericInput.lightNumber(root["volumetricsexponent"]), exponent >= 0 {
             volume = Volume(density: density, exponent: exponent)
         } else {
             volume = nil
         }
         return ScenePointLightDefinition(
             kind: kind,
-            colorRGB: vector(resolvedValue(root["color"])),
-            intensity: number(resolvedValue(root["intensity"])),
-            radius: number(resolvedValue(root["radius"])),
-            castsVolumetrics: resolvedValue(root["castvolumetrics"]) as? Bool,
+            colorRGB: SceneAuthoredNumericInput.lightVector(root["color"]),
+            intensity: SceneAuthoredNumericInput.lightNumber(root["intensity"]),
+            radius: SceneAuthoredNumericInput.lightNumber(root["radius"]),
+            castsVolumetrics: SceneAuthoredNumericInput.lightValue(root["castvolumetrics"]) as? Bool,
             castsShadow: shadow == .enabled ? true : shadow == .disabled ? false : nil,
-            isSolid: resolvedValue(root["solid"]) as? Bool,
-            exponent: number(resolvedValue(root["exponent"])).flatMap { $0 >= 0 ? $0 : nil },
+            isSolid: SceneAuthoredNumericInput.lightValue(root["solid"]) as? Bool,
+            exponent: SceneAuthoredNumericInput.lightNumber(root["exponent"]).flatMap { $0 >= 0 ? $0 : nil },
             volume: volume
         )
-    }
-
-    /// Preserve the authored fallback carried by dynamic wrappers. Live
-    /// intensity publication remains a separate runtime capability.
-    private nonisolated static func resolvedValue(_ value: Any?) -> Any? {
-        (value as? [String: Any])?["value"] ?? value
-    }
-
-    private nonisolated static func number(_ value: Any?) -> Float? {
-        guard let number = value as? NSNumber,
-              CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        let result = number.floatValue
-        return result.isFinite ? result : nil
-    }
-
-    private nonisolated static func vector(_ value: Any?) -> [Float]? {
-        guard let string = value as? String else { return nil }
-        let tokens = string
-            .split(whereSeparator: { $0 == " " || $0 == "," || $0 == "\t" })
-        guard tokens.count == 3 else { return nil }
-        let values = tokens.compactMap { Float($0) }
-        return values.count == 3 && values.allSatisfy(\.isFinite)
-            ? values : nil
     }
 }

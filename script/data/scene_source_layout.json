@@ -1520,6 +1520,7 @@
     },
     "Format": {
       "files": [
+        "SceneAuthoredNumericInput.swift",
         "SceneBCTextureDecoder.swift",
         "SceneCompatibilityContext.swift",
         "SceneDirectionalLightDefinition.swift",

@@ -11,9 +11,7 @@ nonisolated extension SceneDocumentLoader {
             return floatVector(inner)
         }
         if let string = value as? String {
-            let parts = string.split { $0 == " " || $0 == "," || $0 == "\t" }
-            let values = parts.compactMap { Double($0).map(Self.saturatingFloat) }
-            return values.count == parts.count && !values.isEmpty ? values : nil
+            return SceneAuthoredNumericInput.parse(string) { Double($0).map(Self.saturatingFloat) }
         }
         return nil
     }

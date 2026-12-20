@@ -145,6 +145,7 @@ def _compile_and_run(name: str, *, source: str | None = None) -> dict:
                    SCENE / "Rendering/Geometry/SceneCaptureGeometry.swift",
                    SCENE / "Rendering/Geometry/SceneLayerCursorGeometry.swift",
                    SCENE / "Rendering/Composition/SceneOffscreenEffectRenderer+Capture.swift",
+                   SCENE / "Format/SceneAuthoredNumericInput.swift",
                    SCENE / "Format/SceneDocument+NumericParsing.swift",
                    SCENE / "Rendering/Composition/SceneMainPassEncoder.swift",
                    SCENE / "Rendering/Frame/SceneMetalRenderer+ClearColor.swift",

@@ -403,7 +403,7 @@ PIXEL_MAIN = r'''
 class SceneDirectionalShadowPixelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        sources = [getattr(model_fixture, name) for name in ['MODEL_SOURCE', 'SAMPLING_SOURCE', 'UV_TRANSFORM_SOURCE', 'DIRECTIONAL_LIGHT_SOURCE', 'POINT_LIGHT_SOURCE', 'TUBE_LIGHT_SOURCE', 'SPOT_LIGHT_SOURCE', 'LIGHT_SOURCE', 'VISIBILITY_SOURCE', 'DYNAMIC_SNAPSHOT_SOURCE', 'DYNAMIC_LAYER_VALUES_SOURCE', 'PERFORMANCE_COUNTER_SOURCE', 'MATERIAL_SOURCE', 'PIPELINE_SOURCE', 'SHADOW_SOURCE']] + [SCENE/'Runtime/Frame/SceneStaticModelMaterialBindings.swift']
+        sources = [getattr(model_fixture, name) for name in ['MODEL_SOURCE', 'SAMPLING_SOURCE', 'UV_TRANSFORM_SOURCE', 'NUMERIC_INPUT_SOURCE', 'DIRECTIONAL_LIGHT_SOURCE', 'POINT_LIGHT_SOURCE', 'TUBE_LIGHT_SOURCE', 'SPOT_LIGHT_SOURCE', 'LIGHT_SOURCE', 'VISIBILITY_SOURCE', 'DYNAMIC_SNAPSHOT_SOURCE', 'DYNAMIC_LAYER_VALUES_SOURCE', 'PERFORMANCE_COUNTER_SOURCE', 'MATERIAL_SOURCE', 'PIPELINE_SOURCE', 'SHADOW_SOURCE']] + [SCENE/'Runtime/Frame/SceneStaticModelMaterialBindings.swift']
         sources += model_fixture.MODEL_SUPPORT_SOURCES
         sources.append(SCENE/'Resources/Textures/SceneResourceBudget.swift')
         cls.vectors = freeze_vectors()
@@ -720,7 +720,7 @@ class SceneDirectionalShadowCasterPlaneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.vectors=skinny_plane_vectors()
-        sources=[getattr(model_fixture,name) for name in ['MODEL_SOURCE','SAMPLING_SOURCE','UV_TRANSFORM_SOURCE','DIRECTIONAL_LIGHT_SOURCE','POINT_LIGHT_SOURCE', 'TUBE_LIGHT_SOURCE','SPOT_LIGHT_SOURCE','LIGHT_SOURCE','VISIBILITY_SOURCE','DYNAMIC_SNAPSHOT_SOURCE','DYNAMIC_LAYER_VALUES_SOURCE','PERFORMANCE_COUNTER_SOURCE','MATERIAL_SOURCE','PIPELINE_SOURCE','SHADOW_SOURCE']]
+        sources=[getattr(model_fixture,name) for name in ['MODEL_SOURCE','SAMPLING_SOURCE','UV_TRANSFORM_SOURCE','NUMERIC_INPUT_SOURCE', 'DIRECTIONAL_LIGHT_SOURCE','POINT_LIGHT_SOURCE', 'TUBE_LIGHT_SOURCE','SPOT_LIGHT_SOURCE','LIGHT_SOURCE','VISIBILITY_SOURCE','DYNAMIC_SNAPSHOT_SOURCE','DYNAMIC_LAYER_VALUES_SOURCE','PERFORMANCE_COUNTER_SOURCE','MATERIAL_SOURCE','PIPELINE_SOURCE','SHADOW_SOURCE']]
         sources += [*model_fixture.MODEL_SUPPORT_SOURCES, SCENE/'Runtime/Frame/SceneStaticModelMaterialBindings.swift',SCENE/'Resources/Textures/SceneResourceBudget.swift']
         cls.report=run_swift(sources,'import Foundation\nimport Metal\nimport simd\n'+model_fixture.LIGHTING_STUB+skinny_plane_main(),label='skinny-caster-plane',metal_sources=[model_fixture.METAL_SOURCE],input_value=cls.vectors)
 

@@ -35,6 +35,8 @@
 | `visible` 与 `alpha` | 独立值与独立 consumer；透明、隐藏不能用来删除实例或资源定义 |
 | format/client version | 保留作者事实；只有实现明确消费的版本分支参与准入，不把未知版本号当全局播放许可 |
 
+相机、颜色、灯光、粒子与材质常量共用[作者数字文本扫描](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/SceneAuthoredNumericInput.swift)，空格、逗号、制表符仍按原 `Character` 边界识别。消费侧规则不合并：文档向量和粒子拒绝含无效 token 的字符串；灯光继续要求三个有限的 Float、只读取直接作者值；材质常量继续保留原文本及可识别的分量。数组、动态绑定和帧执行语义不变。
+
 动态创建、排序和销毁改变当前 topology，不能重写原始 SceneDocument。完整 current record 与出生资源分别保存；细节见[SceneScript](scenescript-api-coverage.md#layers)。
 
 <a id="effects"></a>

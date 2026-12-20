@@ -36,6 +36,7 @@ SWIFT_SOURCES = [
     SHADER_CONTRACT_RESOURCE_RESOLUTION_SOURCES["SceneJSONValue.swift"],
     SCENE_ROOT / "Format/SceneCompatibilityContext.swift",
     SCENE_ROOT / "Format/SceneDocument+ShaderValue.swift",
+    SCENE_ROOT / "Format/SceneAuthoredNumericInput.swift",
     SCENE_ROOT / "Format/SceneDocument+NumericParsing.swift",
     Path(__file__).resolve().parents[3] / "MyWallpaperX/Shared/WorkshopPropertyDisplayResolver.swift",
     SCENE_ROOT / "Format/SceneProject.swift",

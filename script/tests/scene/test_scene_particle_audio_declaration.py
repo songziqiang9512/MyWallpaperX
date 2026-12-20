@@ -216,6 +216,7 @@ class SceneParticleAudioDeclarationTests(unittest.TestCase):
             POSITION_AROUND_SOURCE,
             POSITION_BETWEEN_SOURCE,
             AUDIO_PLAN_SOURCE,
+            REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneAuthoredNumericInput.swift",
             PARSER_SOURCE,
             OPERATOR_PARSER_SOURCE,
             BOIDS_SOURCE,
