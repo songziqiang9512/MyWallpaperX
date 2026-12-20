@@ -54,11 +54,11 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
             sources = [ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift", shared / "GridThumbnailPrefetchDemand.swift", ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
                 ROOT / "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
                 ROOT / "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
-                core / "SteamWorkshopModels.swift", core / "SteamWorkshopPreviewImageSupport.swift",
-                core / "SteamWorkshopPreviewSource.swift", core / "SteamWorkshopPreviewRequestCoordinator.swift",
-                core / "SteamWorkshopPreviewSelection.swift",
-                core / "SteamWorkshopService+BrowseHydration.swift",
-                core / "SteamWorkshopDownloadThumbnailPipeline.swift",
+                core / "SteamWorkshopModels.swift", core / "Preview/SteamWorkshopPreviewImageSupport.swift",
+                core / "Preview/SteamWorkshopPreviewSource.swift", core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift",
+                core / "Preview/SteamWorkshopPreviewSelection.swift",
+                core / "Browse/SteamWorkshopService+BrowseHydration.swift",
+                core / "Preview/SteamWorkshopDownloadThumbnailPipeline.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
                 ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
                 ROOT / "script/tests/fixtures/ThumbnailReturnReuseChecks.swift"]
@@ -90,7 +90,7 @@ enum SteamWorkshopDownloadGridSupport {
             # Expose only scheduling state/queue to hold the real worker at a
             # deterministic boundary. Instrument its actual fingerprint call;
             # no loader, coalescing, cancellation or completion body is replaced.
-            prefetch_source = core / "SteamWorkshopService+BrowseHydration.swift"
+            prefetch_source = core / "Browse/SteamWorkshopService+BrowseHydration.swift"
             observed = prefetch_source.read_text().replace("private ", "")
             observed = observed.replace("steamWorkshopPreviewStillKey(for:", "checkedPrefetchKey(for:")
             prefetch_copy = work / prefetch_source.name
@@ -118,7 +118,7 @@ enum SteamWorkshopDownloadGridSupport {
             decoder_copy.write_text(decoder.replace(boundary, boundary +
                 '\n        ReuseInputObservation.counter.increment("input")', 1))
             sources[sources.index(decoder_source)] = decoder_copy
-            preview_source = core / "SteamWorkshopPreviewImageSupport.swift"
+            preview_source = core / "Preview/SteamWorkshopPreviewImageSupport.swift"
             preview = preview_source.read_text()
             boundary = "nonisolated func steamWorkshopPreviewImage(from data: Data, maxPixelSize: Int) -> NSImage? {"
             self.assertEqual(preview.count(boundary), 1)

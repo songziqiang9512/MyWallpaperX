@@ -40,8 +40,8 @@ class SteamDetailLayoutTests(unittest.TestCase):
                 ui / 'SteamWorkshopDetailText.swift', ui / 'SteamWorkshopAuthorAvatarLoader.swift',
                 ui / 'SteamWorkshopDetailFooterView.swift', ui / 'SteamWorkshopPreviewPlaceholderView.swift',
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',
-                core / 'SteamWorkshopPreviewSelection.swift',
-                core / 'SteamWorkshopDownloadProgress.swift', core / 'SteamWorkshopDetailRefreshSupport.swift',
+                core / 'Preview/SteamWorkshopPreviewSelection.swift',
+                core / 'Downloads/SteamWorkshopDownloadProgress.swift', core / 'Browse/SteamWorkshopDetailRefreshSupport.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift',
@@ -80,7 +80,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
             validation = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift')
             fragments += [declaration(validation, prefix) for prefix in [
                 'nonisolated enum SteamWorkshopWebDependencyStatus']]
-            fragments.append(declaration(read(core / 'SteamWorkshopPreviewImageSupport.swift'),
+            fragments.append(declaration(read(core / 'Preview/SteamWorkshopPreviewImageSupport.swift'),
                 'nonisolated func steamWorkshopLocalPreviewCacheKey('))
             fragments.append(declaration(read(ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift'), 'enum WallpaperCardProgressPalette'))
             service = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift')

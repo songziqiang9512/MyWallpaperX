@@ -7,7 +7,7 @@ import unittest
 from script.tests.steam.test_steam_library_transaction import CORE, ROOT, SOURCES
 from script.tests.steam.test_steam_library_interactions import method
 
-PROJECTION = CORE / "SteamWorkshopDownloadTaskProjection.swift"
+PROJECTION = CORE / "Downloads/SteamWorkshopDownloadTaskProjection.swift"
 
 
 class SteamDownloadTasksPopoverTests(unittest.TestCase):
@@ -188,8 +188,8 @@ struct SteamWorkshopDownloadRecord: Equatable {
     }
 }
 '''
-        job_store = (CORE / "SteamWorkshopJobStore.swift").read_text()
-        accessors = (CORE / "SteamWorkshopService+DownloadAccessors.swift").read_text()
+        job_store = (CORE / "Downloads/SteamWorkshopJobStore.swift").read_text()
+        accessors = (CORE / "Downloads/SteamWorkshopService+DownloadAccessors.swift").read_text()
         harness = harness.replace("// JOB_QUERIES", "\n".join(method(job_store, signature) for signature in [
             "    func failedJob(", "    var queuedCount:"]))
         harness = harness.replace("// DOWNLOAD_QUERIES", "\n".join(method(accessors, signature) for signature in [

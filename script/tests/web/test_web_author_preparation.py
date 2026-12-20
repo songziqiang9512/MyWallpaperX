@@ -498,14 +498,14 @@ def harness_source() -> str:
     pieces = [SUPPORT, (ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift').read_text(),
         (ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift').read_text(),
         'enum DedicatedWebWallpaperHostPlaceholderAdapter {\n' + source_block(bridge, 'static func normalizedNetworkBridgeHost(') + '\n}']
-    query = (CORE / 'SteamWorkshopQueryClient.swift').read_text()
+    query = (CORE / 'Browse/SteamWorkshopQueryClient.swift').read_text()
     pieces += [source_block(query, 'nonisolated struct ' + name + ':') for name in ('SteamWorkshopStagingLeaseIdentity', 'SteamWorkshopStagedReceipt')]
     pieces += [source_block(api, 'nonisolated struct ' + name + ':') for name in ('SteamWorkshopProjectGeneral', 'SteamWorkshopProject')]
     pieces += [source_block(validation, 'nonisolated enum SteamWorkshopWebSampleStructure'), source_block(grant, 'nonisolated struct WebWallpaperResourceGrant')]
-    reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
+    reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
     front = (WEB / 'SteamWorkshopService+WebValidation.swift').read_text()
     record = (WEB / 'SteamWorkshopDownloadRecord+Web.swift').read_text()
-    access = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
+    access = (CORE / 'Downloads/SteamWorkshopService+DownloadAccessors.swift').read_text()
     pieces += ['nonisolated extension SteamWorkshopDownloadRecord {\n' + '\n'.join(
         [method((CORE / 'SteamWorkshopModels.swift').read_text(), 'var requiredDependencyID:'), method(record, 'var isDependencyBackedWeb:')]) + '\n}']
     pieces += ['extension SteamWorkshopService {\n' + method(front, 'func webLaunchEntryIsValid(') + '\n' + method(access, 'func canLaunchDownloadRecord(') + '\n' + method(access, 'func cachedCanLaunchDownloadRecord(') + '\n}']

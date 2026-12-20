@@ -17,10 +17,10 @@ class ThumbnailCacheLeaseTests(unittest.TestCase):
             work = pathlib.Path(temporary)
             core = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
             sources = [ROOT / "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift", ROOT / "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift", pathlib.Path(os.environ.get("MWX_THUMBNAIL_CACHE_SOURCE", ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift")),
-                core / "SteamWorkshopPreviewRequestCoordinator.swift", core / "SteamWorkshopPreviewImageSupport.swift", core / "SteamWorkshopPreviewSource.swift", core / "SteamWorkshopModels.swift",
+                core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift", core / "Preview/SteamWorkshopPreviewImageSupport.swift", core / "Preview/SteamWorkshopPreviewSource.swift", core / "SteamWorkshopModels.swift",
                 ROOT / "script/tests/fixtures/SteamThumbnailLeaseChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
-            coordinator = core / "SteamWorkshopPreviewRequestCoordinator.swift"
+            coordinator = core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift"
             source = coordinator.read_text()
             self.assertEqual(source.count("Date()"), 3)
             self.assertEqual(source.count(".timeIntervalSinceNow"), 1)

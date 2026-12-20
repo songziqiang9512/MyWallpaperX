@@ -13,7 +13,7 @@ class SteamPlaybackLifetimeTests(unittest.TestCase):
         client = (ipc / 'SceneDaemonClient.swift').read_text()
         events = (ipc / 'SceneDaemonClient+Events.swift').read_text()
         storage = (ipc / 'SceneDaemonClient+ScriptStorage.swift').read_text()
-        reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
+        reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
         harness = r'''
 import AppKit

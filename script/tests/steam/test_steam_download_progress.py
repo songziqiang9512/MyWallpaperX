@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-SOURCE = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadProgress.swift"
+SOURCE = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift"
 
 
 class SteamDownloadProgressTests(unittest.TestCase):
@@ -163,7 +163,7 @@ import Foundation
 
     def test_ui_projection_does_not_publish_or_reload_the_grid(self):
         progress = SOURCE.read_text()
-        downloads = (ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift").read_text()
+        downloads = (ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift").read_text()
         cell = (ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift").read_text()
         support = (ROOT / "MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift").read_text()
         self.assertNotRegex(progress, r"final class SteamWorkshopDownloadProgressStore\s*:\s*ObservableObject")

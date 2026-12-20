@@ -98,7 +98,7 @@ class SteamGridUpdateTests(unittest.TestCase):
             source = work / 'ActualGrid.swift'
             # Only expose state for settling/geometry checks. Keep the real
             # provider, delegate, bindings and layout/snapshot scheduling.
-            downloads = (UI.parent / 'Core/SteamWorkshopService+DownloadAccessors.swift').read_text()
+            downloads = (UI.parent / 'Core/Downloads/SteamWorkshopService+DownloadAccessors.swift').read_text()
             lookups = method(downloads, '    func latestDownloadRecord(')
             owner = (UI.parent / 'Core/SteamWorkshopService.swift').read_text()
             projection = owner[owner.index('    private var gridDownloadPositions:'):owner.index('    var removingDownloadIDs:')]

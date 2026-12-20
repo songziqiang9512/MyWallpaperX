@@ -18,10 +18,10 @@ SOURCES = [*[ROOT / 'MyWallpaperX/Core/SteamWorkshopStorage' / name for name in 
            ROOT / 'MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift',
            ROOT / 'MyWallpaperX/Core/PlaybackControl/PlaybackResourceLifetime.swift',
            *[CORE / name for name in ('SteamServiceProtocol.swift', 'SteamServiceClient.swift',
-             'SteamWorkshopQueryClient.swift', 'SteamWorkshopLibraryTransaction.swift',
-             'SteamWorkshopLibraryTransaction+FailedVisibility.swift', 'SteamWorkshopLibraryPublication.swift',
-             'SteamWorkshopLibraryVersionLease.swift', 'SteamWorkshopJobStore.swift',
-             'SteamWorkshopDownloadProgress.swift')]]
+             'Browse/SteamWorkshopQueryClient.swift', 'Library/SteamWorkshopLibraryTransaction.swift',
+             'Library/SteamWorkshopLibraryTransaction+FailedVisibility.swift', 'Library/SteamWorkshopLibraryPublication.swift',
+             'Library/SteamWorkshopLibraryVersionLease.swift', 'Downloads/SteamWorkshopJobStore.swift',
+             'Downloads/SteamWorkshopDownloadProgress.swift')]]
 
 
 def assert_public_generation_name(test_case, directory_name, workshop_id):

@@ -22,12 +22,12 @@ class SteamDownloadAdmissionTests(unittest.TestCase):
 
     def test_service_admission(self):
         files = {
-            "SteamWorkshopService+Downloads.swift": [
+            "Downloads/SteamWorkshopService+Downloads.swift": [
                 "downloadWorkshopItem", "downloadAdmissionAccount", "canRequestDownload",
                 "startDownloadRequest", "enqueueDownloadRequest", "processNextQueuedDownloadIfPossible",
                 "cancelDownload", "cancelDownloadImmediately",
             ],
-            "SteamWorkshopService+DownloadAccessors.swift": ["currentAccountDownloadJob"],
+            "Downloads/SteamWorkshopService+DownloadAccessors.swift": ["currentAccountDownloadJob"],
             "SteamWorkshopService.swift": ["observeSteamAccountIdentityForPersonalSources"],
         }
         methods = []
@@ -215,11 +215,11 @@ METHODS
                 ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
                 ROOT / "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
                 *[CORE / name for name in ("SteamServiceProtocol.swift", "SteamServiceClient.swift", "SteamWorkshopServiceSupport.swift",
-                    "SteamWorkshopQueryClient.swift", "SteamWorkshopLibraryTransaction.swift",
-                    "SteamWorkshopLibraryTransaction+FailedVisibility.swift", "SteamWorkshopLibraryPublication.swift",
-                    "SteamWorkshopDownloadProgress.swift")],
+                    "Browse/SteamWorkshopQueryClient.swift", "Library/SteamWorkshopLibraryTransaction.swift",
+                    "Library/SteamWorkshopLibraryTransaction+FailedVisibility.swift", "Library/SteamWorkshopLibraryPublication.swift",
+                    "Downloads/SteamWorkshopDownloadProgress.swift")],
             ]
-            subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, dependencies), str(CORE / "SteamWorkshopJobStore.swift"),
+            subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, dependencies), str(CORE / "Downloads/SteamWorkshopJobStore.swift"),
                             str(harness), "-o", str(binary)], check=True, timeout=120)
             subprocess.run([str(binary), directory], check=True, timeout=15)
 

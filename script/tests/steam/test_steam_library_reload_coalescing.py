@@ -39,7 +39,7 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory(prefix='mwx-reload-coalescing-build-')
         folder = pathlib.Path(cls.build.name)
-        source = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        source = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         members = []
         for signature in (
             '    @discardableResult\n    func reloadInstalledItems() -> Task<Void, Never> {',
@@ -54,7 +54,7 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
                 assert member.count(marker) == 1
                 member = member.replace(marker, '        metadataReads += 1\n        return try Self.scanManagedDownloadSnapshots(')
             members.append(member)
-        members.append(extract((CORE / 'SteamWorkshopService+BrowseStateRecovery.swift').read_text(),
+        members.append(extract((CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text(),
                                '    func clearAllCachedState('))
         for signature in COALESCING_MEMBERS:
             member = extract(source, signature)
@@ -86,8 +86,8 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
                                 'nonisolated struct SteamWorkshopDownloadMetadataSnapshot:')
         model_sources = [CORE / 'SteamWorkshopModels.swift',
                          ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift']
-        observed = [pathlib.Path(__file__), CORE / 'SteamWorkshopService+DownloadLibrarySync.swift',
-                    CORE / 'SteamWorkshopService+BrowseStateRecovery.swift', CORE / 'SteamWorkshopAPIModels.swift',
+        observed = [pathlib.Path(__file__), CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift',
+                    CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift', CORE / 'SteamWorkshopAPIModels.swift',
                     *model_sources, *SOURCES]
         cls.input_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         harness = r'''

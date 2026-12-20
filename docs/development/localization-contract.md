@@ -378,7 +378,7 @@ Xcode 的 catalog 自动同步发生在 IDE 内。已核对 Xcode 27.2 的构建
 | 位置 | 内容 | 类别 | 原因 |
 |---|---|---|---|
 | `MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialShaderSchema+SamplerPurpose.swift` | `case "ui_editor_properties_framebuffer", "上一个"` | 内容兼容匹配 | 匹配 Wallpaper Engine 作者脚本中的属性标识 |
-| `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift` | `case "video", "视频", "视频壁纸"` 等分类 | 内容兼容匹配 | 匹配第三方内容元数据 |
+| `MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift` | `case "video", "视频", "视频壁纸"` 等分类 | 内容兼容匹配 | 匹配第三方内容元数据 |
 | `MyWallpaperX/Core/PlaybackControl/PlaybackDesktopInputAdmission.swift` | `ownerName == "Finder" \|\| ownerName == "访达"` | 内容兼容匹配 | 系统应用显示名随系统语言变化，按多值集合匹配 |
 | `MyWallpaperX/Models/WallpaperLibraryPage.swift` | `library.page.favorites` / `defaultValue: "Favorite"` | 稳定 key | 页面名「全部收藏」与收藏动作「收藏」同形异义，不能共用原文 key |
 

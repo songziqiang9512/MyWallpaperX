@@ -22,23 +22,23 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
 
     def run_behavior_harness(self, *, source_only):
         core = STEAM / 'Core'
-        watched = [core / 'SteamWorkshopService.swift', core / 'SteamWorkshopService+DownloadFiltering.swift',
-                   core / 'SteamWorkshopService+BrowseStateRecovery.swift',
-                   core / 'SteamWorkshopService+LibraryRecords.swift',
+        watched = [core / 'SteamWorkshopService.swift', core / 'Downloads/SteamWorkshopService+DownloadFiltering.swift',
+                   core / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift',
+                   core / 'Library/SteamWorkshopService+LibraryRecords.swift',
                    ROOT / 'MyWallpaperX/Models/WallpaperReference.swift', ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
                    ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
                    ROOT / 'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift',
                    core / 'SteamWorkshopModels.swift', ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift',
                    ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                    ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
-                   core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift',
-                   core / 'SteamWorkshopDownloadProgress.swift']
+                   core / 'Browse/SteamWorkshopBrowseFilters.swift', core / 'Browse/SteamWorkshopAgeRatingSupport.swift',
+                   core / 'Downloads/SteamWorkshopDownloadProgress.swift']
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in watched}
         service = (core / 'SteamWorkshopService.swift').read_text()
-        filtering = (core / 'SteamWorkshopService+DownloadFiltering.swift').read_text()
+        filtering = (core / 'Downloads/SteamWorkshopService+DownloadFiltering.swift').read_text()
         steam_methods = method(service, '    private func refreshDownloadIntentProjection(')
         steam_methods += '\n' + method(service, '    private func observeDownloadJobStoreForProjection(')
-        records = (core / 'SteamWorkshopService+LibraryRecords.swift').read_text()
+        records = (core / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
         steam_methods += '\n' + method(records, '    func upsertTransientRecord(')
         steam_methods += '\n' + '\n'.join(method(filtering, signature) for signature in [
             '    func excludedDownloadReferences(',
@@ -52,7 +52,7 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
         steam_methods = steam_methods.replace('downloadJobStore.history.lazy', 'downloadJobStore.historyForProjection.lazy')
         template = (ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift').read_text()
         template = template.replace('// ACTUAL_BROWSER_CONTENT_MODE', method(service, '    @Published var browserContentMode:'))
-        recovery = method((core / 'SteamWorkshopService+BrowseStateRecovery.swift').read_text(), '    func clearAllCachedState(')
+        recovery = method((core / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text(), '    func clearAllCachedState(')
         start = recovery.index('        suppressAutomaticBrowseNavigation = true')
         end = recovery.index('        suppressAutomaticBrowseNavigation = false', start) + len('        suppressAutomaticBrowseNavigation = false')
         template = template.replace('// ACTUAL_BROWSER_FILTER_RESET', recovery[start:end])
@@ -72,8 +72,8 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
             binary = work / 'toolbar-behaviors'
             sources = [source, ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
-                       core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift',
-                       core / 'SteamWorkshopDownloadProgress.swift',
+                       core / 'Browse/SteamWorkshopBrowseFilters.swift', core / 'Browse/SteamWorkshopAgeRatingSupport.swift',
+                       core / 'Downloads/SteamWorkshopDownloadProgress.swift',
                        *[ROOT / p for p in ['MyWallpaperX/Models/WallpaperReference.swift',
                           'MyWallpaperX/Models/WallpaperContent.swift', 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
                           'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift']]]

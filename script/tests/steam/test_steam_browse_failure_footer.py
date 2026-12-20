@@ -19,7 +19,7 @@ class SteamBrowseFailureFooterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mwx-steam-footer-") as folder:
             binary = Path(folder) / "steam-browse-footer"
             fixture = Path(folder) / "Checks.swift"
-            actual = declaration((CORE / "SteamWorkshopService+BrowsePageLoading.swift").read_text(),
+            actual = declaration((CORE / "Browse/SteamWorkshopService+BrowsePageLoading.swift").read_text(),
                                  "    func retryLoadingMoreBrowserItems()")
             fixture.write_text((ROOT / "script/tests/fixtures/SteamBrowseFooterHarness.swift").read_text()
                                .replace("// ACTUAL_RETRY", actual))
@@ -41,8 +41,8 @@ class SteamBrowseFailureFooterTests(unittest.TestCase):
 
     def test_scroll_continuation_reuses_current_pagination_owner(self):
         service = (CORE / "SteamWorkshopService.swift").read_text()
-        browse = (CORE / "SteamWorkshopService+SteamKitBrowse.swift").read_text()
-        page_loading = (CORE / "SteamWorkshopService+BrowsePageLoading.swift").read_text()
+        browse = (CORE / "Browse/SteamWorkshopService+SteamKitBrowse.swift").read_text()
+        page_loading = (CORE / "Browse/SteamWorkshopService+BrowsePageLoading.swift").read_text()
         grid = (UI / "AppKitSteamWorkshopBrowserGridView.swift").read_text()
         components = (UI / "AppKitSteamWorkshopBrowserFooterComponents.swift").read_text()
 

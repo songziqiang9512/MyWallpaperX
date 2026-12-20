@@ -148,12 +148,12 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 with self.subTest(name=name): self.assertIs(value, True)
 
     def test_detail_repair_and_author_navigation(self):
-        browse = (CORE / 'SteamWorkshopService+SteamKitBrowse.swift').read_text()
-        detail = (CORE / 'SteamWorkshopService+ItemDetailPresentation.swift').read_text()
-        nav = (CORE / 'SteamWorkshopService+BrowseNavigation.swift').read_text()
-        download = (CORE / 'SteamWorkshopService+DownloadSelection.swift').read_text()
-        loading = (CORE / 'SteamWorkshopService+BrowsePageLoading.swift').read_text()
-        recovery = (CORE / 'SteamWorkshopService+BrowseStateRecovery.swift').read_text()
+        browse = (CORE / 'Browse/SteamWorkshopService+SteamKitBrowse.swift').read_text()
+        detail = (CORE / 'Browse/SteamWorkshopService+ItemDetailPresentation.swift').read_text()
+        nav = (CORE / 'Browse/SteamWorkshopService+BrowseNavigation.swift').read_text()
+        download = (CORE / 'Downloads/SteamWorkshopService+DownloadSelection.swift').read_text()
+        loading = (CORE / 'Browse/SteamWorkshopService+BrowsePageLoading.swift').read_text()
+        recovery = (CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text()
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
         api = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
         view = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift').read_text()
@@ -175,7 +175,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 'struct SteamWorkshopAuthorReturnContext',
                 'enum SteamWorkshopBrowseSection', 'struct SteamWorkshopSearchOrder',
                 'nonisolated struct SteamWorkshopDetailCacheSnapshot']]
-            cache = (CORE/'SteamWorkshopService+LibraryRecords.swift').read_text()
+            cache = (CORE/'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
             fragments.append('enum DiskCacheProbe {\n'
                 'enum Constants { static let detailCacheTTL: TimeInterval = 86400 }\n'
                 'static func detailCacheFileURL(id: String) -> URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"]!).appendingPathComponent(id + ".json") }\n'
@@ -203,18 +203,18 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                     '    func returnToDiscoveryBrowse(', '    func requestSteamWorkshopBrowserSelection(',
                     '    func updateDisplayedBrowserItems(',
                     '    func makeDiscoveryBrowseSnapshot(', '    func restoreDiscoveryBrowseSnapshot(']],
-                method((CORE/'SteamWorkshopService+BrowseHydration.swift').read_text(), '    func mergeBrowserItem('),
-                *[method((CORE/'SteamWorkshopService+BrowseFetching.swift').read_text(), start)
+                method((CORE/'Browse/SteamWorkshopService+BrowseHydration.swift').read_text(), '    func mergeBrowserItem('),
+                *[method((CORE/'Browse/SteamWorkshopService+BrowseFetching.swift').read_text(), start)
                   for start in ['    func prepareForBrowserEntry(', '    func navigateToBrowse(']],
                 *[method(download, start) for start in ['    func dismissDownloadInspector(',
                     '    func presentDownloadInspector(']],
                 method((CORE/'SteamWorkshopService.swift').read_text(), '    private func observeSteamAccountIdentityForPersonalSources('),
                 method(recovery, '    func updateBrowserScrollMetrics('),
                 method(recovery, '    func consumePendingBrowserScrollRestoreOffset('),
-                method((CORE/'SteamWorkshopService+URLBuilders.swift').read_text(), '    nonisolated static func makeDetailURL('),
+                method((CORE/'Browse/SteamWorkshopService+URLBuilders.swift').read_text(), '    nonisolated static func makeDetailURL('),
                 method(loading, '    var allowsAutomaticBrowserContinuation:'),
                 method(loading, '    func retryLoadingMoreBrowserItems('),
-                method((CORE/'SteamWorkshopService+LibraryRecords.swift').read_text(), '    nonisolated static func creatorID(')
+                method((CORE/'Library/SteamWorkshopService+LibraryRecords.swift').read_text(), '    nonisolated static func creatorID(')
             ]) + '\nfunc openDownload(_ item: SteamWorkshopBrowserItem) { presentDownloadInspector(item) }\n}')
             grid = (ROOT/'MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift').read_text()
             fragments.append('extension GridProbe {\n' + method(grid, '    private func checkLoadMore(')
@@ -231,9 +231,9 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 ROOT/'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift',
                 ROOT/'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift',
                 *[CORE/name for name in ['SteamServiceProtocol.swift', 'SteamServiceClient.swift',
-                    'SteamWorkshopQueryClient.swift', 'SteamWorkshopSubscriptionStore.swift',
-                    'SteamWorkshopBrowseFilters.swift', 'SteamWorkshopAgeRatingSupport.swift',
-                    'SteamWorkshopDetailRefreshSupport.swift',
+                    'Browse/SteamWorkshopQueryClient.swift', 'Downloads/SteamWorkshopSubscriptionStore.swift',
+                    'Browse/SteamWorkshopBrowseFilters.swift', 'Browse/SteamWorkshopAgeRatingSupport.swift',
+                    'Browse/SteamWorkshopDetailRefreshSupport.swift',
                     'SteamWorkshopService+ParsingUtilities.swift']], actual, fixture]
             binary = work/'check'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library',

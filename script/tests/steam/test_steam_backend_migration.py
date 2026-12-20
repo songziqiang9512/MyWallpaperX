@@ -11,9 +11,9 @@ CORE = MODULE / "Core"
 
 class SteamBackendMigrationTests(unittest.TestCase):
     def test_every_product_browse_context_has_one_structured_route(self):
-        route = (CORE / "SteamWorkshopService+SteamKitBrowse.swift").read_text()
-        fetching = (CORE / "SteamWorkshopService+BrowseFetching.swift").read_text()
-        pagination = (CORE / "SteamWorkshopService+BrowsePageLoading.swift").read_text()
+        route = (CORE / "Browse/SteamWorkshopService+SteamKitBrowse.swift").read_text()
+        fetching = (CORE / "Browse/SteamWorkshopService+BrowseFetching.swift").read_text()
+        pagination = (CORE / "Browse/SteamWorkshopService+BrowsePageLoading.swift").read_text()
 
         self.assertNotIn("isSteamKitBrowseEnabled", route + fetching + pagination)
         self.assertNotIn("mwx-legacy-steam-browse", route + fetching + pagination)
@@ -23,7 +23,7 @@ class SteamBackendMigrationTests(unittest.TestCase):
         self.assertIn("case .details", route)
         self.assertIn("queryClient.author", route)
         self.assertIn("queryClient.details", route)
-        presentation = (CORE / "SteamWorkshopService+ItemDetailPresentation.swift").read_text()
+        presentation = (CORE / "Browse/SteamWorkshopService+ItemDetailPresentation.swift").read_text()
         self.assertGreaterEqual(presentation.count("fetchWorkshopItemViaSteamKit"), 2)
         self.assertNotIn("fetchPublishedFileDetails", presentation)
 
@@ -61,7 +61,7 @@ class SteamBackendMigrationTests(unittest.TestCase):
 
     def test_structured_details_publish_dependency_and_creator_identity(self):
         helper = (ROOT / "SteamService/WorkshopQueries.cs").read_text()
-        client = (CORE / "SteamWorkshopQueryClient.swift").read_text()
+        client = (CORE / "Browse/SteamWorkshopQueryClient.swift").read_text()
         self.assertIn("return_children = true", helper)
         self.assertIn("includechildren = true", helper)
         self.assertIn("dependencyIds", helper)
@@ -72,7 +72,7 @@ class SteamBackendMigrationTests(unittest.TestCase):
         self.assertIn("Set(dependencyIds).count == dependencyIds.count", client)
 
     def test_public_web_links_remain_display_actions_only(self):
-        links = (CORE / "SteamWorkshopService+URLBuilders.swift").read_text()
+        links = (CORE / "Browse/SteamWorkshopService+URLBuilders.swift").read_text()
         self.assertIn("makeDetailURL", links)
         self.assertIn("normalizedAuthorWorkshopURL", links)
         self.assertNotIn("URLSession", links)

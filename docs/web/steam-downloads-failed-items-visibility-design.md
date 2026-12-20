@@ -13,10 +13,10 @@
 
 ## 当前事实与证据
 
-- `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift:9` 的过滤入口在 `:11` 只接受 `.ready`；`:28` 再做搜索，`:43` 排序。
+- `MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift:9` 的过滤入口在 `:11` 只接受 `.ready`；`:28` 再做搜索，`:43` 排序。
 - 同文件 `:67` 的 selection sanitation 仅以 displayed IDs 约束；放开数据源必须同时定义各批量操作的适用集合。
 - `MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopDownloadsGridView.swift:244` 以可见 ID 数控制空态；`:631` 已有 ready/retry/cancel 主动作分流，不能重造另一套重试。
-- `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift:104` 已按账号匹配失败 job 后推进 attempt；`:416`/`:429` 记录失败状态。跨账号不能接管旧失败意图。
+- `MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift:104` 已按账号匹配失败 job 后推进 attempt；`:416`/`:429` 记录失败状态。跨账号不能接管旧失败意图。
 
 ## owner
 

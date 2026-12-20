@@ -623,7 +623,7 @@
         "script/tests/scene/test_scene_daemon_protocol.py",
         "script/tests/steam/test_steam_playback_lifetime.py",
         "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/App/Debug/DebugSceneStartupMeasurement.swift",
         "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner+Startup.swift",
         "script/tests/scene/test_scene_startup_cross_runtime.py",
@@ -697,18 +697,18 @@
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamServiceProtocol.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamServiceClient.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamAuthRoute.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Account/SteamAuthRoute.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamHelperIdleReaper.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction+FailedVisibility.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopQueryClient.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction+FailedVisibility.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopQueryClient.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadLibrarySync.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadSelection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+HelperIdleReaping.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "script/tests/fixtures/SteamDownloadExecutionHarness.swift",
         "script/tests/fixtures/SteamReadyUpdateDeletionFixture.swift",
@@ -3674,9 +3674,9 @@
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailPreviewSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailText.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadThumbnailPipeline.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopDownloadThumbnailPipeline.swift",
         "script/tests/fixtures/SteamDetailInvalidationHarness.swift",
         "script/tests/fixtures/SteamDetailInvalidationSupport.swift",
         "script/tests/fixtures/SteamPreviewLifecycleHarness.swift",
@@ -3943,12 +3943,12 @@
     {
       "id": "steam-library-publication",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction+FailedVisibility.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryPublication.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryVersionLease.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadLibrarySync.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction+FailedVisibility.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryPublication.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryVersionLease.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopSceneInspectionController.swift",
@@ -3964,9 +3964,9 @@
     {
       "id": "steam-library-shell-actions",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseNavigation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
         "MyWallpaperX/Shell/AppKitMainSplitView.swift",
         "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift"
@@ -3978,7 +3978,7 @@
     {
       "id": "steam-html-entry-resolution",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
         "script/tests/steam/test_steam_html_entry_resolution.py",
         "script/tests/fixtures/SteamHTMLResolutionHarness.swift"
       ],
@@ -4436,8 +4436,8 @@
       "id": "thumbnail-cache-consumer-lifetime",
       "patterns": [
         "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewRequestCoordinator.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "script/tests/fixtures/SteamThumbnailLeaseChecks.swift"
@@ -4450,10 +4450,10 @@
       "id": "steam-grid-membership-updates",
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadSelection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+SteamKitBrowse.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopSubscriptionStore.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseNavigation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopSubscriptionStore.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
@@ -4476,11 +4476,11 @@
       "id": "library-toolbar-interactions",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadSelection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+SteamKitBrowse.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController*.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift",
@@ -4511,9 +4511,9 @@
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadLibrarySync.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Actions.swift",
         "script/tests/fixtures/SteamDownloadSortingHarness.swift",
         "script/tests/fixtures/SteamDownloadExecutionHarness.swift",
@@ -4594,20 +4594,20 @@
     {
       "id": "steam-detail-author-navigation",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDetailRefreshSupport.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadSelection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+SteamKitBrowse.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+ItemDetailPresentation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopDetailRefreshSupport.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseNavigation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseHydration.swift",
         "script/tests/steam/test_steam_detail_navigation.py",
         "script/tests/fixtures/SteamDetailNavigationHarness.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseFetching.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseFetching.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowserFooterSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Configuration.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseStateRecovery.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowsePageLoading.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowsePageLoading.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift"
@@ -4815,7 +4815,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModel*.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRuntime*.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneCapabilityProfile.swift",
@@ -5346,16 +5346,16 @@
         "MyWallpaperX/Core/Thumbnails/DecodedThumbnailMemoryCache.swift",
         "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift",
         "MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSelection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseHydration.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSource.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSelection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseHydration.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "script/tests/ui/test_thumbnail_return_reuse.py",
         "script/tests/fixtures/ThumbnailReturnReuseChecks.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+ItemDetailPresentation.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
@@ -5364,8 +5364,8 @@
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseStateRecovery.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewRequestCoordinator.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItem+Presentation.swift",
@@ -5482,7 +5482,7 @@
     {
       "id": "steam-query-models",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopBrowseFilters.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopBrowseFilters.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopServiceSupport.swift"
       ],
       "modules": [
@@ -5493,7 +5493,7 @@
     {
       "id": "steam-query-scheduling",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopQueryClient.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopQueryClient.swift"
       ],
       "modules": [
         "test_steam_queries",
@@ -5503,9 +5503,9 @@
     {
       "id": "steam-download-read-projection",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadTaskProjection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadTaskProjection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
         "script/tests/steam/test_steam_download_tasks_popover.py"
       ],
       "modules": [
@@ -5545,8 +5545,8 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
@@ -5611,7 +5611,7 @@
     {
       "id": "steam-download-thumbnail-generation",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadThumbnailPipeline.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopDownloadThumbnailPipeline.swift",
         "script/tests/steam/test_steam_download_thumbnail_pipeline.py"
       ],
       "modules": [
@@ -5691,7 +5691,7 @@
         "MyWallpaperX/Models/VideoWallpaper.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayLibraryContentProjection.swift",
         "script/tests/ui/test_user_collections_store.py",
         "script/tests/ui/test_user_collections_sqlite_fault.py",
@@ -5842,12 +5842,12 @@
         "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryContent.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift",
         "script/tests/ui/test_wallpaper_library_catalog.py",
         "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift",
         "script/tests/fixtures/WallpaperLibraryCatalogSupport.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowserSupport.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowserSupport.swift"
       ],
       "modules": [
         "test_wallpaper_library_catalog",
@@ -6022,7 +6022,7 @@
         "MyWallpaperX/App/WallpaperLibraryInspectorCoordinator.swift",
         "MyWallpaperX/App/WallpaperLibraryDownloadRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Integration.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService+SourcePage.swift",
         "script/tests/ui/test_wallpaper_library_download_recovery.py",
         "script/tests/fixtures/WallpaperLibraryDownloadRecoveryHarness.swift",
@@ -6326,7 +6326,7 @@
     {
       "id": "steam-legacy-record-discovery",
       "patterns": [
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
         "script/tests/steam/test_steam_library_legacy_discovery.py",
         "script/tests/fixtures/SteamLibraryLegacyDiscoveryChecks.swift"
       ],

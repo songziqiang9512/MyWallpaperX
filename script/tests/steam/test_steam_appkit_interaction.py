@@ -936,7 +936,7 @@ enum GridThumbnailDecoder {
         remote = (ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift').read_text()
         decoder = (ROOT / 'MyWallpaperX/Core/Thumbnails/GridThumbnailDecoder.swift').read_text()
         cache = (ROOT / 'MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift').read_text()
-        steam = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
+        steam = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
         for marker, content in {
             '// ACTUAL_CONTROLLER_METHODS': '\n'.join(method(controller, signature) for signature in (
                 '    func makePopoverController(', '    private func steamPreviewURL(',

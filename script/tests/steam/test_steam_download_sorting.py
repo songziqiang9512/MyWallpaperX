@@ -16,8 +16,8 @@ class SteamDownloadSortingTests(unittest.TestCase):
     def test_project_preview_reuses_one_decoded_input_and_keeps_selection_order(self):
         models = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
         browser = (CORE / 'SteamWorkshopModels.swift').read_text()
-        records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
-        sync = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
+        sync = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         declarations = '\n'.join(method(models, name) for name in (
             'nonisolated struct SteamWorkshopProjectGeneral:',
             'nonisolated struct SteamWorkshopProject:',
@@ -26,7 +26,7 @@ class SteamDownloadSortingTests(unittest.TestCase):
             'nonisolated enum SteamWorkshopPreviewAssetKind:',
             'nonisolated struct SteamWorkshopDetailField:',
             'nonisolated struct SteamWorkshopBrowserItem:'))
-        declarations += '\n' + method((CORE / 'SteamWorkshopLibraryTransaction.swift').read_text(),
+        declarations += '\n' + method((CORE / 'Library/SteamWorkshopLibraryTransaction.swift').read_text(),
             'nonisolated struct SteamWorkshopLibraryCommit:')
         loader = method(records, '    nonisolated static func loadWorkshopProject(')
         self.assertEqual(loader.count('Data(contentsOf: projectFileURL,'), 1)
@@ -183,11 +183,11 @@ nonisolated enum ReadProbe {
                     self.assertTrue(passed)
 
     def test_first_download_date_and_exact_local_bytes(self):
-        records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
-        sync = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
+        sync = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         parsing = (CORE / 'SteamWorkshopService+ParsingUtilities.swift').read_text()
         metadata = method((CORE / 'SteamWorkshopAPIModels.swift').read_text(), 'struct SteamWorkshopDownloadMetadataSnapshot')
-        commit = method((CORE / 'SteamWorkshopLibraryTransaction.swift').read_text(), 'nonisolated struct SteamWorkshopLibraryCommit')
+        commit = method((CORE / 'Library/SteamWorkshopLibraryTransaction.swift').read_text(), 'nonisolated struct SteamWorkshopLibraryCommit')
         methods = '\n'.join(method(records, signature) for signature in [
             '    nonisolated static func localDownloadStatistics(', '    nonisolated static func localCreationDate(',
             '    nonisolated static func localFileSizeBytes(', '    nonisolated static func directoryTotalBytes('])

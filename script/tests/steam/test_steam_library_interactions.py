@@ -18,12 +18,12 @@ def method(source, signature):
 class SteamLibraryInteractionTests(unittest.TestCase):
     def test_local_content_queue_actions_and_author_route(self):
         ui = (ROOT / 'MyWallpaperX/App/DownloadTasksController.swift').read_text()
-        navigation = (CORE / 'SteamWorkshopService+BrowseNavigation.swift').read_text()
+        navigation = (CORE / 'Browse/SteamWorkshopService+BrowseNavigation.swift').read_text()
         shell = (ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift').read_text()
         pages = (ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift').read_text()
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
-        records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
-        downloads = (CORE / 'SteamWorkshopService+Downloads.swift').read_text()
+        records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
+        downloads = (CORE / 'Downloads/SteamWorkshopService+Downloads.swift').read_text()
         scene_project = (ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Format/SceneProject.swift').read_text()
         harness = r'''
 import AppKit
@@ -303,7 +303,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
             source.write_text(harness)
             binary = root / 'test'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', *map(str, SOURCES),
-                str(CORE / 'SteamWorkshopDownloadTaskProjection.swift'),
+                str(CORE / 'Downloads/SteamWorkshopDownloadTaskProjection.swift'),
                 *[str(ROOT / 'MyWallpaperX' / name) for name in (
                     'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/DownloadTask.swift',
                     'Core/OnlineImages/OnlineImageModels.swift', 'Modules/Downloads/Core/DownloadTaskProjection.swift')],

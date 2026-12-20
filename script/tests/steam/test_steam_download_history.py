@@ -7,7 +7,7 @@ import unittest
 
 from script.tests.steam.test_steam_library_transaction import CORE, SOURCES
 
-PROJECTION = CORE / "SteamWorkshopDownloadTaskProjection.swift"
+PROJECTION = CORE / "Downloads/SteamWorkshopDownloadTaskProjection.swift"
 
 
 class SteamDownloadHistoryTests(unittest.TestCase):

@@ -84,10 +84,10 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             sources, proof = prepare_legacy_discovery_sources(ROOT, work)
             owner = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
             app_service = (owner / "SteamWorkshopService.swift").read_text()
-            sync = (owner / "SteamWorkshopService+DownloadLibrarySync.swift").read_text()
-            records = (owner / "SteamWorkshopService+LibraryRecords.swift").read_text()
-            content = (owner / "SteamWorkshopService+LibraryContent.swift").read_text()
-            access = (owner / "SteamWorkshopService+DownloadAccessors.swift").read_text()
+            sync = (owner / "Library/SteamWorkshopService+DownloadLibrarySync.swift").read_text()
+            records = (owner / "Library/SteamWorkshopService+LibraryRecords.swift").read_text()
+            content = (owner / "Library/SteamWorkshopService+LibraryContent.swift").read_text()
+            access = (owner / "Downloads/SteamWorkshopService+DownloadAccessors.swift").read_text()
             validation = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift"
             read = declaration(sync, "    nonisolated static func scanManagedDownloadSnapshots(")
             marker = "                                                matchingItemID: matchingItemID) { itemID, data in"
@@ -146,7 +146,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
     let currentItem: SteamWorkshopBrowserItem
 """ + declaration(detail.read_text(), "    var resolvedFileSizeText:") + "\n}\n"
             generated.write_text(builder.replace("@MainActor final class SteamWorkshopService {}", fields, 1))
-            rating = owner / "SteamWorkshopAgeRatingSupport.swift"
+            rating = owner / "Browse/SteamWorkshopAgeRatingSupport.swift"
             generated.write_text(generated.read_text() + "\n" + declaration(rating.read_text(), "nonisolated enum SteamWorkshopContentRatingSupport"))
             index = next(path for path in sources if path.name == "SteamWorkshopLibraryTransaction+FailedVisibility.swift")
             observed_index = work / index.name
@@ -358,9 +358,9 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             extra = [ROOT / "MyWallpaperX" / path for path in (
                 "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
                 "Core/LibraryCollections/WallpaperLibraryQuery.swift",
-                "Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift")]
-            watched = [owner / name for name in ("SteamWorkshopService.swift", "SteamWorkshopService+DownloadLibrarySync.swift",
-                "SteamWorkshopService+LibraryRecords.swift", "SteamWorkshopService+LibraryContent.swift", "SteamWorkshopService+DownloadAccessors.swift")]
+                "Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift")]
+            watched = [owner / name for name in ("SteamWorkshopService.swift", "Library/SteamWorkshopService+DownloadLibrarySync.swift",
+                "Library/SteamWorkshopService+LibraryRecords.swift", "Library/SteamWorkshopService+LibraryContent.swift", "Downloads/SteamWorkshopService+DownloadAccessors.swift")]
             watched += [validation, rating, detail, catalog_fixture, Path(__file__), *extra]
             inputs = dict(proof["inputs"])
             inputs.update({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in watched})

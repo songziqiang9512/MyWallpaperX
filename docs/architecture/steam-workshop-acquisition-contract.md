@@ -13,11 +13,11 @@
 | 职责 | 现役 owner |
 |---|---|
 | helper 进程、协议准入、request/terminal 与换代 | [SteamServiceClient](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamServiceClient.swift)、[Protocol](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamServiceProtocol.swift) |
-| 主账号、认证尝试与令牌恢复 | [SteamAuthRoute](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamAuthRoute.swift)、[SteamAccountSession](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamAccountSession.swift)、[TokenStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopTokenStore.swift) |
-| 结构化列表与分页 | [SteamKitBrowseStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+SteamKitBrowse.swift)、[QueryClient](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopQueryClient.swift) |
-| 同账号订阅状态及写后对账 | [SubscriptionStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopSubscriptionStore.swift) |
-| 任务意图、FIFO、attempt、历史与执行 | [JobStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift)、[Downloads](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift) |
-| staging 校验、发布、消费租约与回收 | [LibraryTransaction](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift)、[Publication](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryPublication.swift)、[DownloadLibrarySync](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadLibrarySync.swift)、[VersionLeaseRegistry](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryVersionLease.swift) |
+| 主账号、认证尝试与令牌恢复 | [SteamAuthRoute](../../MyWallpaperX/Modules/SteamWorkshop/Core/Account/SteamAuthRoute.swift)、[SteamAccountSession](../../MyWallpaperX/Modules/SteamWorkshop/Core/Account/SteamAccountSession.swift)、[TokenStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/Account/SteamWorkshopTokenStore.swift) |
+| 结构化列表与分页 | [SteamKitBrowseStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift)、[QueryClient](../../MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopQueryClient.swift) |
+| 同账号订阅状态及写后对账 | [SubscriptionStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopSubscriptionStore.swift) |
+| 任务意图、FIFO、attempt、历史与执行 | [JobStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift)、[Downloads](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift) |
+| staging 校验、发布、消费租约与回收 | [LibraryTransaction](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction.swift)、[Publication](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryPublication.swift)、[DownloadLibrarySync](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift)、[VersionLeaseRegistry](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryVersionLease.swift) |
 
 订阅、下载、设为壁纸是独立动作。取消订阅不删本地，删除本地不取消订阅，下载成功只更新同一 ready 数据源与相关视图，不跳页、不隐式订阅或播放。未知订阅状态先查询；写入结果不确定时先对账，不自动重复写入。 任务面板“全部清除”只放弃当前账号的failed jobs并清terminal history；queued/running/staged/committing均不取消，清历史本身不改活动任务或队列。
 
@@ -66,11 +66,11 @@ Steam 预取把可见项与近邻合成一次视口需求，按来源 ID 的 UTF
 
 在线和已下载详情共用同一刷新任务及结果交接，仍按 Workshop ID 查询，列表类型筛选不参与。摘要按需补齐，完整详情的分辨率、预览、作者名可缺，预览读取独立。切换作品、面板或导航时结束旧请求和刷新，只有同消费者、同作品复用，取消后回包不发布。成功即时更新下载 metadata 和内存，保 storage identity、首次下载时间及缓存获取时间。托管下载以 72 小时判断新鲜度，立即显示完整旧详情，静默刷新成功后原位替换，失败保缓存。首次补全和手动重试反馈错误，无轮询。<br><a id="downloaded-detail-cache-reuse"></a>已下载详情按 ID 一次读本地记录，与详情磁盘缓存比较。较新且内容相同的缓存直接呈现，旧式记录保原时间，无重写及整库重读。变化时按缓存时间持久化，并投影依赖、标题和标签。托管按时间静默刷新，旧式按完整性。<br>作者工坊显示可访问的全部类型。非空搜索只筛已载作品并停续页，空搜索按末尾自动续页。同作者重复进入保分页、搜索、滚动。作者页归工坊侧栏，作者间跳转保首次来处。返回公开或订阅恢复条件、已加载页，返回已下载恢复列表和滚动且不刷新浏览页。切侧栏再回来保原作者或个人页，显式返回退出；重进浏览页恢复被中断的首载与续页。
 
-私人缓存及订阅按账号隔离。预览 URL 或条目身份变化即撤旧发布资格。卡片、详情、面板沿 JobStore 以 item/job/attempt 投影；退场解绑，任务继续，无视图轮询。浏览卡片订阅当前账号队列，入队常显操作条，沙漏沿原取消。重试清旧快照，历史归 JobStore。登录或恢复原账号推进任务，安装版本取库记录，出队回原进度。区分已验／网络字节，未知总量无百分比，staged/committing 非 ready。 [进度派发](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadProgress.swift)仅当有观察者的弱所有者已释放时才清理订阅表，正常进度只创建当前作品的回调快照；回调中解绑、换绑或重入，不改正在派发的名单。
+私人缓存及订阅按账号隔离。预览 URL 或条目身份变化即撤旧发布资格。卡片、详情、面板沿 JobStore 以 item/job/attempt 投影；退场解绑，任务继续，无视图轮询。浏览卡片订阅当前账号队列，入队常显操作条，沙漏沿原取消。重试清旧快照，历史归 JobStore。登录或恢复原账号推进任务，安装版本取库记录，出队回原进度。区分已验／网络字节，未知总量无百分比，staged/committing 非 ready。 [进度派发](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift)仅当有观察者的弱所有者已释放时才清理订阅表，正常进度只创建当前作品的回调快照；回调中解绑、换绑或重入，不改正在派发的名单。
 
 目录按当前账号和作品引用选取传输状态，优先取队列中首个活动任务，否则取最近一次失败，同时间取先到者。 即时入队、阶段更新与从任务历史重建失败或重试卡片复用同一下载意图模型；新卡不虚构本地媒体或发布代次。原未就绪卡更新保留已知标题、详情、路径及容量，不覆盖同 ID 的 ready。未发布时显示获取状态，已有本地发布时显示更新状态。仅活动进度变化时复用同一资源的本地可用性，终态新增、变化或撤销时重新检查对应作品。跨来源任务面板另按[下载尝试](../development/main-window-playlists-redesign.md#53-下载页详情与账号)分组。
 
-[工坊目录投影](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService%2BLibraryContent.swift)在首屏和后台复查前，都按这次传入的账号筛选临时任务。账号非空且 UTF-8 字节完全相同才显示对应任务；无账号标记的本地行共享。遇到首个不可见项才复制可见行，保持原序和重复项。强制复查、缺少上次卡片或记录时，不生成逐行的空复用结果，后台仍按可见行逐项检查取消和本地资源。可复用时，仍按同一引用取首张旧卡和首条旧记录核对资源。后台汇总同批重复引用时，最后一条的本地事实生效；首屏仍逐行投影。见[目录回归用例](../../script/tests/fixtures/WallpaperLibraryCatalogHarness.swift)。
+[工坊目录投影](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService%2BLibraryContent.swift)在首屏和后台复查前，都按这次传入的账号筛选临时任务。账号非空且 UTF-8 字节完全相同才显示对应任务；无账号标记的本地行共享。遇到首个不可见项才复制可见行，保持原序和重复项。强制复查、缺少上次卡片或记录时，不生成逐行的空复用结果，后台仍按可见行逐项检查取消和本地资源。可复用时，仍按同一引用取首张旧卡和首条旧记录核对资源。后台汇总同批重复引用时，最后一条的本地事实生效；首屏仍逐行投影。见[目录回归用例](../../script/tests/fixtures/WallpaperLibraryCatalogHarness.swift)。
 
 <a id="source-video-facts"></a>
 已就绪的 Video 详情从实际播放的 `record.videoURL` 读取首个视频轨道，显示方向修正后分辨率、编码和标称帧率。标称值描述文件轨道，VFR 的逐帧间隔和当前播放器呈现速率另有口径。工坊页面的作者分辨率继续显示在原字段。片源规格只在详情需求下读取，片源身份复用预览为同一本地候选取得的设备、文件节点、大小和修改时间。条目或文件变化就结束旧读取，读不到的片源字段不显示。持续共用[本地 Video 详情的 AVFoundation 入口](../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift)。
@@ -118,7 +118,7 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 
 v2 仍是当前准备事务与退休 generation 的身份格式，不是可随意删除的旧缓存；v1/v2 ready 迁移和目录复制链已退出。普通目录仍沿当前中央 metadata/无 commit 发现链读取，不因缺少 managed marker 排除正常内容。工坊本地 Video 入口仍优先原声明路径、再找同名文件；无声明命中时按文件大小、层级与自然路径次序选取。只在已有候选中择优，不全量排序，也不缓存上一轮文件大小。保留命名空间即使 marker 损坏也从 legacy discovery 排除，避免第二 ready。旧 generation 先改名为同类型隐藏退役目录，再交既有回收器，不在主线程递归清理。
 
-播放/导入消费持有具体 storage identity 的租约，依赖预设同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。回收保留集从同一次完整的描述符索引读逐项提取代际，不保留整表原始字节或详情。全部读取、格式和身份通过后才开始回收；目录显示准入与孤儿索引另按原规则处理。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。
+播放/导入消费持有具体 storage identity 的租约，依赖预设同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。回收保留集从同一次完整的描述符索引读逐项提取代际，不保留整表原始字节或详情。全部读取、格式和身份通过后才开始回收；目录显示准入与孤儿索引另按原规则处理。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift)。
 
 ## 6. 旧路退出与后续维护
 

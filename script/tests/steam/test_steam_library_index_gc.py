@@ -253,7 +253,7 @@ HARNESS_MAIN = r'''
 class SteamLibraryIndexGCTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
+        reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
         cls.candidate_type = method(
             reclamation, '    struct OrphanedMetadataEntryCandidate: Sendable {')
         cls.scan = method(
@@ -262,7 +262,7 @@ class SteamLibraryIndexGCTests(unittest.TestCase):
             reclamation, '    func removeOrphanedMetadataEntries(')
         cls.schedule = method(
             reclamation, '    func scheduleLibraryVersionReclamation(')
-        sync = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        sync = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         cls.load = method(sync, '    func loadManagedDownloadSnapshots(') + '\n' + method(
             sync, '    nonisolated static func scanManagedDownloadSnapshots(')
         cls.build = tempfile.TemporaryDirectory(prefix='mwx-steam-index-gc-', dir='/private/tmp')

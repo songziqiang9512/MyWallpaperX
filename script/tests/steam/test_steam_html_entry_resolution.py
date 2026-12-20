@@ -18,7 +18,7 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 
 ROOT = Path(__file__).resolve().parents[3]
-OWNER = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift'
+OWNER = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift'
 FIXTURE = ROOT / 'script/tests/fixtures/SteamHTMLResolutionHarness.swift'
 CHECKS = {
     'emptyDirectoryHasNoEntry', 'missingDirectoryHasNoEntry',

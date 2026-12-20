@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1156cc008ce6d3f565794fd3cb989514e09d6d44c3bcfef1a3a4fa1f75c82e98",
+        "sourceSHA256": "71b6c296f8f4571fc261dc143a04a63bea94da756be62e9428f282bb014e5093",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊属性编辑器、共用解析、来源服务和测试路径。",
+        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-18",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4ad290bbb3ba09375ceedfe06419953035de2a67bd9173c5bc7c2fd40a20cb19",
+        "sourceSHA256": "4a3e371f2cc8f9060432cd474b01262daa266af128a533654db8352ef4f02660",
         "method": "document_registry --audit + document_health --check",
-        "scope": "追加核对同序卡片元数据与订阅恢复的旧新行为，保留页脚状态和本地顺序。核对工坊暖返回目标快照与导航代次、分面标签、暂停恢复和取消写回、串行入库交接与账号复核、v2 收据摘要顺序；也核对在途取消终态写失败后的用户反馈和再次取消，以及迟到暂停与断点失效终态、取消排空、暂存清理的交错、暂停写失败后的显式重试及冷启动定向依赖与容量回填。 同步工坊加载态在换作者或返回时对当前文案的判等。续页的合并、冷却、退场和账号订阅证据已按原来源回放。核对作者返回快照、原查询、目的地和个人快照失效的互斥状态。首载与刷新以发现、作者、订阅、收藏、严格 ID 和拒绝分支离线对照，覆盖页一回卷。核对下载任务、作者补全和本地展示的工坊占位字段及详情覆盖边界。核对即时下载记录、重启恢复、帐号切换和已有发布记录的状态及字段。工坊详情原消费者切换、静默失败／手动重试及迟到回包另以真实查询链离线复验。核对任务历史一次合并后分别按事件时间和落盘时间裁剪，覆盖时钟回拨、相同尝试覆盖、顶限和持久化失败。 核对大队列的活动行号与首个活动任务查询，保留同 ID、账号和写失败的原顺序与状态。追加核对 Video 首选文件与回退顺序、流式写入和摘要边界、回收前全索引校验及错误优先级。 核对目录扫描逐项解码、严格读取错误优先级、两类 tombstone 与定向读取。追加核对进度观察者的弱所有者清理、回调重入与同票据收据。 核对工坊入口、预设与宿主选择、依赖动作、双版本租约、属性与纹理覆盖及重置。核对目录、发布与回收职责引用。",
-        "limitations": "Linux 用模拟 helper、临时目录、摘要向量及 Swift 投影与受控快照完成回放；未验 macOS 原生框架、C# helper、AppKit 像素/首帧和真实账号/在线下载。 本轮使用本机隔离副本，未连真实账号下载。"
+        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {
@@ -252,13 +252,13 @@
       "role": "active-plan",
       "entrypoint": "docs/development/main-window-playlists-redesign.md",
       "retirementCondition": "两项本地首显/回访目标由真实启动与滚动验收完成或用户结束后，稳定边界归原source/缓存合同，结算归精简专项并退役本卡。",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ad76e83e398cd6025592307327bf148f39062dbd091e0f1e121a0ce911040c20",
+        "sourceSHA256": "96b1978aea0055b51c0b3137fc668067a038dfee2a74c83704cd12dbe9823280",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video SQLite 初始索引到目录首发布、显示标题回退、位置与真实后台文件校验边界。核对 SIL 同快照位置表、重复标识与独立子集回执；核对 Steam 后台复用与卡片投影保持重复引用和原账号边界；核对 Video 大小回执、后续 AV 请求和取消从同一索引快照取行。 核对暖图片目录字节相同路径、特殊路径回退与元数据新回执。核对 Steam 已排序安装记录与新失败意图的同时间顺序及未排序历史回退。 核对热 Video 卡同位与换序复用、冷路径和原始字节回执。 复核静图已检查原路径、单个改址的后台合入与重复 ID 保守路径。 核对视频时长 64 位 SQLite 往返及启动日志无标签差分。",
-        "limitations": "Linux 覆盖真实 SQLite、文件事实及受控发布、Steam 新旧目录对照；未验原生 Combine、AppKit 像素或 macOS 冷盘。"
+        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {
@@ -266,13 +266,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/localization-plan.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "668689544245c3ae8ffc1af02a5dcdcb1c43c1eaaa6e5dd716575ad85ed5a5f5",
+        "sourceSHA256": "3412fb8ef3078618809be12e67d27a437979020fd25a70fd06d890216fa69ba8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "对照 WallpaperLibraryPage 与主应用词表核对收藏页专用键和默认值。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "工坊账号、浏览、封面、下载、入库和版本租约的源码引用与职责。",
+        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
     {
@@ -2257,8 +2257,8 @@
         "MyWallpaperX/Core/System/SystemMonitor.swift",
         "MyWallpaperXHelp",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadThumbnailPipeline.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseStateRecovery.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopDownloadThumbnailPipeline.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",
         "MyWallpaperX/Modules/Downloads",
         "MyWallpaperX/Models/DownloadTask.swift"
       ],
@@ -2326,7 +2326,7 @@
         "MyWallpaperX/Modules/VideoLibrary/UI",
         "MyWallpaperX/Modules/StaticImageLibrary/UI",
         "MyWallpaperX/Modules/SteamWorkshop/UI",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSource.swift",
         "MyWallpaperX/Modules/Pixabay/UI"
       ],
       "verification": "先核设计内消费者和真实数据流；现有缓存、SIL/Video/Steam/在线、Inspector/Picker行为门按输入装配复用，必须补跨消费者实际生成/解码计数与构图反例。无有效输入或截断的探针不作滚动/帧证据；Swift产品变更后Debug和相称原生运行。",

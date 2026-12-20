@@ -18,10 +18,10 @@ class SteamQueryTests(unittest.TestCase):
         self.assertNotIn('service.showLoginPanel()', guidance)
 
     def test_real_query_and_subscription_owners(self):
-        browse = (CORE / 'SteamWorkshopService+SteamKitBrowse.swift').read_text()
+        browse = (CORE / 'Browse/SteamWorkshopService+SteamKitBrowse.swift').read_text()
         store = browse[browse.index('@MainActor\nfinal class SteamKitBrowseStore'):]
         projection = browse[browse.index('    private func steamKitPostProcess'):browse.index('\n}\n\n/// 查询条目')]
-        navigation = (CORE / 'SteamWorkshopService+BrowseNavigation.swift').read_text()
+        navigation = (CORE / 'Browse/SteamWorkshopService+BrowseNavigation.swift').read_text()
         from script.tests.steam.test_steam_library_interactions import method
         reconcile = method(navigation, '    func reconcileSubscriptionWrite(')
         display = method(navigation, '    func updateDisplayedBrowserItems(')
@@ -34,20 +34,20 @@ class SteamQueryTests(unittest.TestCase):
         # Most snapshot tests count demand; request tests enable the real driver.
         continuation = continuation.replace('        let key: SteamKitBrowseStore.Key',
             '        refreshes += 1\n        guard drivesRequests else { return }\n        let key: SteamKitBrowseStore.Key', 1)
-        page = (CORE / 'SteamWorkshopService+BrowsePageLoading.swift').read_text()
+        page = (CORE / 'Browse/SteamWorkshopService+BrowsePageLoading.swift').read_text()
         continuation += '\n' + method(page, '    func retryLoadingMoreBrowserItems()')
         fixtures = (CORE / 'SteamWorkshopService+Constants.swift').read_text()
         cooldown = next(line.strip() for line in fixtures.splitlines() if 'static let loadMoreRetryCooldown' in line)
-        search_parser = method((CORE / 'SteamWorkshopService+BrowserSupport.swift').read_text(),
+        search_parser = method((CORE / 'Browse/SteamWorkshopService+BrowserSupport.swift').read_text(),
                                '    nonisolated static func workshopItemIDSearchID(')
         restoration = '\n'.join(method(navigation, signature) for signature in [
             '    func makeDiscoveryBrowseSnapshot(', '    func restoreDiscoveryBrowseSnapshot(',
             '    func enterBrowseSection(', '    func invalidatePersonalBrowseSnapshot(',
             '    func returnToDiscoveryBrowse(', '    func requestSteamWorkshopBrowserSelection('])
-        fetching = (CORE / 'SteamWorkshopService+BrowseFetching.swift').read_text()
+        fetching = (CORE / 'Browse/SteamWorkshopService+BrowseFetching.swift').read_text()
         restoration += '\n' + method(fetching, '    func prepareForBrowserEntry(') + '\n' + method(fetching, '    func refresh(')
         models = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
-        creator_parser = method((CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text(),
+        creator_parser = method((CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text(),
                                 '    nonisolated static func creatorID(')
         snapshot = method(models, 'enum SteamWorkshopBrowseContext') + '\n' + method(models, 'enum SteamWorkshopAuthorReturnDestination') + '\n' + models[models.index('enum SteamWorkshopBrowseSection'):models.index('nonisolated struct SteamWorkshopDetailCacheSnapshot')]
 
@@ -132,8 +132,8 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
                        ROOT / 'MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift',
                        ROOT / 'MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift',
                        *[CORE / name for name in ['SteamServiceProtocol.swift', 'SteamServiceClient.swift',
-                        'SteamWorkshopQueryClient.swift', 'SteamWorkshopSubscriptionStore.swift',
-                        'SteamWorkshopBrowseFilters.swift', 'SteamWorkshopAgeRatingSupport.swift']],
+                        'Browse/SteamWorkshopQueryClient.swift', 'Downloads/SteamWorkshopSubscriptionStore.swift',
+                        'Browse/SteamWorkshopBrowseFilters.swift', 'Browse/SteamWorkshopAgeRatingSupport.swift']],
                        extracted, ROOT / 'script/tests/fixtures/SteamQueryHarness.swift']
             binary = folder / 'queries'
             subprocess.run(['xcrun', 'swiftc', '-parse-as-library', *map(str, sources), '-o', str(binary)], check=True, timeout=120)

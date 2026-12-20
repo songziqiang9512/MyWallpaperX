@@ -296,11 +296,11 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Modules/Downloads/Core/DownloadHistoryStore.swift', 'Modules/Downloads/Core/DownloadTaskProjection.swift',
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift',
             'Modules/Downloads/UI/DownloadTaskRowView.swift', 'Modules/Downloads/UI/DownloadTasksPopover.swift',
-            'Modules/SteamWorkshop/Core/SteamWorkshopBrowseFilters.swift',
-            'Modules/SteamWorkshop/Core/SteamWorkshopService+BrowserSupport.swift',
-            'Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift',
+            'Modules/SteamWorkshop/Core/Browse/SteamWorkshopBrowseFilters.swift',
+            'Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowserSupport.swift',
+            'Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift',
             'Modules/SteamWorkshop/UI/SteamWorkshopFilterPanel.swift',
-            'Modules/SteamWorkshop/Core/SteamWorkshopDownloadTaskProjection.swift',
+            'Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadTaskProjection.swift',
             'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarIdentifiers.swift',
             'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController.swift',
             'Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Actions.swift',
@@ -317,11 +317,11 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         paths.append(ROOT / 'script/tests/fixtures/SteamKeywordToolbarChecks.swift')
         fixture = ROOT / 'script/tests/fixtures/LibraryRemoteToolbarHarness.swift'
         tasks = ROOT / 'MyWallpaperX/App/DownloadTasksController.swift'
-        models = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift'
+        models = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift'
         service = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'
-        navigation = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift'
-        filtering = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift'
-        accessors = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift'
+        navigation = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseNavigation.swift'
+        filtering = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift'
+        accessors = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift'
         api_models = service.with_name('SteamWorkshopAPIModels.swift')
         catalog = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
         observed = [*paths, fixture, tasks, models, service, navigation, filtering, accessors, api_models, catalog, Path(__file__), ROOT / 'script/tests/support/native_app_harness.py',

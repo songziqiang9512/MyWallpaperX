@@ -22,20 +22,20 @@ def assemble_catalog_fixture(main_fixture=None):
     fixture += source(main_fixture or "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift")
     replacements = {
         "// STATIC_IMAGE_MODEL": declaration(source("MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"), "struct SILWallpaper:"),
-        "// CONTENT_RATING_SUPPORT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift"), "nonisolated enum SteamWorkshopContentRatingSupport"),
+        "// CONTENT_RATING_SUPPORT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift"), "nonisolated enum SteamWorkshopContentRatingSupport"),
         "// CATALOG_VALUE": declaration(source("MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift"), "nonisolated struct WallpaperLibraryCatalog:"),
-        "// JOB_STATE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift"), "enum SteamDownloadJobState:"),
-        "// HISTORY_OUTCOME": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift"), "enum SteamDownloadHistoryOutcome:"),
-        "// HISTORY_VALUE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift"), "struct SteamDownloadHistoryEntry:"),
-        "// DOWNLOAD_EXCLUSION_FACTS": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift"), "    func excludedDownloadReferences("),
-        "// DOWNLOAD_FAILURE_HISTORY": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift"), "    func hasFailedDownloadHistory("),
-        "// DOWNLOAD_ACCOUNT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift"), "    var currentSteamDownloadAccount:"),
-        "// JOB_VALUE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift"), "struct SteamDownloadJob:"),
+        "// JOB_STATE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift"), "enum SteamDownloadJobState:"),
+        "// HISTORY_OUTCOME": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift"), "enum SteamDownloadHistoryOutcome:"),
+        "// HISTORY_VALUE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift"), "struct SteamDownloadHistoryEntry:"),
+        "// DOWNLOAD_EXCLUSION_FACTS": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift"), "    func excludedDownloadReferences("),
+        "// DOWNLOAD_FAILURE_HISTORY": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift"), "    func hasFailedDownloadHistory("),
+        "// DOWNLOAD_ACCOUNT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift"), "    var currentSteamDownloadAccount:"),
+        "// JOB_VALUE": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift"), "struct SteamDownloadJob:"),
         "// WEB_PROJECT_GENERAL": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"), "nonisolated struct SteamWorkshopProjectGeneral:"),
         "// WEB_PROJECT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"), "nonisolated struct SteamWorkshopProject:"),
         "// WEB_ENTRY_VALIDATION": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift"), "    nonisolated func webLaunchEntryIsValid("),
-        "// LOAD_WEB_PROJECT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift"), "    nonisolated static func loadWorkshopProject("),
-        "// STEAM_LAUNCH_ADMISSION": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift"), "    func canLaunchDownloadRecord(") + "\n" + declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift"), "    func cachedCanLaunchDownloadRecord("),
+        "// LOAD_WEB_PROJECT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift"), "    nonisolated static func loadWorkshopProject("),
+        "// STEAM_LAUNCH_ADMISSION": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift"), "    func canLaunchDownloadRecord(") + "\n" + declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadAccessors.swift"), "    func cachedCanLaunchDownloadRecord("),
     }
     for marker, kind in (("// STEAM_LAUNCH_ADMISSION", "launch"), ("// WEB_ENTRY_VALIDATION", "web")):
         value = replacements[marker]
@@ -59,11 +59,11 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadProgress.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryContent.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryContent.swift",
     ]
     controller_path = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
     controller = re.sub(r"\bprivate\s+", "", source(controller_path))

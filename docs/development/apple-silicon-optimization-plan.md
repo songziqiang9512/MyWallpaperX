@@ -334,14 +334,14 @@ U2本轮资格后只推进局部旧 metadata 补齐：JSON读取／解码与库�
 
 ### U7｜P2：Steam 详情缓存 I/O 与呈现隔离
 
-- **F／owner**：[DetailPresentation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift) 46 行冷详情读 cache；[DownloadSelection](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadSelection.swift) 177 行读 metadata/cache；[LibraryRecords](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryRecords.swift) 162 行同步 Data／JSON；网络完成后也同步保存。
+- **F／owner**：[DetailPresentation](../../MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+ItemDetailPresentation.swift) 46 行冷详情读 cache；[DownloadSelection](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadSelection.swift) 177 行读 metadata/cache；[LibraryRecords](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift) 162 行同步 Data／JSON；网络完成后也同步保存。
 - **最小改法／依据**：复用单一 cache，内存已知详情先显示，后台读写以 item／消费方／generation 提交；TTL、过期后台补全、离线展示、作者来源沿原常量和合同，不在此重设。A4/A5；nonisolated static 不等于异步。
 - **反例／验收**：T12 的隔离 HOME 门补 A→B→A、关闭、下载／浏览详情互换、坏缓存／过期／网络失败保旧值；快速开 100 项时区分磁盘读与网络等待。
 - **停止**：小 JSON 本已很快，或要增加第二长期缓存。已经修好的 stale 展示／作者返回不能回退为前台 loading。
 
 ### U8｜P3：Steam 下载列表一次提交只派生一次
 
-- **F／owner**：[Service](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift) 548 行合成 failed intents，随后 [DownloadFiltering](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift) 12 行再次合成；didSet 有一次重入，displayed 数组相等未抑制发布。progress 已独立，失败历史最多 100。
+- **F／owner**：[Service](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift) 548 行合成 failed intents，随后 [DownloadFiltering](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift) 12 行再次合成；didSet 有一次重入，displayed 数组相等未抑制发布。progress 已独立，失败历史最多 100。
 - **最小改法／依据**：同 owner 内“已合成记录 → 筛选排序”私有阶段复用，最终相等不发布；必要时只合并同一 main turn 的派生。A2/A4，不延迟 downloads 删除意图本身，Web store 清理依赖它。
 - **反例／验收**：T13；账号切换、失败重试、ready 不被旧失败覆盖、清历史、过滤／排序／搜索和选择消失。1k/10k 自有记录观察合成／排序次数与可见响应。
 - **停止**：正常规模成本很低或抑制发布吞掉实际状态；不建持久索引，也不声称每个进度 tick 都全量排序。

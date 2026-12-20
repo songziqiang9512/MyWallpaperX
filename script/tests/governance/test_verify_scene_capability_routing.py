@@ -192,7 +192,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
     def test_steam_download_control_change_selects_product_contracts(self) -> None:
         gates, groups = verify.build_plan(
             [
-                "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Downloads.swift",
+                "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift",
                 "script/tests/fixtures/SteamDownloadExecutionHarness.swift",
             ],
             arguments(),

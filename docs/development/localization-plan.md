@@ -72,9 +72,9 @@
 | `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift:230` | `message.contains("不一致")` | helper 返回错误码，App 按码判定账号不一致；`message` 仅诊断 |
 | `MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController+Configuration.swift:30` | `statusMessage.hasPrefix("需要登录")` | 服务暴露登录状态枚举，工具栏按状态取图标与 tooltip |
 | `MyWallpaperX/Modules/SteamWorkshop/Toolbar/SteamWorkshopToolbarController.swift:141` | `$0.hasPrefix("需要登录")` | 同上 |
-| `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+SteamKitBrowse.swift:231` | `statusMessage = "需要登录，请使用工具栏的「登录 Steam」。"` | 状态 + 参数，文案在展示点生成 |
-| `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDetailRefreshSupport.swift:11` | `name != "未知作者"` | 作者名改为 `Optional` 或未知状态 |
-| `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift:288` | `author == "未知作者"` | 同上 |
+| `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+SteamKitBrowse.swift:231` | `statusMessage = "需要登录，请使用工具栏的「登录 Steam」。"` | 状态 + 参数，文案在展示点生成 |
+| `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopDetailRefreshSupport.swift:11` | `name != "未知作者"` | 作者名改为 `Optional` 或未知状态 |
+| `MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+ItemDetailPresentation.swift:288` | `author == "未知作者"` | 同上 |
 | `MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet+Observation.swift:15` | `record.sizeText != "未知大小"` | 大小改为数值 + 未知状态 |
 | `MyWallpaperX/Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift:114、130、145、146` | `!= "未知"` | 元数据字段改为 `Optional`，缺失由界面决定是否显示 |
 | `MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift:90、112、124、163、168、173、182` | `"未知"` 作为返回哨兵 | 展示文案生成与"缺失"状态分离 |
@@ -86,7 +86,7 @@
 |---|---|---|
 | `MyWallpaperX/Core/PlaybackControl/PlaybackDesktopInputAdmission.swift:28` | `Finder`/`访达` 系统名 | 保留多值集合 |
 | `MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialShaderSchema+SamplerPurpose.swift:198` | `ui_editor_properties_*`、`上一个` | 保留，内容兼容 |
-| `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift:66-68` | `视频`/`场景`/`web` 分类 | 保留，内容兼容 |
+| `MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift:66-68` | `视频`/`场景`/`web` 分类 | 保留，内容兼容 |
 
 判定口径：扫描直接命中 12 行（9 行比较、3 行文本匹配），其中 11 行列入上表并归并为 8 条，1 行为系统名兼容匹配。`WallpaperLibrarySupport` 与 `SteamKitBrowse` 两行不直接命中该模式，但分别是上表哨兵与"需要登录"前缀的来源，因此同批处理。
 

@@ -286,7 +286,7 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
 
 class VideoThumbnailPrefetchTests(unittest.TestCase):
     def test_steam_scheduler_cancellation_and_visible_promotion(self):
-        source = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
+        source = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
         start = source.index('nonisolated enum SteamWorkshopPreviewRequestPriority:')
         end = source.index('nonisolated final class SteamWorkshopPreviewLoadCancellation:', start)
         scheduler = source[source.index('actor SteamWorkshopPreviewRequestScheduler {'):]

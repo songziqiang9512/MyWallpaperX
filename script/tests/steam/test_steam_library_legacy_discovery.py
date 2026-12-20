@@ -14,8 +14,8 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = Path('MyWallpaperX/Modules/SteamWorkshop/Core')
-OWNER = CORE / 'SteamWorkshopService+LibraryRecords.swift'
-SYNC = CORE / 'SteamWorkshopService+DownloadLibrarySync.swift'
+OWNER = CORE / 'Library/SteamWorkshopService+LibraryRecords.swift'
+SYNC = CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift'
 API = CORE / 'SteamWorkshopAPIModels.swift'
 PARSING = CORE / 'SteamWorkshopService+ParsingUtilities.swift'
 FIXTURE = Path('script/tests/fixtures/SteamLibraryLegacyDiscoveryChecks.swift')

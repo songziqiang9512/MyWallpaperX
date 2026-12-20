@@ -18,7 +18,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory(prefix='mwx-steam-execution-build-')
         folder = pathlib.Path(cls.build.name)
-        source = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        source = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         def extract_function(contents, signature):
             start = contents.index(signature)
             opening = contents.index('{', start)
@@ -62,7 +62,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             if 'installedLibrarySnapshotURL:' in signature:
                 member = member.replace('private var', 'var', 1)
             methods.append(member)
-        selection = (CORE / 'SteamWorkshopService+DownloadSelection.swift').read_text()
+        selection = (CORE / 'Downloads/SteamWorkshopService+DownloadSelection.swift').read_text()
         for signature in (
             '    func deleteSourceFiles(',
             '    private func deleteDownloadIfPossible(',
@@ -81,8 +81,8 @@ class SteamDownloadExecutionTests(unittest.TestCase):
                         return destination
                     })''')
             methods.append(method.replace('    private func ', '    func ', 1))
-        records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
-        accessors = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
+        records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
+        accessors = (CORE / 'Downloads/SteamWorkshopService+DownloadAccessors.swift').read_text()
         methods.append(extract_function(accessors, '    func latestDownloadRecord('))
         methods.append(extract_function(records, '    nonisolated static func localCreationDate('))
         methods.append(extract_function(records, '    nonisolated static func localFileSizeBytes('))
@@ -100,7 +100,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
         )
         # Suspend at the two handoff boundaries without replacing acquisition,
         # descriptor-bound preparation, publication, or cleanup.
-        downloads = (CORE / 'SteamWorkshopService+Downloads.swift').read_text()
+        downloads = (CORE / 'Downloads/SteamWorkshopService+Downloads.swift').read_text()
         boundary = '                        try await self.removeOwnedDownloadStaging(cleanupJob)'
         if downloads.count(boundary) != 1:
             raise AssertionError('expected the one original catch cleanup boundary')

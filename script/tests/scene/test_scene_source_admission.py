@@ -37,7 +37,7 @@ def compile_run(test, text, sources=()):
 class SceneSourceAdmissionTests(unittest.TestCase):
     def test_synchronous_admission_preserves_intent_lease_and_reentry(self):
         """Execute the real frontend and ticket claim without a migration task."""
-        reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
+        reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
         manager = (ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift').read_text()
         app = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
@@ -183,8 +183,8 @@ enum StoredSelection {case scene(String?)}
         self.assertEqual(len(compile_run(self, text, [SOURCE, scene])), 7)
 
     def test_real_metadata_marker_and_same_actor_lease(self):
-        reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
-        metadata = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
+        metadata = (CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift').read_text()
         text = r'''
 import Foundation
 struct SteamWorkshopDownloadRecord {

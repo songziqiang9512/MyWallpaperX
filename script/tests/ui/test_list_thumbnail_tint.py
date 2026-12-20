@@ -21,7 +21,7 @@ FIXTURES = ROOT / "script/tests/fixtures"
 TINT_SOURCE = APP / "Shared/UI/ListThumbnailTintSource.swift"
 TINT_CONTROLLER = APP / "Shell/AppKitListBackgroundTint.swift"
 STEAM_UI = APP / "Modules/SteamWorkshop/UI"
-STEAM_IMAGE_SUPPORT = APP / "Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift"
+STEAM_IMAGE_SUPPORT = APP / "Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewImageSupport.swift"
 STEAM_SOURCES = [TINT_SOURCE, STEAM_UI / "SteamWorkshopPreviewState.swift",
                  STEAM_UI / "SteamWorkshopListThumbnailTint.swift",
                  FIXTURES / "ListThumbnailTintSteamLeaves.swift"]
@@ -29,7 +29,7 @@ STEAM_SOURCES = [TINT_SOURCE, STEAM_UI / "SteamWorkshopPreviewState.swift",
 
 def steam_source_projection():
     """The source-choice algorithm stays production; only cache/decode leaves vary."""
-    path = APP / "Modules/SteamWorkshop/Core/SteamWorkshopPreviewSelection.swift"
+    path = APP / "Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewSelection.swift"
     return path, "import AppKit\n" + declaration(path.read_text(), "func steamWorkshopPreviewSources(") + "\n" + declaration(
         STEAM_IMAGE_SUPPORT.read_text(), "nonisolated func steamWorkshopPreviewImageIsUsable(")
 

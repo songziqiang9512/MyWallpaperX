@@ -17,7 +17,7 @@ class WallpaperContentProjectionTests(unittest.TestCase):
         fixture = (ROOT / "script/tests/fixtures/WallpaperContentProjectionHarness.swift").read_text()
         sil = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         fixture = fixture.replace("// PRODUCTION_STATIC_IMAGE_MODEL", declaration(sil, "struct SILWallpaper:"))
-        fixture += '\n' + declaration((ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift').read_text(),
+        fixture += '\n' + declaration((ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopAgeRatingSupport.swift').read_text(),
                                      'nonisolated enum SteamWorkshopContentRatingSupport')
         with tempfile.TemporaryDirectory(prefix="mwx-content-projection-", dir="/private/tmp") as directory:
             work = Path(directory)
@@ -31,9 +31,9 @@ class WallpaperContentProjectionTests(unittest.TestCase):
                 "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
                 "MyWallpaperX/Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
                 "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
-                "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadProgress.swift",
+                "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift",
                 "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
-                "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift",
+                "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryContentProjection.swift",
                 "MyWallpaperX/Modules/Pixabay/Core/PixabayModels.swift",
                 "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift",
                 "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift",
