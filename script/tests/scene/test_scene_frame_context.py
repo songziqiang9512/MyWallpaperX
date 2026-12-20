@@ -96,18 +96,18 @@ PIPELINE_REPOSITORY_SOURCE = (
 COORDINATOR_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"
 )
-DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift"
+DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 DEBUG_ARGUMENTS_RUNNER_SOURCE = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Arguments.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+Arguments.swift"
 )
 DEBUG_SCENE_SWITCH_RUNNER_SOURCE = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+SceneSwitch.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+SceneSwitch.swift"
 )
 DEBUG_PAUSE_RESUME_RUNNER_SOURCE = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+PauseResume.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+PauseResume.swift"
 )
 
 HARNESS = r'''

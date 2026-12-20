@@ -16,6 +16,8 @@
 6. Scene 和 Web 归并同一职责的重复实现，避免扩大单帧工作。
 7. 按 Git 跟踪的源码复查旧路径、构建、测试选择与文档，复跑交叉场景。
 
+调试启动参数与场景驱动按 Scene、Web、Playback、System 放在 [App/Debug](../../MyWallpaperX/App/Debug)。需要宿主内部状态的采证代码随引擎放在 Diagnostics，入口和调用点都按配置编译。普通 Release 不接受命名提供者路由的测试覆盖。核对发布边界时对照 Debug 和 Release 可执行文件中的专用入口与开关，并运行[诊断隔离测试](../../script/tests/release/test_release_diagnostic_isolation.py)。Xcode 同步分组列出的文件名不能说明其中的调试逻辑已编入。
+
 ## 目录与验证入口
 
 | 修改范围 | 验证重点 |

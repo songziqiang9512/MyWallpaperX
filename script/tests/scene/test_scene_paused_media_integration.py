@@ -23,9 +23,9 @@ from script.tests.support.scene_pkg_fixture import make_package
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_PATHS = [ROOT / path for path in (
-    "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift",
-    "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+MediaThumbnail.swift",
-    "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+EvidenceSchedule.swift",
+    "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift",
+    "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+MediaThumbnail.swift",
+    "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+EvidenceSchedule.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneMediaThumbnailTextureStore.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView.swift",
     "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift",

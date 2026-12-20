@@ -321,7 +321,7 @@ class SceneValidationSelectionTests(unittest.TestCase):
     def test_all_scene_product_surfaces_trigger_integration_closure(self) -> None:
         paths = [
             "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRuntime.swift",
-            "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Performance.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+Performance.swift",
             (
                 "MyWallpaperX/Modules/SteamWorkshop/Scene/"
                 "SteamWorkshopService+ScenePlayback.swift"
@@ -342,7 +342,7 @@ class SceneValidationSelectionTests(unittest.TestCase):
 
     def test_integration_keeps_explicit_modules_in_focused_gate(self) -> None:
         gates, groups = verify.build_plan(
-            ["MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift"],
+            ["MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"],
             arguments(phase="integration"),
             self.registry,
         )
@@ -752,7 +752,7 @@ class OwnedPathsAndGateRegistryTests(unittest.TestCase):
     def test_every_emitted_gate_has_registration_and_all_registered_gates_are_reachable(self) -> None:
         emitted = set()
         paths = [self.doc, self.swift, "script/scene/scene_matrix_contract.py", "script/help-assets/help.js",
-                 "script/unmapped_fixture.json", "script/tests/test_removed_fixture.py", "MyWallpaperX/App/Debug/DebugWebPlaybackRunner.swift",
+                 "script/unmapped_fixture.json", "script/tests/test_removed_fixture.py", "MyWallpaperX/App/Debug/Web/DebugWebPlaybackRunner.swift",
                  "script/tests/scene/test_scene_independent_signal_carrier.py"]
         for phase in verify.PHASES:
             for scope in ("changed", "release", "all"):

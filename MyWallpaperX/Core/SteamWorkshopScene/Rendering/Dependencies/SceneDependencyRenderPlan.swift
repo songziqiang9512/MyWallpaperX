@@ -1,6 +1,14 @@
 import Foundation
 
 nonisolated struct SceneDependencyRenderPlan {
+    static var disableNamedProviderRoute: Bool {
+        #if DEBUG || SCENE_GRAPH_TESTING
+        ProcessInfo.processInfo.environment["MWX_SCENE_NAMED_PROVIDER_ROUTE"] == "disable-generic"
+        #else
+        false
+        #endif
+    }
+
     nonisolated struct Reference: Hashable {
         let consumerLayerID: Int
         let providerLayerID: Int

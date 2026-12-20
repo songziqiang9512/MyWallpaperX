@@ -8,8 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [
-    ROOT / "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner+Startup.swift",
-    ROOT / "MyWallpaperX/App/Debug/DebugSceneStartupMeasurement.swift",
+    ROOT / "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonClientRunner+Startup.swift",
+    ROOT / "MyWallpaperX/App/Debug/Scene/DebugSceneStartupMeasurement.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",
     ROOT / "script/tests/fixtures/scene/SceneStartupCrossRuntimeHarness.swift",
 ]

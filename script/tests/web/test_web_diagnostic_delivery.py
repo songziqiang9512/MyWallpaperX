@@ -165,7 +165,6 @@ struct ProcessInfo {
         h.scheduleDebugEvidenceIfNeeded()
         h.scheduleWebNavigationProbeIfNeeded()
         scheduler.drain()
-        #if DEBUG
         precondition(scheduledEvidence == 2 && scheduledNavigation == 1)
         precondition(h.called == ["4:ready","4:snapshot ready","4:navigation","4:interaction","4:after-interaction","4:snapshot after-interaction"])
         h.called.removeAll()
@@ -190,11 +189,6 @@ struct ProcessInfo {
                                   "2:after-interaction","2:snapshot after-interaction"],
                      "a still-alive retired view interfered with the unchanged screen")
         print("debug-retire", evidenceRetired, navigationRetired, stageTwoRetired)
-        #else
-        precondition(scheduledEvidence == 0 && scheduledNavigation == 0 && evidenceRetired && navigationRetired && h.called.isEmpty)
-        print("release-no-queued-observation")
-        #endif
-
     }
 }
 """
@@ -215,26 +209,32 @@ class WebDiagnosticDeliveryTests(unittest.TestCase):
             for revision in (None, parent) if parent else (None,):
                 extracted = []
                 for leaf, signature in methods:
-                    path = WEB / "Host" / f"DedicatedWebWallpaperHostPlaceholderAdapter+{leaf}.swift"
+                    path = WEB / ("Host" if revision else "Diagnostics") / f"DedicatedWebWallpaperHostPlaceholderAdapter+{leaf}.swift"
                     text = path.read_text() if revision is None else subprocess.check_output(
                         ["git", "show", f"{revision}:{path.relative_to(ROOT).as_posix()}"], cwd=ROOT, text=True
                     )
                     extracted.append(source_block(text, signature))
                 (folder / "Harness.swift").write_text(SURFACE_LIFETIME.replace("PRODUCTION", "\n".join(extracted)))
-                for mode, debug in (("-Onone", True), ("-O", True), ("-O", False)):
-                    with self.subTest(revision=revision, mode=mode, debug=debug):
-                        flags = ["-D", "DEBUG"] if debug else []
+                for mode in ("-Onone", "-O"):
+                    with self.subTest(revision=revision, mode=mode):
+                        flags = ["-D", "DEBUG"]
                         compile = subprocess.run([swift, "-swift-version", "6", mode, "-parse-as-library",
                                                   *flags, "Harness.swift", "-o", "probe"],
                                                  cwd=raw, capture_output=True, text=True, timeout=80)
                         self.assertEqual(compile.returncode, 0, compile.stderr)
                         run = subprocess.run(["./probe"], cwd=raw, capture_output=True, text=True, timeout=20)
                         self.assertEqual(run.returncode, 0, run.stderr)
-                        expected = "release-no-queued-observation"
-                        if debug:
-                            expected = "debug-retire false false false" if revision else "debug-retire true true true"
+                        expected = "debug-retire false false false" if revision else "debug-retire true true true"
                         self.assertEqual(run.stdout.strip(), expected)
                         print("historical" if revision else "candidate", mode, run.stdout.strip())
+
+    def test_release_compiles_probe_files_without_any_host_or_surface_types(self):
+        swift = os.environ.get("SWIFTC") or shutil.which("swiftc")
+        if not swift:
+            self.skipTest("swiftc unavailable")
+        sources = sorted((WEB / "Diagnostics").glob("*.swift"))
+        self.assertTrue(sources)
+        subprocess.run([swift, "-typecheck", *sources], check=True, timeout=80)
 
     def test_latest_record_and_bounded_delivery_match_the_debug_history(self):
         swiftc = os.environ.get("SWIFTC") or shutil.which("swiftc")

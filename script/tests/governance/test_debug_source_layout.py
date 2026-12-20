@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class DebugSourceLayoutTests(unittest.TestCase):
     def test_debug_sources_are_scoped_under_app_debug(self):
         self.assertEqual(list((ROOT / 'MyWallpaperX/App').glob('Debug*.swift')), [])
-        sources = list((ROOT / 'MyWallpaperX/App/Debug').glob('*.swift'))
+        sources = list((ROOT / 'MyWallpaperX/App/Debug').rglob('*.swift'))
         self.assertTrue(sources)
         for source in sources:
             with self.subTest(source=source.name):

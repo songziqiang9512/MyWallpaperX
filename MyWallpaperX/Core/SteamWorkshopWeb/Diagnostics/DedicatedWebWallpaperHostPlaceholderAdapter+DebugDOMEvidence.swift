@@ -1,8 +1,8 @@
+#if DEBUG
 import Foundation
 import WebKit
 
 extension DedicatedWebWallpaperHostPlaceholderAdapter {
-    #if DEBUG
     func collectDebugDOMEvidence(
         from webView: WKWebView,
         screenID: CGDirectDisplayID,
@@ -137,5 +137,5 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
         return value
     }
-    #endif
 }
+#endif

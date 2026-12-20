@@ -95,7 +95,7 @@ class SceneDependencyRenderPlanTests(unittest.TestCase):
         cls.binary = directory / "scene-dependency-plan"
         compilation = subprocess.run(
             [
-                "xcrun", "--sdk", "macosx", "swiftc",
+                "xcrun", "--sdk", "macosx", "swiftc", "-D", "SCENE_GRAPH_TESTING",
                 *(str(path) for path in SWIFT_SOURCES),
                 str(harness), "-o", str(cls.binary),
             ],

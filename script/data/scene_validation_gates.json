@@ -631,8 +631,8 @@
         "script/tests/steam/test_steam_playback_lifetime.py",
         "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryReclamation.swift",
-        "MyWallpaperX/App/Debug/DebugSceneStartupMeasurement.swift",
-        "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner+Startup.swift",
+        "MyWallpaperX/App/Debug/Scene/DebugSceneStartupMeasurement.swift",
+        "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonClientRunner+Startup.swift",
         "script/tests/scene/test_scene_startup_cross_runtime.py",
         "script/tests/fixtures/scene/SceneStartupCrossRuntimeHarness.swift",
         "script/tests/fixtures/scene/SceneDaemonRequestRetirementHarness.swift",
@@ -4132,7 +4132,7 @@
     {
       "id": "debug-media-sequence",
       "patterns": [
-        "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+MediaThumbnail.swift",
+        "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+MediaThumbnail.swift",
         "script/tests/scene/test_scene_debug_media_sequence.py"
       ],
       "modules": [
@@ -4196,7 +4196,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+LiveConsumers.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift",
-        "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift",
+        "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift",
         "script/tests/scene/test_scene_deferred_property_intent.py",
         "script/tests/scene/test_scene_deferred_property_integration.py",
         "script/tests/fixtures/scene/SceneDeferredPropertyIntentSupport.swift",
@@ -4291,7 +4291,7 @@
         "script/tests/scene/test_scene_media_artwork_palette.py",
         "MyWallpaperX/Core/Playback/SystemMedia/**",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemon*Media*.swift",
-        "MyWallpaperX/App/Debug/DebugSystemMediaRunner.swift",
+        "MyWallpaperX/App/Debug/System/DebugSystemMediaRunner.swift",
         "script/tests/scene/test_scene_system_media_ipc.py",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+MediaState.swift",
         "script/tests/web/test_web_system_media.py",
@@ -4733,11 +4733,12 @@
       "id": "playback-process-isolation",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/*.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Diagnostics/WebDaemonRuntime+Debug.swift",
         "MyWallpaperX/Core/Playback/PlaybackSpectrumDelivery.swift",
         "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
         "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
         "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
-        "MyWallpaperX/App/Debug/DebugWebProcessIsolationRunner.swift",
+        "MyWallpaperX/App/Debug/Web/DebugWebProcessIsolationRunner.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
@@ -4745,7 +4746,7 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift",
         "script/web/playback_process_isolation_benchmark.py",
-        "MyWallpaperX/App/Debug/DebugWebFailureStateRunner.swift"
+        "MyWallpaperX/App/Debug/Web/DebugWebFailureStateRunner.swift"
       ],
       "modules": [
         "test_playback_process_isolation",
@@ -4874,8 +4875,7 @@
     {
       "id": "web-diagnostic-delivery",
       "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DebugEvidence.swift",
-        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationProbe.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Diagnostics/*.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebRuntimeDiagnosticsStore.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonRuntime.swift",
         "script/tests/web/test_web_diagnostic_delivery.py"
@@ -5340,7 +5340,7 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperFrameEndpointRegistry.swift",
-        "MyWallpaperX/App/Debug/DebugWebNavigationIdentityProbe.swift"
+        "MyWallpaperX/App/Debug/Web/DebugWebNavigationIdentityProbe.swift"
       ],
       "modules": [
         "test_web_audio_demand",

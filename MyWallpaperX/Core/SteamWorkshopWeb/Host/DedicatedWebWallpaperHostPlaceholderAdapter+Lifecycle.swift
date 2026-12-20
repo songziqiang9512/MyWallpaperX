@@ -222,7 +222,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 didEmitReadyEventForCurrentRequest = true
                 eventHandler?(.ready(requestID: requestID))
             }
+#if DEBUG
             scheduleDebugEvidenceIfNeeded()
+#endif
         }
     }
 
@@ -606,8 +608,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         if let requestID = currentRequest?.id {
             eventHandler?(.ready(requestID: requestID))
         }
+#if DEBUG
         scheduleDebugEvidenceIfNeeded()
         scheduleWebNavigationProbeIfNeeded()
+#endif
     }
 #if DEBUG
     func diagnosticSeverity(for type: String) -> WebRuntimeDiagnosticEvent.Severity {

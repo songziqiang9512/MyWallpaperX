@@ -1,3 +1,4 @@
+#if DEBUG
 //
 //  DedicatedWebWallpaperHostPlaceholderAdapter+NavigationProbe.swift
 //  MyWallpaperX
@@ -12,9 +13,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     /// `--mwx-debug-web-nav-probe` 显式开启时，于页面 ready 后触发两种
     /// 主框架外跳（合成 a[href] 点击 + JS location 赋值），断言
     /// navigation.blocked 诊断事件出现且 webView.url 未变，结果落诊断
-    /// 事件。独立 opt-in，不混入常规证据采集；Release 下函数体为空。
+    /// 事件。独立 opt-in，不混入常规证据采集。
     func scheduleWebNavigationProbeIfNeeded() {
-        #if DEBUG
         guard ProcessInfo.processInfo.arguments.contains(Self.webNavigationProbeArgument) else { return }
         for surface in surfaces.values.sorted(by: { $0.screenID < $1.screenID }) {
             let screenID = surface.screenID
@@ -27,10 +27,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 self.runNavigationProbeClickStage(from: webView, screenID: screenID)
             }
         }
-        #endif
     }
 
-    #if DEBUG
     private static let webNavigationProbeArgument = "--mwx-debug-web-nav-probe"
 
     /// 点击探针必须用非 http(s) scheme：linkActivated + http(s) 会被
@@ -129,5 +127,5 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             }
         }
     }
-    #endif
 }
+#endif

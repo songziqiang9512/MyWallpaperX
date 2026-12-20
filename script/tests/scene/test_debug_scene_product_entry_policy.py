@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-POLICY_SOURCE = ROOT / "MyWallpaperX/App/Debug/DebugSceneProductEntryPolicy.swift"
+POLICY_SOURCE = ROOT / "MyWallpaperX/App/Debug/Scene/DebugSceneProductEntryPolicy.swift"
 
 
 class DebugSceneProductEntryPolicyTests(unittest.TestCase):

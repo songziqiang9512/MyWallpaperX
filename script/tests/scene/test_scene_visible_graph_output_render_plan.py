@@ -233,7 +233,7 @@ class SceneVisibleGraphOutputRenderPlanTests(unittest.TestCase):
                 "xcrun",
                 "--sdk",
                 "macosx",
-                "swiftc",
+                "swiftc", "-D", "SCENE_GRAPH_TESTING",
                 *(str(path) for path in SWIFT_SOURCES),
                 str(harness),
                 "-o",

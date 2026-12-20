@@ -78,7 +78,7 @@
 | `MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet+Observation.swift:15` | `record.sizeText != "未知大小"` | 大小改为数值 + 未知状态 |
 | `MyWallpaperX/Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift:114、130、145、146` | `!= "未知"` | 元数据字段改为 `Optional`，缺失由界面决定是否显示 |
 | `MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift:90、112、124、163、168、173、182` | `"未知"` 作为返回哨兵 | 展示文案生成与"缺失"状态分离 |
-| `MyWallpaperX/App/Debug/DebugWebFailureStateRunner.swift:137` | `payload?["message"] == "Web 宿主反复退出"` | 调试运行器按错误码断言 |
+| `MyWallpaperX/App/Debug/Web/DebugWebFailureStateRunner.swift:137` | `payload?["message"] == "Web 宿主反复退出"` | 调试运行器按错误码断言 |
 
 按标准登记为兼容匹配、不翻译的：
 

@@ -3,10 +3,9 @@
 //  MyWallpaperX
 //
 
+#if DEBUG
 import Foundation
 import CoreAudio
-
-#if DEBUG
 
 /// Shared state of the DEBUG capture-recovery test seam. The service owns one
 /// instance; every read and write happens on the service's `sampleQueue`. The

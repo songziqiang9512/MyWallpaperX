@@ -54,7 +54,7 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
 
     def test_direct_host_evidence_uses_a_debug_owned_instance(self) -> None:
         runner = (
-            ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+HostOwnership.swift"
+            ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+HostOwnership.swift"
         ).read_text(encoding="utf-8")
         self.assertIn("#if DEBUG", runner)
         self.assertIn("static let runtimeHost = SceneDesktopWallpaperHost()", runner)
@@ -114,7 +114,7 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
 
     def test_debug_switch_runner_exercises_same_daemon_and_app_exit(self) -> None:
         runner = (
-            ROOT / "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner.swift"
+            ROOT / "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonClientRunner.swift"
         ).read_text(encoding="utf-8")
         self.assertIn("--mwx-debug-scene-switch-root", runner)
         self.assertIn('"switchCompletedInSameDaemon": switchCompleted', runner)
@@ -127,7 +127,7 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
         """Execute the production DEBUG switch-control policy."""
         policy = (
             ROOT
-            / "MyWallpaperX/App/Debug/DebugSceneDaemonSwitchControlPolicy.swift"
+            / "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonSwitchControlPolicy.swift"
         )
         harness = r'''
 @main

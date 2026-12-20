@@ -624,7 +624,7 @@ class SceneInactiveOptionalNamedDependencyTests(unittest.TestCase):
         binary = directory / "inactive-optional"
         compilation = subprocess.run(
             [
-                "xcrun", "--sdk", "macosx", "swiftc",
+                "xcrun", "--sdk", "macosx", "swiftc", "-D", "SCENE_GRAPH_TESTING",
                 *(str(path) for path in SWIFT_SOURCES),
                 str(harness), "-o", str(binary),
             ],

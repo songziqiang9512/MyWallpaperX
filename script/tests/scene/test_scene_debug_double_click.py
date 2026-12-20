@@ -14,7 +14,7 @@ class SceneDebugDoubleClickTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[3]
         output = Path(cls.directory.name)
         cls.binary = output / "schedule"
-        debug = root / "MyWallpaperX/App/Debug"
+        debug = root / "MyWallpaperX/App/Debug/Scene"
         sources = [debug / f"DebugScenePlaybackRunner+{part}.swift"
                    for part in ("EvidenceSchedule", "PointerDrag", "Arguments")]
         sources += [root / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift",

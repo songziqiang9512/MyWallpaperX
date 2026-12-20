@@ -32,12 +32,12 @@ COUNTER_HUB_SOURCE = (
 DAEMON_RUNTIME_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonRuntime.swift"
 )
-DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift"
+DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 PERFORMANCE_RUNNER_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Performance.swift"
+    REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+Performance.swift"
 )
 PROCESS_CPU_TIME_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+ProcessCPUTime.swift"
+    REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+ProcessCPUTime.swift"
 )
 PREFLIGHT_SOURCE = (
     REPOSITORY_ROOT

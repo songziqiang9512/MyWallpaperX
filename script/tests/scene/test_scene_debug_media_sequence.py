@@ -15,7 +15,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-DEBUG_SOURCE = ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+MediaThumbnail.swift"
+DEBUG_SOURCE = ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+MediaThumbnail.swift"
 INBOX_SOURCE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Media/SceneMediaThumbnailInbox.swift"
 STEP = re.compile(
     r"phase=media-sequence-step index=(\d+) action=(\w+) accepted=(true|false) "

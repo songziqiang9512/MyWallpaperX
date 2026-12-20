@@ -229,7 +229,7 @@ class WebPropertyPersistenceGateTests(unittest.TestCase):
     def test_actual_debug_wait_requires_os_child_exit_and_empty_request_state(self) -> None:
         from script.tests.steam.test_steam_library_interactions import method
         repository = Path(__file__).resolve().parents[3]
-        source = (repository / "MyWallpaperX/App/Debug/DebugWebPropertyPersistenceRunner.swift").read_text()
+        source = (repository / "MyWallpaperX/App/Debug/Web/DebugWebPropertyPersistenceRunner.swift").read_text()
         wait = method(source, "private static func stopAndWaitForWebExit(").replace("private static func", "static func", 1)
         harness = r'''
 import Foundation

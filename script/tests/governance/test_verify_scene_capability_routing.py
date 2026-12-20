@@ -153,8 +153,8 @@ class SceneValidationRoutingTests(unittest.TestCase):
 
     def test_scene_daemon_client_change_selects_control_plane_contracts(self) -> None:
         for path in (
-            "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner.swift",
-            "MyWallpaperX/App/Debug/DebugSceneDaemonSwitchControlPolicy.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonClientRunner.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonSwitchControlPolicy.swift",
         ):
             with self.subTest(path=path):
                 gates, groups = verify.build_plan(

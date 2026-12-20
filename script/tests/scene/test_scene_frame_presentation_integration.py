@@ -662,7 +662,7 @@ export function update(value) {
             candidate = candidate / "Contents/MacOS" / info["CFBundleExecutable"]
         sources = [Path(__file__).resolve(), *[Path(__file__).resolve().parents[3] / path for path in (
             "MyWallpaperX/App/AppDelegate.swift",
-            "MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugSceneDaemonClientRunner.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+AudioDemand.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+PointerEvents.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift",

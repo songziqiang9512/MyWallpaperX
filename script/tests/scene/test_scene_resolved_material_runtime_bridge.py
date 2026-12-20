@@ -60,18 +60,18 @@ METAL_VIEW_FRAME_CONTEXT = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalView+FrameContext.swift"
 )
 HOST = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost.swift"
-DEBUG_RUNNER = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift"
+DEBUG_RUNNER = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 DEBUG_SCENE_SWITCH_RUNNER = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+SceneSwitch.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+SceneSwitch.swift"
 )
 DEBUG_SURFACE_STOP_RELAUNCH_RUNNER = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+SurfaceStopRelaunch.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+SurfaceStopRelaunch.swift"
 )
 DEBUG_PAUSE_RESUME_RUNNER = (
     REPOSITORY_ROOT
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+PauseResume.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+PauseResume.swift"
 )
 HOST_FRAME_DRIVER = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift"

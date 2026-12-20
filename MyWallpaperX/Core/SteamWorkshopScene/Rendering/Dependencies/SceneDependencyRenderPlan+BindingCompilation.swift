@@ -67,9 +67,7 @@ nonisolated extension SceneDependencyRenderPlan {
         let cyclicLayerIDs = SceneDependencyGraphAnalysis.cyclicLayerIDs(
             edges: dependencyEdges
         )
-        let namedProviderRouteDisabled = ProcessInfo.processInfo.environment[
-            "MWX_SCENE_NAMED_PROVIDER_ROUTE"
-        ] == "disable-generic"
+        let namedProviderRouteDisabled = Self.disableNamedProviderRoute
         var issues = SceneDependencyGraphAnalysis.referenceIssues(
             references: references,
             layersByID: layersByID

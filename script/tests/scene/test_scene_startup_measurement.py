@@ -7,7 +7,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE = ROOT / "MyWallpaperX/App/Debug/DebugSceneStartupMeasurement.swift"
+SOURCE = ROOT / "MyWallpaperX/App/Debug/Scene/DebugSceneStartupMeasurement.swift"
 
 
 HARNESS = r'''

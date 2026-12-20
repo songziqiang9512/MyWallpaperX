@@ -233,9 +233,9 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                         HISTORY_PROTOCOL[phase]["resize"]]
         sources = dict(self.source_identity)
         for relative in (
-            "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift",
-            "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+PauseResume.swift",
-            "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+HostOwnership.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+PauseResume.swift",
+            "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+HostOwnership.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceSimulation.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialSubmissionCoordinator.swift",
             "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialSubmissionCoordinator+Lifecycle.swift",

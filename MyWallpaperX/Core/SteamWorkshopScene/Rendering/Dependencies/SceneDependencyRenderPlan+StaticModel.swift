@@ -30,9 +30,7 @@ nonisolated extension SceneDependencyRenderPlan {
                 ($0.element, $0.offset)
             }
         )
-        let routeDisabled = ProcessInfo.processInfo.environment[
-            "MWX_SCENE_NAMED_PROVIDER_ROUTE"
-        ] == "disable-generic"
+        let routeDisabled = Self.disableNamedProviderRoute
         return Set(staticModelNamedTextureBindings(
             descriptor: descriptor,
             layersByID: layersByID,

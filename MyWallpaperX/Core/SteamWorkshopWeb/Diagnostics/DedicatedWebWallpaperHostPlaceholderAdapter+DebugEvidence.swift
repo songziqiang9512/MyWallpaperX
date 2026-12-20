@@ -1,10 +1,10 @@
+#if DEBUG
 import AppKit
 import Foundation
 import WebKit
 
 extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func scheduleDebugEvidenceIfNeeded() {
-        #if DEBUG
         guard let outputDirectory = debugEvidenceOutputDirectory() else { return }
         let evidenceSurfaces = surfaces.values.sorted { $0.screenID < $1.screenID }
         for surface in evidenceSurfaces {
@@ -35,10 +35,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 }
             }
         }
-        #endif
     }
 
-    #if DEBUG
     private func debugEvidenceOutputDirectory() -> URL? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let flagIndex = arguments.firstIndex(of: "--mwx-debug-web-evidence-dir"),
@@ -434,5 +432,5 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             peakLuma
         )
     }
-    #endif
 }
+#endif

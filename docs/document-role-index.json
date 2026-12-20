@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3656a965cdae58a600025f3d9a2e48cd2a89728d423426f4e5917834df235f18",
+        "sourceSHA256": "36f840a3334a52c16d0f10c770a5d349b002bc00433c0cf67143b56bf5f78b7e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "工具栏公共布局、来源控件、草稿与窗口可见性。",
+        "scope": "调试入口与引擎采证的编译边界",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

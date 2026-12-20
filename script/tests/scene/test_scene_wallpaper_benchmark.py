@@ -19,11 +19,11 @@ from unittest import mock
 SCRIPT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SCRIPT_DIR))
 DEBUG_RUNNER_SOURCE = (
-    SCRIPT_DIR.parent / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner.swift"
+    SCRIPT_DIR.parent / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 )
 DEBUG_ARGUMENTS_RUNNER_SOURCE = (
     SCRIPT_DIR.parent
-    / "MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Arguments.swift"
+    / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner+Arguments.swift"
 )
 
 from script.scene import scene_wallpaper_benchmark as benchmark

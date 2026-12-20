@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SERVICE_SOURCE = ROOT / "MyWallpaperX/Core/Playback/SystemAudioSpectrumService.swift"
-DEBUG_RECOVERY_SOURCE = ROOT / "MyWallpaperX/Core/Playback/SystemAudioSpectrumService+DebugRecovery.swift"
+DEBUG_RECOVERY_SOURCE = ROOT / "MyWallpaperX/Core/Playback/Diagnostics/SystemAudioSpectrumService+DebugRecovery.swift"
 
 
 class SystemAudioSpectrumRecoveryTests(unittest.TestCase):
