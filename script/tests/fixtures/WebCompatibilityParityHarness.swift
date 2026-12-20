@@ -251,6 +251,7 @@ final class PageHost {
         diagnosticsEnabled: Bool = true,
         beforeCompatibilityScript: String? = nil,
         initialVolume: Float = 1,
+        initialPlaybackRate: Float = 1,
         documentURL: URL? = nil,
         initialGeneralPropertiesJSON: String = "{}",
         awaitCurrentGeneralProperties: Bool = false,
@@ -312,7 +313,7 @@ final class PageHost {
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         configuration.userContentController.addUserScript(WKUserScript(
             source: Adapter.webCompatibilityScript(for: nil, generalPropertiesJSON: initialGeneralPropertiesJSON,
-                volume: initialVolume, playbackRate: 1, paused: initiallyPaused,
+                volume: initialVolume, playbackRate: initialPlaybackRate, paused: initiallyPaused,
                 awaitCurrentGeneralProperties: awaitCurrentGeneralProperties),
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         view = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 320), configuration: configuration)
@@ -369,6 +370,7 @@ enum Scenarios {
         switch name {
         case "empty-source": try await emptySourceLateAssignment()
         case "f01": try await shadowRootMediaTakeover()
+        case "early-shadow-media": try await earlyShadowMediaTakeover()
         case "f40": try await domContentLoadedListenerIdentity()
         case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
@@ -826,6 +828,57 @@ enum Scenarios {
             "window.__mwxNativeMediaVolume.get.call(document.getElementById('f01-late-host').shadowRoot.querySelector('audio')) === 0.25",
             label: "shadow root media takeover"
         )
+    }
+
+    static func earlyShadowMediaTakeover() async throws {
+        let page = """
+        <html><body><script>
+        window.earlyShadowMedia = (() => {
+          const create = (mode) => {
+            const host = document.createElement('div');
+            const root = host.attachShadow({ mode });
+            const audio = document.createElement('audio');
+            root.append(audio);
+            return { host, root, audio };
+          };
+          const open = create('open'), closed = create('closed'), nested = create('closed');
+          open.root.append(nested.host);
+          document.body.append(open.host, closed.host);
+          const later = create('open');
+          return { open, closed, nested, later, create };
+        })();
+        </script></body></html>
+        """
+        let host = PageHost(html: page, initialVolume: 0.25, initialPlaybackRate: 1.5)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("""
+        (() => {
+          const state = window.earlyShadowMedia;
+          const met = record => __mwxNativeMediaVolume.get.call(record.audio) === 0.25
+            && record.audio.playbackRate === 1.5;
+          return !!state && met(state.open) && met(state.closed) && met(state.nested)
+            && state.closed.host.shadowRoot === null && state.nested.host.shadowRoot === null;
+        })()
+        """, label: "parse-time open, closed and nested media take over before mount callbacks")
+        _ = try await host.script("""
+        const { later, closed, create } = earlyShadowMedia;
+        const wrapper = document.createElement('div');
+        wrapper.append(later.host);
+        document.body.append(wrapper);
+        earlyShadowMedia.added = document.createElement('audio');
+        closed.root.append(earlyShadowMedia.added);
+        earlyShadowMedia.latest = create('closed');
+        document.body.append(earlyShadowMedia.latest.host);
+        true;
+        """)
+        try await host.waitUntil("""
+        (() => {
+          const state = window.earlyShadowMedia;
+          const matches = audio => __mwxNativeMediaVolume.get.call(audio) === 0.25 && audio.playbackRate === 1.5;
+          return matches(state.later.audio) && matches(state.added) && matches(state.latest.audio);
+        })()
+        """, label: "late mount and later mutations remain on the existing observer path")
     }
 
     /// F40：DCL 包装器必须保持监听器同一性——fire 前 removeEventListener 后不得

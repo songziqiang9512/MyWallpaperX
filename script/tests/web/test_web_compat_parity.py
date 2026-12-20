@@ -165,6 +165,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_f01_shadow_root_attach_and_media_takeover(self) -> None:
         self.scenario("f01")
 
+    def test_parse_time_shadow_media_is_not_lost_before_host_observers_exist(self) -> None:
+        self.scenario("early-shadow-media")
+
     def test_f40_dom_content_loaded_listener_identity(self) -> None:
         self.scenario("f40")
 

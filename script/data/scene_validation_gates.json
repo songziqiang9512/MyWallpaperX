@@ -525,6 +525,10 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+MediaObservers.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+DOMLifecycleScaffold.swift",
+        "script/tests/web/test_web_compat_parity.py",
+        "script/tests/web/test_web_early_shadow_media.py",
         "script/tests/fixtures/WebCompatibilityParityHarness.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperHTMLTransformer.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperCSSImportTransformer.swift",
@@ -532,6 +536,7 @@
       ],
       "modules": [
         "test_web_compat_parity",
+        "test_web_early_shadow_media",
         "test_web_display_conditions",
         "test_web_navigation_policy",
         "test_web_response_transformer",
