@@ -75,11 +75,16 @@ nonisolated struct SceneLightSnapshot {
         if let light = directional.first(where: { $0.castsShadow }) {
             result.append(.directional(light))
         }
-        result.append(contentsOf: spot.filter { $0.castsShadow }.map { .spot($0) })
-        result.append(contentsOf: point.filter {
-            $0.castsShadow && $0.illuminatesStaticModels
-        }.map { .point($0) })
+        for light in spot where light.castsShadow { result.append(.spot(light)) }
+        for light in point where light.castsShadow && light.illuminatesStaticModels {
+            result.append(.point(light))
+        }
         return result
+    }
+
+    var hasShadowLights: Bool {
+        directional.contains { $0.castsShadow } || spot.contains { $0.castsShadow }
+            || point.contains { $0.castsShadow && $0.illuminatesStaticModels }
     }
 
     let ambient: SIMD3<Float>

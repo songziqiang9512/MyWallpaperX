@@ -991,13 +991,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-18",
+      "lastReviewed": "2026-12-20",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f46402914b7fb239ebe79546448e110ce5aa65ef60d8478836f6d0f3fd7c7f1e",
+        "sourceSHA256": "0cb7670812afd347a2f1a39d4dd6ff0451ad201a96c041cac17d8df71b38eaaa",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。",
-        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；未执行原生客户端、真实作品像素、GPU 或帧耗时。"
+        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。 另核体积聚光证据逐项读取、阴影灯顺序和无图预算时失败接收者回执。",
+        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；光锥和阴影准备另有受控输入双档对照；未执行原生客户端、真实作品像素、GPU 或帧耗时。"
       }
     },
     {

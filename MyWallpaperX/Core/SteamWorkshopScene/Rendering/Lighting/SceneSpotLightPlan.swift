@@ -70,12 +70,14 @@ nonisolated struct SceneSpotLightPlan {
         instantiatedTargets: Set<SceneDynamicTarget>,
         sourceEvidence: [SceneScriptSourceEvidenceIR]
     ) -> Bool {
-        let layerEvidence = sourceEvidence.filter {
-            $0.owner.objectID == layer.id
+        // A matching unmarked owner rejects the cone before reading any
+        // unrelated evidence. Scripted cones still check every own row.
+        guard layer.hasInlineScript else {
+            return !sourceEvidence.contains { $0.owner.objectID == layer.id }
         }
-        guard layer.hasInlineScript else { return layerEvidence.isEmpty }
-        guard !layerEvidence.isEmpty else { return false }
-        return layerEvidence.allSatisfy { evidence in
+        var foundEvidence = false
+        for evidence in sourceEvidence where evidence.owner.objectID == layer.id {
+            foundEvidence = true
             guard evidence.owner.kind == .object,
                   evidence.owner.objectIndex == layer.layerIndex,
                   evidence.targetPath == [
@@ -90,10 +92,11 @@ nonisolated struct SceneSpotLightPlan {
             }
             switch field {
             case .origin, .angles, .scale, .color, .intensity, .alpha, .visibility:
-                return instantiatedTargets.contains(.layer(layerID: layer.id, field: field))
+                guard instantiatedTargets.contains(.layer(layerID: layer.id, field: field)) else { return false }
             default:
                 return false
             }
         }
+        return foundEvidence
     }
 }

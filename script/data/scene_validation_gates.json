@@ -1060,6 +1060,18 @@
       ]
     },
     {
+      "id": "scene-shadow-admission-inputs",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/SceneLightSnapshot.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+SceneDrawing.swift",
+        "script/tests/fixtures/SceneShadowAdmissionInputsHarness.swift",
+        "script/tests/scene/test_scene_light_shadow_admission_inputs.py"
+      ],
+      "modules": [
+        "test_scene_light_shadow_admission_inputs"
+      ]
+    },
+    {
       "id": "point-light-volume",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePointLightDefinition.swift",
