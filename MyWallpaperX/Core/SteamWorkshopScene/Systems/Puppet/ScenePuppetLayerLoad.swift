@@ -25,11 +25,27 @@ nonisolated enum ScenePuppetLayerLoad {
         fileprivate let evaluator: Result<ScenePuppetAnimationEvaluator, Error>
         fileprivate let initialBones: BoneConfiguration?
 
-        var singleAnimations: [SceneMdlPuppetAnimation] {
-            guard case let .success(set?) = animationSet,
-                  case let .success(evaluator) = evaluator else { return [] }
-            return set.animations.filter {
-                $0.isSingleCreationCandidate && evaluator.hasPreparedAnimation(animationID: $0.id)
+        let singleAnimations: [SceneMdlPuppetAnimation]
+
+        fileprivate init(meshPath: String, mesh: SceneMdlPuppetMesh,
+                         attachments: [SceneMdlPuppetAttachment],
+                         rig: Result<SceneMdlPuppetRig, Error>,
+                         animationSet: Result<SceneMdlPuppetAnimationSet?, Error>,
+                         evaluator: Result<ScenePuppetAnimationEvaluator, Error>,
+                         initialBones: BoneConfiguration?) {
+            self.meshPath = meshPath
+            self.mesh = mesh
+            self.attachments = attachments
+            self.rig = rig
+            self.animationSet = animationSet
+            self.evaluator = evaluator
+            self.initialBones = initialBones
+            if case let .success(set?) = animationSet, case let .success(prepared) = evaluator {
+                singleAnimations = set.animations.filter {
+                    $0.isSingleCreationCandidate && prepared.hasPreparedAnimation(animationID: $0.id)
+                }
+            } else {
+                singleAnimations = []
             }
         }
     }

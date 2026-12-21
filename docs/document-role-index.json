@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "728564e4b3843b6220618361a90e6280bb5945a7db8ee811cc81212d2e32be30",
+        "sourceSHA256": "8c745f703516924503173b35354ce8ce153bf975eff562368c473be9b279edd1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "播放状态与设置归属和测试输入",
-        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
+        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。"
       }
     },
     {

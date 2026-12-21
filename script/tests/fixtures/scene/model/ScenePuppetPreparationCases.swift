@@ -479,6 +479,43 @@ private enum ScenePuppetPreparationCases {
             "loopDefault": try describe(loopPrepared.defaultPose(for: loop))]
     }
 
+    private static func sharedSingleChecks(_ root: URL, view: SceneResourceView) throws -> [String: Any] {
+        let path = "cold-shared-singles.mdl"
+        let first = sourceLayer(840, mesh: path, animated: true, animationID: 708)
+        let second = sourceLayer(841, mesh: path, animated: true, animationID: 702)
+        let resources = try ScenePreparedPuppetResources.prepare(descriptor: .init(layers: [first, second]),
+            resourceView: view, cancellationCheck: {})
+        let runtime = ScenePuppetAnimationPlaybackRuntime()
+        var poses: [[Int]] = []
+        var registeredIDs: [[Int]] = []
+        for layer in [first, second] {
+            guard let pose = resources.posesByLayerID[layer.id],
+                  case let .evaluated(_, selection, _, _, _) = pose.geometry else {
+                throw ProbeStop.stopped
+            }
+            let ids = pose.availableSingleAnimations.map(\.id)
+            poses.append(ids)
+            try runtime.register(layerID: layer.id, selection: selection,
+                                 authoredLayers: layer.puppetAnimationLayers,
+                                 availableSingleAnimations: pose.availableSingleAnimations).get()
+            registeredIDs.append([708, 909, 702, 740].compactMap {
+                runtime.singleAnimationSource(layerID: layer.id, animationID: $0)?.animationID
+            })
+        }
+        try FileManager.default.removeItem(at: root.appendingPathComponent(path))
+        guard let clonePose = resources.defaultPose(for: first),
+              case .evaluated = clonePose.geometry else { throw ProbeStop.stopped }
+        poses.append(clonePose.availableSingleAnimations.map(\.id))
+        return ["assetCount": resources.assetsByMeshPath.count, "poses": poses,
+                "registeredIDs": registeredIDs,
+                "registeredNames": [708, 702].compactMap {
+                    runtime.singleAnimationSource(layerID: second.id, animationID: $0)?.name
+                },
+                "ambiguousNameAccepted": runtime.singleAnimationSource(
+                    layerID: first.id, name: "Shared exact 名称") != nil,
+                "fileExists": FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path)]
+    }
+
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let resourceView = SceneResourceView(projectRootURL: root, packageRootURL: nil, stockAssetsRootURL: nil)
@@ -488,6 +525,7 @@ private enum ScenePuppetPreparationCases {
         }
         var output: [String: Any] = [:]
         output["cold-single"] = try coldSingleChecks(root, view: resourceView)
+        output["cold-shared-singles"] = try sharedSingleChecks(root, view: resourceView)
         var attachmentOrder: [String: Any] = [:]
         for (label, path) in [("ordered", "attachment-motion.mdl"),
                                ("renamed-reordered", "attachment-renamed-reordered.mdl"),

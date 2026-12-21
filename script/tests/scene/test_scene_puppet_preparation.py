@@ -395,6 +395,13 @@ class ScenePuppetPreparationTests(unittest.TestCase):
         ]
         for name in ("cold-single.mdl", "cold-loop-demand.mdl"):
             files[name] = fixture_mdl(animation_records=single_records)
+        name = "Shared exact 名称"
+        files["cold-shared-singles.mdl"] = fixture_mdl(animation_records=[
+            animation_record(708, name, 2, 2, fps=2, mode="single", track_samples=single_channels),
+            single_records[3],
+            animation_record(702, name, 2, 2, fps=2, mode="single", track_samples=single_channels),
+            single_records[1],
+        ])
         for name, offset in (("partial-additive", 0), ("renamed-partial-resource", 7000)):
             records = [
                 animation_record(101 + offset, "Moving base", 1, 2, fps=1,
@@ -832,6 +839,15 @@ class ScenePuppetPreparationTests(unittest.TestCase):
         self.assertEqual(row["selected"]["points"], [[3, -20], [23, -20], [13, 20]], row)
         self.assertEqual(row["afterRemoval"], row["selected"], row)
         self.assertEqual(row["loopSource"]["animationIDs"], [909], row)
+
+    def test_prepared_mesh_shares_single_order_and_registration_across_poses(self) -> None:
+        row = self.result["cold-shared-singles"]
+        self.assertEqual(row["assetCount"], 1, row)
+        self.assertEqual(row["poses"], [[708, 702]] * 3, row)
+        self.assertEqual(row["registeredIDs"], [[708, 702]] * 2, row)
+        self.assertEqual(row["registeredNames"], ["Shared exact 名称"] * 2, row)
+        self.assertFalse(row["ambiguousNameAccepted"], row)
+        self.assertFalse(row["fileExists"], row)
 
     def test_skeletal_single_is_prepared_for_an_authored_slot_but_unavailable_for_creation(self) -> None:
         row = self.result["cold-single"]["skeletalSingle"]
