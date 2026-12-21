@@ -30,8 +30,7 @@ nonisolated extension SceneMetalRenderer {
         hasNoReflectionReceivers: Bool,
         usesScriptModels: Bool = false,
         preparesBloom: Bool,
-        instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
-        scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
+        spotLightPlans: [Int: SceneSpotLightPlan],
         pipelineRepository: SceneImageEffectPipelineRepository,
         resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge? = nil
     ) {
@@ -96,9 +95,7 @@ nonisolated extension SceneMetalRenderer {
         let visibleLayerIDs = SceneLayerVisibility.visibleLayerIDs(in: renderDescriptor)
         self.visibleLayerIDs = visibleLayerIDs
         self.spotLightRuntime = allowsProjectedSpotVolume ? SceneSpotLightRuntime(
-            descriptor: renderDescriptor,
-            instantiatedSceneScriptTargets: instantiatedSceneScriptTargets,
-            scriptSourceEvidence: scriptSourceEvidence,
+            plans: spotLightPlans,
             pipeline: pipelineRepository.spotLight()
         ) : nil
         let camera = renderDescriptor.camera

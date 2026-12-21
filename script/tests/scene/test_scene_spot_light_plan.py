@@ -238,6 +238,80 @@ HARNESS = CARRIERS + r'''
         return cases
     }
 
+    static func batchAdmissionCases() -> [String: Bool] {
+        func signature(_ plan: SceneSpotLightPlan) -> [UInt64] {
+            [UInt64(plan.layerID), UInt64(plan.alpha?.bitPattern ?? .max)]
+                + [plan.color.x, plan.color.y, plan.color.z, plan.intensity, plan.radius,
+                   plan.supportHalfWidth, plan.innerRatio, plan.density, plan.exponent,
+                   plan.volumetricsExponent].map { UInt64($0.bitPattern) }
+        }
+        let layers = (0..<32).map { offset in
+            var layer = SpotLightInputs.layer(200 + offset, light: SpotLightInputs.light(
+                intensity: offset % 4 == 0 ? -1 : Float(offset), radius: Float(offset * 7),
+                inner: 0, outer: 60, volumetric: offset % 11 != 0))
+            layer.layerIndex = offset
+            layer.hasInlineScript = offset % 3 == 0
+            layer.alpha = offset % 5 == 0 ? -0.0 : Double(offset) / 32
+            if offset % 5 == 1 { layer.contentKind = "image" }
+            if offset % 7 == 2 { layer.effects = [1] }
+            return layer
+        }
+        var exact = true
+        var prefetchedForOneOwner = true
+        var acceptedCount = 0
+        for seed in 0..<96 {
+            var evidence: [SceneScriptSourceEvidenceIR] = []
+            var targets: Set<SceneDynamicTarget> = []
+            for (index, layer) in layers.enumerated() {
+                switch (seed + 5 * index) % 13 {
+                case 0: break
+                case 1, 2:
+                    evidence.append(SpotLightInputs.evidence(layer.id + 500, host: "radius", index: index))
+                case 3:
+                    evidence.append(SpotLightInputs.evidence(layer.id, host: "intensity", index: index + 1))
+                case 4, 5:
+                    evidence.append(SpotLightInputs.evidence(layer.id, host: "radius", index: index))
+                case 6:
+                    evidence.append(.init(owner: .init(kind: .effect, objectIndex: index, objectID: layer.id),
+                        targetPath: [.key("objects"), .index(index), .key("intensity")]))
+                default:
+                    evidence.append(SpotLightInputs.evidence(layer.id, host: "intensity", index: index))
+                    evidence.append(SpotLightInputs.evidence(layer.id, host: "color", index: index))
+                    targets.insert(.layer(layerID: layer.id, field: .intensity))
+                    if (seed + index) % 5 > 1 { targets.insert(.layer(layerID: layer.id, field: .color)) }
+                }
+            }
+            let ordered = seed % 2 == 0 ? layers : Array(layers.reversed())
+            let old = Dictionary(uniqueKeysWithValues: ordered.compactMap { layer in
+                SceneSpotLightPlan(layer: layer, instantiatedSceneScriptTargets: targets,
+                    scriptSourceEvidence: evidence).map { (layer.id, $0) }
+            })
+            var loads = 0
+            func requestedTargets() -> Set<SceneDynamicTarget> { loads += 1; return targets }
+            let next = SceneSpotLightPlan.prepare(in: .init(layers: ordered),
+                scriptSourceEvidence: evidence, instantiatedTargets: requestedTargets())
+            exact = exact && old.mapValues(signature) == next.mapValues(signature)
+            prefetchedForOneOwner = prefetchedForOneOwner && loads == 1
+            acceptedCount += next.count
+        }
+        var staticLoadCount = 0
+        func noTargets() -> Set<SceneDynamicTarget> { staticLoadCount += 1; return [] }
+        let stationary = SpotLightInputs.layer(10)
+        let staticPlans = SceneSpotLightPlan.prepare(in: .init(layers: [stationary]),
+            scriptSourceEvidence: [], instantiatedTargets: noTargets())
+        let notMarked = SceneSpotLightPlan.prepare(in: .init(layers: [stationary]),
+            scriptSourceEvidence: [SpotLightInputs.evidence(10, host: "intensity")], instantiatedTargets: noTargets())
+        var image = stationary
+        image.contentKind = "image"
+        image.hasInlineScript = true
+        let noCone = SceneSpotLightPlan.prepare(in: .init(layers: [image]), scriptSourceEvidence: [],
+            instantiatedTargets: noTargets())
+        return ["batchAdmissionExact": exact && acceptedCount > 100,
+                "sharedTargetsOnlyOnce": prefetchedForOneOwner,
+                "staticConeDoesNotLoadUnusedTargets": staticLoadCount == 0 && staticPlans.keys.sorted() == [10],
+                "unmarkedEvidenceStillRejects": notMarked.isEmpty, "noConeCannotCreatePlan": noCone.isEmpty]
+    }
+
     static func playbackCase(id: Int, relative: Bool) throws -> [String: Any] {
         var input = SpotLightInputs.layer(id)
         input.originXYZ = [3, 4, 0]
@@ -331,6 +405,7 @@ HARNESS = CARRIERS + r'''
             "parsed": parsed?.colorRGB == [0.1, 0.2, 0.3] && parsed?.intensity == 80
                 && parsed?.outerConeDegrees == 2.91 && parsed?.castsShadow == true,
             "prepared": preparedCases(), "writers": writerCases(), "readers": dynamicReaders(),
+            "batch": batchAdmissionCases(),
             "playback": try [playbackCase(id: 253, relative: true), playbackCase(id: 991, relative: false)],
         ]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
@@ -341,6 +416,28 @@ HARNESS = CARRIERS + r'''
 
 
 class SceneSpotLightPlanTests(unittest.TestCase):
+    def test_spot_plans_are_prepared_only_for_enabled_launches_and_borrowed_on_add_screen(self) -> None:
+        def source(path: str) -> str:
+            return (SCENE_ROOT / path).read_text()
+
+        host = source("Runtime/Session/SceneDesktopWallpaperHost+Launch.swift")
+        prepare = _declaration(host, "private static func prepareLaunch(")
+        self.assertEqual(prepare.count("SceneSpotLightPlan.prepare("), 1)
+        self.assertLess(prepare.index("let constructedPropertyVectorTargets"),
+                        prepare.index("sceneRenderQuality.volumeLighting.isEnabled ? SceneSpotLightPlan.prepare("))
+        self.assertIn("spotLightPlans: spotLightPlans", prepare)
+        context = source("Runtime/Session/SceneDesktopWallpaperLaunchContext.swift")
+        self.assertNotIn("SceneScriptSourceEvidenceIR", context)
+        surfaces = source("Runtime/Session/SceneDesktopWallpaperSession+SurfacePreparation.swift")
+        self.assertIn("spotLightPlans: launchContext.spotLightPlans", surfaces)
+        self.assertIn("created = installPreparedSurfaces(prepared,", surfaces)
+        renderer = source("Rendering/Frame/SceneMetalRenderer+Initialization.swift")
+        self.assertIn("allowsProjectedSpotVolume ? SceneSpotLightRuntime(", renderer)
+        self.assertIn("plans: spotLightPlans", renderer)
+        runtime = source("Rendering/Lighting/SceneSpotLightRuntime.swift")
+        self.assertIn("plans.isEmpty ? nil : pipeline()", runtime)
+        self.assertIn("plansByLayerID = preparedPipeline == nil ? [:] : plans", runtime)
+
     def test_prepared_geometry_and_shared_timeline_world_frame(self) -> None:
         if shutil.which("swiftc") is None:
             self.skipTest("swiftc is unavailable")
@@ -358,7 +455,7 @@ class SceneSpotLightPlanTests(unittest.TestCase):
             completed = subprocess.run([str(binary)], check=True, capture_output=True, text=True)
         result = json.loads(completed.stdout)
         self.assertTrue(result["parsed"], result)
-        for category in ("prepared", "writers", "readers"):
+        for category in ("prepared", "writers", "readers", "batch"):
             for case, accepted in result[category].items():
                 with self.subTest(category=category, case=case):
                     self.assertTrue(accepted, result[category])

@@ -275,12 +275,7 @@ extension SceneDesktopWallpaperSession {
                 hasNoReflectionReceivers: launchContext.hasNoReflectionReceivers,
                 usesScriptModels: launchContext.frameSchema.usesScriptModels,
                 bloomPreparation: bloomPreparation,
-                instantiatedSceneScriptTargets: Set(
-                    (launchContext.sceneScriptScalarProgram.definitions
-                        + launchContext.propertyVectorScriptProgram.definitions).map(\.target)
-                ),
-                scriptSourceEvidence:
-                    launchContext.sceneScriptSourceEvidence,
+                spotLightPlans: launchContext.spotLightPlans,
                 pipelineRepository:
                     launchContext.preparedDeviceResources.pipelineRepository,
                 imageLayerPipeline:

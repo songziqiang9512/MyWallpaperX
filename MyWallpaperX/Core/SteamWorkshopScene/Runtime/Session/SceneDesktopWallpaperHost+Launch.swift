@@ -416,8 +416,7 @@ extension SceneDesktopWallpaperHost {
             excludedTargets: propertyVectorScriptTargets
         )
         let sceneScriptScalarTargets = Set(sceneScriptScalarDefinitions.map(\.target))
-        let sceneScriptStringExcludedTargets = propertyVectorScriptTargets
-            .union(sceneScriptScalarTargets)
+        let sceneScriptStringExcludedTargets = propertyVectorScriptTargets.union(sceneScriptScalarTargets)
         let sceneScriptStringTargets = SceneScriptStringProgram.projectedTargets(
             descriptor: runtimeInput.renderDescriptor,
             scriptBindings: model.sceneDocument.scriptBindings,
@@ -763,9 +762,7 @@ extension SceneDesktopWallpaperHost {
                     "property-vector-candidate-publication"
                 )
         }
-        let constructedPropertyVectorTargets = Set(
-            propertyVectorScriptProgram.definitions.map(\.target)
-        )
+        let constructedPropertyVectorTargets = Set(propertyVectorScriptProgram.definitions.map(\.target))
         guard constructedPropertyVectorTargets.count
                 == propertyVectorScriptProgram.definitions.count,
               constructedPropertyVectorTargets.isDisjoint(
@@ -875,6 +872,9 @@ extension SceneDesktopWallpaperHost {
                 .contains(where: \.hasAuthoredDefaultSceneReflection)
             && !modelMaterialPlan.materialsByPath.values.contains { ($0.material.surfaceProfile?.reflectivity ?? 0) > 0 }
             && !resolvedMaterialExecutionCapabilities.hasPotentialSceneEnvironmentReaders
+        let spotLightPlans = sceneRenderQuality.volumeLighting.isEnabled ? SceneSpotLightPlan.prepare(
+            in: runtimeInput.renderDescriptor, scriptSourceEvidence: model.sceneDocument.scriptSourceEvidence,
+            instantiatedTargets: constructedPropertyVectorTargets.union(sceneScriptScalarProgram.definitions.lazy.map(\.target))) : [:]
         let context = SceneDesktopWallpaperLaunchContext(
             renderDescriptor: runtimeInput.renderDescriptor,
             canKeepOrdinaryPostProcessingWithoutBloom: !sceneRenderQuality.postProcessing.usesHDRWorkingDomain
@@ -910,7 +910,7 @@ extension SceneDesktopWallpaperHost {
             propertyVectorMediaTargets: propertyVectorMediaTargets,
             sceneScriptVectorMediaRoute: sceneScriptVectorMediaRoute,
             sceneScriptScalarProgram: sceneScriptScalarProgram,
-            sceneScriptSourceEvidence: model.sceneDocument.scriptSourceEvidence,
+            spotLightPlans: spotLightPlans,
             sceneScriptStringProgram: sceneScriptStringProgram,
             sceneScriptDynamicLayerRuntime: frameSchema.dynamicLayerRuntime,
             sceneScriptStorageSession: sceneScriptStorageSession,

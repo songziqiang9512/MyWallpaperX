@@ -28,21 +28,9 @@ nonisolated final class SceneSpotLightRuntime {
     private let telemetry = SceneGPUCompletionTelemetry(phase: "spot-light")
 
     init(
-        descriptor: SceneRenderDescriptor,
-        instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
-        scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
+        plans: [Int: SceneSpotLightPlan],
         pipeline: @autoclosure () -> SceneSpotLightPipeline?
     ) {
-        let plans = Dictionary(
-            uniqueKeysWithValues: descriptor.layers.compactMap { layer in
-                SceneSpotLightPlan(
-                    layer: layer,
-                    instantiatedSceneScriptTargets:
-                        instantiatedSceneScriptTargets,
-                    scriptSourceEvidence: scriptSourceEvidence
-                ).map { (layer.id, $0) }
-            }
-        )
         let preparedPipeline = plans.isEmpty ? nil : pipeline()
         plansByLayerID = preparedPipeline == nil ? [:] : plans
         self.pipeline = preparedPipeline

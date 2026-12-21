@@ -1,6 +1,7 @@
 import Foundation
 
 struct SceneRenderDescriptor {
+    var layers: [Layer] = []
     struct Layer {
         let id: Int
         let spotLight: SceneSpotLightDefinition?

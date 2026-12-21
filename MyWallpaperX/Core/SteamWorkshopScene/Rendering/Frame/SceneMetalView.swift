@@ -120,8 +120,7 @@ class SceneMetalView: NSView {
         hasNoReflectionReceivers: Bool,
         usesScriptModels: Bool = false,
         bloomPreparation: SceneBloomConfiguration.Preparation,
-        instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
-        scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
+        spotLightPlans: [Int: SceneSpotLightPlan],
         pipelineRepository: SceneImageEffectPipelineRepository,
         imageLayerPipeline: SceneImageLayerPipeline,
         resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge,
@@ -150,8 +149,7 @@ class SceneMetalView: NSView {
             hasNoReflectionReceivers: hasNoReflectionReceivers,
             usesScriptModels: usesScriptModels,
             preparesBloom: bloomPreparation == .pipeline,
-            instantiatedSceneScriptTargets: instantiatedSceneScriptTargets,
-            scriptSourceEvidence: scriptSourceEvidence,
+            spotLightPlans: spotLightPlans,
             pipelineRepository: pipelineRepository, resolvedMaterialRuntime: resolvedMaterialRuntime
         ) else { return nil }
         metalDevice = renderer.device

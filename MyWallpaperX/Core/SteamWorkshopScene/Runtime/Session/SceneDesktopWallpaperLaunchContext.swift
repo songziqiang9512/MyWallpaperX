@@ -36,7 +36,7 @@ struct SceneDesktopWallpaperLaunchContext {
     let propertyVectorMediaTargets: Set<SceneDynamicTarget>
     let sceneScriptVectorMediaRoute: SceneScriptVectorMediaRouteState
     let sceneScriptScalarProgram: SceneScriptScalarProgram
-    let sceneScriptSourceEvidence: [SceneScriptSourceEvidenceIR]
+    let spotLightPlans: [Int: SceneSpotLightPlan]
     let sceneScriptStringProgram: SceneScriptStringProgram
     let sceneScriptDynamicLayerRuntime: SceneScriptDynamicLayerRuntime
     let sceneScriptStorageSession: SceneScriptLocalStorageSession?

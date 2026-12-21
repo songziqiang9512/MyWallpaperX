@@ -13,6 +13,20 @@ nonisolated struct SceneSpotLightPlan {
     let exponent: Float
     let volumetricsExponent: Float
 
+    static func prepare(
+        in descriptor: SceneRenderDescriptor,
+        scriptSourceEvidence: [SceneScriptSourceEvidenceIR],
+        instantiatedTargets: @autoclosure () -> Set<SceneDynamicTarget>
+    ) -> [Int: Self] {
+        var preparedTargets: Set<SceneDynamicTarget>?
+        return Dictionary(uniqueKeysWithValues: descriptor.layers.compactMap { layer in
+            guard layer.contentKind == "spotLight" else { return nil }
+            if layer.hasInlineScript, preparedTargets == nil { preparedTargets = instantiatedTargets() }
+            return Self(layer: layer, instantiatedSceneScriptTargets: preparedTargets ?? [],
+                scriptSourceEvidence: scriptSourceEvidence).map { (layer.id, $0) }
+        })
+    }
+
     nonisolated init?(
         layer: SceneRenderDescriptor.Layer,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
