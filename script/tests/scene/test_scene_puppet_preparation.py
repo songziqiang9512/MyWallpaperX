@@ -74,6 +74,7 @@ def fixture_mdl(
     *, reference: list[list[float]] | None = None,
     root_bind: list[float] | None = None,
     animation: bool = True,
+    counted_loop: bool = False,
     bad_animation: bool = False,
     bad_parent: bool = False,
     bone_names: tuple[str, str] = ("root", "child"),
@@ -92,10 +93,13 @@ def fixture_mdl(
         struct.pack_into("<2f", record, 72, u, v)
         vertices += record
     indices = struct.pack("<6H", 0, 1, 2, 2, 1, 0)
-    modern = animation_records is not None
+    modern = animation_records is not None or counted_loop
     body = bytearray((b"MDLV0023\0" if modern else b"MDLV0017\0") + b"\0" * 24)
     body += struct.pack("<II", 0, len(vertices)) + vertices
     body += struct.pack("<I", len(indices)) + indices
+    if counted_loop:
+        body[:8] = b"MDLV0026"
+        body += struct.pack("<BB5I", 0, 1, 16, 17, 0, 0, 6) + bytes(12)
     skeleton = bytearray((b"MDLS0004\0" if modern else b"MDLS0002\0")
                          + b"\0" * 4 + struct.pack("<I", 2))
     bind_matrices = (root_bind or matrix(4), matrix(2))
@@ -113,21 +117,24 @@ def fixture_mdl(
                    if attachment_records is not None else b"")
     if not animation:
         return bytes(body + skeleton + attachments + b"\0")
-    if modern:
+    if animation_records is not None:
         records = animation_records
     else:
         record = bytearray(struct.pack("<II", 101, 0) + b"owned-motion\0loop\0")
-        record += struct.pack("<fIII", 1, 1, 0, 2)
+        record += struct.pack("<fIII", 1, 2, 4, 2) if counted_loop else struct.pack("<fIII", 1, 1, 0, 2)
         for bone in bone_order:
             record += struct.pack("<II", 0, 72)
             for frame in range(2):
                 translation = (4 + frame * 26) if bone == 0 else 2
                 record += struct.pack("<9f", translation, 0, 0, 0, 0, 0, 1, 1, 1)
-        record += b"\0" * 10
+        record += bytes(39 if counted_loop else 10)
         records = [b"invalid" if bad_animation else record]
     block = bytearray((b"MDLA0006\0" if modern else b"MDLA0004\0")
                       + b"\0" * 4 + struct.pack("<I", len(records)))
     block += b"".join(records)
+    if counted_loop:
+        block[:8] = b"MDLA0007"
+        block += bytes(12)
     struct.pack_into("<I", block, 9, len(body) + len(skeleton) + len(attachments) + len(block))
     return bytes(body + skeleton + attachments + block)
 
@@ -370,6 +377,11 @@ class ScenePuppetPreparationTests(unittest.TestCase):
         }
         attachments = [(1, "tip", matrix(5, 7)), (0, "peer", matrix(-3, 8)),
                        (1, "tip", matrix(23, -11))]
+        loop = fixture_mdl(counted_loop=True, attachment_records=attachments[:1])
+        files["counted.mdl"] = loop
+        files["short-loop.mdl"] = loop[:-1]
+        files["bad-parts.mdl"] = loop.replace(b"\0MDLS0004", b"\1MDLS0004")
+        files["wrong-version.mdl"] = loop.replace(b"MDLA0007", b"MDLA0006")
         files["attachment-motion.mdl"] = fixture_mdl(attachment_records=attachments)
         files["attachment-renamed-reordered.mdl"] = fixture_mdl(attachment_records=[
             (bone, "jointA" if name == "tip" else name, local)
@@ -493,6 +505,13 @@ class ScenePuppetPreparationTests(unittest.TestCase):
             self.assertEqual(row["source"]["fallback"], "", row)
             self.assertEqual(row["default"]["animationIDs"], [], row)
             self.assertEqual(row["default"]["neutralRootX"], 20, row)
+
+    def test_counted_loop_closes_at_source_duration_and_keeps_mesh_on_bad_animation(self):
+        self.assertEqual(self.result["counted"], {"root": [4, 30, 4], "duration": 2,
+                                                "attachments": 1, "parts": [6]})
+        self.assertEqual(self.result["short-loop"]["kind"], "bind")
+        self.assertEqual(self.result["wrong-version"]["kind"], "bind")
+        self.assertEqual(self.result["bad-parts"]["kind"], "unavailable")
 
     def test_optional_hidden_preparation_keeps_slots_without_enabling_pose(self) -> None:
         for key, default_kind, root_x in (("optional-hidden", "reference", 20),

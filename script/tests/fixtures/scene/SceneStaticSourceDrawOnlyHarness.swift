@@ -181,6 +181,7 @@ final class SceneImageEffectPipelineRepository {
 }
 
 final class SceneMainPassEncoder {
+    var colorTarget: MTLTexture { preconditionFailure("unexpected screen capture") }
     var textureUse: SceneTextureUseSample?
     func recordOrdinaryTextureUse(_: SceneTextureUse.Binding?) {}
     var compositionTrace: SceneEffectExecutionFrameTrace? = nil
@@ -297,6 +298,12 @@ enum SceneTextureProviderState {
 }
 
 final class SceneResolvedMaterialRuntimeBridge {
+    struct Submissions {
+        func forwardScreenColor(_: ExecutionTicket, texture: MTLTexture, main: MTLTexture, to: Int) -> Bool {
+            preconditionFailure("unexpected graph forwarding in a static draw")
+        }
+    }
+    let submissions = Submissions()
     struct FrameInputs {
         enum DependencyUnavailability: String {
             case providerSourceUnavailable = "external-primary-provider-source-unavailable"

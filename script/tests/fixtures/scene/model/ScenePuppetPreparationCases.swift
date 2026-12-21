@@ -524,6 +524,19 @@ private enum ScenePuppetPreparationCases {
                 resourceView: resourceView, authoredAnimationIDs: authoredIDs)
         }
         var output: [String: Any] = [:]
+        for name in ["counted", "short-loop", "wrong-version", "bad-parts"] {
+            let path = name + ".mdl"
+            let pose = ScenePuppetLayerLoad.preparePose(
+                for: sourceLayer(8, mesh: path, animated: true), asset: try asset(path))
+            if case let .evaluated(raw, selection, _, .animation, _)? = pose?.geometry,
+               let clip = selection.clips.first?.animation {
+                output[name] = ["root": clip.transformsByBone[0].map(\.translation.x),
+                    "duration": clip.durationSeconds, "attachments": raw.attachments.count,
+                    "parts": raw.mesh.drawParts.map(\.indexCount)]
+            } else {
+                output[name] = try describe(pose)
+            }
+        }
         output["cold-single"] = try coldSingleChecks(root, view: resourceView)
         output["cold-shared-singles"] = try sharedSingleChecks(root, view: resourceView)
         var attachmentOrder: [String: Any] = [:]

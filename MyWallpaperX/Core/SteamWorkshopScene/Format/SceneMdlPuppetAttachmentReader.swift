@@ -58,7 +58,7 @@ nonisolated enum SceneMdlPuppetAttachmentReadError: Error, CustomStringConvertib
     }
 }
 
-// MDLV0017/0019 with MDLS0002, MDLV0021/MDLS0003 and MDLV0023/MDLS0004 share the bind-bone and
+// MDLV0017/0019 with MDLS0002, MDLV0021/MDLS0003 and MDLV0023/0026 with MDLS0004 share the bind-bone and
 // MDAT0001 attachment records. Only these verified version pairs are admitted;
 // weights, constraints and MDLA animation data remain owned by their readers.
 nonisolated enum SceneMdlPuppetAttachmentReader {
@@ -80,7 +80,7 @@ nonisolated enum SceneMdlPuppetAttachmentReader {
         switch magic {
         case "MDLV0017", "MDLV0019": skeletonMarker = "MDLS0002"
         case "MDLV0021": skeletonMarker = "MDLS0003"
-        case "MDLV0023": skeletonMarker = "MDLS0004"
+        case "MDLV0023", "MDLV0026": skeletonMarker = "MDLS0004"
         default:
             throw SceneMdlPuppetAttachmentReadError.unsupportedMagic(magic)
         }

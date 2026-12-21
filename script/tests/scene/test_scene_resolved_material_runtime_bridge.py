@@ -162,7 +162,6 @@ STATIC_SOURCE_DRAW_ONLY_SOURCES = [
     DRAW_REQUEST,
     COMPOSITOR,
     COMPOSITOR_UNIFORMS,
-    GRAPH_COMPOSITION,
     BASE_IMAGE_TEXTURE_CANDIDATE_SUPPORT,
     TEXTURE_CANDIDATE_TYPES,
     TEXTURE_UV_TRANSFORM,
@@ -473,9 +472,12 @@ class SceneResolvedMaterialRuntimeBridgeTests(unittest.TestCase):
         ) as directory:
             root = Path(directory)
             harness = root / "Harness.swift"
-            harness.write_text(
-                STATIC_SOURCE_DRAW_ONLY_HARNESS, encoding="utf-8"
-            )
+            # This fixture exercises the compositor without the graph submission ledger.
+            composition = GRAPH_COMPOSITION.read_text(encoding="utf-8")
+            forwarding = _declaration(composition, "SceneResolvedMaterialSubmissionCoordinator",
+                marker="nonisolated extension SceneResolvedMaterialSubmissionCoordinator {")
+            harness.write_text(STATIC_SOURCE_DRAW_ONLY_HARNESS + "\n" + composition.replace(forwarding, ""),
+                               encoding="utf-8")
 
             def compile_and_run(sources: list[Path], name: str) -> dict:
                 binary = root / name

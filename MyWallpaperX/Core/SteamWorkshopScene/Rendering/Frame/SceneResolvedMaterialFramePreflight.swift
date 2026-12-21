@@ -772,6 +772,14 @@ SceneBaseMaterialLitCaptureMissLog.record(
                 frameInputs: frameInputs
             )
         }
+        // A graph without a source cannot reserve its inputs this frame.
+        // Exclude its reads before scheduling hidden providers for the prepass.
+        if sources.count < sourcePlan.preparationLayerIDs.count {
+            for (consumer, bindings) in sourcePlan.bindingsByConsumer
+                where sourcePlan.graphs.contains(consumer) && sources[consumer] == nil {
+                excludedSlotsByConsumerLayerID[consumer] = Set(bindings.flatMap(\.referenceSlots))
+            }
+        }
         guard let preparationSchedule = dependencyRuntime.preparationSchedule(
             sourcePlan: sourcePlan,
             excludingSlotsByConsumerLayerID: excludedSlotsByConsumerLayerID) else {

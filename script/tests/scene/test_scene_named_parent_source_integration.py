@@ -420,6 +420,30 @@ class SceneNamedParentSourceIntegrationTests(unittest.TestCase):
             "app": cls.app_identity, "sources": cls.source_identity}))
         print(f"Named parent source App evidence: {cls.evidence_root}", flush=True)
 
+    def test_missing_reader_does_not_force_hidden_provider(self):
+        entries = fixture_entries(3)
+        scene = json.loads(entries["scene.json"])
+        leaf, healthy, provider, _, other, reader, peer = scene["objects"]
+        provider["visible"] = False
+        other.pop("parent")
+        model = json.loads(entries[reader["image"]])
+        model["puppet"] = "models/broken.mdl"
+        entries["models/broken.mdl"] = b"truncated puppet"
+        reader["image"] = "models/reader.json"
+        entries[reader["image"]] = encoded(model)
+        for shared in (False, True):
+            name = f"hidden-provider-shared-{shared}"
+            scene["objects"] = [leaf, healthy, reader, *([other] if shared else []), provider, peer]
+            entries["scene.json"] = encoded(scene)
+            app_runner.SceneReflectionHistoryIntegrationTests.run_case(self, 3, capture=True,
+                entries=entries, name=name, material_input_path="materials/own_parent/parent.json")
+            log = (self.evidence_root / name / "app.log").read_text()
+            self.assertIn(f"{reader['id']}:layer-source-not-ready", log)
+            self.assertIn(f"phase=named-target-binding layer={healthy['id']} status=succeeded", log)
+            self.assertNotIn("frame-success-blueprint-rejected", log)
+            published = f"phase=named-graph-output-publication layer={provider['id']} status=succeeded"
+            self.assertEqual(published in log, shared)
+
     def test_raw_parent_base_supplies_child_and_external_without_descendants(self):
         self.run_parent_case(0)
 

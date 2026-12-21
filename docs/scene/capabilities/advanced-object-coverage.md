@@ -372,6 +372,8 @@ MDLV0013 的 52 字节顶点布局与已有 position/UV bind mesh 消费者相�
 <a id="puppet"></a>
 ## Puppet 动画与当前 pose
 
+图片 Puppet 的 `MDLV0026` 支持 80 字节蒙皮顶点、分段绘制与裁剪记录后的 8 字节空尾、`MDLS0004` 骨骼和可选 `MDAT0001` 挂点。`MDLA0007` 的 flags 4 循环轨按声明的 N 个 TRS 样本读取，每段保留 39 字节空尾，动画块另有 12 字节空尾。加载时以第一个姿态闭合第 N 个区间，维持 N / FPS 周期与现有插值路径。非空扩展、其他标志与播放模式尚未确认，不套用该布局。
+
 MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记的首次位置；可选动画仍区分缺失、版本冲突及 MDMP 尾内的其他标记。定位后先核对轨道完整字节数，再从原缓冲直接读每个 36 字节的平移、旋转、缩放记录和可选逐骨 alpha，不将打包的三分量按带填充的 SIMD 内存布局读取。Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 auxiliary presence；Selector/Evaluator 决定实际可执行通道。会话 AnimationPlaybackRuntime 唯一持当前有序实例、clip 位置、rate、blend、命令和事件；每屏 Surface 持派生 selection、pose/physics 与骨骼写入，不另定实例寿命。
 
 - 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。

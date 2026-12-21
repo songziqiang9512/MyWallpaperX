@@ -63,21 +63,12 @@ nonisolated enum SceneMdlPuppetAnimationReadError: Error, CustomStringConvertibl
     }
 }
 
-/// Version-matched MDLA reader. MDLV0013/MDLS0001/MDLA0001,
-/// MDLV0016/MDLS0002/MDLA0003,
-/// MDLV0017/MDLS0002/MDLA0004, MDLV0019/MDLS0002/MDLA0005,
-/// MDLV0021/MDLS0003/MDLA0006 and
-/// MDLV0023/MDLS0004/MDLA0006 share the same
-/// bounded full-transform track records; their distinct trailer shapes remain
-/// part of the version contract.
-/// Tracks are ordered by MDLS bone index and contain frameCount + 1 full
-/// transforms. Real assets vary translation, rotation, and scale, so all three
-/// components are retained. The three authored playback modes are kept in the
-/// loss-preserving IR; the evaluator applies their bounded frame schedule.
+/// Tracks follow MDLS bone order. Normalize their wire layout to one pose
+/// per interval plus an endpoint before passing them to the evaluator.
 nonisolated enum SceneMdlPuppetAnimationReader {
     nonisolated private enum TrailerContract: Equatable {
         case perBoneAuxiliary
-        case legacyZeros(Int)
+        case zeroBytes(Int)
         case perBoneAlphaZeros29
         case modernAuxiliary
         case modernBoundsAuxiliary
@@ -100,36 +91,13 @@ nonisolated enum SceneMdlPuppetAnimationReader {
     }
 
     private static let versionContracts = [
-        "MDLV0013": VersionContract(
-            skeletonVersion: 1,
-            animationVersion: 1,
-            trailer: .legacyZeros(4)
-        ),
-        "MDLV0016": VersionContract(
-            skeletonVersion: 2,
-            animationVersion: 3,
-            trailer: .perBoneAuxiliary
-        ),
-        "MDLV0017": VersionContract(
-            skeletonVersion: 2,
-            animationVersion: 4,
-            trailer: .legacyZeros(10)
-        ),
-        "MDLV0019": VersionContract(
-            skeletonVersion: 2,
-            animationVersion: 5,
-            trailer: .perBoneAlphaZeros29
-        ),
-        "MDLV0021": VersionContract(
-            skeletonVersion: 3,
-            animationVersion: 6,
-            trailer: .modernAuxiliary
-        ),
-        "MDLV0023": VersionContract(
-            skeletonVersion: 4,
-            animationVersion: 6,
-            trailer: .modernBoundsAuxiliary
-        ),
+        "MDLV0013": VersionContract(skeletonVersion: 1, animationVersion: 1, trailer: .zeroBytes(4)),
+        "MDLV0016": VersionContract(skeletonVersion: 2, animationVersion: 3, trailer: .perBoneAuxiliary),
+        "MDLV0017": VersionContract(skeletonVersion: 2, animationVersion: 4, trailer: .zeroBytes(10)),
+        "MDLV0019": VersionContract(skeletonVersion: 2, animationVersion: 5, trailer: .perBoneAlphaZeros29),
+        "MDLV0021": VersionContract(skeletonVersion: 3, animationVersion: 6, trailer: .modernAuxiliary),
+        "MDLV0023": VersionContract(skeletonVersion: 4, animationVersion: 6, trailer: .modernBoundsAuxiliary),
+        "MDLV0026": VersionContract(skeletonVersion: 4, animationVersion: 7, trailer: .zeroBytes(39)),
     ]
     // The same version can occur more than once in opaque payloads. Keep only
     // the first offset per admitted marker, as for a per-version first match.
@@ -198,11 +166,11 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             headerOffset: animationHeader,
             endOffset: endOffset,
             boneCount: boneCount,
-            trailerContract: contract.trailer,
+            contract: contract,
             hasMorphTail: hasMorphTail,
             morphGroups: imageMorphs?.groups,
             hasLegacyControlTracks: hasLegacyControlTracks
-                && (contract.trailer == .legacyZeros(10) || contract.trailer == .perBoneAlphaZeros29),
+                && (contract.trailer == .zeroBytes(10) || contract.trailer == .perBoneAlphaZeros29),
             planarGoalTrack: planarGoalTrack
         )
         // Exported source-take IDs and addressable clip IDs belong to distinct domains.
@@ -392,7 +360,7 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         headerOffset: Int,
         endOffset: Int,
         boneCount: Int,
-        trailerContract: TrailerContract,
+        contract: VersionContract,
         hasMorphTail: Bool,
         morphGroups: [UInt32: [MorphShape]]?,
         hasLegacyControlTracks: Bool, planarGoalTrack: Int?
@@ -407,6 +375,9 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             throw SceneMdlPuppetAnimationReadError.invalidAnimationCount(count)
         }
 
+        let trailerContract = contract.trailer
+        // MDLA0007 stores N samples for N loop intervals and a block footer.
+        let countedLoop = contract.animationVersion == 7
         var totalSamples = 0
         var totalEvents = 0
         var requiresPhysicalEnd = false
@@ -456,14 +427,14 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 throw SceneMdlPuppetAnimationReadError.invalidAnimationHeader(index)
             }
             let isDerived = trailerContract == .modernBoundsAuxiliary && rawFlags == 0x401
-            guard rawFlags == 0 || isDerived else {
+            guard rawFlags == (countedLoop ? 4 : 0) || isDerived else {
                 throw SceneMdlPuppetAnimationReadError.unsupportedAnimationFlags(
                     animationID: id, rawFlags: rawFlags
                 )
             }
             // Qualified imported clips initialize empty mode as loop; preserve the wire value.
             let mode = isDerived && rawMode.isEmpty ? "loop" : rawMode
-            guard mode == "loop" || mode == "mirror" || mode == "single" else {
+            guard mode == "loop" || (!countedLoop && (mode == "mirror" || mode == "single")) else {
                 throw SceneMdlPuppetAnimationReadError.unsupportedAnimationMode(rawMode)
             }
             guard animationBoneCount == boneCount else {
@@ -485,6 +456,7 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 animationID: id,
                 boneCount: boneCount,
                 sampleCount: sampleCount,
+                closesLoop: countedLoop,
                 permitsReferenceCandidates: trailerContract == .modernAuxiliary
                     || trailerContract == .modernBoundsAuxiliary
             )
@@ -538,6 +510,9 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                 legacyControls: legacyControls
             ))
         }
+        if countedLoop, !consumeZeros(data: data, cursor: &cursor, bound: endOffset, count: 12) {
+            throw SceneMdlPuppetAnimationReadError.invalidAnimationBounds
+        }
         guard cursor == endOffset else {
             throw SceneMdlPuppetAnimationReadError.invalidAnimationBounds
         }
@@ -557,10 +532,11 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         animationID: Int,
         boneCount: Int,
         sampleCount: Int,
-        permitsReferenceCandidates: Bool
+        closesLoop: Bool, permitsReferenceCandidates: Bool
     ) throws -> (tracks: [[SceneMdlPuppetAnimation.Transform]],
                  states: [SceneMdlPuppetAnimation.TransformTrackState]) {
-        let expectedBytes = sampleCount * transformByteCount
+        let storedCount = closesLoop ? sampleCount - 1 : sampleCount
+        let expectedBytes = storedCount * transformByteCount
         var tracks: [[SceneMdlPuppetAnimation.Transform]] = []
         tracks.reserveCapacity(boneCount)
         var states: [SceneMdlPuppetAnimation.TransformTrackState] = []
@@ -581,7 +557,9 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             }
             cursor += 8
             tracks.append(try data.withUnsafeBytes { bytes in
-                try (0..<sampleCount).map { frameIndex in
+                var track: [SceneMdlPuppetAnimation.Transform] = []
+                track.reserveCapacity(sampleCount)
+                for frameIndex in 0..<storedCount {
                     let offset = cursor + frameIndex * transformByteCount
                     let translation = vector3(bytes, at: offset)
                     let rotation = vector3(bytes, at: offset + 12)
@@ -591,8 +569,10 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                             animationID: animationID, boneIndex: boneIndex, frameIndex: frameIndex
                         )
                     }
-                    return .init(translation: translation, rotation: rotation, scale: scale)
+                    track.append(.init(translation: translation, rotation: rotation, scale: scale))
                 }
+                if closesLoop { track.append(track[0]) }
+                return track
             })
             cursor += expectedBytes
             states.append(state)
@@ -664,7 +644,7 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         derivedSource: SceneMdlPuppetAnimation.DerivedSource?,
         morphTargets: [SceneMdlPuppetAnimation.MorphTarget]
     ) {
-        if case let .legacyZeros(count) = contract {
+        if case let .zeroBytes(count) = contract {
             guard consumeZeros(data: data, cursor: &cursor, bound: bound, count: count) else {
                 throw SceneMdlPuppetAnimationReadError.invalidAuxiliaryTrack(animationID)
             }

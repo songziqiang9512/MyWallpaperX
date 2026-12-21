@@ -734,6 +734,10 @@ struct SceneAuthoredShaderFrameInputs {
 struct SceneResolvedMaterialFrameSnapshot {
     let frameIndex: UInt64
     let frameInputs: SceneAuthoredShaderFrameInputs
+    init(frameIndex: UInt64, frameInputs: SceneAuthoredShaderFrameInputs = .init()) {
+        self.frameIndex = frameIndex
+        self.frameInputs = frameInputs
+    }
     var textureRegistrySnapshot: SceneFrameTextureRegistrySnapshot { .init(frameIndex: frameIndex, valid: true) }
     static func validated(
         textureSnapshot: SceneFrameTextureRegistrySnapshot,

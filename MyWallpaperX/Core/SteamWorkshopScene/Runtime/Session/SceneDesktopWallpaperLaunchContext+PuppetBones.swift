@@ -2,7 +2,7 @@ import Foundation
 
 extension SceneDesktopWallpaperLaunchContext {
     func configurePreparedPuppetBones() throws {
-        for layer in runtimeInput.renderDescriptor.layers
+        for layer in renderDescriptor.layers
         where layer.puppetMeshPath != nil || layer.staticModelPath != nil {
             if layer.staticModelPath != nil {
                 if let bones = preparedDeviceResources.staticModels.animation(for: layer.id)?.initialBones {

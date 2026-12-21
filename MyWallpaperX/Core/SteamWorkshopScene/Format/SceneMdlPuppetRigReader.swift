@@ -181,7 +181,7 @@ nonisolated enum SceneMdlPuppetRigReadError: Error, CustomStringConvertible, Equ
 /// Version-matched MDLS bind hierarchy plus the four-index/four-weight vertex
 /// fields. MDLV0013/MDLS0001, MDLV0014/MDLS0002,
 /// MDLV0016, MDLV0017 and MDLV0019 with MDLS0002, and
-/// MDLV0021/MDLS0003 and MDLV0023/MDLS0004 use the same validated record shape; the version
+/// MDLV0021/MDLS0003 and MDLV0023/0026 with MDLS0004 use the same validated record shape; the version
 /// pair is still checked before any bone data is consumed. The index fields
 /// begin at stride - 40 and weights at stride - 24 for the verified 52-, 80-,
 /// and 84-byte records.
@@ -201,34 +201,14 @@ nonisolated enum SceneMdlPuppetRigReader {
     }
 
     private static let versionContracts = [
-        "MDLV0013": VersionContract(
-            skeletonMarker: Data("MDLS0001\0".utf8),
-            vertexStrides: [52]
-        ),
-        "MDLV0014": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            vertexStrides: [52]
-        ),
-        "MDLV0016": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            vertexStrides: [52]
-        ),
-        "MDLV0017": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            vertexStrides: [80, 84]
-        ),
-        "MDLV0019": VersionContract(
-            skeletonMarker: Data("MDLS0002\0".utf8),
-            vertexStrides: [80]
-        ),
-        "MDLV0021": VersionContract(
-            skeletonMarker: Data("MDLS0003\0".utf8),
-            vertexStrides: [80]
-        ),
-        "MDLV0023": VersionContract(
-            skeletonMarker: Data("MDLS0004\0".utf8),
-            vertexStrides: [80, 84]
-        ),
+        "MDLV0013": VersionContract(skeletonMarker: Data("MDLS0001\0".utf8), vertexStrides: [52]),
+        "MDLV0014": VersionContract(skeletonMarker: Data("MDLS0002\0".utf8), vertexStrides: [52]),
+        "MDLV0016": VersionContract(skeletonMarker: Data("MDLS0002\0".utf8), vertexStrides: [52]),
+        "MDLV0017": VersionContract(skeletonMarker: Data("MDLS0002\0".utf8), vertexStrides: [80, 84]),
+        "MDLV0019": VersionContract(skeletonMarker: Data("MDLS0002\0".utf8), vertexStrides: [80]),
+        "MDLV0021": VersionContract(skeletonMarker: Data("MDLS0003\0".utf8), vertexStrides: [80]),
+        "MDLV0023": VersionContract(skeletonMarker: Data("MDLS0004\0".utf8), vertexStrides: [80, 84]),
+        "MDLV0026": VersionContract(skeletonMarker: Data("MDLS0004\0".utf8), vertexStrides: [80]),
     ]
     private static let markerSize = 9
     private static let matrixByteCount = 64

@@ -89,7 +89,7 @@ nonisolated enum SceneMdlPuppetMeshReadError: Error, CustomStringConvertible, Eq
         case let .vertexDataOutOfRange(vertexIndex):
             return "vertex data out of accepted range at index \(vertexIndex)"
         case .invalidClippingLayout:
-            return "invalid MDLV0023 draw-part/clipping envelope"
+            return "invalid puppet draw-part/clipping envelope"
         case let .invalidDrawPart(ordinal):
             return "invalid puppet draw-part range at ordinal \(ordinal)"
         case let .invalidClipRecord(index):
@@ -115,13 +115,14 @@ nonisolated enum SceneMdlPuppetMeshReader {
         // (224 vertices, indices 0...223 with full coverage, finite positions
         // spanning the authored 1920x1080 layer and UVs in [0, 1]).
         "MDLV0023": [48, 80, 84],
+        "MDLV0026": [80],
     ]
     private static let magicLength = 8
     // Magic + trailing NUL, matching the audited player's marker size.
     private static let markerSize = 9
     fileprivate static let meshHeaderSize = 8
     // Verified vertex layouts: 52 bytes across MDLV0013/0014/0016 assets, 80 bytes
-    // across MDLV0017/0023 assets, 84 bytes for the verified skinned base
+    // across MDLV0017/0023/0026 assets, 84 bytes for the verified skinned base
     // asset, and 48 bytes proven by the real Workshop puppet asset in sample
     // 3767232084 (224 vertices, indices 0...223 with full coverage, finite
     // positions spanning the authored 1920x1080 layer, UVs within
@@ -294,11 +295,11 @@ nonisolated enum SceneMdlPuppetMeshReader {
     ) throws -> (parts: [SceneMdlPuppetMesh.DrawPart], clips: [SceneMdlPuppetMesh.ClipRecord]) {
         // Older versions keep their existing mesh-only contract. Bare meshes
         // and synthetic bind/attachment fixtures have no suffix to consume.
-        guard magic == "MDLV0023", offset < bound else { return ([], []) }
+        guard magic == "MDLV0023" || magic == "MDLV0026", offset < bound else { return ([], []) }
         // Existing exports also use a seven-zero-byte empty suffix. Preserve
         // this exact no-stream/no-parts/no-clips shape without interpreting
         // its final byte or swallowing malformed populated metadata.
-        if bound - offset == 7, data[offset ..< bound].allSatisfy({ $0 == 0 }) {
+        if magic == "MDLV0023", bound - offset == 7, data[offset ..< bound].allSatisfy({ $0 == 0 }) {
             return ([], [])
         }
         var cursor = offset
@@ -414,7 +415,8 @@ nonisolated enum SceneMdlPuppetMeshReader {
             clips.append(.init(id: id, flags: flags, reserved: reserved,
                 maskTexturePath: path, targetPartOrdinals: recordTargets, sourcePartOrdinals: sources))
         }
-        guard cursor == bound else {
+        let reservedBytes = magic == "MDLV0026" ? 8 : 0
+        guard bound - cursor == reservedBytes, data[cursor ..< bound].allSatisfy({ $0 == 0 }) else {
             throw SceneMdlPuppetMeshReadError.invalidClippingLayout
         }
         return (parts, clips)
