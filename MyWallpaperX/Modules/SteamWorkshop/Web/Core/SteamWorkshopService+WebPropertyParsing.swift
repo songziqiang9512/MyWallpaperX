@@ -142,9 +142,32 @@ extension SteamWorkshopService {
 
     private nonisolated static func webPropertyOption(label: String, value: SteamWorkshopWebPropertyValue,
         condition: String?, authoredResolver: WorkshopPropertyDisplayResolver, resolver: WorkshopPropertyDisplayResolver) -> SteamWorkshopWebPropertyOption {
-        var option = SteamWorkshopWebPropertyOption(label: normalizedWebDisplayText(authoredResolver.string(label)),
+        var author = authoredResolver.string(label)
+        var visible = resolver.string(label)
+        // An ordinary literal needs identical trimming for author conditions
+        // and for the panel. Rich markup or differing text keeps both paths.
+        let commonPlain = author.withUTF8 { source -> Bool in
+            var previousWasSpace = false
+            for byte in source {
+                switch byte {
+                case 0..<0x20, 0x26, 0x3c, 0x7f...0xff: return false
+                case 0x20:
+                    if previousWasSpace { return false }
+                    previousWasSpace = true
+                default: previousWasSpace = false
+                }
+            }
+            return visible.withUTF8 { other in
+                source.elementsEqual(other)
+            }
+        }
+        if commonPlain {
+            let normalized = author.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .init(label: normalized, value: value, displayCondition: condition, displayLabel: normalized)
+        }
+        var option = SteamWorkshopWebPropertyOption(label: normalizedWebDisplayText(author),
             value: value, displayCondition: condition)
-        option.displayLabel = WorkshopPropertyDisplayResolver.plainText(resolver.string(label)) ?? ""
+        option.displayLabel = WorkshopPropertyDisplayResolver.plainText(visible) ?? ""
         return option
     }
 }

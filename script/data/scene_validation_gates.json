@@ -5737,7 +5737,8 @@
         "script/tests/web/test_web_author_preparation.py",
         "script/tests/web/test_web_preparation_intent.py",
         "script/tests/web/test_web_resource_grants.py",
-        "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyOverridePersistence.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyOverridePersistence.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyParsing.swift"
       ],
       "modules": [
         "test_web_dependency_traversal",

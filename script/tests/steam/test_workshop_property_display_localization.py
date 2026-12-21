@@ -110,6 +110,49 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             localized.options[0].label == "作者 / 關閉" && localized.options[0].displayLabel == "作者\n關閉" &&
             localized.options[1].label.isEmpty && localized.options[1].displayLabel == "" &&
             localized.options[2].label == unknown && localized.options[2].value == .string("raw")
+        let bridged = NSString(string: "A long literal label still follows the original option protocol.")
+        let exactSpellings = SteamWorkshopService.webPropertyOptions(
+            from: [
+                ["label": "  An ordinary authored option  ", "value": "literal", "condition": "previous.value == 1"],
+                ["label": "A  double  space", "value": "spaces"],
+                ["label": "Café e\u{0301} 🦢", "value": "unicode"],
+                ["label": "<b>Raw</b><br>Words", "value": "markup"],
+                ["label": "token", "value": "translated"],
+                ["label": "invisible", "value": "empty"],
+                ["label": "", "value": "authored-empty"],
+                ["label": " ", "value": "one-space"],
+                ["label": "A\tB", "value": "tab"],
+                ["label": "A\rB", "value": "return"],
+                ["label": bridged, "value": "bridged"]
+            ],
+            authoredResolver: .init(localization: .init(flat: ["token": "Cafe\u{0301}", "invisible": ""]),
+                                    vocabulary: .empty),
+            displayResolver: .init(localization: .init(flat: ["token": "Café", "invisible": ""]),
+                                    vocabulary: .empty))
+        let optionSpellings = [
+            ("An ordinary authored option", "An ordinary authored option"),
+            ("A  double  space", "A double space"),
+            ("Café e\u{0301} 🦢", "Café e\u{0301} 🦢"),
+            ("Raw / Words", "Raw\nWords"),
+            ("Cafe\u{0301}", "Café"),
+            ("", ""),
+            ("", ""),
+            ("", ""),
+            ("A\tB", "A B"),
+            ("A / B", "A\nB"),
+            (bridged as String, bridged as String)
+        ]
+        facts["web-option-spellings-preserve-author-and-native-text"] =
+            exactSpellings.count == optionSpellings.count
+            && zip(exactSpellings, optionSpellings).allSatisfy { option, expected in
+                option.label.utf8.elementsEqual(expected.0.utf8)
+                    && option.displayLabel?.utf8.elementsEqual(expected.1.utf8) == true
+            }
+            && exactSpellings.first?.displayCondition == "previous.value == 1"
+            && exactSpellings.map(\.value) == [
+                "literal", "spaces", "unicode", "markup", "translated", "empty",
+                "authored-empty", "one-space", "tab", "return", "bridged"
+            ].map(SteamWorkshopWebPropertyValue.string)
         let encoded = try JSONEncoder().encode(full)
         let decoded = try JSONDecoder().decode(SteamWorkshopWebPropertyDefinition.self, from: encoded)
         facts["web-cache-roundtrip-preserves-display-and-original-inputs"] = decoded == full
