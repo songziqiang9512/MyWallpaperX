@@ -187,7 +187,8 @@ enum Harness {
         let normalRoots = normalCases.map { "particles/optional-normal/\($0).json" }
         var normalDefinitions: [String: SceneParticleAssetGraphLoader.PreparedDefinition] = [:]
         let normalCatalog = try SceneAssetCatalogLoader().load(resourceView: view,
-            referencedResourcePaths: [], particlePaths: normalRoots,
+            referencedResourcePaths: [], additionalMaterialPaths: ["materials/slot-projection.json"],
+            particlePaths: normalRoots,
             preparedParticleDefinition: { normalDefinitions[$0] = $1 })
         // These raw fixtures have no constants. Preserve the Catalog's typed slots
         // and material metadata; the production planners decide their meaning.
@@ -233,6 +234,9 @@ enum Harness {
             ]
             normalRows[name] = row
         }
+        let projected = normalCatalog.materials.first { $0.relativePath == "materials/slot-projection.json" }?.passes.first
+        result["compactTextureProjection"] = projected?.textures ?? []
+        result["indexedTextureProjection"] = projected?.textureSlots.map { $0 as Any? ?? NSNull() } ?? []
         result["optionalNormalCases"] = normalRows
         result["optionalNormalDefinitionsReused"] = normalParses == ParticleParseProbe.calls
             && normalParses - parsesAfterCatalog == normalCases.count
@@ -568,6 +572,8 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
                 "blending": "translucent", "depthtest": "disabled", "depthwrite": "disabled",
                 "cullmode": "nocull",
             }]})
+        author("materials/slot-projection.json", {"passes": [{"textures":
+            [r"PolyΩ\色調\Diffuse.PNG", None, 42, "", "  ", r"PolyΩ\色調\Diffuse.PNG", "accent/normal"]}]})
         # AssetGraph resolves resource identity; decoding/upload belongs to the
         # existing refraction pixel gate. Use actual PNG bytes for these leaves.
         png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=")
@@ -925,6 +931,12 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
         self.assertIn("models/material-created.json", self.result["modelCatalogPaths"])
         self.assertIn("materials/particle-root.json", self.result["materialCatalogPaths"])
         self.assertIn("materials/particle-child.json", self.result["materialCatalogPaths"])
+
+    def test_material_texture_projection_keeps_authored_holes_order_and_spelling(self) -> None:
+        texture = "PolyΩ/色調/Diffuse.PNG"
+        self.assertEqual(self.result["compactTextureProjection"], [texture, "  ", texture, "accent/normal"])
+        self.assertEqual(self.result["indexedTextureProjection"],
+                         [texture, None, None, None, "  ", texture, "accent/normal"])
 
     def test_raw_optional_normal_slots_reach_the_real_planner_and_asset_graph(self) -> None:
         rows = self.result["optionalNormalCases"]

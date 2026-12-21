@@ -27,13 +27,18 @@ nonisolated extension SceneDependencyRenderPlan {
                     && $0.variant == .primary
             }) else { return false }
         }
-        let paths = layer.effects.filter { $0.visible != false }
-            .flatMap(\.passes).flatMap { $0.texturePaths + $0.textureSlots.compactMap { $0 } }
-        return paths.allSatisfy { path in
+        func allows(_ path: String) -> Bool {
             guard path.caseInsensitiveCompare("_rt_FullFrameBuffer") != .orderedSame else { return false }
             guard let named = SceneNamedTextureReference.parse(path) else { return true }
             return activeDependencies.contains(named.providerLayerID) && named.variant == .primary
         }
+        for effect in layer.effects where effect.visible != false {
+            for pass in effect.passes {
+                guard pass.texturePaths.allSatisfy(allows) else { return false }
+                for case let path? in pass.textureSlots where !allows(path) { return false }
+            }
+        }
+        return true
     }
     /// Reconstructs the descriptor's authored effect/pass/slot order for the
     /// references that survived visibility and optional-input admission. The

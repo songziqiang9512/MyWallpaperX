@@ -212,15 +212,19 @@ nonisolated struct SceneAssetCatalogLoader {
                    let material = try loadMaterial(resource, declaredTexturePropertyKeys: declaredTexturePropertyKeys,
                         checkCancellation: checkCancellation) {
                     materials.append(material)
-                    for source in material.passes.flatMap({ $0.constantShaderValues.values.compactMap(\.scriptSource) }) {
-                        addSource(source)
+                    for pass in material.passes {
+                        for value in pass.constantShaderValues.values {
+                            if let source = value.scriptSource { addSource(source) }
+                        }
                     }
                 }
                 if entry.roles.contains(.effect) {
                     let result = try loadEffectDefinition(resource, checkCancellation: checkCancellation)
                     effectResults.append(result)
                     if let definition = result.definition {
-                        for path in definition.passes.compactMap(\.materialPath) { enqueue(path, roles: .material) }
+                        for pass in definition.passes {
+                            if let path = pass.materialPath { enqueue(path, roles: .material) }
+                        }
                         for path in definition.dependencies { enqueue(path) }
                     }
                 }
@@ -401,10 +405,11 @@ nonisolated struct SceneAssetCatalogLoader {
         }
         let rawPasses = root["passes"] as? [[String: Any]] ?? []
         let passes = rawPasses.map { pass in
-            SceneAssetCatalog.MaterialAsset.Pass(
+            let slots = textureSlots(in: pass)
+            return SceneAssetCatalog.MaterialAsset.Pass(
                 shader: normalizedPath(pass["shader"] as? String),
-                textures: texturePaths(in: pass),
-                textureSlots: textureSlots(in: pass),
+                textures: slots.compactMap { $0 },
+                textureSlots: slots,
                 userTextureInputs: userTextureInputs(in: pass,
                     declaredTexturePropertyKeys: declaredTexturePropertyKeys),
                 combos: pass["combos"] as? [String: Int] ?? [:],
@@ -508,14 +513,12 @@ nonisolated struct SceneAssetCatalogLoader {
         }
     }
 
-    nonisolated private func texturePaths(in pass: [String: Any]) -> [String] {
-        guard let textures = pass["textures"] as? [Any] else { return [] }
-        return textures.compactMap { normalizedPath($0 as? String) }
-    }
-
     nonisolated private func textureSlots(in pass: [String: Any]) -> [String?] {
         guard let textures = pass["textures"] as? [Any] else { return [] }
-        return textures.map { normalizedPath($0 as? String) }
+        return textures.map {
+            guard let path = $0 as? String, !path.isEmpty else { return nil }
+            return path.utf8.contains(92) ? normalizedPath(path) : path
+        }
     }
 
     nonisolated private func userTextureInputs(

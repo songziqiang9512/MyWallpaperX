@@ -9,6 +9,7 @@ enum Harness {
         result["baseMaterialNamedSource"] = baseMaterialNamedSourceChecks()
         result["authoredReadyOrder"] = authoredReadyOrderChecks()
         result["authoredSlotOrder"] = authoredSlotOrderChecks()
+        try verifyForwardTextureProjections()
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }
@@ -51,5 +52,27 @@ extension Harness {
             "emptyInputIsEmpty":
                 Plan.authoredReferenceOrder(for: value, references: []) == [],
         ]
+    }
+}
+
+extension Harness {
+    private enum ForwardTextureProjectionError: Error { case changedAdmission }
+
+    static func verifyForwardTextureProjections() throws {
+        typealias Pass = SceneRenderDescriptor.EffectDescriptor.PassDescriptor
+        func admitted(_ paths: [String], _ slots: [String?], visible: Bool? = true) -> Bool {
+            let pass = Pass(passIndex: 0, texturePaths: paths, textureSlots: slots,
+                            combos: [:], constantShaderValues: [:])
+            let layer = SceneRenderDescriptor.Layer(id: 42, contentKind: "image",
+                utilityLayer: nil, dependencyLayerIDs: [], childLayerIDs: [], visible: true,
+                effects: [.init(id: "first", file: "effects/overlay.json", visible: visible, passes: [pass])])
+            return SceneDependencyRenderPlan.providerGraphIsAuthoredOrderIndependent(layer)
+        }
+        guard !admitted(["_rt_fullFRAMEbuffer"], [nil, "textures/white"]),
+              !admitted(["textures/white"], [nil, "_rt_FullFrameBuffer"]),
+              admitted(["_rt_FullFrameBuffer"], ["_rt_FullFrameBuffer"], visible: false),
+              admitted(["textures/color"], [nil, "textures/white"], visible: nil) else {
+            throw ForwardTextureProjectionError.changedAdmission
+        }
     }
 }
