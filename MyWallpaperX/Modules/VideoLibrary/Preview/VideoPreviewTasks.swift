@@ -59,6 +59,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         return lock.withLock {
             cacheGeneration &+= 1
             scheduledFrames.removeAll()
+            for active in framesInFlight.values { active.leave() }
             framesInFlight.removeAll()
             let consumers = thumbnailInFlight.values.flatMap { $0.takeConsumers() }
             thumbnailInFlight.removeAll()
@@ -104,7 +105,10 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         if let active = framesInFlight[output] {
             lock.unlock()
             active.wait()
-            return files.fileExists(atPath: output.path) ? output.path : nil
+            return lock.withLock {
+                guard cacheGeneration == generation else { return nil }
+                return files.fileExists(atPath: output.path) ? output.path : nil
+            }
         }
         if files.fileExists(atPath: output.path) {
             lock.unlock()
@@ -116,9 +120,13 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         lock.unlock()
         defer {
             lock.withLock {
-                if cacheGeneration == generation { framesInFlight[output] = nil }
+                // Clearing the table has already signalled its old waiters.
+                // A new owner's signal must never be consumed by this worker.
+                if framesInFlight[output] === active {
+                    framesInFlight.removeValue(forKey: output)
+                    active.leave()
+                }
             }
-            active.leave()
         }
 
         let staged = slot.deletingLastPathComponent()

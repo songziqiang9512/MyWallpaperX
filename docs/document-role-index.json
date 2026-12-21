@@ -385,9 +385,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c27663f8c256bac3b8cee87140d99bdab6c7cafd612502b842f080abbe336af1",
+        "sourceSHA256": "4f9ace96c0c783fd7b2928c8750d78c5fa607883526449c80b6e49d46af7266b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对画质设置的窗口装配、表单与读数入口。",
+        "scope": "核对画质设置的窗口装配、表单与读数入口。 核对静帧清理的旧等待者、缓存代次及 AV 生产者职责。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },

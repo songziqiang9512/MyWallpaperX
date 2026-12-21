@@ -57,6 +57,9 @@ nonisolated final class VideoThumbnailObservations: @unchecked Sendable {
     private var attempts: [String: Int] = [:]
     private var holds: [String: DecodeHold] = [:]
     private var resultHolds: [String: DecodeHold] = [:]
+    private var staticFrameWaits = 0
+    func staticFrameWaitStarted() { lock.withLock { staticFrameWaits += 1 } }
+    var staticFrameWaitCount: Int { lock.withLock { staticFrameWaits } }
     func normalized() { lock.lock(); normalizations += 1; lock.unlock() }
     func hashed() { lock.lock(); hashes += 1; lock.unlock() }
     var work: [String: Int] {

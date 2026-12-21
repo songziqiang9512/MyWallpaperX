@@ -44,7 +44,8 @@ def thumbnail_cache_key(tree: Path) -> str:
     return declaration((tree / THUMBNAIL_CACHE).read_text(), 'nonisolated enum ThumbnailCacheKey {')
 
 
-def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: Path | None = None, *, includes_cache=False):
+def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: Path | None = None, *,
+                                             includes_cache=False, observe_static_wait=False):
     """Compile real generator/path/clear owners; observe only copied API leaves."""
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     pipeline = core.parent / "Preview" / 'WallpaperManager+CachePipeline.swift'
@@ -85,6 +86,12 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     shared_decode = shared_decode.replace(entry, '        VideoThumbnailObservations.shared.beginDecode(generator)\n'
         '        defer { VideoThumbnailObservations.shared.endDecode(generator) }\n' + entry)
     observed = observed.replace(hash_leaf, '        VideoThumbnailObservations.shared.hashed()\n' + hash_leaf)
+    if observe_static_wait:
+        static_wait = '            active.wait()'
+        if observed.count(static_wait) != 1:
+            raise AssertionError('one existing static-frame waiter required')
+        observed = observed.replace(static_wait,
+            '            VideoThumbnailObservations.shared.staticFrameWaitStarted()\n' + static_wait)
     asset_entry = 'AVURLAsset(url: URL(filePath: source.path, directoryHint: .notDirectory))'
     assert observed.count(asset_entry) == 1
     observed = observed.replace(asset_entry, 'Self.observedOriginalAsset(for: source.path)', 1)
@@ -281,7 +288,7 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
         'nonisolated final class ThumbnailCompletions'))
     combined = work / 'VideoStaticFrameCombined.swift'
     combined.write_text(fixture.read_text() + '\n' + shared)
-    sources, hashes = prepare_video_thumbnail_generator_sources(tree, work, combined)
+    sources, hashes = prepare_video_thumbnail_generator_sources(tree, work, combined, observe_static_wait=True)
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     manager = tree / "MyWallpaperX/App/Playback/WallpaperManager.swift"
     application = core / 'WallpaperManager+WallpaperApplication.swift'

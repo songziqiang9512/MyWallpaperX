@@ -66,8 +66,8 @@ typealias SystemDesktopWallpaper = WallpaperManager
         let observed = VideoThumbnailObservations.shared, callbacks = ThumbnailCompletions()
         var checks: [String: Bool] = [:], work: [String: [String: Int]] = [:]
         var preparationFacts: [String: [String: Int]] = [:]
-        func pump(_ condition: () -> Bool) -> Bool {
-            let end = Date().addingTimeInterval(15)
+        func pump(seconds: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
             while !condition(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.003)) }
             return condition()
         }
@@ -190,6 +190,42 @@ typealias SystemDesktopWallpaper = WallpaperManager
             checks["newGenerationNeverWaitsForOrGetsReplacedByOldImport"] = try fresh && pump { drained.didEnter }
                 && originalFile != nil && fm.attributesOfItem(atPath: expected(value, a).path)[.systemFileNumber] as? NSNumber == originalFile
                 && value.updates.count == 1 && signature(updated) == pixelsA
+        }
+        do {
+            let value = try owner("clear-unblocks-static-frame-coalescing")
+            let oldDecode = observed.holdNext(a)
+            let waits = observed.staticFrameWaitCount
+            let oldGeneration = value.previewTasks.generation
+            let direct = ThumbnailCompletions()
+            // Exercise the real queue's blocking path plus an independent
+            // producer. Observe entry only; no semaphore or callback is mocked.
+            value.importAssetPipelineQueue.async {
+                let frame = value.generateStaticFrame(for: a, generation: oldGeneration)
+                DispatchQueue.main.async { direct.record("producer", frame) }
+            }
+            precondition(pump { oldDecode.didEnter }, "the old AV owner must be held")
+            request(value, a, "old-coalesced-playback")
+            precondition(pump { observed.staticFrameWaitCount > waits },
+                "the old playback waiter must join the original JPEG")
+            value.clearPreviewCacheArtifacts()
+            request(value, a, "rebuild-while-old-AV-is-held")
+            var oldReturnedBeforeAV = false
+            let freshBeforeOld = pump(seconds: 6) {
+                oldReturnedBeforeAV = callbacks.count("old-coalesced-playback") == 1
+                    && callbacks.path("old-coalesced-playback") == nil && direct.count("producer") == 0
+                return oldReturnedBeforeAV && callbacks.count("rebuild-while-old-AV-is-held") == 1
+            }
+            oldDecode.release.signal()
+            checks["clearWakesCoalescedPlaybackBeforeOldAVReturns"] = freshBeforeOld && oldReturnedBeforeAV
+                && signature(callbacks.path("rebuild-while-old-AV-is-held")) == pixelsA
+            let rebuilt = pump {
+                direct.count("producer") == 1 && callbacks.count("rebuild-while-old-AV-is-held") == 1
+            }
+            checks["oldStaticFrameOwnerCannotAffectRebuiltGeneration"] = rebuilt
+                && direct.path("producer") == nil
+                && callbacks.count("old-coalesced-playback") == 1
+                && callbacks.path("old-coalesced-playback") == nil
+                && value.updates.count == 1 && signature(callbacks.path("rebuild-while-old-AV-is-held")) == pixelsA
         }
         for kind in ["import", "fallback"] {
             let source = root.appendingPathComponent("late-" + kind + ".mp4")
