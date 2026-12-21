@@ -347,11 +347,15 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let scriptBody: String
 
         init(propertyName: String, addedOrChangedFiles: [String], removedFiles: [String]) {
+            self.init(propertyName: propertyName,
+                addedLiteral: WebWallpaperHostSupport.javaScriptArrayLiteral(from: addedOrChangedFiles),
+                removedLiteral: WebWallpaperHostSupport.javaScriptArrayLiteral(from: removedFiles))
+        }
+
+        init(propertyName: String, addedLiteral: String, removedLiteral: String = "[]") {
             self.propertyName = propertyName
             let property = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
-            let added = WebWallpaperHostSupport.javaScriptArrayLiteral(from: addedOrChangedFiles)
-            let removed = WebWallpaperHostSupport.javaScriptArrayLiteral(from: removedFiles)
-            scriptBody = "window.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(added), \(removed));"
+            scriptBody = "window.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(addedLiteral), \(removedLiteral));"
         }
     }
 

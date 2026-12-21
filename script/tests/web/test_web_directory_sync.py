@@ -447,6 +447,77 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
               "a cancelled feed creates no watched paths even with an old committed value")
     }
 
+
+    @MainActor static func sharedInitialDirectoryPayload(_ cwd: URL) throws {
+        let fm = FileManager.default
+        let host = Host()
+        let folder = cwd.appendingPathComponent("shared-first")
+        let other = cwd.appendingPathComponent("shared-other")
+        let alias = cwd.appendingPathComponent("shared-first-list-alias")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        var paths = [String]()
+        for index in 0..<20 {
+            let spelling = ["Café", "Cafe\u{0301}", "双引号\"", "海浪🌊"][index % 4]
+            let file = folder.appendingPathComponent("\(19 - index)-\(spelling).png")
+            try Data([1, 2]).write(to: file)
+            paths.append(file.path)
+        }
+        let otherPaths = try (0..<16).map { index in
+            let file = other.appendingPathComponent("other-\(index).png")
+            try Data([3]).write(to: file)
+            return file.path
+        }.sorted()
+        try fm.createSymbolicLink(at: alias, withDestinationURL: folder)
+        let a = Host.FetchAllDirectoryProperty(name: "z", path: folder.path)
+        let b = Host.FetchAllDirectoryProperty(name: "a\"🌊", path: alias.path)
+        let c = Host.FetchAllDirectoryProperty(name: "m", path: other.path)
+        func scan(_ properties: [Host.FetchAllDirectoryProperty],
+                  previous: [String: Host.DirectorySnapshot] = [:],
+                  cancellation: WebWallpaperLocalSchemeHandler.RequestCancellation? = nil)
+                -> Host.FetchAllDirectorySyncResult {
+            host.computeFetchAllDirectorySyncResult(using: properties, previousSnapshots: previous,
+                rootURL: cwd, grants: [], cancellation: cancellation)
+        }
+
+        let cold = scan([a, c, b])
+        check(host.enumerationCount == 2 && cold.snapshotsByProperty[a.name] === cold.snapshotsByProperty[b.name],
+            "initial aliases receive the same actual source snapshot, not another scan")
+        check(cold.changeNotifications.map(\.propertyName) == [b.name, c.name, a.name],
+            "shared preparation does not collapse or reorder the original per-property notices")
+        for notification in cold.changeNotifications {
+            let known = notification.propertyName == c.name ? otherPaths : paths.sorted()
+            check(notification.addedOrChangedFiles == known && notification.removedFiles.isEmpty,
+                  "the complete initial callback still carries the correct ordered paths")
+        }
+        let repeatedName = Host.FetchAllDirectoryProperty(name: c.name, path: folder.path)
+        let both = scan([a, c, repeatedName, c, b])
+        check(host.enumerationCount == 4 && both.snapshotsByProperty[c.name]?.sourceDirectoryPath == other.path,
+              "two completed scans are still independent and the last same-name source owns its snapshot")
+        let sameNamePayloads = both.changeNotifications.filter { $0.propertyName == c.name }
+        check(sameNamePayloads.map(\.addedOrChangedFiles) == [otherPaths, paths.sorted(), otherPaths],
+              "a duplicate name retains each source's distinct body in the original order")
+
+        let partial = scan([b, c, a], previous: [a.name: cold.snapshotsByProperty[a.name]!])
+        check(partial.changeNotifications.map(\.propertyName) == [b.name, c.name],
+              "only the property whose prior snapshot is already current suppresses its full replay")
+        let quiet = scan([a, c, b], previous: cold.snapshotsByProperty)
+        check(quiet.changeNotifications.isEmpty && quiet.snapshotsByProperty[a.name] === cold.snapshotsByProperty[a.name],
+              "no changes keeps the last committed replay snapshot")
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: other)
+        let changed = scan([c, b, a], previous: cold.snapshotsByProperty)
+        check(changed.changeNotifications.map(\.propertyName) == [b.name]
+            && changed.changeNotifications[0].addedOrChangedFiles == otherPaths
+            && changed.changeNotifications[0].removedFiles == paths.sorted(),
+            "retargeted alias publishes only the changed property with its old removals")
+        let cancelled = WebWallpaperLocalSchemeHandler.RequestCancellation()
+        cancelled.cancel()
+        let empty = scan([a, b, c], cancellation: cancelled)
+        check(!empty.hasFetchAllDirectory && empty.changeNotifications.isEmpty && empty.watchedDirectoryPaths.isEmpty,
+            "an already-cancelled scan never publishes a shared list")
+    }
+
     @MainActor static func main() throws {
         let host = Host()
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
@@ -529,6 +600,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(!cleared.hasFetchAllDirectory && cleared.watchedDirectoryPaths.isEmpty, "clearing stops polling")
         let missing = try scan(payload(directory.appendingPathComponent("missing").path))
         check(missing.hasFetchAllDirectory && missing.watchedDirectoryPaths.isEmpty, "missing explicit directory retains retry")
+        try sharedInitialDirectoryPayload(cwd)
         try directoryReplay(cwd)
         try localSchemeURLs(cwd)
         try randomPool(cwd)

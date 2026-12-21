@@ -101,6 +101,12 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         var changeNotifications: [FetchAllDirectoryNotification] = []
         var accessNotifications: [FetchAllDirectoryAccessNotification] = []
         var statusesByDirectoryPath: [String: DirectorySyncStatus] = [:]
+        // Share the encoded list only for the same completed scan. Retain
+        // each snapshot until this pass ends, even if a name is reused.
+        typealias InitialList = (snapshot: DirectorySnapshot, literal: String)
+        var firstDirectoryFileList: InitialList?
+        var otherDirectoryFileLists: [ObjectIdentifier: InitialList] = [:]
+        let initialMultipleProperties = properties.count > 1 && previousSnapshots.isEmpty
 
         for property in properties {
             let propertyName = property.name
@@ -131,6 +137,24 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 // Watch the same canonical directory that produced the value.
                 // A later symlink retarget is resolved by the next synchronization.
                 watchedDirectoryPaths.insert(sourcePath)
+            }
+
+            if initialMultipleProperties, nextSnapshot.filesByPath.count >= 16 {
+                let literal: String
+                let identity = ObjectIdentifier(nextSnapshot)
+                if let firstDirectoryFileList, firstDirectoryFileList.snapshot === nextSnapshot {
+                    literal = firstDirectoryFileList.literal
+                } else if let previous = otherDirectoryFileLists[identity] {
+                    literal = previous.literal
+                } else {
+                    literal = WebWallpaperHostSupport.javaScriptArrayLiteral(from: nextSnapshot.filesByPath.keys.sorted())
+                    if firstDirectoryFileList == nil { firstDirectoryFileList = (nextSnapshot, literal) }
+                    else { otherDirectoryFileLists[identity] = (nextSnapshot, literal) }
+                }
+                snapshotsByProperty[propertyName] = nextSnapshot
+                changeNotifications.append(.init(propertyName: propertyName, addedLiteral: literal))
+                accessNotifications.append(.init(propertyName: propertyName, errorMessage: nextStatus.errorMessage))
+                continue
             }
 
             let previousFiles = previousSnapshot?.filesByPath ?? [:]
