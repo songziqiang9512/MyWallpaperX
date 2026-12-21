@@ -50,13 +50,6 @@ nonisolated enum SceneGraphAdmissionCompiler {
     typealias Product = SceneGraphAdmissionProduct
     typealias MaterialPass = SceneRenderDescriptor.MaterialPassDescriptor
 
-    nonisolated private struct NodeDecision {
-        let node: Graph.Node
-        let admitted: Bool
-        let bindingAdmission: [Bool]
-        let composeTransition: Bool
-    }
-
     nonisolated private struct ComposeDigestPayload: Encodable {
         let schemaVersion: Int
         let effect: Graph.EffectKey
@@ -139,37 +132,13 @@ nonisolated enum SceneGraphAdmissionCompiler {
             evidence: schemaEvidence
         )
 
-        var targetAdmission: [Bool] = []
+        var targets: [Graph.RenderTarget] = []
         for (index, target) in graph.renderTargets.enumerated() {
-            targetAdmission.append(try evaluator.evaluate(
+            guard try evaluator.evaluate(
                 target.conditions,
                 path: "fbos[\(index)].conditions"
-            ))
-        }
-        var nodeDecisions: [NodeDecision] = []
-        for node in graph.nodes {
-            let compose = try composeTransition(node)
-            let admitted = try evaluator.evaluate(
-                node.conditions,
-                path: "passes[\(node.definitionPassIndex)].conditions"
-            )
-            var bindings: [Bool] = []
-            for (index, binding) in node.bindings.enumerated() {
-                bindings.append(try evaluator.evaluate(
-                    binding.conditions,
-                    path: "passes[\(node.definitionPassIndex)].bind[\(index)].conditions"
-                ))
-            }
-            nodeDecisions.append(.init(
-                node: node,
-                admitted: admitted,
-                bindingAdmission: bindings,
-                composeTransition: compose
-            ))
-        }
-
-        let targets = zip(graph.renderTargets, targetAdmission).compactMap { target, keep in
-            keep ? Graph.RenderTarget(
+            ) else { continue }
+            targets.append(.init(
                 texture: target.texture,
                 extent: target.extent,
                 format: target.format,
@@ -177,35 +146,49 @@ nonisolated enum SceneGraphAdmissionCompiler {
                 clear: target.clear,
                 uvs: target.uvs,
                 conditions: nil
-            ) : nil
+            ))
         }
-        let nodes = nodeDecisions.compactMap { decision -> Graph.Node? in
-            guard decision.admitted else { return nil }
-            let bindings = zip(decision.node.bindings, decision.bindingAdmission)
-                .compactMap { binding, keep in
-                    keep ? Graph.Binding(
+        var nodes: [Graph.Node] = []
+        for node in graph.nodes {
+            let compose = try composeTransition(node)
+            let admitted = try evaluator.evaluate(
+                node.conditions,
+                path: "passes[\(node.definitionPassIndex)].conditions"
+            )
+            var bindings: [Graph.Binding] = []
+            for (index, binding) in node.bindings.enumerated() {
+                // A pruned parent still contributes condition evidence and failures.
+                let keep = try evaluator.evaluate(
+                    binding.conditions,
+                    path: "passes[\(node.definitionPassIndex)].bind[\(index)].conditions"
+                )
+                if admitted, keep {
+                    bindings.append(.init(
                         slot: binding.slot,
                         authoredName: binding.authoredName,
                         texture: binding.texture,
                         conditions: nil
-                    ) : nil
+                    ))
                 }
-            return Graph.Node(
-                nodeIndex: decision.node.nodeIndex,
-                effect: decision.node.effect,
-                definitionPassIndex: decision.node.definitionPassIndex,
-                materialOrdinal: decision.node.materialOrdinal,
-                instancePassIndex: decision.node.instancePassIndex,
-                kind: decision.node.kind,
-                materialPath: decision.node.materialPath,
-                materialPassID: decision.node.materialPassID,
-                target: decision.node.target,
-                bindings: bindings,
-                commandSource: decision.node.commandSource,
-                commandTarget: decision.node.commandTarget,
-                compose: decision.composeTransition ? .bool(true) : nil,
-                conditions: nil
-            )
+            }
+            if admitted {
+                nodes.append(.init(
+                    nodeIndex: node.nodeIndex,
+                    effect: node.effect,
+                    definitionPassIndex: node.definitionPassIndex,
+                    materialOrdinal: node.materialOrdinal,
+                    instancePassIndex: node.instancePassIndex,
+                    kind: node.kind,
+                    materialPath: node.materialPath,
+                    materialPassID: node.materialPassID,
+                    target: node.target,
+                    bindings: bindings,
+                    commandSource: node.commandSource,
+                    commandTarget: node.commandTarget,
+                    compose: compose ? .bool(true) : nil,
+                    conditions: nil
+                ))
+            }
         }
         try validateAdmittedResources(nodes: nodes, targets: targets, effect: effect)
         try validateOutputSchedule(nodes: nodes, effect: effect)
@@ -328,15 +311,18 @@ nonisolated enum SceneGraphAdmissionCompiler {
         nodes: [Graph.Node],
         effect: Graph.Effect
     ) throws {
-        let writers = nodes.enumerated().filter {
-            $0.element.kind == .material && $0.element.target == effect.output
+        var previousCompose: SceneJSONValue?
+        var hasWriter = false
+        for node in nodes where node.kind == .material && node.target == effect.output {
+            // All output writers except the last must compose explicitly.
+            if hasWriter && previousCompose != .bool(true) {
+                throw failure(.graphBlocked, "multipleEffectOutputs")
+            }
+            hasWriter = true
+            previousCompose = node.compose
         }
-        guard !writers.isEmpty else { throw failure(.missingEffectOutput, "effect.output") }
-        guard let final = writers.last,
-              final.element.compose == nil,
-              writers.dropLast().allSatisfy({
-                  $0.element.compose == .bool(true) && $0.offset < final.offset
-              }) else {
+        guard hasWriter else { throw failure(.missingEffectOutput, "effect.output") }
+        guard previousCompose == nil else {
             throw failure(.graphBlocked, "multipleEffectOutputs")
         }
     }

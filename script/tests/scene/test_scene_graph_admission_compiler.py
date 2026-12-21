@@ -534,6 +534,43 @@ enum Harness {
         ]
     }
 
+    static func prunedConditionsStillResolveEvidence() -> [String: Bool] {
+        let declaration = descriptor(materialCombos: [["ON": 0], ["ON": 0]])
+        let outputNode = material(nodeIndex: 3, ordinal: 1, target: output)
+        let hiddenTarget = framebuffer("not-drawn")
+        func stage(_ hiddenBindingConditions: SceneJSONValue) -> Graph {
+            graph(targets: [target(hiddenTarget)], nodes: [
+                material(
+                    nodeIndex: 2, ordinal: 0, target: hiddenTarget,
+                    bindings: [binding(source, conditions: hiddenBindingConditions)],
+                    conditions: condition("ON", 1)
+                ),
+                outputNode,
+            ])
+        }
+        let falseTerm: SceneJSONValue = .object(["ON": .number(1)])
+        let missing: SceneJSONValue = .object(["UNKNOWN": .number(0)])
+        let implicit: SceneJSONValue = .object(["OPTIONAL": .number(0)])
+        let valid = requireProduct(compile(
+            stage(.array([falseTerm, implicit])), declaration, zeroKeys: ["OPTIONAL"]
+        ))
+        let unresolved = compile(stage(.array([falseTerm, missing])), declaration)
+        let malformed = compile(stage(.array([missing, .bool(true)])), declaration)
+        func matches(_ outcome: Result<Product, SceneGraphAdmissionFailure>,
+            _ expected: SceneGraphAdmissionFailure) -> Bool {
+            if case let .failure(actual) = outcome { return actual == expected }
+            return false
+        }
+        return [
+            "implicitEvidenceAfterFalseClause": valid.conditionSnapshot.implicitZeroKeys == ["OPTIONAL"],
+            "onlyOriginalOutputSurvives": valid.graph.nodes.map(\.nodeIndex) == [3],
+            "providerFailureAfterFalseClause": matches(unresolved,
+                .init(code: .unresolvedConditionProvider, path: "passes[2].bind[0].conditions.UNKNOWN")),
+            "laterShapeFailurePrecedesProviderLookup": matches(malformed,
+                .init(code: .invalidCondition, path: "passes[2].bind[0].conditions[1]")),
+        ]
+    }
+
     static func composeEvidence() -> [String: Any] {
         let nodes = [
             material(
@@ -791,6 +828,7 @@ enum Harness {
             "descriptor": uniqueDescriptorEvidence(),
             "fluid": fluidEvidence(),
             "conditions": conditionEvidence(),
+            "prunedConditions": prunedConditionsStillResolveEvidence(),
             "compose": composeEvidence(),
             "functions": functionEvidence(),
             "scope": graphScopeEvidence(),
@@ -843,6 +881,12 @@ class SceneGraphAdmissionCompilerTests(unittest.TestCase):
 
         report = json.loads(completed.stdout)
         self.assertTrue(all(report["scope"].values()), report["scope"])
+        self.assertEqual(report["prunedConditions"], {
+            "implicitEvidenceAfterFalseClause": True,
+            "onlyOriginalOutputSurvives": True,
+            "providerFailureAfterFalseClause": True,
+            "laterShapeFailurePrecedesProviderLookup": True,
+        })
         self.assertEqual(len(report["descriptor"]), 7)
         self.assertTrue(all(report["descriptor"].values()), report["descriptor"])
         self.assertEqual(

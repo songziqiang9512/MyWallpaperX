@@ -233,29 +233,34 @@ nonisolated struct SceneGraphConditionEvaluator {
             }
         }
 
-        let resolved = try clauses.map { clause -> (Clause, Int64) in
+        var matches = true
+        for clause in clauses {
+            let value: Int64
             if let existing = resolvedBindings[clause.name] {
-                return (clause, existing.value)
-            }
-            if let binding = try providers.binding(for: clause.name) {
+                value = existing.value
+            } else if let binding = try providers.binding(for: clause.name) {
                 resolvedBindings[clause.name] = binding
-                return (clause, binding.value)
+                value = binding.value
+            } else {
+                guard evidence.keysProvenZeroWhenMissing.contains(clause.name) else {
+                    throw failure(.unresolvedConditionProvider, "\(path).\(clause.name)")
+                }
+                implicitZeroKeys.insert(clause.name)
+                value = 0
             }
-            guard evidence.keysProvenZeroWhenMissing.contains(clause.name) else {
-                throw failure(.unresolvedConditionProvider, "\(path).\(clause.name)")
+            // Resolve every clause for evidence and diagnostics, even after
+            // an earlier term makes the overall condition false.
+            if matches {
+                matches = switch clause.comparison {
+                case .equal: value == clause.expected
+                case .ge: value >= clause.expected
+                case .gt: value > clause.expected
+                case .le: value <= clause.expected
+                case .lt: value < clause.expected
+                }
             }
-            implicitZeroKeys.insert(clause.name)
-            return (clause, 0)
         }
-        return resolved.allSatisfy { clause, value in
-            switch clause.comparison {
-            case .equal: value == clause.expected
-            case .ge: value >= clause.expected
-            case .gt: value > clause.expected
-            case .le: value <= clause.expected
-            case .lt: value < clause.expected
-            }
-        }
+        return matches
     }
 
     func snapshot() -> SceneGraphConditionComboSnapshot {

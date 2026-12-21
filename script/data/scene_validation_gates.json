@@ -1442,7 +1442,8 @@
     {
       "id": "authored-graph",
       "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/**"
+        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/**",
+        "script/tests/scene/test_scene_graph_admission_compiler.py"
       ],
       "modules": [
         "test_scene_effect_render_graph",
