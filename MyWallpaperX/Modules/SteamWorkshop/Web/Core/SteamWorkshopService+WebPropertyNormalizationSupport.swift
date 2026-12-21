@@ -162,9 +162,18 @@ extension SteamWorkshopService {
 
         lines = collapseRepeatedWebDisplaySegments(lines)
 
+        // Small labels retain their linear scan. Wide author text uses the
+        // same Swift equality without searching the already accepted prefix.
         var uniqueOrderedLines: [String] = []
-        for line in lines where uniqueOrderedLines.contains(line) == false {
-            uniqueOrderedLines.append(line)
+        if lines.count < 48 {
+            for line in lines where !uniqueOrderedLines.contains(line) {
+                uniqueOrderedLines.append(line)
+            }
+        } else {
+            var seen = Set<String>()
+            for line in lines where seen.insert(line).inserted {
+                uniqueOrderedLines.append(line)
+            }
         }
         return uniqueOrderedLines
     }
@@ -174,7 +183,7 @@ extension SteamWorkshopService {
 
         let halfCount = segments.count / 2
         if segments.count.isMultiple(of: 2),
-           Array(segments[..<halfCount]) == Array(segments[halfCount...]) {
+           segments[..<halfCount].elementsEqual(segments[halfCount...]) {
             return Array(segments[..<halfCount])
         }
 

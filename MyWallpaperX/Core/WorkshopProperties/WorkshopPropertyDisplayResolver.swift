@@ -196,10 +196,37 @@ nonisolated struct WorkshopPropertyDisplayResolver {
             }
         }
         let result = text.components(separatedBy: .newlines).map {
-            $0.replacingOccurrences(of: "[\\t ]+", with: " ", options: .regularExpression)
-                .trimmingCharacters(in: .whitespaces)
+            Self.normalizedASCIILine($0) ?? $0.replacingOccurrences(
+                of: "[\\t ]+", with: " ", options: .regularExpression
+            ).trimmingCharacters(in: .whitespaces)
         }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         return result.isEmpty ? nil : result
+    }
+
+    private static func normalizedASCIILine(_ line: String) -> String? {
+        line.utf8.withContiguousStorageIfAvailable { bytes -> String? in
+            guard bytes.allSatisfy({ $0 < 0x80 }) else { return nil }
+            func isSpace(_ byte: UInt8) -> Bool { byte == 9 || byte == 32 }
+            var start = 0; var end = bytes.count
+            while start < end, isSpace(bytes[start]) { start += 1 }
+            while start < end, isSpace(bytes[end - 1]) { end -= 1 }
+            guard start < end else { return "" }
+            if start == 0, end == bytes.count, !bytes.contains(9),
+               !bytes.indices.dropFirst().contains(where: { bytes[$0] == 32 && bytes[$0 - 1] == 32 }) { return line }
+            return String(unsafeUninitializedCapacity: end - start) { output in
+                var written = 0
+                var afterSpace = false
+                for byte in bytes[start..<end] {
+                    let space = isSpace(byte)
+                    if !space || !afterSpace {
+                        output[written] = space ? 32 : byte
+                        written += 1
+                    }
+                    afterSpace = space
+                }
+                return written
+            }
+        } ?? nil
     }
 
     static var languageVersion: [String] {

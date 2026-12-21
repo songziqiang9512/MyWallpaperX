@@ -135,6 +135,21 @@ struct SteamWorkshopService { __WEB_METHODS__ }
         facts["plain-layout-and-author-combo-normalization-are-different"] =
             WorkshopPropertyDisplayResolver.plainText("A  B\tC\u{2028}中文") == "A B C\n中文"
             && SteamWorkshopService.normalizedWebDisplayText("A  B\tC\u{2028}中文") == "A  B\tC / 中文"
+        let label = "A&#9;&#32;B<br>Mixed&nbsp; é &#9;&#32;w"
+        facts["rendered-spacing-keeps-entities-and-non-ascii-lines"] =
+            WorkshopPropertyDisplayResolver.plainText(label) == "A B\nMixed é w"
+            && WorkshopPropertyTextContent(markup: " <b>A  B</b><hr>\tC\u{2028}Done ").segments
+                == [.text("A B"), .separator, .text("C\nDone")]
+        let firstSpelling = "Cafe\u{0301}"
+        let composedSpelling = "Caf\u{00e9}"
+        let wide = ["First", firstSpelling] + (0..<64).map { "L\($0)" } + [composedSpelling, "First", "Last"]
+        let compact = (["First", firstSpelling] + (0..<64).map { "L\($0)" } + ["Last"]).joined(separator: " / ")
+        let repeated = ["First", firstSpelling] + (0..<18).map { "Block \($0)" }
+        let duplicate = ["First", composedSpelling] + (0..<18).map { "Block \($0)" }
+        facts["wide-author-caption-keeps-ordered-first-byte-spelling"] =
+            SteamWorkshopService.normalizedWebDisplayText(wide.joined(separator: "<br />")).utf8.elementsEqual(compact.utf8)
+            && SteamWorkshopService.normalizedWebDisplayText((repeated + duplicate).joined(separator: "<br />"))
+                .utf8.elementsEqual(repeated.joined(separator: " / ").utf8)
         facts["entity-without-literal-markup-remains-text"] =
             WorkshopPropertyTextContent(markup: "&lt;hr&gt;&#33;").segments == [.text("<hr>!")]
             && SteamWorkshopService.normalizedWebPropertyTitleText("A&amp;B") == "A&B"

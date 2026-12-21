@@ -1230,9 +1230,9 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5167298f14800657a0cbcf7a2b41445d6ace438de79a60a1a441bf877eeb125d",
+        "sourceSHA256": "74ad7ad0ce01bec778392272bcc4ae2fa1f61cfc0b0efef09c1b677b12e2c6d9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "B1 code slimming: preserve descriptor/session/context responsibilities and align references after retiring the unconsumed aggregate model. 核对单行标签快路和富文本、实体、换行及条件文本的兼容界。另核对条件运算符最长匹配、引号内原筛查及只为可证明的 ASCII 片段省略重复运算符筛查。",
+        "scope": "B1 code slimming: preserve descriptor/session/context responsibilities and align references after retiring the unconsumed aggregate model. 核对单行标签快路和富文本、实体、换行及条件文本的兼容界。另核对条件运算符最长匹配、引号内原筛查及只为可证明的 ASCII 片段省略重复运算符筛查。 核对富标签的 ASCII 空白和宽作者标题的首项去重与位级兼容。",
         "limitations": "Source and contract routing review. Product regressions and build are recorded in code-slimming-program; no full Web compatibility or release claim."
       }
     },
