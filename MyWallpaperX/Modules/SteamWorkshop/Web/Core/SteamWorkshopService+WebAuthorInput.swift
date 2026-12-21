@@ -161,10 +161,19 @@ nonisolated final class WebAuthorFileReader {
         return result
     }
 
+    private func sortedRevisions() -> [WebAuthorFileRevision] {
+        if revisions.count < 16 { return revisions.values.sorted { $0.url.path < $1.url.path } }
+        // Use exactly the same path comparison without bridging each URL on
+        // every pair. The transient keys are not part of the persisted revision.
+        var keyed = revisions.values.map { (path: $0.url.path, revision: $0) }
+        keyed.sort { $0.path < $1.path }
+        return keyed.map(\.revision)
+    }
+
     func cachedProduct(_ product: ResolvedWebProjectDescriptor,
         inputs: SteamWorkshopService.WebRuntimeCacheManifestInputs) -> CachedWebProjectDescriptor {
         CachedWebProjectDescriptor(identity: inputs.cacheIdentity,
-            fileRevisions: revisions.values.sorted { $0.url.path < $1.url.path },
+            fileRevisions: sortedRevisions(),
             dependencyReferences: references, product: product, isReusable: !unstable)
     }
 }

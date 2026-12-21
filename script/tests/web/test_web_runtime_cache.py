@@ -460,6 +460,39 @@ CACHE_CHECKS = r'''
         service.resetWebPropertyValues(for: legacyShell)
         check(Array(engine.publicationRoots.dropFirst(beforeShellReset)) == [folder],
             "a legacy HTML shell can edit resources when its managed definition source is leased")
+        // A cold local project with a wide graph must persist the same sorted
+        // revision array that the old direct path comparator would produce.
+        let graph = root.appendingPathComponent("revision-order")
+        try fm.createDirectory(at: graph, withIntermediateDirectories: true)
+        let graphEntry = graph.appendingPathComponent("index.html")
+        let graphProject = graph.appendingPathComponent("project.json")
+        let graphRecord = SteamWorkshopDownloadRecord(id: "revision-order", folderURL: graph,
+            projectFileURL: graphProject, entryURL: graphEntry)
+        let names = (0..<40).map { index in
+            "asset-\(["中", "Q", "e\u{301}", "é", "q"][index % 5])-\(index).js"
+        }.reversed()
+        for name in names { try Data("let value = 1;".utf8).write(to: graph.appendingPathComponent(name)) }
+        let links = names.map { "<script src='\($0)'></script>" }.joined()
+        try Data(links.utf8).write(to: graphEntry)
+        try Data(#"{"file":"index.html"}"#.utf8).write(to: graphProject)
+        trace.reset()
+        let revisionContext = await service.prepareWebPlaybackContext(for: graphRecord)
+        let receipt = service.webProjectDescriptorCache[graphRecord.id]
+        let diskFacts = Dictionary(uniqueKeysWithValues: ([graph, graphEntry, graphProject] + names.map {
+            graph.appendingPathComponent($0)
+        }).map { url in
+            let file = url.resolvingSymlinksInPath().standardizedFileURL
+            return (file, WebAuthorFileRevision(file))
+        })
+        let expectedRevisions = diskFacts.values.sorted { $0.url.path < $1.url.path }
+        check(revisionContext != nil && trace.rows.count == 42 && receipt?.fileRevisions == expectedRevisions
+            && receipt?.dependencyReferences.count == 40,
+            "wide real author capture preserves ordered path facts and per-reference authority")
+        trace.reset()
+        _ = await service.prepareWebPlaybackContext(for: graphRecord)
+        check(trace.rows.isEmpty && trace.parseCount == 0, "the same ordered receipt remains warm")
+        print("web-receipt-order-pass")
+
         _ = try webBindingFallbackChecks()
         print("web-property-update-observations:" + String(decoding: try JSONSerialization.data(withJSONObject: updateObservations,
             options: [.sortedKeys]), as: UTF8.self))
