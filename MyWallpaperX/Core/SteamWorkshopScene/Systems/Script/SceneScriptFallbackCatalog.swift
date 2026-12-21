@@ -24,6 +24,10 @@ nonisolated struct SceneScriptFallbackCatalog: Sendable {
             .union(constructionReport.stringFailures.keys)
             .union(routeDisabledTargets)
         targets = fallbackTargets
+        if fallbackTargets.isEmpty {
+            definitions = []
+            return
+        }
         definitions = (
             vectorProjection.uniqueCandidates.map(\.definition)
             + SceneScriptScalarProgram.projectedDefinitions(

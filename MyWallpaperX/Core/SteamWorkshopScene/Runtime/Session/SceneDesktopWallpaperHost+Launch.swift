@@ -898,7 +898,6 @@ extension SceneDesktopWallpaperHost {
             propertyVectorPassFailedTargets:
                 rejectedVectorPassTargets,
             propertyVectorMediaTargets: propertyVectorMediaTargets,
-            sceneScriptFallbackDefinitions: sceneScriptFallbackDefinitions,
             sceneScriptVectorMediaRoute: sceneScriptVectorMediaRoute,
             sceneScriptScalarProgram: sceneScriptScalarProgram,
             sceneScriptSourceEvidence: model.sceneDocument.scriptSourceEvidence,

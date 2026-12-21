@@ -676,6 +676,13 @@ enum Harness {
                 propertyOnlyMediaProgram.mediaThumbnailTargets.isEmpty,
         ]
         payload.merge(allRoutePayload) { _, routeValue in routeValue }
+        let healthyFallback = SceneScriptFallbackCatalog(
+            authoredDescriptor: descriptor, runtimeDescriptor: descriptor,
+            scriptBindings: allRouteBindings, vectorProjection: allRouteProjection,
+            constructionReport: genericRouteCandidate.programs.constructionReport,
+            timelineTargets: [], scalarExcludedTargets: [], stringExcludedTargets: [],
+            routeDisabledTargets: [])
+        payload["healthyFallbackIsEmpty"] = healthyFallback?.definitions.isEmpty == true
         let data = try JSONSerialization.data(
             withJSONObject: payload,
             options: [.sortedKeys]
@@ -953,6 +960,7 @@ class SceneVectorMediaEventTests(unittest.TestCase):
         self,
     ) -> None:
         value = self.value
+        self.assertTrue(value["healthyFallbackIsEmpty"])
         self.assertEqual(value["routeMediaTargetCount"], 1)
         self.assertEqual(value["routeCommittedMediaTargetCount"], 0)
         self.assertEqual(value["routeFallbackDefinitionCount"], 1)

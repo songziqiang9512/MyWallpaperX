@@ -34,7 +34,6 @@ struct SceneDesktopWallpaperLaunchContext {
     let propertyVectorPassConsumerTargets: Set<SceneDynamicTarget>
     let propertyVectorPassFailedTargets: Set<SceneDynamicTarget>
     let propertyVectorMediaTargets: Set<SceneDynamicTarget>
-    let sceneScriptFallbackDefinitions: [SceneDynamicTargetDefinition]
     let sceneScriptVectorMediaRoute: SceneScriptVectorMediaRouteState
     let sceneScriptScalarProgram: SceneScriptScalarProgram
     let sceneScriptSourceEvidence: [SceneScriptSourceEvidenceIR]
