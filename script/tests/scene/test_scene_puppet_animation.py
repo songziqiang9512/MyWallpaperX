@@ -113,7 +113,9 @@ enum Harness {
 
     static func main() throws {
         var results: [[String: Any]] = []
-        let arguments = Array(CommandLine.arguments.dropFirst())
+        var arguments = Array(CommandLine.arguments.dropFirst())
+        let inspectsRecords = arguments.first != "--runtime-only"
+        if !inspectsRecords { arguments.removeFirst() }
         let hasLayout = arguments.first == "--image-morph"
         let layout: SceneMdlPuppetAnimationSet.ImageMorphLayout? = hasLayout
             ? .init(vertexOffset: Int(arguments[1])!, stride: Int(arguments[2])!,
@@ -122,7 +124,14 @@ enum Harness {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
             var entry: [String: Any] = ["file": (path as NSString).lastPathComponent]
             do {
-                guard let set = try SceneMdlPuppetAnimationReader.read(data: data, imageMorphLayout: layout) else {
+                let inspect: (([SceneMdlPuppetAnimation]) -> Void)?
+                if inspectsRecords {
+                    inspect = { records in entry["records"] = records.map(summary) }
+                } else {
+                    inspect = nil
+                }
+                guard let set = try SceneMdlPuppetAnimationReader.read(data: data, imageMorphLayout: layout,
+                    inspectAuthorRecords: inspect) else {
                     entry["ok"] = true
                     entry["absent"] = true
                     results.append(entry)
@@ -131,7 +140,6 @@ enum Harness {
                 entry["ok"] = true
                 entry["boneCount"] = set.boneCount
                 entry["animations"] = set.animations.map(summary)
-                entry["records"] = set.records.map(summary)
                 entry["morphVertexAddresses"] = set.morphVertexAddresses
             } catch let error as SceneMdlPuppetAnimationReadError {
                 entry["ok"] = false
@@ -673,6 +681,31 @@ class SceneMdlPuppetAnimationReaderTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls._tmp.cleanup()
+
+    def test_derived_clip_publishes_materialized_tracks_without_retaining_source_takes(self):
+        source = animation_record(101, "dense author source", 9, 2)
+        imported = animation_record(101, "public clip", 2, 2, transform_state=0x401)
+        derived = imported[:-4] + struct.pack("<HIIIi", 0, 2, 4, 0, -1) + imported[-4:]
+        fixture = self.binary.parent / "addressable-derived-only.mdl"
+        fixture.write_bytes(build_mdl([source, derived]))
+        receipt = json.loads(subprocess.check_output([str(self.binary), str(fixture)], text=True))[0]
+        self.assertTrue(receipt["ok"], receipt)
+        self.assertEqual([x["name"] for x in receipt["records"]], ["dense author source", "public clip"])
+        self.assertEqual([x["recordOrdinal"] for x in receipt["records"]], [0, 1])
+        self.assertEqual(receipt["animations"], [receipt["records"][1]])
+        self.assertEqual(receipt["records"][1]["derivedSource"]["sourceRecordOrdinal"], 0)
+        self.assertEqual(receipt["records"][1]["derivedSource"]["firstFrame"], 2)
+        self.assertEqual(receipt["records"][1]["derivedSource"]["endFrame"], 4)
+        runtime = json.loads(subprocess.check_output(
+            [str(self.binary), "--runtime-only", str(fixture)], text=True))[0]
+        self.assertNotIn("records", runtime)
+        self.assertEqual(runtime["animations"], receipt["animations"])
+        wrong_ordinal = imported[:-4] + struct.pack("<HIIIi", 1, 2, 4, 0, -1) + imported[-4:]
+        fixture.write_bytes(build_mdl([source, wrong_ordinal]))
+        invalid = json.loads(subprocess.check_output([str(self.binary), str(fixture)], text=True))[0]
+        self.assertFalse(invalid["ok"], invalid)
+        self.assertNotIn("records", invalid)
+        self.assertIn("invalid MDLA derived source for animation 101", invalid["error"])
 
     def test_valid_two_animation_fixture_preserves_full_transform_ir(self):
         entry = self.results["valid.mdl"]

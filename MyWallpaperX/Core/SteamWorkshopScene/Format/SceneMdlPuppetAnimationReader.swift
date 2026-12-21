@@ -154,7 +154,8 @@ nonisolated enum SceneMdlPuppetAnimationReader {
 
     static func read(
         data rawData: Data, imageMorphLayout: SceneMdlPuppetAnimationSet.ImageMorphLayout? = nil,
-        hasLegacyControlTracks: Bool = false, planarGoalTrack: Int? = nil
+        hasLegacyControlTracks: Bool = false, planarGoalTrack: Int? = nil,
+        inspectAuthorRecords: (([SceneMdlPuppetAnimation]) -> Void)? = nil
     ) throws -> SceneMdlPuppetAnimationSet? {
         let data = rawData.startIndex == 0 ? rawData : Data(rawData)
         let magic = String(decoding: data.prefix(8), as: UTF8.self)
@@ -211,8 +212,11 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         for animation in animations where !ids.insert(animation.id).inserted {
             throw SceneMdlPuppetAnimationReadError.duplicateAnimationID(animation.id)
         }
+        // Validation should report source-record evidence without making the
+        // decoder's non-addressable tracks part of the live animation set.
+        inspectAuthorRecords?(records)
         return SceneMdlPuppetAnimationSet(
-            boneCount: boneCount, animations: animations, records: records,
+            boneCount: boneCount, animations: animations,
             morphVertexAddresses: imageMorphs.flatMap { morphs in
                 animations.contains { !$0.morphTargets.isEmpty } ? morphs.addresses : nil
             }

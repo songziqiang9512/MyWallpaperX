@@ -385,6 +385,8 @@ MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记�
 
 冷准备按已有模型键原地合并作者动画需求；同键保留最先的作者路径和值域，而非用规范化键替代读取。后续各层按原次序选 pose，默认创建仍用独立中性选择，读取失败与取消不提前或转义。 无 Puppet 的描述符不生成需求或姿态。
 
+包含派生片段的 MDLA 继续在 Reader 验原稿记录、派生源 ordinal、范围及各自完整轨道。派生轨已经单独解码，成功后的运行时只移交原可寻址动画与 morph 地址；不把不参与播放的整份源轨带入场景。需要完整记录时，从同一 Reader 的成功诊断入口观察，保源顺序。无派生片段时，原轨仍全部可寻址。
+
 Surface 退休已销毁成员的 CPU/GPU/clock 引用，重建不复活；准备模板与共享资产保留。Puppet geometry storage 与 paint/PSO 准备分开，出生只读准备结果，不重新读取 paint 或编译 clipping pipeline。
 
 <a id="puppet-translation-with-rotation"></a>

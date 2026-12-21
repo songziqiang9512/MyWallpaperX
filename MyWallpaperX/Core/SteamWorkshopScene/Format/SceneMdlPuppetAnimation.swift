@@ -143,16 +143,13 @@ nonisolated struct SceneMdlPuppetAnimationSet {
 
     let boneCount: Int
     let animations: [SceneMdlPuppetAnimation]
-    /// Full ordered source records; only `animations` is addressable by exported ID.
-    let records: [SceneMdlPuppetAnimation]
     /// Zero bypasses morphing. Positive addresses index the target's one-based rows.
     let morphVertexAddresses: [Int]?
 
     init(boneCount: Int, animations: [SceneMdlPuppetAnimation],
-         records: [SceneMdlPuppetAnimation]? = nil, morphVertexAddresses: [Int]? = nil) {
+         morphVertexAddresses: [Int]? = nil) {
         self.boneCount = boneCount
         self.animations = animations
-        self.records = records ?? animations
         self.morphVertexAddresses = morphVertexAddresses
     }
 }

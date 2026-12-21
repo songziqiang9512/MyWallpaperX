@@ -994,10 +994,10 @@
       "lastReviewed": "2026-12-20",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "22f6b7273928fa3380cc0b78e79dbb7d1f386cf6a0550da8fcdc0dcf4056b6a0",
+        "sourceSHA256": "96342fca5434d482d8a4803ef31c4aaacd4e722386725c49c10cd412c4e8f695",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。 另核体积聚光证据逐项读取、阴影灯顺序和无图预算时失败接收者回执。 另核 Spotlight draw 复用作者 RGB 和四顶点上传。 另核 Puppet 具名挂点在播放状态准备与实际 pre-script、render 的边界。 另核同键 Puppet 冷准备需求合并、首路径和各层选择。 另核原网格位置到蒙皮准备值的冷路径。 另核准备态局部骨矩阵和 VM 父索引、初始 world 验证边界。",
-        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；光锥和阴影准备另有受控输入双档对照；未执行原生客户端、真实作品像素、GPU 或帧耗时。 本次 Spotlight 只执行 Linux CPU 位级与受控 encoder 字节，未执行 Metal。 挂点只验相同矩阵运算的 Linux CPU 适配与 Reader 行为，原生播放待验。 冷准备仅验证受控资源入口和数据合同，不代表作品首帧或 GPU。 顶点准备只测 Linux 隔离 CPU/内存，不代表真实作品启动或 GPU。 冷骨 payload 只验 Linux 两档与现役原输出，Apple VM/Metal 与多屏切换未调用。"
+        "scope": "核对有界 Mesh/Rig、MDLA 定位与解码、光照取值、裁剪共享源与权重顺序；本轮复核 Surface 随成员修订准备姿态不变资格和双签名缓冲。 另核体积聚光证据逐项读取、阴影灯顺序和无图预算时失败接收者回执。 另核 Spotlight draw 复用作者 RGB 和四顶点上传。 另核 Puppet 具名挂点在播放状态准备与实际 pre-script、render 的边界。 另核同键 Puppet 冷准备需求合并、首路径和各层选择。 另核原网格位置到蒙皮准备值的冷路径。 另核准备态局部骨矩阵和 VM 父索引、初始 world 验证边界。 另核 MDLA 原始记录的完整解析与导出派生轨迹的发布边界；仅运行期不可寻址的记录结束寿命。",
+        "limitations": "Linux 实际 Puppet CPU 状态/直接模型及签名旧新差分；光锥和阴影准备另有受控输入双档对照；未执行原生客户端、真实作品像素、GPU 或帧耗时。 本次 Spotlight 只执行 Linux CPU 位级与受控 encoder 字节，未执行 Metal。 挂点只验相同矩阵运算的 Linux CPU 适配与 Reader 行为，原生播放待验。 冷准备仅验证受控资源入口和数据合同，不代表作品首帧或 GPU。 顶点准备只测 Linux 隔离 CPU/内存，不代表真实作品启动或 GPU。 冷骨 payload 只验 Linux 两档与现役原输出，Apple VM/Metal 与多屏切换未调用。 MDLA 轨迹寿命仅核 Linux 两档 Reader/播放相邻、合成文件与隔离进程；未验真实作品、Apple 客户端同 PID 内存或 Metal。"
       }
     },
     {
