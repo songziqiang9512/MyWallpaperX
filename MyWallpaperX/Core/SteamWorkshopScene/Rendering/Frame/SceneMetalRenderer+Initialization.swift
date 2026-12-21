@@ -59,6 +59,14 @@ nonisolated extension SceneMetalRenderer {
             hdrEnabled: renderDescriptor.hdrEnabled
         )
         self.baseMaterialProviderBindings = baseMaterialProviderBindings
+        let baseDemands = baseMaterialProviderBindings.orderedSystemProviderDemands
+        if let graphDemands = resolvedMaterialRuntime?.systemProviderDemands, !graphDemands.isEmpty {
+            self.orderedSystemProviderDemands = graphDemands.union(baseDemands).sorted {
+                $0.reportToken < $1.reportToken
+            }
+        } else {
+            self.orderedSystemProviderDemands = baseDemands
+        }
         self.stockNoiseTextures = stockNoiseTextures
         self.staticModelResources = staticModelResources
         self.allowsSceneReflection = allowsSceneReflection

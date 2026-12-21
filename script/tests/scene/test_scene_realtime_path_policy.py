@@ -214,23 +214,14 @@ class SceneRealtimePathPolicyTests(unittest.TestCase):
         texture_frame = (
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+TextureFrame.swift"
         ).read_text(encoding="utf-8")
-        bridge = (
-            ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialRuntimeBridge.swift"
+        preparation = (
+            ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+Initialization.swift"
         ).read_text(encoding="utf-8")
         self.assertIn("let orderedSystemProviderDemands:", bindings)
-        self.assertIn(
-            "baseMaterialProviderBindings.orderedSystemProviderDemands",
-            texture_frame,
-        )
-        self.assertIn("private let orderedSystemProviderDemands:", bridge)
-        self.assertIn(
-            "for identity in orderedSystemProviderDemands",
-            bridge,
-        )
-        self.assertEqual(
-            bridge.count("systemProviderDemands.sorted(by:"),
-            1,
-        )
+        self.assertIn("baseMaterialProviderBindings.orderedSystemProviderDemands", preparation)
+        self.assertIn("graphDemands.union(baseDemands).sorted", preparation)
+        self.assertIn("orderedSystemProviderDemands: orderedSystemProviderDemands", texture_frame)
+        self.assertNotIn(".sorted", texture_frame)
 
     def test_scene_script_inputs_use_program_owned_typed_lanes(self) -> None:
         frame_driver = (

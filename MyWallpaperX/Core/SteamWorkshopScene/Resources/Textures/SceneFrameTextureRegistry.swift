@@ -147,7 +147,8 @@ nonisolated final class SceneFrameTextureRegistry {
         ] = [:],
         systemProviderStates: [
             SceneSystemProviderTextureIdentity: SceneTextureProviderState
-        ] = [:]
+        ] = [:],
+        orderedSystemProviderDemands: [SceneSystemProviderTextureIdentity] = []
     ) -> UInt64 {
         if framePublicationBaseline != nil {
             commitFramePublication()
@@ -228,6 +229,11 @@ nonisolated final class SceneFrameTextureRegistry {
                 continue
             }
             publish(state, for: .system(systemIdentity))
+        }
+        // A supplied state is authoritative even when its ready atom fails
+        // publication admission. Fill only missing exact identities.
+        for identity in orderedSystemProviderDemands where systemProviderStates[identity] == nil {
+            set(.unavailable, for: .system(identity))
         }
         return frameEpoch
     }

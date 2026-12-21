@@ -367,7 +367,49 @@ extension Harness {
         let exactPreviousCandidateIsReady =
             registry.resource(for: previousSystem)?.publication.candidate.identity
                 == .provider(.mediaThumbnailPrevious)
+        let demandRegistry = SceneFrameTextureRegistry()
+        let noiseProvider = SceneSystemProviderTextureIdentity(name: "util/noise", purpose: .noise)
+        let noiseRequest = SceneFrameTextureIdentity.system(noiseProvider)
+        let noisePublication = publication(
+            replacementSystemTexture, generation: 31, requestIdentity: noiseRequest,
+            identity: .builtIn(name: noiseProvider.name), candidateGeneration: .immutable(revision: 31),
+            purpose: .noise, content: .data
+        )
+        let pendingDemands = [systemProviderIdentity, preservedSystemProviderIdentity, noiseProvider]
+        demandRegistry.beginFrame(frameIndex: 1, layerSources: [:],
+            systemProviderStates: [systemProviderIdentity: .pending, noiseProvider: .ready(noisePublication)],
+            orderedSystemProviderDemands: pendingDemands)
+        let heldDemand = demandRegistry.snapshot()
+        let exactDemandStates: Bool
+        if case .pending? = heldDemand.lookup(system),
+           case .unavailable? = heldDemand.lookup(preservedSystem) {
+            exactDemandStates = heldDemand.resource(for: noiseRequest)?.publication.texture
+                === replacementSystemTexture
+        } else {
+            exactDemandStates = false
+        }
+        demandRegistry.commitFramePublication()
+        demandRegistry.beginFrame(frameIndex: 2, layerSources: [:], systemProviderStates: [
+            systemProviderIdentity: .absent, preservedSystemProviderIdentity: .ready(noisePublication)
+        ], orderedSystemProviderDemands: pendingDemands)
+        let suppliedIsNotMissing: Bool
+        if case .absent? = demandRegistry.lookup(system),
+           case .unavailable? = demandRegistry.lookup(noiseRequest),
+           case .pending? = heldDemand.lookup(system) {
+            suppliedIsNotMissing = demandRegistry.lookup(preservedSystem) == nil
+        } else {
+            suppliedIsNotMissing = false
+        }
+        demandRegistry.discardFramePublication()
+        demandRegistry.beginFrame(frameIndex: 3, layerSources: [:], systemProviderStates: [noiseProvider: .ready(noisePublication)],
+            orderedSystemProviderDemands: pendingDemands)
+        let oldDemandGeneration = heldDemand.resource(for: noiseRequest)?.resourceGeneration
+        let recoveredDemandGeneration = oldDemandGeneration != nil
+            && demandRegistry.resource(for: noiseRequest)?.resourceGeneration == oldDemandGeneration
         var result: [String: Any] = [
+            "systemDemandStatesPreservePurpose": exactDemandStates,
+            "systemDemandSuppliedIsNotMissing": suppliedIsNotMissing,
+            "systemDemandDiscardKeepsGeneration": recoveredDemandGeneration,
             "frameEpochAdvanced": secondEpoch == firstEpoch + 1,
             "persistentGenerationsStable": secondFallback.generation == firstFallback.generation
                 && secondProperty.generation == firstProperty.generation

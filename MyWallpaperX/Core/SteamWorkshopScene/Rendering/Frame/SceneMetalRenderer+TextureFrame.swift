@@ -44,16 +44,9 @@ nonisolated extension SceneMetalRenderer {
             ),
             userPropertyTextures: userPropertyTextures,
             userPropertyStates: userPropertyStates,
-            systemProviderStates: systemProviderStates
+            systemProviderStates: systemProviderStates,
+            orderedSystemProviderDemands: orderedSystemProviderDemands
         )
-        for identity in baseMaterialProviderBindings.orderedSystemProviderDemands
-            where systemProviderStates[identity] == nil {
-            textureRegistry.set(.unavailable, for: .system(identity))
-        }
-        for (identity, status) in imageCompositor
-            .resolvedMaterialSystemProviderBlocks(systemProviderStates) {
-            textureRegistry.set(status, for: .system(identity))
-        }
         imageCompositor.beginResolvedMaterialFrame(
             textureSnapshot: textureRegistry.snapshot(),
             dynamicSnapshot: frameContext.dynamicValues,

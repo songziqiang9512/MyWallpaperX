@@ -179,6 +179,9 @@ class SceneFrameTextureRegistryTests(unittest.TestCase):
         self.assertTrue(self.result["systemPurposeMismatchRemainsTypedReady"])
         self.assertTrue(self.result["currentCandidateCannotSatisfyPreviousRequest"])
         self.assertTrue(self.result["exactPreviousCandidateIsReady"])
+        self.assertTrue(self.result["systemDemandStatesPreservePurpose"])
+        self.assertTrue(self.result["systemDemandSuppliedIsNotMissing"])
+        self.assertTrue(self.result["systemDemandDiscardKeepsGeneration"])
 
     def test_system_provider_absence_retires_each_purpose_without_revoking_held_resources(self) -> None:
         checks = self.result["systemAbsenceRetirement"]

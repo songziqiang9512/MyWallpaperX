@@ -58,13 +58,14 @@ final class TextureRegistry {
     func beginFrame(frameIndex: UInt64, layerSources: [Int: MTLTexture],
                     explicitLayerSources: [Int: MTLTexture], assetStates: [String: SceneTextureProviderState],
                     userPropertyTextures: [String: MTLTexture], userPropertyStates: [String: SceneTextureProviderState],
-                    systemProviderStates: [String: SceneTextureProviderState]) {
+                    systemProviderStates: [String: SceneTextureProviderState],
+                    orderedSystemProviderDemands: [String]) {
+        precondition(orderedSystemProviderDemands == ["fixture-provider"])
         current = frameIndex
     }
     func set(_ state: SceneTextureProviderState, for identity: SceneFixtureProviderIdentity) {}
     func snapshot() -> SceneFrameTextureRegistrySnapshot { .init(frameIndex: current) }
 }
-struct ProviderBindings { let orderedSystemProviderDemands: [String] = [] }
 struct StockNoise { let states: [String: SceneTextureProviderState] = [:] }
 
 final class SubmissionFixture {
@@ -85,16 +86,13 @@ final class Compositor {
     let resolvedMaterialRuntime: Runtime? = Runtime()
     func resolvedMaterialAssetStates(timing: UInt64,
                                      dynamicValues: SceneDynamicSnapshot) -> [String: SceneTextureProviderState] { [:] }
-    func resolvedMaterialSystemProviderBlocks(
-        _ states: [String: SceneTextureProviderState]
-    ) -> [String: SceneTextureProviderState] { [:] }
     /* COMPOSITION_FRAME */
 }
 final class Renderer {
     let imageCompositor = Compositor()
     let textureRegistry = TextureRegistry()
     let stockNoiseTextures = StockNoise()
-    let baseMaterialProviderBindings = ProviderBindings()
+    let orderedSystemProviderDemands = ["fixture-provider"]
     /* TEXTURE_FRAME */
 }
 

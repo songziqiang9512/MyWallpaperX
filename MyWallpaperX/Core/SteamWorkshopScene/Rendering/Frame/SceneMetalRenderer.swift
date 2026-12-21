@@ -30,6 +30,7 @@ nonisolated struct SceneMetalRenderer {
     let utilityExecution: SceneUtilityLayerRuntimePlanner.Execution
     var utilityCaptureLayerIDs: Set<Int> { utilityExecution.captureLayerIDs }
     let baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram
+    let orderedSystemProviderDemands: [SceneSystemProviderTextureIdentity]
     let staticModelResources: ScenePreparedStaticModelResources
     let scriptModelPipeline: SceneScriptModelPipeline?
     let allowsSceneReflection: Bool

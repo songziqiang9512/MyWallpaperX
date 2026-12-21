@@ -604,14 +604,6 @@ nonisolated extension SceneImageLayerCompositor {
         resolvedMaterialRuntime?.discardResolvedAssetFrame()
     }
 
-    func resolvedMaterialSystemProviderBlocks(
-        _ states: [SceneSystemProviderTextureIdentity: SceneTextureProviderState]
-    ) -> [
-        SceneSystemProviderTextureIdentity: SceneFrameTextureRegistry.ProviderStatus
-    ] {
-        resolvedMaterialRuntime?.systemProviderBlocks(for: states) ?? [:]
-    }
-
     func beginResolvedMaterialFrame(
         textureSnapshot: SceneFrameTextureRegistrySnapshot,
         dynamicSnapshot: SceneDynamicSnapshot,

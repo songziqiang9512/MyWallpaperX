@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "de8125aca6e56311709de3ad9911caea756da753b78fd09dfc2f97cbe70b3085",
+        "sourceSHA256": "9a9017683a9628dbb8550e73802c8f894ab517db9a1941c2de21d23bfcec247e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权；SceneScript 已安装图层 catalog 的冷准备值复用；准备队列、启动回执与活动 Session 的持有边界；SceneScript 实时快照的固定三分量与同步原生拷贝；聚光锥在冷准备完成准入、共享数值计划与释放原始证据；向量构造期描述符、相机原点及 Cursor 归属。",
-        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。SceneScript 已安装图层冷准备及多屏代次需 Apple 原生复核。Session 内存结论为 Linux 隔离持有测试；macOS 首帧、实际内存和多屏待验。本次三分量通过 Linux 受控 Swift/C QuickJS；macOS 多屏、Metal 帧交付与实际观感待验；聚光原生画面、实际占用与增量加屏待验；向量描述符持有期及 Cursor/相机原点用 Linux 受控 QuickJS，macOS 构建和实际占用待验。"
+        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权；SceneScript 已安装图层 catalog 的冷准备值复用；准备队列、启动回执与活动 Session 的持有边界；SceneScript 实时快照的固定三分量与同步原生拷贝；聚光锥在冷准备完成准入、共享数值计划与释放原始证据；向量构造期描述符、相机原点及 Cursor 归属。另核基础材质和 Graph 系统纹理需求的单一逐帧发布。",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。SceneScript 已安装图层冷准备及多屏代次需 Apple 原生复核。Session 内存结论为 Linux 隔离持有测试；macOS 首帧、实际内存和多屏待验。本次三分量通过 Linux 受控 Swift/C QuickJS；macOS 多屏、Metal 帧交付与实际观感待验；聚光原生画面、实际占用与增量加屏待验；向量描述符持有期及 Cursor/相机原点用 Linux 受控 QuickJS，macOS 构建和实际占用待验。系统纹理当前复核 Linux Swift 状态与精确用途；Metal 实际媒体刷新、回滚及多屏待验。"
       }
     },
     {

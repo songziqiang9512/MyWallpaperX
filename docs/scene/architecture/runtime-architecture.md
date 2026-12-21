@@ -44,7 +44,7 @@ Session cadence
 | 视频与声音 | Session 的 Video/Sound registry 及原 source | source/voice 状态独立；stop 与 AV borrower 最终释放分别判断 |
 | 来源与资源 identity | `SceneResourceView`、typed lookup identity、各 producer | 路径解析、来源租约、purpose、publication 分开；不另造资源注册中心 |
 | 资源总额 | `SceneResourceBudget.shared` | 只管字节租约；cache/pool 子额度和真实对象使用期仍归原 owner |
-| 每屏资源发布 | Renderer 的 `SceneFrameTextureRegistry` | 当前帧同时使用同一 typed lookup 表做读取、选择摘要和快照；不可变纹理发布首次写入归类，快照无需整表转换，原持有、代次、提交/丢弃仍属本 Surface |
+| 每屏资源发布 | Renderer 的 `SceneFrameTextureRegistry` | 当前帧同时使用同一 typed lookup 表做读取、选择摘要和快照；不可变纹理发布首次写入归类，快照无需整表转换，原持有、代次、提交/丢弃仍属本 Surface；安装时合并基础材质和 Graph 的系统纹理需求，每帧原样发布媒体／内置纹理的精确状态，只为当帧未供给的需求补 unavailable，不再次写入已有缺省状态 |
 | 每屏图、history 与 GPU 完成 | Bridge 的 `SceneResolvedMaterialSubmissionCoordinator` | ledger、target、pin 和 terminal 回执使用原身份 |
 | 最终输出 | `SceneMetalRenderer` / `SceneMetalView` | 作者顺序合成与唯一 drawable 输出 |
 

@@ -434,9 +434,6 @@ final class SceneResolvedMaterialRuntimeBridge {
     ) -> [SceneAssetTextureIdentity: SceneTextureProviderState] { [:] }
     func commitResolvedAssetFrame() {}
     func discardResolvedAssetFrame() {}
-    func systemProviderBlocks(
-        for states: [SceneSystemProviderTextureIdentity: SceneTextureProviderState]
-    ) -> [SceneSystemProviderTextureIdentity: SceneFrameTextureRegistry.ProviderStatus] { [:] }
     func beginFrame(
         textureSnapshot: SceneFrameTextureRegistrySnapshot,
         dynamicSnapshot: SceneDynamicSnapshot,

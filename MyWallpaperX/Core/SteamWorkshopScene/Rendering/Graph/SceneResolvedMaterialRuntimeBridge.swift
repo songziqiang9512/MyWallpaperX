@@ -267,7 +267,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
 
     let userPropertyDemands: Set<SceneUserPropertyTextureIdentity>
     let systemProviderDemands: Set<SceneSystemProviderTextureIdentity>
-    private let orderedSystemProviderDemands: [SceneSystemProviderTextureIdentity]
     private let capabilities: SceneResolvedMaterialExecutionCapabilityCatalog
 
     var visibilityOwnedLayerIDs: Set<Int> {
@@ -330,9 +329,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
     ) {
         self.userPropertyDemands = userPropertyDemands
         self.systemProviderDemands = systemProviderDemands
-        self.orderedSystemProviderDemands = systemProviderDemands.sorted(by: {
-            $0.reportToken < $1.reportToken
-        })
         self.capabilities = capabilities
         assetProvider = assets.makeFrameProvider()
         submissions = .init(
@@ -488,33 +484,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
                 purpose: .premultipliedColor
             )
         })
-    }
-
-    func systemProviderBlocks(
-        for states: [SceneSystemProviderTextureIdentity: SceneTextureProviderState]
-    ) -> [
-        SceneSystemProviderTextureIdentity: SceneFrameTextureRegistry.ProviderStatus
-    ] {
-        var blocks: [
-            SceneSystemProviderTextureIdentity: SceneFrameTextureRegistry.ProviderStatus
-        ] = [:]
-        for identity in orderedSystemProviderDemands {
-            guard let state = states[identity] else {
-                blocks[identity] = .unavailable
-                continue
-            }
-            switch state {
-            case .ready:
-                break
-            case .absent:
-                blocks[identity] = .absent
-            case .pending:
-                blocks[identity] = .pending
-            case .unavailable:
-                blocks[identity] = .unavailable
-            }
-        }
-        return blocks
     }
 
     func beginFrame(
