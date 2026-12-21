@@ -2,7 +2,7 @@ import Foundation
 import Metal
 
 struct SceneDesktopWallpaperLaunchContext {
-    let runtimeInput: SceneRuntimeInput
+    let renderDescriptor: SceneRenderDescriptor
     let canKeepOrdinaryPostProcessingWithoutBloom: Bool
     let hasNoReflectionReceivers: Bool
     let mayReadSourceSceneEnvironment: Bool
@@ -82,7 +82,7 @@ struct SceneDesktopWallpaperLaunchContext {
         sceneTime: Double = 0
     ) -> SceneSurfacePreparationInput {
         SceneSurfacePreparationInput(
-            descriptor: runtimeInput.renderDescriptor,
+            descriptor: renderDescriptor,
             particleAssets: preparedParticleAssets,
             baseImages: preparedDeviceResources.baseImages,
             device: preparedDeviceResources.device,

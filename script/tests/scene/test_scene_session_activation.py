@@ -30,9 +30,8 @@ final class SceneResolvedMaterialRuntimeBridge {}
 // PLAYBACK_PRESENTATION
 struct SceneDesktopWallpaperLaunchContext {
     struct RenderDescriptor { var keepsSceneColorHistory = false }
-    struct RuntimeInput { var renderDescriptor = RenderDescriptor() }
     let sceneScriptStorageSession: SceneScriptLocalStorageSession? = nil
-    var runtimeInput = RuntimeInput()
+    var renderDescriptor = RenderDescriptor()
     var hasNoTierSensitiveTextures = false
 }
 final class SceneAudioSpectrumInbox {
@@ -166,7 +165,7 @@ final class SceneDesktopWallpaperSession {
             }
             host.launchState = .init(requestID:presentation.requestID,recordID:nil,phase:.preparingModel,message:"")
             var context = SceneDesktopWallpaperLaunchContext()
-            context.runtimeInput.renderDescriptor.keepsSceneColorHistory = keepsSceneColorHistory
+            context.renderDescriptor.keepsSceneColorHistory = keepsSceneColorHistory
             context.hasNoTierSensitiveTextures = hasNoTierSensitiveTextures
             host.applySceneRenderQuality(quality)
             try host.beginCandidate(context,sceneRenderQuality:quality,preparedSurfaces:preparedSurfaces,

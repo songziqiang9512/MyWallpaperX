@@ -28,7 +28,7 @@ extension SceneDesktopWallpaperSession {
                 }
             }
         }
-        let metadataBytes = 4096 + capturedSurfaces.count * (context.runtimeInput.renderDescriptor.layers.count + 1) * 2048
+        let metadataBytes = 4096 + capturedSurfaces.count * (context.renderDescriptor.layers.count + 1) * 2048
         let transaction = SceneParticlePlaybackTransaction(instances: captureInstances(), metadataBytes: metadataBytes, surfaceIDs: inputSurfaceIDs,
             charge: { try domain.chargeParticleWork($0, bytes: $1) },
             release: { domain.releaseParticleStorage($0) },
@@ -70,13 +70,13 @@ extension SceneDesktopWallpaperSession {
                     }
                     // Reserve the resolver's temporary dictionaries/matrices before
                     // copying the published snapshot or creating its transform lane.
-                    let layerCount = context.runtimeInput.renderDescriptor.layers.count
+                    let layerCount = context.renderDescriptor.layers.count
                     let bytes = (preliminary.snapshot.count + layerCount + 16) * 512
                     try domain.chargeParticleWork(UInt64((bytes + 63) / 64), bytes: bytes)
                     defer { domain.releaseParticleStorage(bytes) }
                     let input = try Self.particleEmissionInputs(owner: owner,
                         layerID: instance.layerID, layersByID: layersByID, index: definitionIndex,
-                        cameraOriginLayerID: context.runtimeInput.renderDescriptor.camera.default2DOriginInputLayerID)
+                        cameraOriginLayerID: context.renderDescriptor.camera.default2DOriginInputLayerID)
                     let snapshot = SceneDynamicSnapshotResolver().resolve(
                         frameIndex: timing.frameIndex, generation: 0,
                         index: definitionIndex, base: preliminary,

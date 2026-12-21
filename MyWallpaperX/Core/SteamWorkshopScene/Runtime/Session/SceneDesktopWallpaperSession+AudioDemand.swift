@@ -53,7 +53,7 @@ extension SceneDesktopWallpaperSession {
     private func hasSourceMaterialAudioConsumer(
         _ context: SceneDesktopWallpaperLaunchContext, topology: SceneScriptLayerTopologySnapshot
     ) -> Bool {
-        let layers = context.runtimeInput.renderDescriptor.layers.filter {
+        let layers = context.renderDescriptor.layers.filter {
             !topology.destroyedAuthoredLayerIDs.contains($0.id)
         } + topology.dynamicLayers
         return surfaces.values.contains { surface in

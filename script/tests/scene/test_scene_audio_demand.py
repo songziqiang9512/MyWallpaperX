@@ -81,7 +81,6 @@ final class StubTopology {
     var current = SceneScriptLayerTopologySnapshot()
     func snapshot() -> SceneScriptLayerTopologySnapshot { current }
 }
-struct StubRuntimeInput { var renderDescriptor = SceneRenderDescriptor() }
 final class StubSourceRuntime {
     struct Material {
         let hasAudioSpectrumConsumer: Bool
@@ -118,7 +117,7 @@ struct SceneDesktopWallpaperLaunchContext {
     let sceneScriptCursorProgram: StubScriptProgram
     let soundPlaybackProgram: StubSoundProgram
     let sceneScriptDynamicLayerRuntime = StubTopology()
-    var runtimeInput = StubRuntimeInput()
+    var renderDescriptor = SceneRenderDescriptor()
 
     init(
         material: Bool = false,
@@ -270,7 +269,7 @@ enum AudioDemandTransitionHarness {
         let sharedSource = StubSourceRuntime()
         sharedSource.sourceMaterials[1] = .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")
         var aliasContext = SceneDesktopWallpaperLaunchContext()
-        aliasContext.runtimeInput.renderDescriptor.layers = [.init(id: 1, imagePath: "models/shared.json")]
+        aliasContext.renderDescriptor.layers = [.init(id: 1, imagePath: "models/shared.json")]
         aliasContext.sceneScriptDynamicLayerRuntime.current.destroyedAuthoredLayerIDs = [1]
         aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = [.init(id: -1, imagePath: "models/shared.json")]
         let aliasHost = SceneDesktopWallpaperSession()
@@ -295,7 +294,7 @@ enum AudioDemandTransitionHarness {
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(aliasHost.audioDemand.spectrum)
         aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = []
-        aliasContext.runtimeInput.renderDescriptor.layers = [.init(id: 42, imagePath: "models/shared.json")]
+        aliasContext.renderDescriptor.layers = [.init(id: 42, imagePath: "models/shared.json")]
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(!aliasHost.audioDemand.spectrum, "authored layers cannot borrow script-only sources")
         sharedSource.sourceMaterials = [3: .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")]

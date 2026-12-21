@@ -373,7 +373,7 @@ extension SceneDesktopWallpaperSession {
                 puppetAnimationFrame.animationSnapshots)
             try launchContext.propertyVectorScriptProgram.domain?.publishLayerSnapshot(
                     preliminaryForSceneScript,
-                    descriptor: launchContext.runtimeInput.renderDescriptor,
+                    descriptor: launchContext.renderDescriptor,
                     videoSnapshots: videoTextureSourceRegistry?.sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty,
                     soundPlaybackSnapshots: soundPlaybackRegistry?.sceneScriptSnapshots() ?? [:],
                     textureAnimationSnapshots:
@@ -623,7 +623,7 @@ extension SceneDesktopWallpaperSession {
                 if mutation.fields.contains(.origin) {
                     let target = SceneScriptDynamicLayerRuntime.authoredTransformTarget(
                         layerID: mutation.layerID, field: .origin,
-                        cameraOriginInputLayerID: launchContext.runtimeInput.renderDescriptor.camera.default2DOriginInputLayerID)
+                        cameraOriginInputLayerID: launchContext.renderDescriptor.camera.default2DOriginInputLayerID)
                     values[target] = layerPlan.authoredLayerValues[target]
                 }
                 if mutation.fields.contains(.scale) {
@@ -915,7 +915,7 @@ extension SceneDesktopWallpaperSession {
         for (displayID, surface) in surfaces {
 #if DEBUG
             logDebugDynamicLayerVisibilityIfChanged(
-                descriptor: launchContext.runtimeInput.renderDescriptor,
+                descriptor: launchContext.renderDescriptor,
                 snapshot: dynamicValues, destroyedAuthoredLayerIDs: layerTopology.destroyedAuthoredLayerIDs
             )
 #endif

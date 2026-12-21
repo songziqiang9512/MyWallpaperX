@@ -387,7 +387,7 @@ class ParticleInstanceAlphaTests(unittest.TestCase):
         source = (SCENE / "Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift").read_text()
         start = source.index("        func frameScriptValues(")
         end = source.index("        var settledTimelineValues:", start)
-        projection = source[start:end].replace("launchContext.runtimeInput.renderDescriptor", "descriptor")
+        projection = source[start:end].replace("launchContext.renderDescriptor", "descriptor")
         harness = HARNESS.replace("        // PRODUCTION_FRAME_SCRIPT_VALUES", projection)
         with tempfile.TemporaryDirectory(prefix="mwx-particle-instance-alpha-") as raw:
             binary = compile_vector_harness(Path(raw), harness, "particle-instance-alpha", preamble=preamble,

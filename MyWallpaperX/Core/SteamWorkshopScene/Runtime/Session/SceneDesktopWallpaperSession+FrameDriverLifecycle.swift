@@ -130,7 +130,7 @@ extension SceneDesktopWallpaperSession {
         if !newlyDestroyedLayerIDs.isEmpty {
             if let domain = context.propertyVectorScriptProgram.domain,
                let catalogSignature = domain.layerCatalogSignature {
-                var descriptor = context.runtimeInput.renderDescriptor
+                var descriptor = context.renderDescriptor
                 var detachedLayerIDs: Set<Int> = []
                 for index in descriptor.layers.indices {
                     if let parentID = descriptor.layers[index].parentID,
@@ -162,7 +162,7 @@ extension SceneDesktopWallpaperSession {
         _ context: SceneDesktopWallpaperLaunchContext, layerIDs: Set<Int>
     ) {
         context.textureAnimationPlaybackRuntime.retire(layerIDs: layerIDs)
-        let camera = context.runtimeInput.renderDescriptor.camera
+        let camera = context.renderDescriptor.camera
         let targets = Set(context.timelineProgram.bindings.compactMap { binding -> SceneDynamicTarget? in
             let layerID: Int?
             switch binding.target {

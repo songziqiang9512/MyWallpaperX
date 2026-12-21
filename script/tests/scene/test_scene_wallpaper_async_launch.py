@@ -444,13 +444,19 @@ enum SceneCameraProjection {
 struct SceneRuntimeModel {
     struct Project {
         let rootURL = URL(fileURLWithPath: "/own")
-        let sourceWitness: String? = nil
+        let sourceWitness: String? = "project-bytes"
         struct Catalog { let definitions: [SceneUserPropertyDefinition] = [] }
         let userProperties = Catalog()
     }
-    struct Document { let sourceWitness: String? = nil }
+    struct Document { let sourceWitness: String? = "scene-bytes" }
     let values: [String: SceneUserPropertyValue]
     let project = Project(), sceneDocument = Document()
+    var coldPayload: ColdLaunchPayload? = nil
+}
+final class ColdLaunchPayload: @unchecked Sendable {
+    let onRelease: @Sendable () -> Void
+    init(onRelease: @escaping @Sendable () -> Void) { self.onRelease = onRelease }
+    deinit { onRelease() }
 }
 struct SceneDesktopWallpaperLaunchContext {
     let values: [String: SceneUserPropertyValue]
@@ -468,6 +474,18 @@ final class PreparationControl: @unchecked Sendable {
     let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
     private let lock = NSLock()
     private var first = true
+    let queueKey = DispatchSpecificKey<Bool>()
+    private var releases: [Bool] = []
+    private var beforeColdRelease: (@Sendable () -> Void)?
+    var coldReleases: [Bool] { lock.lock(); defer { lock.unlock() }; return releases }
+    func setBeforeColdRelease(_ work: (@Sendable () -> Void)?) {
+        lock.lock(); beforeColdRelease = work; lock.unlock()
+    }
+    func recordColdRelease() {
+        lock.lock(); let before = beforeColdRelease; lock.unlock()
+        before?()
+        lock.lock(); releases.append(DispatchQueue.getSpecific(key: queueKey) == true); lock.unlock()
+    }
     func prepare() {
         lock.lock(); let wait = first; first = false; lock.unlock()
         if wait { entered.signal(); release.wait() }
@@ -536,7 +554,10 @@ struct SceneUserPropertyTextureLoadResult {}
     var onState: ((SceneWallpaperLaunchState) -> Void)?
     var began: [UInt64] = [], trace: [String] = []
     var adoptedRenderQualities: [SceneRenderQuality] = []
-    init(_ control: PreparationControl) { textureDecodeCacheBudget = .init(control: control) }
+    init(_ control: PreparationControl) {
+        textureDecodeCacheBudget = .init(control: control)
+        launchPreparationQueue.setSpecific(key: control.queueKey, value: true)
+    }
     nonisolated static func prepareLaunch(rootURL: URL, source: ScenePlaybackSource? = nil,
         sceneRenderQuality: SceneRenderQuality,
         propertyOverrides: [String: SceneUserPropertyValue], userPropertyTextureURLs: [String: URL],
@@ -549,7 +570,9 @@ struct SceneUserPropertyTextureLoadResult {}
         // A noncooperative leaf probes the production generation guards too.
         progress?(.preparingPrograms, "controlled late preparation")
         return .init(context: .init(values: propertyOverrides, generation: sceneScriptGeneration),
-                     model: .init(values: propertyOverrides), sceneRenderQuality: sceneRenderQuality,
+                     model: .init(values: propertyOverrides, coldPayload: .init(onRelease: {
+                         textureDecodeCacheBudget.control.recordColdRelease()
+                     })), sceneRenderQuality: sceneRenderQuality,
                      userPropertyTextureLoad: .init(), preparedSurfaces: [])
     }
     func publishLaunchState(_ state: SceneWallpaperLaunchState) {
@@ -577,10 +600,10 @@ struct SceneUserPropertyTextureLoadResult {}
         completion(.success(()))
     }
     func finishLaunchFailure(_ error: Error, requestID: UUID, recordID: String?,
-        completion: @MainActor (Result<SceneRuntimeModel, Error>) -> Void) {
+        completion: (@MainActor (Result<SceneRuntimeModel, Error>) -> Void)?) {
         publishLaunchState(.init(requestID: requestID, recordID: recordID,
             phase: .failed, message: error.localizedDescription))
-        completion(.failure(error))
+        completion?(.failure(error))
     }
     __HOST_METHODS__
 }
@@ -866,8 +889,51 @@ struct SceneUserPropertyTextureLoadResult {}
         }
         return (facts, traces)
     }
+    @MainActor static func checkColdModelLifetimes() async -> [String: Bool] {
+        let control = PreparationControl(), host = SceneDesktopWallpaperHost(control)
+        let root = URL(fileURLWithPath: "/self-authored")
+        var presentedWhileReleasing = false, preparedModelRetained = false
+        var retainedModel: SceneRuntimeModel?
+        var reachability: ScenePreparedCallbackPropertyReachability?
+        // Hold automatic cleanup so first presentation must be able to
+        // finish concurrently rather than wait for the large worker release.
+        let releasing = DispatchSemaphore(value: 0), allowRelease = DispatchSemaphore(value: 0)
+        control.setBeforeColdRelease { releasing.signal(); allowRelease.wait() }
+        await withCheckedContinuation { (completed: CheckedContinuation<Void, Never>) in
+            host.onState = { state in
+                guard state.phase == .launched else { return }
+                host.onState = nil
+                presentedWhileReleasing = releasing.wait(timeout: .now() + 2) == .success
+                    && control.coldReleases.isEmpty
+                reachability = state.callbackPropertyReachability
+                allowRelease.signal()
+                completed.resume()
+            }
+            host.requestLaunch(rootURL: root)
+            control.release.signal()
+        }
+        await queueDrained(host.launchPreparationQueue)
+        let firstOwnerReleased = presentedWhileReleasing && control.coldReleases == [true]
+        let sameSourceEvidence = reachability?.source.rootPath == "/own"
+            && reachability?.source.projectWitness == "project-bytes"
+            && reachability?.source.sceneWitness == "scene-bytes" && reachability?.scriptGeneration == 1
+        control.setBeforeColdRelease(nil)
+        host.requestLaunch(rootURL: root) { result in
+            retainedModel = try? result.get()
+            preparedModelRetained = retainedModel?.coldPayload != nil && control.coldReleases == [true]
+        }
+        await queueDrained(host.launchPreparationQueue)
+        let received = preparedModelRetained && retainedModel?.project.rootURL.path == "/own"
+        retainedModel = nil
+        return [
+            "daemonColdModelReleasedOnWorkerWithoutSerializingPresentation": firstOwnerReleased,
+            "smallReceiptKeepsCanonicalSourceEvidence": sameSourceEvidence,
+            "requestedDebugModelRetainsItsColdPayloadUntilConsumerReleases": received && control.coldReleases == [true, false],
+        ]
+    }
     @MainActor static func main() async throws {
-        var facts: [String: Bool] = [:], traces: [String: [String]] = [:]
+        var facts = await checkColdModelLifetimes(), traces: [String: [String]] = [:]
+        precondition(facts.count == 3)
         let initial: [String: SceneUserPropertyValue] = ["K": .number(0), "J": .number(0)]
         for kind in ["same", "hot", "structural"] {
             let control = PreparationControl()

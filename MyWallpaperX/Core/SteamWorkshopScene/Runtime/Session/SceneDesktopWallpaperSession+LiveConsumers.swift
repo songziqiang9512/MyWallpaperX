@@ -315,7 +315,7 @@ extension SceneDesktopWallpaperSession {
         let deferredLayerIDs = context.preparedDeviceResources.baseImages
             .deferredLayerIDs
         return Set(
-            context.runtimeInput.propertyBindingProgram.instructions.compactMap {
+            context.liveState.program.instructions.compactMap {
                 instruction -> Int? in
                 guard changedPropertyKeys.contains(instruction.propertyKey),
                       instruction.condition != nil,

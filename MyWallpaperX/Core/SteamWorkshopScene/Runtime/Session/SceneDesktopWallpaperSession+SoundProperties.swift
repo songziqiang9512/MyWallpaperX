@@ -51,7 +51,7 @@ extension SceneDesktopWallpaperSession {
                 timing: timing, dynamicValues: base) : nil)
         do {
             try program.domain?.publishSoundPlaybackSnapshot(base,
-                descriptor: context.runtimeInput.renderDescriptor,
+                descriptor: context.renderDescriptor,
                 soundPlaybackSnapshots: soundPlaybackRegistry?.sceneScriptSnapshots() ?? [:],
                 videoSnapshots: videoTextureSourceRegistry?.sceneScriptSnapshots(hostTime: timing.hostTime) ?? .empty,
                 catalogToken: catalogToken)

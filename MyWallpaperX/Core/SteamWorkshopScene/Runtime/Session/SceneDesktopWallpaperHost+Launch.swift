@@ -12,6 +12,7 @@ extension SceneDesktopWallpaperHost {
         let preparedSurfaces: [SceneDesktopWallpaperSession.PreparedSurface]
     }
 
+    // Only diagnostics request the model; the daemon consumes launch and first-frame events.
     func requestLaunch(
         rootURL: URL,
         source: ScenePlaybackSource? = nil,
@@ -23,7 +24,7 @@ extension SceneDesktopWallpaperHost {
         logURL: URL? = nil,
         recordID: String? = nil,
         requestID: UUID = UUID(),
-        completion: @escaping @MainActor (Result<SceneRuntimeModel, Error>) -> Void
+        completion: (@MainActor (Result<SceneRuntimeModel, Error>) -> Void)? = nil
     ) {
         let sceneRenderQuality = self.sceneRenderQuality
         rollbackUnconfirmedPromotion()
@@ -35,11 +36,14 @@ extension SceneDesktopWallpaperHost {
         let requestGeneration = nextLaunchRequestGeneration
         pendingPresentation = presentation
         pendingLaunchCompletion = completion
-        let complete: @MainActor (Result<SceneRuntimeModel, Error>) -> Void = { [weak self] result in
-            guard let self, self.nextLaunchRequestGeneration == requestGeneration else { return }
-            self.pendingLaunchCompletion = nil
-            completion(result)
-        }
+        let complete: (@MainActor (Result<SceneRuntimeModel, Error>) -> Void)? =
+            completion.map { completion in
+                { [weak self] result in
+                    guard let self, self.nextLaunchRequestGeneration == requestGeneration else { return }
+                    self.pendingLaunchCompletion = nil
+                    completion(result)
+                }
+            }
         let scriptGeneration = nextSceneScriptGeneration
         let cancellation = SceneWallpaperLaunchCancellation()
         launchCancellation = cancellation
@@ -62,6 +66,7 @@ extension SceneDesktopWallpaperHost {
                 (SceneDesktopWallpaperSession.initialSurfaceFrame(for: screen).size, screen.backingScaleFactor)
             } : nil
         let framing = presentation.cameraAdjustment(systemFit: fitsCanvas)
+        let returnsDiagnosticModel = completion != nil
         launchPreparationQueue.async { [weak self] in
             guard let self else { return }
             do {
@@ -93,14 +98,18 @@ extension SceneDesktopWallpaperHost {
                         ))
                     }
                 }
+                let propertyDefinitions = prepared.model.project.userProperties.definitions
                 prepared.context.userShortcuts = userShortcuts
-                prepared.context.userShortcutKeys = Set(prepared.model.project.userProperties.definitions
+                prepared.context.userShortcutKeys = Set(propertyDefinitions
                     .filter { $0.kind == .userShortcut }.map(\.key))
-                let model = prepared.model
                 let context = prepared.context
-                let preparedRenderQuality = prepared.sceneRenderQuality
-                let userPropertyTextureLoad = prepared.userPropertyTextureLoad
-                let preparedSurfaces = prepared.preparedSurfaces
+                let quality = prepared.sceneRenderQuality
+                let textures = prepared.userPropertyTextureLoad
+                let surfaces = prepared.preparedSurfaces
+                let preparedRoot = prepared.model.project.rootURL
+                let projectWitness = prepared.model.project.sourceWitness
+                let sceneWitness = prepared.model.sceneDocument.sourceWitness
+                let diagnosticModel = returnsDiagnosticModel ? prepared.model : nil
                 DispatchQueue.main.async { [weak self] in
                     guard let self,
                           self.nextLaunchRequestGeneration == requestGeneration else {
@@ -116,9 +125,9 @@ extension SceneDesktopWallpaperHost {
                         ))
                         try self.beginCandidate(
                             context,
-                            sceneRenderQuality: preparedRenderQuality,
-                            preparedSurfaces: preparedSurfaces,
-                            userPropertyTextureLoad: userPropertyTextureLoad,
+                            sceneRenderQuality: quality,
+                            preparedSurfaces: surfaces,
+                            userPropertyTextureLoad: textures,
                             firstPresentation: .init(requestID: requestID, recordID: recordID)
                         ) { [weak self] result in
                             guard let self, self.nextLaunchRequestGeneration == requestGeneration else { return }
@@ -126,20 +135,18 @@ extension SceneDesktopWallpaperHost {
                             case .success:
                                 self.launchCancellation = nil
                                 let reachability: ScenePreparedCallbackPropertyReachability?
-                                if let projectWitness = model.project.sourceWitness,
-                                   let sceneWitness = model.sceneDocument.sourceWitness,
+                                if let projectWitness, let sceneWitness,
                                    let session = self.activeSession {
                                     reachability = .init(source: .init(
-                                        rootPath: model.project.rootURL.resolvingSymlinksInPath().standardizedFileURL.path,
+                                        rootPath: preparedRoot.resolvingSymlinksInPath().standardizedFileURL.path,
                                         projectWitness: projectWitness, sceneWitness: sceneWitness),
                                         scriptGeneration: scriptGeneration,
-                                        propertyKeys: session.preparedCallbackPropertyKeys(
-                                            definitions: model.project.userProperties.definitions))
+                                        propertyKeys: session.preparedCallbackPropertyKeys(definitions: propertyDefinitions))
                                 } else { reachability = nil }
                                 self.publishLaunchState(.init(requestID: requestID,
                                     recordID: recordID, phase: .launched, message: String(localized: "First Scene frame rendered and applied"),
                                     callbackPropertyReachability: reachability))
-                                complete(.success(model))
+                                if let diagnosticModel { complete?(.success(diagnosticModel)) }
                             case let .failure(error):
                                 self.finishLaunchFailure(error, requestID: requestID,
                                     recordID: recordID, completion: complete)
@@ -154,6 +161,9 @@ extension SceneDesktopWallpaperHost {
                         )
                     }
                 }
+                // The main block borrows only the live values above. Release
+                // the remainder here, after scheduling the first frame.
+                withExtendedLifetime(prepared.model) {}
             } catch {
                 DispatchQueue.main.async { [weak self] in
                     guard let self,
@@ -866,7 +876,7 @@ extension SceneDesktopWallpaperHost {
             && !modelMaterialPlan.materialsByPath.values.contains { ($0.material.surfaceProfile?.reflectivity ?? 0) > 0 }
             && !resolvedMaterialExecutionCapabilities.hasPotentialSceneEnvironmentReaders
         let context = SceneDesktopWallpaperLaunchContext(
-            runtimeInput: runtimeInput,
+            renderDescriptor: runtimeInput.renderDescriptor,
             canKeepOrdinaryPostProcessingWithoutBloom: !sceneRenderQuality.postProcessing.usesHDRWorkingDomain
                 && !model.hasPotentialOrdinaryBloom,
             hasNoReflectionReceivers: hasNoReflectionReceivers,
@@ -975,7 +985,7 @@ extension SceneDesktopWallpaperHost {
         _ error: Error,
         requestID: UUID,
         recordID: String?,
-        completion: @MainActor (Result<SceneRuntimeModel, Error>) -> Void
+        completion: (@MainActor (Result<SceneRuntimeModel, Error>) -> Void)?
     ) {
         launchCancellation = nil
         let cancelled = Self.isLaunchCancellation(error)
@@ -985,6 +995,6 @@ extension SceneDesktopWallpaperHost {
             phase: cancelled ? .cancelled : .failed,
             message: cancelled ? String(localized: "Scene wallpaper preparation canceled") : String(localized: "Scene Wallpaper Preparation Failed")
         ))
-        completion(.failure(error))
+        completion?(.failure(error))
     }
 }

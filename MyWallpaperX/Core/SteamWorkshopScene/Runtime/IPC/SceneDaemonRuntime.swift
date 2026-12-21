@@ -320,7 +320,7 @@ final class SceneDaemonRuntime {
                 presentation: presentation,
                 recordID: recordID,
                 requestID: requestID ?? UUID()
-            ) { _ in }
+            )
         case let .setProperty(values, revision, recordID):
             let accepted = revision > lastPropertyRevision
                 && host.applyUserPropertyValues(

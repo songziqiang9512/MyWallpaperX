@@ -265,7 +265,7 @@ final class SceneDesktopWallpaperSession {
     func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
                                     in context: SceneDesktopWallpaperLaunchContext) {
         guard scenePostProcessing.appliesBloom, sceneClock.isPaused, isVisible else { return }
-        let authored = context.runtimeInput.renderDescriptor.camera.bloom
+        let authored = context.renderDescriptor.camera.bloom
         guard authored.allowsBloom else { return }
         var redraw = false
         for surface in surfaces.values {
@@ -402,7 +402,7 @@ final class SceneDesktopWallpaperSession {
             stop()
             throw SceneDesktopWallpaperHostLaunchError.noSurface
         }
-        let descriptor = context.runtimeInput.renderDescriptor
+        let descriptor = context.renderDescriptor
         inPlacePostProcessingSupport = if context.canKeepOrdinaryPostProcessingWithoutBloom {
             .noBloom
         } else if scenePostProcessing == .enabled, descriptor.camera.clearEnabled, !descriptor.hdrEnabled,

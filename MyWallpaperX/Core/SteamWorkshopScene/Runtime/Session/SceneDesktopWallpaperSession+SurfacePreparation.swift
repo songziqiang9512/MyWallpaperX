@@ -243,7 +243,7 @@ extension SceneDesktopWallpaperSession {
         )
         let screensByID = Dictionary(uniqueKeysWithValues: surfaceScreens.map { ($0.1, $0.0) })
         let automaticColors = launchContext.preparedDeviceResources.baseImages.automaticParticleColorBindings()
-        let descriptor = launchContext.runtimeInput.renderDescriptor
+        let descriptor = launchContext.renderDescriptor
         let bloomPreparation = descriptor.camera.bloom.preparation(
             for: descriptor.colorTargetFormat.metalPixelFormat, definitions: launchContext.dynamicDefinitionIndex)
         for prepared in preparedSurfaces {
@@ -306,7 +306,7 @@ extension SceneDesktopWallpaperSession {
             let surfaceLogURL = wroteLog ? nil : launchContext.logURL
 #if DEBUG
             let dispositionCatalog = SceneEffectRuntimeDispositionCatalog(
-                descriptor: launchContext.runtimeInput.renderDescriptor,
+                descriptor: launchContext.renderDescriptor,
                 admissionCatalog: launchContext.effectAdmissionCatalog,
                 resolvedMaterialSubjects: materialRuntime.runtimeDispositionSubjects
             )
@@ -341,14 +341,14 @@ extension SceneDesktopWallpaperSession {
                 let textEffectSummary: (SceneRenderDescriptor.Layer) -> String? = { _ in nil }
 #endif
                 let textLoad = SceneTextTextureLoader.load(
-                    descriptor: launchContext.runtimeInput.renderDescriptor,
+                    descriptor: launchContext.renderDescriptor,
                     resourceView: launchContext.resourceView,
                     device: launchContext.preparedDeviceResources.device,
                     recordsDiagnostics: recordsTextDiagnostics,
                     effectSummary: textEffectSummary
                 )
                 dynamicTextTextures = SceneDynamicTextTextureStore(
-                    descriptor: launchContext.runtimeInput.renderDescriptor,
+                    descriptor: launchContext.renderDescriptor,
                     resourceView: launchContext.resourceView,
                     device: launchContext.preparedDeviceResources.device,
                     initialRasters: textLoad.rasters,
