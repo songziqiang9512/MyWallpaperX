@@ -422,6 +422,75 @@ CACHE_CHECKS = r'''
         check(engine.payloads.count == beforeInactive && service.overrides["mode"] == .number(0),
             "inactive property update persists without preparing or publishing a live payload")
 
+        // Same actual files, persisted overrides, and publication route, no remote bytes.
+        let isolatedFolder = root.appendingPathComponent("edit-projection")
+        try fm.createDirectory(at: isolatedFolder, withIntermediateDirectories: true)
+        let isolatedProject = isolatedFolder.appendingPathComponent("project.json")
+        let isolatedRecord = SteamWorkshopDownloadRecord(id: "isolated-edit", folderURL: isolatedFolder, projectFileURL: isolatedProject, entryURL: isolatedFolder.appendingPathComponent("index.html"))
+        let rich = "<b>作者</b><br>Fine  control &amp; note"
+        func trialProject(_ count:Int, _ form:Int) throws {
+            var rows: [String:Any] = ["focus":["type":"slider","value":0,"text":"Focus","order":1]]
+            for i in 0..<count {
+                rows["control\(i)"] = ["type":"bool","value":true,"text":rich+" \(i)","order":i+2]
+            }
+            if form == 1 {
+                rows["linked"] = ["type":"checkbox","value":true,"condition":"focus.value == 3","order":0]
+            } else if form == 2 {
+                rows["linked"] = ["type":"combo","value":"default","values":[["value":"default","label":"Linked","condition":"focus.value == 3"]],"order":0]
+            } else if form == 3 {
+                rows["linked"] = ["type":"combo","value":"default","options":NSNull(),
+                    "values":[["value":"default","label":"Ignored","condition":"focus.value == 3"]],"order":0]
+            } else if form == 4 {
+                rows["linked"] = ["type":"combo","value":"default","options":["Default":"default"],"order":0]
+            }
+            try JSONSerialization.data(withJSONObject: ["general":["properties":rows],"preset":["focus":1]]).write(to:isolatedProject)
+        }
+        try trialProject(8,0)
+        let valueDefinition = service.webPropertyDefinitions(for: isolatedRecord).first { $0.key == "focus" }!
+        engine.targets[isolatedRecord.id] = [.init(rootURL:isolatedFolder)]
+        for form in 0..<5 {
+            try trialProject(12,form)
+            let optionsBefore=engine.payloads.count
+            optionReads.reset()
+            service.overrides=[:]
+            service.updateWebPropertyValue(.number(3),for:valueDefinition,record:isolatedRecord)
+            check(optionReads.urls == [isolatedProject,isolatedProject] && engine.payloads.count==optionsBefore+1, "exact author URLs and one publication")
+            let parsed=try JSONSerialization.jsonObject(with:Data(engine.payloads.last!.utf8)) as! [String:[String:Any]]
+            let full = form==1 || form==2
+            check((parsed["linked"] != nil) == full && parsed["focus"]?["value"] as? Double == 3, "same live condition-driven scope")
+            let normalized = try JSONSerialization.data(withJSONObject:parsed,options:.sortedKeys)
+            print("EDITOR OUTPUT \(form) \(String(decoding:normalized,as:UTF8.self))")
+            check(optionReads.definitionCount == (full ? 1 : 0), "only condition-dependent edits need full property definitions")
+        }
+        engine.targets.removeAll()
+        service.overrides=[:]
+
+        try trialProject(10,0)
+        let swapProject = service.objectWillChange.sink {
+            try! trialProject(10,2)
+        }
+        engine.targets[isolatedRecord.id] = [.init(rootURL:isolatedFolder)]
+        optionReads.reset()
+        service.updateWebPropertyValue(.number(3),for:valueDefinition,record:isolatedRecord)
+        swapProject.cancel()
+        let reentrant = try JSONSerialization.jsonObject(with:Data(engine.payloads.last!.utf8)) as! [String:[String:Any]]
+        check(reentrant["linked"] != nil && reentrant["focus"]?["value"] as? Double == 3
+            && optionReads.definitionCount == 1 && optionReads.urls == [isolatedProject, isolatedProject],
+            "the synchronous persistence notification may change the author's live conditions")
+        try trialProject(4,2)
+        let capturedCombo = service.webPropertyDefinitions(for: isolatedRecord).first { $0.key == "linked" }!
+        service.overrides["focus"] = .number(0)
+        let deleteCondition = service.objectWillChange.sink { try! trialProject(4,4) }
+        optionReads.reset()
+        service.updateWebPropertyValue(.string("other"),for:capturedCombo,record:isolatedRecord)
+        deleteCondition.cancel()
+        let latestOptions = try JSONSerialization.jsonObject(with:Data(engine.payloads.last!.utf8)) as! [String:[String:Any]]
+        check(Set(latestOptions.keys) == ["linked"] && latestOptions["linked"]?["value"] as? String == "other"
+            && latestOptions["linked"]?["options"] == nil && optionReads.definitionCount == 1,
+            "the edited control's captured option still uses the newly read current input")
+        engine.targets.removeAll()
+        service.overrides=[:]
+
         // Exercise the real authored parser, selection-triggered full refresh,
         // and property JSON using both standalone operators and legacy fallbacks.
         let variedOptions: [[String: Any]] = [
@@ -763,8 +832,11 @@ nonisolated let cacheWorkerTrace = CacheWorkerTrace()
 nonisolated final class OptionProjectReads: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [URL] = []
+    private var definitions = 0
+    func recordDefinitions() { lock.withLock { definitions += 1 } }
+    var definitionCount: Int { lock.withLock { definitions } }
     func record(_ url: URL?) { if let url { lock.withLock { values.append(url) } } }
-    func reset() { lock.withLock { values.removeAll() } }
+    func reset() { lock.withLock { values.removeAll(); definitions = 0 } }
     var urls: [URL] { lock.withLock { values } }
 }
 nonisolated let optionReads = OptionProjectReads()
@@ -779,6 +851,11 @@ nonisolated let optionReads = OptionProjectReads()
     static func reset() { bindings = 0; fallbacks = 0 }
 }
 '''
+    definitions = method(source, "    nonisolated static func webPropertyDefinitions(projectRoot ")
+    opening = "        guard let general = root"
+    if definitions.count(opening) != 1: raise AssertionError("One actual full property projection required")
+    source = source.replace(definitions, definitions.replace(opening,
+        "        optionReads.recordDefinitions()\n" + opening, 1), 1)
     binding = method(source, "    func resolvedWebResourceBinding(")
     source = source.replace(binding, binding.replace(
         ") -> ResolvedWebResourceBinding? {", ") -> ResolvedWebResourceBinding? {\n        ProjectionWork.bindings += 1", 1), 1)

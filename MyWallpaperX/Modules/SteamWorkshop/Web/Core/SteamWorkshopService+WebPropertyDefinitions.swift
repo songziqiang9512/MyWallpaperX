@@ -3,11 +3,25 @@ import Foundation
 
 extension SteamWorkshopService {
     func webPropertyDefinitions(for record: SteamWorkshopDownloadRecord) -> [SteamWorkshopWebPropertyDefinition] {
-        guard let source = webPropertyDefinitionSource(for: record),
-              let root = Self.loadWebProjectRootStatic(projectFileURL: source.projectFileURL) else {
-            return []
+        webPropertyProjectRoot(for: record).map { Self.webPropertyDefinitions(projectRoot: $0) } ?? []
+    }
+
+    func webPropertyProjectRoot(for record: SteamWorkshopDownloadRecord) -> [String: Any]? {
+        guard let source = webPropertyDefinitionSource(for: record) else { return nil }
+        return Self.loadWebProjectRootStatic(projectFileURL: source.projectFileURL)
+    }
+
+    /// A false result proves the normal refresh check cannot find a condition.
+    /// Uncertain or ineligible option rows may over-report, never hide references.
+    nonisolated static func webProjectMayHaveDisplayConditions(_ root: [String: Any]?) -> Bool {
+        guard let general = root?["general"] as? [String: Any],
+              let properties = general["properties"] as? [String: Any] else { return false }
+        return properties.values.contains { raw in
+            guard let row = raw as? [String: Any] else { return false }
+            if row["condition"] is String { return true }
+            let options = (row["options"] ?? row["values"]) as? [[String: Any]]
+            return options?.contains { $0["condition"] is String } == true
         }
-        return Self.webPropertyDefinitions(projectRoot: root)
     }
 
     /// 解析核：project root 由调用方加载后传入，可在任意线程执行。

@@ -68,10 +68,13 @@ extension SteamWorkshopService {
 
         let requests = webPropertyPlaybackRequests(for: record)
         guard !requests.isEmpty else { return }
-        let definitions = webPropertyDefinitions(for: record)
+        // Use the post-persistence author read, not the display's old row snapshot.
+        let projectRoot = webPropertyProjectRoot(for: record)
+        lazy var definitions = projectRoot.map { Self.webPropertyDefinitions(projectRoot: $0) } ?? []
         lazy var keys = WebAuthorBindingContext.normalizedPathlikeKeys(
             webShellResourcePathLikePresetValues(for: record, presets: authoredPresets))
-        let refreshesFullPayload = shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, definitions: definitions)
+        let refreshesFullPayload = Self.webProjectMayHaveDisplayConditions(projectRoot)
+            && shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, definitions: definitions)
         let payload: String?
         if refreshesFullPayload {
             payload = effectiveWebPropertiesJSONString(for: record, definitions: definitions, presets: authoredPresets)
