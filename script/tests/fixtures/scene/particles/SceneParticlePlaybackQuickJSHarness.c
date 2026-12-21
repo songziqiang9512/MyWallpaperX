@@ -6,7 +6,8 @@
 // Baseline call-boundary probe. Future supported-profile tests must publish
 // real Swift-prepared particle facts here; do not invent a playing Bool.
 int main(int argc, char **argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
+    const int start_empty_frame = argc == 4 && strcmp(argv[3], "active") == 0;
     FILE *file = fopen(argv[1], "rb");
     if (!file) return 2;
     fseek(file, 0, SEEK_END); long length = ftell(file); rewind(file);
@@ -32,6 +33,8 @@ int main(int argc, char **argv) {
     if (result != MWX_SCENE_QUICKJS_OK) { fprintf(stderr, "identity: %s\n", diagnostic); return 2; }
     double scenario = strtod(argv[2], NULL), output = 0;
     MWXSceneQuickJSFrameInput frame = {.frame_time = 1.0 / 60.0, .runtime = 1.0};
+    if (start_empty_frame)
+        mwx_scene_quickjs_domain_begin_particle_frame(domain, NULL, NULL, NULL, 100, 1024);
     if (scenario >= 100) {
         uint32_t did_initialize = 0;
         result = mwx_scene_quickjs_owner_initialize_primitive_with_properties(
@@ -41,6 +44,8 @@ int main(int argc, char **argv) {
         result = mwx_scene_quickjs_owner_update_scalar(
             owner, 47, scenario, &frame, &output, diagnostic, sizeof(diagnostic));
     }
+    // The host retains the final cleanup for both start paths.
+    mwx_scene_quickjs_domain_end_particle_frame(domain);
     printf("scenario=%.0f result=%d output=%.0f diagnostic=%s\n", scenario, result, output, diagnostic);
     mwx_scene_quickjs_owner_destroy(owner);
     mwx_scene_quickjs_domain_destroy(domain);

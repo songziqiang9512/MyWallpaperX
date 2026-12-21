@@ -156,8 +156,8 @@ final class SceneDesktopWallpaperSession {
     struct Surface {
         let metalView: FixtureView
         var scriptGeneration: UInt64 = 1
-        var particlePlayback: (preparedLayerIDs: Set<Int>, fixture: Void)? {
-            (metalView.preparedParticleLayerIDs, ())
+        var particlePlayback: (preparedLayerIDs: Dictionary<Int, Int>.Keys, fixture: Void)? {
+            (Dictionary(uniqueKeysWithValues: metalView.preparedParticleLayerIDs.map { ($0, 0) }).keys, ())
         }
         var preparedDirectModelAnimationVisibilityTargets: Set<SceneDynamicTarget> = []
     }

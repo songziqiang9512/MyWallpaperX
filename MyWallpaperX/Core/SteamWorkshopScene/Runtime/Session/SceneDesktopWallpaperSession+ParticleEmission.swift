@@ -7,11 +7,13 @@ extension SceneDesktopWallpaperSession {
         topology: SceneScriptLayerTopologySnapshot,
         layersByID: [Int: SceneRenderDescriptor.Layer],
         definitionIndex: SceneDynamicSnapshotDefinitionIndex,
-        poses: [UInt32: ScenePuppetScriptPoseFrame], audio: SceneAudioSpectrumSnapshot,
-        inputSurfaceIDs: Set<UInt32>
+        poses: [UInt32: ScenePuppetScriptPoseFrame], audio: SceneAudioSpectrumSnapshot
     ) -> SceneParticlePlaybackTransaction? {
-        guard let domain = context.propertyVectorScriptProgram.domain else { return nil }
+        // Only authored particle layers can publish playback observations.
+        guard !context.particleLayerIDs.isEmpty,
+              let domain = context.propertyVectorScriptProgram.domain else { return nil }
         let capturedSurfaces = surfaces
+        let inputSurfaceIDs = Set(capturedSurfaces.keys)
         var identities: [UInt32: UUID?] = [:]
         func captureInstances() -> [SceneParticlePlaybackTransaction.Instance] {
             identities = capturedSurfaces.mapValues { $0.particlePlayback?.lifecycleIdentity }
@@ -33,11 +35,10 @@ extension SceneDesktopWallpaperSession {
             charge: { try domain.chargeParticleWork($0, bytes: $1) },
             release: { domain.releaseParticleStorage($0) },
             isCurrent: { MainActor.assumeIsolated {
-                !self.surfaces.isEmpty && Set(self.surfaces.keys) == self.preparedSurfaceIDs
-                    && Set(self.surfaces.keys) == inputSurfaceIDs
-                    && Set(capturedSurfaces.keys) == inputSurfaceIDs
+                !capturedSurfaces.isEmpty && self.surfaces.count == capturedSurfaces.count
+                    && self.preparedSurfaceIDs.count == capturedSurfaces.count
                     && capturedSurfaces.allSatisfy { id, surface in
-                        self.surfaces[id] === surface
+                        self.preparedSurfaceIDs.contains(id) && self.surfaces[id] === surface
                             && surface.scriptGeneration == context.propertyVectorScriptProgram.generation
                             && surface.particlePlayback?.lifecycleIdentity == identities[id]!
                     }

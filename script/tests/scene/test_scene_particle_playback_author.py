@@ -27,9 +27,10 @@ class SceneParticlePlaybackAuthorTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.workspace.cleanup()
 
-    def run_author(self, scenario):
-        return subprocess.run([str(self.binary), str(FIXTURES / "scene/particles/SceneParticlePlaybackAuthorFixture.js"), str(scenario)],
-                              capture_output=True, text=True)
+    def run_author(self, scenario, *, active_empty_frame=False):
+        extra = ["active"] if active_empty_frame else []
+        return subprocess.run([str(self.binary), str(FIXTURES / "scene/particles/SceneParticlePlaybackAuthorFixture.js"),
+                               str(scenario), *extra], capture_output=True, text=True)
 
     def test_real_layer_handle_control(self):
         result = self.run_author(0)
@@ -43,6 +44,14 @@ class SceneParticlePlaybackAuthorTests(unittest.TestCase):
                 result = self.run_author(scenario)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("unavailable", result.stdout)
+
+    def test_empty_host_frame_matches_not_starting_one(self):
+        for scenario in (0, 1, 2, 3, 4, 5, 6, 7, 8, 101, 102, 103):
+            with self.subTest(scenario=scenario):
+                inactive = self.run_author(scenario)
+                active = self.run_author(scenario, active_empty_frame=True)
+                self.assertEqual((inactive.returncode, inactive.stdout, inactive.stderr),
+                                 (active.returncode, active.stdout, active.stderr))
 
     def test_explicit_emit_stays_unsupported(self):
         result = self.run_author(8)

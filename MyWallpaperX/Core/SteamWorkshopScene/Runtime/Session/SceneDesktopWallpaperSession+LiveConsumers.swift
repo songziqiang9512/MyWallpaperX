@@ -46,7 +46,7 @@ extension SceneDesktopWallpaperSession {
               let (firstID, first) = surfaces.first, preparedSurfaceIDs.contains(firstID),
               first.scriptGeneration == context.propertyVectorScriptProgram.generation,
               let playback = first.particlePlayback else { return [] }
-        var ready = Set(playback.preparedLayerIDs.filter(context.particleLayerIDs.contains))
+        var ready = context.particleLayerIDs.intersection(playback.preparedLayerIDs)
         for (id, surface) in surfaces where id != firstID {
             guard !ready.isEmpty, preparedSurfaceIDs.contains(id),
                   surface.scriptGeneration == first.scriptGeneration,

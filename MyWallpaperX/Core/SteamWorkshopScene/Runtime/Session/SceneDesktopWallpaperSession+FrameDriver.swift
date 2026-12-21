@@ -420,7 +420,7 @@ extension SceneDesktopWallpaperSession {
         let particleEmission = beginParticleEmissionFrame(context: launchContext, timing: timing,
             preliminary: preliminarySceneScriptResolution, topology: layerMutationSnapshot,
             layersByID: sceneScriptTopology.layersByID, definitionIndex: definitionIndex,
-            poses: puppetPoseFrames, audio: audioSpectrum, inputSurfaceIDs: Set(surfaces.keys))
+            poses: puppetPoseFrames, audio: audioSpectrum)
         defer {
             particleEmission?.discard()
             launchContext.propertyVectorScriptProgram.domain?.endParticlePlaybackFrame()
@@ -706,7 +706,8 @@ extension SceneDesktopWallpaperSession {
                 particleObservations: particleObservations,
                 validateParticleTransitions: { transitions in
                     transitions.isEmpty || (!self.surfaces.isEmpty
-                        && Set(self.surfaces.keys) == self.preparedSurfaceIDs
+                        && self.surfaces.count == self.preparedSurfaceIDs.count
+                        && self.surfaces.keys.allSatisfy(self.preparedSurfaceIDs.contains)
                         && self.surfaces.values.allSatisfy {
                             $0.scriptGeneration == launchContext.propertyVectorScriptProgram.generation
                                 && $0.particlePlayback?.validatePlaybackTransitions(transitions) == true
