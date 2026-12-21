@@ -79,6 +79,27 @@ import simd
             && resolve(.init(p0:SIMD2(.nan,0),p1:SIMD2(1,0),p2:SIMD2(1,1),p3:SIMD2(0,1))) == nil
             && resolve(.init(p0:SIMD2(-Float.greatestFiniteMagnitude,0),p1:SIMD2(Float.greatestFiniteMagnitude,0),
                              p2:SIMD2(1,1),p3:SIMD2(0,1))) == nil
+        // Both windings accept equal axis bounds even with mixed signed
+        // zero. The first bound's sign already belongs to the Float math.
+        let signedBounds = SceneShaderQuadCoordinates(p0: SIMD2(-0.0,0.0),p1: SIMD2(1,-0.0),
+                                                       p2: SIMD2(1,1),p3: SIMD2(0.0,1))
+        let signedMirror = SceneShaderQuadCoordinates(p0: signedBounds.p0,p1: signedBounds.p3,
+                                                       p2: signedBounds.p2,p3: signedBounds.p1)
+        let positiveBounds = [signedBounds, signedMirror].compactMap { resolve($0) }
+        result["equalBoundsKeepVerticesAndBothWindings"] = positiveBounds.count == 2
+            && positiveBounds[0].coordinates.p0.x.bitPattern == Float(-0.0).bitPattern
+            && positiveBounds[1].coordinates.p3.y.bitPattern == Float(-0.0).bitPattern
+            && positiveBounds.allSatisfy {
+                close($0.captureModelViewProjection * SIMD4(-600,600,0,1), SIMD4(-1,1,0,1))
+            }
+        var badMatrix = matrix_identity_float4x4
+        badMatrix.columns.2.z = .nan
+        result["badMatricesAndCanvasReject"] = SceneDirectDrawOutputGeometry.resolve(
+            coordinates: .unit, canvasSize: SIMD2(1800,1200), squareUnitModelMatrix: badMatrix,
+            viewProjection: matrix_identity_float4x4, frameIndex: 32, generation: 10) == nil
+            && SceneDirectDrawOutputGeometry.resolve(coordinates: .unit, canvasSize: SIMD2(0,1200),
+                squareUnitModelMatrix: basis, viewProjection: matrix_identity_float4x4,
+                frameIndex: 32, generation: 10) == nil
         let parent = SceneMatrix.translation(SIMD3<Float>(51,72,3)) * SceneMatrix.rotationZ(0.3)
         let local = SceneMatrix.translation(SIMD3<Float>(-11,13,0)) * SceneMatrix.rotationZ(-0.5)
             * SceneMatrix.scale(SIMD3<Float>(-2,3,1))

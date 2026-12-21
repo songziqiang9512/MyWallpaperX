@@ -26,21 +26,15 @@ nonisolated enum SceneDirectDrawOutputGeometry {
         generation: UInt64
     ) -> Resolved? {
         guard let extent = baseExtent(canvasSize: canvasSize) else { return nil }
-        let points = [coordinates.p0, coordinates.p1, coordinates.p2, coordinates.p3]
-        guard points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
-        // A strict convex ring rejects collapse and crossed edges without
-        // inventing a triangulation policy for unqualified author geometry.
-        var winding: Double = 0
-        for index in 0..<4 {
-            let a = points[index], b = points[(index + 1) % 4], c = points[(index + 2) % 4]
-            let cross = (Double(b.x) - Double(a.x)) * (Double(c.y) - Double(b.y))
-                - (Double(b.y) - Double(a.y)) * (Double(c.x) - Double(b.x))
-            guard cross.isFinite, cross != 0 else { return nil }
-            if index == 0 { winding = cross }
-            guard (cross > 0) == (winding > 0) else { return nil }
-        }
-        let minimum = SIMD2(points.map(\.x).min()!, points.map(\.y).min()!)
-        let maximum = SIMD2(points.map(\.x).max()!, points.map(\.y).max()!)
+        let (p0, p1, p2, p3) = (coordinates.p0, coordinates.p1, coordinates.p2, coordinates.p3)
+        guard p0.allFinite, p1.allFinite, p2.allFinite, p3.allFinite else { return nil }
+        // Keep the strict winding and authored order without staging a point array.
+        let winding = turn(p0, p1, p2)
+        guard winding.isFinite, winding != 0,
+              hasSameWinding(turn(p1, p2, p3), as: winding),
+              hasSameWinding(turn(p2, p3, p0), as: winding),
+              hasSameWinding(turn(p3, p0, p1), as: winding) else { return nil }
+        let (minimum, maximum) = bounds(p0, p1, p2, p3)
         let domainSize = maximum - minimum
         let center = minimum + domainSize * 0.5
         let rawSize = extent * domainSize
@@ -55,10 +49,8 @@ nonisolated enum SceneDirectDrawOutputGeometry {
             * SceneMatrix.scale(SIMD3(domainSize.x, domainSize.y, 1))
         let squareMVP = viewProjection * squareUnitModelMatrix
         let outputMVP = viewProjection * outputModel
-        guard [capture, squareUnitModelMatrix, squareMVP, outputMVP].allSatisfy({ matrix in
-            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-                .allSatisfy(\.allFinite)
-        }) else { return nil }
+        guard isFinite(capture), isFinite(squareUnitModelMatrix),
+              isFinite(squareMVP), isFinite(outputMVP) else { return nil }
         return .init(
             frameIndex: frameIndex, generation: generation, coordinates: coordinates,
             vertexInputSize: CGSize(width: CGFloat(extent.x), height: CGFloat(extent.y)),
@@ -81,10 +73,7 @@ nonisolated enum SceneDirectDrawOutputGeometry {
         canvasSize: SIMD2<Float>
     ) -> simd_float4x4? {
         guard let extent = baseExtent(canvasSize: canvasSize),
-              worldFrame.columns.0.allFinite,
-              worldFrame.columns.1.allFinite,
-              worldFrame.columns.2.allFinite,
-              worldFrame.columns.3.allFinite,
+              isFinite(worldFrame),
               parallaxOffset.x.isFinite, parallaxOffset.y.isFinite else {
             return nil
         }
@@ -92,6 +81,39 @@ nonisolated enum SceneDirectDrawOutputGeometry {
             * worldFrame
             * SceneMatrix.scale(SIMD3(extent.x, -extent.y, 1))
     }
+
+    private static func turn(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) -> Double {
+        (Double(b.x) - Double(a.x)) * (Double(c.y) - Double(b.y))
+            - (Double(b.y) - Double(a.y)) * (Double(c.x) - Double(b.x))
+    }
+
+    private static func hasSameWinding(_ turn: Double, as winding: Double) -> Bool {
+        turn.isFinite && turn != 0 && (turn > 0) == (winding > 0)
+    }
+
+    private static func bounds(
+        _ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>, _ d: SIMD2<Float>
+    ) -> (minimum: SIMD2<Float>, maximum: SIMD2<Float>) {
+        // Replace only on strict comparison. Equal Float bounds retain the
+        // first coordinate's bits (including a signed zero) in vertex order.
+        var minimum = a, maximum = a
+        minimum.replace(with: b, where: b .< minimum)
+        maximum.replace(with: b, where: b .> maximum)
+        minimum.replace(with: c, where: c .< minimum)
+        maximum.replace(with: c, where: c .> maximum)
+        minimum.replace(with: d, where: d .< minimum)
+        maximum.replace(with: d, where: d .> maximum)
+        return (minimum, maximum)
+    }
+
+    private static func isFinite(_ matrix: simd_float4x4) -> Bool {
+        matrix.columns.0.allFinite && matrix.columns.1.allFinite
+            && matrix.columns.2.allFinite && matrix.columns.3.allFinite
+    }
+}
+
+nonisolated private extension SIMD2 where Scalar == Float {
+    var allFinite: Bool { x.isFinite && y.isFinite }
 }
 
 nonisolated private extension SIMD4 where Scalar == Float {

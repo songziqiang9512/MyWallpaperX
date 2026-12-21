@@ -1,6 +1,7 @@
 import CoreGraphics
 import simd
 
+
 nonisolated extension SceneMetalRenderer {
     nonisolated struct DirectDrawFrameTargetGeometry {
         let outputModelViewProjection: simd_float4x4
@@ -22,16 +23,10 @@ nonisolated extension SceneMetalRenderer {
         guard case .authoredCanvasDirectDraw = contract.emittedOutputGeometrySource else { return nil }
         let domain: SceneDirectDrawOutputGeometry.Resolved?
         if let binding = contract.directDrawGeometry {
-            let points = binding.pointBindings.compactMap {
-                SceneResolvedMaterialProgram.resolvePreparedPoint($0, snapshot: snapshot)
-            }
-            guard points.count == 4,
-                  let resolved = SceneDirectDrawOutputGeometry.resolve(
-                    coordinates: .init(p0: points[0], p1: points[1], p2: points[2], p3: points[3]),
-                    canvasSize: canvasSize, squareUnitModelMatrix: squareUnitModelMatrix,
-                    viewProjection: viewProjection, frameIndex: snapshot.frameIndex,
-                    generation: snapshot.generation
-                  ) else { return nil }
+            guard let resolved = preparedDirectDrawDomain(
+                binding, snapshot: snapshot, canvasSize: canvasSize,
+                squareUnitModelMatrix: squareUnitModelMatrix, viewProjection: viewProjection
+            ) else { return nil }
             domain = resolved
         } else {
             domain = nil
@@ -41,5 +36,26 @@ nonisolated extension SceneMetalRenderer {
             layerMVP: outputMVP, viewportSize: viewportSize
         ) else { return nil }
         return .init(outputModelViewProjection: outputMVP, pixelSize: pixelSize, authoredDomain: domain)
+    }
+
+    private func preparedDirectDrawDomain(
+        _ binding: SceneResolvedMaterialFrameInputContract.DirectDrawGeometryBinding,
+        snapshot: SceneDynamicSnapshot,
+        canvasSize: SIMD2<Float>,
+        squareUnitModelMatrix: simd_float4x4,
+        viewProjection: simd_float4x4
+    ) -> SceneDirectDrawOutputGeometry.Resolved? {
+        let points = binding.pointBindings
+        guard points.count == 4,
+              let p0 = SceneResolvedMaterialProgram.resolvePreparedPoint(points[0], snapshot: snapshot),
+              let p1 = SceneResolvedMaterialProgram.resolvePreparedPoint(points[1], snapshot: snapshot),
+              let p2 = SceneResolvedMaterialProgram.resolvePreparedPoint(points[2], snapshot: snapshot),
+              let p3 = SceneResolvedMaterialProgram.resolvePreparedPoint(points[3], snapshot: snapshot) else { return nil }
+        return SceneDirectDrawOutputGeometry.resolve(
+            coordinates: .init(p0: p0, p1: p1, p2: p2, p3: p3),
+            canvasSize: canvasSize, squareUnitModelMatrix: squareUnitModelMatrix,
+            viewProjection: viewProjection, frameIndex: snapshot.frameIndex,
+            generation: snapshot.generation
+        )
     }
 }
