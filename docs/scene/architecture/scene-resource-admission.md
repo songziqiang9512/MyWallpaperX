@@ -121,7 +121,7 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 静态／bind 几何在有界 Reader 内直接展开原顶点通道；旧格式无作者 bounds 时在同一次解码合并顶点范围。GPU 上传按原条件选择 16／32 位索引：窄索引直接写入预算内最终 buffer，宽索引借原数组完成同步拷贝，不创建额外 `Data`。实际顶点的 GPU 紧 bounds、顶点索引字节、上传顺序和资源失败半径不变。
 
-不可变 bind 顶点可共享；skinning 完整成功才发布当前顶点，失败使用完整 bind，不发布半写 scratch。精确 bounds、device、generation、command buffer 与 storage lease 留在实际消费者。具体格式、几何与动画范围归[模型合同](../capabilities/advanced-object-coverage.md#models)。
+直接模型上传完成后，同路径的后续姿态准备只保留共享 bind 顶点、骨架和动画输入，不再把已经上传的 CPU 索引及整份模型解析结果留到本次准备结束。不可变 bind 顶点可共享；skinning 完整成功才发布当前顶点，失败使用完整 bind，不发布半写 scratch。精确 bounds、device、generation、command buffer 与 storage lease 留在实际消费者。具体格式、几何与动画范围归[模型合同](../capabilities/advanced-object-coverage.md#models)。
 
 源码：[MDL reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlStaticModelReader.swift)、[准备设备资源](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift)。
 

@@ -49,7 +49,8 @@ nonisolated struct ScenePreparedStaticModelResources {
     }
 
     nonisolated private struct AnimationAsset {
-        let model: SceneMdlStaticModel
+        let vertices: [SceneMdlStaticModel.Vertex]
+        let rig: SceneMdlPuppetRig?
         let animations: Result<SceneMdlPuppetAnimationSet?, Error>
         let attachments: Result<[SceneMdlPuppetAttachment], Error>
     }
@@ -299,7 +300,7 @@ nonisolated struct ScenePreparedStaticModelResources {
                             mesh: mesh,
                             geometryState: part.geometryState,
                             animationAsset: source.animations.map {
-                                AnimationAsset(model: part, animations: $0, attachments: source.attachments)
+                                AnimationAsset(vertices: part.vertices, rig: part.rig, animations: $0, attachments: source.attachments)
                             }
                         )
                     }
@@ -446,9 +447,9 @@ nonisolated struct ScenePreparedStaticModelResources {
         asset: AnimationAsset,
         layers: [ScenePuppetAnimationLayer]
     ) throws -> Animation? {
-        guard let set = try asset.animations.get(), let rig = asset.model.rig else { return nil }
+        guard let set = try asset.animations.get(), let rig = asset.rig else { return nil }
         let attachments = try asset.attachments.get()
-        let bindPositions = asset.model.vertices.map(\.position)
+        let bindPositions = asset.vertices.map(\.position)
         func make(_ requested: [ScenePuppetAnimationLayer],
                   failure: FutureVisibilityFailure? = nil) throws -> Animation? {
             guard let selection = try ScenePuppetAnimationSelector.select(
@@ -456,7 +457,7 @@ nonisolated struct ScenePreparedStaticModelResources {
             let evaluator = try ScenePuppetAnimationEvaluator(
                 bindPositions: bindPositions, rig: rig,
                 additiveAnimations: selection.clips.map(\.animation))
-            return Animation(vertices: asset.model.vertices, selection: selection,
+            return Animation(vertices: asset.vertices, selection: selection,
                 evaluator: evaluator, attachments: attachments,
                 initialBones: ScenePuppetLayerLoad.initialBoneConfiguration(
                     rig: rig, referenceEvaluator: .success(evaluator)),

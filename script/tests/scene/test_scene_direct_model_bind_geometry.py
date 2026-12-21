@@ -16,9 +16,11 @@ import unittest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 from script.tests.scene.test_scene_static_model_reader import (
-    SWIFT_SOURCES, build_model, build_legacy_model,
+    SCENE_ROOT, SWIFT_SOURCES, build_model, build_legacy_model,
 )
 from script.tests.scene.test_scene_puppet_rig import build_rig_mdl
+from script.tests.scene.test_scene_prepared_script_resource_catalog import swift_declaration
+from script.tests.scene.test_scene_puppet_playback import SWIFT_SOURCES as PUPPET_SOURCES
 
 FORMAT = 0x0180000F
 POSITIONS = [(-1., -1., -1.), (1., -1., 1.), (0., 1., -1.), (0., 0., 2.)]
@@ -112,6 +114,111 @@ import Foundation
 '''
 
 
+PREPARED_MODEL_CASES = r"""
+import Foundation
+import simd
+enum Failed: Error { case animation, attachment }
+struct SceneStaticModelMesh {}
+enum SceneStaticModelPipeline {
+    static func makeMesh(model: SceneMdlStaticModel, device: Bool) -> SceneStaticModelMesh? {
+        guard device, !model.indices.isEmpty else { return nil }
+        // The native upload copies the index buffer synchronously. This
+        // leaf checks admission only and never retains the source array.
+        return .init()
+    }
+}
+func authored(_ id: Int) -> [ScenePuppetAnimationLayer] {
+    ScenePuppetAnimationLayer.parse([["id":id,"animation":id,"name":"clip","visible":true,"blend":1.0,"rate":1.0,"additive":false]])
+}
+func hiddenMalformed() -> [ScenePuppetAnimationLayer] {
+    var hidden = ScenePuppetAnimationLayer(id:12, animationID:999,name:nil,additive:false,blend:1,
+        blendIn:false,blendOut:false,blendTime:nil,rate:1,visible:false,visibilityBinding:"invalid")
+    hidden.hasPreparedVisibilityProperty = true
+    return authored(100)+[hidden]
+}
+func clips(_ bones: Int) -> [SceneMdlPuppetAnimation] {
+    let zero = SceneMdlPuppetAnimation.Transform(translation:.zero,rotation:.zero,scale:SIMD3(repeating:1))
+    return [100,200].map { id in
+        let shift = SceneMdlPuppetAnimation.Transform(
+            translation: SIMD3(Float(id)/10, 0, 0), rotation: .zero, scale: SIMD3(repeating: 1))
+        return .init(id:id,name:"clip",mode:"loop",framesPerSecond:30,frameCount:1,
+            transformsByBone: [[zero,shift]] + Array(repeating:[zero,zero],count:bones-1))
+    }
+}
+@main enum DirectModelPreparationFixture {
+    static func main() throws {
+        for outcome in try Aperture.outcomes(path: CommandLine.arguments[1]) { print(outcome) }
+    }
+}
+
+extension Aperture {
+    static func outcomes(path: String) throws -> [String] {
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        let model = try SceneMdlStaticModelReader.readParts(data: data)[0]
+        let selectedClips = clips(model.rig!.bones.count)
+        let sourceSet: SceneMdlPuppetAnimationSet = .init(boneCount: model.rig!.bones.count, animations: selectedClips)
+        typealias Source = SceneMdlStaticModel.PreparedSource
+        let inputs: [(Source, [ScenePuppetAnimationLayer], [ScenePuppetAnimationLayer])] = [
+            (.init(parts:[model],animations:.success(sourceSet),attachments:.success([])), authored(100), authored(200)),
+            (.init(parts:[model],animations:.success(sourceSet),attachments:.success([])), authored(100), authored(900)),
+            (.init(parts:[model],animations:.success(sourceSet),attachments:.success([])), authored(100), hiddenMalformed()),
+            (.init(parts:[model],animations:.success(nil),attachments:.failure(Failed.attachment)), authored(100), []),
+            (.init(parts:[model],animations:.failure(Failed.animation),attachments:.failure(Failed.attachment)), authored(100), []),
+            (.init(parts:[model],animations:.success(sourceSet),attachments:.failure(Failed.attachment)), authored(100), []),
+            (.init(parts:[model],animations:nil,attachments:.success([])), authored(100), []),
+            (.init(parts:[model],animations:.success(sourceSet),attachments:.success([])), [], [])
+        ]
+        var results: [String] = []
+        for (input, a, b) in inputs {
+            guard let asset = uploaded(input).first?.animationAsset else { results.append("no-animation-asset"); continue }
+            for layers in [a,b] {
+                do {
+                    guard let result = try prepareAnimation(asset: asset, layers: layers) else { results.append("none"); continue }
+                    let clipIDs = result.selection.clips.map { String($0.animation.id) }.joined(separator: ",")
+                    let positions = try result.evaluator.deformedPositions(selection: result.selection,
+                        frameSamples: result.selection.clips.map { _ in .init(frameA: 1, frameB: 1) })
+                    let fallback = result.futureVisibilityFailure != nil
+                    results.append("IDs=\(clipIDs) verts=\(result.vertices.count) x=\(positions[0].x) bones=\(result.initialBones?.names.count ?? 0) fallback=\(fallback)")
+                } catch { results.append(String(describing: error)) }
+            }
+        }
+        if uploaded(inputs[0].0, allow: false).isEmpty { results.append("upload denied before animation") }
+        return results
+    }
+}
+"""
+
+
+def prepared_model_source():
+    owner = (SCENE_ROOT / "Resources/Textures/ScenePreparedStaticModelResources.swift").read_text()
+    puppet = (SCENE_ROOT / "Systems/Puppet/ScenePuppetLayerLoad.swift").read_text()
+    source_facts = (SCENE_ROOT / "Runtime/Frame/SceneRuntimeSourceFacts.swift").read_text()
+
+    asset = swift_declaration(owner, "    nonisolated private struct AnimationAsset {")
+    animation = swift_declaration(owner, "    nonisolated struct Animation {")
+    failure = swift_declaration(owner, "    nonisolated enum FutureVisibilityFailure: Equatable {")
+    geometry = swift_declaration(owner, "            nonisolated struct PreparedGeometry {").replace(
+        "nonisolated struct PreparedGeometry", "nonisolated private struct PreparedGeometry")
+    prepare = swift_declaration(owner, "    private static func prepareAnimation(")
+    upload = owner.split("                    preparedGeometries = source.parts.compactMap { part in\n", 1)[1].split(
+        "\n                    geometryByPath[modelIdentity]", 1)[0]
+    bones = "\n".join(swift_declaration(puppet, sig) for sig in (
+        "    nonisolated struct BoneConfiguration {", "    static func initialBoneConfiguration("))
+    attachment = swift_declaration(
+        (SCENE_ROOT / "Format/SceneMdlPuppetAttachmentReader.swift").read_text(),
+        "nonisolated struct SceneMdlPuppetAttachment {")
+    prepared = swift_declaration(source_facts, "    nonisolated struct PreparedSource {")
+    model_snap = f"extension SceneMdlStaticModel {{\n{prepared}\n}}"
+    return "\n".join((
+        "import simd", "import Foundation", attachment, model_snap,
+        f"enum ScenePuppetLayerLoad {{\n{bones}\n}}",
+        "enum Aperture {", asset, animation, failure, geometry, prepare,
+        "    private static func uploaded(_ source: SceneMdlStaticModel.PreparedSource, allow: Bool = true) -> [PreparedGeometry] {",
+        "        let device = allow", "        return source.parts.compactMap { part in", upload,
+        "    }", "}", PREPARED_MODEL_CASES,
+    ))
+
+
 class DirectModelBindGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -146,6 +253,40 @@ class DirectModelBindGeometryTests(unittest.TestCase):
                                 capture_output=True, text=True, env=environment, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         return {row["file"]: row for row in json.loads(result.stdout)}
+
+    def test_uploaded_shared_geometry_preserves_later_layer_selection_and_fallback(self):
+        # Reuse one uploaded same-path geometry across each pair of layer
+        # requests. Run the real pose selector/evaluator, with only the native
+        # upload leaf replaced by a synchronous admission receipt.
+        expected = [
+            "IDs=100 verts=4 x=9.0 bones=2 fallback=false",
+            "IDs=200 verts=4 x=19.0 bones=2 fallback=false",
+            "IDs=100 verts=4 x=9.0 bones=2 fallback=false",
+            "animation id 900 is absent from the version-matched MDLA block",
+            "IDs=100 verts=4 x=9.0 bones=2 fallback=false",
+            "IDs=100 verts=4 x=9.0 bones=2 fallback=true",
+            "none", "none", "animation", "animation", "attachment", "attachment",
+            "no-animation-asset", "none", "none", "upload denied before animation",
+        ]
+        inputs = list(dict.fromkeys([*SWIFT_SOURCES, *PUPPET_SOURCES,
+            SCENE_ROOT / "Systems/Script/ScenePuppetBoneTransformBridge.swift",
+            SCENE_ROOT / "Format/ScenePuppetBoneCatalog.swift",
+        ]))
+        harness = self.root / "Prepare.swift"
+        harness.write_text(prepared_model_source())
+        model = self.root / "prepare.mdl"
+        model.write_bytes(build_bind_model())
+        executable = self.root / "prepare"
+        for mode in ("-Onone", "-O"):
+            with self.subTest(optimization=mode):
+                built = subprocess.run(["swiftc", mode, "-parse-as-library", *map(str, inputs),
+                                        str(harness), "-o", str(executable)],
+                                       capture_output=True, text=True, timeout=180)
+                self.assertEqual(built.returncode, 0, built.stderr)
+                result = subprocess.run([str(executable), str(model)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), expected)
 
     def test_bind_channels_material_and_typed_state_survive_renaming(self):
         for sliced in [False, True]:
