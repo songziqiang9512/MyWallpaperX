@@ -138,7 +138,17 @@ extension Harness {
         let revived = history.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
         var untouched = frozen
         let replayed = untouched.advance(by: 0, particles: [sample(1, 6, 0), head[1]], layerAlpha: 1)
+        // At an exact cutoff retain the original Float interpolation from the
+        // previous endpoint, not the stored cutoff point. The distinct Float
+        // result also makes the last two joined displacements observable.
+        var exactCutoff = SceneParticleRopeTrailHistory(plan: plan)
+        for (index, x) in [Float(134_217_728), 3, 5, 7, 9].enumerated() {
+            exactCutoff.ingest(by: index == 0 ? 0 : 0.25, particles: [sample(1, x, 0)])
+        }
+        let lastSegment = exactCutoff.advance(by: 0.25, particles: [sample(1, 11, 0)], layerAlpha: 1).last
         return [
+            "exactCutoffKeepsInterpolationAndNeighborJoins": lastSegment?.positionAndSize.x == 2.5
+                && lastSegment?.trailHeadJoin.x == 2 && lastSegment?.trailTailJoin.x == 5,
             "retiredQueueAndSnapshotRemainIndependent": retiredCount == 1
                 && dead.map { $0.positionAndSize.y } == [1, 1, 0, 0]
                 && history.retiredTrackCount == 0 && untouched.retiredTrackCount == 0

@@ -287,14 +287,21 @@ nonisolated struct SceneParticleRopeTrailHistory {
         nodes.append(track.current)
         let oldest = elapsed - plan.length
         let end = committed.count - (newestIsCommitted ? 1 : 0)
-        for sample in committed.prefix(end).reversed() {
-            guard sample.time > oldest else { break }
+        var upperIndex = 1
+        for index in (0..<end).reversed() {
+            let sample = committed[index]
+            guard sample.time > oldest else {
+                // History times are unique. A sample exactly at the cutoff
+                // remains the upper interpolation endpoint when it has a predecessor.
+                upperIndex = max(1, index + (sample.time == oldest ? 0 : 1))
+                break
+            }
             guard let previous = nodes.last, sample.time < previous.time else { continue }
             nodes.append(sample)
         }
         if let last = nodes.last, last.time > oldest {
             if let value = Self.interpolate(committed, current: track.current,
-                                            at: oldest, end: end) {
+                                            at: oldest, upperIndex: upperIndex, end: end) {
                 nodes.append(value)
             } else if first.time < last.time {
                 nodes.append(first)
@@ -328,14 +335,21 @@ nonisolated struct SceneParticleRopeTrailHistory {
         var headU = Self.normalizedTrailPosition(
             sampleTime: nodes[0].time, elapsed: elapsed, length: textureDuration
         )
+        var displacement = nodes[0].position - nodes[1].position
+        var previousDisplacement = displacement
         for index in 0..<(nodes.count - 1) {
             let newer = nodes[index]
             let older = nodes[index + 1]
+            let nextDisplacement = index + 2 < nodes.count
+                ? older.position - nodes[index + 2].position : displacement
             let tailU = Self.normalizedTrailPosition(
                 sampleTime: older.time, elapsed: elapsed, length: textureDuration
             )
-            defer { headU = tailU }
-            let displacement = newer.position - older.position
+            defer {
+                headU = tailU
+                previousDisplacement = displacement
+                displacement = nextDisplacement
+            }
             let segmentLength = simd_length(displacement)
             guard segmentLength.isFinite, segmentLength > 0.0001 else { continue }
 
@@ -359,12 +373,8 @@ nonisolated struct SceneParticleRopeTrailHistory {
                 trailStretch: segmentLength / size,
                 trailUVRange: SIMD2(tailU, headU),
                 usesTrailDisplacement: true,
-                trailHeadDirection: index > 0
-                    ? nodes[index - 1].position - newer.position
-                    : displacement,
-                trailTailDirection: index + 2 < nodes.count
-                    ? older.position - nodes[index + 2].position
-                    : displacement,
+                trailHeadDirection: previousDisplacement,
+                trailTailDirection: nextDisplacement,
                 trailEndpointSizes: endpointSizes,
                 currentFrame: frame
             ))
@@ -373,13 +383,11 @@ nonisolated struct SceneParticleRopeTrailHistory {
 
     private static func interpolate(
         _ committed: [TimedSample], current: TimedSample,
-        at target: TimeInterval, end: Int
+        at target: TimeInterval, upperIndex: Int, end: Int
     ) -> TimedSample? {
         guard target >= committed[0].time else { return nil }
         if target >= current.time { return current }
         // The virtual last index is the committed endpoint or the live sample.
-        var upperIndex = end
-        while upperIndex > 1, committed[upperIndex - 1].time >= target { upperIndex -= 1 }
         let lower = committed[upperIndex - 1]
         let upper = upperIndex == end ? current : committed[upperIndex]
         let duration = upper.time - lower.time

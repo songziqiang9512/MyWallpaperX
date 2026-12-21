@@ -467,7 +467,7 @@ class SceneParticleRenderingTests(unittest.TestCase):
             "virtualEndpointAndInterpolatedTail", "trimBeforeMergingStationaryNodes",
             "bothSidesOfTheJointRetainDirection", "sameTimeHeadAndRollback",
             "retirementDoesNotDrawAtExpiredBoundary",
-            "retiredQueueAndSnapshotRemainIndependent",
+            "retiredQueueAndSnapshotRemainIndependent", "exactCutoffKeepsInterpolationAndNeighborJoins",
         })
         self.assertTrue(all(facts.values()), facts)
 

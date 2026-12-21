@@ -2300,6 +2300,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Particles/SceneParticleRenderSupport.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame+LayerCamera.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRopeTrailPlan.swift",
         "script/tests/scene/test_scene_particle_affine_trail.py",
         "script/tests/fixtures/scene/particles/SceneParticleAffineTrailHarness.swift",
         "script/tests/fixtures/scene/particles/SceneParticleCameraRenderingHarness.swift",
