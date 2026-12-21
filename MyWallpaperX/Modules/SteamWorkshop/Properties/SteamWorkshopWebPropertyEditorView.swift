@@ -90,9 +90,10 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
             service.shouldDisplayWebProperty(definition, inputs: conditionInputs)
         }
         func addProperty(_ definition: SteamWorkshopWebPropertyDefinition, title: WorkshopPropertyTextContent) {
+            let options = definition.kind == .combo
+                ? service.visibleWebPropertyOptions(for: definition, inputs: conditionInputs) : []
             let row = webPropertyControl(definition: definition, titleContent: title,
-                value: values[definition.key] ?? definition.defaultValue,
-                visibleOptions: service.visibleWebPropertyOptions(for: definition, inputs: conditionInputs), record: record)
+                value: values[definition.key] ?? definition.defaultValue, visibleOptions: options, record: record)
             addRow(row)
         }
 
@@ -115,14 +116,16 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         var showsMembers = true
         for definition in definitions {
             if definition.key == themeColor?.key { continue }
-            let title = displayContent(definition)
             if definition.kind == .group {
-                guard canRender(definition), !title.isEmpty else { showsMembers = true; continue }
+                guard canRender(definition) else { showsMembers = true; continue }
+                let title = displayContent(definition)
+                guard !title.isEmpty else { showsMembers = true; continue }
                 let visible = isVisible(definition)
                 if visible { addRow(disclosureRow(title: title, key: definition.key)) }
                 showsMembers = visible && expandedGroups.contains(definition.key)
-            } else if showsMembers, canRender(definition), isVisible(definition), !title.isEmpty {
-                addProperty(definition, title: title)
+            } else if showsMembers, canRender(definition), isVisible(definition) {
+                let title = displayContent(definition)
+                if !title.isEmpty { addProperty(definition, title: title) }
             }
         }
         layoutSubtreeIfNeeded()

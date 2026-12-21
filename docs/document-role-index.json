@@ -1241,13 +1241,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-20",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c1fc7687baa2c1cffb5e9f779e3298296dee564f1e0af05aeab02ec336ed8a3",
+        "sourceSHA256": "e8bd76ddfe49217ce50619c562d1cef9f930b562f77926d386e4b2d24bc983a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。 复核实时编辑时原条件词法依赖。 核对已选作者入口、最小静态产物与旧 v23 分析记录读取。 另核捕获空路径 preset、实时属性的原作者读取时机和显式资源授权。",
-        "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit 或真实壁纸实跑。"
+        "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。 复核实时编辑时原条件词法依赖。 核对已选作者入口、最小静态产物与旧 v23 分析记录读取。 另核捕获空路径 preset、实时属性的原作者读取时机和显式资源授权。 核对属性面板延后隐藏行的文本处理与只为组合控件求选项。",
+        "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit、AppKit 面板或真实壁纸实跑。"
       }
     },
     {

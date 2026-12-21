@@ -691,7 +691,49 @@
         button("web-restore-defaults")?.performClick(nil)
         precondition(service.webPropertyListensToAudio(for: "grouped")
             && service.webValues[stepped.key] == stepped.defaultValue && button(groupID)?.state == .on)
+        let visibleChoice = SteamWorkshopWebPropertyOption(label: "Visible choice", value: .string("visible"),
+            displayCondition: "enabled.value == true")
+        let hiddenChoice = SteamWorkshopWebPropertyOption(label: "Hidden choice", value: .string("hidden"),
+            displayCondition: "enabled.value == false")
+        let authoredChoice = SteamWorkshopWebPropertyDefinition(key: "author-choice", title: "Author choice",
+            kind: .combo, runtimeType: "combo", order: 3, minimumValue: nil, maximumValue: nil,
+            allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil, directoryMode: nil,
+            fileType: nil, defaultValue: .string("hidden"), options: [hiddenChoice, visibleChoice])
+        let foldedNote = SteamWorkshopWebPropertyDefinition(key: "folded-note", title: "Author note", kind: .label,
+            runtimeType: "text", order: 4, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .string(""), options: [visibleChoice])
+        var note = foldedNote
+        note.displayTitleMarkup = "<b>Note &amp; details</b><hr><span>Second line</span>"
+        service.webDescriptor = .init(propertyDefinitions: [groupGate, group, authoredChoice, note])
+        service.webValues = ["enabled": .bool(true), authoredChoice.key: .string("hidden")]
+        service.webEvents = []; service.webPreviews = []
+        let choiceEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "folded-options", title: "folded-options"))
+        func choiceButton(_ id: String) -> NSButton? {
+            descendants(choiceEditor, NSButton.self).first { $0.identifier?.rawValue == id }
+        }
+        precondition(descendants(choiceEditor, NSPopUpButton.self).isEmpty
+            && descendants(choiceEditor, WorkshopPropertyRowView.self).allSatisfy { $0.style != .note },
+            "collapsed author members do not display stale options or rich labels")
+        choiceButton(groupID)?.performClick(nil)
+        let popup = descendants(choiceEditor, NSPopUpButton.self).first!
+        precondition(popup.itemArray.map { $0.representedObject as? String } == [nil, visibleChoice.id]
+            && popup.selectedItem?.isEnabled == false
+            && descendants(choiceEditor, WorkshopPropertyRowView.self).first { $0.style == .note }?.title
+                .presentation.segments == [.text("Note & details"), .separator, .text("Second line")],
+            "opening preserves a hidden current choice and restores full rich author label in order")
+        popup.selectItem(at: 1); popup.sendAction(popup.action, to: popup.target)
+        settle(choiceEditor)
+        precondition(service.webEvents.last?.0 == authoredChoice.key && service.webValues[authoredChoice.key] == .string("visible"))
+        choiceButton("web-value:enabled")?.performClick(nil); settle(choiceEditor)
+        precondition(descendants(choiceEditor, NSPopUpButton.self).isEmpty)
+        choiceButton("web-value:enabled")?.performClick(nil); settle(choiceEditor)
+        let restoredPopup = descendants(choiceEditor, NSPopUpButton.self).first!
+        precondition(restoredPopup.itemArray.map { $0.representedObject as? String } == [visibleChoice.id]
+            && restoredPopup.selectedItem?.representedObject as? String == visibleChoice.id,
+            "the same open group resolves current choices again after its author condition recovers")
         service.webDescriptor = .init(propertyDefinitions: [])
+        service.webValues = [:]
         let empty = SteamWorkshopWebPropertyEditorView(record: .init(id: "empty", title: "empty"))
         precondition(!empty.presentsOnlyMessage && empty.emptyStateMessage == nil)
         service.webDescriptor = nil
