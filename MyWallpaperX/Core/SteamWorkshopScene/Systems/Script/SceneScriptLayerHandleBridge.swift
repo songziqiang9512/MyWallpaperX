@@ -745,6 +745,12 @@ nonisolated extension SceneScriptQuickJSDomain {
     }
 
     func configureLayerCatalog(_ descriptor: SceneRenderDescriptor) throws {
+        // The projection owns the catalog input value that was validated and
+        // installed. Equal immutable layer storage cannot change its fields.
+        if let configured = layerCatalogSignature,
+           let projection = layerWorldTransformProjection,
+           projection.catalogSignature == configured,
+           projection.sharesValidatedCatalogInput(with: descriptor) { return }
         let layerIDs = Set(descriptor.layers.map(\.id))
         guard descriptor.layers.count <= 4096,
               layerIDs.count == descriptor.layers.count,
@@ -798,7 +804,8 @@ nonisolated extension SceneScriptQuickJSDomain {
         guard let worldTransformProjection =
                 SceneScriptLayerWorldTransformProjection(
                     descriptor: descriptor,
-                    catalogSignature: signature
+                    catalogSignature: signature,
+                    isInstalledCatalogInput: true
                 ) else {
             throw SceneScriptScalarRuntimeFailure.invalidArgument(
                 "SceneScript layer world transform preparation failed"

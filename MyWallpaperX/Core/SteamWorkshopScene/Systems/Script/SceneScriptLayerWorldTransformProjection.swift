@@ -8,12 +8,14 @@ nonisolated struct SceneScriptLayerWorldTransformProjection: Sendable {
     let catalogSignature: String
 
     private let descriptor: SceneRenderDescriptor
+    private let isInstalledCatalogInput: Bool
     let layersByID: [Int: SceneRenderDescriptor.Layer]
     private let staticWorldFrames: [Int: simd_float4x4]
 
     init?(
         descriptor: SceneRenderDescriptor,
-        catalogSignature: String
+        catalogSignature: String,
+        isInstalledCatalogInput: Bool = false
     ) {
         var layersByID: [Int: SceneRenderDescriptor.Layer] = [:]
         layersByID.reserveCapacity(descriptor.layers.count)
@@ -37,8 +39,23 @@ nonisolated struct SceneScriptLayerWorldTransformProjection: Sendable {
         }
         self.catalogSignature = catalogSignature
         self.descriptor = descriptor
+        self.isInstalledCatalogInput = isInstalledCatalogInput
         self.layersByID = layersByID
         self.staticWorldFrames = staticWorldFrames
+    }
+
+    /// Only the projection installed with the authored catalog can prove
+    /// sameness. A topology replacement can carry that token with new layers.
+    func sharesValidatedCatalogInput(with candidate: SceneRenderDescriptor) -> Bool {
+        guard isInstalledCatalogInput,
+              descriptor.camera.orthoHeight?.bitPattern == candidate.camera.orthoHeight?.bitPattern,
+              descriptor.layers.count == candidate.layers.count else { return false }
+        if descriptor.layers.isEmpty { return true }
+        return descriptor.layers.withUnsafeBufferPointer { original in
+            candidate.layers.withUnsafeBufferPointer { other in
+                original.baseAddress == other.baseAddress
+            }
+        }
     }
 
     func worldFrames(

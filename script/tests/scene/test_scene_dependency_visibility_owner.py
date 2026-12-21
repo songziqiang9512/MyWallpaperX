@@ -84,6 +84,9 @@ enum Harness {
         let catalogToken = positiveCandidate.domain?.layerCatalogSignature
         let configuredDomain = positiveCandidate.domain
         try configuredDomain?.configureLayerCatalog(descriptor)
+        let copyReceipts = try checkReconfiguredCatalogCopies(descriptor, domain: configuredDomain)
+        let cameraReceipts = try checkIndependentEmptyCatalog(descriptor)
+        let topologyReceipts = try checkReplacementProjection(descriptor)
         var changedCatalog = descriptor
         changedCatalog.layers[1].initialConfiguration = .object(["name": .string("changed")])
         var changedCatalogRejected = false
@@ -154,6 +157,9 @@ enum Harness {
                 try SceneScriptQuickJSDomain.catalogSignature(for: descriptor)
                     == catalogToken,
             "authorsRead": authorsRead,
+            "catalogCopyReceipts": copyReceipts,
+            "emptyCatalogCameraReceipts": cameraReceipts,
+            "replacementProjectionReceipts": topologyReceipts,
             "changedCatalogRejected": changedCatalogRejected,
             "tokenKeptAfterRejection": configuredDomain?.layerCatalogSignature == catalogToken,
             "tokenPublishSucceeded": tokenPublishSucceeded,
@@ -165,6 +171,91 @@ enum Harness {
             options: [.sortedKeys]
         )
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func checkReconfiguredCatalogCopies(
+        _ descriptor: SceneRenderDescriptor, domain: SceneScriptQuickJSDomain?
+    ) throws -> [String: Bool] {
+        let padded = [descriptor.layers[1]] + descriptor.layers + [descriptor.layers[0]]
+        var copied = descriptor
+        copied.layers = Array(padded[1...descriptor.layers.count])
+        let interleaved = descriptor.layers.flatMap { [descriptor.layers[0], $0] }
+        var gathered = descriptor
+        gathered.layers = stride(from: 1, to: interleaved.count, by: 2).map { interleaved[$0] }
+        for input in [copied, gathered] {
+            try domain?.configureLayerCatalog(input)
+        }
+        let original = try SceneScriptQuickJSDomain.catalogSignature(for: descriptor)
+        let copy = try SceneScriptQuickJSDomain.catalogSignature(for: copied)
+        let gather = try SceneScriptQuickJSDomain.catalogSignature(for: gathered)
+        let separateStorage = descriptor.layers.withUnsafeBufferPointer { first in
+            copied.layers.withUnsafeBufferPointer { second in
+                gathered.layers.withUnsafeBufferPointer { third in
+                    first.baseAddress != second.baseAddress && first.baseAddress != third.baseAddress
+                }
+            }
+        }
+        return [
+            "separateStorage": separateStorage,
+            "sameSignatureBytes": original.utf8.elementsEqual(copy.utf8)
+                && original.utf8.elementsEqual(gather.utf8),
+            "canonicalAuthoredJSON": original.contains(
+                #":initial={"metadata":{"flags":[null,true],"title":"虹 \/ Café"},"name":"front-video"}"#
+            ),
+            "installedCatalogReadable": domain.map(readAuthoredCatalog) ?? false,
+        ]
+    }
+
+    static func checkIndependentEmptyCatalog(
+        _ descriptor: SceneRenderDescriptor
+    ) throws -> [String: Bool] {
+        let domain = try SceneScriptQuickJSDomain()
+        var empty = descriptor
+        empty.layers = []
+        empty.camera.orthoHeight = 0
+        let positive = try SceneScriptQuickJSDomain.catalogSignature(for: empty)
+        let beforeInstallation = domain.layerCatalogSignature == nil
+        try domain.configureLayerCatalog(empty)
+        try domain.configureLayerCatalog(empty)
+        empty.camera.orthoHeight = -0.0
+        let negative = try SceneScriptQuickJSDomain.catalogSignature(for: empty)
+        var rejectedCameraChange = false
+        do {
+            try domain.configureLayerCatalog(empty)
+        } catch let failure as SceneScriptScalarRuntimeFailure {
+            rejectedCameraChange = failure.code == "invalid-argument"
+                && failureMessage(failure).contains("layer catalog identity changed")
+        }
+        return [
+            "firstInstallRequired": beforeInstallation && domain.layerCatalogSignature == positive,
+            "signedZeroSignatures": positive == "camera=0.0|" && negative == "camera=-0.0|",
+            "rejectedSignedZeroChange": rejectedCameraChange,
+        ]
+    }
+
+    static func checkReplacementProjection(_ descriptor: SceneRenderDescriptor) throws -> [String: Bool] {
+        var authored = descriptor
+        authored.layers[1].parentID = authored.layers[0].id
+        let domain = try SceneScriptQuickJSDomain()
+        try domain.configureLayerCatalog(authored)
+        guard let signature = domain.layerCatalogSignature else { return [:] }
+        var detached = authored
+        detached.layers[1].parentID = nil
+        domain.layerWorldTransformProjection = .init(descriptor: detached, catalogSignature: signature)
+        let ready = domain.layerWorldTransformProjection != nil
+        var rejectedDetached = false
+        do {
+            try domain.configureLayerCatalog(detached)
+        } catch let failure as SceneScriptScalarRuntimeFailure {
+            rejectedDetached = failure.code == "invalid-argument"
+                && failureMessage(failure).contains("layer catalog identity changed")
+        }
+        try domain.configureLayerCatalog(authored)
+        return [
+            "replacementPrepared": ready,
+            "sameDetachedStorageRejected": rejectedDetached,
+            "authoredSignatureRetained": domain.layerCatalogSignature == signature,
+        ]
     }
 
     static func readAuthoredCatalog(_ domain: SceneScriptQuickJSDomain) -> Bool {
@@ -414,6 +505,33 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
 
     def test_direct_mutable_owner_uses_the_same_typed_profile(self) -> None:
         self.assertTrue(self.value["mutableHandleProjected"])
+
+    def test_layer_catalog_preserves_canonical_copies_and_distinct_camera_inputs(self) -> None:
+        self.assertEqual(
+            self.value["catalogCopyReceipts"],
+            {
+                "separateStorage": True,
+                "sameSignatureBytes": True,
+                "canonicalAuthoredJSON": True,
+                "installedCatalogReadable": True,
+            },
+        )
+        self.assertEqual(
+            self.value["emptyCatalogCameraReceipts"],
+            {
+                "firstInstallRequired": True,
+                "signedZeroSignatures": True,
+                "rejectedSignedZeroChange": True,
+            },
+        )
+        self.assertEqual(
+            self.value["replacementProjectionReceipts"],
+            {
+                "replacementPrepared": True,
+                "sameDetachedStorageRejected": True,
+                "authoredSignatureRetained": True,
+            },
+        )
 
     def test_launch_frozen_catalog_token_gates_snapshot_publication(self) -> None:
         self.assertTrue(self.value["catalogSignatureMatchesToken"])

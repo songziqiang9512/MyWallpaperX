@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2b94c0a0637f2c7ddd9a9dc9e06b29043fb7a256b50a917c281c8b0f3c9420c9",
+        "sourceSHA256": "0b3bcb4efed114f05bc647d41528931b81bf2905e2803a3e8f80e03e14802bd1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权",
-        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。"
+        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权；SceneScript 已安装图层 catalog 的冷准备值复用",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。SceneScript 已安装图层冷准备及多屏代次需 Apple 原生复核。"
       }
     },
     {
