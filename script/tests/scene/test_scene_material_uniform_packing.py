@@ -2,6 +2,7 @@
 """Exact CPU-side bytes from the production Scene material uniform packers."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,11 @@ ENCODER = SCENE / "Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift"
 
 HARNESS = r'''
 import Foundation
+
+// Matrix packing only reads four columns. This carrier has no matrix behavior.
+struct simd_float4x4 {
+    let columns: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+}
 
 enum SceneShaderContract { enum StageKind: String, Codable, Hashable, Sendable { case vertex, fragment } }
 enum Program {
@@ -98,6 +104,28 @@ enum Program {
         precondition(words(Encoder.encodeScalar(-0.0, type: .float)) == [0x80000000])
         precondition(Encoder.encodeScalar(.infinity, type: .float) == nil)
         precondition(Encoder.encodeScalar(1, type: .float2) == nil)
+        let dims = CGSize(width: 1600.25, height: 0.03125)
+        precondition(words(Encoder.encodeSize(dims, type: .float2)) == [
+            Float(1600.25).bitPattern, Float(0.03125).bitPattern,
+        ])
+        precondition(Encoder.encodeSize(dims, type: .float) == nil)
+        precondition(Encoder.encodeSize(CGSize(width: 1e50, height: 3), type: .float2) == nil)
+        precondition(Encoder.encodeSize(CGSize(width: 0, height: 3), type: .float2) == nil)
+        let columns = (
+            SIMD4<Float>(1, -0.0, 0.5, -2),
+            SIMD4<Float>(4, 5, 6, 7),
+            SIMD4<Float>(8, 9, 10, 11),
+            SIMD4<Float>(12, 13, 14, Float.leastNonzeroMagnitude)
+        )
+        precondition(words(Encoder.encodeMatrix(.init(columns: columns), type: .float4x4)) == [
+            0x3f800000, 0x80000000, 0x3f000000, 0xc0000000,
+            0x40800000, 0x40a00000, 0x40c00000, 0x40e00000,
+            0x41000000, 0x41100000, 0x41200000, 0x41300000,
+            0x41400000, 0x41500000, 0x41600000, 1,
+        ])
+        precondition(Encoder.encodeMatrix(.init(columns: columns), type: .float2x2) == nil)
+        let nonfinite = (columns.0, columns.1, columns.2, SIMD4<Float>(0,0,0,.infinity))
+        precondition(Encoder.encodeMatrix(.init(columns: nonfinite), type: .float4x4) == nil)
         layoutAndAssembly()
     }
 
@@ -179,6 +207,10 @@ class SceneMaterialUniformPackingTests(unittest.TestCase):
             swift_declaration(encoder, prefix).replace("private static func", "static func", 1)
             for prefix in (
                 "    static func encodeComponents(",
+                "    private static func encodeSize(",
+                "    private static func encodeMatrix(",
+                "    private static func isFinite(_ value:",
+                "    private static func valid(_ size:",
                 "    private static func encodeScalar(",
                 "    private static func encodePointer(",
                 "    private static func encodeSpectrum(",
@@ -195,8 +227,10 @@ class SceneMaterialUniformPackingTests(unittest.TestCase):
             source = Path(directory) / "Fixture.swift"
             binary = source.with_suffix("")
             source.write_text(HARNESS + "\n".join(declarations + ["enum Encoder {", *methods, "}"]))
+            mode = os.environ.get("MWX_SCENE_UNIFORM_PACKING_SWIFT_MODE", "-O")
+            self.assertIn(mode, ("-Onone", "-O"))
             built = subprocess.run(
-                ["swiftc", "-O", "-swift-version", "6", "-parse-as-library", str(source), "-o", str(binary)],
+                ["swiftc", mode, "-swift-version", "6", "-parse-as-library", str(source), "-o", str(binary)],
                 capture_output=True, text=True, timeout=45,
             )
             self.assertEqual(built.returncode, 0, built.stderr)

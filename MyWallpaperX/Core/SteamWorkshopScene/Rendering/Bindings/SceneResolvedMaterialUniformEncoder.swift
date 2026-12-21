@@ -357,7 +357,9 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         type: SceneAuthoredShaderValueType
     ) -> Data? {
         guard type == .float2, valid(size) else { return nil }
-        return encodeComponents([size.width, size.height].map(Double.init), as: type)
+        let extent = SIMD2<Float>(Float(size.width), Float(size.height))
+        guard extent.x.isFinite, extent.y.isFinite else { return nil }
+        return withUnsafeBytes(of: extent) { Data($0) }
     }
 
     private static func encodeMatrix(
@@ -365,11 +367,20 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         type: SceneAuthoredShaderValueType
     ) -> Data? {
         guard type == .float4x4 else { return nil }
-        let columns = [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-        guard columns.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }) else {
-            return nil
+        let columns = matrix.columns
+        guard isFinite(columns.0), isFinite(columns.1),
+              isFinite(columns.2), isFinite(columns.3) else { return nil }
+        return withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: 4) { scratch in
+            scratch.initializeElement(at: 0, to: columns.0)
+            scratch.initializeElement(at: 1, to: columns.1)
+            scratch.initializeElement(at: 2, to: columns.2)
+            scratch.initializeElement(at: 3, to: columns.3)
+            return Data(UnsafeRawBufferPointer(scratch))
         }
-        return packed(columns, byteSize: type.byteSize)
+    }
+
+    private static func isFinite(_ value: SIMD4<Float>) -> Bool {
+        value.x.isFinite && value.y.isFinite && value.z.isFinite && value.w.isFinite
     }
 
     private static func encodeScalar(
@@ -385,10 +396,11 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         type: SceneAuthoredShaderValueType
     ) -> Data? {
         guard type == .float2, value.x.isFinite, value.y.isFinite else { return nil }
-        return encodeComponents([
-            Double((min(1, max(-1, value.x)) + 1) * 0.5),
-            Double((1 - min(1, max(-1, value.y))) * 0.5),
-        ], as: type)
+        let coordinates = SIMD2<Float>(
+            (min(1, max(-1, value.x)) + 1) * 0.5,
+            (1 - min(1, max(-1, value.y))) * 0.5
+        )
+        return withUnsafeBytes(of: coordinates) { Data($0) }
     }
 
     private static func encodeSpectrum(
