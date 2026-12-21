@@ -153,7 +153,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     let entries: [Key: Entry]
     let sourceMaterialEntries: [Int: SourceMaterialEntry]
     let sourceMaterialTargetFormat: SceneGraphRenderTargetPlan.TextureFormat
-    let capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat]
+    private var capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat]
     nonisolated enum AssetDemandOwner: Equatable {
         case effect(Graph.EffectKey)
         case independent
@@ -400,6 +400,13 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         systemProviderDemands = systemDemands
         systemProviderDemandsByMaterial = systemDemandsByMaterial
         resourceDemandIssues = demandIssues
+    }
+
+    /// Only the launch compiler, before the scene is shared with a surface.
+    mutating func takeCapturedSourceFormats() -> [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] {
+        let captures = capturedSourceFormats
+        capturedSourceFormats = [:]
+        return captures
     }
 
     func entry(for node: Graph.Node) -> Entry? {

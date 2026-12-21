@@ -486,9 +486,8 @@ extension SceneDesktopWallpaperHost {
 #if DEBUG
         logPrepareStage("prepare-admission")
 #endif
-        let textureResolver = SceneTexturePathResolver(
-            resourceView: model.resourceView, descriptor: runtimeInput.renderDescriptor)
-        let resolvedMaterialCatalog = try SceneResolvedMaterialRuntimeCatalog(
+        let textureResolver = SceneTexturePathResolver(resourceView: model.resourceView, descriptor: runtimeInput.renderDescriptor)
+        var resolvedMaterialCatalog = try SceneResolvedMaterialRuntimeCatalog(
             descriptor: runtimeInput.renderDescriptor,
             admissionCandidates: resolvedMaterialAdmissionCandidates,
             shaderContracts: runtimeInput.shaderContracts,
@@ -520,8 +519,8 @@ extension SceneDesktopWallpaperHost {
             descriptor: runtimeInput.renderDescriptor, resourceView: model.resourceView,
             shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             cancellationCheck: { try cancellation?.check() })
-        let lightingDemands = Set(baseMaterialProviderBindings.lightingProfileByLayerID.values
-            .flatMap { [$0.normalAsset, $0.mapAsset].compactMap { $0 } })
+        let lightingDemands = Set(baseMaterialProviderBindings.lightingProfileByLayerID.values.flatMap {
+            [$0.normalAsset, $0.mapAsset].compactMap { $0 } })
         let materialAssetDemands = resolvedMaterialCatalog.assetDemands
         let otherDemands = materialAssetDemands.union(lightingDemands).union(baseMaterialProviderBindings.assetDemands)
         let ordinaryModelAlbedo = modelMaterialPlan.colorOnlyAlbedoAssets.subtracting(otherDemands)
@@ -534,7 +533,7 @@ extension SceneDesktopWallpaperHost {
                           sceneRenderQuality.textures.ordinaryColorMipLongEdge.map {
                 .modelAlbedo(minimumBaseLongEdge: $0)
             }, sceneRenderQuality.textures == .full ? .highQuality : .preservedPixels),
-            capturedSourceFormats: resolvedMaterialCatalog.capturedSourceFormats,
+            capturedSourceFormats: resolvedMaterialCatalog.takeCapturedSourceFormats(),
             matchesCondition: { $0.matches(runtimeInput.effectivePropertyValues) },
             textureUploadCommandQueue: textureUploadCommandQueue,
             textureDecodeCacheBudget: textureDecodeCacheBudget,
@@ -544,6 +543,7 @@ extension SceneDesktopWallpaperHost {
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=catalog-decode elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
+        let exactMaterialSources = materialAssetCatalog.takePreparedSourceIdentities()
         let stockNoiseTextures = try SceneStockNoiseTextureStore(
             assetStates: materialAssetCatalog.launchStates,
             systemDemands: resolvedMaterialCatalog.systemProviderDemands
@@ -706,7 +706,7 @@ extension SceneDesktopWallpaperHost {
             guard var constraints = ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
                 descriptor: runtimeInput.renderDescriptor, scalablePlannedColors: scalablePlannedColors,
                 lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
-                exactSources: materialAssetCatalog.preparedSourceIdentities) else { return nil }
+                exactSources: exactMaterialSources) else { return nil }
             constraints.particleColorUses = ScenePreparedBaseImageResources.automaticParticleColorUses(
                 preparedParticleAssets, descriptor: runtimeInput.renderDescriptor,
                 potentiallyVisible: preparedParticleVisibilityLayerIDs, preserving: constraints.preservedLayerIDs,

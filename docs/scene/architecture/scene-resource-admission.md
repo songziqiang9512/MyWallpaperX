@@ -45,6 +45,8 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 <a id="source-readiness"></a>
 ## 来源、用途与准备
 
+**启动纹理证据。** 作者材质编译取得的 TEX 格式前缀沿原来源与修订交给纹理准备，读取仍核同一文件或包条目。收据只由冷启动取走，不跟随实时材质目录。自动 MIP 原准备用到的精确来源集合在目录交给第一块屏、后加屏或检查前取走，只交给原启动计划；物理纹理、材质状态与实时 readiness 继续由原目录持有。不改变自动保原级、失败回退、包/文件选源或 GPU 租约。
+
 逻辑 path/purpose identity 在[SceneTextureLookupIdentity](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureLookupIdentity.swift)；物理解码、上传、Candidate 和 publication 留在各资源 owner。路径归一与资源访问在实际入口检查，内部不重复解析 identity。松散目录冷枚举在原索引内只准备一次根路径及相对名边界；子文件原有排序、属性取值、异常文件名回退与不完整收据保持。TEX 的 LZ4 同步消费快照已校验的输入区间，按原总账和精确输出长度接纳新 Data。后随条件记录按压缩输入的存储长度定位。普通根色预检沿原索引保存快照，包含高性能物理门内可投影的原始 RGBA。实际覆盖选级后解包所用级；精确消费者和需要原级的同源请求由原读取者展开完整链。声明映射无法索引时沿原完整读取。
 
 **CPU BC 颜色规范化。** [单图 BC 上传](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift)先核对所有已选作者 mip 的块字节数及裁剪前后的链尺寸，再分配原设备纹理；每次只解码、上传并释放一级 RGBA。裁剪只遍历输出可见块列，源行步幅保持原储存宽度。只有预乘色用途才原位处理独占 RGBA；BC1 仍跳过，BC2/3 仍使用与原始 RGBA 相同的舍入。未被选中的级、保通道的值、原生 BC、大图 GPU 规范化、资源准入和可见就绪边界均不变。合成 TEX 的 Linux 受控上传不代表 Metal、App 首帧或系统内存。

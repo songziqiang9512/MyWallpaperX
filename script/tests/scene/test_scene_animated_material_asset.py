@@ -113,8 +113,15 @@ private enum Main {
                           uniformDuration, mixedDuration, staticIdentity] + invalid),
             resourceView: view,
             descriptor: SceneRenderDescriptor(),
-            device: device
+            device: device, collectsSourceIdentities: true
         )
+        let preparedSourceIdentities = catalog.takePreparedSourceIdentities()
+        let resolver = SceneTexturePathResolver(resourceView: view, descriptor: .init())
+        let retainedEachSource = try [firstPath, secondPath].allSatisfy { path in
+            guard let input = resolver.resolveTextureFile(named: path.value) else { return false }
+            return try preparedSourceIdentities.contains(input.currentIdentity())
+        }
+        let tookExactSourcesOnce = retainedEachSource && catalog.takePreparedSourceIdentities().isEmpty
         let provider = catalog.makeFrameProvider()
         let frame0States = provider.states(sceneTime: 0)
         let stableStates = provider.states(sceneTime: 0.001)
@@ -337,6 +344,7 @@ private enum Main {
         let result: [String: Any] = [
             "metalAvailable": true,
             "stockShape": shape,
+            "tookExactSourcesOnce": tookExactSourcesOnce,
             "launchReady": launchReady,
             "spriteProvenance": [frame0, stable, later, wrap, secondFrame0,
                 zeroFrame0, zeroStable, zeroBeforeBoundary, zeroAfterBoundary,

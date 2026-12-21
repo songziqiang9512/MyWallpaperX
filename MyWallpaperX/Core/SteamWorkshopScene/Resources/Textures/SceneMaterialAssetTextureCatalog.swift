@@ -159,7 +159,7 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
 
     private var staticStates: [SceneAssetTextureIdentity: SceneTextureProviderState]
     private var conditionalAssets: [SceneTextureLoader.SourceKey: ConditionalAsset]
-    let preparedSourceIdentities: Set<SceneTextureLoader.SourceKey>
+    private var preparedSourceIdentities: Set<SceneTextureLoader.SourceKey>
     let modelAlbedoSurvivesShadowToggle: Bool
     private let animatedDefinitions: [AnimatedDefinition]
     private(set) var videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
@@ -415,6 +415,13 @@ nonisolated final class SceneMaterialAssetTextureCatalog {
                 videoDeclarations[identity] = video.withoutPayload
             }
         }
+    }
+
+    /// Transfer the exact-source handoff before sharing this catalog with workers.
+    func takePreparedSourceIdentities() -> Set<SceneTextureLoader.SourceKey> {
+        let sources = preparedSourceIdentities
+        preparedSourceIdentities = []
+        return sources
     }
 
     func makeFrameProvider() -> FrameProvider {
