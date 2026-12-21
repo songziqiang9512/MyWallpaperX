@@ -35,10 +35,20 @@ nonisolated extension SceneResourceView.Root {
     nonisolated final class PackageBacking: Sendable {
         let opened: ScenePkgReader.OpenPackage
         let entries: [String: ScenePkgIndex.Entry]
-        let orderedEntries: [(path: String, entry: ScenePkgIndex.Entry)]
         let directories: Set<String>
 
-        init(opened: ScenePkgReader.OpenPackage, checkCancellation: (() throws -> Void)?) throws {
+        private init(opened: ScenePkgReader.OpenPackage, entries: [String: ScenePkgIndex.Entry],
+                     directories: Set<String>) {
+            self.opened = opened
+            self.entries = entries
+            self.directories = directories
+        }
+
+        // Only mount consumes the sorted projection. Live handles retain the
+        // backing and its exact raw entries, never the enumeration buffer.
+        typealias Mount = (backing: PackageBacking, orderedEntries: [(path: String, entry: ScenePkgIndex.Entry)])
+
+        static func prepare(opened: ScenePkgReader.OpenPackage, checkCancellation: (() throws -> Void)?) throws -> Mount {
             var entries: [String: ScenePkgIndex.Entry] = [:]
             var representatives: [(path: String, entry: ScenePkgIndex.Entry)] = []
             var directories: Set<String> = []
@@ -61,12 +71,11 @@ nonisolated extension SceneResourceView.Root {
                     if !inserted, first.utf8.elementsEqual(parent.utf8) { break }
                 }
             }
-            self.opened = opened
-            self.entries = entries; self.directories = directories
-            orderedEntries = try representatives.sorted {
+            try representatives.sort {
                 try checkCancellation?()
                 return $0.path.localizedStandardCompare($1.path) == .orderedAscending
             }
+            return (.init(opened: opened, entries: entries, directories: directories), representatives)
         }
 
         func literalPath(_ rawPath: String) throws -> String {
@@ -170,14 +179,14 @@ nonisolated extension SceneResourceView.Root {
 
     static func package(openedPackage: ScenePkgReader.OpenPackage,
                         checkCancellation: (() throws -> Void)? = nil) throws -> SceneResourceView.Root {
-        let backing = try PackageBacking(opened: openedPackage, checkCancellation: checkCancellation)
-        let resources = try backing.orderedEntries.filter { SceneResourceIndexBuilder.isOrdinaryPackagePath($0.path) }.map { path, entry in
+        let mount = try PackageBacking.prepare(opened: openedPackage, checkCancellation: checkCancellation)
+        let resources = try mount.orderedEntries.filter { SceneResourceIndexBuilder.isOrdinaryPackagePath($0.path) }.map { path, entry in
             try checkCancellation?()
             return SceneResourceIndex.Resource(relativePath: path, directoryURL: nil,
                 kind: SceneResourceIndexBuilder.kind(for: path), fileSize: Int64(entry.size))
         }
         let root = SceneResourceView.Root(source: .package, directoryURL: nil, index: .init(resources: resources),
-            canonicalRootURL: nil, packageBacking: backing)
+            canonicalRootURL: nil, packageMount: mount)
         try checkCancellation?()
         return root
     }

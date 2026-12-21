@@ -187,10 +187,10 @@ func observeEntry(_ descriptor: Int32, _ begin: UInt64, _ length: UInt64) -> Int
             result["boundaryCannotAcquireDotTraversal"] = rejects({ _ = try exact.readBytes(within: "shaders/../Shaders") })
         case "namespace":
             let root = try mount(packageURL)
-            let packageEntries = root.packageBacking!.orderedEntries
-            for entry in packageEntries {
-                let bytes = try root.existingLiteralHandle(relativePath: entry.path)!.readBytes()
-                try put(loose, entry.path, bytes)
+            let packageNames = root.packageBacking!.opened.index.entries.map(\.path)
+            for path in packageNames {
+                let bytes = try root.existingLiteralHandle(relativePath: path)!.readBytes()
+                try put(loose, path, bytes)
             }
             let flagged = loose.appendingPathComponent("flag-hidden.bin")
             let bytes = Data("flag hidden".utf8)
@@ -203,8 +203,8 @@ func observeEntry(_ descriptor: Int32, _ begin: UInt64, _ length: UInt64) -> Int
             result["packageOrdinaryProjectionUsesPublicDirectoryTypeFacts"] = Set(root.index.resources.map(\.relativePath)) == expected
             result["directoryKeepsActualFileManagerProjection"] = author.index.resources.map(\.relativePath) == original.resources.map(\.relativePath)
                 && Set(author.index.resources.map(\.relativePath)) == expected
-            result["completeTableAndLiteralCapabilityAreNotPruned"] = root.packageBacking!.entries.count == packageEntries.count
-                && packageEntries.allSatisfy { entry in (try? root.existingLiteralHandle(relativePath: entry.path)?.readBytes()) == Data(entry.path.utf8) }
+            result["completeTableAndLiteralCapabilityAreNotPruned"] = Set(root.packageBacking!.entries.keys) == Set(packageNames)
+                && packageNames.allSatisfy { path in (try? root.existingLiteralHandle(relativePath: path)?.readBytes()) == Data(path.utf8) }
             result["hiddenAndOpaqueOrdinaryAndInvariantMiss"] = [".hidden/leaf.bin", "opaque.bundle/leaf.bin", "opaque.app/leaf.bin"].allSatisfy {
                 root.resource(relativePath: $0) == nil && root.invariantHandle(relativePath: $0) == nil
                     && author.resource(relativePath: $0) == nil && author.invariantHandle(relativePath: $0) == nil

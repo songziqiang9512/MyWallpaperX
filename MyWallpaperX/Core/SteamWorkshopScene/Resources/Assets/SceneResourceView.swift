@@ -260,13 +260,13 @@ nonisolated struct SceneResourceView: Sendable {
             let canonical = canonicalRootURL ?? (index?.directoryURL ?? url)
                 .resolvingSymlinksInPath().standardizedFileURL
             self.init(source: source, directoryURL: url, index: index ?? SceneResourceIndexBuilder().build(rootURL: url),
-                canonicalRootURL: canonical, packageBacking: nil)
+                canonicalRootURL: canonical, packageMount: nil)
         }
 
         nonisolated init(source: Source, directoryURL: URL?, index: SceneResourceIndex,
-                         canonicalRootURL: URL?, packageBacking: PackageBacking?) {
+                         canonicalRootURL: URL?, packageMount: PackageBacking.Mount?) {
             self.source = source; self.directoryURL = directoryURL; self.index = index
-            self.canonicalRootURL = canonicalRootURL; self.packageBacking = packageBacking
+            self.canonicalRootURL = canonicalRootURL; self.packageBacking = packageMount?.backing
             var resourcesByIdentity: [String: SceneResourceIndex.Resource] = [:]
             var resourcesByInvariantIdentity: [String: SceneResourceIndex.Resource]?
             var packageDirectoriesByIdentity: [String: String] = [:]
@@ -285,8 +285,8 @@ nonisolated struct SceneResourceView: Sendable {
                     resourcesByInvariantIdentity?[invariantIdentity] = resource
                 }
             }
-            if let packageBacking {
-                for (path, _) in packageBacking.orderedEntries {
+            if let packageMount {
+                for (path, _) in packageMount.orderedEntries {
                     let key = SceneResourceView.identity(path)
                     if literalPackagePathsByIdentity[key] == nil { literalPackagePathsByIdentity[key] = path }
                     var prefix = path[...]

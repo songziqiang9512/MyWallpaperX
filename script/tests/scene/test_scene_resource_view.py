@@ -341,7 +341,7 @@ enum Harness {
             .init(relativePath: path, directoryURL: nil, kind: .particle, fileSize: Int64(i))
         })
         let namespace = SceneResourceView.Root(source: .loose, directoryURL: nil, index: keyIndex,
-            canonicalRootURL: nil, packageBacking: nil)
+            canonicalRootURL: nil, packageMount: nil)
         let distinctRules = namespace.invariantResource(relativePath: keys[0])?.fileSize == 0
             && namespace.resource(relativePath: keys[2])?.fileSize == 2
             && namespace.invariantResource(relativePath: keys[2])?.fileSize == 1

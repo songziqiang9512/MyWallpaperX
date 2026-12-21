@@ -117,7 +117,7 @@ TEXB0004 的条件声明和 mip 内图块由原容器入口读取。各 mip 的�
 
 资源 reader 对文件、数组、索引及工作量有自己的输入预算。当前静态 MDL reader 限总 vertex bytes 256 MiB、index bytes 32 MiB，并检查实际索引/范围；这是解析与工作预算，不是样本白名单。父 resident 账另在实际分配时准入。模型/材质/纹理路径沿同一 ResourceView 根解析，不新增模型专属来源或借无关资源改变资格。
 
-[PKGV 包 reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift) 在同一已打开 FD 上为连续索引字段保留一个 16 KiB 的短读窗口，跨界时从当前字段补页，长记录仍按原范围读取。每字段仍先核对文件和表预算；页内未消费的字节不建立条目，也不传给调用者。索引窗口在发布索引时释放。所选条目的原读取循环仍以至多 64 KiB 的单次读直接填入返回块。正短读按实际字节推进，取消、提前 EOF 或 revision 改变沿原入口拒绝。ResourceView 负责条目范围和消费，完整 snapshot 仍等待原读循环成功，流式消费者按原事务暂存。 [范围与性能证据](../../development/wallpaper-quality-work-card.md#scene-package-read-copy)
+[PKGV 包 reader](../../../MyWallpaperX/Core/SteamWorkshopScene/Format/ScenePkgReader.swift) 在同一已打开 FD 上为连续索引字段保留一个 16 KiB 的短读窗口，跨界时从当前字段补页，长记录仍按原范围读取。每字段仍先核对文件和表预算；页内未消费的字节不建立条目，也不传给调用者。索引窗口在发布索引时释放。 PKGV 根只在挂载时使用排序代表项构建普通索引和字面／大小写查找，不在包的常驻 backing 中再保一份排序表。已选句柄仍持同一打开 FD、原始表条目和范围；读路径、排序首选及挂载取消不变。所选条目的原读取循环仍以至多 64 KiB 的单次读直接填入返回块。正短读按实际字节推进，取消、提前 EOF 或 revision 改变沿原入口拒绝。ResourceView 负责条目范围和消费，完整 snapshot 仍等待原读循环成功，流式消费者按原事务暂存。 [范围与性能证据](../../development/wallpaper-quality-work-card.md#scene-package-read-copy)
 
 静态／bind 几何在有界 Reader 内直接展开原顶点通道；旧格式无作者 bounds 时在同一次解码合并顶点范围。GPU 上传按原条件选择 16／32 位索引：窄索引直接写入预算内最终 buffer，宽索引借原数组完成同步拷贝，不创建额外 `Data`。实际顶点的 GPU 紧 bounds、顶点索引字节、上传顺序和资源失败半径不变。
 
