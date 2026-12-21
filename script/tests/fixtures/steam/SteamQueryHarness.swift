@@ -515,7 +515,6 @@ final class QueryTransport: SteamServiceTransporting {
             await Task.yield()
         }
         precondition(detailProjection.displayedBrowserItems.map(\.id) == ["401"], "subscribe hook restores the hidden cached card")
-
         let restoredStore = SteamKitBrowseStore(queryClient: query)
         restoredStore.resetFor(key: key)
         payload = page(1, [item("501", 10), item("502", 10)])
@@ -543,8 +542,6 @@ final class QueryTransport: SteamServiceTransporting {
                             .init(publishedFileId: "700", code: "keep"),
                             .init(publishedFileId: "801", code: "errorOnly")],
             refreshedAt: 1, firstPageIDs: ["501", "502", "801"], remoteTotal: 210))
-        // Removing an interior row moves its successors before the next
-        // overlap; reusing the captured snapshot must also restore its index.
         let savedUnion = unionStore.snapshot()
         precondition(unionStore.removeSubscribedItem("501"))
         payload = page(6, [item("502", 21), item("903", 12)])
@@ -555,7 +552,15 @@ final class QueryTransport: SteamServiceTransporting {
         payload = page(7, [item("501", 11), item("904", 12)])
         let reopened = try await unionStore.fetchPersonal(page: unionStore.nextPage, generation: unionStore.bumpGeneration())
         precondition(reopened.items.map(\.publishedFileId) == ["501", "502", "904"])
-        unionStore.restore(savedUnion)
+        // Three overlapping replies admit 61 surviving rows before Back.
+        for (offset, ids) in [1000..<1030, 1030..<1060, 1060..<1061].enumerated() {
+            payload = page(8 + offset, ids.map { item(String($0), 10) })
+            _ = try await unionStore.fetchPersonal(page: 8 + offset, generation: unionStore.bumpGeneration())
+        }
+        let tailRows = unionStore.rawItems.suffix(61)
+        unionStore.restore(.init(key: key, nextPage: 7, hasMore: true, rawItems: savedUnion.rawItems + continued.items.suffix(1) + tailRows,
+            partialErrors: savedUnion.partialErrors, refreshedAt: savedUnion.refreshedAt,
+            firstPageIDs: savedUnion.firstPageIDs, remoteTotal: savedUnion.remoteTotal))
         let union = Projection(unionStore)
         union.browserItems = [.init(id: "501"), .init(id: "702"), .init(id: "803"), .init(id: "701")]
         let unionSnapshot = union.makeDiscoveryBrowseSnapshot()
@@ -573,18 +578,19 @@ final class QueryTransport: SteamServiceTransporting {
         let reconciled = unionStore.snapshot()
         precondition(unionStore.generation == generationBeforeRestore + 1 + removed.count && reconciled.nextPage == 3,
             "restore rewinds once per unique removed ID across all three sources")
-        precondition(reconciled.rawItems.isEmpty && reconciled.firstPageIDs.isEmpty)
+        precondition(reconciled.rawItems.map(\.publishedFileId) == ["903"] + tailRows.map(\.publishedFileId) && reconciled.firstPageIDs.isEmpty)
         precondition(reconciled.partialErrors.map(\.publishedFileId) == ["700"])
         precondition(reconciled.hasMore && reconciled.remoteTotal == 210 && reconciled.refreshedAt == nil)
         precondition(union.browserItems.map(\.id) == ["702", "701"] && union.displayedBrowserItems.map(\.id) == ["702", "701"])
-
+        payload = page(3, [item("903", 33), item("905", 10)])
+        let overlap = try await unionStore.fetchPersonal(page: 3, generation: unionStore.bumpGeneration()) // overlap replaces in place
+        precondition(overlap.items.map(\.publishedFileId) == ["903"] + tailRows.map(\.publishedFileId) + ["905"] && overlap.items.first?.fileSize == 33)
         let observation = restored.steamSubscriptions.beginMembershipObservation()
         payload = page(1, [item("502", 10), item("503", 10)])
         let replay = try await restoredStore.fetchPersonal(page: restoredStore.nextPage, generation: restoredStore.bumpGeneration())
         restored.steamSubscriptions.observeSubscribedIDs(replay.observedSubscribedIDs, observation: observation)
         precondition(restored.steamKitPersonalPostProcess(replay.items).map(\.publishedFileId) == ["502", "503"],
             "overlap fills the boundary without resurrecting the canceled card")
-        // An old cached ID is not new evidence even when it survived in raw.
         restoredStore.restore(saved.steamKitBrowseSnapshot)
         payload = page(2, [item("504", 10)])
         let freshObservation = restored.steamSubscriptions.beginMembershipObservation()

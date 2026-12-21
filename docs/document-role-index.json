@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bd51cbdf6c3d9f54c122f3d55e7fec109abfe290e081a753a79d18fe5f56a149",
+        "sourceSHA256": "0609a85825792b360d06a7b3f95d76c49bd7c3d300883b38d05b13c5077055fb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊账号、浏览、下载任务、发布和版本租约的源码与验证入口。",
-        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
+        "scope": "核对工坊账号、浏览、下载任务、发布和版本租约的源码与验证入口；另核作者工坊回到订阅时旧快照的多项失效、游标与行号。",
+        "limitations": "仅核对变更涉及的路径和职责，性能与状态对照使用 Linux 离线取页，真实 AppKit 回返动画与 Steam 在线待补。"
       }
     },
     {

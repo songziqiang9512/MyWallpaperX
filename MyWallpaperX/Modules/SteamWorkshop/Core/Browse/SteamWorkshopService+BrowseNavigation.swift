@@ -349,7 +349,7 @@ extension SteamWorkshopService {
                 for i in snapshot.browserItems.indices { check(snapshot.browserItems[i].id) }
             }
         }
-        for id in removedIDs { steamKitBrowseStore.removeSubscribedItem(id) }
+        if !removedIDs.isEmpty { steamKitBrowseStore.removeRestoredSubscriptions(removedIDs) }
         browserItems = removedIDs.isEmpty
             ? snapshot.browserItems
             : snapshot.browserItems.filter { !removedIDs.contains($0.id) }

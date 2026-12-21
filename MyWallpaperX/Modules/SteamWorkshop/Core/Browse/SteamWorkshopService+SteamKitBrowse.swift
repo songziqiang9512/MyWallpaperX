@@ -835,6 +835,45 @@ final class SteamKitBrowseStore {
         return true
     }
 
+    /// Reconcile confirmed membership only when restoring a personal list.
+    /// Small feeds and a few removals keep the existing single-entry owner.
+    func removeRestoredSubscriptions(_ ids: Set<String>) {
+        if ids.count < 4 || rawItems.count < 64 {
+            for id in ids { removeSubscribedItem(id) }
+            return
+        }
+        guard currentKey?.route == .personal, currentKey?.source == .mySubscriptions else { return }
+        // Retire as many overlapping pages as the former per-ID replay,
+        // including IDs present only in partial errors or display rows.
+        generation += ids.count
+        var first = rawItems.count
+        for id in ids {
+            if let offset = rawOffsets[id], offset < first { first = offset }
+        }
+        if first < rawItems.count {
+            // Keep the untouched prefix and compact the affected suffix;
+            // rebuild the offset for each moved survivor once.
+            var destination = first
+            for source in first..<rawItems.count {
+                let id = rawItems[source].publishedFileId
+                if ids.contains(id) {
+                    rawOffsets.removeValue(forKey: id)
+                } else {
+                    if source != destination {
+                        rawItems[destination] = rawItems[source]
+                    }
+                    rawOffsets[id] = destination
+                    destination += 1
+                }
+            }
+            rawItems.removeSubrange(destination...)
+        }
+        firstPageIDs.removeAll { ids.contains($0) }
+        partialErrors.removeAll { ids.contains($0.publishedFileId) }
+        refreshedAt = nil
+        nextPage = max(1, nextPage - ids.count)
+    }
+
     /// 来源 → 统一排序键（SK0.1 实测可用的四个排序）。
     static func sort(for source: SteamWorkshopSource) -> SteamWorkshopQuerySort {
         switch source {
