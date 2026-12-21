@@ -253,7 +253,7 @@ App 以 10–120 整数保存动画帧率，Scene 启动和热更新沿原数值
 | 组件 | 主要源码 | 状态与资源边界 |
 |---|---|---|
 | 属性 / Timeline | `Systems/Properties/`、`Systems/Timeline/` | prepared definitions/曲线与实例 current/anchor 分开 |
-| SceneScript | `Systems/Script/` | 同场景 VM domain；typed mutation、owner、job 与 handle 各有实际寿命。冷准备只在失败 owner 或明确关闭的路由需要保留作者值时重建 fallback 定义，随后由帧 schema 消费，不在 LaunchContext 留第二份清单。同一 VM 冷准备重用已安装的作者图层值时，借安装期 world projection 证明图层值和正交高度未变；独立值和拓扑替换后的 projection 仍沿原 catalog identity 与合法性校验。帧快照的相机向量、图层缩放、角度、颜色和动态原点按固定三个 Double 借给同步复制的 C setter，不为这些值构造变长数组；未变图层、分量补默认值、角度单位、失败与回滚由原发布合同决定。 |
+| SceneScript | `Systems/Script/` | 同场景 VM domain；typed mutation、owner、job 与 handle 各有实际寿命。冷准备只在失败 owner 或明确关闭的路由需要保留作者值时重建 fallback 定义，随后由帧 schema 消费，不在 LaunchContext 留第二份清单。同一 VM 冷准备重用已安装的作者图层值时，借安装期 world projection 证明图层值和正交高度未变；独立值和拓扑替换后的 projection 仍沿原 catalog identity 与合法性校验。向量 owner 构造和 pass 准入仅借作者描述符；运行期只持相机原点输入的已准入图层 ID。Cursor 登记借已构造 owner 的同一图层身份，真实几何仍由原 cursor 路径验证。VM 目录与诊断仍按原范围持有所需作者数据。帧快照的相机向量、图层缩放、角度、颜色和动态原点按固定三个 Double 借给同步复制的 C setter，不为这些值构造变长数组；未变图层、分量补默认值、角度单位、失败与回滚由原发布合同决定。 |
 | 动态文字 | `Systems/Text/SceneDynamicTextTextureStore*` | Session producer 每层一次持最新、在途与已就绪代次；作者字段或拓扑改动才重排动态更新对象，移除字段时用作者值恢复一次。已就绪纹理和定位在实际完成或退休时更新一条发布，普通帧借同一份值快照；失败保原 raster。关闭时放开本 Store 的旧 raster；已交的快照仍持各自纹理、在途栅格仍等实际结束。每屏 prepared/submitted 几何、clone 模板及排空边界不变 |
 | 粒子 | `Systems/Particles/`、`Rendering/Particles/` | Surface CPU 实例/RNG/child 与 GPU buffer/slot 分开；批次是值 |
 | Puppet / 模型 | `Systems/Puppet/`、`Rendering/Geometry/` | 准入的骨命令按层保留回调顺序，各 Surface 只消费自己层，并直接拆出 Float 矩阵列，保原实例级骨索引、物理与 RenderFrame。每份准备好的 Puppet 网格按作者顺序持有一份已通过 evaluator 的 Single 创建清单；作者层与默认克隆共用它，只有已求值的 pose 才交给现有实例注册，原同名歧义、ID 与逐层状态不变。View 持 GPU 几何 |

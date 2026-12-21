@@ -75,22 +75,13 @@ nonisolated extension SceneScriptVectorProgram {
                   !binding.owner.exportedCursorEvents.isEmpty else {
                 return nil
             }
-            let layerID: Int
+            // Construction validates each bound owner against the same authored catalog.
             switch binding.definition.target {
-            case .camera(.origin):
-                guard let sourceLayerID = binding.owner.layerID else { return nil }
-                layerID = sourceLayerID
-            case let .layer(value, _), let .text(value, _), let .particle(value, _),
-                 let .effectConstant(value, _, _, _),
-                 let .materialConstant(value, _, _, _),
-                 let .effectVisibility(value, _):
-                layerID = value
-            default:
-                return nil
+            case .camera(.origin), .layer, .text, .particle, .effectConstant,
+                 .materialConstant, .effectVisibility: break
+            default: return nil
             }
-            guard descriptor.layers.contains(where: {
-                      $0.id == layerID
-                  }) else { return nil }
+            guard let layerID = binding.owner.layerID else { return nil }
             return .init(
                 layerID: layerID,
                 authoredOrdinal: binding.authoredOrdinal,

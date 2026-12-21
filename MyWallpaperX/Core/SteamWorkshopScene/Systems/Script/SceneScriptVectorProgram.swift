@@ -11,7 +11,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
     private var evaluationBindingIndices: [Int]
     let domain: SceneScriptQuickJSDomain?
     let generation: UInt64
-    let descriptor: SceneRenderDescriptor
+    let cameraOriginInputLayerID: Int?
     private let userPropertyKinds: [String: SceneUserPropertyKind]
     private(set) var disabledTargets: Set<SceneDynamicTarget> = [] {
         didSet { if disabledTargets != oldValue { domain?.systemInputConsumersChanged = true } }
@@ -45,13 +45,13 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
     }
     private init(
         domain: SceneScriptQuickJSDomain?,
-        descriptor: SceneRenderDescriptor,
+        cameraOriginInputLayerID: Int?,
         bindings: [SceneScriptVectorBinding],
         generation: UInt64,
         userPropertyDefinitions: [SceneUserPropertyDefinition]
     ) {
         self.domain = domain
-        self.descriptor = descriptor
+        self.cameraOriginInputLayerID = cameraOriginInputLayerID
         self.bindings = bindings
         evaluationBindingIndices = Array(bindings.indices)
         self.generation = generation; definitions = bindings.map(\.definition)
@@ -91,7 +91,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
         )
         _ = program.instantiatePassOwners(
             projection: projection,
-            admittedTargets: projection.passTargets,
+            admittedTargets: projection.passTargets, descriptor: descriptor,
             budget: budget
         )
         return program
@@ -129,7 +129,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
         )
         guard let domain else {
             let program = SceneScriptVectorProgram(
-                domain: nil, descriptor: descriptor,
+                domain: nil, cameraOriginInputLayerID: descriptor.camera.default2DOriginInputLayerID,
                 bindings: [], generation: generation,
                 userPropertyDefinitions: userPropertyDefinitions
             )
@@ -151,7 +151,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
             let failure = (error as? SceneScriptScalarRuntimeFailure)
                 ?? .invalidArgument(String(describing: error))
             let program = SceneScriptVectorProgram(
-                domain: nil, descriptor: descriptor,
+                domain: nil, cameraOriginInputLayerID: descriptor.camera.default2DOriginInputLayerID,
                 bindings: [], generation: generation,
                 userPropertyDefinitions: userPropertyDefinitions
             )
@@ -165,7 +165,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
             )
         }
         let program = SceneScriptVectorProgram(
-            domain: domain, descriptor: descriptor,
+            domain: domain, cameraOriginInputLayerID: descriptor.camera.default2DOriginInputLayerID,
             bindings: [],
             generation: generation,
             userPropertyDefinitions: userPropertyDefinitions
@@ -173,9 +173,8 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
         let construction = program.instantiateCandidates(
             projection.uniqueCandidates.filter {
                 requestedTargets.contains($0.definition.target)
-            },
-            budget: budget,
-            constructionWork: constructionWork
+            }, descriptor: descriptor,
+            budget: budget, constructionWork: constructionWork
         )
         let instantiatedTargets = Set(program.definitions.map(\.target))
             .intersection(requestedTargets)
@@ -191,6 +190,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
     func instantiatePassOwners(
         projection: SceneScriptVectorCandidateCatalog,
         admittedTargets: Set<SceneDynamicTarget>,
+        descriptor: SceneRenderDescriptor,
         budget: SceneScriptScalarBudget = .default,
         constructionWork: SceneScriptConstructionWorkBudget? = nil
     ) -> SceneScriptVectorPassCompilation {
@@ -199,7 +199,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
             requestedTargets.contains($0.definition.target)
         }
         let construction = instantiateCandidates(
-            candidates,
+            candidates, descriptor: descriptor,
             budget: budget,
             constructionWork: constructionWork
         )
@@ -215,6 +215,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
     }
     private func instantiateCandidates(
         _ candidates: [SceneScriptVectorCandidate],
+        descriptor: SceneRenderDescriptor,
         budget: SceneScriptScalarBudget,
         constructionWork: SceneScriptConstructionWorkBudget? = nil
     ) -> (
@@ -816,7 +817,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
                 if targetFilter == nil {
                     SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(callbackLayerMutations,
                         into: &currentInputs,
-                        cameraOriginInputLayerID: descriptor.camera.default2DOriginInputLayerID)
+                        cameraOriginInputLayerID: cameraOriginInputLayerID)
                 }
                 if binding.hasCurrentAnimation, evaluation.valueFollowsInput, !initializesValue {
                     timelineInputTargets.insert(target)

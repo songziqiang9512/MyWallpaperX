@@ -424,6 +424,9 @@
     {
       "id": "scene-script-layer-order",
       "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptVectorProgram+Registrations.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptMediaFrameCoordinator.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptQuickJSProgramCandidate.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptLayerRuntimeDescriptorBridge.swift",
         "script/tests/scene/test_scene_dependency_visibility_owner.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h",

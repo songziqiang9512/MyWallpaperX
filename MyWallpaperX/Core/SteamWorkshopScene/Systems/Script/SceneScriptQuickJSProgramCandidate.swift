@@ -342,7 +342,7 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
             let passConstruction = vectorConstruction.program
                 .instantiatePassOwners(
                     projection: vectorProjection,
-                    admittedTargets: requestedPassTargets,
+                    admittedTargets: requestedPassTargets, descriptor: authoredDescriptor,
                     budget: budget,
                     constructionWork: constructionWork
                 )

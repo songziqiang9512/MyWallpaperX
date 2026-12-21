@@ -121,7 +121,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                     if !effect.isEmpty { effects.append(effect) }
                     SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(effect.layerMutations,
                         into: &currentVectorInputs,
-                        cameraOriginInputLayerID: vectorProgram.descriptor.camera.default2DOriginInputLayerID)
+                        cameraOriginInputLayerID: vectorProgram.cameraOriginInputLayerID)
                 }
             case let .failure(failure):
                 failures[target] = failure
@@ -168,7 +168,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
         for effect in priorOwnerEffects {
             SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(effect.layerMutations,
                 into: &currentVectorInputs,
-                cameraOriginInputLayerID: vectorProgram.descriptor.camera.default2DOriginInputLayerID)
+                cameraOriginInputLayerID: vectorProgram.cameraOriginInputLayerID)
         }
         var vector = VectorAccumulator()
         var string = StringAccumulator()
@@ -235,7 +235,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                 vector.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
-                    cameraOriginInputLayerID: vectorProgram.descriptor.camera.default2DOriginInputLayerID)
+                    cameraOriginInputLayerID: vectorProgram.cameraOriginInputLayerID)
             case .string:
                 let frameResult = stringProgram.evaluate(
                     inputs: stringInputs,
@@ -261,7 +261,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                 string.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
-                    cameraOriginInputLayerID: vectorProgram.descriptor.camera.default2DOriginInputLayerID)
+                    cameraOriginInputLayerID: vectorProgram.cameraOriginInputLayerID)
             case .scalar:
                 let frameResult = scalarProgram.evaluate(
                     inputs: scalarInputs,
@@ -287,7 +287,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                 scalar.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
-                    cameraOriginInputLayerID: vectorProgram.descriptor.camera.default2DOriginInputLayerID)
+                    cameraOriginInputLayerID: vectorProgram.cameraOriginInputLayerID)
             }
         }
 

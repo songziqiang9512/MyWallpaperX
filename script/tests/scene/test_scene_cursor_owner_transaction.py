@@ -417,8 +417,62 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         program.finalizeLayerMutations(committing:true);owner.commitLayerMutations()
         return [first.failures.count,total,delta,next.failures.count,nextDelta]
     }
+    static func cameraBinding(_ id: Int, _ source: String, field: String, value: String) -> SceneScriptBindingIR {
+        .init(source: source, owner: .init(kind: .object, objectIndex: id-1, objectID: id,
+            effectIndex: nil, effectID: nil, passIndex: nil, passID: nil),
+            targetPath: [.key("objects"), .index(id-1), .key(field)],
+            properties: [:], authoredValue: .string(value), valueType: .string, wrapperKeys: ["script", "value"])
+    }
+    static func retainedCameraRoute() throws -> [[String]] {
+        var resultByID: [[String]] = []
+        let frame = SceneScriptFrameInput(timing: .init(wallDate: Date(timeIntervalSince1970: 0),
+            simulationFrameTime: 0.016, sceneTime: 1))
+        let origin = SceneDynamicTarget.camera(.origin)
+        for id in [1,2] {
+            var descriptor = SceneRenderDescriptor(layers: (1...2).map { id in
+                SceneRenderDescriptor.Layer(id:id,layerIndex:id-1,name:"layer\(id)",visible:true,
+                    originXYZ:[0,0,500],scaleXYZ:[1,1,1],alpha:1,effects:[],sizeWH:[100,100])
+            })
+            descriptor.camera.default2DOriginInputLayerID = id
+            descriptor.camera.default2DInputLayerID = id
+            descriptor.camera.orthoHeight = 1080
+            descriptor.camera.orthoWidth = 1920
+            let source = "export function update(v){return new Vec3(v.x+1,v.y,v.z);} export function cursorClick(e){thisLayer.alpha=0.5;}"
+            let bindings = [cameraBinding(1, source, field:"origin",value:"0 0 500"),
+                            cameraBinding(2, source, field:"origin",value:"0 0 500")]
+            let projection = SceneScriptVectorProgram.project(descriptor: descriptor, scriptBindings: bindings)
+            let prepared = try SceneScriptQuickJSProgramCandidate.compile(authoredDescriptor: descriptor,
+                runtimeDescriptor: descriptor, scriptBindings: bindings, vectorProjection: projection,
+                userPropertyDefinitions: [], timelineTargets: [], scalarExcludedTargets: [], stringExcludedTargets: [],
+                admittedVectorPassTargets: [], generation: 17)
+            let vector = prepared.vectorProgram
+            precondition(vector.inputTargets.contains(origin))
+            precondition(prepared.constructionReport.isComplete)
+            let registrations = vector.cursorOwnerRegistrations.map { "\($0.layerID):\($0.target == origin)" }
+            precondition(registrations.count == 2)
+            let other = SceneDynamicTarget.layer(layerID: id == 1 ? 2 : 1, field: .origin)
+            let seed: [SceneDynamicTarget: SceneDynamicValue] = [origin:.vector3(0,0,500), other:.vector3(4,0,500)]
+            let coordinator = SceneScriptMediaFrameCoordinator(vectorProgram: vector,
+                stringProgram: prepared.stringProgram, scalarProgram: prepared.scalarProgram)
+            let mutation = SceneScriptLayerMutation(kind: .upsert, isDynamic: false, fields: [.origin],
+                layerID: id,orderIndex:id-1,visible:true,alpha:1,origin:.init(30,20,700),scale:.init(1,1,1),
+                angles:.zero,color:.zero,pointSize:0,text:"",font:"",assetPath:nil)
+            let effect = SceneScriptOwnerEffects(ownerTarget: other, materialFunctionMutations:[],animationMutations:[],
+                layerMutations:[mutation],mediaPlaybackCommands:[])
+            let result = coordinator.evaluate(vectorInputs:seed, stringInputs:[:],scalarInputs:[:],
+                effectivePropertyValues:[:],frame:frame,userPropertiesJSON:"{}",events:.empty,audioSpectrum:.silent,
+                priorOwnerEffects:[effect])
+            let resultValues = result.vector.values
+            precondition(result.vector.failures.isEmpty)
+            let camera = resultValues[origin]
+            precondition(camera == .vector3(31,20,700))
+            resultByID.append(registrations)
+        }
+        return resultByID
+    }
     static func main() throws {
         var out:[String:Any] = [:]
+        out["retainedCameraRoute"] = try retainedCameraRoute()
         let drag = """
             let held=false;
             export function cursorDown(){ held=true; }
@@ -580,6 +634,9 @@ class CursorOwnerTransactionTests(unittest.TestCase):
                 extra_swift_sources=(SCENE / "Systems/Script/SceneScriptMediaFrameCoordinator.swift",))
             run=subprocess.run([str(binary)],capture_output=True,text=True,check=True)
             cls.result=json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_camera_origin_routes_to_its_owned_layer_after_preparation(self):
+        self.assertEqual(self.result["retainedCameraRoute"], [["1:true", "2:false"], ["1:false", "2:true"]])
 
     def test_rejected_same_layer_target_retries_exact_input_without_replaying_peer(self):
         self.assertEqual(self.result["first"],[1,0,100]);self.assertEqual(self.result["firstPeer"],[1,0,100])

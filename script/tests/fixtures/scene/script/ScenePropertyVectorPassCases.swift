@@ -371,7 +371,7 @@ extension Harness {
                     rejectedTargets: [], generation: 240)
                 let value = construction.program
                 let pass = value.instantiatePassOwners(projection: projection,
-                    admittedTargets: projection.passTargets)
+                    admittedTargets: projection.passTargets, descriptor: descriptor)
                 constructionFailures += (Array(construction.failures.values) + Array(pass.failures.values))
                     .map { String(describing: $0) }
                 fixture.retained.append(value)

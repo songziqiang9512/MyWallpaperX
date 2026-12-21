@@ -379,7 +379,7 @@ enum Harness {
         )
         _ = routeProgram.instantiatePassOwners(
             projection: routeProjection,
-            admittedTargets: routePassTargets
+            admittedTargets: routePassTargets, descriptor: descriptor
         )
         let routeFallbackDefinitions =
             SceneScriptVectorMediaRouteState.disableGeneric
