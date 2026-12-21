@@ -139,11 +139,9 @@ nonisolated final class SceneParticleChildRuntime {
         sceneIsOrthographic: Bool,
         worldSpaceFrame: SceneParticleWorldSpaceFrame?,
         rootInstanceOverride: SceneParticleInstanceOverride?,
-        initialDynamicInstanceValues: SceneDynamicParticleValues? = nil,
+        initialDynamicValues: SceneDynamicSnapshot,
         controlPointFrame: SceneParticleControlPointFrame? = nil,
         rootTranslationOffset: SIMD3<Double> = .zero,
-        initialDynamicControlPoints: [Int: SIMD3<Double>] = [:],
-        initialDynamicControlPointAngles: [Int: SIMD3<Double>] = [:],
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0
     ) {
@@ -164,14 +162,22 @@ nonisolated final class SceneParticleChildRuntime {
 #if DEBUG
         var performance = expansion.performanceDetails
 #endif
-        let staticTemplateIndices = preparedTemplates.indices.filter {
-            preparedTemplates[$0].depth == 1 && preparedTemplates[$0].trigger == .staticChild
-        }
         var staticCapacity = Self.maximumParticlesPerDepth
         var staticRopeExpansionCapacity =
             SceneParticleChildTemplateSupport.maximumStaticRopeExpansionSegments
-        for (offset, index) in staticTemplateIndices.enumerated() {
+        // Root-only or dormant child graphs consume no cold snapshot queries.
+        lazy var initialInputs = (
+            values: initialDynamicValues.particleInstanceValues(layerID: layerID),
+            points: initialDynamicValues.particleControlPoints(layerID: layerID),
+            angles: initialDynamicValues.particleControlPointAngles(layerID: layerID)
+        )
+        var nextStaticOrdinal: UInt64 = 0
+        for index in preparedTemplates.indices {
             var template = preparedTemplates[index]
+            guard template.depth == 1, template.trigger == .staticChild else { continue }
+            // Failed static reservations still keep their ordinal in the authored stream.
+            let ordinal = nextStaticOrdinal
+            nextStaticOrdinal &+= 1
             guard initialSystems.count < SceneParticleChildLifecycle.maximumSystemsPerDepth,
                   template.particleBudget <= staticCapacity else {
 #if DEBUG
@@ -210,19 +216,19 @@ nonisolated final class SceneParticleChildRuntime {
             let simulator = template.simulator(
                 seed: UInt64(bitPattern: Int64(layerID))
                     ^ UInt64(template.index &+ 1) &* 0xBF58_476D_1CE4_E5B9
-                    ^ UInt64(offset), timing: .init(sceneTime: initialSceneTime),
+                    ^ ordinal, timing: .init(sceneTime: initialSceneTime),
                 sceneIsOrthographic: sceneIsOrthographic,
-                dynamicInstanceValues: initialDynamicInstanceValues,
+                dynamicInstanceValues: initialInputs.values,
                 origin: origin,
                 controlPointFrame: controlPointFrame,
                 worldSpaceFrameOverride: worldSpaceFrame,
                 rootTranslationOffset: rootTranslationOffset,
                 initialDynamicControlPoints: Self.controlPointValues(
                     for: template, origin: origin,
-                    pointerLocalPosition: nil, dynamicControlPoints: initialDynamicControlPoints,
+                    pointerLocalPosition: nil, dynamicControlPoints: initialInputs.points,
                     rootTranslationOffset: rootTranslationOffset
                 ),
-                initialDynamicControlPointAngles: initialDynamicControlPointAngles,
+                initialDynamicControlPointAngles: initialInputs.angles,
                 initialAudioInput: initialAudioInput
             )
             initialSystems.append(SceneParticleChildSystem(
@@ -240,27 +246,20 @@ nonisolated final class SceneParticleChildRuntime {
             initialNextSystemID &+= 1
         }
         templates = preparedTemplates
-        requiredPipelineVariants = Set(preparedTemplates.flatMap { $0.renderers }.map {
-            .init(isRefraction: $0.refraction != nil, blendMode: $0.renderState.blendMode,
-                  usesDepthAttachment: $0.renderState.depthWriteEnabled)
-        })
-        templatesByIndex = Dictionary(
-            preparedTemplates.map { ($0.index, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        templatesBySelection = Dictionary(
-            grouping: preparedTemplates,
-            by: {
-                TemplateSelectionKey(
-                    trigger: $0.trigger,
-                    depth: $0.depth,
-                    parentAssetPath: $0.parentAssetPath
-                )
-            }
-        )
+        var pipelineVariants: Set<SceneParticlePipelineVariant> = []
+        var templatesByIndex = [Int: SceneParticleChildTemplate](minimumCapacity: preparedTemplates.count)
+        var templatesBySelection: [TemplateSelectionKey: [SceneParticleChildTemplate]] = [:]
         // Output keys are launch topology; only their instance arrays change per frame.
         for template in preparedTemplates {
+            if templatesByIndex.index(forKey: template.index) == nil {
+                templatesByIndex[template.index] = template
+            }
+            let key = TemplateSelectionKey(trigger: template.trigger,
+                depth: template.depth, parentAssetPath: template.parentAssetPath)
+            templatesBySelection[key, default: []].append(template)
             for renderer in template.renderers {
+                pipelineVariants.insert(.init(isRefraction: renderer.refraction != nil,
+                    blendMode: renderer.renderState.blendMode, usesDepthAttachment: renderer.renderState.depthWriteEnabled))
                 instanceScratch[.init(templateIndex: template.index, rendererIndex: renderer.index)] = []
             }
 #if DEBUG
@@ -275,6 +274,9 @@ nonisolated final class SceneParticleChildRuntime {
             }
 #endif
         }
+        self.templatesByIndex = templatesByIndex
+        self.templatesBySelection = templatesBySelection
+        requiredPipelineVariants = pipelineVariants
         unsupportedDetails = expansion.unsupportedDetails
         handlesAllChildren = expansion.handledRootChildren == rootAsset.definition.children.count
         hasPointerControlPointConsumer = preparedTemplates.contains {
@@ -289,10 +291,10 @@ nonisolated final class SceneParticleChildRuntime {
 #if DEBUG
         performanceDetails = performance
 #endif
-        if !nestedParentPaths.isEmpty {
+        if !initialSystems.isEmpty, !nestedParentPaths.isEmpty {
             let input = FrameInputs(delta: 0, timing: .init(sceneTime: initialSceneTime),
-                dynamicInstanceValues: initialDynamicInstanceValues, pointerLocalPosition: nil,
-                dynamicControlPoints: initialDynamicControlPoints, dynamicControlPointAngles: initialDynamicControlPointAngles,
+                dynamicInstanceValues: initialInputs.values, pointerLocalPosition: nil,
+                dynamicControlPoints: initialInputs.points, dynamicControlPointAngles: initialInputs.angles,
                 audioInput: initialAudioInput, worldSpaceFrame: worldSpaceFrame, controlPointFrame: controlPointFrame,
                 rootTranslationOffset: rootTranslationOffset, allowsEmission: true)
             for system in initialSystems {

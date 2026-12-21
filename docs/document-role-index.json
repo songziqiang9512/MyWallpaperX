@@ -1067,10 +1067,10 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0c671eb820fecfbaa4cc41622bad1d6da94d49a6927dc56bbc98f9498d04a34e",
+        "sourceSHA256": "171e41c27e561621776deda9a94fa30a6cc740ed93cb1df2ba250998c02b5679",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册/取时、TEX 批量命令与 Puppet cadence 的状态和当前帧交接。另复核零／单／多屏 Sprite 取时、纯 Atlas 跳过源编码及多图 TEX 的原顺序。另核普通视频按设备冻结图层绑定、首帧 incarnation 与脚本 metadata 的独立寿命。另核无活动 Sound 时跳过 gain 读取，空已提交值直接使用空集合，不跳过帧或属性提交。另外核对来源材质直连、模板别名与共享 Graph 帧输入。 另核 Sprite 同源准确时长与活动采样表的分工、多图 TEX 只供编码的源裁剪投影。",
-        "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。Sprite 本次只验 Linux 双档时钟和受控源编码，不代替现场多屏、热插拔或 Metal 真画面。普通视频以 Linux 受控 Registry 对照为限，AVFoundation 原生多屏、断开重入与首帧画面留待补验。Sound 为 Linux 受控消费路径；原生 AVFoundation AVPlayer 暂停、静音恢复与实际可听音量待验。新的路由证据为 Linux 双屏受控入口，原生图形设备与真实捕获未验。 新 Sprite 仅为 Linux Swift 时间及多图布局对照，macOS Metal/MPS 不同裁剪和真实帧像素待验。"
+        "scope": "核对组件职责的导航与源码入口，以及 Sprite 注册/取时、TEX 批量命令与 Puppet cadence 的状态和当前帧交接。另复核零／单／多屏 Sprite 取时、纯 Atlas 跳过源编码及多图 TEX 的原顺序。另核普通视频按设备冻结图层绑定、首帧 incarnation 与脚本 metadata 的独立寿命。另核无活动 Sound 时跳过 gain 读取，空已提交值直接使用空集合，不跳过帧或属性提交。另外核对来源材质直连、模板别名与共享 Graph 帧输入。 另核 Sprite 同源准确时长与活动采样表的分工、多图 TEX 只供编码的源裁剪投影。另核粒子冷启动不构造空子运行时、惰性读取启动属性与子模板一次建索引。",
+        "limitations": "导航核对不代表 App、GPU、官方对照或整机性能验收。Sprite 本次只验 Linux 双档时钟和受控源编码，不代替现场多屏、热插拔或 Metal 真画面。普通视频以 Linux 受控 Registry 对照为限，AVFoundation 原生多屏、断开重入与首帧画面留待补验。Sound 为 Linux 受控消费路径；原生 AVFoundation AVPlayer 暂停、静音恢复与实际可听音量待验。新的路由证据为 Linux 双屏受控入口，原生图形设备与真实捕获未验。 新 Sprite 仅为 Linux Swift 时间及多图布局对照，macOS Metal/MPS 不同裁剪和真实帧像素待验。粒子启动 Linux 只核 CPU 和作者顺序；原生子纹理、首帧和实际作品待验。"
       }
     },
     {

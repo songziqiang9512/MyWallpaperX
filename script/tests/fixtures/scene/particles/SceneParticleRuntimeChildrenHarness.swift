@@ -466,6 +466,25 @@ extension Harness {
             result["continuous" + String(flags)] = observe(continuous,
                 continuous.advance(by: 0.1, dynamicValues: dynamic))
         }
+        // A root with no children still consumes its own initial snapshot.
+        try writeParticle("particles/root.json", material: "materials/shared.json",
+            velocityX: 2, lifetime: 10, startTime: 0.1, rate: 0, instantaneous: 2,
+            under: directory)
+        let rootOnly = SceneParticleRuntime(descriptor: .init(
+            layers: [layer(91, "particles/root.json", particleSize: 2)],
+            renderOrderLayerIDs: [91], materialPasses: [.init(
+                materialPath: "materials/shared.json", shaderPath: "genericparticle",
+                texturePaths: ["shared.png"], blending: "additive")]),
+            cacheDirectory: directory, device: device, initialDynamicValues: dynamic)
+        let rootFacts = rootOnly.frameSnapshot().layers.first
+        result["rootOnlyCold"] = [
+            "hasChild": rootFacts?.child != nil,
+            "rootCount": rootOnly.lifecycleSnapshot.rootParticleCount,
+            "childSystems": rootOnly.lifecycleSnapshot.childSystemCount,
+            "firstVelocity": rootFacts?.root?.simulator.particles.first?.velocity.x ?? -1,
+        ]
+        let eventOnly = try make("eventspawn", warm: true, initial: dynamic)
+        result["eventChildrenInitialSystems"] = eventOnly.lifecycleSnapshot.childSystemCount
         let warm = try make(warm: true, initial: dynamic)
         result["prewarm"] = observe(warm, warm.advance(by: 0, dynamicValues: dynamic))
         let container = try make(container: true)

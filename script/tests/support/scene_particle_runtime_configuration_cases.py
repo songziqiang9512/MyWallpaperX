@@ -93,6 +93,17 @@ class SceneParticleRuntimeConfigurationCases:
                 with self.subTest(configuration=configuration, name=name):
                     self.assertTrue(value, result)
 
+    def test_initial_particle_inputs_keep_root_only_and_dormant_children_independent(self) -> None:
+        for configuration in ("debug", "release"):
+            with self.subTest(configuration=configuration):
+                result = self.run_harness("child-instance-override-synthetic", configuration=configuration)
+                self.assertEqual(result["rootOnlyCold"], {
+                    "hasChild": False, "rootCount": 2, "childSystems": 0, "firstVelocity": 6,
+                })
+                self.assertEqual(result["eventChildrenInitialSystems"], 0)
+                self.assertGreater(result["prewarm"]["count"], 0)
+                self.assertAlmostEqual(result["prewarm"]["velocity"], 6)
+
     def test_synthetic_nested_children_follow_depth_limit_and_budget(self) -> None:
         result = self.run_harness("nested-synthetic")
         self.assertEqual(result["trailCounts"], [0, 1, 2, 3, 4, 4])

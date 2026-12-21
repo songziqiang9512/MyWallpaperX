@@ -167,7 +167,7 @@ nonisolated extension SceneParticleRuntime {
     /// event children still require a root simulator and therefore fail closed.
     func admitsChildOnlyContainer(
         _ definition: SceneParticleDefinition,
-        childRuntime: SceneParticleChildRuntime,
+        childRuntime: SceneParticleChildRuntime?,
         layerID: Int,
         path: String
     ) -> Bool {
@@ -183,8 +183,8 @@ nonisolated extension SceneParticleRuntime {
             }
         let accepted = !rendererMalformed
             && staticChildren
-            && childRuntime.hasTemplates
-            && childRuntime.handlesAllChildren
+            && childRuntime?.hasTemplates == true
+            && childRuntime?.handlesAllChildren == true
         guard accepted else {
 #if DEBUG
             addDiagnostic(

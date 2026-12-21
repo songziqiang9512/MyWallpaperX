@@ -349,7 +349,7 @@ nonisolated final class SceneParticleRuntime {
             }
             let initialControlPointFrame = needsInitialPointFrames ? SceneParticleControlPointFrame(
                 worldFrame: initialFrames()[layer.id], sceneOrthoHeight: descriptor.camera.orthoHeight) : nil
-            let childRuntime = SceneParticleChildRuntime(
+            let childRuntime = asset.definition.children.isEmpty ? nil : SceneParticleChildRuntime(
                 layerID: layer.id,
                 rootAsset: asset,
                 graph: graph,
@@ -359,15 +359,13 @@ nonisolated final class SceneParticleRuntime {
                 sceneIsOrthographic: descriptor.camera.authoredOrthographicProjectionActive == true,
                 worldSpaceFrame: worldSpaceFrame,
                 rootInstanceOverride: layer.particleInstanceOverride,
-                initialDynamicInstanceValues: initialDynamicValues.particleInstanceValues(layerID: layer.id),
+                initialDynamicValues: initialDynamicValues,
                 controlPointFrame: initialControlPointFrame,
                 rootTranslationOffset: translation?.frame.birthPositionOffset ?? .zero,
-                initialDynamicControlPoints: initialDynamicValues.particleControlPoints(layerID: layer.id),
-                initialDynamicControlPointAngles: initialDynamicValues.particleControlPointAngles(layerID: layer.id),
                 initialAudioInput: initialAudioInput, initialSceneTime: initialSceneTime
             )
 #if DEBUG
-            for detail in childRuntime.unsupportedDetails {
+            for detail in childRuntime?.unsupportedDetails ?? [] {
                 addDiagnostic(
                     kind: .childSystemsUnsupported,
                     layerID: layer.id,
@@ -375,7 +373,7 @@ nonisolated final class SceneParticleRuntime {
                     detail: detail
                 )
             }
-            for detail in childRuntime.performanceDetails {
+            for detail in childRuntime?.performanceDetails ?? [] {
                 addDiagnostic(
                     kind: .simulationLimitation,
                     layerID: layer.id,
@@ -384,7 +382,7 @@ nonisolated final class SceneParticleRuntime {
                 )
             }
 #endif
-            let retainedChildRuntime = childRuntime.hasTemplates ? childRuntime : nil
+            let retainedChildRuntime = childRuntime?.hasTemplates == true ? childRuntime : nil
             if asset.definition.renderers.isEmpty {
                 guard admitsChildOnlyContainer(
                     asset.definition,
@@ -400,12 +398,12 @@ nonisolated final class SceneParticleRuntime {
                     childRuntime: retainedChildRuntime
                 ))
                 if let translation { rootWorldTranslationPlans[layer.id] = translation.plan }
-                if childRuntime.hasPointerControlPointConsumer {
+                if childRuntime?.hasPointerControlPointConsumer == true {
                     pointerDemands.insert(layer.id)
                 }
                 if asset.definition.flags.isWorldSpace
                     || asset.definition.operators.contains(where: \.isWorldSpaceMovement)
-                    || childRuntime.hasWorldSpaceFrameConsumer {
+                    || childRuntime?.hasWorldSpaceFrameConsumer == true {
                     worldSpaceDemandLayerIDs.insert(layer.id)
                 }
                 continue
@@ -456,7 +454,7 @@ nonisolated final class SceneParticleRuntime {
                 rootPrewarms.append((rootRender.simulator, initialBoundsFrame, key))
             }
 #if DEBUG
-            rootDiagnosticLayers.append((layers.count, childRuntime.handlesAllChildren))
+            rootDiagnosticLayers.append((layers.count, childRuntime?.handlesAllChildren ?? true))
 #endif
             layers.append(SceneParticleLayerRuntime(
                 layerID: layer.id,
@@ -467,12 +465,12 @@ nonisolated final class SceneParticleRuntime {
             ))
             if let translation { rootWorldTranslationPlans[layer.id] = translation.plan }
             if !rootRender.pointerControlPointIdentities.isEmpty
-                || childRuntime.hasPointerControlPointConsumer {
+                || childRuntime?.hasPointerControlPointConsumer == true {
                 pointerDemands.insert(layer.id)
             }
             if asset.definition.flags.isWorldSpace
                 || asset.definition.operators.contains(where: \.isWorldSpaceMovement)
-                || childRuntime.hasWorldSpaceFrameConsumer {
+                || childRuntime?.hasWorldSpaceFrameConsumer == true {
                 worldSpaceDemandLayerIDs.insert(layer.id)
             }
         }
