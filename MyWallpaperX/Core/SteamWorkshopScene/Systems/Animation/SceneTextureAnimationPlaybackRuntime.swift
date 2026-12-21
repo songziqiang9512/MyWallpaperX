@@ -15,20 +15,18 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
 
     nonisolated private struct Definition: Equatable {
         let sourceIdentity: String
-        // Share the immutable atlas buffers. Durations still distinguish sources
-        // whose cumulative end times happen to round to the same Float values.
-        let frameDurations: [Float]
+        // Keep only the sampling timeline on live layers. An author's original
+        // effective durations live in the source-identity row below.
         let frameEndTimes: [Float]
         let duration: Double
 
         init(sourceIdentity: String, animation: SceneSpriteAnimation) {
             self.sourceIdentity = sourceIdentity
-            frameDurations = animation.frameDurations
             frameEndTimes = animation.frameEndTimes
             duration = Double(animation.duration)
         }
 
-        var frameCount: Int { frameDurations.count }
+        var frameCount: Int { frameEndTimes.count }
 
         func normalizedPlaybackTime(_ value: Double) -> Double {
             guard duration > 0 else { return 0 }
@@ -81,7 +79,9 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
     private static let maximumAbsoluteRate = 16.0
     private let lock = NSLock()
     private var definitions: [Int: Definition] = [:]
-    private var definitionsBySource: [String: Definition] = [:]
+    // Preserve the source's exact comparison data even after its last live
+    // consumer retires, but not its separate cumulative sampling allocation.
+    private var sourceFrameDurations: [String: [Float]] = [:]
     private var localStates: [Int: LocalState] = [:]
 
     @discardableResult
@@ -96,15 +96,17 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         )
         lock.lock()
         defer { lock.unlock() }
-        if let existing = definitions[layerID], existing != definition {
+        let existing = definitions[layerID]
+        if let existing, existing != definition {
             return .failure(.conflictingDefinition(layerID: layerID))
         }
-        if let existing = definitionsBySource[sourceIdentity],
-           existing != definition {
+        if let existingDurations = sourceFrameDurations[sourceIdentity],
+           existingDurations != animation.frameDurations {
             return .failure(.conflictingDefinition(layerID: layerID))
         }
         definitions[layerID] = definition
-        definitionsBySource[sourceIdentity] = definition
+        // Share equal values with the latest registration, as before.
+        sourceFrameDurations[sourceIdentity] = animation.frameDurations
         return .success(())
     }
 

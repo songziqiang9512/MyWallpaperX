@@ -287,9 +287,9 @@ enum Harness {
         let cropAnimation = makeAnimatedColorContainer(
             images: [cropImage, cropImage],
             frames: [
-                .init(imageIndex: 0, duration: 0.035, origin: SIMD2(0.5, 0),
+                .init(imageIndex: 0, duration: 1.0 / 32, origin: SIMD2(0.5, 0),
                       xAxis: SIMD2(0.5, 0), yAxis: SIMD2(0, 1)),
-                .init(imageIndex: 1, duration: 0.035, origin: .zero,
+                .init(imageIndex: 1, duration: 1.0 / 16, origin: .zero,
                       xAxis: SIMD2(0.5, 0), yAxis: SIMD2(0, 1)),
             ]
         )
@@ -299,7 +299,9 @@ enum Harness {
         ))
         guard let cropQueue = device.makeCommandQueue() else { throw HarnessError.noDevice }
         var cropPixels: [[UInt8]] = []
-        for time: Float in [0, 0.04, 0, 0.04] {
+        let nextFrame: Float = 1.0 / 32
+        let loopEnd: Float = 3.0 / 32
+        for time in [0, nextFrame.nextDown, nextFrame, loopEnd.nextDown, loopEnd, -nextFrame] {
             let buffer = cropQueue.makeCommandBuffer()!
             let transaction = SceneSourceUpdateTransaction(on: buffer)
             croppedPlayback.encode(playbackTime: time, commandBuffer: buffer, transaction: transaction)
@@ -906,8 +908,8 @@ class SceneBCTextureUploaderTests(unittest.TestCase):
         self.assertEqual(self.result["crossImageFrame0Pixel"], [128, 0, 0, 128])
         self.assertEqual(self.result["crossImageFrame1Pixel"], [0, 64, 0, 64])
         self.assertEqual(self.result["reusedConversionCropPixels"], [
-            [0, 64, 0, 64], [128, 0, 0, 128],
-            [0, 64, 0, 64], [128, 0, 0, 128],
+            [0, 64, 0, 64], [0, 64, 0, 64], [128, 0, 0, 128],
+            [128, 0, 0, 128], [0, 64, 0, 64], [128, 0, 0, 128],
         ])
 
     def test_failed_frame_submission_can_retry_without_overriding_newer_work(self) -> None:

@@ -4,11 +4,8 @@ import MetalPerformanceShaders
 
 nonisolated fileprivate struct SceneMultiImageSpriteFrameRegion {
     let imageIndex: Int
-    let duration: Float
     let sourceX: Int
     let sourceY: Int
-    let width: Int
-    let height: Int
 }
 
 nonisolated fileprivate struct SceneMultiImageSpriteLayout {
@@ -25,6 +22,8 @@ nonisolated fileprivate struct SceneMultiImageSpriteLayout {
         guard !authoredFrames.isEmpty else { return nil }
         var regions: [SceneMultiImageSpriteFrameRegion] = []
         regions.reserveCapacity(authoredFrames.count)
+        var widthForAllFrames = 0
+        var heightForAllFrames = 0
         for frame in authoredFrames {
             guard imageSizes.indices.contains(frame.imageIndex),
                   frame.duration.isFinite, frame.duration >= 0,
@@ -65,35 +64,32 @@ nonisolated fileprivate struct SceneMultiImageSpriteLayout {
                   sourceY + height <= source.height else {
                 return nil
             }
+            if regions.isEmpty {
+                widthForAllFrames = width
+                heightForAllFrames = height
+            } else {
+                guard width == widthForAllFrames, height == heightForAllFrames else { return nil }
+            }
             regions.append(SceneMultiImageSpriteFrameRegion(
                 imageIndex: frame.imageIndex,
-                duration: Self.effectiveDuration(frame.duration),
                 sourceX: sourceX,
-                sourceY: sourceY,
-                width: width,
-                height: height
+                sourceY: sourceY
             ))
-        }
-        guard let first = regions.first,
-              regions.allSatisfy({
-                  $0.width == first.width && $0.height == first.height
-              }) else {
-            return nil
         }
         var totalDuration: Float = 0
         var ends: [Float] = []
         ends.reserveCapacity(regions.count)
-        for frame in regions {
-            let next = totalDuration + frame.duration
+        for frame in authoredFrames {
+            let next = totalDuration + Self.effectiveDuration(frame.duration)
             guard next.isFinite, next > totalDuration else { return nil }
-            ends.append(next)
             totalDuration = next
+            ends.append(next)
         }
         frames = regions
         frameEndTimes = ends
         duration = totalDuration
-        outputWidth = first.width
-        outputHeight = first.height
+        outputWidth = widthForAllFrames
+        outputHeight = heightForAllFrames
     }
 
     private static func effectiveDuration(_ duration: Float) -> Float {

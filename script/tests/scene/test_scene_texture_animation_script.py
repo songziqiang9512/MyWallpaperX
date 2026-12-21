@@ -414,6 +414,13 @@ enum Harness {
         let conflict = runtime.register(layerID: 52, sourceIdentity: "rounded", animation: roundedB)
         facts["distinctDurationsDespiteEqualEndTimes"] = roundedA.frameEndTimes == roundedB.frameEndTimes
             && roundedA.frameDurations != roundedB.frameDurations && isSuccess(accepted) && isFailure(conflict)
+        runtime.retire(layerIDs: [51, 52])
+        let retiredConflict = runtime.register(layerID: 52, sourceIdentity: "rounded", animation: roundedB)
+        facts["roundedConflictAbsentFromLiveLayers"] = isFailure(retiredConflict)
+            && runtime.snapshots(sceneTime: 0.25)[52] == nil
+        facts["sameDurationsRejoinWithOriginalSampling"] = isSuccess(runtime.register(
+            layerID: 51, sourceIdentity: "rounded", animation: roundedA))
+            && runtime.snapshots(sceneTime: 4096)[51]?.currentFrame == 1
         let detached = runtime.apply([.init(layerID: 51, action: .setFrame(1)),
             .init(layerID: 51, action: .pause)], sceneTime: 0)
         let paused = runtime.snapshots(sceneTime: 0.25)[51]
