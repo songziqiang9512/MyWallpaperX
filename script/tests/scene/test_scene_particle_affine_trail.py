@@ -345,6 +345,9 @@ class SceneParticleAffineTrailTests(unittest.TestCase):
         self.assertNotEqual(self.rows["sprite-nonuniform"]["coveredRuns"],
                             self.rows["sprite-nonuniform-rotated"]["coveredRuns"])
 
+    def test_rope_span_joins_preserve_own_and_adjacent_directions(self):
+        self.assertEqual(self.result["ropeSpanJoins"], [True, True, True, True])
+
     def test_rope_displacement_keeps_screen_perpendicular_cross_section(self):
         for value in CASES[15:17]:
             with self.subTest(case=value["name"]):

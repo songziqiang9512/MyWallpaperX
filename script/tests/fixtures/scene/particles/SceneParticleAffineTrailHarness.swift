@@ -96,7 +96,8 @@ enum SceneParticleAffineTrailHarness {
             ))
         }
         return ["extent": extent, "alphaThreshold": 127,
-                "clipDepthSpan": depthHalfExtent * 2, "cases": rows]
+                "clipDepthSpan": depthHalfExtent * 2, "cases": rows,
+                "ropeSpanJoins": ropeSpanJoinContract()]
     }
 
     private static func render(
@@ -340,6 +341,25 @@ enum SceneParticleAffineTrailHarness {
         default:
             throw Failure.malformedCase(value.name)
         }
+    }
+
+    static func ropeSpanJoinContract() -> [Bool] {
+        let definition = SceneParticleDefinitionParser().parse(root: [
+            "material": "self-authored/white.json",
+            "renderer": [["name": "rope", "subdivision": 0]],
+        ])
+        guard let renderer = definition.renderers.first,
+              let plan = SceneParticleRopePlan(renderer: renderer, maximumParticleCount: 3) else { return [] }
+        let start = particle(0, .zero, 1)
+        let bend = particle(1, .init(2, 0, 0), 1)
+        let end = particle(2, .init(2, 3, 0), 1)
+        let geometry = plan.instances(particles: [end, start, bend], layerAlpha: 1)
+        return [
+            geometry.count == 2,
+            geometry.map { SIMD2($0.trailHeadJoin.x, $0.trailHeadJoin.y) } == [.init(0, 3), .init(0, 3)],
+            geometry.map { SIMD2($0.trailTailJoin.x, $0.trailTailJoin.y) } == [.init(2, 0), .init(2, 0)],
+            plan.instances(particles: [start, start, end], layerAlpha: 1).isEmpty,
+        ]
     }
 
     private static func particle(

@@ -130,21 +130,23 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         guard samples.count >= 2 else { return [] }
         var result: [SceneParticleGPUInstance] = []
         result.reserveCapacity(samples.count - 1)
+        var displacement = Self.floatValue(samples[1].value.position - samples[0].value.position)
+        var previousDisplacement = displacement
         for index in 0..<(samples.count - 1) {
             let tail = samples[index]
             let head = samples[index + 1]
-            let displacement = head.value.position - tail.value.position
+            let nextDisplacement = index + 2 < samples.count
+                ? Self.floatValue(samples[index + 2].value.position - head.value.position) : displacement
             if let instance = Self.instance(
                 tail: tail.value, head: head.value,
-                tailUV: tail.outgoingUV, headUV: head.incomingUV,
-                headDirection: index + 2 < samples.count
-                    ? samples[index + 2].value.position - head.value.position : displacement,
-                tailDirection: index > 0
-                    ? tail.value.position - samples[index - 1].value.position : displacement,
+                tailUV: tail.outgoingUV, headUV: head.incomingUV, displacement: displacement,
+                headVector: nextDisplacement, tailVector: previousDisplacement,
                 layerAlpha: safeLayerAlpha
             ) {
                 result.append(instance)
             }
+            previousDisplacement = displacement
+            displacement = nextDisplacement
         }
         return result
     }
@@ -200,11 +202,11 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         head: Sample,
         tailUV: Float,
         headUV: Float,
-        headDirection: SIMD3<Double>,
-        tailDirection: SIMD3<Double>,
+        displacement: SIMD3<Float>,
+        headVector: SIMD3<Float>,
+        tailVector: SIMD3<Float>,
         layerAlpha: Float
     ) -> SceneParticleGPUInstance? {
-        let displacement = floatValue(head.position - tail.position)
         let segmentLength = simd_length(displacement)
         let size = Float((tail.size + head.size) * 0.5)
         guard segmentLength.isFinite, segmentLength > 0.0001,
@@ -213,8 +215,6 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
               Float(head.size).isFinite, Float(tail.size).isFinite else { return nil }
         // An adjacent span can exceed Float range and be discarded while this
         // span remains drawable. Treat that end as open, never publish infinity.
-        let headVector = floatValue(headDirection)
-        let tailVector = floatValue(tailDirection)
         let safeHead = headVector.x.isFinite && headVector.y.isFinite && headVector.z.isFinite
             ? headVector : displacement
         let safeTail = tailVector.x.isFinite && tailVector.y.isFinite && tailVector.z.isFinite
