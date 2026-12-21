@@ -496,7 +496,13 @@ final class SteamWorkshopService: ObservableObject {
         if let index = downloads.firstIndex(where: { $0.id.utf8.elementsEqual(record.id.utf8) }) {
             if downloads[index] != record { downloads[index] = record }
         } else {
-            downloads = (downloads + [record]).sorted { $0.updatedAt > $1.updatedAt }
+            var updated = downloads
+            // Reserve once before editing the independent result; sorting it
+            // in place avoids copying the wide records a second time.
+            updated.reserveCapacity(updated.count + 1)
+            updated.append(record)
+            updated.sort { $0.updatedAt > $1.updatedAt }
+            downloads = updated
         }
     }
 

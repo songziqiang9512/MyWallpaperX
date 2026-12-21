@@ -4592,11 +4592,14 @@
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+DownloadFiltering.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowseControls+Actions.swift",
         "script/tests/fixtures/steam/SteamDownloadSortingHarness.swift",
+        "script/tests/fixtures/steam/SteamInstalledRecordPublicationHarness.swift",
+        "script/tests/steam/test_steam_download_sorting.py",
         "script/tests/fixtures/steam/SteamDownloadExecutionHarness.swift",
         "script/tests/fixtures/ui/LibraryToolbarBehaviorHarness.swift"
       ],

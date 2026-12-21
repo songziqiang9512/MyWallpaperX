@@ -159,7 +159,7 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0d87eb3351bf43b9d5b4ac087ff0dfec9a969fa93f3c8de0baa6887ade425fa7",
+        "sourceSHA256": "bd51cbdf6c3d9f54c122f3d55e7fec109abfe290e081a753a79d18fe5f56a149",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对工坊账号、浏览、下载任务、发布和版本租约的源码与验证入口。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"

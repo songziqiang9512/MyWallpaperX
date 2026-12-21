@@ -1,7 +1,10 @@
 """Real local statistics and metadata date persistence, without the user's library."""
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -181,6 +184,40 @@ nonisolated enum ReadProbe {
             for name, passed in checks.items():
                 with self.subTest(name=name):
                     self.assertTrue(passed)
+
+    def test_targeted_install_replays_keep_source_and_publication_order(self):
+        compiler = os.environ.get('SWIFTC') or shutil.which('swiftc')
+        if not compiler:
+            self.skipTest('Swift 6.2 or later required')
+        service = (CORE / 'SteamWorkshopService.swift').read_text()
+        dependency = CORE.parent / 'Web/Core/SteamWorkshopWebValidationModels.swift'
+        fixture = (ROOT / 'script/tests/fixtures/steam/SteamInstalledRecordPublicationHarness.swift').read_text()
+        downloads = method(service, '    @Published var downloads:')
+        if sys.platform != 'darwin':
+            downloads = downloads.replace('@Published var downloads', 'var downloads', 1)
+            # Model willSet delivery without linking Apple Combine on Linux.
+            downloads = downloads.replace('        didSet {', '        willSet { observer?(newValue) }\n        didSet {', 1)
+        payload = fixture.replace('// DOWNLOADS', downloads)
+        payload = payload.replace('// UPSERT', method(service, '    func upsertInstalledDownloadRecord('))
+        flags = [*SWIFT_ISOLATION_FLAGS, '-strict-concurrency=complete', '-warnings-as-errors']
+        with tempfile.TemporaryDirectory(prefix='mwx-steam-installed-record-') as directory:
+            work = Path(directory)
+            source = work / 'Harness.swift'
+            output = work / 'harness'
+            localization = work / 'Localization.swift'
+            source.write_text(payload)
+            localization.write_text('#if os(Linux)\nextension String { nonisolated init(localized value: String) { self = value } }\n#endif\n')
+            for mode in ('-Onone', '-O'):
+                with self.subTest(mode=mode):
+                    build = subprocess.run([compiler, mode, '-j', '1', *flags, '-parse-as-library', str(source),
+                        str(dependency), str(localization), str(CORE / 'SteamWorkshopModels.swift'), '-o', str(output)],
+                        capture_output=True, text=True, timeout=120)
+                    self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+                    run = subprocess.run([str(output)], capture_output=True, text=True, timeout=30)
+                    self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                    actual = 'Combine' if sys.platform == 'darwin' else 'Swift willSet'
+                    self.assertEqual(run.stdout.strip(), f'publication payloads: 1200 scenarios ({actual})')
+                    print(mode, run.stdout.strip())
 
     def test_first_download_date_and_exact_local_bytes(self):
         records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()

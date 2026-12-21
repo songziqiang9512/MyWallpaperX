@@ -45,10 +45,10 @@ extension SteamWorkshopService {
         guard removingDownloadIDs.isEmpty else { return }
         let output = installedLibrarySnapshotURL
         let staged = output.deletingLastPathComponent().appendingPathComponent(".installed-records-" + UUID().uuidString)
-        var snapshot = SteamWorkshopInstalledLibrarySnapshot(libraryRoot: libraryRoot, records: records)
-        snapshot.keepLocalReadyRecords()
-        let result = await Task.detached(priority: .utility) { [snapshot] () -> Result<Void, Error> in
+        let result = await Task.detached(priority: .utility) { () -> Result<Void, Error> in
             do {
+                var snapshot = SteamWorkshopInstalledLibrarySnapshot(libraryRoot: libraryRoot, records: records)
+                snapshot.keepLocalReadyRecords()
                 try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try JSONEncoder().encode(snapshot).write(to: staged, options: .atomic)
                 return .success(())
