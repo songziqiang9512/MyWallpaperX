@@ -115,6 +115,7 @@ nonisolated final class SceneParticlePlaybackState {
             pointerLocalPosition: pointerLocalPosition, audio: audio, worldFrame: worldFrame)
     }
     func clearStoppedPlaybackCaches(_ layerIDs: Set<Int>) {
+        guard !layerIDs.isEmpty else { return }
         runtime.clearStoppedPlaybackCaches(layerIDs)
         batches.removeAll { layerIDs.contains($0.layerID) }
     }
@@ -135,7 +136,7 @@ nonisolated final class SceneParticlePlaybackState {
             return transition.layerID
         })
         runtime.applyPlaybackTransitions(transitions)
-        batches.removeAll { stopped.contains($0.layerID) }
+        if !stopped.isEmpty { batches.removeAll { stopped.contains($0.layerID) } }
     }
 
     /// A prepared surface joins current intent without replaying absent commands.
@@ -154,7 +155,8 @@ nonisolated final class SceneParticlePlaybackState {
         layerWorldFrames: [Int: simd_float4x4] = [:]
     ) -> [SceneParticleDrawBatch] {
         guard !didTeardown else { return [] }
-        batches.removeAll(keepingCapacity: true)
+        // The simulator returns a new batch array, never this buffer's capacity.
+        batches = []
         let frameDelta = rawFrameDelta ?? simulationFrameDelta
         let forceFactor = hasTurbulence && frameDelta > 0.025 ? pow(0.025 / frameDelta, 0.7) : 1
         batches = runtime.advance(

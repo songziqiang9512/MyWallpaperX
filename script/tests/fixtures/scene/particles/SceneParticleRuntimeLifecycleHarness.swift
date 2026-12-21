@@ -242,6 +242,21 @@ extension Harness {
         let transparent = playback.batches.filter { $0.layerID == 45 }.flatMap(\.instances)
         result["zeroInstanceAlphaKeepsPreparedTransparentOwner"] = playback.playbackObservation(layerID: 45) != nil
             && !transparent.isEmpty && transparent.allSatisfy { $0.rotationAndAlpha.w == 0 }
+        // Existing render frames may still own an accepted array when the
+        // next layer transaction has nothing to clear or replaces it.
+        let earlierBatches = playback.batches
+        let earlierInstances = earlierBatches.flatMap(\.instances).map(\.positionAndSize)
+        playback.clearStoppedPlaybackCaches([])
+        playback.applyPlaybackTransitions([])
+        result["emptyStopPreservesExistingFrame"] =
+            playback.batches.flatMap(\.instances).map(\.positionAndSize) == earlierInstances
+        let pause = SceneParticlePlaybackTransition(layerID: 42, action: .pause, revision: 1)
+        let paused = SceneParticlePlaybackState(descriptor: descriptor, cacheDirectory: directory, device: device)
+        paused.applyPlaybackTransitions([pause])
+        result["pauseStillReachesSimulatorWithoutErasingFrame"] =
+            paused.playbackObservation(layerID: 42)?.intent == .paused
+            && paused.playbackObservation(layerID: 42)?.revision == 1
+            && paused.batches.flatMap(\.instances).map(\.positionAndSize) == earlierInstances
         let stop = SceneParticlePlaybackTransition(layerID: 42, action: .stop, revision: 1)
         result["validatesStop"] = playback.validatePlaybackTransitions([stop])
         result["rejectsRevisionGap"] = !playback.validatePlaybackTransitions([.init(layerID: 42, action: .play, revision: 2)])
@@ -251,6 +266,8 @@ extension Harness {
         result["stopClearsPublishedBatch"] = playback.batches.filter { $0.layerID == 42 }.flatMap(\.instances).isEmpty
             && playback.playbackObservation(layerID: 42)?.liveAny == false
         result["stopClearsRopeGhostNextFrame"] = playback.advance(by: 1.0 / 60).filter { $0.layerID == 42 }.flatMap(\.instances).isEmpty
+        result["acceptedOlderFrameSurvivesStopAndAdvance"] =
+            !earlierInstances.isEmpty && earlierBatches.flatMap(\.instances).map(\.positionAndSize) == earlierInstances
         result["emptyRuntimeRemainsAvailable"] = playback.playbackObservation(layerID: 42)?.intent == .stopped
         let play = SceneParticlePlaybackTransition(layerID: 42, action: .play, revision: 2)
         result["resumeValidated"] = playback.validatePlaybackTransitions([play])
