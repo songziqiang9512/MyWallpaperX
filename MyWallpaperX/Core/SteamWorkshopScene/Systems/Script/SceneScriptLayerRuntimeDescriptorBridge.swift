@@ -50,6 +50,25 @@ nonisolated enum SceneScriptCameraCommandBridge {
     }
 }
 
+nonisolated private struct SceneScriptSnapshotVector {
+    let x, y, z: Double
+    init(_ x: Double, _ y: Double, _ z: Double) {
+        self.x = x
+        self.y = y
+        self.z = z
+    }
+
+    // The synchronous native setters copy three doubles before returning.
+    func withUnsafeBufferPointer<R>(_ body: (UnsafeBufferPointer<Double>) -> R) -> R {
+        withUnsafeTemporaryAllocation(of: Double.self, capacity: 3) { lane in
+            lane.initializeElement(at: 0, to: x)
+            lane.initializeElement(at: 1, to: y)
+            lane.initializeElement(at: 2, to: z)
+            return body(UnsafeBufferPointer(lane))
+        }
+    }
+}
+
 nonisolated extension SceneScriptQuickJSDomain {
     private func publishVideoObservations(
         _ videoSnapshots: SceneScriptVideoFrameSnapshot, diagnostic: inout [CChar]
@@ -150,95 +169,10 @@ nonisolated extension SceneScriptQuickJSDomain {
                 guard result == MWX_SCENE_QUICKJS_OK else { throw layerSnapshotFailure(result, diagnostic: diagnostic) }
             }
 
-            let scale = layerVector3(
-                layerID: layer.id, field: .scale,
-                authored: layer.scaleXYZ, fallback: [1, 1, 1],
-                snapshot: snapshot
+            try stageLayerRuntimeFields(
+                layer, index: index, snapshot: snapshot,
+                destroyed: destroyedAuthoredLayerIDs.contains(layer.id), diagnostic: &diagnostic
             )
-            let angles = layerVector3(
-                layerID: layer.id, field: .angles,
-                authored: layer.anglesXYZ, fallback: [0, 0, 0],
-                snapshot: snapshot
-            )
-            let text: String
-            if let resolved = snapshot[
-                .text(layerID: layer.id, field: .content)
-            ], case let .string(value) = resolved.value {
-                text = value
-            } else {
-                text = layer.text ?? ""
-            }
-            let font: String
-            if let resolved = snapshot[
-                .text(layerID: layer.id, field: .font)
-            ], case let .string(value) = resolved.value {
-                font = value
-            } else {
-                font = layer.textStyle?.fontPath ?? ""
-            }
-            let colorTarget: SceneDynamicTarget = layer.contentKind == "text"
-                ? .text(layerID: layer.id, field: .color)
-                : .layer(layerID: layer.id, field: .color)
-            let color = vector3(
-                target: colorTarget,
-                authored: layer.textStyle?.colorRGB ?? layer.colorRGB,
-                fallback: [1, 1, 1], snapshot: snapshot
-            )
-            let pointSize: Double
-            if case let .scalar(value)? = snapshot[.text(layerID: layer.id, field: .pointSize)]?.value,
-               value.isFinite {
-                pointSize = value
-            } else {
-                pointSize = Double(layer.textStyle?.pointSize ?? 32)
-            }
-            let result = text.withCString { textPointer in
-                font.withCString { fontPointer in
-                    scale.withUnsafeBufferPointer { scalePointer in
-                        angles.withUnsafeBufferPointer { anglesPointer in
-                            color.withUnsafeBufferPointer { colorPointer in
-                                mwx_scene_quickjs_domain_update_layer_runtime_fields(
-                                    handle, UInt32(index), scalePointer.baseAddress,
-                                    anglesPointer.baseAddress,
-                                    destroyedAuthoredLayerIDs.contains(layer.id)
-                                        ? 1 : 0,
-                                    layerBool(
-                                        layerID: layer.id, field: .visibility,
-                                        authored: layer.visible ?? true,
-                                        snapshot: snapshot
-                                    ) ? 1 : 0,
-                                    layerBool(
-                                        layerID: layer.id, field: .solid,
-                                        authored: layer.solid ?? true,
-                                        snapshot: snapshot
-                                    ) ? 1 : 0,
-                                    {
-                                        if let resolved = snapshot[.layer(layerID: layer.id, field: .perspective)],
-                                           resolved.source != .authored, case let .bool(value) = resolved.value {
-                                            return value ? 1 : 0
-                                        }
-                                        return layer.usesPerspective.map { $0 ? UInt32(1) : UInt32(0) } ?? 2
-                                    }(),
-                                    {
-                                        if let resolved = snapshot[.layer(layerID: layer.id, field: .alpha)],
-                                           case let .scalar(value) = resolved.value, value.isFinite {
-                                            return value
-                                        }
-                                        return layer.alpha ?? 1
-                                    }(),
-                                    textPointer, text.utf8.count,
-                                    fontPointer, font.utf8.count,
-                                    pointSize,
-                                    colorPointer.baseAddress,
-                                    &diagnostic, diagnostic.count
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            guard result == MWX_SCENE_QUICKJS_OK else {
-                throw layerSnapshotFailure(result, diagnostic: diagnostic)
-            }
             // Native staging already reset both particle lanes. Ordinary layers
             // have no effective particle instance or playback consumer.
             if layer.contentKind == "particle" || particlePlaybackObservations[layer.id] != nil
@@ -356,13 +290,109 @@ nonisolated extension SceneScriptQuickJSDomain {
         }
     }
 
+    /// Keep field materialization separate from the unchanged-row reuse loop.
+    @inline(never)
+    private func stageLayerRuntimeFields(
+        _ layer: SceneRenderDescriptor.Layer, index: Int, snapshot: SceneDynamicSnapshot,
+        destroyed: Bool, diagnostic: inout [CChar]
+    ) throws {
+        let scale = layerVector3(
+            layerID: layer.id, field: .scale,
+            authored: layer.scaleXYZ, fallback: [1, 1, 1],
+            snapshot: snapshot
+        )
+        let angles = layerVector3(
+            layerID: layer.id, field: .angles,
+            authored: layer.anglesXYZ, fallback: [0, 0, 0],
+            snapshot: snapshot
+        )
+        let text: String
+        if let resolved = snapshot[
+            .text(layerID: layer.id, field: .content)
+        ], case let .string(value) = resolved.value {
+            text = value
+        } else {
+            text = layer.text ?? ""
+        }
+        let font: String
+        if let resolved = snapshot[
+            .text(layerID: layer.id, field: .font)
+        ], case let .string(value) = resolved.value {
+            font = value
+        } else {
+            font = layer.textStyle?.fontPath ?? ""
+        }
+        let colorTarget: SceneDynamicTarget = layer.contentKind == "text"
+            ? .text(layerID: layer.id, field: .color)
+            : .layer(layerID: layer.id, field: .color)
+        let color = vector3(
+            target: colorTarget,
+            authored: layer.textStyle?.colorRGB ?? layer.colorRGB,
+            fallback: [1, 1, 1], snapshot: snapshot
+        )
+        let pointSize: Double
+        if case let .scalar(value)? = snapshot[.text(layerID: layer.id, field: .pointSize)]?.value,
+           value.isFinite {
+            pointSize = value
+        } else {
+            pointSize = Double(layer.textStyle?.pointSize ?? 32)
+        }
+        let result = text.withCString { textPointer in
+            font.withCString { fontPointer in
+                scale.withUnsafeBufferPointer { scalePointer in
+                    angles.withUnsafeBufferPointer { anglesPointer in
+                        color.withUnsafeBufferPointer { colorPointer in
+                            mwx_scene_quickjs_domain_update_layer_runtime_fields(
+                                handle, UInt32(index), scalePointer.baseAddress,
+                                anglesPointer.baseAddress,
+                                destroyed ? 1 : 0,
+                                layerBool(
+                                    layerID: layer.id, field: .visibility,
+                                    authored: layer.visible ?? true,
+                                    snapshot: snapshot
+                                ) ? 1 : 0,
+                                layerBool(
+                                    layerID: layer.id, field: .solid,
+                                    authored: layer.solid ?? true,
+                                    snapshot: snapshot
+                                ) ? 1 : 0,
+                                {
+                                    if let resolved = snapshot[.layer(layerID: layer.id, field: .perspective)],
+                                       resolved.source != .authored, case let .bool(value) = resolved.value {
+                                        return value ? 1 : 0
+                                    }
+                                    return layer.usesPerspective.map { $0 ? UInt32(1) : UInt32(0) } ?? 2
+                                }(),
+                                {
+                                    if let resolved = snapshot[.layer(layerID: layer.id, field: .alpha)],
+                                       case let .scalar(value) = resolved.value, value.isFinite {
+                                        return value
+                                    }
+                                    return layer.alpha ?? 1
+                                }(),
+                                textPointer, text.utf8.count,
+                                fontPointer, font.utf8.count,
+                                pointSize,
+                                colorPointer.baseAddress,
+                                &diagnostic, diagnostic.count
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        guard result == MWX_SCENE_QUICKJS_OK else {
+            throw layerSnapshotFailure(result, diagnostic: diagnostic)
+        }
+    }
+
     private func layerVector3(
         layerID: Int,
         field: SceneDynamicLayerField,
         authored: [Float]?,
-        fallback: [Double],
+        fallback: SIMD3<Double>,
         snapshot: SceneDynamicSnapshot
-    ) -> [Double] {
+    ) -> SceneScriptSnapshotVector {
         let value = vector3(
             target: .layer(layerID: layerID, field: field),
             authored: authored,
@@ -370,24 +400,30 @@ nonisolated extension SceneScriptQuickJSDomain {
             snapshot: snapshot
         )
         guard field == .angles else { return value }
-        return value.map(SceneScriptAngleUnits.degrees)
+        return .init(
+            SceneScriptAngleUnits.degrees(fromRadians: value.x),
+            SceneScriptAngleUnits.degrees(fromRadians: value.y),
+            SceneScriptAngleUnits.degrees(fromRadians: value.z)
+        )
     }
 
     private func vector3(
         target: SceneDynamicTarget,
         authored: [Float]?,
-        fallback: [Double],
+        fallback: SIMD3<Double>,
         snapshot: SceneDynamicSnapshot
-    ) -> [Double] {
+    ) -> SceneScriptSnapshotVector {
         if let resolved = snapshot[target],
            case let .vector3(x, y, z) = resolved.value,
            x.isFinite, y.isFinite, z.isFinite {
-            return [x, y, z]
+            return .init(x, y, z)
         }
-        let values = authored?.map(Double.init) ?? fallback
-        return (0..<3).map { index in
-            index < values.count ? values[index] : fallback[index]
-        }
+        guard let authored else { return .init(fallback.x, fallback.y, fallback.z) }
+        return .init(
+            authored.isEmpty ? fallback.x : Double(authored[0]),
+            authored.count > 1 ? Double(authored[1]) : fallback.y,
+            authored.count > 2 ? Double(authored[2]) : fallback.z
+        )
     }
 
     private func layerBool(
@@ -497,7 +533,7 @@ nonisolated extension SceneScriptQuickJSDomain {
                 guard let resolved = snapshot[target],
                       case let .vector3(x, y, z) = resolved.value,
                       x.isFinite, y.isFinite, z.isFinite else { continue }
-                let origin = [x, y, z]
+                let origin = SceneScriptSnapshotVector(x, y, z)
                 let result = origin.withUnsafeBufferPointer { pointer in
                     mwx_scene_quickjs_domain_set_layer_origin(
                         handle,

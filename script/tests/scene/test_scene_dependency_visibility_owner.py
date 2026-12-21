@@ -158,6 +158,8 @@ enum Harness {
                     == catalogToken,
             "authorsRead": authorsRead,
             "catalogCopyReceipts": copyReceipts,
+            "perspectiveSnapshotVectorReceipts": try checkSnapshotVectorLanes(orthographic: false),
+            "orthographicSnapshotVectorReceipts": try checkSnapshotVectorLanes(orthographic: true),
             "emptyCatalogCameraReceipts": cameraReceipts,
             "replacementProjectionReceipts": topologyReceipts,
             "changedCatalogRejected": changedCatalogRejected,
@@ -171,6 +173,120 @@ enum Harness {
             options: [.sortedKeys]
         )
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func checkSnapshotVectorLanes(orthographic: Bool) throws -> [String: Bool] {
+        let layerID = 31
+        let row = SceneRenderDescriptor.Layer(
+            id: layerID, layerIndex: 0, name: "vector source",
+            visible: true, originXYZ: [0, 1.25, 2.5], scaleXYZ: [0.25],
+            anglesXYZ: [-0.0, 0.125], colorRGB: [0.5, 0.625, 0.75, 0.875],
+            alpha: 0.9, effects: []
+        )
+        var descriptor = SceneRenderDescriptor(layers: [row])
+        descriptor.camera.eye = [0.125, 1.5]
+        descriptor.camera.center = [0.25, 0.75, -2.5]
+        descriptor.camera.up = []
+        if orthographic { descriptor.camera.orthoHeight = 1080 }
+        let domain = try SceneScriptQuickJSDomain()
+        try domain.configureLayerRuntimeFields(descriptor)
+        guard let token = domain.layerCatalogSignature else { return [:] }
+        let source = """
+        export function update(lane) {
+            const camera = thisScene.getCameraTransforms();
+            const layer = thisLayer;
+            const vectors = [layer.origin, layer.scale, layer.angles, layer.color,
+                camera.eye, camera.center, camera.up];
+            return vectors[Math.floor(lane / 3)][["x", "y", "z"][lane % 3]];
+        }
+        """
+        let ownerGeneration: UInt64 = 71
+        var diagnostic = [CChar](repeating: 0, count: 512)
+        let created = source.withCString {
+            mwx_scene_quickjs_owner_create(
+                domain.handle, $0, source.utf8.count, ownerGeneration, &diagnostic, diagnostic.count
+            )
+        }
+        guard let owner = created else { return [:] }
+        defer { mwx_scene_quickjs_owner_destroy(owner) }
+        guard mwx_scene_quickjs_owner_configure_layer_identity(
+            owner, Int64(layerID), &diagnostic, diagnostic.count
+        ) == MWX_SCENE_QUICKJS_OK else { return [:] }
+
+        var frame = MWXSceneQuickJSFrameInput()
+        frame.frame_time = 1.0 / 60.0
+        var output = Double.nan
+        var initialized: UInt32 = 0
+        let initResult = mwx_scene_quickjs_owner_initialize_primitive_with_properties(
+            owner, ownerGeneration, 0, 0, &frame, nil, 0, nil, 0, &output, &initialized,
+            &diagnostic, diagnostic.count
+        )
+        guard initResult == MWX_SCENE_QUICKJS_OK else {
+            throw SceneScriptQuickJSDomain.handleFailure(initResult, diagnostic)
+        }
+        func sample() throws -> [UInt64] {
+            try (0..<21).map { lane in
+                let result = mwx_scene_quickjs_owner_update_scalar(
+                    owner, ownerGeneration, Double(lane), &frame, &output, &diagnostic, diagnostic.count
+                )
+                guard result == MWX_SCENE_QUICKJS_OK else {
+                    throw SceneScriptQuickJSDomain.handleFailure(result, diagnostic)
+                }
+                return output.bitPattern
+            }
+        }
+        let eye: [Double] = orthographic ? [0, 0, 0] : [0.125, 1.5, 0]
+        let center: [Double] = orthographic ? [0, 0, -1] : [0.25, 0.75, -2.5]
+        let authored: [Double] = [0, 1.25, 2.5, 0.25, 1, 1,
+            -0.0, SceneScriptAngleUnits.degrees(fromRadians: 0.125), 0,
+            0.5, 0.625, 0.75]
+        let expectedAuthored = (authored + eye + center + [0, 1, 0]).map(\.bitPattern)
+        let original = try sample()
+
+        let changed: [(SceneDynamicTarget, SceneDynamicValue)] = [
+            (.layer(layerID: layerID, field: .origin), .vector3(-2, 3, -4)),
+            (.layer(layerID: layerID, field: .scale), .vector3(-0.0, 2.25, 0.125)),
+            (.layer(layerID: layerID, field: .angles), .vector3(-0.25, .pi / 4, 0.5)),
+            (.layer(layerID: layerID, field: .color), .vector3(0.71875, 0.34375, 0.0625)),
+            (.camera(.eye), .vector3(9, -8, 7)),
+            (.camera(.center), .vector3(0.5, -0.75, 2.5)),
+            (.camera(.up), .vector3(-0.0, 1.25, -0.5)),
+        ]
+        let definitions = changed.map {
+            SceneDynamicTargetDefinition(target: $0.0, valueType: .vector3, authoredValue: .vector3(0, 0, 0))
+        }
+        let values = SceneDynamicSnapshotResolver().resolve(
+            frameIndex: 1, generation: 1, definitions: definitions,
+            timelineValues: Dictionary(uniqueKeysWithValues: changed)
+        ).snapshot
+        let expectedChanged: [Double] = [-2, 3, -4, -0.0, 2.25, 0.125,
+            SceneScriptAngleUnits.degrees(fromRadians: -0.25), 45,
+            SceneScriptAngleUnits.degrees(fromRadians: 0.5),
+            0.71875, 0.34375, 0.0625, 9, -8, 7, 0.5, -0.75, 2.5, -0.0, 1.25, -0.5]
+        try domain.publishLayerSnapshot(
+            values, descriptor: descriptor, catalogToken: token, runtimeFieldLayerIDs: [layerID],
+            awaitingHostFrameOutcome: true
+        )
+        let staged = try sample()
+        domain.discardCommittedLayerSnapshot()
+        let discarded = try sample()
+        try domain.publishLayerSnapshot(
+            values, descriptor: descriptor, catalogToken: token, runtimeFieldLayerIDs: [layerID],
+            awaitingHostFrameOutcome: true
+        )
+        domain.finalizeCommittedLayerSnapshot()
+        let finalized = try sample()
+        try domain.publishLayerSnapshot(
+            values, descriptor: descriptor, catalogToken: token, runtimeFieldLayerIDs: []
+        )
+        let reused = try sample()
+        return [
+            "authoredAndMissingComponents": original == expectedAuthored,
+            "stagedComponentsAndSignedZero": staged == expectedChanged.map(\.bitPattern),
+            "discardKeepsPreviousComponents": discarded == original,
+            "finalizationKeepsCurrentComponents": finalized == staged,
+            "unchangedLayerReusesComponents": reused == staged,
+        ]
     }
 
     static func checkReconfiguredCatalogCopies(
@@ -532,6 +648,17 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
                 "authoredSignatureRetained": True,
             },
         )
+
+    def test_layer_and_camera_vectors_across_snapshot_settlement(self) -> None:
+        expected = {
+            "authoredAndMissingComponents": True,
+            "stagedComponentsAndSignedZero": True,
+            "discardKeepsPreviousComponents": True,
+            "finalizationKeepsCurrentComponents": True,
+            "unchangedLayerReusesComponents": True,
+        }
+        self.assertEqual(self.value["perspectiveSnapshotVectorReceipts"], expected)
+        self.assertEqual(self.value["orthographicSnapshotVectorReceipts"], expected)
 
     def test_launch_frozen_catalog_token_gates_snapshot_publication(self) -> None:
         self.assertTrue(self.value["catalogSignatureMatchesToken"])

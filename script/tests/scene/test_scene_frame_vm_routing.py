@@ -197,7 +197,11 @@ class SceneFrameVMRoutingTests(unittest.TestCase):
         self.assertNotIn("configureLayerCatalog(descriptor)", runtime)
         self.assertNotIn("catalogSignature(", runtime)
         self.assertIn("publishLayerRuntimeFields(", snapshot)
-        self.assertIn("mwx_scene_quickjs_domain_update_layer_runtime_fields(", runtime)
+        self.assertIn("try stageLayerRuntimeFields(", runtime)
+        self.assertIn(
+            "mwx_scene_quickjs_domain_update_layer_runtime_fields(",
+            swift_body(runtime_fields, "func stageLayerRuntimeFields("),
+        )
         self.assertLess(catalog.index("if let configured = layerCatalogSignature"),
                         catalog.index("mwx_scene_quickjs_domain_configure_layer_catalog("))
         # The per-frame snapshot path must not rescan the layer catalog: a
