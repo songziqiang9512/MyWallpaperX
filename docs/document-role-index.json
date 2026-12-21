@@ -1187,13 +1187,13 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-19",
+      "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8b01f5cf1b912fbee612215410bc578bbeecc3317326c3d5c6036bce3b526d9d",
+        "sourceSHA256": "1dc6fc8d830065a0ff698ea7d5d04ff42c3581470c0bf091ec01dc8a21f26e3f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。",
-        "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。"
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。 核对启动属性种子向当前值一次交接及晚注册重放。",
+        "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。启动种子仅验 Node 文档对象所有权，原生多屏 WebContent footprint 待验。"
       }
     },
     {

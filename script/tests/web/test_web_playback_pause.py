@@ -146,7 +146,8 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
             source: webWallpaperPlaybackScript.replacingOccurrences(of: "__MWX_INITIAL_PAUSED__", with: "true"),
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         config.userContentController.addUserScript(WKUserScript(
-            source: Adapter.webCompatibilityScript(for: nil, generalPropertiesJSON: "{}",
+            source: Adapter.webCompatibilityScript(
+                for: .init(propertiesJSON: #"{"frameProbe":{"value":"seed"}}"#), generalPropertiesJSON: "{}",
                 volume: 0, playbackRate: 1, paused: true),
             injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let adapter = Adapter()
@@ -223,6 +224,11 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     try await wait(0.1)
                 }
                 precondition(ready, "Main document and iframe did not finish loading")
+                let adoptedSeed = try await js("""
+                    [window, frames[0]].every(frame => frame.__myWallpaperLastUserProperties.frameProbe.value === 'seed'
+                      && !Object.hasOwn(frame, '__myWallpaperInitialUserProperties'))
+                    """) as? Bool
+                precondition(adoptedSeed == true, "Document-start seed was not adopted or kept its redundant owner")
                 let initial = try await counters(allowUnresolvedAnimations: true)
                 precondition(initial[0] == 0 && initial[1] == 0 && initial[2] == 0)
                 precondition(initial[6] == 0 && initial[7] == 0, "Initially paused iframe ran")
@@ -277,6 +283,17 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     if !childReceivedPropertyPush { try await wait(0.1) }
                 }
                 precondition(childReceivedPropertyPush, "同源子 frame 未收到 __myWallpaperApplyProperties 推送")
+                _ = try await js("""
+                    frames[0].wallpaperPropertyListener = {
+                      applyUserProperties(values) { frames[0].lateFrameProbe = values.frameProbe.value; }
+                    };
+                    """)
+                var replayedLiveProperty = false
+                for _ in 0..<50 where !replayedLiveProperty {
+                    replayedLiveProperty = (try? await js("frames[0].lateFrameProbe === 'child'")) as? Bool == true
+                    if !replayedLiveProperty { try await wait(0.1) }
+                }
+                precondition(replayedLiveProperty, "Late frame listener must replay the replacement, not the initial seed")
                 let childPaused = try await js("frames[0].wallpaperEngine_paused") as? Bool
                 let topPaused = try await js("window.wallpaperEngine_paused") as? Bool
                 precondition(childPaused == topPaused, "同源子 frame 的暂停态未随推送更新")

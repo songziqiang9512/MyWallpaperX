@@ -554,6 +554,46 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                                         capture_output=True, text=True, timeout=15)
                 self.assertEqual(replay.returncode, 0, replay.stdout + replay.stderr)
                 self.assertIn("web-pending-property-replay-pass", replay.stdout)
+                handoff = foundation[foundation.index("  window.__myWallpaperLastUserProperties ="):
+                                     foundation.index("  window.wallpaperEngine_paused =")]
+                handoff_fixture = r"""
+const assert = require('node:assert/strict'), vm = require('node:vm');
+function page(initial, live) {
+  const page = {__myWallpaperInitialUserProperties: initial, __myWallpaperLastUserProperties: live,
+    __myWallpaperInitialGeneralProperties: {fps: 48}, document: {readyState: 'complete'},
+    setTimeout() {}, dispatchEvent() {}, CustomEvent: class {}, hostLogger: undefined,
+    __myWallpaperNormalizePropertyBag: value => value};
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(HANDOFF, page);
+  assert.equal(vm.runInContext('latestGeneralProperties.fps', page), 48);
+  return page;
+}
+const seed = {mode: {type: 'combo', value: '播前', options: [{label: '蓝', value: '播前'}]}};
+const live = {mode: {value: 'current'}};
+const main = page(seed, undefined);
+assert.equal(main.__myWallpaperLastUserProperties, seed, 'adoption does not copy the cold snapshot');
+const values = [];
+main.wallpaperPropertyListener = {applyUserProperties: bag => values.push(bag.mode.value)};
+vm.runInContext(PROPERTIES, main);
+main.__myWallpaperApplyProperties(main.__myWallpaperLastUserProperties);
+main.__myWallpaperDrainPendingProperties();
+main.__myWallpaperApplyProperties(live);
+main.__myWallpaperDrainPendingProperties();
+const nextValues = [];
+main.wallpaperPropertyListener = {applyUserProperties: bag => nextValues.push(bag.mode.value)};
+main.__myWallpaperApplyProperties(main.__myWallpaperLastUserProperties);
+main.__myWallpaperDrainPendingProperties();
+assert.deepEqual(values, ['播前', 'current']);
+assert.deepEqual(nextValues, ['current'], 'late listener replays the live snapshot, not the seed');
+assert.equal(Object.hasOwn(main, '__myWallpaperInitialUserProperties'), false, 'the seed cannot retain the old graph');
+assert.equal(page(null, live).__myWallpaperLastUserProperties, live, 'missing seed preserves the existing mirror');
+assert.equal(Object.keys(page(undefined, undefined).__myWallpaperLastUserProperties).length, 0);
+"""
+                handoff_fixture = (handoff_fixture.replace("HANDOFF", json.dumps(handoff))
+                                   .replace("PROPERTIES", json.dumps(properties)))
+                adoption = subprocess.run(["node", "-e", handoff_fixture], capture_output=True, text=True, timeout=15)
+                self.assertEqual(adoption.returncode, 0, adoption.stdout + adoption.stderr)
                 logger = foundation[foundation.index("  const hostLogger ="):foundation.index("  installWallpaperAudioContexts();")]
                 audio_fixture = r"""
                 const reports=[], delivered=[], events=[];

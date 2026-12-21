@@ -271,6 +271,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   };
   window.__myWallpaperDirectoryState = window.__myWallpaperDirectoryState || {};
   window.__myWallpaperLastUserProperties = window.__myWallpaperInitialUserProperties || window.__myWallpaperLastUserProperties || {};
+  delete window.__myWallpaperInitialUserProperties;
   let latestGeneralProperties = window.__myWallpaperInitialGeneralProperties || {};
   delete window.__myWallpaperInitialGeneralProperties;
   window.wallpaperEngine_paused = !!window.__myWallpaperInitialPaused;
