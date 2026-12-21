@@ -6494,6 +6494,7 @@
     {
       "id": "steam-legacy-record-discovery",
       "patterns": [
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+LibraryRecords.swift",
         "script/tests/steam/test_steam_library_legacy_discovery.py",
         "script/tests/fixtures/steam/SteamLibraryLegacyDiscoveryChecks.swift"

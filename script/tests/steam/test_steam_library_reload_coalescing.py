@@ -214,6 +214,11 @@ enum CacheClearOption {
     var browserQuery = "old", navigationVersion = 0
     var detailCancellations = 0
     var cacheDirectoryURL: URL { steamDownloadLibraryRootURL.appendingPathComponent("cache") }
+    func retireWebAuthorCachesForClear() {
+        precondition(FileManager.default.fileExists(atPath: cacheDirectoryURL.appendingPathComponent("WebRuntime/old.json").path),
+            "the Web retirement runs before its current disk path is detached")
+        CacheClearTrace.events.append("web-author.retire")
+    }
     func cancelSelectedItemDetailRefresh() { detailCancellations += 1 }
     init(libraryRoot: URL) {
         steamDownloadLibraryRootURL = libraryRoot
@@ -322,6 +327,9 @@ enum CacheClearOption {
         let oldDetailDirectory = service.cacheDirectoryURL.appendingPathComponent("ItemDetails", isDirectory: true)
         try FileManager.default.createDirectory(at: oldDetailDirectory, withIntermediateDirectories: true)
         try Data("old".utf8).write(to: oldDetailDirectory.appendingPathComponent("old.json"))
+        let oldWebDirectory = service.cacheDirectoryURL.appendingPathComponent("WebRuntime", isDirectory: true)
+        try FileManager.default.createDirectory(at: oldWebDirectory, withIntermediateDirectories: true)
+        try Data("old analysis".utf8).write(to: oldWebDirectory.appendingPathComponent("old.json"))
         let clearCompletion = CacheClearCompletion()
         service.clearAllCachedState { clearCompletion.finish() }
         precondition(browseTask.isCancelled && service.browserFetchTask == nil && service.detailCancellations == 1)
@@ -329,12 +337,14 @@ enum CacheClearOption {
         let retired = try FileManager.default.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("cache.clear-") }
         precondition(retired.count == 1 && FileManager.default.fileExists(atPath: retired[0].appendingPathComponent("ItemDetails/old.json").path)
-            && !FileManager.default.fileExists(atPath: oldDetailDirectory.path),
+            && FileManager.default.fileExists(atPath: retired[0].appendingPathComponent("WebRuntime/old.json").path)
+            && !FileManager.default.fileExists(atPath: oldDetailDirectory.path)
+            && !FileManager.default.fileExists(atPath: oldWebDirectory.path),
             "the root and its ItemDetails child are detached once without recursively deleting on the main actor")
         precondition(SteamWorkshopPreviewImageCache.shared.clears == 1)
         precondition(SteamWorkshopDownloadThumbnailPipeline.shared.invalidations == 1
-            && CacheClearTrace.events == ["generated.invalidate", "preview.clear"],
-            "the original service invalidates generated results before deleting its disk root, once")
+            && CacheClearTrace.events == ["generated.invalidate", "web-author.retire", "preview.clear"],
+            "the original service retires both derived cache owners before clearing preview storage, once")
         let postClearFile = service.cacheDirectoryURL.appendingPathComponent("new-generation")
         try Data("new".utf8).write(to: postClearFile)
         precondition(!clearCompletion.finishedOnMain)

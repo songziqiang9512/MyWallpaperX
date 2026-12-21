@@ -26,6 +26,8 @@ extension SteamWorkshopService {
         steamAuth.cancelPendingAuthentication()
 
         SteamWorkshopDownloadThumbnailPipeline.shared.invalidateCachedResults()
+        // Retire analysis-memo publication before detaching its disk root.
+        retireWebAuthorCachesForClear()
         // ItemDetails is already inside this owned cache root. Detach it once;
         // utility deletion must never revisit the path used by new requests.
         let directory = cacheDirectoryURL

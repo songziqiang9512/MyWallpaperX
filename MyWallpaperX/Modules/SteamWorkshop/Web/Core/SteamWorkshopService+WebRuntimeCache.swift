@@ -49,6 +49,17 @@ nonisolated final class SteamWorkshopWebRuntimeCachePublication: @unchecked Send
         }
     }
 
+    /// Scope is the current Steam Workshop derived cache root. Keep each
+    /// active slot for its existing callbacks, but retire its publication.
+    func invalidateAll() {
+        registryLock.withLock {
+            for entry in slots.values {
+                guard let slot = entry.value else { continue }
+                slot.lock.withLock { slot.generation = UUID() }
+            }
+        }
+    }
+
     func isCurrent(_ ticket: Ticket) -> Bool {
         ticket.slot.lock.withLock { ticket.slot.generation == ticket.generation }
     }
@@ -115,6 +126,11 @@ extension SteamWorkshopService {
             rootURL: entry.map { effectiveWebRootURL(for: record, entryURL: $0) },
             analysisFileURL: webAnalysisCacheFileURL(for: record),
             authorSourceAvailable: !record.isDependencyBackedWeb || record.dependencyHostFolderURL == nil || source != nil)
+    }
+
+    func retireWebAuthorCachesForClear() {
+        SteamWorkshopWebRuntimeCachePublication.shared.invalidateAll()
+        webProjectDescriptorCache.removeAll()
     }
 
     func removeWebRuntimeCaches(for recordID: String) {

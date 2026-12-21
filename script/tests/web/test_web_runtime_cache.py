@@ -277,6 +277,60 @@ CACHE_CHECKS = r'''
             && !owner.isCurrent(serviceCommitted) && !fm.fileExists(atPath: analysisURL.path)
             && !fm.fileExists(atPath: serviceRuntime.path), "actual service delete follows in-commit writer and removes both files")
         cacheCommit.gate = nil
+        // Cache clear uses the same author owner, but unlike removal it
+        // retires every existing title before the Steam cache root is detached.
+        try Data("retained".utf8).write(to: analysisURL)
+        service.webProjectDescriptorCache[record.id] = otherMemo
+        service.overrides["speed"] = .number(11)
+        service.bookmarks["selected"] = external
+        let staged = owner.begin(key: analysisURL.path)
+        let beforeOpen = owner.begin(key: otherAnalysis.path)
+        let detached = analysisURL.deletingLastPathComponent().appendingPathExtension("retired-test")
+        let clearGate = Gate(); cacheStaging.gate = clearGate
+        let lateAfterClear = Task.detached {
+            owner.publish(Data("old-after-clear".utf8), to: analysisURL, ticket: staged)
+        }
+        await clearGate.wait()
+        service.retireWebAuthorCachesForClear()
+        try fm.moveItem(at: analysisURL.deletingLastPathComponent(), to: detached)
+        clearGate.release.signal()
+        let retiredByClear = await lateAfterClear.value
+        cacheStaging.gate = nil
+        check(service.webProjectDescriptorCache.isEmpty && !owner.isCurrent(staged) && !owner.isCurrent(beforeOpen)
+            && !retiredByClear && !owner.publish(Data("before-open".utf8), to: otherAnalysis, ticket: beforeOpen)
+            && !fm.fileExists(atPath: analysisURL.path) && !fm.fileExists(atPath: otherAnalysis.path),
+            "clearing the cache removes the in-memory memo and prevents pending old publications")
+        check(service.overrides["speed"] == .number(11) && service.bookmarks["selected"] == external,
+            "clearing derived cache does not rewrite authored settings or user bookmarks")
+        trace.reset()
+        let nextRead = await service.prepareWebPlaybackContext(for: record)
+        check(nextRead?.descriptor.defaultValueMap["speed"] == .number(8) && trace.parseCount == 1
+            && trace.rows.count == 3 && service.webProjectDescriptorCache[record.id] != nil,
+            "an explicit new selection after clear can prepare and memoize the live author")
+        _ = try await waitForAnalysis(expectedSpeed: 8)
+        check(fm.fileExists(atPath: detached.path), "the retirement owner does not delete a whole cache tree")
+        try fm.removeItem(at: detached)
+        service.overrides.removeAll(); service.bookmarks.removeAll()
+        // An analysis that has entered the real parser may still return its
+        // valid playback payload. Only its optional cache publication expires.
+        try fm.removeItem(at: analysisURL)
+        service.retireWebAuthorCachesForClear()
+        trace.reset()
+        let parseBeforeClear = Gate(); trace.parseGate = parseBeforeClear
+        let playing = Task { await service.prepareWebPlaybackContext(for: record) }
+        await parseBeforeClear.wait()
+        service.retireWebAuthorCachesForClear()
+        parseBeforeClear.release.signal()
+        let preparedBeforeClear = await playing.value
+        check(preparedBeforeClear?.descriptor.defaultValueMap["speed"] == .number(8)
+            && service.webProjectDescriptorCache.isEmpty && !fm.fileExists(atPath: analysisURL.path),
+            "the original in-flight playback can finish without recreating the retired author cache")
+        trace.reset()
+        let refreshed = await service.prepareWebPlaybackContext(for: record)
+        check(refreshed != nil && trace.parseCount == 1, "the next request prepares the author once")
+        _ = try await waitForAnalysis(expectedSpeed: 8)
+        print("web-clear-author-cache-pass")
+
         let repeated = owner.begin(key: key)
         check(repeated.slot === committed.slot && owner.isCurrent(repeated) && !owner.isCurrent(committed),
             "live-key lookup reuses the same slot and advances its generation")
