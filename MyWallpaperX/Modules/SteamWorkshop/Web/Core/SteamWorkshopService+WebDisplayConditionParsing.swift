@@ -342,13 +342,48 @@ extension SteamWorkshopService {
     }
 
     nonisolated static func containsOnlySupportedConditionOperators(_ condition: String) -> Bool {
-        // Only stop early when no ASCII '=' code unit can remain. Keep the
-        // original whole-string replacement order, including quoted text.
+        let bytes = condition.utf8
+        guard bytes.contains(61) else { return true }
+        if bytes.withContiguousStorageIfAvailable({ asciiEqualityRunsAreSupported($0) }) == true { return true }
+
+        // Keep whole-string replacement order, including quoted text, when
+        // the byte scan cannot prove every equality will disappear.
         var sanitized = condition
         for op in ["!==", "===", "!=", "==", ">=", "<=", "&&", "||"] {
-            guard sanitized.utf8.contains(61) else { return true }
             sanitized = sanitized.replacingOccurrences(of: op, with: "")
+            if !sanitized.utf8.contains(61) { return true }
         }
         return !sanitized.contains("=")
+    }
+
+    // Non-operator ASCII separates runs and is never deleted. An equality
+    // run that is exactly one recognized operator must therefore disappear
+    // without interacting with a replacement elsewhere in the string.
+    private nonisolated static func asciiEqualityRunsAreSupported(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        var runStart = 0
+        var containsEquality = false
+        for i in bytes.indices {
+            switch bytes[i] {
+            case 61:
+                containsEquality = true
+            case 33, 38, 60, 62, 124:
+                break
+            default:
+                guard bytes[i] < 128 else { return false }
+                if containsEquality && !isStandaloneEqualityRun(bytes[runStart..<i]) { return false }
+                containsEquality = false
+                runStart = i + 1
+            }
+        }
+        return !containsEquality || isStandaloneEqualityRun(bytes[runStart...])
+    }
+
+    private nonisolated static func isStandaloneEqualityRun(_ run: Slice<UnsafeBufferPointer<UInt8>>) -> Bool {
+        let i = run.startIndex
+        switch run.count {
+        case 2: return run[i + 1] == 61 && (run[i] == 61 || run[i] == 33 || run[i] == 60 || run[i] == 62)
+        case 3: return run[i + 1] == 61 && run[i + 2] == 61 && (run[i] == 61 || run[i] == 33)
+        default: return false
+        }
     }
 }

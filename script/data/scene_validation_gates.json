@@ -543,6 +543,7 @@
         "test_web_compat_parity",
         "test_web_early_shadow_media",
         "test_web_display_conditions",
+        "test_web_runtime_cache",
         "test_web_navigation_policy",
         "test_web_response_transformer",
         "test_web_static_content_signals",

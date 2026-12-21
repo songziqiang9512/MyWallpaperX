@@ -421,6 +421,47 @@ CACHE_CHECKS = r'''
         updateObservations["inactiveProjectReads"] = optionReads.urls.count
         check(engine.payloads.count == beforeInactive && service.overrides["mode"] == .number(0),
             "inactive property update persists without preparing or publishing a live payload")
+
+        // Exercise the real authored parser, selection-triggered full refresh,
+        // and property JSON using both standalone operators and legacy fallbacks.
+        let variedOptions: [[String: Any]] = [
+            ["label": "Always", "value": "base"],
+            ["label": "Fast", "value": "fast", "condition": "mode.value === 1 && amount.value>=10"],
+            ["label": "Slow", "value": "slow", "condition": "mode.value != 1 || amount.value > 20"],
+            ["label": "Mixed", "value": "mixed", "condition": "quoted.value == 'x&==&y'"],
+            ["label": "Unicode", "value": "unicode", "condition": "颜色.value == '蓝' && mode.value <= 0"],
+            ["label": "Unsupported", "value": "legacy", "condition": "false && quoted.value == 'x=y'"],
+            ["label": "Malformed", "value": "malformed", "condition": "false && mode.value ==== 1"],
+        ]
+        let variedProject = ["general": ["properties": [
+            "mode": ["type": "slider", "value": 0],
+            "amount": ["type": "slider", "value": 10],
+            "quoted": ["type": "textinput", "value": "x&==&y"],
+            "颜色": ["type": "textinput", "value": "蓝"],
+            "pick": ["type": "combo", "value": "mixed", "options": variedOptions],
+        ]]] as [String: Any]
+        try JSONSerialization.data(withJSONObject: variedProject).write(to: optionProject)
+        let variedMode = service.webPropertyDefinitions(for: optionRecord).first { $0.key == "mode" }!
+        engine.targets[optionRecord.id] = [.init(rootURL: optionFolder)]
+        service.overrides = [:]
+        var variedPayloads: [[String: Any]] = []
+        for (value, shown) in [
+            (1.0, ["base", "fast", "mixed", "legacy", "malformed"]),
+            (0.0, ["base", "slow", "mixed", "unicode", "legacy", "malformed"]),
+        ] {
+            let published = engine.payloads.count
+            service.updateWebPropertyValue(.number(value), for: variedMode, record: optionRecord)
+            let payload = try JSONSerialization.jsonObject(with: Data(engine.payloads.last!.utf8)) as! [String: [String: Any]]
+            let visible = payload["pick"]?["options"] as? [[String: Any]]
+            check(engine.payloads.count == published + 1 && Set(payload.keys) == ["mode", "amount", "quoted", "颜色", "pick"]
+                && payload["mode"]?["value"] as? Double == value && payload["pick"]?["text"] as? String == "Mixed"
+                && visible?.compactMap { $0["value"] as? String } == shown,
+                "the published property JSON keeps author option order and both fallback kinds")
+            variedPayloads.append(payload)
+        }
+        updateObservations["variedConditionPayloads"] = variedPayloads
+        service.overrides = [:]
+        engine.targets.removeValue(forKey: optionRecord.id)
         // A replacement installed version may coexist with the old leased request.
         let nextRoot = service.steamDownloadLibraryRootURL.appendingPathComponent("Web/123456", isDirectory: true)
         try fm.createDirectory(at: nextRoot, withIntermediateDirectories: true)

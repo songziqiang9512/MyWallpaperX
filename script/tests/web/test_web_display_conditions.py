@@ -207,6 +207,19 @@ enum Harness {
             && SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators("mode.value == 'old==new'")
             && !SteamWorkshopService.evaluateWebDisplayCondition("mode.value == 'old==new'", inputs: equalText)
             && SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators("mode.text && !帧率.value")
+        let supports = SteamWorkshopService.webDisplayConditionUsesOnlySupportedOperators
+        let isolated = ["mode.value == 1", "mode.value ===1", "mode.value!=2", "mode.value!==2",
+            "amount.value>=10 && amount.value<= 10", "mode.text == 'x===y'", "mode.value\r\n==1"]
+        let fallbackAccepted = ["mode.value == 'x&==&y'", "mode.value == 'x!===y'"].filter(supports)
+        result["operatorAdmissionPreservesASCIIAndFallbackBoundaries"] = isolated.allSatisfy(supports)
+            && fallbackAccepted == ["mode.value == 'x&==&y'"]
+            && !supports("mode.value == 'x&=&y'")
+            && !supports("mode.value == 'x=\u{0301}=y'")
+            && supports("mode.value == 'x=\u{0301}y'")
+            && supports("mode.value === '雪' && amount.value <= 10")
+            && SteamWorkshopService.evaluateWebDisplayCondition("false && enabled.value === true", inputs: prepared) == false
+            && SteamWorkshopService.evaluateWebDisplayCondition("false && mode.value ==== 1", inputs: prepared)
+            && tokenize("false && mode.value ==== 1") == nil
         result["largeNumberComparisonDoesNotTrap"] = SteamWorkshopService.WebDisplayConditionProgram(
             "large.value != 'ordinary'"
         ).evaluate(inputs: large) && SteamWorkshopService.WebDisplayConditionProgram(
@@ -442,6 +455,7 @@ class WebDisplayConditionTests(unittest.TestCase):
             "identifierReferencesKeepCaseAndIgnoreLiterals", "largeNumberComparisonDoesNotTrap",
             "refreshKeyRetainsIndependentLegacyRules", "operatorsUseLongestSpelling",
             "malformedAndJoinedOperatorsStayUnsupported", "operatorFilterStillChecksQuotedText",
+            "operatorAdmissionPreservesASCIIAndFallbackBoundaries",
         ]:
             with self.subTest(name=name):
                 self.assertTrue(result[name])
