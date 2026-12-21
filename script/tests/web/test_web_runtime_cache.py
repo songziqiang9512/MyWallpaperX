@@ -443,12 +443,31 @@ CACHE_CHECKS = r'''
             } else if form == 4 {
                 rows["linked"] = ["type":"combo","value":"default","options":["Default":"default"],"order":0]
             }
+            if form == 5 {
+                rows["linked"] = ["type":"checkbox","value":true,"condition":"unrelated.value == 3","order":0]
+            } else if form == 6 {
+                rows["linked"] = ["type":"combo","value":"a","options":[["value":NSNull(),"condition":"focus.value == 3"]],"order":0]
+            } else if form == 7 {
+                rows["linked"] = ["type":"radio","condition":"  focus.TEXT ==","order":0]
+            } else if form == 8 {
+                rows["linked"] = ["type":"label","text":"Note","options":[["value":"a","condition":"  FOCUS.value == 3  "]],"order":0]
+            } else if form == 9 {
+                rows["linked"] = ["type":"checkbox","value":true,"condition":"'focus.value'","order":0]
+            } else if form == 10 {
+                rows["linked"] = ["type":"checkbox","value":true,"condition":"focus.value ?? 3","order":0]
+            } else if form == 11 {
+                rows["linked"] = ["type":"combo","value":"a","options":["A":"a"],"values":[["value":"a","condition":"focus.value == 3"]],"order":0]
+            } else if form == 12 {
+                rows["linked"] = ["type":"slider","value":1,"condition":" \u{2003}\t ","order":0]
+            } else if form == 13 {
+                rows["linked"] = ["type":"checkbox","value":true,"condition":"focus.\u{200D}value == 3","order":0]
+            }
             try JSONSerialization.data(withJSONObject: ["general":["properties":rows],"preset":["focus":1]]).write(to:isolatedProject)
         }
         try trialProject(8,0)
         let valueDefinition = service.webPropertyDefinitions(for: isolatedRecord).first { $0.key == "focus" }!
         engine.targets[isolatedRecord.id] = [.init(rootURL:isolatedFolder)]
-        for form in 0..<5 {
+        for form in 0..<14 {
             try trialProject(12,form)
             let optionsBefore=engine.payloads.count
             optionReads.reset()
@@ -456,8 +475,10 @@ CACHE_CHECKS = r'''
             service.updateWebPropertyValue(.number(3),for:valueDefinition,record:isolatedRecord)
             check(optionReads.urls == [isolatedProject,isolatedProject] && engine.payloads.count==optionsBefore+1, "exact author URLs and one publication")
             let parsed=try JSONSerialization.jsonObject(with:Data(engine.payloads.last!.utf8)) as! [String:[String:Any]]
-            let full = form==1 || form==2
-            check((parsed["linked"] != nil) == full && parsed["focus"]?["value"] as? Double == 3, "same live condition-driven scope")
+            let full = [1, 2, 7, 8].contains(form)
+            check((parsed["linked"] != nil) == (full && form != 8)
+                && parsed["focus"]?["value"] as? Double == 3 && (parsed["control0"] != nil) == full,
+                "same live condition-driven scope: \(form)")
             let normalized = try JSONSerialization.data(withJSONObject:parsed,options:.sortedKeys)
             print("EDITOR OUTPUT \(form) \(String(decoding:normalized,as:UTF8.self))")
             check(optionReads.definitionCount == (full ? 1 : 0), "only condition-dependent edits need full property definitions")

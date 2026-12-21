@@ -3,13 +3,19 @@ import Foundation
 extension SteamWorkshopService {
     func shouldRefreshFullWebPropertyPayload(
         afterUpdating key: String,
-        definitions: [SteamWorkshopWebPropertyDefinition]
+        projectRoot: [String: Any]?
     ) -> Bool {
-        guard let reference = WebDisplayConditionRefreshKey(key) else { return false }
-        for definition in definitions {
-            if let condition = definition.displayCondition, reference.occurs(in: condition) { return true }
-            for option in definition.options {
-                if let condition = option.displayCondition, reference.occurs(in: condition) { return true }
+        guard let general = projectRoot?["general"] as? [String: Any],
+              let properties = general["properties"] as? [String: Any] else { return false }
+        lazy var reference = WebDisplayConditionRefreshKey(key)
+        for raw in properties.values {
+            guard let row = raw as? [String: Any] else { continue }
+            if let condition = Self.trimmedNonEmptyString(row["condition"] as? String),
+               reference?.occurs(in: condition) == true { return true }
+            guard let options = Self.webObjectOptionRows(row["options"] ?? row["values"]) else { continue }
+            for option in options where option["condition"] is String {
+                if let condition = Self.webObjectOptionInputs(option)?.condition,
+                   reference?.occurs(in: condition) == true { return true }
             }
         }
         return false

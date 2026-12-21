@@ -73,8 +73,7 @@ extension SteamWorkshopService {
         lazy var definitions = projectRoot.map { Self.webPropertyDefinitions(projectRoot: $0) } ?? []
         lazy var keys = WebAuthorBindingContext.normalizedPathlikeKeys(
             webShellResourcePathLikePresetValues(for: record, presets: authoredPresets))
-        let refreshesFullPayload = Self.webProjectMayHaveDisplayConditions(projectRoot)
-            && shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, definitions: definitions)
+        let refreshesFullPayload = shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, projectRoot: projectRoot)
         let payload: String?
         if refreshesFullPayload {
             payload = effectiveWebPropertiesJSONString(for: record, definitions: definitions, presets: authoredPresets)

@@ -104,17 +104,27 @@ extension SteamWorkshopService {
         }
     }
 
+    nonisolated static func webObjectOptionRows(_ rawValue: Any?) -> [[String: Any]]? {
+        rawValue as? [[String: Any]]
+    }
+
+    nonisolated static func webObjectOptionInputs(
+        _ row: [String: Any]
+    ) -> (value: SteamWorkshopWebPropertyValue, condition: String?)? {
+        guard let value = webPropertyValue(from: row["value"]) else { return nil }
+        return (value, trimmedNonEmptyString(row["condition"] as? String))
+    }
+
     nonisolated static func webPropertyOptions(
         from rawValue: Any?,
         authoredResolver: WorkshopPropertyDisplayResolver,
         displayResolver: WorkshopPropertyDisplayResolver
     ) -> [SteamWorkshopWebPropertyOption] {
-        if let array = rawValue as? [[String: Any]] {
+        if let array = webObjectOptionRows(rawValue) {
             return array.compactMap { option in
-                guard let value = webPropertyValue(from: option["value"]) else { return nil }
-                let label = (option["label"] as? String) ?? (option["text"] as? String) ?? "\(value)"
-                let condition = (option["condition"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                return webPropertyOption(label: label, value: value, condition: condition, authoredResolver: authoredResolver, resolver: displayResolver)
+                guard let inputs = webObjectOptionInputs(option) else { return nil }
+                let label = (option["label"] as? String) ?? (option["text"] as? String) ?? "\(inputs.value)"
+                return webPropertyOption(label: label, value: inputs.value, condition: inputs.condition, authoredResolver: authoredResolver, resolver: displayResolver)
             }
         }
         if let dictionary = rawValue as? [String: Any] {
@@ -136,11 +146,5 @@ extension SteamWorkshopService {
             value: value, displayCondition: condition)
         option.displayLabel = WorkshopPropertyDisplayResolver.plainText(resolver.string(label)) ?? ""
         return option
-    }
-}
-
-private nonisolated extension String {
-    var nilIfEmpty: String? {
-        isEmpty ? nil : self
     }
 }

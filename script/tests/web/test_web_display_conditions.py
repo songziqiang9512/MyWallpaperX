@@ -16,7 +16,6 @@ SWIFT_SOURCES = [
     WEB_ROOT / "SteamWorkshopWebPropertyModels.swift",
     WEB_ROOT / "SteamWorkshopService+WebDisplayConditionParsing.swift",
     WEB_ROOT / "SteamWorkshopService+WebDisplayConditionSupport.swift",
-    WEB_ROOT / "SteamWorkshopService+WebPropertyControlSupport.swift",
 ]
 
 # Only unused project and launch labels need Apple's String(localized:) in these probes.
@@ -164,13 +163,11 @@ enum Harness {
             values: ["large": .number(1e100)], definitions: []
         )
         func refresh(_ key: String, _ authored: String?) -> Bool {
-            let row = SteamWorkshopWebPropertyDefinition(
-                key: "controlled", title: "Controlled", kind: .combo, runtimeType: "combo", order: 0,
-                minimumValue: nil, maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
-                displayCondition: nil, directoryMode: nil, fileType: nil, defaultValue: .string(""),
-                options: [.init(label: "Visible", value: .string("value"), displayCondition: authored)]
-            )
-            return service.shouldRefreshFullWebPropertyPayload(afterUpdating: key, definitions: [row])
+            var option: [String: Any] = ["value": "value"]
+            option["condition"] = authored
+            return service.shouldRefreshFullWebPropertyPayload(afterUpdating: key, projectRoot: [
+                "general": ["properties": ["controlled": ["type": "combo", "options": [option]]]]
+            ])
         }
         result["refreshKeyRetainsIndependentLegacyRules"] =
             refresh(" Mode ", "MODE.TEXT == 'Automatic'")
@@ -412,11 +409,25 @@ class WebDisplayConditionTests(unittest.TestCase):
         web = (WEB_ROOT / "SteamWorkshopService+WebProperties.swift").read_text()
         methods = [method_body(web, "    nonisolated func " + name + "(")
                    for name in ("visibleWebPropertyOptions", "shouldDisplayWebProperty")]
+        definitions = (WEB_ROOT / "SteamWorkshopService+WebPropertyDefinitions.swift").read_text()
+        methods.append(method_body(definitions, "    nonisolated static func trimmedNonEmptyString("))
+        normalization = (WEB_ROOT / "SteamWorkshopService+WebPropertyNormalizationSupport.swift").read_text()
+        for signature in (
+            "    nonisolated static func normalizedWebDisplayText(",
+            "    private nonisolated static func normalizedWebDisplaySegments(",
+            "    private nonisolated static func collapseRepeatedWebDisplaySegments(",
+            "    nonisolated static func normalizedWebPropertyTitleText(",
+        ):
+            methods.append(method_body(normalization, signature))
         harness.write_text(LABELS + HARNESS_SOURCE + "\nextension SteamWorkshopService {\n"
                            + "\n".join(methods) + "\n}\n", encoding="utf-8")
         cls.binary = directory / "web-condition"
         subprocess.run(
-            [swiftc, *(str(path) for path in SWIFT_SOURCES), str(harness), "-o", str(cls.binary)],
+            [swiftc, *(str(path) for path in SWIFT_SOURCES),
+             str(WEB_ROOT / "SteamWorkshopService+WebPropertyControlSupport.swift"),
+             str(WEB_ROOT / "SteamWorkshopService+WebPropertyParsing.swift"),
+             str(REPOSITORY_ROOT / "MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyDisplayResolver.swift"),
+             str(harness), "-o", str(cls.binary)],
             check=True,
             capture_output=True,
             text=True,
