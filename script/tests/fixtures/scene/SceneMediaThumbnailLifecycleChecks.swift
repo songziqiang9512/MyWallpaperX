@@ -28,15 +28,15 @@ func checkMediaThumbnailClearRetirement(
         previousColor = ready.previous?.texture
         previousData = ready.preservedPrevious?.texture
         registry.beginFrame(frameIndex: 1, layerSources: [:], systemProviderStates: ready.providerStates)
-        checks["six-current-previous-purpose-atoms-ready"] = ready.publications.count == 6
-            && ready.publications.allSatisfy { identity, publication in
+        checks["six-current-previous-purpose-atoms-ready"] = ready.readyPublications.count == 6
+            && ready.readyPublications.allSatisfy { identity, publication in
                 publication.isComplete && registry.resource(for: .system(identity))?.publication
                     .isSameAtom(as: publication) == true
             }
-        checks["mask-views-use-the-preserved-upload"] = ready.publications.filter { $0.key.purpose == .mask }
+        checks["mask-views-use-the-preserved-upload"] = ready.readyPublications.filter { $0.key.purpose == .mask }
             .allSatisfy { identity, publication in
                 let preserved = SceneSystemProviderTextureIdentity(name: identity.name, purpose: .preservedChannels)
-                return publication.texture === ready.publications[preserved]?.texture
+                return publication.texture === ready.readyPublications[preserved]?.texture
             }
         registry.commitFramePublication()
     }
@@ -45,7 +45,7 @@ func checkMediaThumbnailClearRetirement(
     let cleared = waitFor(store, generation: 3)
     queue.sync {}
     checks["real-store-clear-has-six-absent-states"] = cleared.generation == 3
-        && cleared.publications.isEmpty && cleared.providerStates.count == 6
+        && cleared.readyPublications.isEmpty && cleared.providerStates.count == 6
         && cleared.providerStates.values.allSatisfy {
             if case .absent = $0 { return true }
             return false
@@ -55,7 +55,7 @@ func checkMediaThumbnailClearRetirement(
     autoreleasepool {
         let ready = heldSnapshot!
         registry.beginFrame(frameIndex: 3, layerSources: [:], systemProviderStates: ready.providerStates)
-        checks["discarded-clear-restores-all-six-atoms"] = ready.publications.allSatisfy { identity, publication in
+        checks["discarded-clear-restores-all-six-atoms"] = ready.readyPublications.allSatisfy { identity, publication in
             registry.resource(for: .system(identity))?.publication.isSameAtom(as: publication) == true
         }
         registry.commitFramePublication()
@@ -522,7 +522,7 @@ func checkMediaThumbnailLifecycle(
             && initialPending.preservedCurrent == nil
             && initialPending.previous == nil
             && initialPending.preservedPrevious == nil
-            && initialPending.pendingIdentities
+            && initialPending.pendingStateIdentities
                 == [colorSystemIdentity, preservedSystemIdentity, currentMaskIdentity],
         "initialPendingStatesExact":
             providerStateIsPending(initialPending, colorSystemIdentity)
@@ -552,15 +552,10 @@ func checkMediaThumbnailLifecycle(
         "preservedRequestExact": third.preservedCurrent?.requestIdentity
             == .system(preservedSystemIdentity),
         "purposeQualifiedSystemAtoms":
-            third.systemTextures.count == 3
-            && third.publications.count == 3
-            && third.systemTextures[colorSystemIdentity] === third.current?.texture
-            && third.systemTextures[preservedSystemIdentity]
-                === third.preservedCurrent?.texture
-            && third.publications[colorSystemIdentity]?.requestIdentity
-                == .system(colorSystemIdentity)
-            && third.publications[preservedSystemIdentity]?.requestIdentity
-                == .system(preservedSystemIdentity)
+            Set(third.readyPublications.keys) == [colorSystemIdentity, preservedSystemIdentity, currentMaskIdentity]
+            && third.current?.requestIdentity == .system(colorSystemIdentity)
+            && third.preservedCurrent?.requestIdentity == .system(preservedSystemIdentity)
+            && third.publication(for: currentMaskIdentity)?.texture === third.preservedCurrent?.texture
             && third.current?.texture !== third.preservedCurrent?.texture,
         "baseMaterialReadyProviderExact": readyProviderExact
             && readyBaseSource?.texture === third.current?.texture
@@ -648,7 +643,7 @@ func checkMediaThumbnailLifecycle(
         "rapidDecodeCount": rapidDecodeCount,
         "colorOnlyGeneration": colorOnlySecond.generation,
         "colorOnlyNoPending": colorOnlySecond.pendingGeneration == nil
-            && colorOnlySecond.pendingIdentities.isEmpty,
+            && colorOnlySecond.pendingStateIdentities.isEmpty,
         "colorOnlyRetainsTexture": colorOnlySecond.current?.texture === colorOnlyTexture
             && colorOnlySecond.preservedCurrent != nil,
         "colorOnlyDecodeCount": colorOnlyCounter.value,
@@ -658,8 +653,10 @@ func checkMediaThumbnailLifecycle(
         "pendingGeneration": retainedDuringPending.generation,
         "pendingRequestGeneration":
             retainedDuringPending.pendingGeneration.map(Int.init) ?? -1,
-        "pendingIdentitiesExact": retainedDuringPending.pendingIdentities
-            == allTransitionSystemIdentities,
+        "pendingIdentitiesExact": retainedDuringPending.pendingStateIdentities
+            == Set(allTransitionSystemIdentities.filter {
+                $0.name == SceneBaseMaterialProviderBindingProgram.previousIdentity
+            }),
         "pendingCurrentPixel": pixel(retainedDuringPending.current?.texture),
         "pendingPreservedPixel": pixel(retainedDuringPending.preservedCurrent?.texture),
         "pendingPreviousUnavailable":
@@ -760,7 +757,7 @@ func checkMediaThumbnailLifecycle(
             && retainedDuringRecovery.preservedCurrent == nil
             && retainedDuringRecovery.previous == nil
             && retainedDuringRecovery.preservedPrevious == nil
-            && retainedDuringRecovery.pendingIdentities
+            && retainedDuringRecovery.pendingStateIdentities
                 == allTransitionSystemIdentities,
         "recoveryPendingStatesExact": allTransitionSystemIdentities.allSatisfy {
             providerStateIsPending(retainedDuringRecovery, $0)
@@ -807,16 +804,14 @@ func checkMediaThumbnailLifecycle(
         "oversizedSourcePreservedReady":
             oversizedSource.generation == 2
             && oversizedSource.pendingGeneration == nil
-            && oversizedSource.pendingIdentities.isEmpty
+            && oversizedSource.pendingStateIdentities.isEmpty
             && oversizedSource.preservedCurrent != nil
             && oversizedSource.preservedCurrent?.texture.width == 256
             && oversizedSource.preservedCurrent?.texture.height == 1
             && pixel(oversizedSource.preservedCurrent?.texture)
                 == [12, 34, 56, 255]
-            && oversizedSource.systemTextures[colorSystemIdentity] != nil
-            && oversizedSource.systemTextures[preservedSystemIdentity]
-                === oversizedSource.preservedCurrent?.texture
-            && oversizedSource.publications[preservedSystemIdentity]?.isComplete == true,
+            && oversizedSource.current != nil
+            && oversizedSource.preservedCurrent?.isComplete == true,
         "partialPurposeStatesExact":
             providerStateIsReady(
                 oversizedSource,
@@ -877,9 +872,9 @@ func checkMediaThumbnailLifecycle(
             && pixel(oversizedSource.previous?.texture) == [255, 0, 0, 255]
             && pixel(oversizedSource.preservedPrevious?.texture)
                 == [255, 0, 0, 255]
-            && oversizedSource.publications[previousColorSystemIdentity]?
+            && oversizedSource.readyPublications[previousColorSystemIdentity]?
                 .candidate.identity == .provider(.mediaThumbnailPrevious)
-            && oversizedSource.publications[previousPreservedSystemIdentity]?
+            && oversizedSource.readyPublications[previousPreservedSystemIdentity]?
                 .candidate.identity == .provider(.mediaThumbnailPrevious)
             && oversizedSource.previous?.contentGeneration
                 == oversizedSource.generation
@@ -956,12 +951,10 @@ func checkMediaThumbnailCancellation(
     let afterCancel = store.snapshot()
     checks["cancelRetainsWholeReadyAtom"] = ready.generation == 1
         && afterCancel.generation == ready.generation
-        && ready.publications.count == 3 && afterCancel.publications.count == 3
-        && ready.publications.allSatisfy { identity, atom in
+        && ready.readyPublications.count == 3 && afterCancel.readyPublications.count == 3
+        && ready.readyPublications.allSatisfy { identity, atom in
             guard case let .ready(stateAtom)? = afterCancel.providerStates[identity] else { return false }
-            return afterCancel.publications[identity]?.isSameAtom(as: atom) == true
-                && stateAtom.isSameAtom(as: atom)
-                && afterCancel.systemTextures[identity] === atom.texture
+            return stateAtom.isSameAtom(as: atom)
         }
         && afterCancel.previous == nil && afterCancel.preservedPrevious == nil
         && pixel(afterCancel.current?.texture) == [255, 0, 0, 255]

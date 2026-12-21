@@ -20,8 +20,7 @@ func checkMediaThumbnailMasks(
     }
     func ready(_ stage: String, _ identity: SceneSystemProviderTextureIdentity) -> Bool {
         guard let snapshot = snapshots[stage],
-              let atom = snapshot.publications[identity],
-              case let .ready(stateAtom)? = snapshot.providerStates[identity] else { return false }
+              case let .ready(atom)? = snapshot.providerStates[identity] else { return false }
         let preserved = identity == current ? snapshot.preservedCurrent : snapshot.preservedPrevious
         let provider: SceneTextureProviderIdentity = identity == current
             ? .mediaThumbnailCurrent : .mediaThumbnailPrevious
@@ -37,8 +36,6 @@ func checkMediaThumbnailMasks(
             && atom.candidate.generation == .provider(contentGeneration: snapshot.generation)
             && atom.candidate.purpose == .mask && atom.candidate.content == .data
             && atom.texture === preserved?.texture
-            && snapshot.systemTextures[identity] === atom.texture
-            && stateAtom.isSameAtom(as: atom)
             && resource.publication.isSameAtom(as: atom)
             && binding.axisAlignedUVScale(expectedSlotIndex: 2, expectedPurpose: .mask,
                 allowedPixelFormats: [.rgba8Unorm], requiresIdentityUV: true) == SIMD2(repeating: 1)
@@ -48,11 +45,11 @@ func checkMediaThumbnailMasks(
         "initialPending": state("initialPending", current, is: .pending)
             && state("initialPending", previous, is: .absent),
         "firstCurrent": ready("first", current) && state("first", previous, is: .absent),
-        "hiddenRGB": pixel(snapshots["first"]?.publications[current]?.texture) == [231, 17, 149, 0],
+        "hiddenRGB": pixel(snapshots["first"]?.readyPublications[current]?.texture) == [231, 17, 149, 0],
         "replacementPending": ready("replacementPending", current)
             && state("replacementPending", previous, is: .pending),
         "rotated": ready("rotated", current) && ready("rotated", previous),
-        "previousHiddenRGB": pixel(snapshots["rotated"]?.publications[previous]?.texture)
+        "previousHiddenRGB": pixel(snapshots["rotated"]?.readyPublications[previous]?.texture)
             == [231, 17, 149, 0],
         "failedDecode": state("failed", current, is: .unavailable)
             && state("failed", previous, is: .unavailable),
@@ -60,8 +57,8 @@ func checkMediaThumbnailMasks(
             && state("recoveryPending", previous, is: .pending),
         "recovered": ready("recovered", current) && ready("recovered", previous),
         "clear": state("clear", current, is: .absent) && state("clear", previous, is: .absent)
-            && snapshots["clear"]?.publications[current] == nil
-            && snapshots["clear"]?.publications[previous] == nil,
+            && snapshots["clear"]?.readyPublications[current] == nil
+            && snapshots["clear"]?.readyPublications[previous] == nil,
         "firstFailure": state("firstFailure", current, is: .unavailable)
             && state("firstFailure", previous, is: .absent),
         "firstRecoveryPending": state("firstRecoveryPending", current, is: .pending)
@@ -69,11 +66,11 @@ func checkMediaThumbnailMasks(
         "firstRecovery": ready("firstRecovery", current)
             && state("firstRecovery", previous, is: .absent),
         "colorOnly": ready("colorOnlySecond", current)
-            && snapshots["colorOnlyFirst"]?.publications[current]?.texture
-                === snapshots["colorOnlySecond"]?.publications[current]?.texture
-            && snapshots["colorOnlySecond"]?.pendingIdentities.isEmpty == true,
+            && snapshots["colorOnlyFirst"]?.readyPublications[current]?.texture
+                === snapshots["colorOnlySecond"]?.readyPublications[current]?.texture
+            && snapshots["colorOnlySecond"]?.pendingStateIdentities.isEmpty == true,
     ]
-    guard let atom = snapshots["rotated"]?.publications[previous] else {
+    guard let atom = snapshots["rotated"]?.readyPublications[previous] else {
         checks["maskPublicationExistsForIntegrityChecks"] = false
         return checks
     }
@@ -114,47 +111,45 @@ func checkMediaThumbnailMasks(
     store.update(from: inbox.latest())
     checks["firstDecodeCompleted"] = decoded.wait(timeout: .now() + 2) == .success
     let capturedFirst = store.snapshot()
-    let firstAtoms = capturedFirst.publications
+    let firstAtoms = capturedFirst.readyPublications
     _ = inbox.publish(png(red: 31, green: 47, blue: 63))
     store.update(from: inbox.latest())
     checks["replacementDecodeCompleted"] = decoded.wait(timeout: .now() + 2) == .success
     let capturedReplacement = store.snapshot()
-    let replacementAtoms = capturedReplacement.publications
+    let replacementAtoms = capturedReplacement.readyPublications
     checks["latestSnapshotAdvancesWithoutReleasingCapture"] = capturedReplacement.generation == 2
-        && pixel(capturedReplacement.publications[current]?.texture) == [31, 47, 63, 255]
-        && pixel(capturedReplacement.publications[previous]?.texture) == [9, 17, 25, 255]
+        && pixel(capturedReplacement.readyPublications[current]?.texture) == [31, 47, 63, 255]
+        && pixel(capturedReplacement.readyPublications[previous]?.texture) == [9, 17, 25, 255]
     inbox.clear()
     store.update(from: inbox.latest())
     checks["clearDecodeCompleted"] = decoded.wait(timeout: .now() + 2) == .success
     let latest = store.snapshot()
     checks["latestSnapshotClearsWithoutChangingCaptures"] = latest.generation == 3
-        && latest.publications.isEmpty && latest.systemTextures.isEmpty
+        && latest.readyPublications.isEmpty
         && latest.providerStates.values.allSatisfy { if case .absent = $0 { true } else { false } }
     for (name, captured, atoms, count) in [
         ("capturedFirstCompleteAtom", capturedFirst, firstAtoms, 3),
         ("capturedReplacementCompleteAtom", capturedReplacement, replacementAtoms, 6),
     ] {
-        checks[name] = captured.publications.count == count && atoms.count == count
+        checks[name] = captured.readyPublications.count == count && atoms.count == count
             && atoms.allSatisfy { identity, atom in
                 guard case let .ready(stateAtom)? = captured.providerStates[identity] else { return false }
                 return atom.isComplete && atom.generationIsCurrent
                     && atom.contentGeneration == captured.generation
-                    && captured.publications[identity]?.isSameAtom(as: atom) == true
                     && stateAtom.isSameAtom(as: atom)
-                    && captured.systemTextures[identity] === atom.texture
             }
     }
     checks["capturedFirstRetainsPixelsAfterReplacementAndClear"] = capturedFirst.generation == 1
         && capturedFirst.previous == nil && capturedFirst.preservedPrevious == nil
         && pixel(capturedFirst.current?.texture) == [9, 17, 25, 255]
         && pixel(capturedFirst.preservedCurrent?.texture) == [9, 17, 25, 255]
-        && pixel(capturedFirst.publications[current]?.texture) == [9, 17, 25, 255]
+        && pixel(capturedFirst.readyPublications[current]?.texture) == [9, 17, 25, 255]
     checks["capturedReplacementRetainsBothPixelsAfterClear"] = capturedReplacement.generation == 2
         && pixel(capturedReplacement.current?.texture) == [31, 47, 63, 255]
         && pixel(capturedReplacement.preservedCurrent?.texture) == [31, 47, 63, 255]
-        && pixel(capturedReplacement.publications[current]?.texture) == [31, 47, 63, 255]
+        && pixel(capturedReplacement.readyPublications[current]?.texture) == [31, 47, 63, 255]
         && pixel(capturedReplacement.previous?.texture) == [9, 17, 25, 255]
         && pixel(capturedReplacement.preservedPrevious?.texture) == [9, 17, 25, 255]
-        && pixel(capturedReplacement.publications[previous]?.texture) == [9, 17, 25, 255]
+        && pixel(capturedReplacement.readyPublications[previous]?.texture) == [9, 17, 25, 255]
     return checks
 }

@@ -238,6 +238,46 @@ final class DecodeCounter: @unchecked Sendable {
     }
 }
 
+// Read the single published state map. The texture atom and its typed
+// identity are no longer mirrored in the runtime frame snapshot.
+extension SceneMediaThumbnailTextureStore.Snapshot {
+    func publication(for identity: SceneSystemProviderTextureIdentity) -> SceneTextureProviderPublication? {
+        guard case let .ready(publication)? = providerStates[identity] else { return nil }
+        return publication
+    }
+
+    var current: SceneTextureProviderPublication? {
+        publication(for: .init(name: SceneBaseMaterialProviderBindingProgram.currentIdentity,
+                               purpose: .premultipliedColor))
+    }
+    var preservedCurrent: SceneTextureProviderPublication? {
+        publication(for: .init(name: SceneBaseMaterialProviderBindingProgram.currentIdentity,
+                               purpose: .preservedChannels))
+    }
+    var previous: SceneTextureProviderPublication? {
+        publication(for: .init(name: SceneBaseMaterialProviderBindingProgram.previousIdentity,
+                               purpose: .premultipliedColor))
+    }
+    var preservedPrevious: SceneTextureProviderPublication? {
+        publication(for: .init(name: SceneBaseMaterialProviderBindingProgram.previousIdentity,
+                               purpose: .preservedChannels))
+    }
+
+    var readyPublications: [SceneSystemProviderTextureIdentity: SceneTextureProviderPublication] {
+        providerStates.compactMapValues { state in
+            if case let .ready(publication) = state { return publication }
+            return nil
+        }
+    }
+
+    var pendingStateIdentities: Set<SceneSystemProviderTextureIdentity> {
+        Set(providerStates.compactMap { identity, state in
+            if case .pending = state { return identity }
+            return nil
+        })
+    }
+}
+
 func providerStateIsAbsent(
     _ snapshot: SceneMediaThumbnailTextureStore.Snapshot,
     _ identity: SceneSystemProviderTextureIdentity

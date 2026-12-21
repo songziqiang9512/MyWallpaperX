@@ -65,27 +65,13 @@ nonisolated final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
     nonisolated struct Snapshot {
         let generation: UInt64
         let pendingGeneration: UInt64?
-        let pendingIdentities: Set<SceneSystemProviderTextureIdentity>
-        let current: SceneTextureProviderPublication?
-        let preservedCurrent: SceneTextureProviderPublication?
-        let previous: SceneTextureProviderPublication?
-        let preservedPrevious: SceneTextureProviderPublication?
         let providerStates: [
             SceneSystemProviderTextureIdentity: SceneTextureProviderState
-        ]
-        let systemTextures: [SceneSystemProviderTextureIdentity: MTLTexture]
-        let publications: [
-            SceneSystemProviderTextureIdentity: SceneTextureProviderPublication
         ]
 
         static let empty = Snapshot(
             generation: 0,
             pendingGeneration: nil,
-            pendingIdentities: [],
-            current: nil,
-            preservedCurrent: nil,
-            previous: nil,
-            preservedPrevious: nil,
             providerStates: [
                 SceneMediaThumbnailTextureStore.currentColorIdentity: .absent,
                 SceneMediaThumbnailTextureStore.currentPreservedIdentity: .absent,
@@ -93,9 +79,7 @@ nonisolated final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
                 SceneMediaThumbnailTextureStore.previousColorIdentity: .absent,
                 SceneMediaThumbnailTextureStore.previousPreservedIdentity: .absent,
                 SceneMediaThumbnailTextureStore.previousMaskIdentity: .absent,
-            ],
-            systemTextures: [:],
-            publications: [:]
+            ]
         )
     }
 
@@ -213,143 +197,60 @@ nonisolated final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
         }
 #endif
         if !snapshotDirty, let cachedSnapshot { return cachedSnapshot }
-        let publication: (
-            String,
-            SceneTextureProviderIdentity,
-            [SceneTextureLoadPurpose: MTLTexture],
-            SceneTextureLoadPurpose,
-            SceneTextureContent
-        ) -> SceneTextureProviderPublication? = {
-            name, providerIdentity, textures, purpose, content in
-            // Mask samplers read source channels just like preserved-data
-            // samplers. Publish their exact typed view of the same upload;
-            // the PMA color upload must never supply mask channel values.
+        let pendingGeneration = pendingRequest?.input.generation
+        let pendingPrevious = pendingRequest?.willRotatePrevious == true
+        func state(
+            _ identity: SceneSystemProviderTextureIdentity,
+            _ provider: SceneTextureProviderIdentity,
+            _ textures: [SceneTextureLoadPurpose: MTLTexture],
+            _ availability: ContentAvailability,
+            _ isPending: Bool
+        ) -> SceneTextureProviderState {
+            // Mask reads source channels from the preserved upload, not the
+            // premultiplied color texture. Ready atoms outrank replacement work.
+            let purpose = identity.purpose
             let storagePurpose: SceneTextureLoadPurpose = purpose == .mask
                 ? .preservedChannels : purpose
-            guard let texture = textures[storagePurpose] else { return nil }
-            let identity = SceneSystemProviderTextureIdentity(
-                name: name,
-                purpose: purpose
-            )
-            let size = CGSize(width: texture.width, height: texture.height)
-            return SceneTextureProviderPublication(
-                requestIdentity: .system(identity),
-                candidate: SceneTextureCandidate(
-                    texture: texture,
-                    identity: .provider(providerIdentity),
-                    generation: .provider(contentGeneration: self.readyGeneration),
-                    purpose: purpose,
-                    content: content,
-                    physicalSize: size,
-                    mappedSize: size,
-                    uvTransform: .identity,
-                    sampling: .linearClamp
-                ),
-                contentGeneration: self.readyGeneration
-            )
-        }
-        let current = publication(
-            SceneBaseMaterialProviderBindingProgram.currentIdentity,
-            .mediaThumbnailCurrent,
-            currentTextures,
-            .premultipliedColor,
-            .color(.resolved(.premultipliedAlpha))
-        )
-        let preservedCurrent = publication(
-            SceneBaseMaterialProviderBindingProgram.currentIdentity,
-            .mediaThumbnailCurrent,
-            currentTextures,
-            .preservedChannels,
-            .data
-        )
-        let currentMask = publication(
-            SceneBaseMaterialProviderBindingProgram.currentIdentity,
-            .mediaThumbnailCurrent, currentTextures, .mask, .data
-        )
-        let previous = publication(
-            SceneBaseMaterialProviderBindingProgram.previousIdentity,
-            .mediaThumbnailPrevious,
-            previousTextures,
-            .premultipliedColor,
-            .color(.resolved(.premultipliedAlpha))
-        )
-        let preservedPrevious = publication(
-            SceneBaseMaterialProviderBindingProgram.previousIdentity,
-            .mediaThumbnailPrevious,
-            previousTextures,
-            .preservedChannels,
-            .data
-        )
-        let previousMask = publication(
-            SceneBaseMaterialProviderBindingProgram.previousIdentity,
-            .mediaThumbnailPrevious, previousTextures, .mask, .data
-        )
-        let readyPublications = [
-            current, preservedCurrent, currentMask,
-            previous, preservedPrevious, previousMask,
-        ].compactMap { $0 }
-        var textures: [SceneSystemProviderTextureIdentity: MTLTexture] = [:]
-        var publications: [
-            SceneSystemProviderTextureIdentity: SceneTextureProviderPublication
-        ] = [:]
-        for publication in readyPublications {
-            guard case let .system(identity) = publication.requestIdentity else {
-                continue
+            if let texture = textures[storagePurpose] {
+                let size = CGSize(width: texture.width, height: texture.height)
+                return .ready(SceneTextureProviderPublication(
+                    requestIdentity: .system(identity),
+                    candidate: SceneTextureCandidate(
+                        texture: texture, identity: .provider(provider),
+                        generation: .provider(contentGeneration: readyGeneration),
+                        purpose: purpose,
+                        content: purpose == .premultipliedColor
+                            ? .color(.resolved(.premultipliedAlpha)) : .data,
+                        physicalSize: size, mappedSize: size,
+                        uvTransform: .identity, sampling: .linearClamp
+                    ),
+                    contentGeneration: readyGeneration
+                ))
             }
-            textures[identity] = publication.texture
-            publications[identity] = publication
-        }
-        let pendingIdentities: Set<SceneSystemProviderTextureIdentity>
-        if pendingRequest == nil {
-            pendingIdentities = []
-        } else {
-            var identities: Set<SceneSystemProviderTextureIdentity> = [
-                Self.currentColorIdentity,
-                Self.currentPreservedIdentity,
-                Self.currentMaskIdentity,
-            ]
-            if pendingRequest?.willRotatePrevious == true {
-                identities.insert(Self.previousColorIdentity)
-                identities.insert(Self.previousPreservedIdentity)
-                identities.insert(Self.previousMaskIdentity)
-            }
-            pendingIdentities = identities
-        }
-        let exactIdentities: [
-            SceneSystemProviderTextureIdentity: ContentAvailability
-        ] = [
-            Self.currentColorIdentity: currentAvailability,
-            Self.currentPreservedIdentity: currentAvailability,
-            Self.currentMaskIdentity: currentAvailability,
-            Self.previousColorIdentity: previousAvailability,
-            Self.previousPreservedIdentity: previousAvailability,
-            Self.previousMaskIdentity: previousAvailability,
-        ]
-        let providerStates = exactIdentities.reduce(into: [
-            SceneSystemProviderTextureIdentity: SceneTextureProviderState
-        ]()) { states, pair in
-            if let publication = publications[pair.key] {
-                states[pair.key] = .ready(publication)
-            } else if pendingIdentities.contains(pair.key) {
-                states[pair.key] = .pending
-            } else {
-                states[pair.key] = switch pair.value {
-                case .absent: .absent
-                case .present, .unavailable: .unavailable
-                }
+            if isPending { return .pending }
+            switch availability {
+            case .absent: return .absent
+            case .present, .unavailable: return .unavailable
             }
         }
+        let pendingCurrent = pendingGeneration != nil
         let snapshot = Snapshot(
             generation: readyGeneration,
-            pendingGeneration: pendingRequest?.input.generation,
-            pendingIdentities: pendingIdentities,
-            current: current,
-            preservedCurrent: preservedCurrent,
-            previous: previous,
-            preservedPrevious: preservedPrevious,
-            providerStates: providerStates,
-            systemTextures: textures,
-            publications: publications
+            pendingGeneration: pendingGeneration,
+            providerStates: [
+                Self.currentColorIdentity: state(Self.currentColorIdentity,
+                    .mediaThumbnailCurrent, currentTextures, currentAvailability, pendingCurrent),
+                Self.currentPreservedIdentity: state(Self.currentPreservedIdentity,
+                    .mediaThumbnailCurrent, currentTextures, currentAvailability, pendingCurrent),
+                Self.currentMaskIdentity: state(Self.currentMaskIdentity,
+                    .mediaThumbnailCurrent, currentTextures, currentAvailability, pendingCurrent),
+                Self.previousColorIdentity: state(Self.previousColorIdentity,
+                    .mediaThumbnailPrevious, previousTextures, previousAvailability, pendingPrevious),
+                Self.previousPreservedIdentity: state(Self.previousPreservedIdentity,
+                    .mediaThumbnailPrevious, previousTextures, previousAvailability, pendingPrevious),
+                Self.previousMaskIdentity: state(Self.previousMaskIdentity,
+                    .mediaThumbnailPrevious, previousTextures, previousAvailability, pendingPrevious),
+            ]
         )
         cachedSnapshot = snapshot
         snapshotDirty = false
