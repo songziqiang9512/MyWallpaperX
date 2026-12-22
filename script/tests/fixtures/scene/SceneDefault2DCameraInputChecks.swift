@@ -8,6 +8,7 @@ struct SceneFrameContext {
     let sceneTime: Double
     let screenSize: CGSize
     let dynamicValues: SceneDynamicSnapshot
+    var cameraProperties: SceneDynamicCameraPropertyProjection { dynamicValues.cameraPropertyProjection() }
 }
 
 struct SceneMetalRenderer {
