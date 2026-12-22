@@ -40,6 +40,7 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])',
     '        payload["ownerCallbacks"] = callbackCoalescing()\n'
     '        payload["quietOwnerPlan"] = quietOwnerPlan()\n'
+    '        payload["ordinaryParticleOwners"] = particleOwnerBudgetsAndOrder()\n'
     '        payload["ownerCapacity"] = ownerCapacity()\n'
     '        payload["dynamicPreparedValues"] = dynamicPreparedValues()\n'
     '        payload["rawLayerColors"] = rawLayerColors()\n'
@@ -50,6 +51,45 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])')
 HARNESS += r'''
 extension Harness {
+    static func particleOwnerBudgetsAndOrder() -> [Bool] {
+        let runtime = SceneScriptDynamicLayerRuntime(descriptor: .init(layers: [], renderOrderLayerIDs: []),
+            authoredMutationLayerIDs: [])
+        let a: SceneDynamicTarget = .layer(layerID: 1, field: .origin)
+        let b: SceneDynamicTarget = .layer(layerID: 2, field: .origin)
+        let pin = SceneParticlePlaybackObservation(liveAny: true, emissionPending: false,
+            rearmHasWork: false, intent: .playing, revision: 0)
+        func command(_ action: SceneParticlePlaybackAction, _ epoch: UInt64, _ ordinal: UInt32 = 0)
+            -> SceneScriptParticlePlaybackCommand {
+            .init(layerID: 8, action: action, callbackEpoch: epoch, ordinal: ordinal)
+        }
+        func record(_ owner: SceneDynamicTarget, _ commands: [SceneScriptParticlePlaybackCommand] = [],
+                    otherCount: Int = 0) -> SceneScriptOwnerEffects {
+            .init(ownerTarget: owner, layerMutations: [], particlePlaybackCommands: commands,
+                  materialFunctionMutations: .init(repeating: 0, count: otherCount))
+        }
+        let before = runtime.preflightOwnerEffects([]).layerPlan
+        let layerBudget = runtime.preflightOwnerEffects([
+            record(a, otherCount: 255), record(b, [command(.play, 3)]),
+            record(a, [command(.stop, 3), command(.play, 3)])], particleObservations: [8: pin])
+        let ordered = runtime.preflightOwnerEffects([
+            record(a, [command(.stop, 3)]), record(b, [command(.pause, 2)]),
+            record(a, otherCount: 254), record(a, [command(.play, 3)])], particleObservations: [8: pin])
+        let saturated = runtime.particlePlaybackPlan(
+            for: [record(a, .init(repeating:command(.stop, 1), count:64)), record(b, [command(.play, 2)])],
+            observations: [:], layerPlan: before)
+        return [
+            layerBudget.rejectedOwners.map(\.ownerTarget) == [a]
+                && layerBudget.layerPlan.particleTransitions.map(\.action) == [.play],
+            ordered.rejectedOwners.isEmpty && ordered.layerPlan.particleTransitions.map(\.action) == [.pause,.stop,.play]
+                && ordered.layerPlan.particleTransitions.map(\.revision) == [1,2,3],
+            saturated.outcome.failures.map(\.ownerTarget) == [a,b] && saturated.particleTransitions.isEmpty,
+            saturated.outcome.failures.allSatisfy {
+                $0.failure == .mutationOverflow("particle playback command budget exceeded")
+            },
+            runtime.snapshot().particlePlayback.isEmpty,
+        ]
+    }
+
     static func quietOwnerPlan() -> [String: Bool] {
         final class Trace: @unchecked Sendable { var orders: [Set<UInt64>] = [] }
         let trace = Trace()
@@ -741,6 +781,9 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_particle_owner_budgets_and_order(self) -> None:
+        self.assertEqual(self.result["ordinaryParticleOwners"], [True] * 5)
 
     def test_quiet_owner_plans_preserve_vm_projection_and_fixed_point(self) -> None:
         for behavior, passed in self.result["quietOwnerPlan"].items():

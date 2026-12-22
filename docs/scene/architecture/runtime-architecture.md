@@ -138,6 +138,8 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 
 SceneScript 世界矩阵仅在原有快照需要更新时，按原列序转换为固定 16 个 Double，并借用同一次同步 C 调用的临时缓冲；C 校验后拷入原 staged snapshot。缺失、非有限、提交与撤销条件不变。Puppet 骨骼配置仍取得可持有的矩阵值，不借用临时缓冲。
 
+SceneScript 粒子命令预检只为实际发出粒子命令的 owner 汇总预算，不再复制其它 owner 的整份回调集合；同一 owner 的其它回调仍计入原总预算。最多暂存 64 条粒子命令，超预算时保留原拒绝 owner 次序。有效命令仍按原 callback epoch 与序号推进，观察代次、退役与固定点重验不变。
+
 前置与最终 snapshot 有不同消费者，不能合成一个阶段来省调用。camera、visibility、particle、texture command 的当帧/next-frame 边界由各自实际语义决定，不能统一改为立即或下一帧。
 
 `SceneDesktopWallpaperSession` 只在 Debug 汇总日志用的图层修改数和诊断明细。Release 仍合并光标与脚本执行失败的目标，并排除请求显示但资源尚未准备好的图层，避免它们的修改进入当前帧。
