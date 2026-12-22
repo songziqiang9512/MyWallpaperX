@@ -141,26 +141,32 @@ nonisolated final class SceneParticleRuntime {
         checkCancellation: (() throws -> Void)? = nil
     ) throws -> SceneParticleAssetGraph {
         try checkCancellation?()
-        let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
-        let particleLayers = Self.orderedLayers(in: descriptor).filter {
-            (visibleIDs.contains($0.id) || preparedParticleVisibilityLayerIDs.contains($0.id))
-                && $0.contentKind == "particle" && $0.particlePath != nil
-        }
+        let rootPaths: [String]
+        if descriptor.layers.contains(where: { $0.contentKind == "particle" && $0.particlePath != nil }) {
+            let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+            let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor, layersByID: layersByID)
+            rootPaths = Self.orderedLayers(in: descriptor, layersByID: layersByID).compactMap {
+                guard $0.contentKind == "particle",
+                      visibleIDs.contains($0.id) || preparedParticleVisibilityLayerIDs.contains($0.id)
+                else { return nil }
+                return $0.particlePath
+            }
+        } else { rootPaths = [] }
         let lightClasses = descriptor.lighting?.lightClasses ?? .init()
         // Hidden lamps retain their prepared dynamic inputs and may become live.
-        let hasPotentialDirectLights = descriptor.layers.contains { layer in
+        let hasPotentialDirectLights = !rootPaths.isEmpty && descriptor.layers.contains { layer in
             if let point = layer.pointLight {
                 return point.kind == "point" || lightClasses.point
             }
             return (layer.directionalLight != nil && lightClasses.directional)
                 || (layer.spotLight != nil && lightClasses.spot)
         }
-        let supportsAmbientLighting = !hasPotentialDirectLights
+        let supportsAmbientLighting = !rootPaths.isEmpty && !hasPotentialDirectLights
             && SceneAuthoredShaderLightingInputs.Builder(
                 orthographicHeight: descriptor.camera.orthoHeight,
                 ambient: descriptor.lighting?.ambientColorRGB
             ).finish().ambient != nil
-        let materialPasses = descriptor.materialPasses.map {
+        let materialPasses = rootPaths.isEmpty ? [] : descriptor.materialPasses.map {
             SceneParticleMaterialPass(
                 materialPath: $0.materialPath,
                 passIndex: $0.passIndex,
@@ -196,7 +202,7 @@ nonisolated final class SceneParticleRuntime {
             resourceView: resourceView,
             stockTextureBundleURL: stockTextureBundleURL
         ).load(
-            rootPaths: particleLayers.compactMap(\.particlePath),
+            rootPaths: rootPaths,
             materialPasses: materialPasses,
             supportsAmbientLighting: supportsAmbientLighting,
             preparedDefinitions: preparedDefinitions,
@@ -232,8 +238,8 @@ nonisolated final class SceneParticleRuntime {
 #if DEBUG
         diagnostics = layerImage.diagnostics
 #endif
-        let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor)
-        let particleLayers = Self.orderedLayers(in: descriptor).compactMap { layer
+        let visibleIDs = SceneLayerVisibility.visibleLayerIDs(in: descriptor, layersByID: layersByID)
+        let particleLayers = Self.orderedLayers(in: descriptor, layersByID: layersByID).compactMap { layer
             -> (layer: SceneRenderDescriptor.Layer, path: String)? in
             guard !destroyedAuthoredLayerIDs.contains(layer.id),
                   visibleIDs.contains(layer.id) || preparedParticleVisibilityLayerIDs.contains(layer.id),

@@ -74,6 +74,23 @@ MAIN = r'''
             layer(4, "particles/lower-only.json"), layer(5, "particles/stock-only.json")
         ], renderOrderLayerIDs: [3, 2, 1, 4, 5], materialPasses: [pass])
         var checks: [String: Bool] = [:]
+        // An empty admission keeps the same outer/loader/candidate checks.
+        // A currently hidden authored particle re-enters through the same ID.
+        let empty = SceneRenderDescriptor(layers: [], renderOrderLayerIDs: [], materialPasses: [pass])
+        let dormant = SceneRenderDescriptor(layers: [
+            layer(2, "particles/dynamic.json", visible: false)
+        ], renderOrderLayerIDs: [2], materialPasses: [pass])
+        for (name, descriptor) in [("empty", empty), ("dormant", dormant)] {
+            var steps = 0
+            let unneeded = try SceneParticleRuntime.prepareAssets(descriptor: descriptor,
+                resourceView: view, stockTextureBundleURL: nil, checkCancellation: { steps += 1 })
+            checks["noParticleMaterialProjection-\(name)"] = unneeded.rootPaths.isEmpty
+                && unneeded.assetsByPath.isEmpty && unneeded.diagnostics.isEmpty && steps == 3
+        }
+        let deferred = try SceneParticleRuntime.prepareAssets(descriptor: dormant, resourceView: view,
+            preparedParticleVisibilityLayerIDs: [2], stockTextureBundleURL: nil)
+        checks["dormantRootStillAdoptsWhenPrepared"] = deferred.rootPaths == ["particles/dynamic.json"]
+            && deferred.assetsByPath["particles/dynamic.json"]?.definition.materialPath == "materials/dynamic.json"
         let graph = try SceneParticleRuntime.prepareAssets(descriptor: descriptor,
             resourceView: view, preparedParticleVisibilityLayerIDs: [2], stockTextureBundleURL: nil)
         checks["visibleAndPreparedDynamicRootsPreserveOrder"] = graph.rootPaths == [

@@ -344,12 +344,13 @@ nonisolated extension SceneParticleRuntime {
 
 #endif
 
-    static func orderedLayers(in descriptor: SceneRenderDescriptor) -> [SceneRenderDescriptor.Layer] {
-        let byID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+    static func orderedLayers(
+        in descriptor: SceneRenderDescriptor, layersByID: [Int: SceneRenderDescriptor.Layer]
+    ) -> [SceneRenderDescriptor.Layer] {
         var seen: Set<Int> = []
         let ordered = descriptor.renderOrderLayerIDs.compactMap { id -> SceneRenderDescriptor.Layer? in
             guard seen.insert(id).inserted else { return nil }
-            return byID[id]
+            return layersByID[id]
         }
         return ordered + descriptor.layers.filter { seen.insert($0.id).inserted }
     }

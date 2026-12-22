@@ -944,10 +944,10 @@
       "lastReviewed": "2026-12-22",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2f20888234fc11d3dbef237be76f5036aba26d3770e1623c2900151594d1d0b1",
+        "sourceSHA256": "61703a35ed4b5c72309affe7637879e28048489069f8d651d200335d011f26cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。核首轮视频准备的借用范围、取消后真实完成以及原脚本域身份。另核 AssetCatalog 作者 shader 引用由合同／描述符／显式调试共用。 冷描述符复用原对象的临时索引，保持根层、绘制与子层次序及拒绝语义。同读冷描述符的默认相机归属与 General 缩放排除；保原声明与路径接管拒绝。核 RuntimeModel、Host 与属性上下文分别局部复用作者材质实例索引。",
-        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。首次视频内存对照为原 Session 与脚本化 Source，真实 AV/Metal 与进程占用待验。作者 shader 引用复核仅 Linux 受控资源与 Swift 原顺序，Apple 原生文件／首帧待验。 冷对象索引不授实机首帧、Metal 或视觉结论。相机真实 loader、描述符/Timeline 及 CPU 边界仅云端验证；Apple 相机、Metal、作者作品/首帧及多屏待验。材质复核限 Linux RuntimeModel/绑定与隔离索引；Mac 原工坊属性页、Metal 启动与峰值待验。"
+        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。核首轮视频准备的借用范围、取消后真实完成以及原脚本域身份。另核 AssetCatalog 作者 shader 引用由合同／描述符／显式调试共用。 冷描述符复用原对象的临时索引，保持根层、绘制与子层次序及拒绝语义。同读冷描述符的默认相机归属与 General 缩放排除；保原声明与路径接管拒绝。核 RuntimeModel、Host 与属性上下文分别局部复用作者材质实例索引。核冷粒子资产的无根准备、原取消及各阶段可见性索引复用。",
+        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。首次视频内存对照为原 Session 与脚本化 Source，真实 AV/Metal 与进程占用待验。作者 shader 引用复核仅 Linux 受控资源与 Swift 原顺序，Apple 原生文件／首帧待验。 冷对象索引不授实机首帧、Metal 或视觉结论。相机真实 loader、描述符/Timeline 及 CPU 边界仅云端验证；Apple 相机、Metal、作者作品/首帧及多屏待验。材质复核限 Linux RuntimeModel/绑定与隔离索引；Mac 原工坊属性页、Metal 启动与峰值待验。粒子为 Linux 受控作者文件与取消逻辑，未实跑各屏 Metal 实例、真实首帧或 Apple 设备。"
       }
     },
     {

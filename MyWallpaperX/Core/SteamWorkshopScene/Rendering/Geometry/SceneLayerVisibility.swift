@@ -18,15 +18,7 @@ nonisolated enum SceneLayerVisibility {
     nonisolated static func visibleLayerIDs(
         in descriptor: SceneRenderDescriptor,
         layersByID: [Int: SceneRenderDescriptor.Layer],
-        snapshot: SceneDynamicSnapshot
-    ) -> Set<Int> {
-        visibleLayerIDs(in: descriptor, layersByID: layersByID, snapshot: Optional(snapshot))
-    }
-
-    private nonisolated static func visibleLayerIDs(
-        in descriptor: SceneRenderDescriptor,
-        layersByID: [Int: SceneRenderDescriptor.Layer],
-        snapshot: SceneDynamicSnapshot?
+        snapshot: SceneDynamicSnapshot? = nil
     ) -> Set<Int> {
         guard !descriptor.layers.isEmpty else { return [] }
         var result = Set<Int>()
