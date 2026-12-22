@@ -44,7 +44,7 @@ opaque 视频资产可作为 `straightAlbedo` 进入已证明的 shader 颜色�
 
 冷准备沿原材质 demand 和可执行 stage 归属：只有一个逻辑视频绑定且所有用途属于同一个可旁路的 effect，才用其 typed 显隐目标与同帧共享快照，明确为 false 时省取图。普通/base/source材质、动态别名、共享用途及无法证明的读者保持原供货。hidden layer 本身不是停止条件，named、forward 等仍可执行有效 stage。只给符合条件的视频携带一个目标，不另算层树、重解材质或新建需求 owner。
 
-Bridge 对同源的各 Surface 采用同一绑定与共享帧快照，在取像素前结束确定无用的工作。原 Source 继续持有 last-ready 和刷新意图。暂停后若显隐目标恢复且正等目标帧，先返回 pending，沿原有界重试；同一帧的后续读口也不发布陈旧纹理，EOF 过零前保持原 hold。普通取图及提交/丢弃仍走同一链。
+同一次 Surface 安装在首个仍需要的显示器处生成有序材质视频绑定，各屏共享这份只读表。Bridge 直接取每项的 Source 和已获准的显隐目标，不在每屏重建标识顺序，也不在每帧重复以标识查询两张表。无视频声明不建表，声明存在但没有 Source 仍为 unavailable。加屏可以取得新的一份绑定表，不更新已安装屏的绑定；取帧仍沿原 Source 和当前共享帧快照。原 Source 继续持有 last-ready 和刷新意图。暂停后若显隐目标恢复且正等目标帧，先返回 pending，沿原有界重试；同一帧的后续读口也不发布陈旧纹理，EOF 过零前保持原 hold。普通取图及提交/丢弃仍走同一链。
 
 取图和同窗切换、暂停刷新及独立邻例归[实际证据](runtime-evidence-current.md#coverage)。此范围不授后台 AV 解码停止、整体能耗下降、所有隐藏视频可暂停或多屏实景资格。
 
@@ -71,4 +71,4 @@ Bridge 对同源的各 Surface 采用同一绑定与共享帧快照，在取像�
 
 全部容器/codec、seek/loop/负相位、group/named/effect 组合、长时间 AV 驻留以及所有播放器源都未由短窗代表证明。真实系统 Media metadata/封面见[provider](runtime-input-property-coverage.md#providers)；具体未闭项见[队列](../roadmap/scene-open-breakpoint-queue.md)。
 
-最近行为入口：[材质视频资产](../../../script/tests/scene/test_scene_material_video_asset.py)、[视频 source](../../../script/tests/scene/test_scene_video_texture_source.py)、[重复命令](../../../script/tests/scene/test_scene_video_repeated_commands.py)、[初始呈现](../../../script/tests/scene/test_scene_initial_video_presentation.py)、[Sound 命令](../../../script/tests/scene/test_scene_sound_script_commands.py)。
+最近行为入口：[材质视频绑定](../../../script/tests/scene/test_scene_material_video_bindings.py)、[材质视频资产](../../../script/tests/scene/test_scene_material_video_asset.py)、[视频 source](../../../script/tests/scene/test_scene_video_texture_source.py)、[重复命令](../../../script/tests/scene/test_scene_video_repeated_commands.py)、[初始呈现](../../../script/tests/scene/test_scene_initial_video_presentation.py)、[Sound 命令](../../../script/tests/scene/test_scene_sound_script_commands.py)。

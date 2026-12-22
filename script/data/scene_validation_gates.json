@@ -1811,6 +1811,18 @@
       ]
     },
     {
+      "id": "scene-material-video-frame-bindings",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialRuntimeBridge.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePreparation.swift",
+        "script/tests/fixtures/scene/material/SceneMaterialVideoBindingChecks.swift",
+        "script/tests/scene/test_scene_material_video_bindings.py"
+      ],
+      "modules": [
+        "test_scene_material_video_bindings"
+      ]
+    },
+    {
       "id": "scene-video-command-harness",
       "patterns": [
         "script/tests/fixtures/scene/SceneVideoRepeatedCommandsHarness.swift",

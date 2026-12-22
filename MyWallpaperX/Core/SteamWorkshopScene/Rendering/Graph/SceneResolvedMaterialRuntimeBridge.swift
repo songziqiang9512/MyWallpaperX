@@ -273,9 +273,14 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
         capabilities.visibilityOwnedLayerIDs
     }
     private let assetProvider: SceneMaterialAssetTextureCatalog.FrameProvider
-    private var assetVideoSources: [SceneAssetTextureIdentity: SceneVideoTextureSource] = [:]
-    private var orderedAssetVideoIdentities: [SceneAssetTextureIdentity] = []
-    private var assetVideoVisibilityTargets: [SceneAssetTextureIdentity: SceneDynamicTarget] = [:]
+    // One ordered binding per declared identity, shared by this installation's
+    // surfaces. Decoder time and publication still belong to the registry.
+    nonisolated struct AssetVideoBinding {
+        let identity: SceneAssetTextureIdentity
+        let source: SceneVideoTextureSource?
+        let visibilityTarget: SceneDynamicTarget?
+    }
+    var orderedAssetVideoBindings: [AssetVideoBinding]?
     let submissions: SceneResolvedMaterialSubmissionCoordinator
     var sourceMaterials: [Int: PreparedSourceMaterial] = [:] {
         didSet {
@@ -345,12 +350,14 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
         timing: SceneFrameTiming, dynamicValues: SceneDynamicSnapshot
     ) -> [SceneAssetTextureIdentity: SceneTextureProviderState] {
         var states = assetProvider.states(sceneTime: timing.sceneTime)
-        for identity in orderedAssetVideoIdentities {
-            guard let source = assetVideoSources[identity] else {
+        guard let orderedAssetVideoBindings else { return states }
+        for binding in orderedAssetVideoBindings {
+            let identity = binding.identity
+            guard let source = binding.source else {
                 states[identity] = .unavailable
                 continue
             }
-            let visible: Bool? = assetVideoVisibilityTargets[identity].flatMap { target in
+            let visible: Bool? = binding.visibilityTarget.flatMap { target in
                 if case let .bool(value)? = dynamicValues[target]?.value { return value }
                 return nil
             }
@@ -372,18 +379,6 @@ nonisolated final class SceneResolvedMaterialRuntimeBridge {
             }
         }
         return states
-    }
-
-    /// Activation binds registry-owned decoders to prepared logical requests.
-    /// The bridge does not own a player, media clock or video transaction.
-    func installAssetVideoSources(
-        _ sources: [SceneAssetTextureIdentity: SceneVideoTextureSource],
-        declaredIdentities: Set<SceneAssetTextureIdentity>,
-        visibilityTargets: [SceneAssetTextureIdentity: SceneDynamicTarget]
-    ) {
-        assetVideoSources = sources
-        orderedAssetVideoIdentities = declaredIdentities.sorted { $0.reportToken < $1.reportToken }
-        assetVideoVisibilityTargets = visibilityTargets
     }
 
     func commitResolvedAssetFrame() {

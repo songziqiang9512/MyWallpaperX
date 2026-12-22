@@ -241,6 +241,7 @@ extension SceneDesktopWallpaperSession {
         let materialVideoVisibility = materialVideoVisibilityTargets(
             for: assetVideoSources, context: launchContext
         )
+        var orderedAssetVideoBindings: [SceneResolvedMaterialRuntimeBridge.AssetVideoBinding]?
         let screensByID = Dictionary(uniqueKeysWithValues: surfaceScreens.map { ($0.1, $0.0) })
         let automaticColors = launchContext.preparedDeviceResources.baseImages.automaticParticleColorBindings()
         let descriptor = launchContext.renderDescriptor
@@ -258,9 +259,16 @@ extension SceneDesktopWallpaperSession {
 #endif
             let framing = effectiveFraming
             let materialRuntime = prepared.materialRuntime
-            materialRuntime.installAssetVideoSources(assetVideoSources,
-                declaredIdentities: Set(launchContext.materialAssetCatalog.videoDeclarations.keys),
-                visibilityTargets: materialVideoVisibility)
+            if orderedAssetVideoBindings == nil, !launchContext.materialAssetCatalog.videoDeclarations.isEmpty {
+                orderedAssetVideoBindings = launchContext.materialAssetCatalog.videoDeclarations.keys
+                    .sorted { $0.reportToken < $1.reportToken }
+                    .map { identity in
+                        SceneResolvedMaterialRuntimeBridge.AssetVideoBinding(
+                            identity: identity, source: assetVideoSources[identity],
+                            visibilityTarget: materialVideoVisibility[identity])
+                    }
+            }
+            materialRuntime.orderedAssetVideoBindings = orderedAssetVideoBindings
             guard let metalView = SceneMetalView(
                 renderDescriptor: descriptor, textureQuality: launchContext.textureQuality,
                 utilitySourceRoutes: launchContext.frameSchema.utilitySourceRoutes,

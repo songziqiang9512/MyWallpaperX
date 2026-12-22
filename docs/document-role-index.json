@@ -1014,10 +1014,10 @@
       "lastReviewed": "2026-12-19",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f9b378395c9edc7f2a0b2bff3a568ce710d788486760b57a5d5f4dfa1bebd11a",
+        "sourceSHA256": "278747fcc8ca16466e485868bea0bf13350e14ca35f3fb119b24c8da40a473a8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通视频脚本观察、Surface 提交与共享发布边界。",
-        "limitations": "Linux 对照只覆盖可独立执行的逻辑；真实 macOS 双屏、AVFoundation 与 Metal 仍待验。"
+        "scope": "定位普通视频脚本观察、材质视频 Surface 的共享绑定及原提交与发布边界。",
+        "limitations": "Linux 对照只覆盖实际绑定与取帧决策的独立逻辑；真实 macOS 冷启动、加屏、休眠恢复、AVFoundation 与 Metal 仍待验。"
       }
     },
     {
