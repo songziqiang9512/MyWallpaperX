@@ -559,6 +559,7 @@ enum Harness {
         orderInput.value = [10, 20]
         let destroy = runtime.apply([mutation(-1, kind: .destroy, order: 2)])
         let afterDestroy = runtime.snapshot()
+        let authoredSnapshot = borrowedAuthoredRows()
         let authoredDestroyRuntime = SceneScriptDynamicLayerRuntime(
             descriptor: descriptor,
             authoredMutationLayerIDs: [10]
@@ -880,6 +881,7 @@ enum Harness {
             "destroySucceeded": succeeded(destroy),
             "destroyedIDs": afterDestroy.dynamicLayers.map(\.id),
             "destroyedOrder": afterDestroy.renderOrderLayerIDs,
+            "authoredSnapshot": authoredSnapshot,
             "authoredDestroyPreflightWasReadOnly":
                 authoredDestroyPreflightWasReadOnly,
             "authoredDestroySucceeded":
@@ -917,5 +919,59 @@ enum Harness {
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+}
+
+
+extension Harness {
+    static func borrowedAuthoredRows() -> [String: Bool] {
+        let a = 924, b = 17, late = 80
+        var layers: [SceneRenderDescriptor.Layer] = [
+            .init(id: a, visible: true, originXYZ: [7, 9, 0], scaleXYZ: nil, anglesXYZ: nil),
+            .init(id: b, visible: true, originXYZ: [3, 4, 0], scaleXYZ: nil, anglesXYZ: nil),
+        ]
+        let runtime = SceneScriptDynamicLayerRuntime(
+            descriptor: .init(layers: layers, renderOrderLayerIDs: [b, a]), authoredMutationLayerIDs: [])
+        // The caller can publish the same value from separate storage, or
+        // build a new descriptor with the same ID but different geometry.
+        let rebuilt = SceneRenderDescriptor.Layer(id: a, visible: true, originXYZ: [7, 9, 0],
+            scaleXYZ: nil, anglesXYZ: nil)
+        var detached = [rebuilt, layers[1]]
+        let equivalent = SceneScriptDynamicLayerRuntime(
+            descriptor: .init(layers: detached, renderOrderLayerIDs: [b, a]), authoredMutationLayerIDs: [])
+        detached[0].alpha = 0.25
+        let replacement = SceneScriptDynamicLayerRuntime(
+            descriptor: .init(layers: detached, renderOrderLayerIDs: [b, a]), authoredMutationLayerIDs: [])
+        detached[0].alpha = 0.125
+        layers[0] = .init(id: late, visible: false, originXYZ: nil, scaleXYZ: nil, anglesXYZ: nil)
+        layers.reverse()
+
+        let before = runtime.snapshot()
+        let seed = runtime.authoredLayer(for: a)?.originXYZ
+        let valid = runtime.apply([mutation(b, dynamic: false, fields: [.visibility], visible: false)])
+        let dead = runtime.apply([mutation(a, dynamic: false, kind: .destroy)])
+        let collider = runtime.apply([mutation(a, fields: [.created])])
+        let foreign = runtime.apply([mutation(late, dynamic: false, fields: [.visibility])])
+        let final = runtime.snapshot()
+        func error(_ result: Result<Void, SceneScriptScalarRuntimeFailure>) -> SceneScriptScalarRuntimeFailure? {
+            if case let .failure(reason) = result { return reason }
+            return nil
+        }
+        return [
+            "authoredIdentityNotDescriptorOrder": seed == [7, 9, 0]
+                && runtime.authoredLayer(for: b)?.originXYZ == [3, 4, 0],
+            "authoredValuesBelongToEachLaunchNotSharedID": runtime.authoredLayer(for: a)?.alpha == nil
+                && equivalent.authoredLayer(for: a)?.originXYZ == seed
+                && equivalent.authoredLayer(for: a)?.alpha == nil
+                && replacement.authoredLayer(for: a)?.alpha == 0.25,
+            "laterProjectionCannotReplaceAuthoredRows": runtime.authoredLayer(for: late) == nil
+                && error(foreign) == .invalidArgument("invalid authored layer mutation"),
+            "tombstoneKeepsOriginalIdentityReserved": succeeded(dead)
+                && error(collider) == .invalidArgument("dynamic layer identity collides with authored layer")
+                && final.destroyedAuthoredLayerIDs == [a] && final.dynamicLayers.isEmpty,
+            "originalArrayAndPeerRemainUsable": succeeded(valid)
+                && before.renderOrderLayerIDs == [b, a] && final.renderOrderLayerIDs == [b]
+                && final.authoredLayerValues[.layer(layerID: b, field: .visibility)] == .bool(false),
+        ]
     }
 }

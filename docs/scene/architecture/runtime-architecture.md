@@ -100,6 +100,8 @@ Direct model 的冷 MaterialPlan 从 descriptor 已准备材料链接固定首�
 <a id="dynamic-layers"></a>
 动态层沿 `SceneScriptDynamicLayerRuntime`、原 C handle/journal、typed mutation 和原 compositor 接入。Layer 保存出生资源、尺寸、根关系和 seed；完整 upsert 更新当前值。资源在出生准备，值变化不伪造 topology revision。C authored/dynamic 共享总 layer slots，Swift owner 工作界限是另一种输入预算；具体常量以 [C 头](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h)与[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptDynamicLayerRuntime.swift)为准。槽位只在原事务/快照寿命结束后回收，旧 handle 不能提前复用；journal 按需增长，不给所有 owner 预分配最大 payload。 空脚本域不采样媒体/TEX 的脚本观测。普通图层复用 C 快照已写入的粒子缺省值，粒子层、实例或播放消费者仍接收原字段。 值修改不重验未改的图层顺序；原事务拥有无重复顺序及动态成员完整性，改成员或 VM 候选顺序才校验一次。退休从已不存在的 creator 层追踪其后代，仅此时移除实际相关定义与值。 帧的 owner 准入在无外部拒绝时直接复用原 bundle 顺序；无需粒子播放指令时不建立全 owner 分组。发生拒绝时仍沿旧 fixed point 扩张，粒子非空时预算仍包含同一 owner 的其他操作。已退休 ID 和文字出生只记录真正变化；VM 顺序检查及回滚均保持原调用位置。
 
+Swift 动态层 owner 只借 LaunchContext 同一份不可变作者行缓冲，以可复用的 ID → 原行号定位和校验成员。行号不是绘制顺序；后继描述符／重排采用原值语义，销毁仍保留已预留作者 ID，防止当代动态层复用。C 目录、快照和回滚各自保原 owner。
+
 <a id="script-model-data"></a>
 ### SceneScript 模型数据
 

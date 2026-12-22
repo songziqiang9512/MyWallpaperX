@@ -831,6 +831,15 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
         self.assertEqual(self.result["destroyedIDs"], [])
         self.assertEqual(self.result["destroyedOrder"], [10, 20])
 
+    def test_authored_rows_keep_launch_identity_and_values_after_reordering(self) -> None:
+        self.assertEqual(self.result["authoredSnapshot"], {
+            "authoredIdentityNotDescriptorOrder": True,
+            "authoredValuesBelongToEachLaunchNotSharedID": True,
+            "laterProjectionCannotReplaceAuthoredRows": True,
+            "tombstoneKeepsOriginalIdentityReserved": True,
+            "originalArrayAndPeerRemainUsable": True,
+        })
+
     def test_authored_self_destroy_is_atomic_persistent_topology(self) -> None:
         self.assertTrue(self.result["authoredDestroyPreflightWasReadOnly"])
         self.assertTrue(self.result["authoredDestroySucceeded"])

@@ -25,8 +25,10 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     /// reused between revisions without treating every frame as a rebuild.
     private(set) var topologyRevision: UInt64 = 0
     private(set) var particlePlayback: [Int: SceneParticlePlaybackSnapshot] = [:]
-    private let authoredLayerIDs: Set<Int>
-    private let authoredLayersByID: [Int: SceneRenderDescriptor.Layer]
+    // Borrow the launch descriptor’s immutable authored rows. Membership and
+    // lookup share positions instead of retaining a second copy of each Layer.
+    private let authoredLayers: [SceneRenderDescriptor.Layer]
+    private let authoredLayerPositions: [Int: Int]
     private let cameraOriginInputLayerID: Int?
     private let cameraOriginClipSpan: (nearZ: Double, farZ: Double)
     private let supportsCompositionPerspective: Bool
@@ -61,14 +63,13 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         layerOrderProjection: (@Sendable (Set<UInt64>)
             -> Result<[Int]?, SceneScriptScalarRuntimeFailure>)? = nil
     ) {
-        authoredLayerIDs = Set(descriptor.layers.map(\.id))
         cameraOriginInputLayerID = descriptor.camera.default2DOriginInputLayerID
         cameraOriginClipSpan = (Double(descriptor.camera.nearZ), Double(descriptor.camera.farZ))
         supportsCompositionPerspective = (descriptor.camera.orthoHeight ?? 0) > 0
         self.perspectiveReplayRootIDs = perspectiveReplayRootIDs
-        authoredLayersByID = Dictionary(
-            uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) }
-        )
+        authoredLayers = descriptor.layers
+        authoredLayerPositions = Dictionary(uniqueKeysWithValues:
+            descriptor.layers.indices.lazy.map { (descriptor.layers[$0].id, $0) })
         self.preparedResourceLayerTemplates = preparedResourceLayerTemplates
         self.textTemplates = textTemplates
         self.layerOrderProjection = layerOrderProjection
@@ -132,7 +133,8 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     }
 
     func authoredLayer(for id: Int) -> SceneRenderDescriptor.Layer? {
-        authoredLayersByID[id]
+        guard let position = authoredLayerPositions[id] else { return nil }
+        return authoredLayers[position]
     }
 
     func snapshot() -> SceneScriptLayerTopologySnapshot {
@@ -195,8 +197,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 return .failure(.invalidArgument("invalid layer transform mutation"))
             }
             if !mutation.isDynamic {
-                guard let authoredLayer = authoredLayersByID[mutation.layerID],
-                      authoredLayerIDs.contains(mutation.layerID),
+                guard let authoredLayer = authoredLayer(for: mutation.layerID),
                       mutation.fields.isSubset(of: .authoredFields) else {
                     return .failure(.invalidArgument("invalid authored layer mutation"))
                 }
@@ -452,7 +453,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                   mutation.font.utf8.count <= 1_024 else {
                 return .failure(.invalidArgument("invalid dynamic layer mutation"))
             }
-            guard !authoredLayerIDs.contains(mutation.layerID) else {
+            guard authoredLayerPositions[mutation.layerID] == nil else {
                 return .failure(.invalidArgument("dynamic layer identity collides with authored layer"))
             }
             guard !mutation.isNewborn || dynamicLayersByID[mutation.layerID] == nil else {
@@ -579,7 +580,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             }
             orderChanged = orderChanged || projected != nil || requiresRetirement
             Self.finalizeTopology(requiresRetirement: requiresRetirement, projectedOrder: projected,
-                destroyedAuthoredLayerIDs: candidateDestroyedAuthoredLayerIDs, authoredLayerIDs: authoredLayerIDs,
+                destroyedAuthoredLayerIDs: candidateDestroyedAuthoredLayerIDs, authoredLayerPositions: authoredLayerPositions,
                 cameraOriginInputLayerID: cameraOriginInputLayerID,
                 order: &candidateOrder, layers: &candidateLayers, creators: &candidateCreators,
                 definitionOrder: &candidateDefinitionOrder, definitions: &candidateDefinitions,
@@ -620,7 +621,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     /// then remove retired identities in one projection, across all peer owners.
     private static func finalizeTopology(
         requiresRetirement: Bool, projectedOrder: [Int]?,
-        destroyedAuthoredLayerIDs: Set<Int>, authoredLayerIDs: Set<Int>, cameraOriginInputLayerID: Int?,
+        destroyedAuthoredLayerIDs: Set<Int>, authoredLayerPositions: [Int: Int], cameraOriginInputLayerID: Int?,
         order: inout [Int],
         layers: inout [Int: SceneRenderDescriptor.Layer],
         creators: inout [Int: SceneDynamicTarget],
@@ -635,7 +636,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         var queue: [Int] = []
         for (id, creator) in creators {
             guard let parent = layerID(for: creator, cameraOriginInputLayerID: cameraOriginInputLayerID) else { continue }
-            if destroyedAuthoredLayerIDs.contains(parent) || (!authoredLayerIDs.contains(parent) && layers[parent] == nil) {
+            if destroyedAuthoredLayerIDs.contains(parent) || (authoredLayerPositions[parent] == nil && layers[parent] == nil) {
                 if retired.insert(id).inserted { queue.append(id) }
             } else {
                 childrenByCreatorLayer[parent, default: []].append(id)
@@ -932,7 +933,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 failures: failures + [.init(ownerTarget: nil, failure: failure)])
         }
         Self.finalizeTopology(requiresRetirement: requiresRetirement, projectedOrder: projectedOrder,
-            destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs, authoredLayerIDs: authoredLayerIDs,
+            destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs, authoredLayerPositions: authoredLayerPositions,
             cameraOriginInputLayerID: cameraOriginInputLayerID,
             order: &order, layers: &dynamicLayersByID, creators: &dynamicLayerCreatorTargetsByID,
             definitionOrder: &authoredDefinitionOrder, definitions: &authoredDefinitionsByTarget,
