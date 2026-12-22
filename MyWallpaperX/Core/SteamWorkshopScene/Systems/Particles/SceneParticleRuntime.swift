@@ -222,7 +222,7 @@ nonisolated final class SceneParticleRuntime {
         staticWorldSpaceChains: [Int: Set<Int>]? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
         initialDynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
-        authoredWorldFrames: [Int: simd_float4x4]? = nil, initialWorldFrames: [Int: simd_float4x4]? = nil,
+        preparedWorld: PreparedWorldInput? = nil,
         initialPlayback: [Int: SceneParticlePlaybackSnapshot] = [:],
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
@@ -232,7 +232,8 @@ nonisolated final class SceneParticleRuntime {
     ) {
         self.device = device
         self.descriptor = descriptor
-        let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        let layersByID = preparedWorld?.layersByID
+            ?? Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
         visibilityLayersByID = layersByID
         let layerImageEmissionMaps = layerImage.mapsByLayerID
 #if DEBUG
@@ -250,8 +251,8 @@ nonisolated final class SceneParticleRuntime {
             $0.definition.controlPoints.contains { $0.rawFlags & 2 != 0 }
         }
         // Reuse the exact launch poses for prewarm and the playback owner's first batch.
-        var authored = authoredWorldFrames
-        var initial = initialWorldFrames
+        var authored = preparedWorld?.authored
+        var initial = preparedWorld?.initial
         func authoredFrames() -> [Int: simd_float4x4] {
             if let authored { return authored }
             let frames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)

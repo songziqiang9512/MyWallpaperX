@@ -50,14 +50,12 @@ nonisolated final class SceneParticlePlaybackState {
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
         destroyedAuthoredLayerIDs: Set<Int> = [],
+        preparedWorld: SceneParticleRuntime.PreparedWorldInput? = nil,
         rootPrewarmBatch: SceneParticleRuntime.RootPrewarmBatch? = nil,
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
-        let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
-        let authoredWorldFrames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)
-        let initialWorldFrames = SceneLayerDynamicWorldFrameResolver.resolve(
-            descriptor: descriptor, byID: layersByID, snapshot: initialDynamicValues, staticFrames: authoredWorldFrames
-        )
+        let world = preparedWorld ?? SceneParticleRuntime.PreparedWorldInput(
+            descriptor: descriptor, dynamicValues: initialDynamicValues)
         let runtime = SceneParticleRuntime(
             descriptor: descriptor,
             preparedAssets: preparedAssets,
@@ -69,7 +67,7 @@ nonisolated final class SceneParticlePlaybackState {
             preparedParticleVisibilityLayerIDs:
                 preparedParticleVisibilityLayerIDs,
             initialDynamicValues: initialDynamicValues,
-            authoredWorldFrames: authoredWorldFrames, initialWorldFrames: initialWorldFrames,
+            preparedWorld: world,
             initialPlayback: initialPlayback,
             initialAudioInput: initialAudioInput, initialSceneTime: initialSceneTime,
             destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs,
@@ -82,7 +80,7 @@ nonisolated final class SceneParticlePlaybackState {
         }
         self.batches = runtime.advance(
             by: 0, timing: .init(sceneTime: initialSceneTime), dynamicValues: initialDynamicValues,
-            audioInput: initialAudioInput, layerWorldFrames: initialWorldFrames
+            audioInput: initialAudioInput, layerWorldFrames: world.initial
         )
 #if DEBUG
         stickyBatchLayerIDs.formUnion(self.batches.map(\.layerID))

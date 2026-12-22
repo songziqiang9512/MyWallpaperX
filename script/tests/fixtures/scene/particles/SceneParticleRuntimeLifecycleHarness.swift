@@ -401,9 +401,10 @@ extension Harness {
         let animatedAssets = try prepare(rootTexture: "animated.tex")
         func make(_ configuration: (SceneRenderDescriptor, SceneParticleAssetGraph),
                   sharing batch: SceneParticleRuntime.RootPrewarmBatch? = nil,
+                  world: SceneParticleRuntime.PreparedWorldInput? = nil,
                   checks: OSAllocatedUnfairLock<Int> = .init(initialState: 0)) -> SceneParticleRuntime {
             SceneParticleRuntime(descriptor: configuration.0, preparedAssets: configuration.1, device: device,
-                initialDynamicValues: initial, rootPrewarmBatch: batch, shouldCancelPrewarm: {
+                initialDynamicValues: initial, preparedWorld: world, rootPrewarmBatch: batch, shouldCancelPrewarm: {
                     checks.withLock { $0 += 1 }
                     return false
                 })
@@ -440,18 +441,20 @@ extension Harness {
         let coldChecks = OSAllocatedUnfairLock(initialState: 0), peerChecks = OSAllocatedUnfairLock(initialState: 0)
         let fallbackChecks = OSAllocatedUnfairLock(initialState: 0)
         let batch = SceneParticleRuntime.RootPrewarmBatch()
-        let baseline = make(staticAssets, checks: coldChecks), first = make(staticAssets, sharing: batch)
+        let world = SceneParticleRuntime.PreparedWorldInput(descriptor: staticAssets.0, dynamicValues: initial)
+        let baseline = make(staticAssets, checks: coldChecks)
+        let first = make(staticAssets, sharing: batch, world: world)
         let baselineInitial = roots(baseline)
         let firstDraw = baseline.advance(by: 0, dynamicValues: initial)
         _ = first.advance(by: 0, dynamicValues: initial)
         let nextDraw = baseline.advance(by: 1.0 / 60, dynamicValues: initial)
         let firstNext = first.advance(by: 1.0 / 60, dynamicValues: initial)
-        let peer = make(staticAssets, sharing: batch, checks: peerChecks)
+        let peer = make(staticAssets, sharing: batch, world: world, checks: peerChecks)
         let peerInitial = roots(peer)
         let baselineChildren = baseline.frameSnapshot().layers.compactMap { $0.child?.systems.first?.simulator }
         let peerChildren = peer.frameSnapshot().layers.compactMap { $0.child?.systems.first?.simulator }
         let extra = SceneParticlePlaybackState(descriptor: staticAssets.0, preparedAssets: staticAssets.1,
-            device: device, initialDynamicValues: initial, rootPrewarmBatch: batch)
+            device: device, initialDynamicValues: initial, preparedWorld: world, rootPrewarmBatch: batch)
         let peerDraw = peer.advance(by: 0, dynamicValues: initial)
         let peerNext = peer.advance(by: 1.0 / 60, dynamicValues: initial)
         let nextRoots = roots(peer)

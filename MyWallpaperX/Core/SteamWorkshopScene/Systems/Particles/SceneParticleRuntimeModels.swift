@@ -1,6 +1,22 @@
 import Foundation
 import simd
 
+nonisolated extension SceneParticleRuntime {
+    /// Immutable geometry for one preparation attempt; simulators stay surface-local.
+    nonisolated struct PreparedWorldInput {
+        let layersByID: [Int: SceneRenderDescriptor.Layer]
+        let authored: [Int: simd_float4x4]
+        let initial: [Int: simd_float4x4]
+
+        init(descriptor: SceneRenderDescriptor, dynamicValues: SceneDynamicSnapshot) {
+            layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+            authored = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layersByID)
+            initial = SceneLayerDynamicWorldFrameResolver.resolve(
+                descriptor: descriptor, byID: layersByID, snapshot: dynamicValues, staticFrames: authored)
+        }
+    }
+}
+
 #if DEBUG
 nonisolated struct SceneParticleRuntimeComponentObservation: Sendable {
     let layerID: Int

@@ -141,10 +141,14 @@ struct SceneSurfacePreparationInput {
         let automaticColors = baseImages.automaticParticleColorBindings()
         let rootPrewarmBatch = reuseRootPrewarm && displayIDs.count > 1
             ? SceneParticleRuntime.RootPrewarmBatch() : nil
+        var particleWorld: SceneParticleRuntime.PreparedWorldInput?
         var prepared: [SceneDesktopWallpaperSession.PreparedSurface] = []
         do {
             for displayID in displayIDs {
                 try cancellation?.check()
+                if displayIDs.count > 1, particleWorld == nil {
+                    particleWorld = .init(descriptor: particleDescriptor, dynamicValues: dynamicValues)
+                }
                 let playback = SceneParticlePlaybackState(
                     descriptor: particleDescriptor, preparedAssets: particleAssets,
                     device: device, textureLoader: baseImages.textureLoader,
@@ -155,6 +159,7 @@ struct SceneSurfacePreparationInput {
                     initialAudioInput: audioInput,
                     initialSceneTime: sceneTime,
                     destroyedAuthoredLayerIDs: destroyedLayerIDs,
+                    preparedWorld: particleWorld,
                     rootPrewarmBatch: rootPrewarmBatch,
                     shouldCancelPrewarm: { cancellation?.isCancelled == true })
                 let material = prepared.isEmpty ? firstMaterialRuntime : nil
