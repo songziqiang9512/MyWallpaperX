@@ -247,9 +247,10 @@ nonisolated struct SceneRuntimeModelBuilder {
         )
         // Validate the small proposed material producer set before replacing any builtin
         // writers. Rejected source lowering must retain the complete old route.
+        let materialInstancesByLayerID = sceneDocument.materialInstancesByLayerID
         let proposedMaterialProperties = SceneMaterialPropertyBindingCompiler.provenPropertyBindings(
             rawPropertyVectorProjection.materialBindings, descriptor: renderDescriptor,
-            materialInstancesByLayerID: sceneDocument.materialInstancesByLayerID
+            materialInstancesByLayerID: materialInstancesByLayerID
         )
         let proposedMaterialPropertyCompilation = ScenePropertyBindingCompiler().compile(
             report: .init(bindings: proposedMaterialProperties, diagnostics: []),
@@ -260,7 +261,7 @@ nonisolated struct SceneRuntimeModelBuilder {
         )
         let admittedMaterials = SceneBaseMaterialProviderBindingCompiler.admittedSourceMaterials(
             rawPropertyVectorProjection.materialBindings, descriptor: runtimeDescriptor,
-            materialInstancesByLayerID: sceneDocument.materialInstancesByLayerID,
+            materialInstancesByLayerID: materialInstancesByLayerID,
             propertyCompilation: proposedMaterialPropertyCompilation, namedLayerIDs: namedMaterialLayerIDs
         )
         let propertyVectorProjection = rawPropertyVectorProjection.replacingMaterialBindings(admittedMaterials)
@@ -280,7 +281,7 @@ nonisolated struct SceneRuntimeModelBuilder {
             }
         let materialBindings = SceneMaterialPropertyBindingCompiler.compile(
             descriptor: renderDescriptor,
-            materialInstancesByLayerID: sceneDocument.materialInstancesByLayerID,
+            materialInstancesByLayerID: materialInstancesByLayerID,
             provenBindings: propertyVectorProjection.materialBindings,
             modelScriptInputs: propertyVectorProjection.uniqueCandidates.map {
                 (target: $0.definition.target, inputs: $0.properties)

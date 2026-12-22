@@ -276,10 +276,10 @@ extension SceneDesktopWallpaperHost {
         let materialPropertyTargets = Set(runtimeInput.propertyBindingProgram.instructions.map(\.target))
         let provenMaterialBindings = model.propertyVectorProjection.materialBindings
         let loweredMaterialModelPaths = Set(provenMaterialBindings.filter(\.canLowerToCompositor).map(\.modelPath))
+        let materialInstancesByLayerID = model.sceneDocument.materialInstancesByLayerID
         var baseMaterialProviderBindings = SceneBaseMaterialProviderBindingCompiler.compile(
                 descriptor: runtimeInput.renderDescriptor,
-                materialInstancesByLayerID:
-                    model.sceneDocument.materialInstancesByLayerID,
+                materialInstancesByLayerID: materialInstancesByLayerID,
                 scriptBindings: model.sceneDocument.scriptBindings,
                 materialPropertyTargets: materialPropertyTargets,
                 materialColorTargets: model.propertyVectorProjection.dynamicImageMaterialColorTargets
@@ -488,7 +488,7 @@ extension SceneDesktopWallpaperHost {
             shaderContracts: runtimeInput.shaderContracts,
             userPropertyProducers: userPropertyProducers,
             provenSceneScriptValueTargets: provisionalSceneScriptValueTargets,
-            materialInstancesByLayerID: model.sceneDocument.materialInstancesByLayerID,
+            materialInstancesByLayerID: materialInstancesByLayerID,
             loweredSourceMaterialModelPaths: loweredMaterialModelPaths,
             provenSourceMaterialBindings: provenMaterialBindings,
             captureSourceFormat: { path in
@@ -804,7 +804,7 @@ extension SceneDesktopWallpaperHost {
         preparedDeviceResources.baseImages.addConditionalAssets(materialAssetCatalog.takeConditionalAssets())
         let userTextures = try Self.prepareUserTextures(
             urls: userPropertyTextureURLs, requiredKeys: requiredUserTextureKeys,
-            runtimeDescriptor: runtimeInput.renderDescriptor, instances: model.sceneDocument.materialInstancesByLayerID,
+            runtimeDescriptor: runtimeInput.renderDescriptor, instances: materialInstancesByLayerID,
             bindings: baseMaterialProviderBindings, graphDemands: resolvedMaterialCatalog.userPropertyDemands,
             resources: preparedDeviceResources, performanceLimit: sceneRenderQuality.textures.ordinaryColorMipLongEdge,
             automaticConstraints: sceneRenderQuality.textures == .automatic ? automaticMipConstraints : nil,

@@ -301,10 +301,11 @@ extension SteamWorkshopService {
               let renderDescriptor = sourceFacts.renderDescriptor else {
             return nil
         }
+        let materialInstancesByLayerID = document.materialInstancesByLayerID
         let materialBindings =
             SceneMaterialPropertyBindingCompiler.compile(
                 descriptor: renderDescriptor,
-                materialInstancesByLayerID: document.materialInstancesByLayerID
+                materialInstancesByLayerID: materialInstancesByLayerID
             )
         let materialTargets = Set(materialBindings.map(\.target))
         let bindingReport = document.userPropertyResolution.bindingReport
@@ -323,7 +324,7 @@ extension SteamWorkshopService {
         // effect scalar controls in this context.
         let baseMaterialProviders = SceneBaseMaterialProviderBindingCompiler.compile(
             descriptor: renderDescriptor,
-            materialInstancesByLayerID: document.materialInstancesByLayerID,
+            materialInstancesByLayerID: materialInstancesByLayerID,
             scriptBindings: [],
             materialPropertyTargets: []
         )
