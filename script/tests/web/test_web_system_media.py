@@ -168,6 +168,7 @@ SCENARIOS = r'''
         case "legacy": try await legacyCallbacksAndEmptySession()
         case "cached-legacy": try await cachedLegacyOriginalObjectMutation()
         case "reentrant-legacy": try await reentrantLegacyListenerReplacement()
+        case "live-reentrant-legacy": try await liveReentrantLegacyListenerReplacement()
         case "state": try await stateAndLifecycle()
         case "frames": try await framesAndNavigation()
         case "general-fps": try await generalFPSAcrossDocuments()
@@ -300,6 +301,50 @@ SCENARIOS = r'''
         _ = try await host.script("wallpaperPropertyListener = {}; true")
         try await host.wait(0.15)
         expect(service.subscriptions.isEmpty, "empty legacy object releases subscription")
+    }
+    static func liveReentrantLegacyListenerReplacement() async throws {
+        let service = SystemMediaService.shared
+        service.publish(snapshot("track-a", revision: 1))
+        let host = PageHost(html: "<html><body></body></html>")
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("__myWallpaperHostFrameEndpointAck === true", label: "live media endpoint acknowledged")
+        _ = try await host.script("""
+          window.liveLegacy = { calls: [], reads: 0, armed: false };
+          const latest = {
+            updateMediaProperties(value) { liveLegacy.calls.push(['new-song', value.title]); },
+            updateMediaTimeline(value) { liveLegacy.calls.push(['new-time', value.position]); }
+          };
+          wallpaperRegisterMediaPropertiesListener(value => liveLegacy.calls.push(['modern', value.title]));
+          const originalCallback = value => liveLegacy.calls.push(['old', value.title]);
+          wallpaperPropertyListener = {
+            get updateMediaProperties() {
+              if (liveLegacy.armed && ++liveLegacy.reads === 2) {
+                liveLegacy.armed = false;
+                wallpaperPropertyListener = latest;
+              }
+              return originalCallback;
+            },
+            updateMediaTimeline() {}
+          };
+          true
+        """)
+        try await host.waitUntil("__myWallpaperMediaState.properties.title === 'track-a'", label: "initial system track")
+        try await host.wait(0.15)
+        _ = try await host.script("liveLegacy.calls.length = 0; liveLegacy.armed = true; true")
+        service.publish(snapshot("track-b", revision: 2, position: 77, session: 2))
+        try await host.waitUntil("liveLegacy.calls.some(row => row[0] === 'modern' && row[1] === 'track-b')",
+                                 label: "modern listener receives updated track")
+        let observed = try await host.script("""
+          (() => {
+            const expected = [['new-song','track-b'], ['new-time',77], ['modern','track-b']];
+            // Split the synchronous legacy replay from the unchanged scheduled
+            // registration replay instead of weakening this check to "a callback ran".
+            return liveLegacy.reads === 2 && liveLegacy.calls.every(row => row[0] !== 'old')
+              && JSON.stringify(liveLegacy.calls.slice(0, 3)) === JSON.stringify(expected);
+          })()
+        """)
+        expect((observed as? Bool) == true, "live replacement replay preserves the current song and does not call retired legacy")
     }
     static func reentrantLegacyListenerReplacement() async throws {
         let host = PageHost(html: "<html><body></body></html>")
@@ -893,6 +938,9 @@ class WebSystemMediaTests(unittest.TestCase):
 
     def test_cached_legacy_original_references_and_delete(self):
         self.scenario("cached-legacy")
+
+    def test_live_reentrant_legacy_listener_replacement(self):
+        self.scenario("live-reentrant-legacy")
 
     def test_reentrant_legacy_listener_replacement(self):
         self.scenario("reentrant-legacy")

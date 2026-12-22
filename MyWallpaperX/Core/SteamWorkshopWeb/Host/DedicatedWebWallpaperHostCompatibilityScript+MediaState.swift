@@ -8,6 +8,7 @@ let webCompatibilityScriptMediaState = #"""
   // audio/video events still control page playback, but cannot publish metadata.
   let wallpaperSystemMediaCursor = null;
   let wallpaperPendingSystemMediaState = null;
+  const wallpaperInvokeMediaCallback = Reflect.apply;
   const wallpaperCompareMediaCounter = (first, second) => {
     if (first === second) return 0;
     let a = String(first), b = String(second);
@@ -30,6 +31,7 @@ let webCompatibilityScriptMediaState = #"""
     // inspecting another channel never sees artwork/properties from two tracks.
     window.__myWallpaperMediaIntegrationEnabled = next.status.enabled;
     window.__myWallpaperMediaState = next;
+    const legacyRevision = wallpaperPropertyListenerRevision;
     for (const [key, callback, listeners] of wallpaperSystemMediaChannels) {
       // Thumbnail objects are reused when the host omits unchanged artwork, so
       // timeline updates never scan/base64-serialize the cover on the JS thread.
@@ -37,11 +39,18 @@ let webCompatibilityScriptMediaState = #"""
         ? previous[key] !== next[key]
         : JSON.stringify(previous[key]) !== JSON.stringify(next[key]);
       if (!changed) continue;
-      const legacy = window.wallpaperPropertyListener;
-      try {
-        if (legacy && typeof legacy[callback] === 'function') legacy[callback](next[key]);
-      } catch (error) {
-        hostLogger?.post('media.' + key + '.error', error && error.message ? error.message : error);
+      // A replacement already replays this snapshot through its setter.
+      if (legacyRevision === wallpaperPropertyListenerRevision) {
+        const legacy = window.wallpaperPropertyListener;
+        try {
+          if (legacy && typeof legacy[callback] === 'function') {
+            // Keep both accessor reads and the original callback receiver.
+            const handler = legacy[callback];
+            if (legacyRevision === wallpaperPropertyListenerRevision) wallpaperInvokeMediaCallback(handler, legacy, [next[key]]);
+          }
+        } catch (error) {
+          hostLogger?.post('media.' + key + '.error', error && error.message ? error.message : error);
+        }
       }
       for (const listener of listeners) {
         try { listener(next[key]); } catch (_) {}
