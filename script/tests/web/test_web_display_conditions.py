@@ -178,6 +178,41 @@ enum Harness {
             && !refresh(" \u{00a0}", "mode.value")
             && !refresh("mode", "model.text")
             && refresh(" É ", "e\u{0301}.Text")
+        // Compare against the original lexical contract, not evaluation.
+        // An ASCII miss may skip token materialization, but a quote, partial
+        // identifier, Unicode equivalence, or invalid suffix is still decided
+        // by the same lexer when the spelling could occur.
+        let focusSpellings = [" Focus ", "focus.value", "key", " É ", "ascii", "foo.bar", "  "]
+        let focusAtoms = ["", "focus", "FOCUS.VALUE", "Focus.Text", "Focus.Values", "focus.other",
+                          "FOCUSING", "'focus'", "broken??", "focus &&", "foo.bar.text",
+                          "e\u{0301}.value", "KEY.VALUE", "\u{212a}EY.value", "ascii.\u{200d}value",
+                          "asciİ.text", "word\u{000b}focus", "word\r\nFOCUS", "😀", "3"]
+        for changedKey in focusSpellings {
+            let normalized = changedKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let key = SteamWorkshopService.WebDisplayConditionRefreshKey(changedKey)
+            for left in focusAtoms { for right in focusAtoms {
+                for joiner in ["", " == ", " && ", " ' ", "??", "."] {
+                    let expression = left + joiner + right
+                    let tokens = SteamWorkshopService.tokenizeWebDisplayCondition(expression)
+                    let expected = !normalized.isEmpty && tokens?.contains { token in
+                        guard case let .identifier(identifier) = token else { return false }
+                        let lower = identifier.lowercased()
+                        return lower == normalized || lower == normalized + ".value" || lower == normalized + ".text"
+                    } == true
+                    precondition((key?.occurs(in: expression) == true) == expected,
+                                 "negative lexical proof must match original refresh admission")
+                }
+            }}
+        }
+        let keyTailMiss = String(repeating: "a", count: 63) + "b"
+        let oversizedKey = String(repeating: "a", count: 64) + "b"
+        let ordinaryNearMiss = String(repeating: "a", count: 512)
+        for key in ["a", keyTailMiss, oversizedKey] {
+            let match = SteamWorkshopService.WebDisplayConditionRefreshKey(key)!
+            precondition(!match.occurs(in: ordinaryNearMiss))
+            precondition(match.occurs(in: ordinaryNearMiss + " || " + key.uppercased() + ".TEXT"))
+            precondition(!match.occurs(in: ordinaryNearMiss + " || " + key.uppercased() + ".TEXT??"))
+        }
         typealias Token = SteamWorkshopService.WebDisplayConditionToken
         func tokenize(_ expression: String) -> [Token]? {
             SteamWorkshopService.tokenizeWebDisplayCondition(expression)

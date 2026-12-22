@@ -461,21 +461,34 @@ CACHE_CHECKS = r'''
                 rows["linked"] = ["type":"slider","value":1,"condition":" \u{2003}\t ","order":0]
             } else if form == 13 {
                 rows["linked"] = ["type":"checkbox","value":true,"condition":"focus.\u{200D}value == 3","order":0]
+            } else if form >= 14 {
+                for i in 0..<count {
+                    let condition = "toggle.VALUE == true && mode.text != 'other' && sibling\(i).value >= 2"
+                    rows["control\(i)"] = ["type":"combo","value":"a","text":rich+" \(i)","order":i+2,
+                        "condition":condition,"options":[["value":"a","condition":condition]]]
+                }
+                if form == 15 {
+                    rows["linked"] = ["type":"checkbox","value":true,"condition":"mode.value == '雪' && FOCUS.TEXT == 3","order":0]
+                } else if form == 16 {
+                    rows["linked"] = ["type":"checkbox","value":true,"condition":"prefixFocus.value == 3 || flag.value == 'focus'","order":0]
+                } else if form == 17 {
+                    rows["linked"] = ["type":"checkbox","value":true,"condition":"\r\nFOCUS.text == 3","order":0]
+                }
             }
             try JSONSerialization.data(withJSONObject: ["general":["properties":rows],"preset":["focus":1]]).write(to:isolatedProject)
         }
         try trialProject(8,0)
         let valueDefinition = service.webPropertyDefinitions(for: isolatedRecord).first { $0.key == "focus" }!
         engine.targets[isolatedRecord.id] = [.init(rootURL:isolatedFolder)]
-        for form in 0..<14 {
-            try trialProject(12,form)
+        for form in 0..<18 {
+            try trialProject(form >= 14 ? 72 : 12,form)
             let optionsBefore=engine.payloads.count
             optionReads.reset()
             service.overrides=[:]
             service.updateWebPropertyValue(.number(3),for:valueDefinition,record:isolatedRecord)
             check(optionReads.urls == [isolatedProject,isolatedProject] && engine.payloads.count==optionsBefore+1, "exact author URLs and one publication")
             let parsed=try JSONSerialization.jsonObject(with:Data(engine.payloads.last!.utf8)) as! [String:[String:Any]]
-            let full = [1, 2, 7, 8].contains(form)
+            let full = [1, 2, 7, 8, 15, 17].contains(form)
             check((parsed["linked"] != nil) == (full && form != 8)
                 && parsed["focus"]?["value"] as? Double == 3 && (parsed["control0"] != nil) == full,
                 "same live condition-driven scope: \(form)")

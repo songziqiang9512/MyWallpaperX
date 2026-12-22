@@ -130,7 +130,41 @@ extension SteamWorkshopService {
             textMember = "\(value).text"
         }
 
+        // For two ASCII strings, absence of the folded key's bytes
+        // proves no identifier can equal key, key.value, or key.text.
+        // Unicode and potential matches still take the complete lexer.
+        private func cannotMentionKey(_ condition: String) -> Bool {
+            value.utf8.withContiguousStorageIfAvailable { key in
+                guard let first = key.first, key.count <= 64,
+                      key.allSatisfy({ $0 < 128 }) else { return false }
+                return condition.utf8.withContiguousStorageIfAvailable { text in
+                    let lastStart = text.count - key.count
+                    // Avoid nested scanning work on repetitive near-matches.
+                    var remainingComparisons = text.count
+                    for i in text.indices {
+                        let byte = text[i]
+                        guard byte < 128 else { return false }
+                        guard i <= lastStart, Self.asciiLowercased(byte) == first else { continue }
+                        var offset = 1
+                        while offset < key.count {
+                            guard remainingComparisons > 0 else { return false }
+                            remainingComparisons -= 1
+                            guard Self.asciiLowercased(text[i + offset]) == key[offset] else { break }
+                            offset += 1
+                        }
+                        if offset == key.count { return false }
+                    }
+                    return true
+                } ?? false
+            } ?? false
+        }
+
+        private static func asciiLowercased(_ byte: UInt8) -> UInt8 {
+            (65...90).contains(byte) ? byte + 32 : byte
+        }
+
         func occurs(in condition: String) -> Bool {
+            guard !cannotMentionKey(condition) else { return false }
             guard let tokens = SteamWorkshopService.tokenizeWebDisplayCondition(condition) else { return false }
             for token in tokens {
                 // Identifier tokens contain no surrounding whitespace. Do not
