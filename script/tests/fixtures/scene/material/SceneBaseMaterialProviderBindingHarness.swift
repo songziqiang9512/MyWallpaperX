@@ -805,10 +805,12 @@ func instanceFallbackChecks() -> [String: Bool] {
         .allSatisfy { $0.baseMaterialBindings.isEmpty && $0.assetDemands.isEmpty }
     return checks
 }
+let inactiveMediaEffects = SceneInitialMediaEffectVisibilityProjection.initiallyInactiveOwners(
+    scriptBindings: [unsupportedBinding, directBinding, timedBinding, timedBinding],
+    sourceEvidence: [unsupportedCombinedEvidence, combinedEvidence, combinedEvidence]
+)
 let projected = SceneInitialMediaEffectVisibilityProjection.apply(
-    to: descriptor,
-    scriptBindings: [directBinding, timedBinding, unsupportedBinding],
-    sourceEvidence: [combinedEvidence, unsupportedCombinedEvidence]
+    to: descriptor, owners: inactiveMediaEffects
 )
 let litMaterialInstancesByLayerID: [
     Int: SceneDocument.SceneLayerMaterialInstance
@@ -981,6 +983,7 @@ let result: [String: Any] = [
     "propertyDemands": program.userPropertyDemands.map(\.propertyKey).sorted(),
     "hasConsumers": program.hasConsumers,
     "report": program.reportLines(),
+    "initialMediaOwners": inactiveMediaEffects.map { "\($0.layerID):\($0.effectIndex)" }.sorted(),
     "projected": Dictionary(uniqueKeysWithValues: projected.layers.map {
         (String($0.id), $0.effects[0].visible as Any)
     }),

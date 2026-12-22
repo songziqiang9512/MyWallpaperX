@@ -14,40 +14,27 @@ nonisolated enum SceneInitialMediaEffectVisibilityProjection {
         scriptBindings: [SceneScriptBindingIR],
         sourceEvidence: [SceneScriptSourceEvidenceIR] = []
     ) -> Set<EffectOwner> {
-        var owners = Set<EffectOwner>(scriptBindings.compactMap { binding -> EffectOwner? in
-            guard binding.owner.kind == .effect,
-                  binding.targetKey == "visible",
-                  binding.valueType == .boolean,
-                  isSupportedVisibilitySource(binding.source),
-                  let layerID = binding.owner.objectID,
-                  let effectIndex = binding.owner.effectIndex else {
-                return nil
-            }
-            return EffectOwner(layerID: layerID, effectIndex: effectIndex)
-        })
-        owners.formUnion(sourceEvidence.compactMap { evidence -> EffectOwner? in
-            guard evidence.owner.kind == .effect,
-                  evidence.targetKey == "visible",
-                  evidence.wrapperKeys == ["script", "user", "value"],
-                  isSupportedVisibilitySource(evidence.source),
-                  let layerID = evidence.owner.objectID,
-                  let effectIndex = evidence.owner.effectIndex else {
-                return nil
-            }
-            return EffectOwner(layerID: layerID, effectIndex: effectIndex)
-        })
+        var owners: Set<EffectOwner> = []
+        for binding in scriptBindings where binding.valueType == .boolean {
+            guard let owner = owner(for: binding.owner, targetKey: binding.targetKey),
+                  !owners.contains(owner), isSupportedVisibilitySource(binding.source) else { continue }
+            owners.insert(owner)
+        }
+        for evidence in sourceEvidence where evidence.wrapperKeys == ["script", "user", "value"] {
+            guard let owner = owner(for: evidence.owner, targetKey: evidence.targetKey),
+                  !owners.contains(owner), isSupportedVisibilitySource(evidence.source) else { continue }
+            owners.insert(owner)
+        }
         return owners
     }
 
-    static func apply(
-        to descriptor: SceneRenderDescriptor,
-        scriptBindings: [SceneScriptBindingIR],
-        sourceEvidence: [SceneScriptSourceEvidenceIR] = []
-    ) -> SceneRenderDescriptor {
-        let owners = initiallyInactiveOwners(
-            scriptBindings: scriptBindings,
-            sourceEvidence: sourceEvidence
-        )
+    private static func owner(for bindingOwner: SceneScriptBindingOwner, targetKey: String) -> EffectOwner? {
+        guard bindingOwner.kind == .effect, targetKey == "visible",
+              let layerID = bindingOwner.objectID, let effectIndex = bindingOwner.effectIndex else { return nil }
+        return .init(layerID: layerID, effectIndex: effectIndex)
+    }
+
+    static func apply(to descriptor: SceneRenderDescriptor, owners: Set<EffectOwner>) -> SceneRenderDescriptor {
         guard !owners.isEmpty else { return descriptor }
         var projected = descriptor
         for layerIndex in projected.layers.indices {

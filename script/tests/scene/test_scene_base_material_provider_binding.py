@@ -154,6 +154,7 @@ class SceneBaseMaterialProviderBindingTests(unittest.TestCase):
                 "identity=customCover source=layer-instance slot=0",
             ],
         )
+        self.assertEqual(result["initialMediaOwners"], ["20:0", "30:0", "40:0"])
         self.assertFalse(result["projected"]["20"])
         self.assertFalse(result["projected"]["30"])
         self.assertFalse(result["projected"]["40"])

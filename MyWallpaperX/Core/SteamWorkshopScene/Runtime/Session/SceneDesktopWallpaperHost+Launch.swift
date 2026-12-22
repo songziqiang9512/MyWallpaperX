@@ -350,11 +350,6 @@ extension SceneDesktopWallpaperHost {
         typealias VisibilityOwner = SceneResolvedMaterialExecutionCapabilityAdmission.DynamicEffectVisibilityOwner
         // Script/Timeline owners only register candidates; effects keep authored value.
         var frameDrivenEffectVisibilityOwners = Set<VisibilityOwner>()
-        let initiallyInactiveMediaOwners =
-            SceneInitialMediaEffectVisibilityProjection.initiallyInactiveOwners(
-                scriptBindings: model.sceneDocument.scriptBindings,
-                sourceEvidence: model.sceneDocument.scriptSourceEvidence
-            )
         for binding in timelineProgram.bindings {
             guard case let .effectVisibility(layerID, effectIndex) =
                     binding.definition.target else { continue }
@@ -368,7 +363,7 @@ extension SceneDesktopWallpaperHost {
                   binding.targetKey == "visible",
                   let layerID = binding.owner.objectID,
                   let effectIndex = binding.owner.effectIndex,
-                  !initiallyInactiveMediaOwners.contains(.init(
+                  !model.initiallyInactiveMediaOwners.contains(.init(
                       layerID: layerID,
                       effectIndex: effectIndex
                   )) else { continue }

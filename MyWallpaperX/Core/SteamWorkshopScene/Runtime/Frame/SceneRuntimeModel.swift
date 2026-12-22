@@ -7,6 +7,7 @@ nonisolated struct SceneRuntimeModel {
     let resourceView: SceneResourceView
     let authoredRenderDescriptor: SceneRenderDescriptor
     let renderDescriptor: SceneRenderDescriptor
+    let initiallyInactiveMediaOwners: Set<SceneInitialMediaEffectVisibilityProjection.EffectOwner>
     let propertyVectorProjection: SceneScriptVectorCandidateCatalog
     let authoredEffectRenderPlans: [SceneAuthoredEffectRenderPlan]
     let runtimeInput: SceneRuntimeInput
@@ -136,10 +137,11 @@ nonisolated struct SceneRuntimeModelBuilder {
             to: renderDescriptor,
             sourceEvidence: sceneDocument.scriptSourceEvidence
         )
+        let initiallyInactiveMediaOwners = SceneInitialMediaEffectVisibilityProjection.initiallyInactiveOwners(
+            scriptBindings: sceneDocument.scriptBindings, sourceEvidence: sceneDocument.scriptSourceEvidence
+        )
         let mediaProjectedDescriptor = SceneInitialMediaEffectVisibilityProjection.apply(
-            to: displayProjectedDescriptor,
-            scriptBindings: sceneDocument.scriptBindings,
-            sourceEvidence: sceneDocument.scriptSourceEvidence
+            to: displayProjectedDescriptor, owners: initiallyInactiveMediaOwners
         )
         let projectedScalarTargets = SceneScriptScalarProgram.projectedTargets(
             descriptor: renderDescriptor,
@@ -320,6 +322,7 @@ nonisolated struct SceneRuntimeModelBuilder {
             resourceView: sourceFacts.resourceView,
             authoredRenderDescriptor: renderDescriptor,
             renderDescriptor: runtimeInput.renderDescriptor,
+            initiallyInactiveMediaOwners: initiallyInactiveMediaOwners,
             propertyVectorProjection: propertyVectorProjection,
             authoredEffectRenderPlans: runtimeInput.authoredEffectRenderPlans,
             runtimeInput: runtimeInput
