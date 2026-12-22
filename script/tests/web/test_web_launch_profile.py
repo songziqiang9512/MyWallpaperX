@@ -240,6 +240,26 @@ nonisolated extension WallpaperEngine {
         precondition(Store.removed == firstIDs && Adapter.derivations == 2,
             "the existing retry rechecks usage and expands the current live projection only once")
 
+        Store.reset(); Adapter.derivations = 0
+        let repeatedDeletion = Reclaimer()
+        Store.defersCompletion = true
+        update(repeatedDeletion, [a, b])
+        update(repeatedDeletion, [b], removal: ["a"])
+        wait { Store.pending.count == 1 }
+        update(repeatedDeletion, [changed, b], screens: [2, 3])
+        update(repeatedDeletion, [b], screens: [3], removal: ["a"])
+        // An old enumeration can return while the newly deleted record is
+        // again absent. It must not consume the replacement's grace or sweep.
+        Store.identifiers = firstIDs.union(changedIDs).union(liveIDs)
+        Store.finishNext()
+        precondition(Store.removed.isEmpty && Adapter.derivations == 2,
+            "a superseded enumeration must not authorize either cohort's deletion")
+        wait { Store.pending.count == 1 }
+        Store.finishNext()
+        precondition(firstIDs.union(changedIDs).isSubset(of: Store.removed)
+            && Store.removed.isDisjoint(with: liveIDs) && Adapter.derivations == 3,
+            "the new cohort alone can reclaim while protecting the current live store")
+
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("web-store-roots-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temporary) }

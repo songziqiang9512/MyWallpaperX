@@ -650,8 +650,13 @@ final class WebWallpaperDataStoreReclaimer {
     // needed when an actual deletion reaches this reclaimer.
     private var recordsByRecordID: [String: DedicatedWebWallpaperHostPlaceholderAdapter.WebPersistentDataStoreRecord] = [:]
     private var screenIDs: [CGDirectDisplayID] = []
-    private var pendingRemovalWorkItems: [String: DispatchWorkItem] = [:]
-    private var removalAttemptsByRecordID: [String: Int] = [:]
+    private final class Removal {
+        let identifiers: Set<UUID>
+        var attempts = 0
+        var workItem: DispatchWorkItem?
+        init(identifiers: Set<UUID>) { self.identifiers = identifiers }
+    }
+    private var pendingRemovals: [String: Removal] = [:]
     private var activeRecordIDs = Set<String>()
     private var inUsePersistentDataStoreIdentifiers = Set<UUID>()
     private var didRetireOrphanStores = false
@@ -698,8 +703,7 @@ final class WebWallpaperDataStoreReclaimer {
 
         for recordID in nextRecordsByRecordID.keys {
             // 记录在宽限期内回归（库重扫 / 版本发布）：撤销待执行删除。
-            pendingRemovalWorkItems.removeValue(forKey: recordID)?.cancel()
-            removalAttemptsByRecordID.removeValue(forKey: recordID)
+            pendingRemovals.removeValue(forKey: recordID)?.workItem?.cancel()
         }
         for recordID in deletedRecordIDs {
             guard let record = previousRecordsByRecordID[recordID] else { continue }
@@ -709,45 +713,41 @@ final class WebWallpaperDataStoreReclaimer {
             // arm 阶段不做 still_in_use 丢弃：此刻记录已被移出 liveRecordIDs，
             // 任何后续发射都不会再判它一次删除；WebKit 契约校验统一交给宽限期末
             // 复核（且仍在用则按 maxRemovalAttempts 有界重试，不静默放弃）。
-            schedulePersistentDataStoreRemoval(recordID: recordID, identifiers: identifiers)
+            let removal = Removal(identifiers: identifiers)
+            pendingRemovals[recordID] = removal
+            schedulePersistentDataStoreRemoval(recordID: recordID, removal: removal)
         }
     }
 
     /// 删除回收的唯一调度：宽限期末复核在用状态——仍被在播记录 / 在播 surface 持有
     /// 时重挂一次（同一宽限期），次数用尽后显式记录放弃原因。复核读 `liveUsageProvider`
     /// 的实时事实（未注入时才用投影快照）。
-    private func schedulePersistentDataStoreRemoval(recordID: String, identifiers: Set<UUID>) {
-        let attempt = removalAttemptsByRecordID[recordID, default: 0] + 1
-        removalAttemptsByRecordID[recordID] = attempt
-        pendingRemovalWorkItems.removeValue(forKey: recordID)?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.pendingRemovalWorkItems.removeValue(forKey: recordID)
-            guard !self.liveRecordIDs.contains(recordID) else {
-                self.removalAttemptsByRecordID.removeValue(forKey: recordID)
-                return
-            }
+    private func schedulePersistentDataStoreRemoval(recordID: String, removal: Removal) {
+        removal.attempts += 1
+        let workItem = DispatchWorkItem { [weak self, weak removal] in
+            guard let self, let removal, self.pendingRemovals[recordID] === removal else { return }
+            removal.workItem = nil
             let liveUsage = self.currentLiveUsage()
+            guard self.pendingRemovals[recordID] === removal else { return }
             let stillInUse = liveUsage.activeRecordIDs.contains(recordID)
-                || !identifiers.isDisjoint(with: liveUsage.inUsePersistentDataStoreIdentifiers)
+                || !removal.identifiers.isDisjoint(with: liveUsage.inUsePersistentDataStoreIdentifiers)
             if stillInUse {
-                guard attempt < Self.maxRemovalAttempts else {
-                    self.removalAttemptsByRecordID.removeValue(forKey: recordID)
+                guard removal.attempts < Self.maxRemovalAttempts else {
+                    self.pendingRemovals.removeValue(forKey: recordID)
 #if DEBUG
                     NSLog(
                         "MWX WEB DATASTORE REMOVAL: skipped record=%@ reason=still_in_use attempts=%d",
-                        recordID,
-                        attempt
+                        recordID, removal.attempts
                     )
 #endif
                     return
                 }
-                self.schedulePersistentDataStoreRemoval(recordID: recordID, identifiers: identifiers)
+                self.schedulePersistentDataStoreRemoval(recordID: recordID, removal: removal)
                 return
             }
-            self.reclaimPersistentDataStores(removing: identifiers, recordID: recordID)
+            self.reclaimPersistentDataStores(removal: removal, recordID: recordID)
         }
-        pendingRemovalWorkItems[recordID] = workItem
+        removal.workItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.removalGracePeriod, execute: workItem)
     }
 
@@ -759,32 +759,24 @@ final class WebWallpaperDataStoreReclaimer {
         )
     }
 
-    private func reclaimPersistentDataStores(
-        removing removedIdentifiers: Set<UUID>,
-        recordID: String
-    ) {
-        // WebKit 的类级 store API 会分发回自己的 run loop，先初始化该 owner 再枚举标识。
+    private func reclaimPersistentDataStores(removal: Removal, recordID: String) {
+        // Ownership must survive the asynchronous enumeration. Restoration
+        // retires this removal even if the same record is later deleted again.
         _ = WKWebsiteDataStore.default()
-        WKWebsiteDataStore.fetchAllDataStoreIdentifiers { [weak self] identifiers in
-            guard let self else { return }
-            // Enumeration is asynchronous. A record may return or a surface
-            // may acquire a store before WebKit calls back; consume current
-            // usage and projection here, immediately before actual removal.
-            guard !self.liveRecordIDs.contains(recordID) else {
-                self.removalAttemptsByRecordID.removeValue(forKey: recordID)
-                return
-            }
+        WKWebsiteDataStore.fetchAllDataStoreIdentifiers { [weak self, weak removal] identifiers in
+            guard let self, let removal, self.pendingRemovals[recordID] === removal else { return }
             let liveUsage = self.currentLiveUsage()
+            guard self.pendingRemovals[recordID] === removal else { return }
             if liveUsage.activeRecordIDs.contains(recordID)
-                || !removedIdentifiers.isDisjoint(with: liveUsage.inUsePersistentDataStoreIdentifiers) {
-                if self.removalAttemptsByRecordID[recordID, default: 0] < Self.maxRemovalAttempts {
-                    self.schedulePersistentDataStoreRemoval(recordID: recordID, identifiers: removedIdentifiers)
+                || !removal.identifiers.isDisjoint(with: liveUsage.inUsePersistentDataStoreIdentifiers) {
+                if removal.attempts < Self.maxRemovalAttempts {
+                    self.schedulePersistentDataStoreRemoval(recordID: recordID, removal: removal)
                 } else {
-                    self.removalAttemptsByRecordID.removeValue(forKey: recordID)
+                    self.pendingRemovals.removeValue(forKey: recordID)
                 }
                 return
             }
-            self.removalAttemptsByRecordID.removeValue(forKey: recordID)
+            self.pendingRemovals.removeValue(forKey: recordID)
             let liveIdentifiers = self.recordsByRecordID.values.reduce(into: Set<UUID>()) {
                 $0.formUnion(DedicatedWebWallpaperHostPlaceholderAdapter.persistentDataStoreIdentifiers(
                     for: $1, screenIDs: self.screenIDs))
@@ -792,7 +784,7 @@ final class WebWallpaperDataStoreReclaimer {
             let protectedIdentifiers = liveIdentifiers.union(liveUsage.inUsePersistentDataStoreIdentifiers)
             let retiresOrphanStores = !self.didRetireOrphanStores
                 && liveUsage.activeRecordIDs.isSubset(of: self.liveRecordIDs)
-            var targets = removedIdentifiers.subtracting(protectedIdentifiers)
+            var targets = removal.identifiers.subtracting(protectedIdentifiers)
             if retiresOrphanStores {
                 self.didRetireOrphanStores = true
                 // default / nonPersistent store 没有标识，不在枚举结果里。
