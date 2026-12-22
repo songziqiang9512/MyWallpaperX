@@ -171,30 +171,9 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             }
             removeCaptureIfOrphaned(layerID: binding.layerID)
         }
-        var materialFunctions: [(
-            ownerTarget: SceneDynamicTarget,
-            mutation: SceneScriptMaterialFunctionMutation
-        )] = []
-        var animations: [(
-            ownerTarget: SceneDynamicTarget,
-            mutation: SceneTimelinePlaybackMutation
-        )] = []
-        var cameras: [(ownerTarget: SceneDynamicTarget, command: SceneScriptCameraCommand)] = []
-        var puppetBones: [(
-            ownerTarget: SceneDynamicTarget,
-            mutation: SceneScriptPuppetBoneMutation
-        )] = []
-        var puppetAnimations: [(ownerTarget: SceneDynamicTarget, command: ScenePuppetAnimationCommand)] = []
-        var puppetRegistrations: [SceneDynamicTarget: Int] = [:]
-        var particles: [(ownerTarget: SceneDynamicTarget, command: SceneScriptParticlePlaybackCommand)] = []
-        var textureAnimations: [(
-            ownerTarget: SceneDynamicTarget,
-            command: SceneTextureAnimationCommand
-        )] = []
-        var videos: [(
-            ownerTarget: SceneDynamicTarget,
-            command: SceneScriptMediaPlaybackCommand
-        )] = []
+        var effectsByOwner: [SceneDynamicTarget: SceneScriptOwnerEffects] = [:]
+        var materialFunctions: [(ownerTarget: SceneDynamicTarget, mutation: SceneScriptMaterialFunctionMutation)] = []
+        var animations: [(ownerTarget: SceneDynamicTarget, mutation: SceneTimelinePlaybackMutation)] = []
         var layers: [(
             ownerTarget: SceneDynamicTarget,
             mutation: SceneScriptLayerMutation
@@ -204,16 +183,10 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
         ] = [:]
         var modelMutationIndices: [UInt64: Int] = [:]
         func discardCandidates(ownerTarget: SceneDynamicTarget) {
-            cameras.removeAll { $0.ownerTarget == ownerTarget }
+            effectsByOwner.removeValue(forKey: ownerTarget)
             materialFunctions.removeAll { $0.ownerTarget == ownerTarget }
             animations.removeAll { $0.ownerTarget == ownerTarget }
             layers.removeAll { $0.ownerTarget == ownerTarget }
-            puppetBones.removeAll { $0.ownerTarget == ownerTarget }
-            puppetAnimations.removeAll { $0.ownerTarget == ownerTarget }
-            puppetRegistrations.removeValue(forKey: ownerTarget)
-            textureAnimations.removeAll { $0.ownerTarget == ownerTarget }
-            videos.removeAll { $0.ownerTarget == ownerTarget }
-            particles.removeAll { $0.ownerTarget == ownerTarget }
             authoredMutationIndices = [:]
             modelMutationIndices = [:]
             for (index, candidate) in layers.enumerated() {
@@ -224,6 +197,12 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                         targetLayerID: candidate.mutation.layerID)] = index
                 }
             }
+        }
+        func emptyEffects(for ownerTarget: SceneDynamicTarget) -> SceneScriptOwnerEffects {
+            let sourceLayerID = ownerTarget == .camera(.origin) ? bindingsByTarget[ownerTarget]?.owner.layerID : nil
+            return .init(ownerTarget: ownerTarget, sourceLayerID: sourceLayerID,
+                materialFunctionMutations: [], animationMutations: [], layerMutations: [],
+                mediaPlaybackCommands: [])
         }
         func appendOwnerMutations(
             ownerTarget: SceneDynamicTarget,
@@ -238,25 +217,24 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             particles ownerParticles: [SceneScriptParticlePlaybackCommand],
             cameraCommands: [SceneScriptCameraCommand]
         ) {
-            cameras.append(contentsOf: cameraCommands.map { (ownerTarget, $0) })
-            videos.append(contentsOf: ownerVideos.map { (ownerTarget, $0) })
-            particles.append(contentsOf: ownerParticles.map { (ownerTarget, $0) })
-            puppetBones.append(contentsOf:
-                ownerPuppetBones.map { (ownerTarget, $0) }
-            )
-            puppetAnimations.append(contentsOf: ownerPuppetAnimations.map { (ownerTarget, $0) })
-            if ownerPuppetRegistrations > 0 {
-                puppetRegistrations[ownerTarget, default: 0] += ownerPuppetRegistrations
+            if !ownerPuppetBones.isEmpty || !ownerPuppetAnimations.isEmpty || ownerPuppetRegistrations > 0
+                || !ownerVideos.isEmpty || !ownerTextureAnimations.isEmpty
+                || !ownerParticles.isEmpty || !cameraCommands.isEmpty {
+                func append(to effects: inout SceneScriptOwnerEffects) {
+                    effects.cameraCommands.append(contentsOf: cameraCommands)
+                    effects.mediaPlaybackCommands.append(contentsOf: ownerVideos)
+                    effects.particlePlaybackCommands.append(contentsOf: ownerParticles)
+                    effects.puppetBoneMutations.append(contentsOf: ownerPuppetBones)
+                    effects.puppetAnimationCommands.append(contentsOf: ownerPuppetAnimations)
+                    effects.textureAnimationCommands.append(contentsOf: ownerTextureAnimations)
+                    if ownerPuppetRegistrations > 0 {
+                        effects.puppetAnimationCallbackRegistrations += ownerPuppetRegistrations
+                    }
+                }
+                append(to: &effectsByOwner[ownerTarget, default: emptyEffects(for: ownerTarget)])
             }
-            textureAnimations.append(contentsOf:
-                ownerTextureAnimations.map { (ownerTarget, $0) }
-            )
-            materialFunctions.append(contentsOf:
-                ownerMaterialFunctions.map { (ownerTarget, $0) }
-            )
-            animations.append(contentsOf:
-                ownerAnimations.map { (ownerTarget, $0) }
-            )
+            materialFunctions.append(contentsOf: ownerMaterialFunctions.map { (ownerTarget, $0) })
+            animations.append(contentsOf: ownerAnimations.map { (ownerTarget, $0) })
             for mutation in ownerLayers {
                 if let identity = mutation.modelUpdateIdentity {
                     if let index = modelMutationIndices[identity] {
@@ -675,41 +653,25 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             binding.owner.discardStorage()
         }
         candidateFailures = Set(failures.keys)
-        let ownerEffects = bindings.compactMap { binding in
-            let effects = SceneScriptOwnerEffects(
-                ownerTarget: binding.owner.target,
-                sourceLayerID: binding.owner.target == .camera(.origin) ? binding.owner.layerID : nil,
-                materialFunctionMutations: materialFunctions.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.mutation : nil
-                },
-                animationMutations: animations.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.mutation : nil
-                },
-                layerMutations: layers.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.mutation : nil
-                },
-                mediaPlaybackCommands: videos.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.command : nil
-                },
-                textureAnimationCommands: textureAnimations.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.command : nil
-                },
-                puppetBoneMutations: puppetBones.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.mutation : nil
-                },
-                particlePlaybackCommands: particles.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.command : nil
-                },
-                puppetAnimationCommands: puppetAnimations.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.command : nil
-                },
-                puppetAnimationCallbackRegistrations: puppetRegistrations[binding.ownerTarget, default: 0],
-                layerTopologyOwnerIdentity: binding.owner.pendingLayerTopologyIdentity,
-                cameraCommands: cameras.compactMap {
-                    $0.ownerTarget == binding.ownerTarget ? $0.command : nil
-                }
-            )
-            return effects.isEmpty ? nil : effects
+        for (ownerTarget, mutation) in materialFunctions {
+            effectsByOwner[ownerTarget, default: emptyEffects(for: ownerTarget)]
+                .materialFunctionMutations.append(mutation)
+        }
+        for (ownerTarget, mutation) in animations {
+            effectsByOwner[ownerTarget, default: emptyEffects(for: ownerTarget)]
+                .animationMutations.append(mutation)
+        }
+        for (ownerTarget, mutation) in layers {
+            effectsByOwner[ownerTarget, default: emptyEffects(for: ownerTarget)]
+                .layerMutations.append(mutation)
+        }
+        let ownerEffects = bindings.compactMap { binding -> SceneScriptOwnerEffects? in
+            let identity = binding.owner.pendingLayerTopologyIdentity
+            guard var effects = effectsByOwner[binding.ownerTarget] ?? identity.map({ _ in
+                emptyEffects(for: binding.ownerTarget)
+            }) else { return nil }
+            effects.layerTopologyOwnerIdentity = identity
+            return effects
         }
         return .init(
             failures: failures,

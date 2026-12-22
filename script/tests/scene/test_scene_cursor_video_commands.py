@@ -124,6 +124,34 @@ HARNESS = r'''
             && repeatedCommands[0] != repeatedCommands[1] && repeatedCommands[1] != repeatedCommands[2]
         repeated.finalizeLayerMutations(committing:true)
 
+        let mixed = try make([
+            (.origin, """
+                export function cursorDown(){thisLayer.origin = new Vec3(4,1,0);thisLayer.getVideoTexture().stop();}
+                export function cursorUp(){thisLayer.origin = new Vec3(7,1,0);thisLayer.getVideoTexture().pause();}
+                """),
+            (.scale, """
+                export function cursorDown(){thisLayer.alpha = 0.5;thisLayer.getVideoTexture().play();}
+                """)
+        ])
+        let phases = dispatch(mixed, [sample(false), sample(true), sample(false)])
+        out["mixedFailures"] = phases.failures.count
+        out["mixedBundles"] = phases.ownerEffects.map {
+            [
+                $0.ownerTarget == target() ? "origin" : "scale",
+                names($0.mediaPlaybackCommands).joined(separator: ","),
+                $0.layerMutations.map {
+                    $0.fields.contains(.origin) ? "origin:\($0.origin.x)" : "alpha:\($0.alpha)"
+                }.joined(separator: ",")
+            ]
+        }
+        out["mixedOrdered"] = names(SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: phases.ownerEffects))
+        out["mixedChronologicalLayers"] = phases.layerMutations.map {
+            $0.fields.contains(.origin) ? "origin:\($0.origin.x)" : "alpha:\($0.alpha)"
+        }
+        mixed.finalizeLayerMutations(committing: true)
+        out["mixedSettled"] = dispatch(mixed, [sample(false)]).ownerEffects.isEmpty
+        mixed.finalizeLayerMutations(committing: true)
+
         let whole=try make([(.origin,"export function cursorDown(e){thisLayer.getVideoTexture().setCurrentTime(4);}")])
         let edge=whole.edgeStateSnapshot();out["discardCandidate"]=commands(dispatch(whole,[sample(false),sample(true)]))
         whole.finalizeLayerMutations(committing:false);whole.restoreEdgeState(edge)
@@ -140,6 +168,15 @@ class SceneCursorMediaPlaybackCommandsTests(unittest.TestCase):
             binary=compile_vector_harness(Path(temp),HARNESS,"cursor-video", whole_module_optimization=True)
             run=subprocess.run([str(binary)],check=True,capture_output=True,text=True)
             cls.value=json.loads(run.stdout)
+
+    def test_mixed_layer_and_media_keep_coalescence_owner_and_callback_order(self):
+        self.assertEqual(self.value["mixedFailures"], 0)
+        self.assertEqual(self.value["mixedBundles"], [
+            ["origin", "stop,pause", "origin:7.0"], ["scale", "play", "alpha:0.5"],
+        ])
+        self.assertEqual(self.value["mixedOrdered"], ["stop", "play", "pause"])
+        self.assertEqual(self.value["mixedChronologicalLayers"], ["origin:7.0", "alpha:0.5"])
+        self.assertTrue(self.value["mixedSettled"])
 
     def test_init_and_cursor_preserve_media_playback_command_order(self):
         self.assertEqual(self.value["failures"],0)

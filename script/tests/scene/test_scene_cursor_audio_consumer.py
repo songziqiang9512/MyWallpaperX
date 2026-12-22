@@ -110,12 +110,12 @@ enum Harness {
             effectivePropertyValues: [:], frame: frame,
             audioSpectrum: sameGenerationDifferentPayload
         )
-        let borrowedFrameXYZ: [Double]
-        if case let .vector3(x, y, z)? = borrowedFrame.values[borrowedTarget] {
-            borrowedFrameXYZ = [x, y, z]
-        } else {
-            borrowedFrameXYZ = [-1, -1, -1]
-        }
+        // Authored transform returns publish through the admitted owner
+        // journal, not a second untyped values entry.
+        let borrowedOrigins = borrowedFrame.ownerEffects.filter { $0.ownerTarget == borrowedTarget }
+            .flatMap(\.layerMutations).filter { $0.layerID == 20 && $0.fields.contains(.origin) }
+        let borrowedFrameXYZ = borrowedOrigins.first.map { [$0.origin.x, $0.origin.y, $0.origin.z] }
+            ?? [-1, -1, -1]
         let firstByLayer = Dictionary(uniqueKeysWithValues:
             first.layerMutations.map { ($0.layerID, $0.origin) }
         )
@@ -181,7 +181,8 @@ enum Harness {
             "secondEventOnlyX": secondByLayer[10]?.x ?? -1,
             "secondBorrowedX": secondByLayer[20]?.x ?? -1,
             "borrowedFrameFailures": borrowedFrame.failures.count,
-            "borrowedFramePublished": borrowedFrame.values[borrowedTarget] != nil,
+            "borrowedFramePublicationCount": borrowedOrigins.count,
+            "borrowedUntypedValuePublished": borrowedFrame.values[borrowedTarget] != nil,
             "borrowedFrameXYZ": borrowedFrameXYZ,
         ]
         _ = isolatedCandidate.cursorProgram.retire(layerIDs: [30], frame: frame, userPropertiesJSON: "{}")
@@ -489,7 +490,8 @@ class SceneCursorAudioConsumerTests(unittest.TestCase):
 
     def test_borrowed_owner_reuses_generation_in_later_vector_pass(self) -> None:
         self.assertEqual(self.cursor_result["borrowedFrameFailures"], 0)
-        self.assertTrue(self.cursor_result["borrowedFramePublished"])
+        self.assertEqual(self.cursor_result["borrowedFramePublicationCount"], 1)
+        self.assertFalse(self.cursor_result["borrowedUntypedValuePublished"])
         self.assertAlmostEqual(self.cursor_result["borrowedFrameXYZ"][0], 0.75)
         self.assertAlmostEqual(self.cursor_result["borrowedFrameXYZ"][1], 0.8)
         self.assertEqual(self.cursor_result["borrowedFrameXYZ"][2], 1)
