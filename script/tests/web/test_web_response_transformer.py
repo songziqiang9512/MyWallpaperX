@@ -188,6 +188,63 @@ console.log('remote-stylesheet-state-machine-pass');
 
 
 class WebResponseTransformerTests(unittest.TestCase):
+    def test_stylesheet_rewrites_preserve_the_original_utf8_signature(self) -> None:
+        swiftc = shutil.which("swiftc")
+        if swiftc is None:
+            self.skipTest("swiftc is unavailable")
+        harness = r'''
+            import Foundation
+            func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
+                if !condition() { FileHandle.standardError.write(Data(message.utf8)); exit(1) }
+            }
+            let fixtureLocal = #"<link rel='stylesheet' href='images/本地.css'>"#
+            let fixtureFont = #"<link rel='stylesheet' href='http://fonts.googleapis.com/css2?family=One'/>"#
+            let fixtureResult = #"<link rel='preload' href='https://fonts.googleapis.com/css2?family=One' as="style" data-mwx-deferred-stylesheet="stylesheet"/>"#
+            let signature = Data([0xef, 0xbb, 0xbf])
+            let authoredText = "<meta charset='windows-1252'><p>星际 • 雪 🦋 é</p>"
+            let htmlUTF8 = Data((fixtureFont + authoredText).utf8)
+            let htmlRewritten = Data((fixtureResult + authoredText).utf8)
+            let cssUTF8 = Data(#"@charset "windows-1252"; @import "http://fonts.googleapis.com/css2?family=Inter"; .x::after{content:"星际 🦋"}"#.utf8)
+            let cssRewritten = Data(#"@charset "windows-1252"; @import url("https://fonts.googleapis.com/css2?family=Inter") not all; .x::after{content:"星际 🦋"}"#.utf8)
+            for (kind, original, expected) in [
+                (WebWallpaperResponseTransformer.Kind.html, htmlUTF8, htmlRewritten),
+                (.css, cssUTF8, cssRewritten)
+            ] {
+                expect(WebWallpaperResponseTransformer.transform(signature + original, kind: kind) == signature + expected,
+                       "an actual stylesheet rewrite preserves the author's UTF-8 signature and text bytes")
+                expect(WebWallpaperResponseTransformer.transform(original, kind: kind) == expected,
+                       "ordinary transformed responses do not gain a signature")
+                let malformed = signature + original + Data([0xff])
+                expect(WebWallpaperResponseTransformer.transform(malformed, kind: kind) == malformed,
+                       "a UTF-8 signature does not permit rewrites of ill-formed input")
+            }
+            expect(WebWallpaperResponseTransformer.transform(signature + signature + htmlUTF8, kind: .html)
+                   == signature + signature + htmlRewritten, "the authored second U+FEFF is retained")
+            let untouchedBOM = signature + Data((fixtureLocal + authoredText).utf8)
+            expect(WebWallpaperResponseTransformer.transform(untouchedBOM, kind: .html) == untouchedBOM,
+                   "a non-rewriting response retains its original signature and bytes")
+
+            print("response-encoding-pass")
+        '''
+        parser_sources = [path for path in TRANSFORMER_SOURCES if path.stem in {
+            "WebWallpaperResponseTransformer", "WebWallpaperHTMLTransformer",
+            "WebWallpaperCSSImportTransformer", "WebWallpaperTextMatching"
+        }]
+        self.assertEqual(len(parser_sources), 4)
+        with tempfile.TemporaryDirectory(prefix="mwx-web-response-encoding-") as directory:
+            root = Path(directory)
+            source = root / "main.swift"
+            source.write_text(harness, encoding="utf-8")
+            for mode in ("-Onone", "-O"):
+                with self.subTest(mode=mode):
+                    binary = root / "web-response-encoding"
+                    built = subprocess.run([swiftc, mode, *map(str, parser_sources), str(source),
+                        "-o", str(binary)], capture_output=True, text=True, timeout=70)
+                    self.assertEqual(built.returncode, 0, built.stderr)
+                    run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertEqual(run.stdout.strip(), "response-encoding-pass")
+
     def test_production_transformers(self) -> None:
         swiftc = shutil.which("swiftc")
         if swiftc is None:
