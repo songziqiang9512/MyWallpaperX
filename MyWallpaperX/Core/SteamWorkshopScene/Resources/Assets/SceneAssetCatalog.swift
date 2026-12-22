@@ -59,15 +59,30 @@ nonisolated struct SceneAssetCatalog {
     var effectDefinitionDiagnostics: [SceneEffectDefinitionDiagnostic] = []
 #endif
     let shaderContracts: [SceneShaderContract]
+    let shaderReferences: [String]
+
+    init(models: [ModelAsset], materials: [MaterialAsset], effectDefinitions: [SceneEffectDefinition],
+         shaderContracts: [SceneShaderContract]) {
+        self.init(models: models, materials: materials, effectDefinitions: effectDefinitions,
+                  loadShaderContracts: { _ in shaderContracts })
+    }
+
+    fileprivate init(models: [ModelAsset], materials: [MaterialAsset],
+                     effectDefinitions: [SceneEffectDefinition],
+                     loadShaderContracts: ([String]) throws -> [SceneShaderContract]) rethrows {
+        self.models = models
+        self.materials = materials
+        self.effectDefinitions = effectDefinitions
+        shaderReferences = Self.shaderReferences(in: materials)
+        shaderContracts = try loadShaderContracts(shaderReferences)
+    }
 
     nonisolated var materialPassCount: Int {
         materials.reduce(0) { $0 + $1.passes.count }
     }
 
-    nonisolated var shaderReferences: [String] {
-        Self.uniqueSorted(materials.flatMap { material in
-            material.passes.compactMap(\.shader)
-        })
+    private static func shaderReferences(in materials: [MaterialAsset]) -> [String] {
+        uniqueSorted(materials.flatMap { $0.passes.compactMap(\.shader) })
     }
 
     nonisolated var textureReferences: [String] {
@@ -273,19 +288,12 @@ nonisolated struct SceneAssetCatalogLoader {
         materials.sort { precedes($0.relativePath, $1.relativePath) }
         effectResults.sort { precedes($0.definition?.relativePath ?? "", $1.definition?.relativePath ?? "") }
         let effectDefinitions = effectResults.compactMap(\.definition)
-        let shaderReferences = SceneAssetCatalog.uniqueSorted(materials.flatMap { material in
-            material.passes.compactMap(\.shader)
-        })
-
-        var catalog = SceneAssetCatalog(
-            models: models,
-            materials: materials,
-            effectDefinitions: effectDefinitions,
-            shaderContracts: try SceneShaderContractLoader().load(
-                shaderReferences: shaderReferences,
-                resourceView: resourceView, checkCancellation: checkCancellation
-            )
-        )
+        var catalog = try SceneAssetCatalog(
+            models: models, materials: materials, effectDefinitions: effectDefinitions
+        ) { shaderReferences in
+            try SceneShaderContractLoader().load(shaderReferences: shaderReferences,
+                resourceView: resourceView, checkCancellation: checkCancellation)
+        }
 #if DEBUG
         catalog.effectDefinitionDiagnostics = effectResults.compactMap(\.diagnostic)
 #endif

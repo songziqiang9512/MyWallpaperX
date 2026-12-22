@@ -160,6 +160,11 @@ enum Harness {
             "barDeclaredSizeWH": barModel?.declaredSizeWH ?? [],
             "materialCatalogPaths": catalog.materials.map(\.relativePath).sorted(),
             "shaderContractIdentities": catalog.shaderContracts.map(\.identity).sorted(),
+            "shaderReferences": catalog.shaderReferences,
+            "shaderReferencesKeepOriginalOrderAndSpelling": catalog.shaderReferences
+                .map { Array($0.utf8) } == Array(Set(catalog.materials.flatMap {
+                    $0.passes.compactMap(\.shader)
+                })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { Array($0.utf8) },
             "tintScript": tint?.scriptSource ?? "missing",
             "numericValues": numericValues,
             "tintBindingKeys": tint?.bindingKeys ?? [],
@@ -887,6 +892,9 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
     def test_effect_reference_resolves_extensionless_material_from_global_namespace(self) -> None:
         self.assertIn("materials/effects-only.json", self.result["materialCatalogPaths"])
         self.assertIn("effect-only", self.result["shaderContractIdentities"])
+        self.assertTrue(self.result["shaderReferencesKeepOriginalOrderAndSpelling"])
+        self.assertTrue({"effect-only", "flat", "workshop/tint"}.issubset(self.result["shaderReferences"]))
+        self.assertNotIn("unused-author", self.result["shaderReferences"])
 
     def test_material_fingerprint_replaces_shader_but_keeps_other_fields(self) -> None:
         fingerprints = self.result["materialFingerprints"]
