@@ -550,8 +550,15 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                     "let firstDeliveredAudioSpectrum;")))
                 properties = properties[properties.index("  window.__myWallpaperStablePropertySignature ="):
                                         properties.index("  window.__myWallpaperApplyGeneralProperties =")]
-                replay = subprocess.run(["node", "-e", property_replay_behavior_script(properties, scheduling, debug)],
-                                        capture_output=True, text=True, timeout=15)
+                no_media_refresh = "const wallpaperRefreshMediaDemand = () => {}; const wallpaperScheduleMediaDemandRefresh = () => {};"
+                registration = no_media_refresh + foundation[
+                    foundation.index("  let wallpaperPropertyListenerValue ="):
+                    foundation.index("  const wallpaperHostVolume =")
+                ] + foundation[foundation.index("  const replayWallpaperPropertyListenerState ="):
+                               foundation.index("  window.wallpaperSetPlaybackStateListener =")]
+                replay = subprocess.run(
+                    ["node", "-e", property_replay_behavior_script(properties, scheduling, debug, registration)],
+                    capture_output=True, text=True, timeout=15)
                 self.assertEqual(replay.returncode, 0, replay.stdout + replay.stderr)
                 self.assertIn("web-pending-property-replay-pass", replay.stdout)
                 handoff = foundation[foundation.index("  window.__myWallpaperLastUserProperties ="):
@@ -575,7 +582,7 @@ const main = page(seed, undefined);
 assert.equal(main.__myWallpaperLastUserProperties, seed, 'adoption does not copy the cold snapshot');
 const values = [];
 main.wallpaperPropertyListener = {applyUserProperties: bag => values.push(bag.mode.value)};
-vm.runInContext(PROPERTIES, main);
+vm.runInContext('let wallpaperPropertyListenerRevision = 0;\n' + PROPERTIES, main);
 main.__myWallpaperApplyProperties(main.__myWallpaperLastUserProperties);
 main.__myWallpaperDrainPendingProperties();
 main.__myWallpaperApplyProperties(live);

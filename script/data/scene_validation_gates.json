@@ -540,6 +540,7 @@
         "script/tests/web/test_web_compat_parity.py",
         "script/tests/web/test_web_early_shadow_media.py",
         "script/tests/fixtures/web/WebCompatibilityParityHarness.swift",
+        "script/tests/fixtures/web/WebCompatibilityPropertyReplayChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperHTMLTransformer.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperCSSImportTransformer.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperTextMatching.swift"

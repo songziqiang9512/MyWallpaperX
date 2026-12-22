@@ -68,6 +68,7 @@ def source_block(source: str, marker: str) -> str:
 HARNESS = (ROOT / "script/tests/fixtures/web/WebCompatibilityParityHarness.swift").read_text()
 NETWORK_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityNetworkChecks.swift"
 AUDIO_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityAudioOutputChecks.swift"
+PROPERTY_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityPropertyReplayChecks.swift"
 
 
 class WebCompatibilityParityTests(unittest.TestCase):
@@ -85,6 +86,7 @@ class WebCompatibilityParityTests(unittest.TestCase):
         ).read_text()
         adapter = method(types_source, "static func webCompatibilityScript(")
         adapter += "\n" + method(runtime_source, "func applyVolume(")
+        adapter += "\n" + method(runtime_source, "func applyProperties(")
         surface_source = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text()
         adapter += "\n" + method(surface_source, "static func enableCanvasFilters(")
         # D5：推送投递面与序号包装随 applyVolume 一起提取（拆分后从
@@ -125,6 +127,7 @@ class WebCompatibilityParityTests(unittest.TestCase):
                 str(directory / "Harness.swift"),
                 str(NETWORK_FIXTURE),
                 str(AUDIO_FIXTURE),
+                str(PROPERTY_FIXTURE),
                 "-o",
                 str(directory / "harness"),
             ],
@@ -155,6 +158,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
         if name == "audio-output":
             print(result.stdout.strip())
         self.assertIn(f"web-compat-parity-pass: {name}", result.stdout)
+
+    def test_property_listener_replacement_during_live_dispatch(self) -> None:
+        self.scenario("property-listener-handoff")
 
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")

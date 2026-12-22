@@ -15,6 +15,10 @@ enum WebWallpaperHostSupport {
 
 final class Adapter {
     var outputActivityAllowed = true
+    weak var propertyFixtureView: WKWebView?
+    func forEachWebView(_ action: (WKWebView) -> Void) {
+        if let propertyFixtureView { action(propertyFixtureView) }
+    }
 
     func generalPropertiesPushBody(for webView: WKWebView) -> String { "" }
     func refreshSystemMediaSubscription() {}
@@ -368,6 +372,7 @@ final class PageHost {
 enum Scenarios {
     static func run(_ name: String) async throws {
         switch name {
+        case "property-listener-handoff": try await livePropertyListenerHandoff()
         case "empty-source": try await emptySourceLateAssignment()
         case "f01": try await shadowRootMediaTakeover()
         case "early-shadow-media": try await earlyShadowMediaTakeover()

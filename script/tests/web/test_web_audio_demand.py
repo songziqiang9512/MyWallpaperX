@@ -986,7 +986,8 @@ console.log('web-media-control-object-deduplication-pass');
         self.assertIn("web-media-control-object-deduplication-pass", result.stdout)
 
 
-def property_replay_behavior_script(properties: str, scheduling: str, debug: bool) -> str:
+def property_replay_behavior_script(properties: str, scheduling: str, debug: bool,
+                                    listener_registration: str) -> str:
     """Exercise actual Swift-composed replay JS in Debug and Release.
 
     The Release isolation gate supplies product strings. Keep the scheduling and
@@ -994,7 +995,7 @@ def property_replay_behavior_script(properties: str, scheduling: str, debug: boo
     """
     return r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
-function page(listener) {
+function page(listener, registration = "let wallpaperPropertyListenerRevision = 0;") {
   let nextID = 0, rafCount = 0;
   const timers = new Map(), frames = [], events = [], logs = [];
   const context = { hostLogger: DEBUG ? { post(type, message) { logs.push({type, message}); } } : undefined,
@@ -1010,7 +1011,7 @@ function page(listener) {
   };
   context.window = context;
   vm.createContext(context);
-  vm.runInContext(PRODUCTION, context);
+  vm.runInContext(registration + "\n" + PRODUCTION, context);
   const runTimer = delay => {
     const entry = Array.from(timers).find(([id, timer]) => timer.delay === delay);
     assert.ok(entry, 'expected timer delay=' + delay);
@@ -1215,5 +1216,46 @@ assert.equal(failedCalls, 1, 'non-initialization failure does not loop callbacks
 assert.equal(failed.events.filter(event => event.type === 'resize').length, 1,
   'resize compatibility survives diagnostic stripping');
 assert.equal(failed.timers.size, 0);
+// Test the public registration setter and ordinary queued drain together.
+for (const mode of ['ordinary', 'first', 'second', 'back-and-repeat', 'already-started']) {
+  const calls = [];
+  let armed = false, reads = 0;
+  const owner = mode => function(bag) { calls.push([mode, this === A, bag.tone?.value]); };
+  const B = { applyUserProperties: owner('B') };
+  const old = owner('A');
+  const A = { get applyUserProperties() {
+    if (!armed) return old;
+    reads++;
+    if ((mode === 'first' && reads === 1) || (mode === 'second' && reads === 2)) {
+      real.context.wallpaperRegisterPropertyListener(B);
+    } else if (mode === 'back-and-repeat' && reads % 2 === 0) {
+      real.context.wallpaperRegisterPropertyListener(B);
+      real.context.wallpaperRegisterPropertyListener(A);
+    }
+    return mode === 'already-started' ? active : old;
+  } };
+  function active(bag) {
+    old.call(this, bag);
+    real.context.wallpaperRegisterPropertyListener(B);
+  }
+  const real = page(A, REGISTRATION);
+  const update = value => real.context.__myWallpaperApplyProperties({ tone: {value} });
+  const run = () => {
+    for (let turn = 0; real.timers.size || real.frames.length; turn++) {
+      assert.ok(turn < 12, 'property handoff cannot keep rescheduling the active listener');
+      if (real.frames.length) real.settled();
+      else { real.runTimer(0); real.settled(); }
+    }
+  };
+  update('first'); run();
+  calls.length = 0; real.events.length = 0;
+  update('edited'); armed = true; run();
+  const expected = mode === 'already-started' ? [['A',true,'edited'],['B',false,'edited']]
+    : mode === 'ordinary' || mode === 'back-and-repeat' ? [['A',true,'edited']] : [['B',false,'edited']];
+  assert.deepEqual(calls, expected, 'only the listener at the start of delivery receives it: ' + mode);
+  assert.deepEqual(real.events.filter(event => event.type === 'wallpaper-properties-applied')
+    .map(event => event.detail.tone.value), expected.map(row => row[2]));
+}
 console.log('web-pending-property-replay-pass');
-'''.replace("PRODUCTION", json.dumps(scheduling + ";\n" + properties)).replace("DEBUG", json.dumps(debug))
+'''.replace("REGISTRATION", json.dumps(listener_registration)).replace(
+        "PRODUCTION", json.dumps(scheduling + ";\n" + properties)).replace("DEBUG", json.dumps(debug))

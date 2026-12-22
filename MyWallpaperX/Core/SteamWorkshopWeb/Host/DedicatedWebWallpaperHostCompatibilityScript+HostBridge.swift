@@ -380,7 +380,11 @@ let webCompatibilityScriptHostBridge = #"""
       return;
     }
     const listener = window.wallpaperPropertyListener;
+    const revision = wallpaperPropertyListenerRevision;
     const callback = listener.applyUserProperties;
+    // A getter may switch listeners before the callback starts. The setter
+    // queues a replay for the final listener. An A→B→A getter must not starve A.
+    if (revision !== wallpaperPropertyListenerRevision && wallpaperPropertyListenerValue !== listener) return;
     const { signatures, properties } = snapshot;
     const previous = state.applied?.listener === listener && state.applied.callback === callback
       ? state.applied.signatures : null;
