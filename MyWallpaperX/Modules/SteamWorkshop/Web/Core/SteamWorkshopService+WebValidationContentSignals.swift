@@ -16,12 +16,53 @@ extension SteamWorkshopService {
             + String(decoding: suffix, as: UTF8.self)
     }
 
-    nonisolated static func webContentUsesWebMResource(lowered: String) -> Bool {
+    /// The fixed source tokens below are non-empty ASCII. A single printable
+    /// ASCII proof avoids repeating Foundation's Unicode search on each token.
+    /// Mixed Unicode, unusual controls and unavailable storage keep the old search.
+    nonisolated struct WebSourceLiterals {
+        let text: String
+        private var isPlainASCII: Bool?
+
+        init(_ lowered: String) {
+            text = lowered
+        }
+
+        mutating func contains(_ marker: String) -> Bool {
+            if isPlainASCII == nil {
+                isPlainASCII = text.utf8.withContiguousStorageIfAvailable { bytes in
+                    guard bytes.count >= 512 else { return false }
+                    return bytes.allSatisfy { (32..<127).contains($0) || $0 == 9 || $0 == 10 || $0 == 13 }
+                } == true
+            }
+            if isPlainASCII == true, let found = text.utf8.withContiguousStorageIfAvailable({ bytes in
+                marker.utf8.withContiguousStorageIfAvailable { needle -> Bool? in
+                    guard let base = bytes.baseAddress, let start = needle.baseAddress,
+                          !needle.isEmpty, needle.allSatisfy({ (32..<127).contains($0) }) else { return nil }
+                    return Self.containsASCII(base, count: bytes.count, needle: start, length: needle.count)
+                } ?? nil
+            }) ?? nil { return found }
+            return text.contains(marker)
+        }
+
+        private static func containsASCII(_ base: UnsafePointer<UInt8>, count: Int,
+            needle: UnsafePointer<UInt8>, length: Int) -> Bool {
+            guard length > 0, length <= count else { return false }
+            var cursor = base
+            let end = base + (count - length + 1)
+            while cursor < end, let match = memchr(cursor, Int32(needle.pointee), end - cursor) {
+                if memcmp(match, needle, length) == 0 { return true }
+                cursor = UnsafePointer(match.assumingMemoryBound(to: UInt8.self)) + 1
+            }
+            return false
+        }
+    }
+
+    nonisolated static func webContentUsesWebMResource(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains(".webm")
             || lowered.contains("video/webm")
     }
 
-    nonisolated static func webContentUsesHoverOnlyInteraction(lowered: String) -> Bool {
+    nonisolated static func webContentUsesHoverOnlyInteraction(lowered: inout WebSourceLiterals) -> Bool {
         guard lowered.contains(":hover") else { return false }
         let pointerMarkers = [
             "mousemove", "mousedown", "mouseup",
@@ -55,14 +96,14 @@ extension SteamWorkshopService {
         anyWebPropertyMatch(in: lowered, patterns: schemeColorPropertyPatterns)
     }
 
-    nonisolated static func webContentHasUncertainUserPropertyUsage(lowered: String) -> Bool {
+    nonisolated static func webContentHasUncertainUserPropertyUsage(lowered: inout WebSourceLiterals) -> Bool {
         guard lowered.contains("applyuserproperties") else { return false }
         if lowered.contains("object.keys(properties)")
             || lowered.contains("object.values(properties)")
             || lowered.contains("object.entries(properties)") {
             return true
         }
-        return anyWebPropertyMatch(in: lowered, patterns: uncertainPropertyPatterns)
+        return anyWebPropertyMatch(in: lowered.text, patterns: uncertainPropertyPatterns)
     }
 
     nonisolated static func webDisplayConditionRequiresFallback(_ condition: String?) -> Bool {
@@ -76,45 +117,45 @@ extension SteamWorkshopService {
             || Self.canTokenizeWebDisplayCondition(trimmed) == false
     }
 
-    nonisolated static func webContentUsesPluginBridge(lowered: String) -> Bool {
+    nonisolated static func webContentUsesPluginBridge(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("wallpaperpluginlistener")
             || lowered.contains("onpluginloaded")
             || lowered.contains("wpplugins")
     }
 
-    nonisolated static func webContentUsesPersistentBrowserStorage(lowered: String) -> Bool {
+    nonisolated static func webContentUsesPersistentBrowserStorage(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("localstorage")
             || lowered.contains("indexeddb")
             || lowered.contains("sessionstorage")
     }
 
-    nonisolated static func webContentUsesServiceWorkerRegistration(lowered: String) -> Bool {
+    nonisolated static func webContentUsesServiceWorkerRegistration(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("serviceworker.register")
             || lowered.contains("navigator.serviceworker")
     }
 
-    nonisolated static func webContentUsesESModuleDependency(lowered: String) -> Bool {
+    nonisolated static func webContentUsesESModuleDependency(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("type=\"module\"")
             || lowered.contains("type='module'")
             || lowered.contains(".mjs")
     }
 
-    nonisolated static func webContentUsesDynamicImport(lowered: String) -> Bool {
+    nonisolated static func webContentUsesDynamicImport(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("import(")
     }
 
-    nonisolated static func webContentUsesWASMResource(lowered: String) -> Bool {
+    nonisolated static func webContentUsesWASMResource(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains(".wasm")
             || lowered.contains("application/wasm")
             || lowered.contains("webassembly.")
     }
 
-    nonisolated static func webContentUsesWASMStreaming(lowered: String) -> Bool {
+    nonisolated static func webContentUsesWASMStreaming(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("webassembly.instantiatestreaming")
             || lowered.contains("webassembly.compilestreaming")
     }
 
-    nonisolated static func webContentUsesCustomSchemeSensitiveWebGL(lowered: String) -> Bool {
+    nonisolated static func webContentUsesCustomSchemeSensitiveWebGL(lowered: inout WebSourceLiterals) -> Bool {
         let usesWebGLContext = lowered.contains("getcontext(\"webgl")
             || lowered.contains("getcontext('webgl")
             || lowered.contains("webgl2renderingcontext")
@@ -131,7 +172,7 @@ extension SteamWorkshopService {
             || lowered.contains("readpixels(")
     }
 
-    nonisolated static func webContentUsesIframeCrossFrameAccess(lowered: String) -> Bool {
+    nonisolated static func webContentUsesIframeCrossFrameAccess(lowered: inout WebSourceLiterals) -> Bool {
         let hasIframe = lowered.contains("<iframe")
             || lowered.contains("createelement('iframe")
             || lowered.contains("createelement(\"iframe")

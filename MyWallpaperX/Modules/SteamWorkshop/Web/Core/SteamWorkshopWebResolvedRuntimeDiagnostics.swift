@@ -35,52 +35,53 @@ extension SteamWorkshopService {
             }
             let content = scan.content
             let lowered = content.lowercased()
+            var literals = WebSourceLiterals(lowered)
             if scan.isTruncated {
                 hasTruncatedStaticAnalysis = true
                 hasUncertainUserPropertyUsage = true
             }
 
             // These flags only accumulate; keep reading and traversing every original dependency.
-            if !usesWebMResource, Self.webContentUsesWebMResource(lowered: lowered) {
+            if !usesWebMResource, Self.webContentUsesWebMResource(lowered: &literals) {
                 usesWebMResource = true
             }
             if !usesHoverOnlyInteraction, fileURL.pathExtension.localizedLowercase == "css",
-               Self.webContentUsesHoverOnlyInteraction(lowered: lowered) {
+               Self.webContentUsesHoverOnlyInteraction(lowered: &literals) {
                 usesHoverOnlyInteraction = true
             }
-            if !usesPluginBridge, Self.webContentUsesPluginBridge(lowered: lowered) {
+            if !usesPluginBridge, Self.webContentUsesPluginBridge(lowered: &literals) {
                 usesPluginBridge = true
             }
-            if !usesPersistentBrowserStorage, Self.webContentUsesPersistentBrowserStorage(lowered: lowered) {
+            if !usesPersistentBrowserStorage, Self.webContentUsesPersistentBrowserStorage(lowered: &literals) {
                 usesPersistentBrowserStorage = true
             }
             if !usesServiceWorkerRegistration,
-               Self.webContentUsesServiceWorkerRegistration(lowered: lowered)
+               Self.webContentUsesServiceWorkerRegistration(lowered: &literals)
                 || (scan.isTruncated && scan.containsServiceWorker) {
                 usesServiceWorkerRegistration = true
             }
-            if !usesESModuleDependency, Self.webContentUsesESModuleDependency(lowered: lowered) {
+            if !usesESModuleDependency, Self.webContentUsesESModuleDependency(lowered: &literals) {
                 usesESModuleDependency = true
             }
-            if !usesDynamicImport, Self.webContentUsesDynamicImport(lowered: lowered) {
+            if !usesDynamicImport, Self.webContentUsesDynamicImport(lowered: &literals) {
                 usesDynamicImport = true
             }
-            if !usesWASMResource, Self.webContentUsesWASMResource(lowered: lowered) {
+            if !usesWASMResource, Self.webContentUsesWASMResource(lowered: &literals) {
                 usesWASMResource = true
             }
-            if !usesWASMStreaming, Self.webContentUsesWASMStreaming(lowered: lowered) {
+            if !usesWASMStreaming, Self.webContentUsesWASMStreaming(lowered: &literals) {
                 usesWASMStreaming = true
             }
-            if !usesCustomSchemeSensitiveWebGL, Self.webContentUsesCustomSchemeSensitiveWebGL(lowered: lowered) {
+            if !usesCustomSchemeSensitiveWebGL, Self.webContentUsesCustomSchemeSensitiveWebGL(lowered: &literals) {
                 usesCustomSchemeSensitiveWebGL = true
             }
-            if !usesIframeCrossFrameAccess, Self.webContentUsesIframeCrossFrameAccess(lowered: lowered) {
+            if !usesIframeCrossFrameAccess, Self.webContentUsesIframeCrossFrameAccess(lowered: &literals) {
                 usesIframeCrossFrameAccess = true
             }
             if !referencesSchemeColorUserProperty, Self.webContentReferencesSchemeColorUserProperty(lowered: lowered) {
                 referencesSchemeColorUserProperty = true
             }
-            if !hasUncertainUserPropertyUsage, Self.webContentHasUncertainUserPropertyUsage(lowered: lowered) {
+            if !hasUncertainUserPropertyUsage, Self.webContentHasUncertainUserPropertyUsage(lowered: &literals) {
                 hasUncertainUserPropertyUsage = true
             }
 

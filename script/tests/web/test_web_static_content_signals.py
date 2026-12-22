@@ -111,9 +111,40 @@ import Foundation
                 for (input,expectedColor,expectedUncertain) in supplied {
                     let lowered = input.lowercased()
                     precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: lowered) == expectedColor, input)
-                    precondition(SteamWorkshopService.webContentHasUncertainUserPropertyUsage(lowered: lowered) == expectedUncertain, input)
+                    var literals = SteamWorkshopService.WebSourceLiterals(lowered)
+                    precondition(SteamWorkshopService.webContentHasUncertainUserPropertyUsage(lowered: &literals) == expectedUncertain, input)
                 }
             } }
+        }
+        // Check the actual author flags together: changing a literal match
+        // must not change the WebGL OR/AND grouping or the Unicode fallback.
+        let padding = String(repeating: "// nonmatching prefix with regular line breaks\r\n", count: 50)
+        for (suffix, expectedGL, expectedFrame) in [
+            ("getContext(\"webgl", false, false),
+            ("texImage2D; createImageBitmap", false, false),
+            ("getContext('webgl'); texImage2D", true, false),
+            ("Texture.From(", true, false),
+            ("<iframe>", false, false),
+            ("contentWindow.document", false, false),
+            ("contentWindow.document; createElement(`iframe", false, true)
+        ] {
+            for authoredPadding in [padding, padding + "\u{0301}", padding + "\u{0000}", "眼睛" + padding + "🌊"] {
+                let source = authoredPadding + suffix
+                let summary = service.resolvedWebStaticContentSummary(entryURL: page, rootURL: root,
+                    read: { _, _ in .init(content: source, isTruncated: false, containsServiceWorker: false) },
+                    exists: { _ in false }, observeReference: { _, _, _ in })
+                precondition(summary.usesCustomSchemeSensitiveWebGL == expectedGL
+                    && summary.usesIframeCrossFrameAccess == expectedFrame, authoredPadding.suffix(8) + suffix)
+            }
+        }
+        for target in ["applyuserproperties", "APPLYUSERPROPERTIES", "applyuserpropertie\u{017F}", "applyuserpropertie"] {
+            for length in [504, 511, 512, 513, 1023, 1024, 1025, 4096] {
+                let prefix = String(repeating: "#", count: length)
+                let before = (prefix + target + " properties[active]").lowercased()
+                var literals = SteamWorkshopService.WebSourceLiterals(before)
+                let original = before.contains("applyuserproperties")
+                precondition(SteamWorkshopService.webContentHasUncertainUserPropertyUsage(lowered: &literals) == original)
+            }
         }
         print("author-graph-receipt-pass")
     }
