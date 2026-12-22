@@ -5,30 +5,18 @@ import Foundation
 /// not become a second camera value store or a second render-time selector.
 nonisolated enum SceneDefault2DCameraInputProfile {
     static let maximumOriginMagnitude = 10_000_000.0
-    static func sourceLayerID(
-        orthoWidth: Float?, orthoHeight: Float?,
-        paths: [(id: Int, path: SceneDocument.Scene2DCameraPathDefinition?)],
-        authoredConfigurations: [Int: SceneJSONValue]
-    ) -> Int? {
-        guard let width = orthoWidth, let height = orthoHeight,
-              width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
-        let candidates = paths.filter { $0.path != nil }
-        guard candidates.count == 1, let candidate = candidates.first,
-              candidate.id >= 0, let path = candidate.path,
-              path.camera.lowercased() == "default",
+    static func matchesAuthoredPath(
+        _ path: SceneDocument.Scene2DCameraPathDefinition,
+        authoredConfiguration: SceneJSONValue?
+    ) -> Bool {
+        guard path.camera.lowercased() == "default",
               path.queueMode == nil || path.queueMode == "random"
-                || path.queueMode == "sequential" else { return nil }
-        let markedIDs = Set(authoredConfigurations.compactMap { id, value -> Int? in
-            guard case let .object(object) = value, object["camera"] != nil else { return nil }
-            return id
-        })
-        guard markedIDs == [candidate.id],
-              case let .object(authored)? = authoredConfigurations[candidate.id],
-              staticString(authored["camera"])?.lowercased() == "default",
-              staticString(authored["path"]) == path.path,
-              authored["queuemode"] == nil || staticString(authored["queuemode"]) != nil
-        else { return nil }
-        return candidate.id
+                || path.queueMode == "sequential",
+              case let .object(authored)? = authoredConfiguration
+        else { return false }
+        return staticString(authored["camera"])?.lowercased() == "default"
+            && staticString(authored["path"]) == path.path
+            && (authored["queuemode"] == nil || staticString(authored["queuemode"]) != nil)
     }
 
     static func acceptsOrigin(_ values: [Double], nearZ: Double, farZ: Double) -> Bool {

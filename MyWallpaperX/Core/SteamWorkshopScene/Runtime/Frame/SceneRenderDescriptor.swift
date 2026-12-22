@@ -686,6 +686,31 @@ nonisolated struct SceneRenderDescriptorBuilder {
         return "container"
     }
 
+    private nonisolated func authoredCameraInput(
+        orthoWidth: Float?, orthoHeight: Float?,
+        objects: [SceneDocument.SceneObject]
+    ) -> (index: Int?, hasAuthoredPath: Bool) {
+        func declaresCamera(_ object: SceneDocument.SceneObject) -> Bool {
+            if case let .object(configuration)? = object.authoredValue {
+                return configuration["camera"] != nil
+            }
+            return object.cameraPath != nil
+        }
+        // Any declaration rules out General. Only the first declaration can
+        // still claim the path; another declaration would invalidate uniqueness.
+        guard let index = objects.firstIndex(where: declaresCamera) else { return (nil, false) }
+        let source = objects[index]
+        guard let width = orthoWidth, let height = orthoHeight,
+              width.isFinite, height.isFinite, width > 0, height > 0,
+              source.id >= 0, let path = source.cameraPath,
+              SceneDefault2DCameraInputProfile.matchesAuthoredPath(
+                  path, authoredConfiguration: source.authoredValue),
+              !objects[..<index].contains(where: { $0.cameraPath != nil }),
+              !objects[(index + 1)...].contains(where: { $0.cameraPath != nil || declaresCamera($0) })
+        else { return (nil, true) }
+        return (index, true)
+    }
+
     // Pulls camera + ortho box + clear color out of the parsed scene document.
     // Falls back to sane defaults when scene.json omits these (e.g. nearZ/farZ).
     nonisolated private func cameraDescriptor(
@@ -740,28 +765,19 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 speed: gen.cameraShake.speed
             )
         )
-        camera.default2DInputLayerID = SceneDefault2DCameraInputProfile.sourceLayerID(
-            orthoWidth: gen.orthoWidth, orthoHeight: gen.orthoHeight,
-            paths: document.objects.map { (id: $0.id, path: $0.cameraPath) },
-            authoredConfigurations: Dictionary(uniqueKeysWithValues: document.objects.compactMap {
-                object in object.authoredValue.map { (object.id, $0) }
-            })
+        let authoredCamera = authoredCameraInput(
+            orthoWidth: gen.orthoWidth, orthoHeight: gen.orthoHeight, objects: document.objects
         )
-        // General/path composition is unqualified; keep every authored camera
-        // declaration on the existing path route, including rejected paths.
-        let hasAuthoredCamera = document.objects.contains { object in
-            guard case let .object(configuration)? = object.authoredValue else {
-                return object.cameraPath != nil
-            }
-            return configuration["camera"] != nil
-        }
-        if !hasAuthoredCamera,
+        // Any authored path, including a rejected one, excludes General zoom.
+        if !authoredCamera.hasAuthoredPath,
            let width = gen.orthoWidth, let height = gen.orthoHeight,
            width.isFinite, height.isFinite, width > 0, height > 0,
            let zoom = gen.zoom, SceneDefault2DCameraInputProfile.acceptsZoom(Double(zoom)) {
             camera.generalZoom = zoom
         }
-        if let source = document.objects.first(where: { $0.id == camera.default2DInputLayerID }) {
+        if let index = authoredCamera.index {
+            let source = document.objects[index]
+            camera.default2DInputLayerID = source.id
             camera.default2DOriginInputLayerID = SceneDefault2DCameraInputProfile.originSourceLayerID(
                 sourceLayerID: camera.default2DInputLayerID,
                 authoredConfiguration: source.authoredValue,

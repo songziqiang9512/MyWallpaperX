@@ -888,6 +888,33 @@ class SceneTimelineTargetCompilerTests(unittest.TestCase):
             "layer 65 alpha: combinedAnimationUnsupported", self.result["diagnostics"]
         )
 
+    def test_camera_admission_preserves_general_zoom_exclusion(self) -> None:
+        camera = {"id": 66, "camera": "Default", "path": "scripts/camera_path.json",
+                  "origin": "120 -40 620"}
+        peers = [{"id": n, "name": "普通图层", "image": "models/user/a.json"} for n in (94, 95)]
+        general = {**SCENE_FIXTURE["general"], "zoom": 2.5}
+        for name, rows, uses_ortho, expected in (
+            ("none", peers, True, (None, None, 2.5)),
+            ("first", [camera, *peers], True, (66, 66, None)),
+            ("last", [*peers, camera], True, (66, 66, None)),
+            ("bad-origin", [*peers, {**camera, "origin": "120 missing 620"}], True, (66, None, None)),
+            ("raw-null", [*peers, {"id": 67, "camera": None}], True, (None, None, None)),
+            ("raw-peer", [camera, *peers, {"id": 67, "camera": None}], True, (None, None, None)),
+            ("typed-peer", [{**camera, "id": 68}, *peers, camera], True, (None, None, None)),
+            ("queue-wrapper", [*peers, {**camera, "queuemode": {"value": "random", "user": "mode"}}],
+             True, (None, None, None)),
+            ("perspective", [*peers, camera], False, (None, None, None)),
+        ):
+            with self.subTest(case=name):
+                projection = general if uses_ortho else {"fov": 59, "zoom": 2.5}
+                scene = Path(self.temporary_directory.name) / f"authored-camera-{name}.json"
+                scene.write_text(json.dumps({**SCENE_FIXTURE, "objects": rows, "general": projection}),
+                                 encoding="utf-8")
+                result = subprocess.check_output([str(self.binary), str(scene), "authored-camera"], text=True)
+                facts = json.loads(result)
+                self.assertEqual(tuple(facts.get(key) for key in
+                    ("default2DInputLayerID", "default2DOriginInputLayerID", "generalZoom")), expected)
+
     def test_single_default_camera_path_uses_owner_clock_for_both_members(self) -> None:
         self.assertEqual(self.result["cameraPathFOV"], 50)
         origin = self.binding("camera:origin")

@@ -5063,6 +5063,7 @@
       "id": "timeline-fixture-inputs",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDefault2DCameraInputProfile.swift",
         "script/tests/scene/test_scene_timeline_target_compiler.py",
         "script/tests/scene/test_scene_effect_timeline_groups.py",
         "script/tests/fixtures/scene/script/SceneEffectTimelineGroupsHarness.swift",

@@ -98,6 +98,12 @@ enum Harness {
             return
         }
         var descriptor = try makeDescriptor(document: document, sceneURL: sceneURL)
+        if CommandLine.arguments.last == "authored-camera" {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            print(String(decoding: try encoder.encode(descriptor.camera), as: UTF8.self))
+            return
+        }
         if CommandLine.arguments.last == "authored-topology" {
             let topology: [String: Any] = [
                 "layerOrder": descriptor.layers.map(\.id),
