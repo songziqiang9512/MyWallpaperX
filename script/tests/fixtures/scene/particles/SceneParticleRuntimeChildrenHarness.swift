@@ -578,14 +578,33 @@ extension Harness {
             rate: 60, under: directory
         )
 
+        // A rejected declaration and an omitted zero-probability one precede
+        // two uses of the same parent path. IDs stay dense without sorting draw
+        // order: the shared nested leaf is prepared before its first parent.
+        let routingRoot = "particles/routing-root.json"
+        let routingParent = "particles/routing-parent.json"
+        let routingLeaf = "particles/routing-leaf.json"
+        try writeParticle(routingRoot, material: "materials/shared.json", children: [
+            ["name": "particles/missing-route.json"],
+            ["name": routingLeaf, "type": "eventfollow", "probability": 0],
+            ["name": routingParent, "origin": "7 0 0"],
+            ["name": routingParent, "origin": "11 0 0"],
+        ], under: directory)
+        try writeParticle(routingParent, material: "materials/shared.json",
+            rate: 0, instantaneous: 1,
+            children: [["name": routingLeaf, "origin": "2 0 0"]], under: directory)
+        try writeParticle(routingLeaf, material: "materials/shared.json",
+            rate: 0, instantaneous: 1, under: directory)
+
         let descriptor = SceneRenderDescriptor(
             layers: [
                 layer(20, "particles/nested-root.json"),
                 layer(21, "particles/depth-root.json"),
                 layer(22, "particles/static-root.json"),
                 layer(23, "particles/budget-nested-root.json"),
+                layer(24, routingRoot),
             ],
-            renderOrderLayerIDs: [20, 21, 22, 23],
+            renderOrderLayerIDs: [20, 21, 22, 23, 24],
             materialPasses: [
                 .init(
                     materialPath: "materials/shared.json",
@@ -604,8 +623,17 @@ extension Harness {
         var headPositions: [Float] = []
         var budgetTrailCounts: [Int] = []
         var staticLeafCounts: [Int] = []
+        var routingOrder: [[Int]]?
+        var routingOrigins: [[Float]]?
         for _ in 0..<6 {
             let batches = runtime.advance(by: 1.0 / 60.0)
+            if routingOrder == nil {
+                let route = batches.filter { $0.layerID == 24 && $0.childTemplateIndex != nil }
+                if route.count == 3 {
+                    routingOrder = route.map { [$0.childTemplateIndex!, $0.rendererIndex] }
+                    routingOrigins = route.map { $0.instances.map { $0.positionAndSize.x } }
+                }
+            }
             let trail = batches.first {
                 $0.particlePath == "particles/nested-trail.json"
             }?.instances ?? []
@@ -628,6 +656,8 @@ extension Harness {
             "headPositions": headPositions,
             "budgetTrailCounts": budgetTrailCounts,
             "staticLeafCounts": staticLeafCounts,
+            "routingOrder": routingOrder ?? [],
+            "routingOrigins": routingOrigins ?? [],
         ]
 #if DEBUG
         facts1["depthDetails"] = runtime.diagnostics.compactMap {
@@ -640,7 +670,7 @@ extension Harness {
             $0.layerID == 23 && $0.kind == .simulationLimitation ? $0.detail : nil
         }
         facts1["nestedUnsupportedLayers"] = runtime.diagnostics.compactMap {
-            $0.kind == .childSystemsUnsupported && $0.layerID != 21 && $0.layerID != 22
+            $0.kind == .childSystemsUnsupported && $0.layerID != 21 && $0.layerID != 22 && $0.layerID != 24
                 ? $0.layerID : nil
         }
 #endif

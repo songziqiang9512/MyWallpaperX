@@ -287,6 +287,8 @@ ChildGraphExpansion 在原声明中一次准备实际需要的父粒子控制点
 
 显式空 renderer 的事件节点可准备活的后代和自身模拟，跳过纹理准备及 batch。坏 renderer 和无活后代的空节点保持原局部失败。嵌套 Static 随直接父系统建立一次，以原 `spawnScopeID` 定位，父发射器的延迟不推迟该 leaf 的创建。预算复用现有深度、系统数、粒子及合并 Rope 上限。二级 Static Rope 按每深度可驻留的64个系统核算，覆盖旧尾段和新作用域重叠；启动阶段仅直接创建一级 Static。
 
+每屏 ChildRuntime 仅以一份值表持有已准入模板。子系统 ID 和按事件/作用域匹配的组只保该表的位置；保留原先的后代优先批次顺序、相同路径的不同声明身份及独立 RNG。回滚仍采用归属当前模板的原子系统快照，不改粒子容量、纹理或 GPU 所有权。
+
 普通 Follow 源粒子死亡后保留末挂点和存量。二级 Static 在直接父系统存续时继续按原时钟工作，父作用域退休后停止新发射并排空存量。显式销毁、stop 和快照回滚沿原 owner。脱离后是否继续接收新发射需单独对照。现有 attachment 和 `spawnScopeID` 继续负责渲染及失效。
 
 验证按原 GraphExpansion → ChildRuntime → Simulator → Rope/Sprite → Metal。短命不重启、长命尾段、晚出生读旧槽、带/不带复制的相反方向、改名、健康 peer、预算及回滚各走同一链。首个原包交付要求子束实际合成；原子束的周期发射、initial-value 与空间另沿本身消费者验证。

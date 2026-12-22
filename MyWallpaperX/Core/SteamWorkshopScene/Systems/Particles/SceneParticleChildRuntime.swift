@@ -111,8 +111,10 @@ nonisolated final class SceneParticleChildRuntime {
     private var frameLimitations: Set<String> = []
 #endif
     private let templates: [SceneParticleChildTemplate]
-    private let templatesByIndex: [Int: SceneParticleChildTemplate]
-    private let templatesBySelection: [TemplateSelectionKey: [SceneParticleChildTemplate]]
+    // Expansion assigns dense IDs in preorder but publishes nested templates
+    // before their parent. Keep that authored draw order as the sole value table.
+    private let templatePositions: [Int]
+    private let templatePositionsBySelection: [TemplateSelectionKey: [Int]]
     private let nestedParentPaths: Set<String>
     private let streamsRootParticles: Bool
     private let streamsNestedParticles: Bool
@@ -247,16 +249,15 @@ nonisolated final class SceneParticleChildRuntime {
         }
         templates = preparedTemplates
         var pipelineVariants: Set<SceneParticlePipelineVariant> = []
-        var templatesByIndex = [Int: SceneParticleChildTemplate](minimumCapacity: preparedTemplates.count)
-        var templatesBySelection: [TemplateSelectionKey: [SceneParticleChildTemplate]] = [:]
+        var templatePositions = Array(repeating: -1, count: preparedTemplates.count)
+        var templatePositionsBySelection: [TemplateSelectionKey: [Int]] = [:]
         // Output keys are launch topology; only their instance arrays change per frame.
-        for template in preparedTemplates {
-            if templatesByIndex.index(forKey: template.index) == nil {
-                templatesByIndex[template.index] = template
-            }
+        for (position, template) in preparedTemplates.enumerated() {
+            assert(templatePositions[template.index] == -1)
+            templatePositions[template.index] = position
             let key = TemplateSelectionKey(trigger: template.trigger,
                 depth: template.depth, parentAssetPath: template.parentAssetPath)
-            templatesBySelection[key, default: []].append(template)
+            templatePositionsBySelection[key, default: []].append(position)
             for renderer in template.renderers {
                 pipelineVariants.insert(.init(isRefraction: renderer.refraction != nil,
                     blendMode: renderer.renderState.blendMode, usesDepthAttachment: renderer.renderState.depthWriteEnabled))
@@ -274,8 +275,8 @@ nonisolated final class SceneParticleChildRuntime {
             }
 #endif
         }
-        self.templatesByIndex = templatesByIndex
-        self.templatesBySelection = templatesBySelection
+        self.templatePositions = templatePositions
+        self.templatePositionsBySelection = templatePositionsBySelection
         requiredPipelineVariants = pipelineVariants
         unsupportedDetails = expansion.unsupportedDetails
         handlesAllChildren = expansion.handledRootChildren == rootAsset.definition.children.count
@@ -298,7 +299,7 @@ nonisolated final class SceneParticleChildRuntime {
                 audioInput: initialAudioInput, worldSpaceFrame: worldSpaceFrame, controlPointFrame: controlPointFrame,
                 rootTranslationOffset: rootTranslationOffset, allowsEmission: true)
             for system in initialSystems {
-                appendStaticChildren(of: templatesByIndex[system.templateIndex]!, scope: system.id,
+                appendStaticChildren(of: templates[templatePositions[system.templateIndex]], scope: system.id,
                     origin: system.origin + (system.isWorldSpace ? .zero : rootTranslationOffset),
                     particles: system.simulator.particles.liveParticles, input: input)
             }
@@ -368,7 +369,7 @@ nonisolated final class SceneParticleChildRuntime {
 
         SceneParticleChildInstanceBuilder.rebuildAll(
             templates: templates,
-            templatesByIndex: templatesByIndex,
+            templatePositions: templatePositions,
             systems: systems,
             renderOnlySystems: retiredRenderSystems,
             layerAlpha: layerAlpha,
@@ -495,7 +496,7 @@ nonisolated final class SceneParticleChildRuntime {
     ) -> [SceneParticleChildParentFrame] {
         var frames: [SceneParticleChildParentFrame] = []
         for index in systems.indices where systems[index].depth == 1 {
-            let template = templatesByIndex[systems[index].templateIndex]!
+            let template = templates[templatePositions[systems[index].templateIndex]]
             if let parentID = systems[index].parentParticleID {
                 if let parent = SceneParticleBuffer.particle(id: parentID, in: rootParticles) {
                     refreshFollower(at: index, parent: parent, position: parent.position, input: input)
@@ -527,7 +528,7 @@ nonisolated final class SceneParticleChildRuntime {
         guard !nestedParentPaths.isEmpty else { return }
         let framesByID = Dictionary(uniqueKeysWithValues: parentFrames.indices.lazy.map { (parentFrames[$0].systemID, $0) })
         for index in systems.indices where systems[index].depth == 2 && systems[index].id < firstNewSystemID {
-            let template = templatesByIndex[systems[index].templateIndex]!
+            let template = templates[templatePositions[systems[index].templateIndex]]
             let scope = systems[index].spawnScopeID!
             let frame = framesByID[scope].map { parentFrames[$0] }
             if let parentID = systems[index].parentParticleID {
@@ -545,7 +546,7 @@ nonisolated final class SceneParticleChildRuntime {
                               parentScopeEnded: template.trigger == .staticChild && frame == nil)
         }
         retireCompletedSystems(depth: 2, into: &retiredRenderSystems) { system in
-            system.id < firstNewSystemID && templatesByIndex[system.templateIndex]!.trigger == .staticChild
+            system.id < firstNewSystemID && templates[templatePositions[system.templateIndex]].trigger == .staticChild
                 && framesByID[system.spawnScopeID!] == nil
         }
         for frame in parentFrames {
@@ -629,7 +630,7 @@ nonisolated final class SceneParticleChildRuntime {
             guard system.depth == depth, system.parentParticleID == nil,
                   system.simulator.simulationTime > 0, system.simulator.particles.isEmpty,
                   system.simulator.hasFinishedEmission
-                    || templatesByIndex[system.templateIndex]!.trigger == .follow || scopeEnded(system)
+                    || templates[templatePositions[system.templateIndex]].trigger == .follow || scopeEnded(system)
             else { return false }
             retiredRenderSystems.append(system)
             return true
@@ -638,9 +639,7 @@ nonisolated final class SceneParticleChildRuntime {
 
 #if DEBUG
     private func collectAudioEvaluationObservations(systemAt index: Int) {
-        guard let template = templatesByIndex[systems[index].templateIndex] else {
-            return
-        }
+        let template = templates[templatePositions[systems[index].templateIndex]]
         if pendingComponentObservations != nil {
             pendingComponentObservations?.append(contentsOf:
                 systems[index].simulator.consumeComponentObservations().map {
@@ -717,14 +716,15 @@ nonisolated final class SceneParticleChildRuntime {
         let depth = frame == nil ? 1 : 2
         let scopeID = frame?.systemID
         let key = TemplateSelectionKey(trigger: trigger, depth: depth, parentAssetPath: frame?.path)
-        guard let selectedTemplates = templatesBySelection[key] else { return }
+        guard let positions = templatePositionsBySelection[key] else { return }
         var activeCounts: [Int: Int] = [:]
         for system in systems where system.spawnScopeID == scopeID {
             activeCounts[system.templateIndex, default: 0] += 1
         }
         var allocation = depthAllocation(depth)
         for event in events {
-            for template in selectedTemplates {
+            for position in positions {
+                let template = templates[position]
                 let count = activeCounts[template.index, default: 0]
                 guard count < template.maximumSystemCount,
                       SceneParticleChildLifecycle.accepts(event: event, template: template, scopeID: scopeID),
@@ -745,9 +745,10 @@ nonisolated final class SceneParticleChildRuntime {
         let depth = frame == nil ? 1 : 2
         let scopeID = frame?.systemID
         let key = TemplateSelectionKey(trigger: .follow, depth: depth, parentAssetPath: frame?.path)
-        guard let selectedTemplates = templatesBySelection[key] else { return }
+        guard let positions = templatePositionsBySelection[key] else { return }
         var allocation = depthAllocation(depth)
-        for template in selectedTemplates {
+        for position in positions {
+            let template = templates[position]
             var followedIDs: Set<UInt64> = []
             var count = 0
             for system in systems where system.templateIndex == template.index && system.spawnScopeID == scopeID {
@@ -830,10 +831,12 @@ nonisolated final class SceneParticleChildRuntime {
         particles: ArraySlice<SceneParticleState>, input: FrameInputs
     ) {
         let key = TemplateSelectionKey(trigger: .staticChild, depth: 2, parentAssetPath: parent.path)
-        guard let selectedTemplates = templatesBySelection[key] else { return }
+        guard let positions = templatePositionsBySelection[key] else { return }
         let points = streamsNestedParticles ? particles.prefix(8).map(\.position) : []
         var allocation = depthAllocation(2)
-        for template in selectedTemplates where reserve(template, allocation: &allocation) {
+        for position in positions {
+            let template = templates[position]
+            guard reserve(template, allocation: &allocation) else { continue }
             appendSystem(template: template, scopeID: scope, parentParticleID: nil,
                 origin: origin + parent.transform.scale * template.transform.origin,
                 parentParticle: nil, points: points, input: input)

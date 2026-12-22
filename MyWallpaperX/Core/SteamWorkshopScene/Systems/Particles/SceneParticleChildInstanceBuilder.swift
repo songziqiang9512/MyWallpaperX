@@ -8,7 +8,7 @@ nonisolated enum SceneParticleChildInstanceBuilder {
     /// and reusable per-renderer instance storage.
     static func rebuildAll(
         templates: [SceneParticleChildTemplate],
-        templatesByIndex: [Int: SceneParticleChildTemplate],
+        templatePositions: [Int],
         systems: [SceneParticleChildSystem],
         renderOnlySystems: [SceneParticleChildSystem] = [],
         layerAlpha: Float,
@@ -25,7 +25,7 @@ nonisolated enum SceneParticleChildInstanceBuilder {
         }
         if renderOnlySystems.isEmpty {
             for system in systems {
-                append(system, lookup: templatesByIndex, layerAlpha: layerAlpha, rootTranslationOffset: rootTranslationOffset, into: &scratch)
+                append(system, templates: templates, positions: templatePositions, layerAlpha: layerAlpha, rootTranslationOffset: rootTranslationOffset, into: &scratch)
             }
             return
         }
@@ -47,7 +47,7 @@ nonisolated enum SceneParticleChildInstanceBuilder {
                 system = renderOnlySystems[renderOnlyIndex]
                 renderOnlyIndex += 1
             }
-            append(system, lookup: templatesByIndex, layerAlpha: layerAlpha, rootTranslationOffset: rootTranslationOffset, into: &scratch)
+            append(system, templates: templates, positions: templatePositions, layerAlpha: layerAlpha, rootTranslationOffset: rootTranslationOffset, into: &scratch)
         }
     }
 
@@ -77,12 +77,12 @@ nonisolated enum SceneParticleChildInstanceBuilder {
 
     private static func append(
         _ system: SceneParticleChildSystem,
-        lookup: [Int: SceneParticleChildTemplate],
+        templates: [SceneParticleChildTemplate], positions: [Int],
         layerAlpha: Float,
         rootTranslationOffset: SIMD3<Double>,
         into scratch: inout [SceneParticleChildRendererKey: [SceneParticleGPUInstance]]
     ) {
-        guard let template = lookup[system.templateIndex] else { return }
+        let template = templates[positions[system.templateIndex]]
         let origin = system.origin + (system.isWorldSpace ? .zero : rootTranslationOffset)
         let currentParticles = template.renderers.contains { $0.rope != nil }
             ? system.simulator.particles.liveParticles : []

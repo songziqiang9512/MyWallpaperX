@@ -121,6 +121,8 @@ class SceneParticleRuntimeConfigurationCases:
         )
         self.assertEqual(result["staticDetails"], [])
         self.assertEqual(result["staticLeafCounts"], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(result["routingOrder"], [[1, 0], [0, 0], [2, 0]])
+        self.assertEqual(result["routingOrigins"], [[9, 13], [7], [11]])
         self.assertIn(
             "nestedAggregateSystemBudget:depth=2:systems=64:particleCapacity=65536",
             result["budgetDetails"],
