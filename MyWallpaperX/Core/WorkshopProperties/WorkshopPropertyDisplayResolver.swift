@@ -79,15 +79,19 @@ nonisolated struct WorkshopPropertyLocalization: Equatable, Sendable {
     /// The existing Web table selection, including its deterministic fallback.
     func strings(languageKeys: [String]) -> [String: String] {
         if let flat { return flat }
-        guard !tables.isEmpty else { return [:] }
-        let sortedTableKeys = tables.keys.sorted()
-        let matchableTableKeys = sortedTableKeys.filter { key in
+        return selectedTable(languageKeys: languageKeys)?.strings ?? [:]
+    }
+
+    fileprivate func selectedTable(languageKeys: [String]) -> (key: String, strings: [String: String])? {
+        guard !tables.isEmpty else { return nil }
+        lazy var sortedTableKeys = tables.keys.sorted()
+        lazy var matchableTableKeys = sortedTableKeys.filter { key in
             let language = key.split(separator: "-").first.map(String.init) ?? key
             return language == "en" || WorkshopPropertyDisplayResolver.languageCode(for: key) != "en-us"
         }
         for candidate in languageKeys {
             if let direct = tables[candidate] {
-                return direct
+                return (candidate, direct)
             }
 
             let canonicalCandidate = WorkshopPropertyDisplayResolver.languageCode(for: candidate)
@@ -97,21 +101,20 @@ nonisolated struct WorkshopPropertyLocalization: Equatable, Sendable {
                 continue
             }
             if let exactKey = matchableTableKeys.first(where: { WorkshopPropertyDisplayResolver.languageCode(for: $0) == canonicalCandidate }) {
-                return tables[exactKey] ?? [:]
+                return (exactKey, tables[exactKey] ?? [:])
             }
 
             if let languageOnlyKey = matchableTableKeys.first(where: {
                 let canonicalKey = WorkshopPropertyDisplayResolver.languageCode(for: $0)
                 return canonicalKey == candidateLanguage || canonicalKey.hasPrefix(candidateLanguage + "-")
             }) {
-                return tables[languageOnlyKey] ?? [:]
+                return (languageOnlyKey, tables[languageOnlyKey] ?? [:])
             }
         }
 
-        if let english = tables["en"] ?? tables["en-us"] {
-            return english
-        }
-        return sortedTableKeys.first.flatMap { tables[$0] } ?? [:]
+        if let english = tables["en"] { return ("en", english) }
+        if let english = tables["en-us"] { return ("en-us", english) }
+        return sortedTableKeys.first.map { ($0, tables[$0] ?? [:]) }
     }
 
     var estimatedCost: Int {
@@ -149,10 +152,14 @@ nonisolated struct WorkshopPropertyDisplayResolver {
     ) {
         authorStrings = localization.strings(languageKeys: languageKeys)
         let selected = WorkshopPropertyLocalization(flat: nil, tables: vocabulary.languages)
-            .strings(languageKeys: languageKeys)
-        // Per-token English fallback is only for our curated vocabulary. The
-        // existing author table selection and explicit empty values stay intact.
-        standardStrings = (vocabulary.languages["en-us"] ?? [:]).merging(selected) { _, preferred in preferred }
+            .selectedTable(languageKeys: languageKeys)
+        let english = vocabulary.languages["en-us"] ?? [:]
+        // Per-token English fallback is only for our curated vocabulary.
+        if let selected, selected.key != "en-us" {
+            standardStrings = english.merging(selected.strings) { _, preferred in preferred }
+        } else {
+            standardStrings = english
+        }
     }
 
     func string(_ raw: String) -> String {

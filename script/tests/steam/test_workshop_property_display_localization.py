@@ -45,6 +45,40 @@ struct SteamWorkshopService { __WEB_METHODS__ }
         facts["author-simplified-is-deterministic"] = resolver(["zh-hans-cn", "zh"], author).string(token) == "作者简体"
         facts["author-traditional-is-deterministic"] = resolver(["zh-hant-hk", "zh"], author).string(token) == "作者繁體"
         facts["unknown-language-does-not-steal-english"] = resolver(["en-us"], author).string(token) == "Author English"
+        let selection = WorkshopPropertyLocalization(flat: nil, tables: [
+            "zh-hk": [token: "Later regional table"],
+            "zh-cht": [token: "Traditional alias"],
+            "en": [token: "English author's default"],
+            "en-x": [token: "Explicit English variant"],
+            "en-us": [token: "US author"],
+            "zz": [token: "Exact but otherwise unknown"]
+        ])
+        facts["property-table-keeps-per-candidate-exact-then-alias-order"] =
+            selection.strings(languageKeys: ["zh-hk", "zh-cht"])[token] == "Later regional table"
+            && selection.strings(languageKeys: ["zh-hant-hk", "zh-hk"])[token] == "Traditional alias"
+            && selection.strings(languageKeys: ["bad-lang", "zz", "en-us"])[token] == "Exact but otherwise unknown"
+            && selection.strings(languageKeys: ["en-x", "en-us"])[token] == "Explicit English variant"
+            && selection.strings(languageKeys: ["en-zz", "en-x"])[token] == "English author's default"
+            && selection.strings(languageKeys: ["not-english"])[token] == "English author's default"
+        let partial = WorkshopPropertyDisplayResolver.Vocabulary(schemaVersion: 1, languages: [
+            "en-us": [token: "English fallback", "extra": "English only"],
+            "en": [token: "Short English"],
+            "fr-fr": [token: "", "different": "French only"]
+        ])
+        facts["standard-vocabulary-uses-selected-table-and-english-per-token-fallback"] =
+            resolver(["en-us"], .init(flat: [token: ""])).string(token).isEmpty
+            && WorkshopPropertyDisplayResolver(languageKeys: ["fr-fr"], vocabulary: partial).string(token).isEmpty
+            && WorkshopPropertyDisplayResolver(languageKeys: ["fr-fr"], vocabulary: partial).string("extra") == "English only"
+            && WorkshopPropertyDisplayResolver(languageKeys: ["en"], vocabulary: partial).string(token) == "Short English"
+            && WorkshopPropertyDisplayResolver(languageKeys: ["en-us"], vocabulary: partial).string("different") == "different"
+            && WorkshopPropertyDisplayResolver(languageKeys: ["bad-lang"], vocabulary: partial).string("extra") == "English only"
+        let sparse = WorkshopPropertyDisplayResolver.Vocabulary(schemaVersion: 1, languages: [
+            "fr-fr": [token: "French"], "en": [:]
+        ])
+        facts["an-explicit-empty-selected-table-is-not-a-missing-table"] =
+            WorkshopPropertyDisplayResolver(languageKeys: ["en", "fr-fr"], vocabulary: sparse).string(token) == token
+            && WorkshopPropertyDisplayResolver(languageKeys: ["en-zz", "fr-fr"], vocabulary: sparse).string(token) == token
+            && WorkshopPropertyDisplayResolver(languageKeys: ["fr-fr"], vocabulary: sparse).string(token) == "French"
         facts["old-first-table-fallback-is-stable"] = WorkshopPropertyLocalization(flat: nil,
             tables: ["fr-fr": [token: "Français"], "de-de": [token: "Deutsch"]])
                 .strings(languageKeys: ["en-us"])[token] == "Deutsch"
