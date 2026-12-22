@@ -3,17 +3,17 @@ import AppKit
 import AVFoundation
 import Darwin
 
-final class SteamWorkshopDownloadThumbnailPipeline {
-    static let shared = SteamWorkshopDownloadThumbnailPipeline()
+nonisolated final class SteamWorkshopDownloadThumbnailPipeline: @unchecked Sendable {
+    @MainActor static let shared = SteamWorkshopDownloadThumbnailPipeline()
 
     private let workQueue = DispatchQueue(
         label: "com.songziqiang.MyWallpaperX.steamworkshop.download-thumbnail",
         qos: .utility
     )
     private let lock = NSLock()
-    private final class Job {
+    // Mutable callbacks are owned by the pipeline lock, including at completion.
+    private final class Job: @unchecked Sendable {
         var completions: [(NSImage?) -> Void]
-        var cacheable = true
         init(_ completion: @escaping (NSImage?) -> Void) { completions = [completion] }
     }
     private var inFlight: [String: Job] = [:]
@@ -27,17 +27,17 @@ final class SteamWorkshopDownloadThumbnailPipeline {
         failureCache.countLimit = 256
     }
 
-    /// The service deletes its disk root after this invalidation. Admitted
-    /// consumers still receive their result; old jobs cannot refill any cache.
-    func invalidateCachedResults() {
+    /// Retire publication and admission together. The existing worker still
+    /// gives already-admitted consumers their result; new consumers cannot join it.
+    @MainActor func invalidateCachedResults() {
         lock.lock()
         defer { lock.unlock() }
-        for job in inFlight.values { job.cacheable = false }
+        inFlight.removeAll(keepingCapacity: true)
         memoryCache.removeAllObjects()
         failureCache.removeAllObjects()
     }
 
-    func generateThumbnail(for videoURL: URL, completion: @escaping (NSImage?) -> Void) {
+    @MainActor func generateThumbnail(for videoURL: URL, completion: @escaping (NSImage?) -> Void) {
         guard FileManager.default.fileExists(atPath: videoURL.path) else {
             DispatchQueue.main.async {
                 completion(nil)
@@ -59,27 +59,28 @@ final class SteamWorkshopDownloadThumbnailPipeline {
             lock.unlock()
             return
         }
-        inFlight[key] = Job(completion)
+        let job = Job(completion)
+        inFlight[key] = job
         lock.unlock()
 
         workQueue.async {
             // 已知失败的视频直接复用负缓存结论，不再重复磁盘 IO 与 3 帧 AVAsset 重试。
             if self.failureCache.object(forKey: key as NSString) != nil {
-                self.finish(key: key, image: nil)
+                self.finish(job, key: key, image: nil)
                 return
             }
             // 本次请求的内存、磁盘和生成结果共用入口已捕获的源文件身份。
             let outputURL = Self.cacheRootURL.appendingPathComponent(key).appendingPathExtension("jpg")
             // 优先复用已落盘缩略图：磁盘读+解码在本后台队列执行，不占主线程配置链路。
             if let cached = self.diskCachedThumbnail(at: outputURL) {
-                self.finish(key: key, image: cached)
+                self.finish(job, key: key, image: cached)
                 return
             }
 
 
             let image = self.createThumbnail(for: videoURL)
             let staged = image.flatMap { self.stageThumbnail($0, at: outputURL) }
-            self.finish(key: key, image: image, staged: staged, cachesFailure: true)
+            self.finish(job, key: key, image: image, staged: staged, cachesFailure: true)
         }
     }
 
@@ -98,13 +99,13 @@ final class SteamWorkshopDownloadThumbnailPipeline {
         return cgImage.bytesPerRow * cgImage.height
     }
 
-    private func finish(key: String, image: NSImage?, staged: URL? = nil, cachesFailure: Bool = false) {
+    private func finish(_ job: Job, key: String, image: NSImage?, staged: URL? = nil, cachesFailure: Bool = false) {
         let cost = image.map(Self.memoryCost) ?? 0
         let output = Self.cacheRootURL.appendingPathComponent(key).appendingPathExtension("jpg")
         var published = false
         lock.lock()
-        let job = inFlight.removeValue(forKey: key)
-        if job?.cacheable == true {
+        if let slot = inFlight.index(forKey: key), inFlight.values[slot] === job {
+            inFlight.remove(at: slot)
             if let image {
                 if let staged { published = rename(staged.path, output.path) == 0 }
                 memoryCache.setObject(image, forKey: key as NSString, cost: cost)
@@ -112,7 +113,7 @@ final class SteamWorkshopDownloadThumbnailPipeline {
                 failureCache.setObject(NSNumber(value: true), forKey: key as NSString)
             }
         }
-        let completions = job?.completions ?? []
+        let completions = job.completions
         lock.unlock()
 
         if let staged { try? FileManager.default.removeItem(at: staged) }

@@ -40,6 +40,9 @@ INVALIDATION_CHECKS = {'completedFailureStillDeduplicatesBeforeInvalidation',
     'inflightFailureStillCompletesOnce', 'inflightFailureCannotRefillNegativeCache',
     'newFailureRecoveryCachesNormally', 'invalidationKeepsCapturedIdentityCounts',
     'invalidationGenerationsStaySerialAndOffMain', 'allInvalidationCompletionsOnceOnMain'}
+CLEAR_WHILE_ACTIVE_CHECKS = {'beforeClearWaitersReceiveOnlyTheirOriginalFailure',
+    'afterClearStartsIndependentSameKeyWork', 'newerSameKeyCanJoinAfterOldCompletion',
+    'newWorkWarmsOnlyItsOwnMemoryAndDisk', 'clearWhileActiveCompletionsOnceOnMain'}
 DARK_CHECKS = {'blackVideoKeepsDecodedFrame', 'nearBlackVideoKeepsDecodedFrame',
     'laterBrightCandidateStillWins', 'darkFallbackKeepsFirstDecodedFrame',
     'darkCandidatesKeepOriginalOrder', 'mixedCandidatesReallyStartDarkThenBright',
@@ -54,7 +57,7 @@ REPAIR_CHECKS = {'invalidCacheBytesRegenerate', 'truncatedCacheFollowsActualDeco
 
 
 def observed_pipeline(source):
-    """Observe original entries; only invalidation mode opts into a nil generation leaf."""
+    """Observe original entries; only explicit clear checks inject a nil generation leaf."""
     transforms = {
         '    private func createThumbnail(for videoURL: URL) -> NSImage? {':
             '        GenerationProbe.shared.begin(videoURL)\n        defer { GenerationProbe.shared.end() }\n'
@@ -124,7 +127,7 @@ class SteamDownloadThumbnailPipelineTests(unittest.TestCase):
                 self.assertEqual(generated.returncode, 0, generated.stdout + generated.stderr)
             shutil.copyfile(clip, work / 'second.mp4')
             shutil.copyfile(clip, work / 'changing.mp4')
-            for name in ('clear-failure.mp4', 'clear-flight-success.mp4', 'clear-flight-failure.mp4'):
+            for name in ('clear-failure.mp4', 'clear-flight-success.mp4', 'clear-flight-failure.mp4', 'clear-same-key.mp4'):
                 shutil.copyfile(clip, work / name)
             (work / 'bad.mp4').write_bytes(b'owned invalid movie fixture')
             home = work / 'home'
@@ -146,7 +149,7 @@ class SteamDownloadThumbnailPipelineTests(unittest.TestCase):
                 'clipSHA256': hashlib.sha256(clip.read_bytes()).hexdigest(),
                 'transforms': ['actual generation leaf begin/defer end', 'actual key and metadata API counts',
                                'capture actual generateThumbnail request key after its original computation',
-                               'invalidation mode alone can hold the generation leaf or return nil before real AV; recovery uses real AV',
+                               'clear modes can hold the generation leaf or return nil before real AV; recovery uses real AV',
                                'observe requested candidate time and the real returned CGImage without changing AV timing'],
                 'scope': __doc__}, indent=2) + '\n')
             compilation_sources = [support if path == IMAGE_SUPPORT else path for path in SOURCES]
@@ -158,7 +161,8 @@ class SteamDownloadThumbnailPipelineTests(unittest.TestCase):
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             self.assertEqual(inputs, fingerprints())
             for mode, checks in [('cold', CHECKS), ('disk', DISK_CHECKS), ('mutation', MUTATION_CHECKS),
-                                 ('invalidation', INVALIDATION_CHECKS), ('dark', DARK_CHECKS),
+                                 ('invalidation', INVALIDATION_CHECKS), ('clear-while-active', CLEAR_WHILE_ACTIVE_CHECKS),
+                                 ('dark', DARK_CHECKS),
                                  ('dark-disk', DARK_DISK_CHECKS), ('repair', REPAIR_CHECKS)]:
                 result = subprocess.run([str(binary), str(work), mode], env=environment,
                     capture_output=True, text=True, timeout=45)
@@ -645,6 +649,54 @@ nonisolated final class CompletionProbe: @unchecked Sendable {
             checks["invalidationGenerationsStaySerialAndOffMain"] = generations.serialAndOffMain
                 && generations.metrics["totalStarts"] == 7
             checks["allInvalidationCompletionsOnceOnMain"] = completions.allOnceOnMain(expectedCount: 11)
+            try emit()
+            return
+        }
+        if mode == "clear-while-active" {
+            let url = root.appendingPathComponent("clear-same-key.mp4")
+            generations.firstEntryGate.signal()
+            generations.fail(url, enabled: true)
+            let oldHold = generations.holdNext(url)
+            request("old-first", url)
+            precondition(pump { oldHold.entered })
+            request("old-second", url)
+
+            pipeline.invalidateCachedResults()
+            let cacheRoot = disk.deletingLastPathComponent()
+            if FileManager.default.fileExists(atPath: cacheRoot.path) {
+                let retired = cacheRoot.appendingPathExtension("fixture-retired")
+                try FileManager.default.moveItem(at: cacheRoot, to: retired)
+                try FileManager.default.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+                try FileManager.default.removeItem(at: retired)
+            }
+
+            let newHold = generations.holdNext(url)
+            request("new-first", url)
+            oldHold.release()
+            let oldFinished = pump { completions.count("old-first") == 1 && completions.count("old-second") == 1 }
+            checks["beforeClearWaitersReceiveOnlyTheirOriginalFailure"] = oldFinished
+                && completions.image("old-first") == nil && completions.image("old-second") == nil
+            let newObserved = pump { newHold.entered || completions.count("new-first") == 1 }
+            checks["afterClearStartsIndependentSameKeyWork"] = newObserved && newHold.entered
+                && completions.count("new-first") == 0 && generations.count(url) == 2
+            generations.fail(url, enabled: false)
+            request("new-second", url)
+            newHold.release()
+
+            let bothNewFinished = pump { completions.count("new-first") == 1 && completions.count("new-second") == 1 }
+            checks["newerSameKeyCanJoinAfterOldCompletion"] = bothNewFinished
+                && realFrame(completions.image("new-first"))
+                && completions.image("new-first") === completions.image("new-second")
+                && generations.count(url) == 2
+            request("new-warm", url)
+            let key = keys.captures(url).first ?? ""
+            checks["newWorkWarmsOnlyItsOwnMemoryAndDisk"] = pump { completions.count("new-warm") == 1 }
+                && completions.image("new-first") != nil
+                && completions.image("new-warm") === completions.image("new-first")
+                && !key.isEmpty && realFrame(NSImage(contentsOf: outputURL(key)))
+                && keys.hasQueries(5, for: url) && Set(keys.captures(url)).count == 1
+            checks["clearWhileActiveCompletionsOnceOnMain"] = completions.allOnceOnMain(expectedCount: 5)
+                && generations.serialAndOffMain
             try emit()
             return
         }
