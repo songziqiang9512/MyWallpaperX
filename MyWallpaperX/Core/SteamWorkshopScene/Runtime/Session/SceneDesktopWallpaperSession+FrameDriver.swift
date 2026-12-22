@@ -832,11 +832,17 @@ extension SceneDesktopWallpaperSession {
             excluding: rejectedOwnerTargets, timelineValues: settledTimelineValues)
         admission.layerPlan.overlayCameraValues(into: &admittedScriptValues)
         prepareScriptMips(admission, before: preliminarySceneScriptResolution.snapshot)
-        let sharedSurfaceResolution = SceneDynamicSnapshotResolver().resolve(
-            frameIndex: timing.frameIndex, generation: 0, index: definitionIndex,
-            base: preliminarySceneScriptResolution, timelineValues: settledTimelineValues,
-            sceneScriptValues: admittedScriptValues,
-            candidateDefinitions: admission.layerPlan.authoredDefinitionsByTarget)
+        let sharedSurfaceResolution = if settledTimelineValues.isEmpty && admittedScriptValues.isEmpty {
+            // This preliminary snapshot was resolved from the same prepared index
+            // and frame. No admitted producer changes its values or transform set.
+            preliminarySceneScriptResolution
+        } else {
+            SceneDynamicSnapshotResolver().resolve(
+                frameIndex: timing.frameIndex, generation: 0, index: definitionIndex,
+                base: preliminarySceneScriptResolution, timelineValues: settledTimelineValues,
+                sceneScriptValues: admittedScriptValues,
+                candidateDefinitions: admission.layerPlan.authoredDefinitionsByTarget)
+        }
         let materialFunctionMutations = admittedOwnerEffects.flatMap(\.materialFunctionMutations)
         let pendingEvaluation = evaluationTransaction.prepare(
             frameIndex: timing.frameIndex, resolution: sharedSurfaceResolution

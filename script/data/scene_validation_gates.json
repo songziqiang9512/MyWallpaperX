@@ -1411,7 +1411,8 @@
         "script/tests/fixtures/scene/SceneDynamicTopologyProjectionHarness.swift"
       ],
       "modules": [
-        "test_scene_realtime_path_policy"
+        "test_scene_realtime_path_policy",
+        "test_scene_dynamic_snapshot"
       ]
     },
     {

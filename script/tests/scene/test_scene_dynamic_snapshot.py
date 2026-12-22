@@ -17,6 +17,33 @@ SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicSnapshot+Camera.swift",
 ]
 
+_FRAME_DRIVER = REPOSITORY_ROOT / (
+    "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift"
+)
+
+
+def final_frame_projection(source: Path = _FRAME_DRIVER) -> str:
+    driver = source.read_text(encoding="utf-8")
+    # Execute the ordinary supported FrameDriver branch with controlled typed
+    # inputs; AppKit and the rest of the rendering pipeline stay outside this cut.
+    start = driver.index("        let sharedSurfaceResolution = ")
+    end = driver.index("        let materialFunctionMutations", start)
+    body = driver[start:end].replace("timing.frameIndex", "frameIndex").replace(
+        "admission.layerPlan.authoredDefinitionsByTarget", "candidateDefinitions")
+    return r"""
+        private func finalProjection(
+            frameIndex: UInt64, index definitionIndex: SceneDynamicSnapshotDefinitionIndex,
+            base preliminarySceneScriptResolution: SceneDynamicSnapshotResolution,
+            timeline settledTimelineValues: [SceneDynamicTarget: SceneDynamicValue] = [:],
+            script admittedScriptValues: [SceneDynamicTarget: SceneDynamicValue] = [:],
+            candidateDefinitions: [SceneDynamicTarget: SceneDynamicTargetDefinition] = [:]
+        ) -> SceneDynamicSnapshotResolution {
+    """ + body + r"""
+            return sharedSurfaceResolution
+        }
+    """
+
+
 HARNESS = r'''
 import Foundation
 
@@ -448,6 +475,43 @@ enum Harness {
             frameIndex: 78, generation: 8, index: sameFrameIndex, base: sameFrameBase,
             sceneScriptValues: [:]
         )
+
+        let late = SceneDynamicTarget.layer(layerID: 351, field: .origin)
+        let alphaTarget = SceneDynamicTarget.layer(layerID: 350, field: .alpha)
+        let authoredOrigin = SceneDynamicTarget.layer(layerID: 350, field: .origin)
+        let authoredTypeError = SceneDynamicTarget.layer(layerID: 352, field: .origin)
+        let finalIndex = SceneDynamicSnapshotResolver.prepare(definitions: [
+            .init(target: authoredOrigin, valueType: .vector3, authoredValue: .vector3(0, 0, 0)),
+            .init(target: alphaTarget, valueType: .scalar, authoredValue: .scalar(1)),
+            .init(target: authoredTypeError, valueType: .vector3, authoredValue: .scalar(1)),
+        ])
+        let finalBase = resolver.resolve(frameIndex: 123, generation: 0, index: finalIndex,
+            userValues: [authoredOrigin: .vector3(-0.0, 2, 3)])
+        let finalDefinitions = [late: SceneDynamicTargetDefinition(target: late, valueType: .vector3,
+            authoredValue: .vector3(1, 1, 1))]
+        let frameEmpty = finalProjection(frameIndex: 123, index: finalIndex, base: finalBase,
+            candidateDefinitions: finalDefinitions)
+        let frameTimeline = finalProjection(frameIndex: 123, index: finalIndex, base: finalBase,
+            timeline: [authoredOrigin: .vector3(4, 5, 6)])
+        let frameScript = finalProjection(frameIndex: 123, index: finalIndex, base: finalBase,
+            script: [late: .vector3(7, 8, 9), alphaTarget: .string("rejected")],
+            candidateDefinitions: finalDefinitions)
+        let emptyBitwise: Bool
+        if case let .vector3(x, _, _)? = frameEmpty.snapshot[authoredOrigin]?.value {
+            emptyBitwise = x.bitPattern == (-0.0 as Double).bitPattern
+        } else {
+            emptyBitwise = false
+        }
+        let finalFacts: [String: Bool] = [
+            "emptyReusesProjection": frameEmpty == finalBase && emptyBitwise && frameEmpty.snapshot[late] == nil
+                && frameEmpty.diagnostics.map(\.code) == [.authoredTypeMismatch],
+            "timelineOnly": frameTimeline.snapshot[authoredOrigin]?.source == .timeline
+                && frameTimeline.snapshot[authoredOrigin]?.value == .vector3(4, 5, 6),
+            "scriptAdmission": frameScript.snapshot[late]?.source == .sceneScript
+                && frameScript.snapshot.dynamicTransformLayerIDsForFrame == [350, 351],
+            "scriptFailure": frameScript.snapshot[alphaTarget]?.value == .scalar(1)
+                && frameScript.diagnostics.map(\.code) == [.authoredTypeMismatch, .valueTypeMismatch],
+        ]
         let empty = SceneDynamicSnapshot.empty(frameIndex: 9, generation: 4)
         let nonFiniteAlpha = SceneDynamicTarget.layer(layerID: 40, field: .alpha)
         let nonFiniteDefinitions: [SceneDynamicTargetDefinition] = [
@@ -549,6 +613,7 @@ enum Harness {
             "layer12ControlPointCount": layer12ControlPoints.count,
             "layer12ParticleAlpha": layer12ParticleValues?.alpha ?? -1,
             "particleOverlay": particleOverlayEvidence(),
+            "finalFacts": finalFacts,
             "layer12ParticleColor": layer12ParticleValues?.normalizedColor.map {
                 [$0.x, $0.y, $0.z]
             } ?? [],
@@ -628,7 +693,7 @@ class SceneDynamicSnapshotTests(unittest.TestCase):
         cls.temporary_directory = tempfile.TemporaryDirectory(prefix="mwx-scene-dynamic-")
         directory = Path(cls.temporary_directory.name)
         harness = directory / "Harness.swift"
-        harness.write_text(HARNESS, encoding="utf-8")
+        harness.write_text(HARNESS + final_frame_projection(), encoding="utf-8")
         binary = directory / "scene-dynamic-snapshot"
         compilation = subprocess.run(
             ["swiftc", *(str(source) for source in SOURCES), str(harness), "-o", str(binary)],
@@ -645,6 +710,10 @@ class SceneDynamicSnapshotTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_final_frame_reuses_empty_overlay_but_admits_nonempty_lanes(self) -> None:
+        self.assertEqual(self.result["finalFacts"], dict.fromkeys(
+            ("emptyReusesProjection", "timelineOnly", "scriptAdmission", "scriptFailure"), True))
 
     def test_dynamic_particle_membership_follows_only_accepted_overlay(self) -> None:
         observed = self.result["particleOverlay"]
