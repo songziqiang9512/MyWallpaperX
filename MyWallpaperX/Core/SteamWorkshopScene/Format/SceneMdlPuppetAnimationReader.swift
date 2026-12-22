@@ -241,19 +241,23 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         let end = Int(readUInt32(data, at: offset + markerSize))
         guard end > cursor, end <= data.count else { return nil }
         let rowLimit = Float((end - cursor) / 8)
-        var addresses: [Int] = []
-        addresses.reserveCapacity(layout.count)
-        var maxAddress = 0
-        for vertex in 0 ..< layout.count {
-            let value = readFloat(data, at: layout.vertexOffset + vertex * layout.stride + 12)
-            guard value >= 0, value <= rowLimit, value == value.rounded(.towardZero) else {
-                return nil
+        // The admitted vertex layout bounds all fourth position components.
+        let projection = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> ([Int], Int)? in
+            var addresses: [Int] = []
+            addresses.reserveCapacity(layout.count)
+            var maxAddress = 0
+            for vertex in 0 ..< layout.count {
+                let value = float32(bytes, at: layout.vertexOffset + vertex * layout.stride + 12)
+                guard value >= 0, value <= rowLimit, value == value.rounded(.towardZero) else {
+                    return nil
+                }
+                let address = Int(value)
+                addresses.append(address)
+                maxAddress = max(maxAddress, address)
             }
-            let address = Int(value)
-            addresses.append(address)
-            maxAddress = max(maxAddress, address)
+            return maxAddress > 0 ? (addresses, maxAddress) : nil
         }
-        guard maxAddress > 0 else { return nil }
+        guard let (addresses, maxAddress) = projection else { return nil }
 
         var groups: [UInt32: [MorphShape]] = [:]
         var seenLinks: Set<UInt32> = []
@@ -299,31 +303,32 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             shapes = nil
             return true
         }
-        let fullCoverage = UInt16(Int16.max)
-        let fullScale = Float(fullCoverage)
-        var positions: [SIMD3<Float>] = []
-        var coverages: [Float]?
-        positions.reserveCapacity(rowCount)
-        for vertex in 0 ..< rowCount {
-            let point = pointOffset + vertex * 6
-            let x = Int16(bitPattern: readUInt16(data, at: point))
-            let y = Int16(bitPattern: readUInt16(data, at: point + 2))
-            let z = Int16(bitPattern: readUInt16(data, at: point + 4))
-            let normalized = SIMD3<Float>(Float(x), Float(y), Float(z)) / fullScale
-            positions.append(SIMD3(max(-1, normalized.x), max(-1, normalized.y),
-                                   max(-1, normalized.z)) * gain)
-            let coverage = readUInt16(data, at: coverageOffset + vertex * 2)
-            guard coverage <= fullCoverage else {
-                shapes = nil
-                return true
+        // The two length-checked streams are packed; SIMD3 has a padded lane.
+        let target = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> MorphShape? in
+            let fullCoverage = UInt16(Int16.max)
+            let fullScale = Float(fullCoverage)
+            var positions: [SIMD3<Float>] = []
+            var coverages: [Float]?
+            positions.reserveCapacity(rowCount)
+            for vertex in 0 ..< rowCount {
+                let point = pointOffset + vertex * 6
+                let x = Int16(bitPattern: uint16(bytes, at: point))
+                let y = Int16(bitPattern: uint16(bytes, at: point + 2))
+                let z = Int16(bitPattern: uint16(bytes, at: point + 4))
+                let normalized = SIMD3<Float>(Float(x), Float(y), Float(z)) / fullScale
+                positions.append(SIMD3(max(-1, normalized.x), max(-1, normalized.y),
+                                       max(-1, normalized.z)) * gain)
+                let coverage = uint16(bytes, at: coverageOffset + vertex * 2)
+                guard coverage <= fullCoverage else { return nil }
+                if coverage != fullCoverage, coverages == nil {
+                    coverages = Array(repeating: 1, count: vertex)
+                    coverages?.reserveCapacity(rowCount)
+                }
+                coverages?.append(Float(coverage) / fullScale)
             }
-            if coverage != fullCoverage, coverages == nil {
-                coverages = Array(repeating: 1, count: vertex)
-                coverages?.reserveCapacity(rowCount)
-            }
-            coverages?.append(Float(coverage) / fullScale)
+            return MorphShape(positions: positions, coverages: coverages)
         }
-        shapes?.append(MorphShape(positions: positions, coverages: coverages))
+        if let target { shapes?.append(target) } else { shapes = nil }
         return true
     }
 
@@ -793,14 +798,17 @@ nonisolated enum SceneMdlPuppetAnimationReader {
                     if curve > 0, Int(readUInt16(data, at: cursor)) != curve {
                         targets = nil
                     } else {
-                        var weights: [Float] = []
-                        weights.reserveCapacity(sampleCount)
-                        for offset in stride(from: samplesOffset, to: curveEnd, by: 4) {
-                            let weight = readFloat(data, at: offset)
-                            guard weight.isFinite else { break }
-                            weights.append(weight)
+                        let weights = data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> [Float]? in
+                            var samples: [Float] = []
+                            samples.reserveCapacity(sampleCount)
+                            for offset in stride(from: samplesOffset, to: curveEnd, by: 4) {
+                                let weight = float32(bytes, at: offset)
+                                guard weight.isFinite else { return nil }
+                                samples.append(weight)
+                            }
+                            return samples
                         }
-                        if weights.count == sampleCount {
+                        if let weights {
                             targets?.append(.init(weights: weights, positions: shapes[curve].positions,
                                                   coverages: shapes[curve].coverages))
                         } else {
@@ -966,6 +974,10 @@ nonisolated enum SceneMdlPuppetAnimationReader {
             data.copyBytes(to: buffer, from: offset ..< (offset + 4))
         }
         return UInt32(littleEndian: value)
+    }
+
+    private static func uint16(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> UInt16 {
+        UInt16(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
     }
 
     private static func readUInt16(_ data: Data, at offset: Int) -> UInt16 {

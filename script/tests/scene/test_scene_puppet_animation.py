@@ -116,12 +116,15 @@ enum Harness {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let inspectsRecords = arguments.first != "--runtime-only"
         if !inspectsRecords { arguments.removeFirst() }
+        let slicesData = arguments.first == "--slice-data"
+        if slicesData { arguments.removeFirst() }
         let hasLayout = arguments.first == "--image-morph"
         let layout: SceneMdlPuppetAnimationSet.ImageMorphLayout? = hasLayout
             ? .init(vertexOffset: Int(arguments[1])!, stride: Int(arguments[2])!,
                     count: Int(arguments[3])!) : nil
         for path in arguments.dropFirst(hasLayout ? 4 : 0) {
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let contents = try Data(contentsOf: URL(fileURLWithPath: path))
+            let data = slicesData ? (Data([17, 38, 45]) + contents).dropFirst(3) : contents
             var entry: [String: Any] = ["file": (path as NSString).lastPathComponent]
             do {
                 let inspect: (([SceneMdlPuppetAnimation]) -> Void)?

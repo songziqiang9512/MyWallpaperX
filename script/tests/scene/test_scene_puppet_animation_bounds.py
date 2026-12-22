@@ -220,8 +220,12 @@ class SceneMdlPuppetAnimationBoundsTests(legacy.SceneMdlPuppetAnimationReaderTes
             target = Path(self._tmp.name) / name
             target.write_bytes(data)
             paths.append(target)
-        completed = subprocess.run([str(self.binary), "--image-morph", "33", "84", "3",
-                                    *map(str, paths)], capture_output=True, text=True, check=True)
+        arguments = ["--image-morph", "33", "84", "3", *map(str, paths)]
+        completed = subprocess.run([str(self.binary), *arguments],
+                                   capture_output=True, text=True, check=True)
+        sliced = subprocess.run([str(self.binary), "--slice-data", *arguments],
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(sliced.stdout), json.loads(completed.stdout))
         by_case = {entry["file"]: entry for entry in json.loads(completed.stdout)}
         for name, entry in by_case.items():
             with self.subTest(name=name):

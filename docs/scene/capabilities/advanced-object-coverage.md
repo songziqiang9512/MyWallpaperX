@@ -439,7 +439,7 @@ MDLA6 的 bounds 前辅助区按有序事件、隐式首曲线与后续显式编
 <a id="puppet-mdmp-morph"></a>
 ### 图片 Puppet 的 MDMP 形变
 
-MDLA 和 MDMP 以四字节关联值的位模式配对，同一值按 Float32 解释为位移尺度。MDMP0001 按声明边界读每形态两个独立计长向量，依次是小端 signed 16-bit XYZ 与每点 u16 覆盖量。MDLV0023 的 84 字节图片顶点流用第四 Float 分量选择一基形态地址，0 跳过。单组 clip 的连续曲线编号按形态顺序绑定，编辑器 ID 独立。长度使组边界不可追踪时仅舍 MDMP，已知边界内的非法组或曲线只影响关联的形变。
+MDLA 和 MDMP 以四字节关联值的位模式配对，同一值按 Float32 解释为位移尺度。MDMP0001 按声明边界读每形态两个独立计长向量，依次是小端 signed 16-bit XYZ 与每点 u16 覆盖量。MDLV0023 的 84 字节图片顶点流用第四 Float 分量选择一基形态地址，0 跳过。冷准备只在已验范围借用顶点地址、形态两段和曲线采样原字节；不逐分量建 Data 子区间，不把三分量当作带填充的向量。单组 clip 的连续曲线编号按形态顺序绑定，编辑器 ID 独立。长度使组边界不可追踪时仅舍 MDMP，已知边界内的非法组或曲线只影响关联的形变。
 
 冷准备沿原图片 asset/evaluator 一次绑定曲线和形态地址，保持 mesh 资源共享。活动 clip 从既有 FrameSample 与 blend 求各形态权重，每形态采样一次。局部 XYZ 位移用有符号归一分量、组尺度及权重累加到 bind position 后再蒙皮。覆盖量以 0x7fff 为满量程，形态覆盖按 `1 + (目标覆盖 − 1) × 权重` 逐项相乘，再和骨覆盖合成。同一现有发布将顶点与覆盖交给绘制、裁剪、命名输出和唯一合成。单个有非零形态权重的 clip 可与普通骨骼同播。多个 clip 同时贡献形变时保骨骼及其覆盖，单个顶点的形变溢出也沿原骨结果。Direct、动态 Single、跨组曲线与 modifier 延续原路径；超出官方对照权重范围的外推未做画面对照。
 
@@ -558,7 +558,7 @@ main/named consumer 分别按实际 extent/MVP、target bounds 和采样密度�
 <a id="limits"></a>
 ## 当前缺口与最近门
 
-MDLA6 `modernBoundsAuxiliary` 的 framing/presence 被 Reader 保留，但未消费的 scalar/shape 仍由 Selection/Evaluator 拒绝；某个恒定数值不能证明它是深度或绘制顺序。bounds 前曲线的骨骼播放边界见[对应合同](#puppet-prebounds-curves)，MDMP 形变尚无几何消费者。更广 dense/reference composition、多 opaque alpha、Direct attachment/多 part 动画、fractional source clipping、未知 MDL profiles、全部光照/物理/阴影组合仍有边界。
+MDLA6 `modernBoundsAuxiliary` 的 framing/presence 被 Reader 保留，但未消费的 scalar/shape 仍由 Selection/Evaluator 拒绝；某个恒定数值不能证明它是深度或绘制顺序。bounds 前曲线的骨骼播放边界见[对应合同](#puppet-prebounds-curves)。可配对的 84 字节图片 Puppet 已在原几何中消费 [MDMP 形变](#puppet-mdmp-morph)；Direct、动态 Single、未配对曲线及多个非零形变 clip 仍不直接应用这些形态。更广 dense/reference composition、多 opaque alpha、Direct attachment/多 part 动画、fractional source clipping、未知 MDL profiles、全部光照/物理/阴影组合仍有边界。
 
 最近行为入口：[bind 几何](../../../script/tests/scene/test_scene_direct_model_bind_geometry.py)、[动画消费者](../../../script/tests/scene/test_scene_direct_model_animation_live_consumers.py)、[裁剪 GPU](../../../script/tests/scene/test_scene_puppet_clipping_render.py)、[普通 effect 受光](../../../script/tests/scene/test_scene_ordinary_effect_lighting.py)。未闭项的下一资格见[队列](../roadmap/scene-open-breakpoint-queue.md)。
 
