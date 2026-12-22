@@ -731,9 +731,15 @@ enum Harness {
                 ownerTarget: ownerA, textTemplateIdentity: 1)
         ])
         let transformDoesNotFreezeText = templateRuntime.snapshot().authoredLayerValues[cloneTarget] == nil
-        _ = templateRuntime.apply([
+        let templateValueOnly = templateRuntime.preflightIsolatingOwners([
             mutation(-102, text: "explicit", fields: [.text], ownerTarget: cloneTarget, textTemplateIdentity: 2)
         ])
+        templateRuntime.commit(templateValueOnly)
+        let templateReplacement = templateRuntime.preflightIsolatingOwners([
+            mutation(-102, kind: .destroy, ownerTarget: cloneTarget, textTemplateIdentity: 2),
+            mutation(-104, text: "init-C", fields: [.created], ownerTarget: cloneTarget, textTemplateIdentity: 2),
+        ])
+        let templateReplacementReadOnly = templateRuntime.snapshot().dynamicLayers.count == 2
         let actualSetterPublished = templateRuntime.snapshot().authoredLayerValues[nestedTarget] == .string("explicit")
         let creatorDelete = templateRuntime.preflightIsolatingOwners([
             mutation(10, dynamic: false, kind: .destroy, ownerTarget: ownerA)
@@ -755,7 +761,14 @@ enum Harness {
             "templateMirrorUsesLiveMembership": textMirror == [-101: "current-A", -102: "current-B"],
             "templateUnknownOrMissingRejectLocally": !succeeded(unknownTemplate) && !succeeded(missingTemplate)
                 && transformDoesNotFreezeText,
-            "templateExplicitSetterPublished": actualSetterPublished,
+            "templateExplicitSetterPublished": actualSetterPublished
+                && !templateValueOnly.dynamicTopologyChanged && templateValueOnly.retiredDynamicLayerIDs.isEmpty
+                && templateValueOnly.createdPreparedTextValues.isEmpty,
+            "templateSameCountReplacementRetiresAndAdoptsOnlyChangedLayer": templateReplacement.outcome.failures.isEmpty
+                && templateReplacement.dynamicTopologyChanged
+                && templateReplacement.dynamicLayersByID.count == 2 && templateReplacementReadOnly
+                && templateReplacement.retiredDynamicLayerIDs == [-102]
+                && templateReplacement.createdPreparedTextValues == [.text(layerID: -104, field: .content): .string("init-C")],
             "transientCreatorClosureReadOnly": transientReadOnly,
             "transientCreatorClosureRetiresDescendants": transientCreatorClosure,
             "templateCreatorCascadeRetiresDescendants": cascadeReadOnly

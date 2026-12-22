@@ -692,13 +692,13 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         let originalDefinitionOrder = authoredDefinitionOrder
         let originalDefinitions = authoredDefinitionsByTarget
         let outcome = applyIsolatingOwnersToCurrentState(mutations, topologyOwners: topologyOwners)
-        let dynamicTopologyChanged = Self.dynamicTopologyChanged(
+        let publishCandidate = !outcome.failures.contains { $0.ownerTarget == nil }
+        let dynamicTopologyChanged = publishCandidate && Self.dynamicTopologyChanged(
             currentOrder: originalOrder,
             currentLayers: originalLayers,
             candidateOrder: order,
             candidateLayers: dynamicLayersByID
         )
-        let publishCandidate = !outcome.failures.contains { $0.ownerTarget == nil }
         let rejectedOwners = Set(outcome.failures.lazy.compactMap(\.ownerTarget))
         let plan = SceneScriptLayerMutationPlan(
             particlePlayback: particlePlayback,
@@ -711,11 +711,12 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             authoredLayerValues: publishCandidate ? authoredLayerValues : originalValues,
             authoredDefinitionOrder: publishCandidate ? authoredDefinitionOrder : originalDefinitionOrder,
             authoredDefinitionsByTarget: publishCandidate ? authoredDefinitionsByTarget : originalDefinitions,
-            dynamicTopologyChanged: publishCandidate && dynamicTopologyChanged,
+            dynamicTopologyChanged: dynamicTopologyChanged,
             textTemplateIdentitiesByLayerID: publishCandidate ? textTemplateIdentitiesByLayerID : originalTextTemplates,
-            retiredDynamicLayerIDs: publishCandidate && !originalLayers.isEmpty
+            // Unchanged membership cannot retire an old layer or adopt a new text clone.
+            retiredDynamicLayerIDs: dynamicTopologyChanged && !originalLayers.isEmpty
                 ? Set(originalLayers.keys.lazy.filter { self.dynamicLayersByID[$0] == nil }) : [],
-            createdPreparedTextValues: publishCandidate ? Dictionary(uniqueKeysWithValues:
+            createdPreparedTextValues: dynamicTopologyChanged ? Dictionary(uniqueKeysWithValues:
                 textTemplateIdentitiesByLayerID.keys.lazy.compactMap { [self] layerID in
                     guard originalLayers[layerID] == nil else { return nil }
                     let target = SceneDynamicTarget.text(layerID: layerID, field: .content)

@@ -832,6 +832,7 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
         for key in ("templateBirthReadOnly", "templateBirthSeparatesSeedAndInit",
                     "templateUserAliasOnlyPreparedUser", "templateUserBoundsAreTargetLocal", "templateMirrorUsesLiveMembership",
                     "templateUnknownOrMissingRejectLocally", "templateExplicitSetterPublished",
+                    "templateSameCountReplacementRetiresAndAdoptsOnlyChangedLayer",
                     "templateCreatorCascadeRetiresDescendants", "templateCascadeReleasesValuesDefinitionsAndAliases"):
             self.assertTrue(self.result[key], key)
 
