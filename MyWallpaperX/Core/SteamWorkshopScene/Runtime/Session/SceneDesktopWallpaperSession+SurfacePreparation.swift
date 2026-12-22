@@ -272,7 +272,7 @@ extension SceneDesktopWallpaperSession {
             guard let metalView = SceneMetalView(
                 renderDescriptor: descriptor, textureQuality: launchContext.textureQuality,
                 utilitySourceRoutes: launchContext.frameSchema.utilitySourceRoutes,
-                verifiedXRayStageKeys: launchContext.effectAdmissionCatalog.verifiedXRayStageKeys,
+                verifiedXRayStageKeys: launchContext.verifiedXRayStageKeys,
                 baseMaterialProviderBindings:
                     launchContext.baseMaterialProviderBindings,
                 stockNoiseTextures: launchContext.stockNoiseTextures,
@@ -310,15 +310,15 @@ extension SceneDesktopWallpaperSession {
 #if DEBUG
             let dispositionCatalog = SceneEffectRuntimeDispositionCatalog(
                 descriptor: launchContext.renderDescriptor,
-                admissionCatalog: launchContext.effectAdmissionCatalog,
+                admissionCatalog: launchContext.effectEvidence,
                 resolvedMaterialSubjects: materialRuntime.runtimeDispositionSubjects
             )
             let effectReportLines = surfaceLogURL == nil ? []
-                : launchContext.effectAdmissionCatalog.reportLines + dispositionCatalog.reportLines
+                : launchContext.effectEvidence.reportLines + dispositionCatalog.reportLines
             metalView.renderer.installResolvedMaterialExecutionEvidence(
                 reportLines: effectReportLines,
                 resolvedMaterialLayerIDs: surfaceLogURL == nil ? []
-                    : launchContext.effectAdmissionCatalog.resolvedMaterialExecutionLayerIDs,
+                    : launchContext.effectEvidence.resolvedMaterialExecutionLayerIDs,
                 subjects: dispositionCatalog.resolvedMaterialExecutionEvidenceSubjects
             )
 #endif

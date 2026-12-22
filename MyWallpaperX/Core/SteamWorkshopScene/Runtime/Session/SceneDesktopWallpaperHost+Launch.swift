@@ -776,14 +776,15 @@ extension SceneDesktopWallpaperHost {
                     "property-vector-final-ownership"
                 )
         }
-        let resolvedMaterialSubjects = resolvedMaterialExecutionCapabilities
-            .runtimeDispositionOwnerships.flatMap(\.subjects)
         let verifiedXRayStockIdentityKeys =
             SceneXRayStockIdentityVerifier.verifiedStockIdentityEffectKeys(
                 descriptor: runtimeInput.renderDescriptor,
                 shaderContracts: runtimeInput.shaderContracts
             )
-        let effectAdmissionCatalog = SceneEffectAdmissionCatalog(
+#if DEBUG
+        let resolvedMaterialSubjects = resolvedMaterialExecutionCapabilities
+            .runtimeDispositionOwnerships.flatMap(\.subjects)
+        let effectEvidence = SceneEffectAdmissionCatalog(
             descriptor: runtimeInput.renderDescriptor,
             authoredPlans: runtimeInput.authoredEffectRenderPlans,
             resolvedMaterialSubjects: resolvedMaterialSubjects,
@@ -791,6 +792,9 @@ extension SceneDesktopWallpaperHost {
                 runtimeInput.startupInactiveEffectVisibilityTargets,
             verifiedXRayStageKeys: verifiedXRayStockIdentityKeys
         )
+#else
+        let effectEvidence = verifiedXRayStockIdentityKeys
+#endif
         let sceneScriptOwnerLayerIDs = Set(
             propertyVectorScriptProgram.bindings.compactMap { $0.owner.layerID }
                 + (
@@ -881,7 +885,7 @@ extension SceneDesktopWallpaperHost {
             particleLayerIDs: particleLayerIDs,
             textureQuality: sceneRenderQuality.textures, hasNoTierSensitiveTextures: hasNoTierSensitiveTextures,
             particleVisibilityRequirements: particleVisibilityRequirements,
-            effectAdmissionCatalog: effectAdmissionCatalog,
+            effectEvidence: effectEvidence,
             resolvedMaterialCatalog: resolvedMaterialCatalog,
             resolvedMaterialExecutionCapabilities:
                 resolvedMaterialExecutionCapabilities,

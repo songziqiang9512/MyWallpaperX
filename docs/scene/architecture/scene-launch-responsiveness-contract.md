@@ -31,6 +31,8 @@ App 保产品意图和读取租约；Host 持 request identity、取消 token、
 
 准备只覆盖当前实际需求及已注册创建模板；隐藏不等于没有资源消费者。`DeferredBaseImages`利用现有 named 引用/潜在引用和模型需求，预备可能被采样的隐藏 source；这只提供资源，不授予 graph 执行或 publication 资格。无需求的 dormant 图片可按原 deferred owner 后台准备。
 
+Release 启动只向 Surface 传同一描述符的已验证 X-Ray stage 身份，不构造或保留逐效果诊断目录。原有能力准入、stock 来源与内容核验、依赖图和后加屏读取不变；Debug 继续生成原顺序的逐 stage／运行归属报告与证据。
+
 一个已准入 stage product 的 graph/effect/node/binding 范围由原 Catalog 准备一次，Template 只消费对应节点；不在每 material 重建整图 universe。取消 callback 在批开始和每项入场前检查，抛出原取消错误，不翻译成资源缺失或缓存失败。已进入且仍有消费者的共享 flight 不因单个请求撤销。
 
 同一次 RenderDescriptor 准备中，静态模型材质编译器按唯一解析的 shader contract 和完整 authored combos 共用 uniform 接口证明，包含确定无法证明的结果。每个材质继续独立读取自身常量、属性、缺省值和 slot 0；每项取消边界照常执行。证明表只在本次描述符构造期间存活，无跨请求状态或额外资源读取。验收比较真实场景的材质绑定、首个 GPU 完成和 Ready 时间，覆盖同接口不同作者值、不同合同、冲突和失败回退。

@@ -15,7 +15,19 @@ struct SceneDesktopWallpaperLaunchContext {
     var preparedParticleVisibilityLayerIDs: Set<Int> {
         Set(particleVisibilityRequirements.values.joined())
     }
-    let effectAdmissionCatalog: SceneEffectAdmissionCatalog
+#if DEBUG
+    typealias EffectEvidence = SceneEffectAdmissionCatalog
+#else
+    typealias EffectEvidence = Set<SceneAuthoredEffectRenderPlan.EffectKey>
+#endif
+    let effectEvidence: EffectEvidence
+    var verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey> {
+#if DEBUG
+        effectEvidence.verifiedXRayStageKeys
+#else
+        effectEvidence
+#endif
+    }
     let resolvedMaterialCatalog: SceneResolvedMaterialRuntimeCatalog
     let resolvedMaterialExecutionCapabilities:
         SceneResolvedMaterialExecutionCapabilityCatalog
