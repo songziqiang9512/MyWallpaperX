@@ -140,6 +140,8 @@ SceneScript 世界矩阵仅在原有快照需要更新时，按原列序转换�
 
 SceneScript 粒子命令预检只为实际发出粒子命令的 owner 汇总预算，不再复制其它 owner 的整份回调集合；同一 owner 的其它回调仍计入原总预算。最多暂存 64 条粒子命令，超预算时保留原拒绝 owner 次序。有效命令仍按原 callback epoch 与序号推进，观察代次、退役与固定点重验不变。
 
+String 程序的逐帧回执只回滚仍拥有 binding 的拒绝 owner；无拒绝时无需扫描或重建 String 的媒体代次、属性回执。已接纳 owner 和输入观察水位不回退；完整恢复仍清理早已退役的动态 owner 回执，计时器及原生句柄寿命不变。
+
 前置与最终 snapshot 有不同消费者，不能合成一个阶段来省调用。camera、visibility、particle、texture command 的当帧/next-frame 边界由各自实际语义决定，不能统一改为立即或下一帧。
 
 `SceneDesktopWallpaperSession` 只在 Debug 汇总日志用的图层修改数和诊断明细。Release 仍合并光标与脚本执行失败的目标，并排除请求显示但资源尚未准备好的图层，避免它们的修改进入当前帧。

@@ -679,8 +679,17 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
         _ state: SceneScriptProgramFrameState,
         rejectedOwnerTargets: Set<SceneDynamicTarget>? = nil
     ) {
-        frameLedger.restore(state, rejectedOwnerTargets: rejectedOwnerTargets)
-        frameLedger.retain(targets: Set(bindings.map(\.target)))
+        if let rejectedOwnerTargets {
+            // Retired dynamic owners no longer have acknowledgement rows.
+            // Restore only rejected String owners that still have a binding.
+            guard !rejectedOwnerTargets.isEmpty else { return }
+            let liveRejections = rejectedOwnerTargets.intersection(inputTargets)
+            guard !liveRejections.isEmpty else { return }
+            frameLedger.restore(state, rejectedOwnerTargets: liveRejections)
+        } else {
+            frameLedger.restore(state)
+            frameLedger.retain(targets: inputTargets)
+        }
     }
 
     func timerFrameStateSnapshot() -> SceneScriptProgramTimerFrameState {

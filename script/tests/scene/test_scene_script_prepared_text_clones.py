@@ -9,7 +9,6 @@ import unittest
 
 from script.tests.support.scene_vector_vm_test_support import ROOT, SWIFT_PREAMBLE, compile_vector_harness
 
-
 # The shared harness intentionally omits renderer descriptor projection. Supply
 # its external metadata DTO here; topology/journal admission and commit remain
 # the production C domain and SceneScriptDynamicLayerRuntime implementation.
@@ -29,7 +28,6 @@ _TEXT_METADATA = """    static func dynamicText(_ mutation: SceneScriptLayerMuta
     }"""
 assert SWIFT_PREAMBLE.count(_TEXT_STUB) == 1
 PREAMBLE = SWIFT_PREAMBLE.replace(_TEXT_STUB, _TEXT_METADATA, 1)
-
 
 HARNESS = r'''
 import Foundation
@@ -823,6 +821,7 @@ enum SceneDocumentLoader {
             "unwiredCursor":try unwired("export function cursorClick(){}"),
             "unwiredAudio":try unwired("const audio=engine.registerAudioBuffers(16);export function update(v){return v;}"),
             "isolatedUpdateFailure":try isolatedUpdateFailure(),"retirementCycles":try retirementCycles(),
+            "acknowledgements":try acknowledgementRollback(),
             "scriptNullUser":try childBoundary(clock,scriptOuterUser:false),
             "sortedClone":try sortedClone(),"sortParentThrow":try rejectedBirthSort(true),
             "sortLateDiscard":try rejectedBirthSort(false),
@@ -846,7 +845,8 @@ class PreparedTextCloneTests(unittest.TestCase):
         cls.addClassCleanup(cls.directory.cleanup)
         binary = compile_vector_harness(Path(cls.directory.name), HARNESS, "prepared-text", preamble=PREAMBLE,
             extra_swift_sources=(ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/SceneTextDescriptor.swift",
-                Path(__file__).resolve().parents[1] / "fixtures/scene/script/SceneScriptBooleanTextCloneChecks.swift"),
+                Path(__file__).resolve().parents[1] / "fixtures/scene/script/SceneScriptBooleanTextCloneChecks.swift",
+                Path(__file__).resolve().parents[1] / "fixtures/scene/script/SceneStringFrameAcknowledgementChecks.swift"),
             whole_module_optimization=True,
         )
         execution = subprocess.run([str(binary)], capture_output=True, text=True)
@@ -929,6 +929,9 @@ class PreparedTextCloneTests(unittest.TestCase):
         self.assertTrue(row["retry"][1].startswith("P|P|I1|N12|"))
 
     def test_retirement_reclaims_owners_after_captured_timer_frames_release(self) -> None:
+        self.assertEqual(self.result["acknowledgements"], dict.fromkeys(
+            ("quiet", "selected", "removed", "noRevival", "full"), True))
+
         self.assertEqual(self.result["retirementCycles"], {"counts": [2, 2, 2],
             "pinned": True, "released": True, "ledgerPruned": True,
             "definitions": 2, "inputs": 2, "properties": 2, "retiredTombstones": 0})

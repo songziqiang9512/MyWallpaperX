@@ -378,6 +378,7 @@
         "script/tests/fixtures/scene/script/SceneLayerPerspectiveQuickJSCases.c",
         "script/tests/fixtures/scene/script/SceneImageFontStateQuickJSCases.c",
         "script/tests/fixtures/scene/script/SceneScriptBooleanTextCloneChecks.swift",
+        "script/tests/fixtures/scene/script/SceneStringFrameAcknowledgementChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneJSONValue.swift"
       ],
       "modules": [
