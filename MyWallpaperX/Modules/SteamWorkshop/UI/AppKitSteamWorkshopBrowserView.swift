@@ -15,7 +15,6 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     var clipWidth: CGFloat { currentState == .grid && gridView.window != nil ? gridView.clipWidth : 0 }
     func scrollToTop() { if currentState == .grid { gridView.scrollToTop() } }
     var selectedItem: SteamWorkshopBrowserItem? { gridView.selectedItem }
-    var orderedSelection: [WallpaperReference] { gridView.orderedSelection }
     var selectedPrimaryCommand: (title: String, action: () -> Void)? { gridView.selectedPrimaryAction }
     @discardableResult func inspectSelectedItem() -> Bool { gridView.inspectSelectedItem() }
     var onClipWidthChange: ((CGFloat) -> Void)? {
@@ -30,9 +29,6 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     var makeOrganizationMenu: ((SteamWorkshopBrowserItem) -> NSMenu?)? {
         didSet { gridView.makeOrganizationMenu = makeOrganizationMenu }
     }
-    var makeSelectionMenu: (() -> NSMenu?)? {
-        didSet { gridView.makeSelectionMenu = makeSelectionMenu }
-    }
 
     func refreshLibraryActions() {
         gridView.refreshLibraryActions()
@@ -40,11 +36,6 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func refreshInspectorActions() {
-        if selection.current().isSelecting {
-            if service.selectedBrowserItem != nil { service.dismissItemDetail() }
-            if latestInspectorItem != nil { syncSelectedInspectorItem(nil) }
-            return
-        }
         guard let item = latestInspectorItem else { return }
         inspectorDetailView?.updateLibraryActions(makeInspectorActions?(item))
     }
@@ -402,10 +393,6 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
 
 
     private func syncSelectedInspectorItem(_ item: SteamWorkshopBrowserItem?) {
-        if item != nil, selection.current().isSelecting {
-            service.dismissItemDetail()
-            return
-        }
         latestInspectorItem = item
         guard !isHandlingHostClose else { return }
 

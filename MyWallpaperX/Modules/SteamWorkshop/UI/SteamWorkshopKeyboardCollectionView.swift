@@ -5,10 +5,8 @@ protocol SteamWorkshopKeyboardDelegate: AnyObject {
 }
 
 final class SteamWorkshopKeyboardCollectionView: NSCollectionView {
-    enum SelectionAction { case single, toggle, focus, extend }
 
     private let selection: WallpaperLibrarySelectionBinding
-    private var rangeAnchor: (reference: WallpaperReference, sessionID: UUID)?
     var selectionState: WallpaperLibrarySelectionState { selection.current() }
     var onSelectionChanged: (() -> Void)?
     weak var keyboardDelegate: SteamWorkshopKeyboardDelegate?
@@ -19,8 +17,8 @@ final class SteamWorkshopKeyboardCollectionView: NSCollectionView {
     override func accessibilityRole() -> NSAccessibility.Role? { accessibleItemsProvider != nil ? .list : super.accessibilityRole() }
     var contextMenuProvider: ((IndexPath?) -> NSMenu?)?
     var referenceAt: ((IndexPath) -> WallpaperReference?)?
-    var primaryClickHandler: ((WallpaperReference, Int, NSEvent.ModifierFlags) -> Bool)?
-    private var pressed: (reference: WallpaperReference?, sessionID: UUID, modifiers: NSEvent.ModifierFlags)?
+    var primaryClickHandler: ((WallpaperReference, Int) -> Bool)?
+    private var pressed: (reference: WallpaperReference?, sessionID: UUID)?
 
     init(selection: WallpaperLibrarySelectionBinding) {
         self.selection = selection
@@ -31,54 +29,27 @@ final class SteamWorkshopKeyboardCollectionView: NSCollectionView {
     required init?(coder: NSCoder) { nil }
 
     @discardableResult
-    func select<C: RandomAccessCollection>(at index: C.Index, in order: C, action: SelectionAction) -> Bool
-        where C.Element == WallpaperReference {
+    func select(_ reference: WallpaperReference, focusOnly: Bool = false) -> Bool {
         var next = selectionState
-        let reference = order[index]
-        var anchor: WallpaperReference?
-        switch action {
-        case .single:
-            next.references = [reference]
-        case .toggle:
-            if next.references.remove(reference) == nil { next.references.insert(reference) }
-        case .focus:
-            break
-        case .extend:
-            let start = rangeAnchor.flatMap { $0.sessionID == next.sessionID ? $0.reference : nil }
-            let range = next.range(to: index, in: order, from: start)
-            next.references = range.references
-            next.isSelecting = true
-            anchor = range.anchor
-        }
+        if !focusOnly { next.references = [reference] }
         next.focusedReference = reference
-        return publishSelection(next, anchor: anchor)
+        return publishSelection(next)
     }
 
     func reconcileSelection(contains: (WallpaperReference) -> Bool, fallbackFocus: WallpaperReference? = nil) {
         var next = selectionState
         next.references = next.references.filter(contains)
         if let focus = next.focusedReference, !contains(focus) { next.focusedReference = fallbackFocus }
-        let anchor = rangeAnchor.flatMap {
-            $0.sessionID == next.sessionID && next.references.contains($0.reference) ? $0.reference : nil
-        }
-        _ = publishSelection(next, anchor: anchor)
+        _ = publishSelection(next)
     }
 
-    func selectedReferences(in order: some Sequence<WallpaperReference>) -> [WallpaperReference] {
-        let references = selectionState.references
-        return references.isEmpty ? [] : order.filter(references.contains)
+    func clearSelection() {
+        _ = publishSelection(.init(sessionID: selectionState.sessionID))
     }
 
-    func clearSelection(keepingMode: Bool = false) {
-        let current = selectionState
-        _ = publishSelection(.init(sessionID: current.sessionID, isSelecting: keepingMode && current.isSelecting))
-    }
-
-    @discardableResult
-    private func publishSelection(_ next: WallpaperLibrarySelectionState, anchor: WallpaperReference? = nil) -> Bool {
+    private func publishSelection(_ next: WallpaperLibrarySelectionState) -> Bool {
         let previous = selectionState
         guard let receipt = selection.commit(next) else { return false }
-        rangeAnchor = anchor.map { ($0, receipt) }
         if receipt != previous.sessionID { onSelectionChanged?() }
         return true
     }
@@ -89,7 +60,7 @@ final class SteamWorkshopKeyboardCollectionView: NSCollectionView {
             return
         }
         let path = cardIndexPath(at: convert(event.locationInWindow, from: nil))
-        pressed = (path.flatMap { referenceAt?($0) }, selectionState.sessionID, event.modifierFlags)
+        pressed = (path.flatMap { referenceAt?($0) }, selectionState.sessionID)
         // Selection is owned by the grid. Do not enter NSCollectionView's
         // selection tracking loop, which may consume mouseUp internally.
     }
@@ -105,7 +76,7 @@ final class SteamWorkshopKeyboardCollectionView: NSCollectionView {
         let released = path.flatMap { referenceAt?($0) }
         guard released == pressed.reference else { return }
         if let released {
-            _ = primaryClickHandler?(released, event.clickCount, pressed.modifiers)
+            _ = primaryClickHandler?(released, event.clickCount)
         } else if path == nil {
             onBackgroundLeftClick?()
         }

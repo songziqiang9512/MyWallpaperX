@@ -427,6 +427,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     func setSelection(_ references: Set<WallpaperReference>, focused: WallpaperReference? = nil,
                       isSelecting: Bool = false, expectedSessionID: UUID? = nil) -> Bool {
         if let expectedSessionID, expectedSessionID != selectionState.sessionID { return false }
+        if !page.supportsMultipleSelection && (isSelecting || references.count > 1) { return false }
         guard references != selectionState.references || focused != selectionState.focusedReference
                 || isSelecting != selectionState.isSelecting else { return true }
         var session = sessions[page] ?? Session()

@@ -48,7 +48,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         didSet { refreshLibraryActions() }
     }
     var makeOrganizationMenu: ((SteamWorkshopBrowserItem) -> NSMenu?)?
-    var makeSelectionMenu: (() -> NSMenu?)?
     var preferredColumns = 5 {
         didSet { if preferredColumns != oldValue { scheduleLayoutItemSizeUpdate() } }
     }
@@ -74,9 +73,8 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     private var orderedIDs: [String] { itemsByID.orderedIDs }
     private var keyboardFocusedID: String? { selection.current().focusedReference?.sourceID }
     var selectedItem: SteamWorkshopBrowserItem? {
-        selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
+        keyboardFocusedID.flatMap { itemsByID[$0] }
     }
-    var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
     var selectedPrimaryAction: (title: String, action: () -> Void)? {
         selectedItem.flatMap { primaryAction(for: $0.id) }
     }
@@ -124,19 +122,16 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         collectionView.contextMenuProvider = { [weak self] path in
             guard let self, let path, let id = self.dataSource.itemIdentifier(for: path),
                   let item = self.itemsByID[id] else { return nil }
-            if self.selection.current().isSelecting { return self.makeSelectionMenu?() }
             guard self.openItem(withID: id, opensDetails: false) else { return nil }
             return self.itemMenu(for: item)
         }
-        collectionView.primaryClickHandler = { [weak self] reference, clickCount, modifiers in
+        collectionView.primaryClickHandler = { [weak self] reference, clickCount in
             guard let self else { return false }
-            return self.openItem(withID: reference.sourceID, opensDetails: clickCount != 1 || self.opensDetailsOnSingleClick(),
-                extending: modifiers.intersection([.shift, .command, .control, .option]) == .shift)
+            return self.openItem(withID: reference.sourceID, opensDetails: clickCount != 1 || self.opensDetailsOnSingleClick())
         }
         return collectionView
     }()
     private func itemMenu(for item: SteamWorkshopBrowserItem) -> NSMenu {
-        if selection.current().isSelecting { return makeSelectionMenu?() ?? NSMenu() }
         let menu = SteamWorkshopItemMenu.make(item: item, service: service, navigationVersion: service.navigationVersion)
         if let organization = makeOrganizationMenu?(item), !organization.items.isEmpty {
             menu.addItem(.separator())
@@ -569,7 +564,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             isDownloading: jobState == .running,
             isQueued: jobState == .queued,
             isDownloaded: record?.status == .ready,
-            isMultiSelectMode: state.isSelecting,
             isKeyboardFocused: isHighlighted(id, in: state),
             organization: organization,
             makeMenu: { [weak self] in
@@ -587,16 +581,14 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     @discardableResult
-    private func openItem(withID id: String, opensDetails: Bool = true, extending: Bool = false,
+    private func openItem(withID id: String, opensDetails: Bool = true,
                           togglesDetails: Bool = true) -> Bool {
         guard let index = itemIndex(for: id) else { return false }
         let item = itemsByID.rows[index]
         guard WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
-        let selecting = selection.current().isSelecting
-        let action: SteamWorkshopKeyboardCollectionView.SelectionAction = extending ? .extend : selecting ? .toggle : .single
-        guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference), action: action) else { return false }
+        guard collectionView.select(Self.reference(id)) else { return false }
         window?.makeFirstResponder(collectionView)
-        if opensDetails, !extending, !selecting {
+        if opensDetails {
             if togglesDetails { onOpen(item) }
             else { service.presentItemDetail(item) }
         }
@@ -622,25 +614,24 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func handleEscapeKey() -> Bool {
-        if selection.current().isSelecting { resetSelection(); return true }
         guard service.selectedBrowserItem != nil else { return false }
         InspectorHostActions.postClose()
         return true
     }
 
     private func ensureKeyboardFocus() {
-        guard !orderedIDs.isEmpty, keyboardFocusedID == nil, !selection.current().isSelecting else { return }
-        focusItem(at: 0, action: .focus)
+        guard !orderedIDs.isEmpty, keyboardFocusedID == nil else { return }
+        focusItem(at: 0)
     }
 
-    private func focusItem(at index: Int, action: SteamWorkshopKeyboardCollectionView.SelectionAction) {
+    private func focusItem(at index: Int) {
         guard index >= 0, index < orderedIDs.count else { return }
-        if collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference), action: action) {
+        if collectionView.select(Self.reference(orderedIDs[index]), focusOnly: true) {
             scrollToItem(orderedIDs[index])
         }
     }
 
-    private func handleArrowKey(_ keyCode: UInt16, extending: Bool) -> Bool {
+    private func handleArrowKey(_ keyCode: UInt16) -> Bool {
         let currentIndex = keyboardFocusedID.flatMap { itemIndex(for: $0) }
         guard let destination = SteamWorkshopGridKeyboardNavigation.destinationIndex(
             keyCode: keyCode,
@@ -648,7 +639,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             itemCount: orderedIDs.count,
             columnCount: currentColumnCount
         ) else { return false }
-        focusItem(at: destination, action: extending ? .extend : .focus)
+        focusItem(at: destination)
         return true
     }
 
@@ -722,7 +713,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     private nonisolated static func reference(_ id: String) -> WallpaperReference { .init(provider: .steamWorkshop, sourceID: id) }
 
     private func isHighlighted(_ id: String, in state: WallpaperLibrarySelectionState) -> Bool {
-        state.isSelecting ? state.references.contains(Self.reference(id)) : state.focusedReference?.sourceID == id
+        state.focusedReference?.sourceID == id
     }
 
     private func refreshSelection() {
@@ -730,7 +721,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         for path in collectionView.indexPathsForVisibleItems() {
             guard let id = dataSource.itemIdentifier(for: path),
                   let card = collectionView.item(at: path) as? AppKitSteamWorkshopBrowserItem else { continue }
-            card.updateBrowseSelection(highlighted: isHighlighted(id, in: state), selecting: state.isSelecting)
+            card.updateBrowseSelection(highlighted: isHighlighted(id, in: state))
         }
     }
 
@@ -956,7 +947,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         guard let item = item as? AppKitSteamWorkshopBrowserItem else { return }
         cardTransitions.prepare(item)
         let state = selection.current()
-        item.updateBrowseSelection(highlighted: isHighlighted(id, in: state), selecting: state.isSelecting)
+        item.updateBrowseSelection(highlighted: isHighlighted(id, in: state))
         item.setPreviewVisible(thumbnailDemandIsVisible)
         prioritizeVisibleItemsForHydration()
     }
@@ -986,9 +977,9 @@ extension AppKitSteamWorkshopBrowserContainerView: SteamWorkshopKeyboardDelegate
         guard event.modifierFlags.intersection(disallowedModifiers).isEmpty else { return false }
         switch event.keyCode {
         case 123, 124, 125, 126:
-            return handleArrowKey(event.keyCode, extending: event.modifierFlags.contains(.shift))
+            return handleArrowKey(event.keyCode)
         case 36, 76:
-            guard !event.isARepeat, !selection.current().isSelecting else { return true }
+            guard !event.isARepeat else { return true }
             return performSelectedPrimaryAction()
         case 53:
             return handleEscapeKey()

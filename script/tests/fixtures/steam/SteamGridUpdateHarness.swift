@@ -208,7 +208,7 @@ final class GridCell: NSCollectionViewItem {
                 idle() && browser.itemsByID[all[offscreen].id] == offscreenOnly[offscreen]
             } && browser.metadataIDs.count == before
         } else { checks["offscreenHydrationUpdatesRowWithoutReconfiguringAnyCard"] = false }
-        browser.focusItem(at: 15, action: .focus)
+        browser.focusItem(at: 15)
         browser.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: 330))
         try capture("before-removal")
         let browserScrolls = browser.focusScrolls
@@ -332,7 +332,6 @@ final class GridCell: NSCollectionViewItem {
         var sharedRows = all
         sharedRows[visibleForSharedID].title = "Latest discovery title"
         var oldSelection = browser.selectionProbe.state
-        oldSelection.isSelecting = true
         oldSelection.references = [BrowserProbe.reference(all[visibleForSharedID].id)]
         oldSelection.focusedReference = oldSelection.references.first
         _ = browser.selectionProbe.binding.commit(oldSelection)

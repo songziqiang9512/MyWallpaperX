@@ -65,7 +65,7 @@ extension Notification.Name {
     }
     func beginDisplayingThumbnail(request: ThumbnailRequest?) {}
     var highlighted = false
-    func updateBrowseSelection(highlighted: Bool, selecting: Bool) { self.highlighted = highlighted }
+    func setKeyboardFocus(_ focused: Bool) { highlighted = focused }
     func updateOrganization(_ actions: WallpaperInspectorActions?, for itemID: Int) {
         // A recording boundary only: the complete real card gate proves its
         // wrong-ID guard. Do not reproduce that guard as this gate's oracle.
@@ -79,10 +79,7 @@ extension Notification.Name {
         super.init()
     }
     required init?(coder: NSCoder) { nil }
-    func select<C: RandomAccessCollection>(at index: C.Index, in order: C,
-        action: SteamWorkshopKeyboardCollectionView.SelectionAction) -> Bool where C.Element == WallpaperReference {
-        owner.select(at: index, in: order, action: action)
-    }
+    func select(_ reference: WallpaperReference) -> Bool { owner.select(reference) }
     func reconcileSelection(contains: (WallpaperReference) -> Bool) {
         owner.reconcileSelection(contains: contains)
     }

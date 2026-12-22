@@ -39,7 +39,6 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         didSet { reloadVisibleItems() }
     }
     var onSelectionChange: ((PixabayVideoItem?) -> Void)?
-    var makeSelectionMenu: (() -> NSMenu?)?
     var opensDetailsOnSingleClick: () -> Bool = { false }
     var makeOrganization: ((PixabayVideoItem) -> WallpaperInspectorActions?)? {
         didSet { refreshOrganization() }
@@ -56,10 +55,9 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     private var orderedIDs: [Int] = []
     private var keyboardFocusedID: Int? { selection.current().focusedReference.flatMap { Int($0.sourceID) } }
     var selectedItem: PixabayVideoItem? {
-        selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
+        keyboardFocusedID.flatMap { itemsByID[$0] }
     }
     var onCardWillDisplay: ((NSCollectionViewItem, NSCollectionView) -> Void)?
-    var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
     var selectedPrimaryAction: (() -> Void)? { selectedItem.flatMap { primaryAction(for: $0.id) } }
     private var currentColumnCount = 1
 
@@ -104,19 +102,17 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         cv.contextMenuProvider = { [weak self] path in
             guard let self, let path,
                   let cell = collectionView.item(at: path) as? AppKitPixabayBrowserItem else { return nil }
-            if selection.current().isSelecting { return makeSelectionMenu?() }
             let receipt = selection.current().sessionID
             let menu = cell.buildContextMenu()
             menu?.requireAppActionPermission { [weak self] in self?.selection.current().sessionID == receipt }
             return menu
         }
-        cv.primaryClickHandler = { [weak self] reference, clickCount, modifiers in
+        cv.primaryClickHandler = { [weak self] reference, clickCount in
             guard let self, let id = Int(reference.sourceID) else { return false }
             guard clickCount == 1 else { return true }
-            let extending = modifiers.intersection([.shift, .command, .control, .option]) == .shift
-            return selectItem(withID: id, opensDetails: opensDetailsOnSingleClick(), action: extending ? .extend : nil)
+            return selectItem(withID: id, opensDetails: opensDetailsOnSingleClick())
         }
-        cv.onBackgroundLeftClick = { [weak self] in self?.collectionView.clearSelection(keepingMode: true) }
+        cv.onBackgroundLeftClick = { [weak self] in self?.collectionView.clearSelection() }
         return cv
     }()
 
@@ -425,14 +421,12 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     }
 
     @discardableResult
-    private func selectItem(withID id: Int, opensDetails: Bool, action: SteamWorkshopKeyboardCollectionView.SelectionAction? = nil) -> Bool {
-        guard let item = itemsByID[id], let index = indexForVisibleOrder(id),
+    private func selectItem(withID id: Int, opensDetails: Bool) -> Bool {
+        guard let item = itemsByID[id], indexForVisibleOrder(id) != nil,
               WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
-        let selecting = selection.current().isSelecting
-        guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference),
-            action: action ?? (selecting ? .toggle : .single)) else { return false }
+        guard collectionView.select(Self.reference(id)) else { return false }
         window?.makeFirstResponder(collectionView)
-        if opensDetails, !selection.current().isSelecting { onInspect?(item) }
+        if opensDetails { onInspect?(item) }
         return true
     }
 
@@ -441,9 +435,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     private nonisolated static func reference(_ id: Int) -> WallpaperReference { .init(provider: .pixabay, sourceID: String(id)) }
 
     private func applySelection(to card: AppKitPixabayBrowserItem, id: Int, state: WallpaperLibrarySelectionState) {
-        let reference = Self.reference(id)
-        let highlighted = state.isSelecting ? state.references.contains(reference) : state.focusedReference == reference
-        card.updateBrowseSelection(highlighted: highlighted, selecting: state.isSelecting)
+        card.setKeyboardFocus(state.focusedReference == Self.reference(id))
     }
 
     private func refreshSelection() {
@@ -626,18 +618,15 @@ extension AppKitPixabayBrowserContainerView: NSCollectionViewDelegate {
 extension AppKitPixabayBrowserContainerView: SteamWorkshopKeyboardDelegate {
     func steamWorkshopCollectionView(_ collectionView: SteamWorkshopKeyboardCollectionView, handleKey event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
-        if event.keyCode == 53, selection.current().isSelecting { resetSelection(); return true }
         if event.keyCode == 36 || event.keyCode == 76 {
-            guard !event.isARepeat, !selection.current().isSelecting else { return true }
+            guard !event.isARepeat else { return true }
             return performSelectedPrimaryAction()
         }
         guard let destination = SteamWorkshopGridKeyboardNavigation.destinationIndex(keyCode: event.keyCode,
             currentIndex: keyboardFocusedID.flatMap(indexForVisibleOrder),
             itemCount: orderedIDs.count, columnCount: currentColumnCount) else { return false }
         let id = orderedIDs[destination]
-        let action: SteamWorkshopKeyboardCollectionView.SelectionAction = event.modifierFlags.contains(.shift)
-            ? .extend : selection.current().isSelecting ? .focus : .single
-        _ = selectItem(withID: id, opensDetails: false, action: action)
+        _ = selectItem(withID: id, opensDetails: false)
         if let path = dataSource.indexPath(for: id), let attributes = flowLayout.layoutAttributesForItem(at: path) {
             collectionView.scrollToVisible(attributes.frame)
         }

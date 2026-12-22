@@ -60,12 +60,8 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
     var isApplyingUndo = false
     var canOrganize: Bool { workspace.presentation.canEditCollections && !isApplyingUndo }
     var canImport: Bool { canOrganize && [.videos, .images, .favorites].contains(workspace.presentation.page) }
-    var canToggleSelection: Bool { !workspace.presentation.page.isRemoteBrowse && workspace.presentation.page != .playlists }
+    // ACTUAL_SELECTION_COMMANDS
     var selectionReads = 0, favoriteStateReads = 0
-    var selection: [WallpaperContentItem] {
-        selectionReads += 1
-        return workspace.presentation.queryResult.items.filter { workspace.presentation.selectionState.references.contains($0.reference) }
-    }
     var canFavorite: Bool { canOrganize && !selection.isEmpty }
     var favoriteIsRemoving = false
     var favoriteActionState: (canExecute: Bool, isRemoving: Bool, title: String) {
@@ -78,9 +74,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
     var removalTitle: String { workspace.presentation.page == .favorites ? "取消收藏" : "移除所选" }
     init(_ workspace: WallpaperLibraryWorkspace) { self.workspace = workspace }
     func importFiles() { imports += 1 }
-    func toggleSelectionMode() {
-        _ = workspace.presentation.setSelection([], isSelecting: !workspace.presentation.selectionState.isSelecting)
-    }
+    var onCloseInspector: (() -> Void)?
     var removalReceipts: [[WallpaperReference]] = []
     func remove(_ items: [WallpaperContentItem]? = nil, from page: WallpaperLibraryPage? = nil) {
         removals += 1; removalReceipts.append((items ?? selection).map(\.reference))
@@ -538,6 +532,14 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         checks["local-filter-clear-preserves-search-sort-and-density-without-closing"] = popup.isShown
             && workspace.presentation.queryState == beforeNativeFilters && !buttons.first { $0.title == "清空筛选" }!.isEnabled
         let closed = await FilterPopoverReceipt().receive(NSPopover.didCloseNotification, object: popup) { page(.downloads) }
+        let downloadedPair: Set<WallpaperReference> = [steam.reference, pixabay.reference]
+        checks["downloads-accepts-multi-source-selection"] = commands.canToggleSelection
+            && workspace.presentation.setSelection(downloadedPair, isSelecting: true)
+            && Set(commands.selection.map(\.reference)) == downloadedPair
+        controller.refresh()
+        checks["downloads-keeps-batch-commands"] = item("select").isEnabled && item("remove").isEnabled && item("favorite").isEnabled
+        _ = workspace.presentation.setSelection([])
+        controller.refresh()
         let afterFilterPageChange = workspace.presentation.queryState
         buttons.first { $0.title == "Pixabay" }!.performClick(nil)
         checks["switching-page-closes-the-local-filter-and-revokes-its-old-checkboxes"] = closed === popup && !popup.isShown
@@ -647,6 +649,10 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         returnAction = { returns += 1 }; controller.refresh()
         _ = try await collections.perform(.addMembers(freshList, [video.organizationItem], Date())); workspace.refresh()
         _ = workspace.presentation.setSelection([video.reference], focused: video.reference, isSelecting: false); controller.refresh()
+        commands.isApplyingUndo = true
+        checks["read-only-playlist-omits-edit-commands"] = menu("more").items.map(\.title) == ["固定内容操作"]
+        commands.isApplyingUndo = false
+        checks["editable-playlist-restores-edit-commands"] = menu("more").items.count == 6
         let customPlaylistMenu = menu("more").items.first { $0.title == "添加到列表" }!.submenu!
         let choicesBefore = commands.playlistChoices
         invoke(customPlaylistMenu, "固定播放列表")
@@ -722,6 +728,17 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         SteamWorkshopBrowseControls.latest.titleUpdateHandler?("迟到的作者标题")
         checks["returning-to-discovery-reads-current-source-facts-instead-of-a-held-title-string"] = titleMetadataMatches("创意工坊")
         let sourceItem = item("fixture-steam-search")
+        let browseItems = controller.toolbar.items.map(\.itemIdentifier)
+        checks["workshop-browse-omits-select-and-its-spacer"] = browseItems.drop(while: { $0 != .flexibleSpace })
+            .dropFirst().elementsEqual(SteamWorkshopBrowseControls.latest.browserIdentifiers)
+        let online = WallpaperReference(provider: .steamWorkshop, sourceID: "not-downloaded")
+        checks["workshop-rejects-range-and-mode-even-for-downloads"] = !commands.canToggleSelection
+            && !workspace.presentation.setSelection([steam.reference], isSelecting: true)
+            && !workspace.presentation.setSelection([online, steam.reference])
+            && workspace.presentation.setSelection([steam.reference], focused: steam.reference)
+        controller.refresh()
+        checks["workshop-focus-keeps-single-item-toolbar"] = controller.toolbar.items.map(\.itemIdentifier) == browseItems
+            && item("fixture-steam-search") === sourceItem && commands.selection.isEmpty
         let staleSteamZoom = SteamWorkshopBrowseControls.latest.makeZoomAction?(1)
         controller.focusSearch(); controller.performZoom(delta: 1)
         checks["workshop-retains-original-items-and-search-with-one-page-column-owner"] = SteamWorkshopBrowseControls.latest.focused == 1
@@ -737,6 +754,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         checks["workshop-reentry-reuses-original-source-control-identity"] = item("fixture-steam-search") === sourceItem
         page(.pixabay)
         let pixabayOrder = controller.toolbar.items.map(\.itemIdentifier)
+        checks["pixabay-omits-select"] = !commands.canToggleSelection && !pixabayOrder.contains { $0.rawValue == "select" }
         checks["real-pixabay-toolbar-places-sort-before-filter"] = pixabayOrder.firstIndex(of: .pixabayOrder)! < pixabayOrder.firstIndex(of: .pixabayFilter)!
         controller.focusSearch(); controller.performZoom(delta: -1)
         checks["pixabay-retains-settings-filter-search-with-one-page-column-owner"] = PixabayBrowseControls.latest.focused == 1
@@ -746,6 +764,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         checks["active-pixabay-controls-recompute-shared-zoom-without-a-retired-category-width-owner"] = PixabayBrowseControls.latest.layoutUpdates == onlineBeforeResize + 1
         for imagePage in [WallpaperLibraryPage.wallhaven, .pixiv] {
             page(imagePage)
+            checks["online-image-omits-select-\(imagePage.persistenceKey)"] = !commands.canToggleSelection && !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "select" }
             let focused = OnlineImageToolbarController.latest.focused
             controller.focusSearch()
             checks["online-image-browser-uses-source-items-and-search-\(imagePage.persistenceKey)"] = titleMetadataMatches(imagePage.title())
@@ -939,6 +958,21 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         _ = menu("sort")
         checks["native-overflow-preserves-menu-representation-and-enabled-sort-actions"] = (controller.toolbar.visibleItems?.count ?? 0) < controller.toolbar.items.count
             && nativeSort.menuFormRepresentation?.submenu === (nativeSort.view as! NSButton).menu && (nativeSort.view as! NSButton).menu!.items.contains { $0.title == "文件名称" && $0.isEnabled }
+        for local in [WallpaperLibraryPage.videos, .images, .downloads, .recent, .favorites, .playlist(longList)] {
+            page(local)
+            _ = workspace.presentation.setSelection([])
+            controller.refresh()
+            let entered = trigger("select") && workspace.presentation.selectionState.isSelecting
+            controller.refresh()
+            checks["local-multiple-selection-\(local.persistenceKey)"] = entered && trigger("select")
+                && !workspace.presentation.selectionState.isSelecting
+        }
+        for single in [WallpaperLibraryPage.workshop, .pixabay, .wallhaven, .pixiv, .playlists] {
+            page(single)
+            commands.toggleSelectionMode()
+            checks["single-item-page-rejects-toggle-\(single.persistenceKey)"] = !workspace.presentation.selectionState.isSelecting
+                && !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "select" }
+        }
         checks["old-playlist-id-is-not-reused-after-reset"] = workspace.relationships.playlists.allSatisfy { $0.id != list }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }

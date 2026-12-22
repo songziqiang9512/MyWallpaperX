@@ -10,7 +10,6 @@ import Combine
     let steam: SteamWorkshopService
     let pixabay: PixabayService
     let hostWindow: () -> NSWindow?
-    private var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
     var onInspect: ((WallpaperContentItem, Bool) -> Void)?
     var onPreview: ((WallpaperContentItem, Bool) -> Void)?
     var onAddWallpapers: ((UUID) -> Void)?
@@ -38,23 +37,16 @@ import Combine
 
     var selection: [WallpaperContentItem] {
         let state = workspace.presentation.selectionState
-        guard !state.references.isEmpty else { return [] }
-        let remote = workspace.presentation.page.isRemoteBrowse
-        let rows = remote ? workspace.catalog.catalog.downloads : workspace.presentation.queryResult.items
-        // A remote action needs exactly as many matching published rows as selected IDs.
-        if remote, state.references.count >= rows.count {
-            guard state.references.count == rows.count else { return [] }
-            return rows.indices.allSatisfy { state.references.contains(rows[$0].providerReference) } ? rows : []
-        }
+        guard !state.references.isEmpty, workspace.presentation.page.supportsMultipleSelection else { return [] }
+        let rows = workspace.presentation.queryResult.items
         let only = state.references.count == 1 ? state.references.first : nil
         var selected: [WallpaperContentItem] = []
-        if !remote { selected.reserveCapacity(min(rows.count, state.references.count)) }
+        selected.reserveCapacity(min(rows.count, state.references.count))
         for index in rows.indices {
-            let reference = remote ? rows[index].providerReference : rows[index].reference
-            let matches = only.map { $0 == reference } ?? state.references.contains(reference)
-            if matches { selected.append(rows[index]) }
+            let reference = rows[index].reference
+            if only.map({ $0 == reference }) ?? state.references.contains(reference) { selected.append(rows[index]) }
         }
-        return !remote || selected.count == state.references.count ? selected : []
+        return selected
     }
     var canOrganize: Bool { workspace.presentation.canEditCollections && relationshipUndo?.undoManager.isApplyingTransaction != true }
     var availabilityChanges: AnyPublisher<Void, Never> {
@@ -62,7 +54,7 @@ import Combine
             ?? Empty<Void, Never>(completeImmediately: false).eraseToAnyPublisher()
     }
     var canImport: Bool { canOrganize && WallpaperLibraryImportCoordinator.permitsImport(to: workspace.presentation.page) }
-    var canToggleSelection: Bool { workspace.presentation.page != .playlists }
+    var canToggleSelection: Bool { workspace.presentation.page.supportsMultipleSelection }
     var canFavorite: Bool { favoriteActionState.canExecute }
     var favoriteActionState: WallpaperLibraryFavoriteActionState { favoriteActionState(for: selection) }
 
@@ -199,41 +191,9 @@ import Combine
     }
 
     func selectAll() {
-        guard canToggleSelection, !workspace.presentation.page.isRemoteBrowse else { return }
+        guard canToggleSelection else { return }
         let refs = Set(workspace.presentation.queryResult.items.map(\.reference))
         _ = workspace.presentation.setSelection(refs, focused: workspace.presentation.queryResult.items.first?.reference, isSelecting: true)
-    }
-
-    func browseSelectionMenu(for page: WallpaperLibraryPage, order: @escaping () -> [WallpaperReference]) -> () -> NSMenu? {
-        browseSelectionOrder[page] = order
-        return { [weak self] in
-            guard let self, workspace.presentation.page == page, workspace.presentation.selectionState.isSelecting else { return nil }
-            return makeBrowseSelectionMenu()
-        }
-    }
-
-    private func makeBrowseSelectionMenu() -> NSMenu {
-        let menu = NSMenu()
-        let page = workspace.presentation.page, session = workspace.presentation.selectionState.sessionID
-        let items = selection
-        let favorite = favoriteActionState(for: items)
-        if let action = makeFavoriteAction(resolved: (items, favorite)) {
-            menu.addItem(ActionMenuItem(title: favorite.title, symbol: favorite.isRemoving ? "heart.fill" : "heart", handler: action))
-        }
-        if items.allSatisfy({ $0.capabilities.contains(.organize) }),
-           let playlists = makePlaylistMenu(items.map(\.reference)) {
-            let item = NSMenuItem(title: String(localized: "Add to Playlist"), action: nil, keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: WallpaperLibrarySymbols.playlist, accessibilityDescription: nil)
-            item.submenu = playlists
-            menu.addItem(item)
-        }
-        menu.addItem(ActionMenuItem(title: String(localized: "Done"), symbol: "checkmark") { [weak self] in self?.toggleSelectionMode() })
-        menu.requireAppActionPermission { [weak self] in
-            guard let self, workspace.presentation.page == page,
-                  workspace.presentation.selectionState.sessionID == session else { return false }
-            return WallpaperLibrarySheetPresentation.permitsInput(in: hostWindow())
-        }
-        return menu
     }
 
     func toggleFavorite(_ references: [WallpaperReference]? = nil, expectingRemoval: Bool? = nil, tracksSelection: Bool = true) {
@@ -261,9 +221,7 @@ import Combine
 
     func makePlaylistMenu(_ references: [WallpaperReference]? = nil, permitsAction: (() -> Bool)? = nil,
                           tracksSelection: Bool = true) -> NSMenu? {
-        let requested = references ?? selection.map(\.reference)
-        let ordered = requested.count > 1 ? browseSelectionOrder[workspace.presentation.page]?() : nil
-        let resolved = ordered.flatMap { Set($0) == Set(requested) ? $0 : nil } ?? requested
+        let resolved = references ?? selection.map(\.reference)
         guard canOrganize, let items = resolveSelection(resolved), !items.isEmpty,
               items.allSatisfy({ $0.capabilities.contains(.organize) }), permitsAction?() != false else { return nil }
         let menu = NSMenu()

@@ -366,9 +366,8 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         }
     }
 
-    func updateBrowseSelection(highlighted: Bool, selecting: Bool) {
-        guard isMultiSelectMode != selecting || currentIsKeyboardFocused != highlighted else { return }
-        isMultiSelectMode = selecting
+    func updateBrowseSelection(highlighted: Bool) {
+        guard currentIsKeyboardFocused != highlighted else { return }
         currentIsKeyboardFocused = highlighted
         applyCurrentContent()
     }

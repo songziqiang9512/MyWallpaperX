@@ -24,11 +24,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     var onSelectionChange: ((PixabayVideoItem?) -> Void)? {
         didSet { currentGrid?.onSelectionChange = onSelectionChange }
     }
-    var makeSelectionMenu: (() -> NSMenu?)? {
-        didSet { currentGrid?.makeSelectionMenu = makeSelectionMenu }
-    }
     var selectedItem: PixabayVideoItem? { currentGrid?.selectedItem }
-    var orderedSelection: [WallpaperReference] { currentGrid?.orderedSelection ?? [] }
     var selectedPrimaryAction: (() -> Void)? { currentGrid?.selectedPrimaryAction }
     @discardableResult func inspectSelectedItem() -> Bool { currentGrid?.inspectSelectedItem() == true }
     var opensDetailsOnSingleClick: () -> Bool = { false } {
@@ -301,7 +297,6 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         grid.makeOrganization = makeOrganization
         grid.onInspect = onInspect
         grid.onSelectionChange = onSelectionChange
-        grid.makeSelectionMenu = makeSelectionMenu
         grid.opensDetailsOnSingleClick = opensDetailsOnSingleClick
         grid.preferredColumns = preferredColumns
         grid.onClipWidthChange = { [weak self, weak grid] width in

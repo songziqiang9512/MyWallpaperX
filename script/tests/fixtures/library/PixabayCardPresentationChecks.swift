@@ -238,22 +238,17 @@ import QuartzCore
         && selections.last! == nil && inspections.count == beforeSelectionDetails + 3, selectionReceipt())
     service.items = [final, neighbor, browserModel(603, thumbnail: nil)]
     guard waitUntil(2, { currentCard(601) != nil && currentCard(603) != nil }) else {
-        facts.expect("Pixabay-native-Shift-range-mounts-all-cards", false)
+        facts.expect("Pixabay-native-Shift-mounts-all-cards", false)
         return
     }
-    let beforeRange = (inspections.count, downloads.count, applications.count)
     mouse(601, count: 1)
     mouse(603, count: 1, modifiers: .shift)
-    key(36)
-    facts.expect("Pixabay-native-Shift-click-enters-range-without-single-actions",
-        selection.state.isSelecting && grid.orderedSelection.map(\.sourceID) == ["601", "602", "603"]
-        && grid.selectedItem == nil && currentCard(601)?.controlBar.detailButton.isEnabled == false
-        && (inspections.count, downloads.count, applications.count) == beforeRange)
+    facts.expect("Pixabay-native-Shift-click-keeps-single-item-actions",
+        !selection.state.isSelecting && selection.state.references.map(\.sourceID) == ["603"]
+        && grid.selectedItem?.id == 603 && currentCard(603)?.controlBar.detailButton.isEnabled == true)
     mouse(602, count: 1, modifiers: .shift)
-    facts.expect("Pixabay-native-next-Shift-click-contracts-from-original-anchor",
-        grid.orderedSelection.map(\.sourceID) == ["601", "602"])
-    key(53)
-    facts.expect("Pixabay-native-Escape-ends-range-selection", !selection.state.isSelecting && grid.orderedSelection.isEmpty)
+    facts.expect("Pixabay-native-next-Shift-click-replaces-focus",
+        !selection.state.isSelecting && selection.state.references.map(\.sourceID) == ["602"])
     #if compiler(>=6.4)
     if #available(macOS 27.0, *) {
         guard let refresh = grid.scrollView.refreshController, let action = refresh.action else {

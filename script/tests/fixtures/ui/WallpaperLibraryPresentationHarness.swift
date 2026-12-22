@@ -588,7 +588,7 @@ import Foundation
         resetModel.setDirectoryScrollAnchor(second, offset: 23, atTop: false)
         let oldVideoSession = resetModel.selectionState.sessionID
         resetModel.switchPage(.workshop)
-        resetModel.setSelection([steam], focused: steam, isSelecting: true)
+        resetModel.setSelection([steam], focused: steam)
         resetModel.setScrollAnchor(steam, offset: 8, atTop: true)
         let oldRemoteSession = resetModel.selectionState.sessionID
         try await controller.reset()

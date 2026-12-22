@@ -130,7 +130,6 @@ import Combine
         let browser = OnlineImageBrowserController(session: session, library: library,
             selection: workspace.presentation.selectionBinding(for: page))
         browser.animatesAuthorTransitions = animatesContentTransitions
-        let selectionMenu = commands.browseSelectionMenu(for: page, order: { [weak browser] in browser?.orderedSelection ?? [] })
         browser.opensDetailsOnSingleClick = { [weak self] in self?.opensDetailsOnSingleClick() == true }
         browser.onInspect = { [weak self] artwork in
             self?.inspector.inspectOnlineArtwork(artwork, onAuthor: { [weak self] author in
@@ -161,7 +160,6 @@ import Combine
         browser.isSwitching = { [weak self] in self?.isSwitching?($0) == true }
         browser.makeMenu = { [weak self] content in
             guard let self else { return nil }
-            if workspace.presentation.selectionState.isSelecting { return selectionMenu() }
             return content.flatMap { self.menu($0, source: source) }
         }
         browser.onClipWidthChange = { [weak self] _ in self?.onClipWidthChange?() }

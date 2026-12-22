@@ -245,12 +245,7 @@ import Combine
 
     private var identifiers: [NSToolbarItem.Identifier] {
         let page = workspace.presentation.page
-        var prefix: [NSToolbarItem.Identifier] = [.sidebarTrackingSeparator, Action.title.id, .flexibleSpace]
-        if page.isRemoteBrowse {
-            let selection: [[Action]] = workspace.presentation.selectionState.isSelecting
-                ? [[.select], [.favorite, .addToPlaylist]] : [[.select]]
-            prefix += grouped(selection) + [.space]
-        }
+        let prefix: [NSToolbarItem.Identifier] = [.sidebarTrackingSeparator, Action.title.id, .flexibleSpace]
         if page == .workshop {
             return prefix + steam.browserIdentifiers
         }
@@ -636,7 +631,7 @@ import Combine
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             for item in recent.items { recent.removeItem(item); menu.addItem(item) }
         }
-        if case .playlist(let id) = workspace.presentation.page {
+        if case .playlist(let id) = workspace.presentation.page, commands.canOrganize {
             let epoch = workspace.relationships.resetEpoch
             for (title, symbol, action) in [(String(localized: "Add Wallpaper…"), "plus", 0), (String(localized: "Edit Playlist…"), "pencil", 1), (String(localized: "Duplicate Playlist"), "doc.on.doc", 2), (String(localized: "Delete Playlist…"), "trash", 3)] {
                 menu.addItem(ActionMenuItem(title: title, symbol: symbol) { [weak commands] in

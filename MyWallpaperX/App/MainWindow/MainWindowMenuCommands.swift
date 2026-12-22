@@ -103,7 +103,7 @@ import AppKit
         case .favorite:
             item.representedObject = nil
             item.title = String(localized: "Favorite")
-            if page?.isRemoteBrowse == true, controller?.libraryPresentation.selectionState.isSelecting != true {
+            if page?.isRemoteBrowse == true {
                 guard let actions = controller?.selectedBrowserOrganizationActions(), actions.state.canFavorite else { return false }
                 item.title = actions.state.isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite")
                 item.representedObject = actions.onToggleFavorite
@@ -116,7 +116,7 @@ import AppKit
             return true
         case .addToPlaylist:
             item.representedObject = nil
-            if page?.isRemoteBrowse == true, controller?.libraryPresentation.selectionState.isSelecting != true {
+            if page?.isRemoteBrowse == true {
                 guard let actions = controller?.selectedBrowserOrganizationActions(), actions.state.canOrganize else { return false }
                 item.representedObject = { actions.onChoosePlaylist(nil) }
                 return true

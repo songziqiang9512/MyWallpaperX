@@ -82,7 +82,12 @@ nonisolated enum WallpaperLibraryPage: Hashable, Codable, Sendable {
         }
     }
 
-
+    var supportsMultipleSelection: Bool {
+        switch self {
+        case .videos, .images, .downloads, .recent, .favorites, .playlist: return true
+        case .workshop, .pixabay, .wallhaven, .pixiv, .playlists: return false
+        }
+    }
 }
 
 nonisolated enum WallpaperLibrarySort: String, Codable, Sendable {

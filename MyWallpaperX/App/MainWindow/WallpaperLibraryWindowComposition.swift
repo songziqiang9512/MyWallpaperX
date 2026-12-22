@@ -171,7 +171,6 @@ import Combine
         view.makeOrganization = { [weak self] in self?.remoteOrganization(for: $0) }
         view.makeInspectorActions = { [weak self] in self?.remoteInspectorActions(for: $0) }
         view.makeOrganizationMenu = { [weak self] in self?.remoteOrganizationMenu(for: $0) }
-        view.makeSelectionMenu = commands.browseSelectionMenu(for: .workshop, order: { [weak view] in view?.orderedSelection ?? [] })
         return view
     }()
     private lazy var steamBrowser = WallpaperLibraryViewController(steamBrowserContent)
@@ -186,7 +185,6 @@ import Combine
         view.onInspect = { [weak self] in self?.inspector.inspectPixabayItem($0) }
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
         view.onSelectionChange = { [weak self] in self?.inspector.syncPixabaySelection($0) }
-        view.makeSelectionMenu = commands.browseSelectionMenu(for: .pixabay, order: { [weak view] in view?.orderedSelection ?? [] })
         return view
     }()
     private lazy var pixabayBrowser = WallpaperLibraryViewController(pixabayBrowserContent)

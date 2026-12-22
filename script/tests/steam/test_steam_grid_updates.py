@@ -123,10 +123,12 @@ class SteamGridUpdateTests(unittest.TestCase):
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
                                     *map(str, sources), '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            proof = os.environ.get('MWX_STEAM_GRID_PROOF_DIR')
+            if proof:
+                Path(proof).mkdir(parents=True, exist_ok=True)
             with native_app_session():
                 run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=40)
-            if proof := os.environ.get('MWX_STEAM_GRID_PROOF_DIR'):
-                Path(proof).mkdir(parents=True, exist_ok=True)
+            if proof:
                 (Path(proof) / 'container-runtime.log').write_text(run.stdout + run.stderr)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn('checks 77 failures 0', run.stdout)

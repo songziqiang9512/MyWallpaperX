@@ -76,12 +76,8 @@ import Combine
     func scrollToTop() { if grid.isViewLoaded { grid.scrollToTop() } }
     var selectedContent: WallpaperContentItem? {
         let state = currentSelection()
-        guard !state.isSelecting, state.references.count == 1, let reference = state.references.first else { return nil }
+        guard state.references.count == 1, let reference = state.references.first else { return nil }
         return contentPositions[reference].map { projectedItems[$0] }
-    }
-    var orderedSelection: [WallpaperReference] {
-        let references = currentSelection().references
-        return Array(projectedItems.lazy.map(\.providerReference).filter(references.contains))
     }
     init(session: OnlineImageBrowserSession, library: OnlineImageLibrary,
          selection: WallpaperLibrarySelectionBinding) {
@@ -95,7 +91,8 @@ import Combine
         let root = OnlineImageBrowserRootView(tint: listThumbnailTintSource)
         root.onWillDraw = { [weak self] in self?.revealAuthorGridIfReady() }
         view = root
-            addChild(grid); grid.view.translatesAutoresizingMaskIntoConstraints = false
+        grid.allowsRangeSelection = false
+        addChild(grid); grid.view.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(grid.view)
         root.addSubview(emptyState)
         NSLayoutConstraint.activate([
@@ -118,17 +115,14 @@ import Combine
             session.refresh()
         }
         grid.onQuickLook = { [weak self] content in
-            guard let self, acceptsInput, !currentSelection().isSelecting else { return }; onPreview?(content)
+            guard let self, acceptsInput else { return }; onPreview?(content)
         }
         grid.onPrimaryAction = { [weak self] content in
             guard let self, acceptsInput else { return }; primary(content)?()
         }
         grid.onEscape = { [weak self] in
             guard let self, acceptsInput else { return }
-            let current = currentSelection()
-            if current.isSelecting {
-                _ = commitSelection(.init(sessionID: current.sessionID))
-            } else { onEscape?() }
+            onEscape?()
         }
         grid.onSelection = { [weak self] next in
             guard let self, acceptsInput, let receipt = commitSelection(next) else { return nil }
@@ -159,7 +153,7 @@ import Combine
         session.onBrowseContextChange = { [weak self] in
             guard let self else { return }
             let current = currentSelection()
-            guard current.isSelecting || !current.references.isEmpty || current.focusedReference != nil else { return }
+            guard !current.references.isEmpty || current.focusedReference != nil else { return }
             if commitSelection(.init(sessionID: current.sessionID)) != nil { onSelectionChange?(nil) }
         }
         session.onResetScroll = { [weak self] in
@@ -411,7 +405,7 @@ import Combine
         let request = artwork.flatMap { value in
             (value.thumbnailURL ?? value.previewURL).map { library.thumbnailRequest(url: $0, source: value.source) }
         }
-        card.configure(content: content, request: request, selected: state.isSelected, selecting: state.isSelecting,
+        card.configure(content: content, request: request, selected: state.isSelected, selecting: false,
             playing: isPlaying?(content.reference) == true,
             switching: isSwitching?(content.reference) == true,
             busy: artwork.map { library.progress[$0.firstAssetID] != nil } == true,

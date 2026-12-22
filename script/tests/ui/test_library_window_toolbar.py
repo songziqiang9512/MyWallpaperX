@@ -43,7 +43,13 @@ class LibraryWindowToolbarTests(unittest.TestCase):
         pixabay_source = pixabay.read_text()
         layout_start = pixabay_source.index('    let pixabayIdentifiers:')
         pixabay_layout = pixabay_source[layout_start:pixabay_source.index('\n    ]', layout_start) + len('\n    ]')]
-        observed = paths + [sheet, fixture, catalog, pixabay, Path(__file__).resolve(), ROOT / 'script/tests/support/native_app_harness.py']
+        commands = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCommands.swift'
+        command_source = commands.read_text()
+        selection = declaration(command_source, '    var selection: [WallpaperContentItem] {')
+        selection = selection.replace('{', '{\n        selectionReads += 1', 1)
+        selection += '\n' + declaration(command_source, '    var canToggleSelection: Bool {')
+        selection += '\n' + declaration(command_source, '    func toggleSelectionMode()')
+        observed = paths + [commands, sheet, fixture, catalog, pixabay, Path(__file__).resolve(), ROOT / 'script/tests/support/native_app_harness.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-window-toolbar-', dir='/private/tmp') as directory:
             work = Path(directory)
@@ -70,7 +76,8 @@ class LibraryWindowToolbarTests(unittest.TestCase):
                 + declaration(sheet.read_text(), '@MainActor class WallpaperLibraryModalPanel:') + '\n'
                 + declaration(sheet.read_text(), '@MainActor enum TrailingPanelMetrics') + '\n'
                 + declaration(pixabay.read_text(), 'extension NSToolbarItem.Identifier {') + '\n'
-                + fixture.read_text().replace('// ACTUAL_PIXABAY_IDENTIFIERS', pixabay_layout))
+                + fixture.read_text().replace('// ACTUAL_PIXABAY_IDENTIFIERS', pixabay_layout)
+                    .replace('    // ACTUAL_SELECTION_COMMANDS', selection))
             binary = prepare_native_app(work, 'LibraryWindowToolbar')
             resources = binary.parents[1] / 'Resources'
             resources.mkdir()

@@ -96,7 +96,6 @@ enum SteamWorkshopItemMenu {
     enum Context { case browser }
     var id = ""
     var keyboardFocused = false
-    var selecting = false
     private(set) var queued = false
     var organization: OrganizationPresentation?
     var playing = false
@@ -115,15 +114,14 @@ enum SteamWorkshopItemMenu {
                    onOpen: @escaping () -> Void, onDownload: @escaping () -> Void,
                    onSetAsWallpaper: @escaping () -> Void, onCancelDownload: @escaping () -> Void) {
         id = item.id; (view as! NSTextField).stringValue = item.id
-        updateBrowseSelection(highlighted: isKeyboardFocused, selecting: isMultiSelectMode)
+        updateBrowseSelection(highlighted: isKeyboardFocused)
         self.organization = organization
         playing = isPlaying
         queued = isQueued
     }
     func setQueuedForDownload(_ value: Bool) { queued = value }
-    func updateBrowseSelection(highlighted: Bool, selecting: Bool) {
+    func updateBrowseSelection(highlighted: Bool) {
         keyboardFocused = highlighted
-        self.selecting = selecting
     }
     func forceReloadPreview() {}
     func setPreviewVisible(_ value: Bool) {}
@@ -350,7 +348,7 @@ private final class SteamTopGapClip: NSClipView {
         grid.scrollView.onScrollSettled?()
         if service.continuationCalls != beforeExplicitScroll + 1 { failures.append("explicit scroll cannot resume filtered continuation") }
         let focusPath = IndexPath(item: 140, section: 0)
-        grid.focusItem(at: 140, action: .focus)
+        grid.focusItem(at: 140)
         settle { (grid.collectionView.item(at: focusPath) as? AppKitSteamWorkshopBrowserItem)?.keyboardFocused == true }
         verify("offscreen-keyboard-focus")
         if (grid.collectionView.item(at: focusPath) as? AppKitSteamWorkshopBrowserItem)?.keyboardFocused != true {
@@ -393,25 +391,32 @@ private final class SteamTopGapClip: NSClipView {
         grid.selectedPrimaryAction?.action()
         selectionFacts["single primary downloads the remote item and plays its published record"] =
             requestedDownloads == [all[1].id] && requestedPlayback == [all[1].id]
-        _ = grid.openItem(withID: all[3].id, opensDetails: false, extending: true)
-        let rangeSession = grid.collectionView.selectionState.sessionID
-        selectionFacts["shift selects an ordered closed range and withdraws single action"] =
-            grid.orderedSelection.map(\.sourceID) == Array(all[1...3].map(\.id)) && grid.selectedPrimaryAction == nil
+        let receipt = grid.collectionView.selectionState.sessionID
         service.displayedBrowserItems = Array(all.prefix(8))
         settle()
-        selectionFacts["page append keeps the range receipt"] = grid.collectionView.selectionState.sessionID == rangeSession
-        _ = grid.openItem(withID: all[6].id, opensDetails: false, extending: true)
-        selectionFacts["ordered range extends into appended page"] = grid.orderedSelection.map(\.sourceID) == all[1...6].map(\.id)
-        _ = grid.openItem(withID: all[2].id, opensDetails: false, extending: true)
-        selectionFacts["second extension shrinks back to same anchor"] = grid.orderedSelection.map(\.sourceID) == all[1...2].map(\.id)
+        selectionFacts["page append keeps the single-item receipt"] = grid.collectionView.selectionState.sessionID == receipt
+        let shifted = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 0,
+            windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 124)!
+        _ = grid.steamWorkshopCollectionView(grid.collectionView, handleKey: shifted)
+        selectionFacts["shift-arrow moves only the single focus"] = grid.selectedItem?.id == all[2].id
+            && !grid.collectionView.selectionState.isSelecting && grid.collectionView.selectionState.references.count <= 1
+        _ = grid.openItem(withID: all[3].id, opensDetails: false)
         settle()
-        let selectedIDs = Set(all[1...2].map(\.id))
         let selectedCards = grid.collectionView.visibleItems().compactMap { $0 as? AppKitSteamWorkshopBrowserItem }
-        selectionFacts["visible native cells receive mode and selected identities"] =
-            selectedCards.filter(\.keyboardFocused).count == 2 && selectedCards.allSatisfy {
-                $0.selecting && $0.keyboardFocused == selectedIDs.contains($0.id)
-            }
+        selectionFacts["new single selection replaces previous focus"] = selectedCards.filter(\.keyboardFocused).map(\.id) == [all[3].id]
+            && grid.selectedPrimaryAction != nil && grid.collectionView.selectionState.references.map(\.sourceID) == [all[3].id]
+        let collection = grid.collectionView
+        let card = collection.item(at: IndexPath(item: 1, section: 0))!.view
+        let point = card.convert(NSPoint(x: card.bounds.midX, y: card.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let click = NSEvent.mouseEvent(with: type, location: point, modifierFlags: .shift, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+            if type == .leftMouseDown { collection.mouseDown(with: click) } else { collection.mouseUp(with: click) }
+        }
+        selectionFacts["shift click on a downloaded item stays single"] = !collection.selectionState.isSelecting
+            && collection.selectionState.references.map(\.sourceID) == [all[1].id] && grid.selectedPrimaryAction != nil
         grid.resetSelection()
+        selectionFacts["reset discards the previous card action"] = collection.selectionState.references.isEmpty && grid.selectedPrimaryAction == nil
         service.downloads = []
         failures += selectionFacts.filter { !$0.value }.map(\.key)
         let selectionData = try! JSONSerialization.data(withJSONObject: selectionFacts, options: [.sortedKeys])
@@ -470,8 +475,8 @@ private final class SteamTopGapClip: NSClipView {
         insetCheck("sameSourceSnapshotRestoresAcrossDifferentInsets", abs(safeViewport.minY - 420) < 1
             && abs(service.lastScrollOffset - 420) < 1)
         toolbar.isVisible = true; settle()
-        grid.focusItem(at: 140, action: .focus); settle()
-        grid.focusItem(at: 0, action: .focus); settle()
+        grid.focusItem(at: 140); settle()
+        grid.focusItem(at: 0); settle()
         if let frame = grid.flowLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame {
             insetCheck("keyboardFirstCardIsNotCoveredByToolbar", safeViewport.contains(frame))
         } else { insetCheck("keyboardFirstCardIsNotCoveredByToolbar", false) }
