@@ -4,29 +4,17 @@ nonisolated struct SceneScriptMediaFrameCoordinatorResult: Sendable {
     let vector: SceneScriptVectorFrameResult
     let string: SceneScriptStringFrameResult
     let scalar: SceneScriptScalarFrameResult
-    let materialFunctionMutations: [SceneScriptMaterialFunctionMutation]
-    let animationMutations: [SceneTimelinePlaybackMutation]
-    let layerMutations: [SceneScriptLayerMutation]
-    let mediaPlaybackCommands: [SceneScriptMediaPlaybackCommand]
     let ownerEffects: [SceneScriptOwnerEffects]
 
     init(
         vector: SceneScriptVectorFrameResult,
         string: SceneScriptStringFrameResult,
         scalar: SceneScriptScalarFrameResult,
-        materialFunctionMutations: [SceneScriptMaterialFunctionMutation],
-        animationMutations: [SceneTimelinePlaybackMutation],
-        layerMutations: [SceneScriptLayerMutation],
-        mediaPlaybackCommands: [SceneScriptMediaPlaybackCommand],
         ownerEffects: [SceneScriptOwnerEffects] = []
     ) {
         self.vector = vector
         self.string = string
         self.scalar = scalar
-        self.materialFunctionMutations = materialFunctionMutations
-        self.animationMutations = animationMutations
-        self.layerMutations = layerMutations
-        self.mediaPlaybackCommands = mediaPlaybackCommands
         self.ownerEffects = ownerEffects
     }
 }
@@ -173,10 +161,6 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
         var vector = VectorAccumulator()
         var string = StringAccumulator()
         var scalar = ScalarAccumulator()
-        var materialFunctionMutations: [SceneScriptMaterialFunctionMutation] = []
-        var animationMutations: [SceneTimelinePlaybackMutation] = []
-        var layerMutations: [SceneScriptLayerMutation] = []
-        var mediaPlaybackCommands: [SceneScriptMediaPlaybackCommand] = []
         var ownerEffects: [SceneScriptOwnerEffects] = []
         var priorVisibilityValues: [SceneDynamicTarget: Bool] = [:]
         for effect in priorOwnerEffects {
@@ -196,17 +180,6 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
         let observedVectorEvents = vectorProgram.observeMediaEvents(events)
         let observedStringEvents = stringProgram.observeMediaEvents(events)
         let observedScalarEvents = scalarProgram.observeMediaEvents(events)
-        func appendSideEffects(
-            materialFunctions: [SceneScriptMaterialFunctionMutation],
-            animations: [SceneTimelinePlaybackMutation],
-            layers: [SceneScriptLayerMutation],
-            ownedBy effects: [SceneScriptOwnerEffects]
-        ) {
-            materialFunctionMutations.appendFrameEffects(materialFunctions)
-            animationMutations.appendFrameEffects(animations)
-            layerMutations.appendFrameEffects(layers)
-            ownerEffects.appendFrameEffects(effects)
-        }
         for registration in registrations where !failedInitializations.contains(registration.target) {
             switch registration.family {
             case .vector:
@@ -225,13 +198,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                     userPropertiesJSON: userPropertiesJSON,
                     priorVisibilityValues: priorVisibilityValues
                 )
-                appendSideEffects(
-                    materialFunctions: frameResult.materialFunctionMutations,
-                    animations: frameResult.animationMutations,
-                    layers: frameResult.layerMutations,
-                    ownedBy: frameResult.ownerEffects
-                )
-                mediaPlaybackCommands.appendFrameEffects(frameResult.mediaPlaybackCommands)
+                ownerEffects.appendFrameEffects(frameResult.ownerEffects)
                 vector.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
@@ -252,12 +219,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                     observedMediaEvents: observedStringEvents,
                     audioSpectrum: audioSpectrum
                 )
-                appendSideEffects(
-                    materialFunctions: frameResult.materialFunctionMutations,
-                    animations: frameResult.animationMutations,
-                    layers: frameResult.layerMutations,
-                    ownedBy: frameResult.ownerEffects
-                )
+                ownerEffects.appendFrameEffects(frameResult.ownerEffects)
                 string.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
@@ -278,12 +240,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
                     observedMediaEvents: observedScalarEvents,
                     audioSpectrum: audioSpectrum
                 )
-                appendSideEffects(
-                    materialFunctions: frameResult.materialFunctionMutations,
-                    animations: frameResult.animationMutations,
-                    layers: frameResult.layerMutations,
-                    ownedBy: frameResult.ownerEffects
-                )
+                ownerEffects.appendFrameEffects(frameResult.ownerEffects)
                 scalar.merge(frameResult)
                 SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(frameResult.layerMutations,
                     into: &currentVectorInputs,
@@ -302,13 +259,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
             userPropertiesJSON: userPropertiesJSON,
             priorVisibilityValues: priorVisibilityValues
         )
-        appendSideEffects(
-            materialFunctions: remainingVector.materialFunctionMutations,
-            animations: remainingVector.animationMutations,
-            layers: remainingVector.layerMutations,
-            ownedBy: remainingVector.ownerEffects
-        )
-        mediaPlaybackCommands.appendFrameEffects(remainingVector.mediaPlaybackCommands)
+        ownerEffects.appendFrameEffects(remainingVector.ownerEffects)
         vector.merge(remainingVector)
         let remainingString = stringProgram.evaluate(
             inputs: stringInputs,
@@ -321,12 +272,7 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
             observedMediaEvents: observedStringEvents,
             audioSpectrum: audioSpectrum
         )
-        appendSideEffects(
-            materialFunctions: remainingString.materialFunctionMutations,
-            animations: remainingString.animationMutations,
-            layers: remainingString.layerMutations,
-            ownedBy: remainingString.ownerEffects
-        )
+        ownerEffects.appendFrameEffects(remainingString.ownerEffects)
         string.merge(remainingString)
         let remainingScalar = scalarProgram.evaluate(
             inputs: scalarInputs,
@@ -339,21 +285,12 @@ nonisolated final class SceneScriptMediaFrameCoordinator: @unchecked Sendable {
             observedMediaEvents: observedScalarEvents,
             audioSpectrum: audioSpectrum
         )
-        appendSideEffects(
-            materialFunctions: remainingScalar.materialFunctionMutations,
-            animations: remainingScalar.animationMutations,
-            layers: remainingScalar.layerMutations,
-            ownedBy: remainingScalar.ownerEffects
-        )
+        ownerEffects.appendFrameEffects(remainingScalar.ownerEffects)
         scalar.merge(remainingScalar)
         return .init(
             vector: vector.result,
             string: string.result,
             scalar: scalar.result,
-            materialFunctionMutations: materialFunctionMutations,
-            animationMutations: animationMutations,
-            layerMutations: layerMutations,
-            mediaPlaybackCommands: mediaPlaybackCommands,
             ownerEffects: ownerEffects
         )
     }

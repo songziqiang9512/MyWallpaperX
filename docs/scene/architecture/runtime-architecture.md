@@ -102,6 +102,8 @@ Direct model 的冷 MaterialPlan 从 descriptor 已准备材料链接固定首�
 
 Swift 动态层 owner 只借 LaunchContext 同一份不可变作者行缓冲，以可复用的 ID → 原行号定位和校验成员。行号不是绘制顺序；后继描述符／重排采用原值语义，销毁仍保留已预留作者 ID，防止当代动态层复用。C 目录、快照和回滚各自保原 owner。
 
+媒体事件和普通更新的帧协调只汇合有顺序的 owner bundles。图层、Timeline、材质函数与视频指令仍在所属 owner 的事务内，经原准入、命令排序、提交或回滚；协调结果不另存这些跨 owner 数组。每种值程序的帧报告及 transform overlay 保持原路径。
+
 <a id="script-model-data"></a>
 ### SceneScript 模型数据
 

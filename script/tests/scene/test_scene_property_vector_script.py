@@ -578,6 +578,8 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
                     "previewDidNotCommit", "throwUnpublished"):
             self.assertTrue(event[key], (key, event))
         self.assertEqual(event["nextFrame"], 0.75)
+        self.assertEqual(event["coordinatorCommands"], ["stop", "play"])
+        self.assertTrue(event["coordinatorCommandOwner"])
         self.assertEqual(event["coordinatorSettled"], 1)
         self.assertEqual(event["activeInit"], 0.2)
         self.assertEqual(event["activeUpdate"], 0.3)

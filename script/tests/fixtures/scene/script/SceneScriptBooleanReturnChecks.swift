@@ -195,7 +195,7 @@ enum SceneScriptBooleanReturnChecks {
             facts["coordinator-\(label)-uses-current-value"] = result.vector.failures.isEmpty
                 && result.vector.values[ownTarget] == .bool(expected)
                 && result.vector.values[healthyTarget] == .bool(true)
-                && result.layerMutations.allSatisfy { !$0.fields.contains(.visibility) }
+                && result.ownerEffects.flatMap(\.layerMutations).allSatisfy { !$0.fields.contains(.visibility) }
                 && fixture.vector.mediaOwnerRegistrations.contains {
                     $0.target == .layer(layerID: layerID, field: .origin)
                 }
@@ -388,7 +388,7 @@ enum SceneScriptBooleanReturnChecks {
             facts["callback-order-\(label)"] = result.vector.failures.isEmpty
                 && result.vector.values[target] == .bool(expected)
                 && result.vector.values[peerTarget] == .bool(true)
-                && result.layerMutations.allSatisfy { $0.layerID != 73 || !$0.fields.contains(.visibility) }
+                && result.ownerEffects.flatMap(\.layerMutations).allSatisfy { $0.layerID != 73 || !$0.fields.contains(.visibility) }
             fixture.vector.finalizeLayerMutations(committing: true)
             fixture.coordinator.finalizeInitializations()
         }
@@ -417,7 +417,7 @@ enum SceneScriptBooleanReturnChecks {
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-event-only-retains-real-setter"] = eventShown.vector.failures.isEmpty
             && eventShown.vector.values[target] == .bool(true) && eventShown.vector.values[peerTarget] == .bool(true)
-            && eventShown.layerMutations.contains { $0.layerID == 73 && $0.fields.contains(.visibility) && $0.visible }
+            && eventShown.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.fields.contains(.visibility) && $0.visible }
         eventOnly.vector.finalizeLayerMutations(committing: true)
         let eventIdle = coordinated(eventOnly.coordinator, inputs: inputs(true), time: 2,
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
@@ -429,7 +429,7 @@ enum SceneScriptBooleanReturnChecks {
             events: .init(playback: .init(state: 0, generation: 2), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-event-only-later-stop"] = eventHidden.vector.failures.isEmpty
             && eventHidden.vector.values[target] == .bool(false) && eventHidden.vector.values[peerTarget] == .bool(true)
-            && eventHidden.layerMutations.contains { $0.layerID == 73 && $0.fields.contains(.visibility) && !$0.visible }
+            && eventHidden.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.fields.contains(.visibility) && !$0.visible }
         eventOnly.vector.finalizeLayerMutations(committing: true)
 
         let destroyedCallback = try pipeline("export function update(current) { return true; }", playbackSource: """
@@ -439,8 +439,8 @@ enum SceneScriptBooleanReturnChecks {
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-self-destroy-survives-later-true"] = destroyedResult.vector.failures.isEmpty
             && destroyedResult.vector.values[target] == .bool(false) && destroyedResult.vector.values[peerTarget] == .bool(true)
-            && destroyedResult.layerMutations.filter { $0.layerID == 73 }.count == 1
-            && destroyedResult.layerMutations.contains { $0.layerID == 73 && $0.kind == .destroy }
+            && destroyedResult.ownerEffects.flatMap(\.layerMutations).filter { $0.layerID == 73 }.count == 1
+            && destroyedResult.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.kind == .destroy }
         destroyedCallback.vector.finalizeLayerMutations(committing: true)
 
         let callbackFields = try pipeline("""
@@ -457,10 +457,10 @@ enum SceneScriptBooleanReturnChecks {
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-other-fields-and-peer-survive-once"] = fieldResult.vector.failures.isEmpty
             && fieldResult.vector.values[target] == .bool(false) && fieldResult.vector.values[peerTarget] == .bool(true)
-            && fieldResult.layerMutations.filter { $0.layerID == 73 }.count == 1
-            && fieldResult.layerMutations.contains { $0.layerID == 73 && $0.fields == .origin && $0.origin == .init(17, 18, 19) }
-            && fieldResult.layerMutations.filter { $0.layerID == 74 }.count == 1
-            && fieldResult.layerMutations.contains { $0.layerID == 74 && $0.fields == [.origin, .visibility] && $0.visible && $0.origin == .init(2, 3, 4) }
+            && fieldResult.ownerEffects.flatMap(\.layerMutations).filter { $0.layerID == 73 }.count == 1
+            && fieldResult.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.fields == .origin && $0.origin == .init(17, 18, 19) }
+            && fieldResult.ownerEffects.flatMap(\.layerMutations).filter { $0.layerID == 74 }.count == 1
+            && fieldResult.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 74 && $0.fields == [.origin, .visibility] && $0.visible && $0.origin == .init(2, 3, 4) }
         callbackFields.vector.finalizeLayerMutations(committing: true)
 
         let failedCallback = try pipeline("""
@@ -474,7 +474,7 @@ enum SceneScriptBooleanReturnChecks {
             && failedResult.vector.values[target] == nil && failedResult.vector.failures[peerTarget] == nil
             && failedResult.vector.values[peerTarget] == .bool(true)
             && failedResult.ownerEffects.allSatisfy { $0.ownerTarget != target }
-            && failedResult.layerMutations.allSatisfy { $0.layerID != 73 }
+            && failedResult.ownerEffects.flatMap(\.layerMutations).allSatisfy { $0.layerID != 73 }
         failedCallback.vector.finalizeLayerMutations(committing: true)
 
         let retriedCallback = try pipeline("export function update(current) { return current; }", seed: false, playbackSource: """
@@ -492,16 +492,16 @@ enum SceneScriptBooleanReturnChecks {
         let retriedResult = coordinated(retriedCallback.coordinator, inputs: inputs(false), time: 2,
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-rejected-result-retries-same-event"] = provisionalCallback.vector.failures.isEmpty
-            && provisionalCallback.layerMutations.contains { $0.layerID == 73 && $0.origin == .init(0, 0, 1) }
+            && provisionalCallback.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.origin == .init(0, 0, 1) }
             && retriedResult.vector.failures.isEmpty && retriedResult.vector.values[target] == .bool(true)
             && retriedResult.vector.values[peerTarget] == .bool(true)
-            && retriedResult.layerMutations.contains { $0.layerID == 73 && $0.origin == .init(0, 0, 2) }
+            && retriedResult.ownerEffects.flatMap(\.layerMutations).contains { $0.layerID == 73 && $0.origin == .init(0, 0, 2) }
         retriedCallback.vector.finalizeLayerMutations(committing: true)
         let settledCallback = coordinated(retriedCallback.coordinator, inputs: inputs(true), time: 3,
             events: .init(playback: .init(state: 1, generation: 1), properties: nil, thumbnail: nil, timeline: nil))
         facts["callback-order-accepted-event-is-not-replayed"] = settledCallback.vector.failures.isEmpty
             && settledCallback.vector.values[target] == .bool(true)
-            && settledCallback.layerMutations.allSatisfy { $0.layerID != 73 || !$0.fields.contains(.origin) }
+            && settledCallback.ownerEffects.flatMap(\.layerMutations).allSatisfy { $0.layerID != 73 || !$0.fields.contains(.origin) }
         retriedCallback.vector.finalizeLayerMutations(committing: true)
         return facts
     }
@@ -516,7 +516,8 @@ enum SceneScriptBooleanReturnChecks {
         })
         templates[still] = .init(modelPath: still, renderSizeWH: [20, 10], autosize: true)
         func makeProgram(_ source: String, peer: String? = nil,
-                         configuration: SceneJSONValue? = nil) throws -> SceneScriptVectorProgram {
+                         configuration: SceneJSONValue? = nil) throws
+        -> (program: SceneScriptVectorProgram, authoredScene: SceneRenderDescriptor) {
             let domain = try SceneScriptQuickJSDomain()
             var scene = descriptor()
             scene.layers[0].initialConfiguration = configuration
@@ -542,8 +543,7 @@ enum SceneScriptBooleanReturnChecks {
                     properties: [:], authoredValue: .bool(false), valueType: .boolean,
                     wrapperKeys: ["script", "value"])
             }
-            return .compile(domain: domain, descriptor: scene, scriptBindings: bindings,
-                userPropertyDefinitions: [], generation: 73)
+            return (.compile(domain: domain, descriptor: scene, scriptBindings: bindings, userPropertyDefinitions: [], generation: 73), scene)
         }
         var facts: [String: Bool] = [:]
         for (index, seed) in [false, true].enumerated() {
@@ -552,7 +552,7 @@ enum SceneScriptBooleanReturnChecks {
                 "visible": .object(["script": .string("// inactive visibility\n/* raw authored data */"), "value": .bool(seed)]),
                 "solid": .object(["user": .string("unresolved-neighbor"), "value": .bool(!seed)]),
             ])
-            let program = try makeProgram("""
+            let (program, _) = try makeProgram("""
                 export function update(value) {
                     const inherited = thisScene.getInitialLayerConfig(thisLayer);
                     const before = JSON.stringify(inherited);
@@ -595,7 +595,7 @@ enum SceneScriptBooleanReturnChecks {
             ("truthy-object", "visible", "{value:{}}"), ("scalar-number", "solid", "1"),
             ("scalar-string", "visible", "'true'"),
         ] {
-            let program = try makeProgram("""
+            let (program, _) = try makeProgram("""
                 export function update(value) {
                     const provisional = thisScene.createLayer({name:'rejected-envelope-layer',image:'\(paths[0])'});
                     provisional.getVideoTexture().play();
@@ -626,7 +626,7 @@ enum SceneScriptBooleanReturnChecks {
         for (index, path) in paths.enumerated() {
             let argument = index == 0 ? "{image:'\(path)',name:'selected'}"
                 : "{name:'renamed',image:'models/'+'renamed-selection.json'}"
-            let program = try makeProgram("""
+            let (program, authoredScene) = try makeProgram("""
                 let previous, phase = 0;
                 export function update(value) {
                     ++phase;
@@ -649,8 +649,8 @@ enum SceneScriptBooleanReturnChecks {
                 }
                 """)
             facts["variant\(index)-prepared-without-video-prototype"] = program.definitions.count == 1
-                && program.descriptor.layers.count == 1 && program.descriptor.modelMaterialLinks.isEmpty
-                && program.descriptor.layers.allSatisfy { $0.imagePath != path }
+                && authoredScene.layers.count == 1 && authoredScene.modelMaterialLinks.isEmpty
+                && authoredScene.layers.allSatisfy { $0.imagePath != path }
             var bornIDs: Set<Int> = []
             for phase in 1...3 {
                 let result = evaluate(program, input: true, time: Double(phase))
@@ -675,7 +675,7 @@ enum SceneScriptBooleanReturnChecks {
             facts["variant\(index)-three-distinct-logical-consumers"] = bornIDs.count == 3
         }
         for path in ["models/not-prepared.json", unbound] {
-            let program = try makeProgram("""
+            let (program, _) = try makeProgram("""
                 export function update(value) {
                     if (thisScene.createLayer({image:'\(path)'}) !== null) throw Error('resource admission escaped');
                     return value;
@@ -687,7 +687,7 @@ enum SceneScriptBooleanReturnChecks {
                 && SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: result.ownerEffects).isEmpty
             program.finalizeLayerMutations(committing: true)
         }
-        let failed = try makeProgram("""
+        let (failed, _) = try makeProgram("""
             export function update(value) {
                 const layer = thisScene.createLayer('\(paths[0])');
                 layer.getVideoTexture().play(); throw Error('reject this owner');

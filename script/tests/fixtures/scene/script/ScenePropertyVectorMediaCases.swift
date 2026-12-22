@@ -167,7 +167,10 @@ extension Harness {
             scalarInputs: [passTimelineTarget: .scalar(0)], effectivePropertyValues: [:], frame: frame,
             userPropertiesJSON: "{}", events: .init(playback: nil, properties: nil,
                 thumbnail: .init(hasThumbnail: true, generation: 2), timeline: nil), audioSpectrum: .silent)
-        let coordinatedPreview = try eventRuntime.preview(coordinatedEvent.animationMutations, sceneTime: 3).get()
+        let coordinatedCommands = SceneScriptAnimationHandleBridge.orderedMutations(
+            in: coordinatedEvent.ownerEffects
+        )
+        let coordinatedPreview = try eventRuntime.preview(coordinatedCommands, sceneTime: 3).get()
         let coordinatedValue = coordinatedEvent.scalar.valuesForAdmission(timelineValues: coordinatedPreview, excluding: [])
         eventPipeline.finalizeLayerMutations(committing: false)
         let changedInit = valuePipeline(cachedSource.replacingOccurrences(
@@ -520,6 +523,10 @@ extension Harness {
                      "noCommandUnchanged": scalar(noCommandProjection[passTimelineTarget]) == 0,
                      "previewDidNotCommit": scalar(eventBeforeCommit[passTimelineTarget]) == 0,
                      "nextFrame": scalar(eventIdle.values[passTimelineTarget]),
+                     "coordinatorCommands": coordinatedCommands.map { String(describing: $0.command) },
+                     "coordinatorCommandOwner": coordinatedEvent.ownerEffects
+                        .filter { !$0.animationMutations.isEmpty }.map(\.ownerTarget) == [passTimelineTarget]
+                        && coordinatedCommands.allSatisfy { $0.target == passTimelineTarget },
                      "coordinatorSettled": scalar(coordinatedValue[passTimelineTarget]),
                      "activeInit": scalar(changedInitFirst.valuesForAdmission(timelineValues: eventPreview, excluding: [])[passTimelineTarget]),
                      "activeUpdate": scalar(transformed.valuesForAdmission(timelineValues: eventPreview, excluding: [])[passTimelineTarget]),
@@ -579,13 +586,13 @@ extension Harness {
             "orderedMediaFailures": { orderedResult.vector.failures.count
                 + orderedResult.string.failures.count
                 + orderedResult.scalar.failures.count },
-            "orderedLayerMutationOrder": { orderedResult.layerMutations.map(\.layerID) },
-            "orderedLayerMutationFields": { orderedResult.layerMutations.map {
+            "orderedLayerMutationOrder": { orderedResult.ownerEffects.flatMap(\.layerMutations).map(\.layerID) },
+            "orderedLayerMutationFields": { orderedResult.ownerEffects.flatMap(\.layerMutations).map {
                 $0.fields.contains(.visibility) && !$0.visible
             } },
             "orderedDuplicateVisibilityMutations": {
-                orderedDuplicate.layerMutations.filter { $0.fields.contains(.visibility) }.count },
-            "orderedDuplicateLayerMutations": { orderedDuplicate.layerMutations.count },
+                orderedDuplicate.ownerEffects.flatMap(\.layerMutations).filter { $0.fields.contains(.visibility) }.count },
+            "orderedDuplicateLayerMutations": { orderedDuplicate.ownerEffects.flatMap(\.layerMutations).count },
             "orderedNextGenerationTrace": {
                 string(orderedNextGeneration.string.values[stringTarget]) },
             "orderedNextGenerationVector": { vector(
@@ -596,15 +603,15 @@ extension Harness {
                 animatedAlphaTarget
             ]) },
             "orderedNextGenerationVisibilityMutations": {
-                orderedNextGeneration.layerMutations.filter { $0.fields.contains(.visibility) }.count },
-            "orderedNextGenerationLayerMutations": { orderedNextGeneration.layerMutations.count },
+                orderedNextGeneration.ownerEffects.flatMap(\.layerMutations).filter { $0.fields.contains(.visibility) }.count },
+            "orderedNextGenerationLayerMutations": { orderedNextGeneration.ownerEffects.flatMap(\.layerMutations).count },
             "orderedInvalidatedValues": { orderedInvalidated.vector.values.count
                 + orderedInvalidated.string.values.count
                 + orderedInvalidated.scalar.values.count },
             "orderedInvalidatedFailures": { orderedInvalidated.vector.failures.count
                 + orderedInvalidated.string.failures.count
                 + orderedInvalidated.scalar.failures.count },
-            "orderedInvalidatedLayerMutations": { orderedInvalidated.layerMutations.count },
+            "orderedInvalidatedLayerMutations": { orderedInvalidated.ownerEffects.flatMap(\.layerMutations).count },
         ]
     }
 }

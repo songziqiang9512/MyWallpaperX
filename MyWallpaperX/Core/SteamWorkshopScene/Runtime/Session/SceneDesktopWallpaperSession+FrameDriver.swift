@@ -526,11 +526,7 @@ extension SceneDesktopWallpaperSession {
                     ),
                     materialFunctionMutations: [], animationMutations: [],
                     layerMutations: []
-                ),
-                materialFunctionMutations: [],
-                animationMutations: [],
-                layerMutations: [],
-                mediaPlaybackCommands: []
+                )
             )
         } else {
             coordinatedSceneScript = launchContext.frameSchema.mediaFrameCoordinator.evaluate(
