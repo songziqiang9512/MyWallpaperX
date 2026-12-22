@@ -288,6 +288,60 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         return descriptors
     }
 
+    static func watcherReopensReplacedDirectory(_ root: URL) throws {
+        let fm = FileManager.default, host = Host()
+        let directory = root.appendingPathComponent("watched-replacement")
+        let moved = root.appendingPathComponent("retired-directory")
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        let original = directory.appendingPathComponent("old.png")
+        try Data([1]).write(to: original)
+        let path = directory.resolvingSymlinksInPath().standardizedFileURL.path
+        let bag = ["selected": ["type": "directory", "mode": "fetchall", "value": path]]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: bag), as: UTF8.self)
+        host.currentRequest = .init(id: UUID(), rootURL: root, propertiesJSON: json, resourceGrants: [], resourceRevision: 1)
+        host.syncFetchAllDirectoryProperties()
+        spin("publish original and start observing") { host.directoryWatchersByDirectory[path] != nil }
+        let retired = host.directoryWatchersByDirectory[path]!
+        var originalStat = stat()
+        check(fstat(retired.fileDescriptor, &originalStat) == 0, "the first watcher owns an open file descriptor")
+        host.stopDirectoryWatchTimer()
+
+        // Wait for the real source to see a normal write before renaming it.
+        let written = directory.appendingPathComponent("ordinary.png")
+        try Data([2]).write(to: written)
+        spin("receive ordinary directory write") { host.changes.contains { $0.addedOrChangedFiles == [written.path] } }
+        check(host.directoryWatchersByDirectory[path] === retired, "an ordinary write does not reopen the directory")
+        host.stopDirectoryWatchTimer()
+
+        try fm.moveItem(at: directory, to: moved)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        let replacement = directory.appendingPathComponent("replacement.png")
+        try Data([3]).write(to: replacement)
+        spin("publish replacement contents after Darwin rename") {
+            host.changes.contains { $0.addedOrChangedFiles == [replacement.path]
+                && $0.removedFiles == [original.path, written.path].sorted() }
+        }
+        check(host.directoryWatchersByDirectory[path].map { $0 !== retired } == true,
+              "an unchanged path must reopen after a vnode leaves")
+        // A reused descriptor number is valid, but must no longer hold that vnode.
+        spin("close the departed vnode") {
+            var currentStat = stat()
+            return fstat(retired.fileDescriptor, &currentStat) != 0
+                || currentStat.st_dev != originalStat.st_dev || currentStat.st_ino != originalStat.st_ino
+        }
+        check(directoryFDs(directory).count == 1 && directoryFDs(moved).isEmpty,
+              "only the replacement directory should own a live watcher")
+        host.stopDirectoryWatchTimer()
+
+        let later = directory.appendingPathComponent("after-replacement.png")
+        try Data([4]).write(to: later)
+        spin("receive new vnode events without fallback polling") { host.changes.contains { $0.addedOrChangedFiles == [later.path] } }
+        check(host.changes.filter { $0.addedOrChangedFiles == [later.path] }.count == 1,
+              "the new directory should publish its next delta once")
+        host.currentRequest = nil
+        spin("close the replacement descriptor") { directoryFDs(directory).isEmpty }
+    }
+
     static func watcherLifecycle(_ host: Host, root: URL, directory: URL, alias: URL) throws {
         let fm = FileManager.default
         let project = root.appendingPathComponent("project")
@@ -608,6 +662,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         try slowScanAndChurn(cwd)
 #if os(macOS)
         try watcherLifecycle(host, root: cwd, directory: directory, alias: aliasForSharedScan)
+        try watcherReopensReplacedDirectory(cwd)
 #endif
         print("web-directory-sync-pass")
     }

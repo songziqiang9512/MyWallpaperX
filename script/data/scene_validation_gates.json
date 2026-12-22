@@ -4785,6 +4785,16 @@
       ]
     },
     {
+      "id": "web-fetchall-directory-watcher",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift",
+        "script/tests/web/test_web_directory_sync.py"
+      ],
+      "modules": [
+        "test_web_directory_sync"
+      ]
+    },
+    {
       "id": "playback-process-isolation",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/*.swift",

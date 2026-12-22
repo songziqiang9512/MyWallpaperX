@@ -18,8 +18,16 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             queue: .main
         )
         let watcher = DirectoryWatcher(fileDescriptor: fileDescriptor, source: source)
-        source.setEventHandler { [weak self] in
-            self?.pollFetchAllDirectoryProperties()
+        source.setEventHandler { [weak self, weak watcher] in
+            guard let self, let watcher,
+                  self.directoryWatchersByDirectory[canonicalPath] === watcher else { return }
+            let events = watcher.source.data
+            if !events.isDisjoint(with: [.delete, .rename, .revoke]) {
+                // A vnode can leave while the selected path stays the same.
+                // The next authorized scan must open the path again.
+                self.stopDirectoryWatcher(at: canonicalPath)
+            }
+            self.pollFetchAllDirectoryProperties()
         }
         source.setCancelHandler {
             close(fileDescriptor)
