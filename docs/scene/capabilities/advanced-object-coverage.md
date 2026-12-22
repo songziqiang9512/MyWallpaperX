@@ -467,6 +467,8 @@ MDLA 和 MDMP 以四字节关联值的位模式配对，同一值按 Float32 解
 
 坏结构/骨/矩阵仍沿原资源局部失败与 bind/parent fallback，不能因允许重名而吞掉坏记录。未找到名称继续使用原 fallback；独立健康模型和层不受影响。本批不新增数字挂点 Script API、不改 BoneCatalog 的名称规则、不解其他样本运动幅度，也不迁移矩阵 owner。首条规则的官方依据限定为固定客户端的同名记录、顺序互换及名称/资源改名对照，资格与未覆盖版本归[运行证据](runtime-evidence-current.md#puppet-attachments)。
 
+骨骼 bind/可选 reference 与挂点矩阵在各 Reader 已验证的 64 字节记录内一次借用原缓冲，按列读取 16 个小端 Float；不为各分量创建 Data 子区间。有限、仿射末行归正、原错误归属、记录顺序及骨骼乘法顺序不变。
+
 验收复用真实 Reader/Descriptor/PoseProjection/WorldResolver：唯一名不变、首尾重名保序、交换后跟新首条、改名及等价父子仿射表达式、缺名与坏记录反例；cold bind 和不同动画 phase 的 live 投影采用同一记录，父 TRS 与原 Y 基闭合。再核原作者头部的实际几何与最终画面，以及未参与修复的唯一名挂点作者。若必须改坐标或引入新准备状态，先修订本设计，不能按名字、资源、偏移或截图选择算法。
 
 <a id="clipping"></a>

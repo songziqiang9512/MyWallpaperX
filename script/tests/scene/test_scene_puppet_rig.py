@@ -248,6 +248,8 @@ class SceneMdlPuppetRigReaderTests(unittest.TestCase):
         for values in noisy_matrices:
             values[3], values[7], values[11], values[15] = 1e-4, -1e-4, 2**-15, 1 - 2**-15
         cls.fixtures["affine-noise-bind.mdl"] = build_rig_mdl(bind_matrices=noisy_matrices)
+        cls.fixtures["affine-noise-bind-unaligned.mdl"] = build_rig_mdl(
+            bind_matrices=noisy_matrices, bone_names=("root renamed", "节点"))
         cls.fixtures["affine-noise-reference.mdl"] = build_rig_mdl(**legacy,
             skeleton_tail=b"\0\0\1" + struct.pack("<32f", *noisy_matrices[0], *noisy_matrices[1]))
         for component, value in ((3, .0002), (7, -.0002), (11, .0002), (15, 1.0002)):
@@ -420,6 +422,7 @@ class SceneMdlPuppetRigReaderTests(unittest.TestCase):
 
     def test_accepted_bind_and_reference_noise_becomes_exactly_affine_without_changing_other_components(self):
         for name, field in (("affine-noise-bind.mdl", "bindMatrices"),
+                            ("affine-noise-bind-unaligned.mdl", "bindMatrices"),
                             ("affine-noise-reference.mdl", "referenceMatrices")):
             with self.subTest(name=name):
                 row = self.results[name]

@@ -65,7 +65,8 @@ enum Harness {
     static func main() throws {
         var results = [projectionControl()]
         for path in CommandLine.arguments.dropFirst() {
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let loaded = try Data(contentsOf: URL(fileURLWithPath: path))
+            let data = path.hasSuffix("-unaligned.mdl") ? (Data([0xA5]) + loaded).dropFirst() : loaded
             var entry: [String: Any] = ["file": (path as NSString).lastPathComponent]
             do {
                 let mesh = try SceneMdlPuppetMeshReader.read(data: data)
@@ -342,6 +343,7 @@ class SceneMdlPuppetMeshReaderTests(unittest.TestCase):
             bone_frames=[(-1, affine_bones[0]), (0, affine_bones[1])], attachment_local=socket)
         cls.fixtures["affine-noise-attachment.mdl"] = build_attachment_mdl(
             bone_frames=[(-1, noisy_bones[0]), (0, noisy_bones[1])], attachment_local=noisy_socket)
+        cls.fixtures["affine-noise-attachment-unaligned.mdl"] = cls.fixtures["affine-noise-attachment.mdl"]
         for component, value in ((3, .0002), (7, -.0002), (11, .0002), (15, 1.0002)):
             for source in ("bone", "attachment"):
                 bone, local = affine_bones[0].copy(), socket.copy()
@@ -688,6 +690,9 @@ class SceneMdlPuppetMeshReaderTests(unittest.TestCase):
         self.assertNotIn("attachmentError", noisy)
         self.assertEqual(noisy["attachments"], clean["attachments"])
         self.assertEqual(noisy["dynamicAttachmentMatrices"], clean["dynamicAttachmentMatrices"])
+        unaligned = self.results["affine-noise-attachment-unaligned.mdl"]
+        self.assertEqual(unaligned["attachments"], noisy["attachments"])
+        self.assertEqual(unaligned["dynamicAttachmentMatrices"], noisy["dynamicAttachmentMatrices"])
         for attachment in noisy["attachments"]:
             for field in ("modelLocalFrame", "modelFrame", "sceneFrame"):
                 self.assertEqual([attachment[field][i] for i in (3, 7, 11, 15)], [0, 0, 0, 1])

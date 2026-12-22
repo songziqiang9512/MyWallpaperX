@@ -532,14 +532,19 @@ nonisolated enum SceneMdlPuppetRigReader {
         at offset: Int,
         boneIndex: Int
     ) throws -> [Float] {
-        var values: [Float] = []
-        values.reserveCapacity(16)
-        for component in 0 ..< 16 {
-            let value = readFloat(data, at: offset + component * 4)
-            guard value.isFinite, abs(value) <= maxAbsoluteMatrixValue else {
-                throw SceneMdlPuppetRigReadError.invalidBindMatrix(boneIndex)
+        // The caller has already bounded the full 64-byte record.
+        var values: [Float] = try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            var matrix: [Float] = []
+            matrix.reserveCapacity(16)
+            for index in 0..<16 {
+                let bits = bytes.loadUnaligned(fromByteOffset: offset + index * 4, as: UInt32.self)
+                let value = Float(bitPattern: UInt32(littleEndian: bits))
+                guard value.isFinite, abs(value) <= maxAbsoluteMatrixValue else {
+                    throw SceneMdlPuppetRigReadError.invalidBindMatrix(boneIndex)
+                }
+                matrix.append(value)
             }
-            values.append(value)
+            return matrix
         }
         let epsilon: Float = 0.0001
         guard abs(values[3]) <= epsilon,
