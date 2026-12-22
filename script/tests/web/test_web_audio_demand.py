@@ -428,8 +428,13 @@ class WebAudioDemandTests(unittest.TestCase):
     def test_legacy_media_demand_retains_getter_and_callback_order(self):
         bootstrap = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
         opening = bootstrap.index("  let wallpaperLastMediaDemand = '';")
-        ending = bootstrap.index("  let wallpaperMediaDemandRefreshQueued", opening)
-        production = bootstrap[opening:ending]
+        ending = bootstrap.index("  window.addEventListener('pagehide'", opening)
+        property_opening = bootstrap.index("  let wallpaperPropertyListenerValue =", 0, opening)
+        property_ending = bootstrap.index("  const wallpaperHostVolume =", property_opening)
+        setter_opening = bootstrap.index("  try {\n    Object.defineProperty(window, 'wallpaperPropertyListener',", ending)
+        setter_ending = bootstrap.index("  window.wallpaperSetPlaybackStateListener =", setter_opening)
+        production = (bootstrap[property_opening:property_ending] + bootstrap[opening:ending]
+                      + bootstrap[setter_opening:setter_ending])
         fixture = ROOT / "script/tests/fixtures/web/WebLegacyMediaDemandChecks.js"
         program = fixture.read_text(encoding="utf-8").replace("PRODUCTION", json.dumps(production))
         result = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)

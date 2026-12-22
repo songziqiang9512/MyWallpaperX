@@ -167,6 +167,7 @@ SCENARIOS = r'''
         case "remote": try await remoteProducer()
         case "legacy": try await legacyCallbacksAndEmptySession()
         case "cached-legacy": try await cachedLegacyOriginalObjectMutation()
+        case "reentrant-legacy": try await reentrantLegacyListenerReplacement()
         case "state": try await stateAndLifecycle()
         case "frames": try await framesAndNavigation()
         case "general-fps": try await generalFPSAcrossDocuments()
@@ -299,6 +300,33 @@ SCENARIOS = r'''
         _ = try await host.script("wallpaperPropertyListener = {}; true")
         try await host.wait(0.15)
         expect(service.subscriptions.isEmpty, "empty legacy object releases subscription")
+    }
+    static func reentrantLegacyListenerReplacement() async throws {
+        let host = PageHost(html: "<html><body></body></html>")
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("__myWallpaperHostFrameEndpointAck === true", label: "legacy endpoint acknowledged")
+        var demands: [Bool?] = []
+        host.adapter.systemMediaDemandHandler = { needsContent, _ in demands.append(needsContent) }
+        _ = try await host.script("""
+          window.reentrantLegacy = { reads: 0, retired: 0, currentStatus: 0 };
+          const current = { updateMediaStatus() { reentrantLegacy.currentStatus += 1; } };
+          wallpaperPropertyListener = {
+            get updateMediaProperties() {
+              if (++reentrantLegacy.reads === 1) wallpaperPropertyListener = current;
+              return () => { reentrantLegacy.retired += 1; };
+            }
+          };
+          true
+        """)
+        try await host.waitUntil("reentrantLegacy.currentStatus > 0", label: "current listener replays status")
+        try await host.wait(0.15)
+        let legacy = try await host.script("reentrantLegacy.reads === 2 && reentrantLegacy.retired === 0")
+        expect((legacy as? Bool) == true, "original getter count is preserved, but its retired callback is not replayed")
+        expect(demands == [false], "status-only replacement never starts a content subscription")
+        _ = try await host.script("wallpaperPropertyListener = {}; true")
+        try await host.wait(0.15)
+        expect(demands == [false, nil], "removing the final status callback withdraws the subscription")
     }
     static func cachedLegacyOriginalObjectMutation() async throws {
         let service = SystemMediaService.shared
@@ -865,6 +893,9 @@ class WebSystemMediaTests(unittest.TestCase):
 
     def test_cached_legacy_original_references_and_delete(self):
         self.scenario("cached-legacy")
+
+    def test_reentrant_legacy_listener_replacement(self):
+        self.scenario("reentrant-legacy")
 
     def test_legacy_callbacks_and_enabled_empty_session(self):
         self.scenario("legacy")

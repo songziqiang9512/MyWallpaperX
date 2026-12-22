@@ -278,6 +278,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   let wallpaperPropertyListenerValue = window.wallpaperPropertyListener && typeof window.wallpaperPropertyListener === 'object'
     ? window.wallpaperPropertyListener
     : {};
+  let wallpaperPropertyListenerRevision = 0;
   const wallpaperHostVolume = () => window.__myWallpaperLastHostVolume ?? window.__myWallpaperInitialVolume ?? 1;
   const activeWallpaperMedia = new Set();
   const mediaVolumeDescriptor = window.HTMLMediaElement
@@ -524,6 +525,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     }
   };
   let wallpaperLastMediaDemand = '';
+  let wallpaperForcedMediaDemandRevision;
   const wallpaperLegacyMediaChannels = {
     updateMediaStatus: 'status', updateMediaProperties: 'properties',
     updateMediaThumbnail: 'thumbnail', updateMediaTimeline: 'timeline', updateMediaPlayback: 'playback'
@@ -570,12 +572,16 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   };
   const wallpaperRefreshMediaDemand = (force) => {
     const legacy = wallpaperPropertyListenerValue || {};
+    const revision = wallpaperPropertyListenerRevision;
+    if (force) wallpaperForcedMediaDemandRevision = revision;
     wallpaperObserveLegacyMediaObject(legacy);
     const callbacks = wallpaperLegacyMediaNames.map((name) => {
       // Preserve the second accessor read when the first yields a function.
       try { return typeof legacy[name] === 'function' ? legacy[name] : null; }
       catch (_) { return null; }
     });
+    // Getters can synchronously install another listener, even A → B → A.
+    if (revision !== wallpaperPropertyListenerRevision) return;
     let needsMedia = mediaPropertiesListeners.length > 0 || mediaThumbnailListeners.length > 0
       || mediaTimelineListeners.length > 0 || mediaPlaybackListeners.length > 0;
     let hasLegacyStatus = false;
@@ -597,15 +603,21 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     wallpaperLastLegacyMediaObject = legacy;
     wallpaperLastLegacyMediaCallbacks = callbacks;
     const token = window.__myWallpaperHostFrameEndpointToken;
+    if (revision !== wallpaperPropertyListenerRevision) return;
+    // If a forced hello refresh was replaced, the current refresh owns its reply.
+    // Same-object nested reads keep their original non-forced behavior.
+    const shouldForce = force || (wallpaperForcedMediaDemandRevision !== undefined
+      && wallpaperForcedMediaDemandRevision !== revision);
+    if (shouldForce) wallpaperForcedMediaDemandRevision = undefined;
     if (token) {
       const signature = token + ':' + active + ':' + needsMedia;
-      if (force || signature !== wallpaperLastMediaDemand) {
+      if (shouldForce || signature !== wallpaperLastMediaDemand) {
         try {
           window.webkit.messageHandlers.wallpaperHostFrameEndpoint.postMessage({
             type: 'mediaDemand', nonce: window.__myWallpaperHostFrameDocumentNonce,
             token, active, needsMedia
           });
-          wallpaperLastMediaDemand = signature;
+          if (revision === wallpaperPropertyListenerRevision) wallpaperLastMediaDemand = signature;
         } catch (_) {}
       }
     }
@@ -613,6 +625,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     // track/generation has not changed. Commit identities/demand before invoking
     // author code: a callback can synchronously remove or replace its own object.
     for (const [name, callback] of newlyRegistered) {
+      if (revision !== wallpaperPropertyListenerRevision) break;
       try { callback.call(legacy, window.__myWallpaperMediaState[wallpaperLegacyMediaChannels[name]]); } catch (_) {}
     }
   };
@@ -796,6 +809,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
       },
       set(value) {
         if (!value || typeof value !== 'object') return;
+        if (value !== wallpaperPropertyListenerValue) ++wallpaperPropertyListenerRevision;
         wallpaperPropertyListenerValue = value;
         wallpaperRefreshMediaDemand();
         scheduleWallpaperPropertyListenerReplay();
