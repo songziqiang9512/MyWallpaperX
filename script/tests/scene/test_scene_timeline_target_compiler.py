@@ -937,6 +937,30 @@ class SceneTimelineTargetCompilerTests(unittest.TestCase):
         self.assertEqual(rejected["bindings"], [])
         self.assertAlmostEqual(rejected["cameraMipZoom"], 0.7)
 
+    def test_author_order_preserves_distinct_draw_root_and_child_sequences(self) -> None:
+        scene = {"objects": [
+            {"id": 40, "parent": 9}, {"id": 70}, {"id": 11, "parent": 9},
+            {"id": 9}, {"id": 33, "parent": 88},
+            {"id": 77, "parent": 70}, {"id": 5}, {"id": 90, "parent": 90},
+        ]}
+        def topology(value, name):
+            path = Path(self.temporary_directory.name) / f"{name}.json"
+            path.write_text(json.dumps(value), encoding="utf-8")
+            completed = subprocess.run([str(self.binary), str(path), "authored-topology"],
+                                       check=True, capture_output=True, text=True)
+            return json.loads(completed.stdout)
+
+        result = topology(scene, "distinct-author-topology")
+        self.assertEqual(result["layerOrder"], [40, 70, 11, 9, 33, 77, 5, 90])
+        self.assertEqual(result["drawOrder"], result["layerOrder"])
+        self.assertEqual(result["roots"], [70, 9, 5])
+        self.assertEqual(result["children"], {
+            "40": [], "70": [77], "11": [], "9": [11, 40],
+            "33": [], "77": [], "5": [], "90": [90],
+        })
+        self.assertEqual(topology({"objects": []}, "empty-author-topology"),
+                         {"layerOrder": [], "drawOrder": [], "roots": [], "children": {}})
+
     def test_multiple_camera_paths_and_unsafe_zoom_fail_closed(self) -> None:
         camera = copy.deepcopy(next(
             item for item in SCENE_FIXTURE["objects"] if item["id"] == 66

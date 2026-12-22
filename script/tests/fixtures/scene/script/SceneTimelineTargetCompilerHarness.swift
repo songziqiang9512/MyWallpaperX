@@ -98,6 +98,18 @@ enum Harness {
             return
         }
         var descriptor = try makeDescriptor(document: document, sceneURL: sceneURL)
+        if CommandLine.arguments.last == "authored-topology" {
+            let topology: [String: Any] = [
+                "layerOrder": descriptor.layers.map(\.id),
+                "drawOrder": descriptor.renderOrderLayerIDs,
+                "roots": descriptor.rootLayerIDs,
+                "children": Dictionary(uniqueKeysWithValues: descriptor.layers.map {
+                    (String($0.id), $0.childLayerIDs)
+                }),
+            ]
+            print(String(decoding: try JSONSerialization.data(withJSONObject: topology), as: UTF8.self))
+            return
+        }
         if CommandLine.arguments.last == "duplicate-timeline" {
             // Duplicate a prepared typed target, after the real Loader's distinct-ID gate.
             var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(descriptor)) as! [String: Any]

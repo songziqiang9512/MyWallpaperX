@@ -944,10 +944,10 @@
       "lastReviewed": "2026-12-22",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e09ebb8bacb36028c6681243a321a4785dad431240ec4e0165ef91aa6a4846bc",
+        "sourceSHA256": "d23098d56bd3ee77b878740a48472d8b142495e0febbd49f73538928e753b944",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。核首轮视频准备的借用范围、取消后真实完成以及原脚本域身份。另核 AssetCatalog 作者 shader 引用由合同／描述符／显式调试共用。",
-        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。首次视频内存对照为原 Session 与脚本化 Source，真实 AV/Metal 与进程占用待验。作者 shader 引用复核仅 Linux 受控资源与 Swift 原顺序，Apple 原生文件／首帧待验。"
+        "scope": "核对完成缓存淘汰与着色器保留规则，以及 Scene 启动 Graph PSO 请求顺序、资格与 PassEncoder 边界，独立 alpha/反馈的实际槽位证据。核首轮视频准备的借用范围、取消后真实完成以及原脚本域身份。另核 AssetCatalog 作者 shader 引用由合同／描述符／显式调试共用。 冷描述符复用原对象的临时索引，保持根层、绘制与子层次序及拒绝语义。",
+        "limitations": "Linux CPU 请求等价；未验 macOS/Metal 编译、实际缓存命中、首帧与作者像素。首次视频内存对照为原 Session 与脚本化 Source，真实 AV/Metal 与进程占用待验。作者 shader 引用复核仅 Linux 受控资源与 Swift 原顺序，Apple 原生文件／首帧待验。 冷对象索引不授实机首帧、Metal 或视觉结论。"
       }
     },
     {

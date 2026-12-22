@@ -125,9 +125,27 @@ nonisolated struct SceneRenderDescriptorBuilder {
         checkCancellation: (() throws -> Void)? = nil
     ) rethrows -> SceneRenderDescriptor? {
         try checkCancellation?()
-        guard Set(sceneDocument.objects.map(\.id)).count == sceneDocument.objects.count else {
-            return nil
+        // Keep the authored array as the object owner. Use compact indices for
+        // parent and attachment lookups, and reject duplicate IDs in that same pass.
+        let objects = sceneDocument.objects
+        var objectIndices: [Int: Int] = [:]
+        var rootLayerIDs: [Int] = []
+        var renderOrderLayerIDs: [Int] = []
+        var childIDsByParentID: [Int: [Int]] = [:]
+        if !objects.isEmpty {
+            objectIndices.reserveCapacity(objects.count)
+            renderOrderLayerIDs.reserveCapacity(objects.count)
         }
+        for (index, object) in objects.enumerated() {
+            guard objectIndices.updateValue(index, forKey: object.id) == nil else { return nil }
+            renderOrderLayerIDs.append(object.id)
+            if let parentID = object.parentID {
+                childIDsByParentID[parentID, default: []].append(object.id)
+            } else {
+                rootLayerIDs.append(object.id)
+            }
+        }
+        let sortedChildIDs = childIDsByParentID.mapValues { $0.sorted() }
         let modelMetadataByPath = Dictionary(
             uniqueKeysWithValues: assetCatalog.models.map {
                 ($0.relativePath, (cropOffsetXY: $0.cropOffsetXY,
@@ -147,18 +165,9 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 )
             }
         )
-        let objectsByID = Dictionary(
-            uniqueKeysWithValues: sceneDocument.objects.map { ($0.id, $0) }
-        )
         let solidModelPaths = Set(
             assetCatalog.models.filter(\.isSolidLayer).map { $0.relativePath.localizedLowercase }
         )
-        let childIDsByParentID = sceneDocument.objects.reduce(into: [Int: [Int]]()) { result, object in
-            guard let parentID = object.parentID else { return }
-            result[parentID, default: []].append(object.id)
-        }.mapValues { ids in
-            ids.sorted()
-        }
         let sourceModels = Dictionary(grouping: assetCatalog.models) {
             SceneModelResourceIdentity($0.relativePath).value
         }
@@ -188,7 +197,9 @@ nonisolated struct SceneRenderDescriptorBuilder {
             var visited: Set<Int> = [child.id]
             while let parentID = child.parentID {
                 guard child.attachmentName == nil, visited.insert(parentID).inserted,
-                      let parent = objectsByID[parentID], parent.effects.isEmpty else { return nil }
+                      let parentIndex = objectIndices[parentID] else { return nil }
+                let parent = objects[parentIndex]
+                guard parent.effects.isEmpty else { return nil }
                 switch contentKind(for: parent, solidModelPaths: solidModelPaths) {
                 case "container":
                     break
@@ -222,17 +233,22 @@ nonisolated struct SceneRenderDescriptorBuilder {
             transparentSorting: sceneDocument.general.transparentSorting,
             generalTimelines: sceneDocument.general.timelines,
             generalTimelineDiagnostics: sceneDocument.general.timelineDiagnostics,
-            layers: sceneDocument.objects.enumerated().map { index, object in
+            layers: objects.enumerated().map { index, object in
                 let utilityLayer = object.utilityLayer ?? framebufferSourceUtility(
                     for: object, document: sceneDocument,
                     models: sourceModels, materials: sourceMaterials,
-                    childIDsByParentID: childIDsByParentID,
-                    objectsByID: objectsByID
+                    childIDsByParentID: sortedChildIDs,
+                    objectIndices: objectIndices
                 )
                 let contentKind = utilityLayer?.kind.rawValue
                     ?? contentKind(for: object, solidModelPaths: solidModelPaths)
                 let modelMetadata = object.imagePath.flatMap { modelMetadataByPath[$0] }
                 let puppetMeshPath = modelMetadata?.puppetPath
+                let parentAttachmentBindFrame = object.attachmentName.flatMap { name in
+                    object.parentID.flatMap { objectIndices[$0] }
+                        .flatMap { objects[$0].imagePath }
+                        .flatMap { puppetAttachmentsByModelPath[$0]?[name] }
+                }
                 var layer = SceneRenderDescriptor.Layer(
                     id: object.id,
                     layerIndex: index,
@@ -270,13 +286,9 @@ nonisolated struct SceneRenderDescriptorBuilder {
                     dependencyLayerIDs: object.dependencyLayerIDs,
                     authoredDependencies: object.authoredDependencies,
                     parentID: object.parentID,
-                    childLayerIDs: childIDsByParentID[object.id] ?? [],
+                    childLayerIDs: sortedChildIDs[object.id] ?? [],
                     attachmentName: object.attachmentName,
-                    parentAttachmentBindFrame: attachmentBindFrame(
-                        for: object,
-                        objectsByID: objectsByID,
-                        attachmentsByModelPath: puppetAttachmentsByModelPath
-                    ),
+                    parentAttachmentBindFrame: parentAttachmentBindFrame,
                     puppetAnimationLayers: object.puppetAnimationLayers,
                     solid: object.solid,
                     visible: object.visible,
@@ -366,8 +378,8 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 }
                 return layer
             },
-            rootLayerIDs: sceneDocument.objects.filter { $0.parentID == nil }.map(\.id),
-            renderOrderLayerIDs: sceneDocument.objects.map(\.id),
+            rootLayerIDs: rootLayerIDs,
+            renderOrderLayerIDs: renderOrderLayerIDs,
             renderOrderPolicy: "source-order",
             modelMaterialLinks: modelMaterialLinks(
                 from: assetCatalog,
@@ -520,19 +532,6 @@ nonisolated struct SceneRenderDescriptorBuilder {
         return path.replacingOccurrences(of: "\\", with: "/").localizedLowercase
     }
 
-    nonisolated private func attachmentBindFrame(
-        for object: SceneDocument.SceneObject,
-        objectsByID: [Int: SceneDocument.SceneObject],
-        attachmentsByModelPath: [String: [String: [Float]]]
-    ) -> [Float]? {
-        guard let attachmentName = object.attachmentName,
-              let parentID = object.parentID,
-              let modelPath = objectsByID[parentID]?.imagePath else {
-            return nil
-        }
-        return attachmentsByModelPath[modelPath]?[attachmentName]
-    }
-
     nonisolated private func materialPassDescriptors(
         from catalog: SceneAssetCatalog,
         directStaticModelMaterialLinks: [SceneRenderDescriptor.ModelMaterialLink],
@@ -590,7 +589,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
         models: [String: [SceneAssetCatalog.ModelAsset]],
         materials: [String: [SceneAssetCatalog.MaterialAsset]],
         childIDsByParentID: [Int: [Int]],
-        objectsByID: [Int: SceneDocument.SceneObject]
+        objectIndices: [Int: Int]
     ) -> SceneUtilityLayer? {
         guard object.id >= 0,
               document.general.authoredOrthographicProjectionActive == false,
@@ -633,7 +632,9 @@ nonisolated struct SceneRenderDescriptorBuilder {
         var visited: Set<Int> = [object.id]
         while let id = parentID {
             guard visited.insert(id).inserted,
-                  let parent = objectsByID[id], parent.utilityLayer == nil else { return nil }
+                  let index = objectIndices[id] else { return nil }
+            let parent = document.objects[index]
+            guard parent.utilityLayer == nil else { return nil }
             parentID = parent.parentID
         }
         return .init(kind: .composition, copyBackground: true, passthrough: false,
