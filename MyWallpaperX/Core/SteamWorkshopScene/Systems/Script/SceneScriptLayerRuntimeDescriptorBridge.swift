@@ -260,26 +260,23 @@ nonisolated extension SceneScriptQuickJSDomain {
                     "SceneScript layer world transform is missing"
                 )
             }
-            let values = SceneScriptLayerWorldTransformProjection
-                .columnMajorValues(worldFrame)
-            guard values.count == 16, values.allSatisfy(\.isFinite) else {
+            let result = try SceneScriptLayerWorldTransformProjection.withColumnMajorValues(worldFrame) { values in
+                guard values.allSatisfy(\.isFinite) else {
 #if DEBUG
-                NSLog(
-                    "MWX DEBUG SCENE: phase=non-finite-world-transform layer=%d name=%@ values=%@",
-                    layer.id, layer.name ?? "",
-                    values.map { String(format: "%.6g", $0) }
-                        .joined(separator: ",")
-                )
+                    NSLog(
+                        "MWX DEBUG SCENE: phase=non-finite-world-transform layer=%d name=%@ values=%@",
+                        layer.id, layer.name ?? "",
+                        values.map { String(format: "%.6g", $0) }.joined(separator: ",")
+                    )
 #endif
-                throw SceneScriptScalarRuntimeFailure.invalidArgument(
-                    "SceneScript layer world transform is non-finite"
-                )
-            }
-            let result = values.withUnsafeBufferPointer { pointer in
-                mwx_scene_quickjs_domain_update_layer_world_transform(
+                    throw SceneScriptScalarRuntimeFailure.invalidArgument(
+                        "SceneScript layer world transform is non-finite"
+                    )
+                }
+                return mwx_scene_quickjs_domain_update_layer_world_transform(
                     handle,
                     UInt32(index),
-                    pointer.baseAddress,
+                    values.baseAddress,
                     &diagnostic,
                     diagnostic.count
                 )

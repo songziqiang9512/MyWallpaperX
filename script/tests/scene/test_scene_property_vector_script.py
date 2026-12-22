@@ -377,6 +377,9 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         completed.check_returncode()
         return json.loads(completed.stdout)
 
+    def test_world_matrix_publication_preserves_columns_peer_and_rollback(self) -> None:
+        self.assertEqual(self.result()["layerWorldMatrices"], [True] * 4)
+
     def test_layer_raw_color_uses_the_real_dynamic_bridge_and_preserves_rollback(self) -> None:
         for fact, passed in self.result()["rawLayerColors"].items():
             with self.subTest(fact=fact):

@@ -1,6 +1,75 @@
 import Foundation
+import simd
 
 extension Harness {
+    static func layerWorldMatrixCases(_ frame: SceneScriptFrameInput) throws -> [Bool] {
+        let descriptor = SceneRenderDescriptor(layers: [
+            .init(id: 1, layerIndex: 0, name: "Matrix owner", visible: true,
+                  originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], scaleHasScript: false, alpha: 1, effects: []),
+            .init(id: 2, layerIndex: 1, name: "Matrix peer", visible: true,
+                  originXYZ: [0, 0, 0], scaleXYZ: [1, 1, 1], scaleHasScript: false, alpha: 1, effects: []),
+        ])
+        let domain = try SceneScriptQuickJSDomain()
+        try domain.configureLayerCatalog(descriptor)
+        let owner = try SceneScriptValueOwner(domain: domain, source: """
+            let retained;
+            export function update(value) {
+              const first = thisLayer.getTransformMatrix().m;
+              const peer = thisScene.getLayerByID(2).getTransformMatrix().m;
+              const expected = [0.125,-0.125,0.25,0.375,0.5,0.625,-0.75,0.875,
+                1,1.125,1.25,-1.375,value === 1 ? 37.5 : 9.5,1.875,-2,-0];
+              if (first.length !== 16 || !expected.every((v,i) => Object.is(v, first[i])))
+                throw Error('incorrect matrix order, values or signed zero');
+              if (peer.length !== 16 || !expected.every((v,i) =>
+                Object.is(i === 12 ? -v : v, peer[i]))) throw Error('incorrect peer matrix');
+              if (!retained) retained = first;
+              if (retained[12] !== 37.5) throw Error('retained matrix changed');
+              return value;
+            }
+            """, target: .layer(layerID: 1, field: .alpha), valueType: .scalar,
+            effectNames: [], generation: 9, budget: .default)
+        func matrix(_ x: Float) -> simd_float4x4 {
+            .init(columns: (SIMD4(0.125,-0.125,0.25,0.375), SIMD4(0.5,0.625,-0.75,0.875),
+                            SIMD4(1,1.125,1.25,-1.375), SIMD4(x,1.875,-2,-0.0)))
+        }
+        func stage(_ x: Float, generation: UInt64) throws -> Bool {
+            var diagnostic = [CChar](repeating: 0, count: 512)
+            let begun = mwx_scene_quickjs_domain_begin_layer_snapshot(
+                domain.handle, generation, 0, &diagnostic, diagnostic.count)
+            guard begun == MWX_SCENE_QUICKJS_OK else { return false }
+            for index: UInt32 in [0, 1] {
+                let reused = mwx_scene_quickjs_domain_reuse_layer_runtime_fields(
+                    domain.handle, index, &diagnostic, diagnostic.count)
+                guard reused == MWX_SCENE_QUICKJS_OK else { return false }
+            }
+            try domain.publishLayerWorldTransforms(
+                [1: matrix(x), 2: matrix(-x)], descriptor: descriptor, diagnostic: &diagnostic)
+            return mwx_scene_quickjs_domain_commit_layer_snapshot(
+                domain.handle, &diagnostic, diagnostic.count) == MWX_SCENE_QUICKJS_OK
+        }
+        func read(_ value: Double) -> Bool {
+            let result = owner.evaluate(input: .scalar(value), frame: frame, scriptPropertiesJSON: "",
+                userPropertiesJSON: "{}", expectedGeneration: 9, interruptBudget: nil)
+            owner.commitLayerMutations()
+            return (try? result.get().value) == .scalar(value)
+        }
+        guard try stage(37.5, generation: 1) else { return [false] }
+        domain.finalizeCommittedLayerSnapshot()
+        let first = read(1)
+        guard try stage(9.5, generation: 2) else { return [first, false] }
+        domain.discardCommittedLayerSnapshot()
+        let afterDiscard = read(1)
+        guard try stage(9.5, generation: 3) else { return [first, afterDiscard, false] }
+        domain.finalizeCommittedLayerSnapshot()
+        let afterCommit = read(2)
+
+        let finiteEdge = Float.greatestFiniteMagnitude
+        let owned = SceneScriptLayerWorldTransformProjection.columnMajorValues(matrix(finiteEdge))
+        let expected: [Double] = [0.125,-0.125,0.25,0.375,0.5,0.625,-0.75,0.875,
+                                  1,1.125,1.25,-1.375,Double(finiteEdge),1.875,-2,-0.0]
+        return [first, afterDiscard, afterCommit, owned.map(\.bitPattern) == expected.map(\.bitPattern)]
+    }
+
     static func rawLayerColorCases(_ fixture: PropertyVectorFixture) -> [String: Bool] {
         let domain = try! SceneScriptQuickJSDomain()
         let resource = "models/raw-color.json"
