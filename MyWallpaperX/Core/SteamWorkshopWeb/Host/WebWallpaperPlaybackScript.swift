@@ -12,12 +12,13 @@ let webWallpaperPlaybackScript = #"""
   const clearTimer = window.clearTimeout.bind(window);
   const now = () => performance.now();
   const arm = (entry) => {
-    if (paused) return;
+    if (paused) { entry.nativeID = null; return; }
     // Only timers recover remaining delay; animation frames use the native callback stamp.
     if (!entry.frame) entry.started = now();
     const fire = (stamp) => {
-      entry.nativeID = null;
-      if (paused) return;
+      if (paused) { entry.nativeID = null; return; }
+      // undefined marks a callback in progress, null marks held work.
+      entry.nativeID = undefined;
       if (!entry.repeating) work.delete(entry.id);
       try {
         if (entry.frame) entry.callback.call(window, stamp);
@@ -44,7 +45,7 @@ let webWallpaperPlaybackScript = #"""
     id = Number(id);
     const entry = work.get(id);
     if (!entry) return;
-    if (entry.nativeID !== null) (entry.frame ? cancelRAF : clearTimer)(entry.nativeID);
+    if (entry.nativeID != null) (entry.frame ? cancelRAF : clearTimer)(entry.nativeID);
     work.delete(id);
   };
   window.requestAnimationFrame = callback => schedule(true, false, callback, 0, []);
@@ -168,7 +169,7 @@ let webWallpaperPlaybackScript = #"""
       paused = next;
       if (paused) {
         for (const entry of work.values()) {
-          if (entry.nativeID === null) continue;
+          if (entry.nativeID == null) continue;
           (entry.frame ? cancelRAF : clearTimer)(entry.nativeID);
           entry.nativeID = null;
           if (!entry.frame) entry.remaining = Math.max(0, entry.remaining - (now() - entry.started));
@@ -194,7 +195,10 @@ let webWallpaperPlaybackScript = #"""
           if (animation.playState === 'paused') animation.play();
         }
         animations.clear();
-        for (const entry of work.values()) arm(entry);
+        for (const entry of work.values()) {
+          // Already armed work and an executing interval own their next callback.
+          if (entry.nativeID === null) arm(entry);
+        }
       }
     }
     for (let i = 0; i < window.frames.length; i++) window.frames[i].postMessage(message(paused), '*');

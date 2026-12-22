@@ -245,6 +245,26 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 precondition(running[8] > 0.1, "Native WebKit media did not start")
                 let callbackSemantics = try await js("correctThis") as? Int
                 precondition(callbackSemantics == 2, "Native callback this/arguments semantics changed")
+                _ = try await js("""
+                    window.intervalRoundTrip = { calls: 0, settled: false };
+                    const id = setInterval(() => {
+                      if (++intervalRoundTrip.calls === 1) {
+                        wallpaperSetPaused(true);
+                        wallpaperSetPaused(false);
+                      } else if (intervalRoundTrip.calls === 2) {
+                        clearInterval(id);
+                        setTimeout(() => { intervalRoundTrip.settled = true; }, 200);
+                      }
+                    }, 25);
+                    true;
+                    """)
+                var intervalSettled = false
+                for _ in 0..<50 where !intervalSettled {
+                    try await wait(0.05)
+                    intervalSettled = (try await js("intervalRoundTrip.settled")) as? Bool == true
+                }
+                let intervalCalls = (try await js("intervalRoundTrip.calls")) as? Int
+                precondition(intervalSettled && intervalCalls == 2, "Reentrant pause/resume left a cancelled interval armed")
                 adapter.updatePaused(true, to: view)
                 try await wait(0.15) // Child postMessage and compositor settle.
                 let frozen = try await counters()
@@ -553,17 +573,23 @@ setImmediate(() => {
         self.assertEqual(result.stdout.strip(), "media-intent-pass")
 
     def test_real_scheduler_clock_remaining_time_and_cancellation(self):
-        source = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperPlaybackScript.swift").read_text()
+        host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
+        source = (host / "WebWallpaperPlaybackScript.swift").read_text()
         production = source.split('let webWallpaperPlaybackScript = #"""', 1)[1].rsplit('"""#', 1)[0]
+        bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
+        plugins = (host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapPlugins.swift").read_text()
+        policy = source_block(bridge, "const wallpaperShouldResumeMediaAfterHostPause =")
+        policy += "\n" + source_block(bridge, "window.__myWallpaperSetPaused =")
+        policy += "\n" + source_block(plugins, "window.wallpaperSetPaused =")
         fixture = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
 function page(initialPaused = false) {
   let clock = 0, clockCalls = 0, nativeID = 1000;
   const timers = new Map(), frames = new Map();
-  class Animation { pause() {} play() {} }
+  class Animation { pause() { this.playState = 'paused'; } play() {} }
   class Element { animate() { return new Animation(); } }
   const context = {
-    Animation, Element, CSSAnimation: class extends Animation {}, ShadowRoot: class {},
+    CustomEvent: class {}, dispatchEvent() {}, Animation, Element, CSSAnimation: class extends Animation {}, ShadowRoot: class {},
     MutationObserver: class { observe() {} disconnect() {} },
     performance: { now() { clockCalls++; return clock; } },
     document: { head: { appendChild() {} }, querySelectorAll() { return []; },
@@ -580,6 +606,8 @@ function page(initialPaused = false) {
   context.window = context; context.parent = context;
   vm.createContext(context);
   vm.runInContext(PRODUCTION.replace('__MWX_INITIAL_PAUSED__', String(initialPaused)), context);
+  vm.runInContext('const playbackStateListeners = [], audioContextInstances = [], audioStreams = []; const hostLogger = null;\n'
+    + POLICY, context);
   const advance = milliseconds => {
     const target = clock + milliseconds;
     let deliveries = 0;
@@ -675,8 +703,75 @@ assert.equal(mixed.clockCalls(), 4, 'a remaining RAF and a timer sample only onc
 mixed.frame(220); mixed.advance(90);
 assert.deepEqual(ordered, [['raf', 220], ['timer', 250]]);
 
+for (const mode of ['roundtrip', 'self-clear', 'stay-held', 'throws']) {
+  const active = page(), seen = [];
+  const authorPause = active.context.wallpaperSetPaused;
+  const id = active.context.setInterval(() => {
+    seen.push(['interval', active.clock()]);
+    if (seen.length !== 1) return;
+    authorPause(true);
+    if (mode !== 'stay-held') authorPause(false);
+    if (mode === 'self-clear') active.context.clearTimeout(String(id));
+    if (mode === 'throws') throw Error('author exception');
+  }, 50);
+  // A same-deadline, independently scheduled timer must keep its own place.
+  active.context.setTimeout(() => seen.push(['sibling', active.clock()]), 100);
+  if (mode === 'throws') assert.throws(() => active.advance(50), /author exception/);
+  else active.advance(50);
+  assert.deepEqual(active.remaining(), mode === 'stay-held' ? [1000] : mode === 'self-clear' ? [50] : [50, 50], mode);
+  if (mode === 'stay-held') {
+    active.advance(200);
+    assert.deepEqual(seen, [['interval', 50]]);
+    authorPause(false);
+  }
+  active.advance(50);
+  const secondDeadline = mode === 'stay-held' ? 300 : 100;
+  const expected = [['interval', 50]];
+  if (mode === 'stay-held') expected.push(['interval', secondDeadline]);
+  expected.push(['sibling', secondDeadline]);
+  if (mode === 'roundtrip' || mode === 'throws') expected.push(['interval', secondDeadline]);
+  assert.deepEqual(seen, expected, mode);
+  active.context.clearInterval(id);
+  active.advance(200);
+  assert.deepEqual(seen, expected, mode + ' after clear');
+  assert.equal(active.timers.size, 0);
+}
+
+const duringResume = page(), resumeTimes = [];
+const animation = new duringResume.context.Animation();
+animation.playState = 'running';
+animation.play = () => {
+  animation.playState = 'running';
+  duringResume.context.setTimeout(() => resumeTimes.push(['timer', duringResume.clock()]), 35);
+  duringResume.context.requestAnimationFrame(stamp => resumeTimes.push(['frame', stamp]));
+};
+duringResume.context.document.getAnimations = () => [animation];
+duringResume.pause(true);
+duringResume.pause(false);
+assert.deepEqual(duringResume.remaining(), [35], 'a timer started during animation resume is already armed');
+assert.equal(duringResume.frames.size, 1, 'a frame requested during animation resume is already armed');
+duringResume.frame(16);
+duringResume.advance(100);
+assert.deepEqual(resumeTimes, [['frame', 16], ['timer', 35]]);
+
+const partial = page(), partialTicks = [];
+const partialID = partial.context.setInterval(() => {
+  partialTicks.push(partial.clock());
+  if (partialTicks.length === 1) {
+    partial.context.wallpaperSetPaused(true);
+    partial.context.wallpaperSetPaused(false);
+  }
+}, 50);
+partial.advance(20); partial.pause(true); partial.advance(100); partial.pause(false);
+partial.advance(30);
+assert.deepEqual(partialTicks, [150]);
+assert.deepEqual(partial.remaining(), [50], 'a running interval consumes its previous resume remainder only once');
+partial.advance(50);
+assert.deepEqual(partialTicks, [150, 200]);
+partial.context.clearInterval(partialID);
+
 console.log('web-scheduler-clock-and-pause-pass');
-'''.replace("PRODUCTION", json.dumps(production))
+'''.replace("PRODUCTION", json.dumps(production)).replace("POLICY", json.dumps(policy))
         result = subprocess.run(["node", "-e", fixture], capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("web-scheduler-clock-and-pause-pass", result.stdout)
