@@ -192,6 +192,7 @@ enum Harness {
         let payload: [String: Any] = [
             "fullscreen": try fullscreenCases(frame: frame),
             "scalarAndStringMultiplicity": try ownerMultiplicity(),
+            "scalarOrdinal": try scalarOrdinal(),
             "mixedStandaloneVectorTargets": mixedStandaloneProjection.targets.count,
             "mixedStandaloneCursorFailure": mixedStandaloneCandidate
                 .constructionReport.cursorFailures[
@@ -442,6 +443,28 @@ enum Harness {
         ]
     }
 
+    static func scalarOrdinal() throws -> [Int] {
+        let descriptor = SceneRenderDescriptor(layers: [layer(id: 180, index: 0, name: "first"),
+            layer(id: 181, index: 1, name: "second"), layer(id: 182, index: 2, name: "excluded")])
+        func binding(_ index: Int, invalidProperties: Bool = false) -> SceneScriptBindingIR {
+            .init(source: "export function cursorEnter(event) {} export function update(value) { return value; }",
+                owner: .init(kind: .object, objectIndex: index, objectID: 180 + index,
+                    effectIndex: nil, effectID: nil, passIndex: nil, passID: nil),
+                targetPath: [.key("objects"), .index(index), .key("alpha")],
+                properties: invalidProperties ? ["": .number(2)] : [:],
+                authoredValue: .number(1), valueType: .number,
+                wrapperKeys: invalidProperties ? ["script", "scriptproperties", "value"] : ["script", "value"])
+        }
+        let domain = try SceneScriptQuickJSDomain()
+        try domain.configureLayerCatalog(descriptor)
+        let built = SceneScriptScalarProgram.compileCandidate(domain: domain,
+            descriptor: descriptor, scriptBindings: [binding(0), binding(1),
+                binding(0, invalidProperties: true), binding(2)],
+            excludedTargets: [.layer(layerID: 182, field: .alpha)],
+            rejectedTargets: [], generation: 1)
+        return built.program.cursorOwnerRegistrations.map(\.authoredOrdinal)
+    }
+
     static func standaloneBinding(
         layerID: Int,
         index: Int,
@@ -601,6 +624,11 @@ class SceneCursorCandidateCollisionTests(unittest.TestCase):
             "scalarSources": True, "stringSources": True,
             "scalarConstruction": True, "stringConstruction": True,
         })
+
+    def test_scalar_borrowed_callback_keeps_last_structural_ordinal(self):
+        result = json.loads(subprocess.run([str(self.binary)], check=True,
+            capture_output=True, text=True).stdout)
+        self.assertEqual(result["scalarOrdinal"], [2, 1])
 
     def test_borrowed_child_owner_accepts_authored_transform_defaults(self):
         result = json.loads(subprocess.run([str(self.binary)], check=True,

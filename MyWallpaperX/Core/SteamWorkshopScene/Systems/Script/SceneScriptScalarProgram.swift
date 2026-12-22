@@ -270,26 +270,25 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
         budget: SceneScriptScalarBudget = .default,
         constructionWork: SceneScriptConstructionWorkBudget? = nil
     ) -> SceneScriptScalarProgramConstruction {
-        let candidates: [(
-            SceneScriptBindingIR, SceneDynamicTarget, Double,
-            [String: SceneScriptPropertyInput]
-        )] =
-            scriptBindings.compactMap { binding in
-                guard let target = projection(
-                          binding,
-                          descriptor: descriptor,
-                          timelineTargets: timelineTargets
-                      ),
-                      !excludedTargets.contains(target),
-                      let authored = binding.authoredValue?.numberValue,
-                      let properties = SceneScriptPropertyInputCodec.inputs(
-                          binding.properties
-                      ),
-                      authored.isFinite else { return nil }
-                return (binding, target, authored, properties)
+        var candidates: [(bindingIndex: Int, target: SceneDynamicTarget, authored: Double,
+            properties: [String: SceneScriptPropertyInput])] = []
+        var authoredOrdinals: [SceneDynamicTarget: Int] = [:]
+        for (ordinal, binding) in scriptBindings.enumerated() {
+            guard let target = projection(binding, descriptor: descriptor,
+                        timelineTargets: timelineTargets),
+                  !excludedTargets.contains(target), !rejectedTargets.contains(target) else { continue }
+            // The last structural projection determines callback order, even
+            // when only an earlier declaration has valid property inputs.
+            authoredOrdinals[target] = ordinal
+            if let authored = binding.authoredValue?.numberValue, authored.isFinite,
+               let properties = SceneScriptPropertyInputCodec.inputs(binding.properties) {
+                candidates.append((ordinal, target, authored, properties))
             }
-        let requestedTargets = sceneScriptUniqueOwnerTargets(candidates, target: { $0.1 })
-            .subtracting(rejectedTargets)
+        }
+        let requestedTargets = sceneScriptUniqueOwnerTargets(candidates, target: \.target)
+        if authoredOrdinals.count != requestedTargets.count {
+            authoredOrdinals = authoredOrdinals.filter { requestedTargets.contains($0.key) }
+        }
         var owners: [SceneScriptValueOwner] = []
         var definitions: [SceneDynamicTargetDefinition] = []
         var propertyInputsByTarget:
@@ -299,8 +298,9 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
         var livePropertyInputTargets: Set<SceneDynamicTarget> = []
         var failures: [SceneDynamicTarget: SceneScriptScalarRuntimeFailure] = [:]
         var requiresDomainReconstruction = false
-        for (binding, target, authored, properties) in candidates {
+        for (bindingIndex, target, authored, properties) in candidates {
             guard requestedTargets.contains(target) else { continue }
+            let binding = scriptBindings[bindingIndex]
             let effectNames: [String?]
             switch target {
             case .scene(.bloomStrength), .camera(.generalZoom):
@@ -364,15 +364,6 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
                 requiresDomainReconstruction = true
                 break
             }
-        }
-        var authoredOrdinals: [SceneDynamicTarget: Int] = [:]
-        for (ordinal, binding) in scriptBindings.enumerated() {
-            guard let target = projection(
-                binding,
-                descriptor: descriptor,
-                timelineTargets: timelineTargets
-            ), requestedTargets.contains(target) else { continue }
-            authoredOrdinals[target] = ordinal
         }
         let program = SceneScriptScalarProgram(
             domain: domain,

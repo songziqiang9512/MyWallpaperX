@@ -22,12 +22,13 @@ nonisolated enum SceneScriptPuppetAnimationBridge {
                   .key("animationlayers"), .index(animationIndex), .key(binding.targetKey)]
         else { return nil }
         let layer = descriptor.layers[objectIndex]
+        let animations = layer.puppetAnimationLayers
         guard layer.id == layerID, layer.layerIndex == objectIndex,
-              layer.puppetAnimationLayers.indices.contains(animationIndex),
-              layer.puppetAnimationLayers[animationIndex].id == animationID,
-              layer.puppetAnimationLayers.filter({ $0.id == animationID }).count == 1
+              animations.indices.contains(animationIndex),
+              animations[animationIndex].id == animationID,
+              !animations.indices.contains(where: { $0 != animationIndex && animations[$0].id == animationID })
         else { return nil }
-        let animation = layer.puppetAnimationLayers[animationIndex]
+        let animation = animations[animationIndex]
         switch (binding.targetKey, binding.valueType, binding.authoredValue) {
         case let ("visible", .boolean, .bool(value)?):
             guard animation.visible == value else { return nil }
