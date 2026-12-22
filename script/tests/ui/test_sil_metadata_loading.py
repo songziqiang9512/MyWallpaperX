@@ -14,12 +14,21 @@ from script.tests.support.sil_unified_grid_fixture import assemble
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def sil_metadata_cancellation_members(product):
+    state = next((line for line in product.splitlines() if "private weak var metadataLoadCancellation:" in line), None)
+    # Historical source overrides have no cancellation owner.
+    if state is None:
+        return ""
+    return state + "\n" + declaration(product, "    nonisolated private final class MetadataLoadCancellation:")
+
+
 class SILMetadataLoadingTests(unittest.TestCase):
     def test_initial_publication_and_safe_metadata_field_patches(self):
         product = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         fixture = (ROOT / "script/tests/fixtures/library/SILMetadataLoadingHarness.swift").read_text()
         state = next(line for line in product.splitlines() if "private var metadataLoadGeneration:" in line)
         state += "\n" + declaration(product, "    nonisolated private struct MissingImageDimensions:")
+        state += "\n" + sil_metadata_cancellation_members(product)
         load = declaration(product, "    func load()")
         self.assertEqual(load.count("CGImageSourceCreateWithURL"), 1)
         load = load.replace("CGImageSourceCreateWithURL", "ProbeImageSourceCreateWithURL")

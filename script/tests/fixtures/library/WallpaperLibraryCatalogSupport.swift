@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import ImageIO
+import Synchronization
 
 // STATIC_IMAGE_MODEL
 // CONTENT_RATING_SUPPORT

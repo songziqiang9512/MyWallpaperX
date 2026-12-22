@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import Synchronization
 import UniformTypeIdentifiers
 
 // PRODUCTION_MODEL
@@ -27,6 +28,10 @@ nonisolated final class HeaderProbe: @unchecked Sendable {
             precondition(release.wait(timeout: .now() + 5) == .success)
         }
     }
+    var readCount: Int {
+        lock.lock(); defer { lock.unlock() }
+        return readsOnMain.count
+    }
     var allReadsOffMain: Bool {
         lock.lock(); defer { lock.unlock() }
         return !readsOnMain.isEmpty && readsOnMain.allSatisfy { !$0 }
@@ -50,7 +55,8 @@ nonisolated func ProbeImageSourceCopyPropertiesAtIndex(_ source: CGImageSource) 
     var selectedID: String?
     var inspectedWallpaperID: String?
     var publications = 0
-    var wallpapers: [SILWallpaper] = [] { didSet { publications += 1 } }
+    var onPublish: (() -> Void)?
+    var wallpapers: [SILWallpaper] = [] { didSet { publications += 1; onPublish?() } }
     var saves = 0
     var saveThreads: [Bool] = []
     let persistenceURL: URL
@@ -272,6 +278,62 @@ nonisolated func ProbeImageSourceCopyPropertiesAtIndex(_ source: CGImageSource) 
         checks["reconnectedImageRepairsOnlyMissingDimensions"] = restored == reloaded.wallpapers
             && restored.map(\.id) == [offline.id, complete.id] && restored[0].pixelWidth == 8
             && restored[0].pixelHeight == 12 && restored[1] == complete && reloaded.saves == 1
+
+        // An obsolete large repair may finish the header already in progress,
+        // but it must not visit the rest of the old library or patch its rows.
+        let tail = (0..<127).map { record("retired-\($0)", $0.isMultiple(of: 2) ? imageA.path : imageB.path) }
+        try persist([a] + tail, at: index)
+        let retiredRead = HeaderProbe.shared.holdNextRead(), retiredReadsStart = HeaderProbe.shared.readCount
+        let retiredBatch = completedBatches, retiredApplies = appliedBatches
+        let retiring = MetadataProbe(index)
+        retiring.load()
+        precondition(retiredRead.entered.wait(timeout: .now() + 3) == .success)
+        try retiring.resetForAudit()
+        retiredRead.release.signal()
+        wait("revoked batch did not finish") { completedBatches > retiredBatch }
+        checks["resetStopsObsoleteReadsAtTheNextHeaderBoundary"] = HeaderProbe.shared.readCount == retiredReadsStart + 1
+            && appliedBatches == retiredApplies && completedBatches == retiredBatch + 1 && retiring.saves == 0
+            && retiring.wallpapers.isEmpty && !FileManager.default.fileExists(atPath: index.path)
+
+        // Only A yields a header. Its receipt fills every incomplete matching
+        // current copy, without touching a different path or a field now known.
+        try persist([a, broken, absent], at: index)
+        let oneRead = HeaderProbe.shared.holdNextRead(), one = MetadataProbe(index)
+        let oneBatch = completedBatches, oneApplies = appliedBatches
+        one.load()
+        precondition(oneRead.entered.wait(timeout: .now() + 3) == .success)
+        var sameIDOtherPath = a; sameIDOtherPath.path = imageB.path
+        var sameIDNewWidth = a; sameIDNewWidth.pixelWidth = 70
+        one.wallpapers = [sameIDOtherPath, a, broken, sameIDNewWidth, absent]
+        let beforeOnePatch = one.publications
+        oneRead.release.signal()
+        wait("single usable header did not finish") { completedBatches > oneBatch }
+        var repairedA = a; repairedA.pixelWidth = 8; repairedA.pixelHeight = 12
+        var repairedWidth = sameIDNewWidth; repairedWidth.pixelHeight = 12
+        checks["singleUsableHeaderFillsOnlyMatchingCurrentMissingFields"] =
+            one.wallpapers == [sameIDOtherPath, repairedA, broken, repairedWidth, absent]
+            && one.saves == 1 && one.publications == beforeOnePatch + 1 && appliedBatches == oneApplies + 1
+
+        // A synchronous observer may reset during the first index publication.
+        // The abandoned load must not enqueue any of those headers afterwards.
+        try persist([a, b], at: index)
+        let reentrant = MetadataProbe(index)
+        let reentrantReads = HeaderProbe.shared.readCount, reentrantBatches = completedBatches
+        let staleScheduled = HeaderProbe.shared.holdNextRead()
+        var didResetOnPublish = false
+        reentrant.onPublish = {
+            reentrant.onPublish = nil
+            do { try reentrant.resetForAudit(); didResetOnPublish = true } catch {}
+        }
+        reentrant.load()
+        let scheduledPostReset = staleScheduled.entered.wait(timeout: .now() + 0.08) == .success
+        staleScheduled.release.signal()
+        if scheduledPostReset {
+            wait("obsolete reentrant batch did not finish") { completedBatches > reentrantBatches }
+        }
+        checks["resetDuringInitialPublicationDoesNotScheduleOldReads"] = didResetOnPublish && !scheduledPostReset
+            && reentrant.saves == 0 && reentrant.wallpapers.isEmpty && completedBatches == reentrantBatches
+            && HeaderProbe.shared.readCount == reentrantReads && !FileManager.default.fileExists(atPath: index.path)
 
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)

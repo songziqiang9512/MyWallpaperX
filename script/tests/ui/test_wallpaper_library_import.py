@@ -16,6 +16,7 @@ import tempfile
 import unittest
 
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.ui.test_sil_metadata_loading import sil_metadata_cancellation_members
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS, THUMBNAIL_CACHE, thumbnail_cache_key
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -61,7 +62,8 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     preview = core.parent / 'Preview'
     cache_path = preview / 'WallpaperManager+CachePipeline.swift'
     static_path = preview / 'WallpaperManager+StaticFramePipeline.swift'
-    inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path,
+    inputs = [tree / p for p in paths] + [Path(__file__).resolve(),
+        ROOT / "script/tests/ui/test_sil_metadata_loading.py", video_path, image_path,
         fixture_path, manager_path, cache_path, static_path, tree / THUMBNAIL_CACHE, core / 'VideoLibraryIndex.swift']
     video, image = video_path.read_text(), image_path.read_text()
     fixture = thumbnail_cache_key(tree) + '\n' + fixture_path.read_text()
@@ -84,6 +86,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         '    private func finishImport(', '    private static func normalizedPath(',
         '    func persistWallpaperMetadata(', '    func invalidatePendingMetadataLoad(',
 ))
+    image_methods += "\n" + sil_metadata_cancellation_members(image)
     # Hold the original worker before enumeration, not a replacement
     # importer/metadata result, to exercise its actual reset generation.
     worker = 'DispatchQueue.global(qos: .userInitiated).async { [weak self] in'

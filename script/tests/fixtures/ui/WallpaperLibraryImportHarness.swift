@@ -3,6 +3,7 @@ import Combine
 import CryptoKit
 import Foundation
 import ImageIO
+import Synchronization
 import UniformTypeIdentifiers
 
 private func organizationItems(_ receipt: WallpaperSourceImportResult) -> [WallpaperOrganizationItem] {

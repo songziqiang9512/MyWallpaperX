@@ -9,6 +9,7 @@
 import AppKit
 import Combine
 import Foundation
+import Synchronization
 import UniformTypeIdentifiers
 
 enum SILThumbnailStore {
@@ -70,6 +71,10 @@ final class SILService: ObservableObject {
     @Published var wallpapers: [SILWallpaper] = []
     private let persistenceURL: URL
     private var metadataLoadGeneration: UInt64 = 0
+    private weak var metadataLoadCancellation: MetadataLoadCancellation?
+    nonisolated private final class MetadataLoadCancellation: Sendable {
+        let revoked = Atomic<Bool>(false)
+    }
     nonisolated private struct MissingImageDimensions: Sendable {
         let id: String
         let path: String
@@ -95,7 +100,11 @@ final class SILService: ObservableObject {
         invalidatePendingMetadataLoad()
         guard let data = try? Data(contentsOf: persistenceURL),
               let decoded = try? JSONDecoder().decode([SILWallpaper].self, from: data) else { return }
+        let generation = metadataLoadGeneration
         wallpapers = decoded
+        // The publication can synchronously revoke this load. Do not install
+        // its cancellation handle over the observer's newer operation.
+        guard generation == metadataLoadGeneration else { return }
         // 旧索引立即可见，缺失尺寸只在 utility 读 header，不阻塞网格展示。
         var missing: [MissingImageDimensions] = []
         for index in decoded.indices where decoded[index].pixelWidth == nil || decoded[index].pixelHeight == nil {
@@ -103,10 +112,13 @@ final class SILService: ObservableObject {
             missing.append(.init(id: item.id, path: item.path, pixelWidth: item.pixelWidth, pixelHeight: item.pixelHeight))
         }
         guard !missing.isEmpty else { return }
-        let generation = metadataLoadGeneration
+        let cancellation = MetadataLoadCancellation()
+        metadataLoadCancellation = cancellation
         DispatchQueue.global(qos: .utility).async { [weak self, missing] in
             var updates: [(request: MissingImageDimensions, width: Int?, height: Int?)] = []
             for request in missing {
+                // An ImageIO read already in progress is allowed to finish.
+                guard !cancellation.revoked.load(ordering: .relaxed) else { return }
                 if let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: request.path) as CFURL, nil),
                    let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
                     let width = request.pixelWidth == nil ? props[kCGImagePropertyPixelWidth] as? Int : nil
@@ -114,7 +126,7 @@ final class SILService: ObservableObject {
                     if width != nil || height != nil { updates.append((request, width, height)) }
                 }
             }
-            guard !updates.isEmpty else { return }
+            guard !updates.isEmpty, !cancellation.revoked.load(ordering: .relaxed) else { return }
             DispatchQueue.main.async { [weak self, updates] in
                 self?.applyLoadedImageDimensions(updates, generation: generation)
             }
@@ -123,12 +135,37 @@ final class SILService: ObservableObject {
 
     func invalidatePendingMetadataLoad() {
         metadataLoadGeneration &+= 1
+        metadataLoadCancellation?.revoked.store(true, ordering: .relaxed)
+        metadataLoadCancellation = nil
     }
 
     private func applyLoadedImageDimensions(
         _ updates: [(request: MissingImageDimensions, width: Int?, height: Int?)], generation: UInt64
     ) {
         guard generation == metadataLoadGeneration else { return }
+        if updates.count == 1 {
+            let (request, width, height) = updates[0]
+            var enriched = wallpapers
+            var changed = false
+            // A single successful header can still fill several copies of the
+            // same image. Unrelated incomplete rows need no temporary index.
+            for index in wallpapers.indices where wallpapers[index].pixelWidth == nil || wallpapers[index].pixelHeight == nil {
+                guard wallpapers[index].id == request.id, wallpapers[index].path == request.path else { continue }
+                if request.pixelWidth == nil, enriched[index].pixelWidth == nil, let width {
+                    enriched[index].pixelWidth = width
+                    changed = true
+                }
+                if request.pixelHeight == nil, enriched[index].pixelHeight == nil, let height {
+                    enriched[index].pixelHeight = height
+                    changed = true
+                }
+            }
+            if changed {
+                wallpapers = enriched
+                save()
+            }
+            return
+        }
         // Unique IDs store only the current row. Only duplicates need links.
         var currentByID: [String: Int] = [:]
         var previousByIndex: [Int: Int] = [:]

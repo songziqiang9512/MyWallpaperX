@@ -6036,6 +6036,16 @@
       ]
     },
     {
+      "id": "sil-startup-metadata-publication",
+      "patterns": [
+        "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"
+      ],
+      "modules": [
+        "test_sil_metadata_loading",
+        "test_wallpaper_library_catalog"
+      ]
+    },
+    {
       "id": "main-library-startup-admission",
       "patterns": [
         "MyWallpaperX/App/MyWallpaperXApplication.swift",

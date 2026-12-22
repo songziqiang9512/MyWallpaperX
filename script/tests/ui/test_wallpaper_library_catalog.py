@@ -10,6 +10,7 @@ import unittest
 from script.tests.support.library_catalog_fixture import assemble_catalog_fixture, write_catalog_sources
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.ui.test_sil_metadata_loading import sil_metadata_cancellation_members
 from script.tests.steam.test_steam_library_legacy_discovery import prepare_legacy_discovery_sources
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,7 +23,9 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         size_source = (ROOT / size_path).read_text()
         metadata_path = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
         metadata = (ROOT / metadata_path).read_text()
-        for path in (size_path, metadata_path, "script/tests/ui/test_wallpaper_library_catalog.py", "script/tests/ui/test_ui_library_algorithms.py"):
+        image_path = "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"
+        for path in (size_path, metadata_path, image_path, "script/tests/ui/test_wallpaper_library_catalog.py",
+                     "script/tests/ui/test_sil_metadata_loading.py", "script/tests/ui/test_ui_library_algorithms.py"):
             inputs[path] = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
         sizes = "\n".join([declaration(metadata, name) for name in (
             "    nonisolated struct RowKey:", "    nonisolated struct Metadata:",
@@ -30,7 +33,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             "    nonisolated private static func fileSize(")])
         apply = declaration(size_source, "    private func applyInitialMetadata(")
         fixture = fixture.replace("// VIDEO_METADATA_RECEIPT", sizes + "\n" + apply.replace("private func", "func", 1))
-        image_source = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
+        image_source = (ROOT / image_path).read_text()
         load = declaration(image_source, "    func load()")
         callback = "            DispatchQueue.main.async { [weak self, updates] in"
         self.assertEqual(load.count(callback), 1)
@@ -39,6 +42,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         methods = "\n".join([declaration(image_source, "    nonisolated private struct MissingImageDimensions:"),
             load, declaration(image_source, "    func invalidatePendingMetadataLoad()"),
             declaration(image_source, "    private func applyLoadedImageDimensions(")])
+        methods += "\n" + sil_metadata_cancellation_members(image_source)
         fixture = fixture.replace("// IMAGE_METADATA_RECEIPT", methods)
         difference = "            var changed = previous.symmetricDifference(local)"
         self.assertEqual(controller.count(difference), 1)
