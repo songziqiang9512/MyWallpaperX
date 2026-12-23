@@ -255,7 +255,7 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7a816e916f9e2d05cadc59f6dffa33abb13ef78ab63e66c470ce8457cfbb876c",
+        "sourceSHA256": "e01eb22019c03d874f9db444bd10bf37f5b40618a9939c4be25884be84cc7de1",
         "method": "document_registry --audit + document_health --check",
         "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"

@@ -139,6 +139,33 @@ extension WallpaperIndexStore {
 
 
 class VideoIndexOrderedSaveTests(unittest.TestCase):
+    def test_opaque_wallpaper_ids_survive_sqlite_and_process_restart(self):
+        index = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift"
+        fixture = ROOT / "script/tests/fixtures/library/VideoOpaqueIndexChecks.swift"
+        model = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
+        with tempfile.TemporaryDirectory(prefix="mwx-video-index-opaque-", dir="/private/tmp") as folder:
+            work = Path(folder)
+            source = index.read_text()
+            initializer = declaration(source, "    private init(")
+            self.assertEqual(source.count(initializer), 1)
+            source = source.replace(initializer,
+                '    private init() { dbURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!).appendingPathComponent("index.sqlite3") }', 1)
+            store = work / index.name; store.write_text(source)
+            binary = work / "checks"
+            build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-warnings-as-errors",
+                str(store), str(model), str(fixture), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
+                capture_output=True, text=True, timeout=120)
+            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            for mode in ("write", "read"):
+                run = subprocess.run([str(binary), mode], env=dict(os.environ, MWX_VIDEO_INDEX_TEST_ROOT=folder),
+                                     capture_output=True, text=True, timeout=20)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                result = json.loads(run.stdout)
+                self.assertEqual(len(result), 5 if mode == "write" else 2, run.stdout)
+                for name, passed in result.items():
+                    with self.subTest(mode=mode, name=name):
+                        self.assertIs(passed, True, run.stdout + run.stderr)
+
     def test_ordered_snapshots_fallback_flush_reset_and_process_restart(self):
         with tempfile.TemporaryDirectory(prefix="mwx-video-index-", dir="/private/tmp") as directory:
             work = Path(directory)
