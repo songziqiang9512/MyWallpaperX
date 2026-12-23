@@ -669,17 +669,7 @@ extension SceneDesktopWallpaperSession {
             return values
         }
         var settledTimelineValues: [SceneDynamicTarget: SceneDynamicValue] = [:]
-        func timelineProjection(_ admitted: [SceneScriptOwnerEffects],
-                             excluding rejected: Set<SceneDynamicTarget>)
-            -> Result<[SceneDynamicTarget: SceneDynamicValue], SceneTimelinePlaybackFailure> {
-            let eligible = admitted.filter { !rejected.contains($0.ownerTarget) }
-            return launchContext.timelinePlaybackRuntime.preview(
-                SceneScriptAnimationHandleBridge.orderedMutations(in: eligible), sceneTime: timing.sceneTime
-            ).map { timeline in
-                settledTimelineValues = timeline
-                return timeline
-            }
-        }
+        var settledTimelineCommands: [SceneTimelinePlaybackMutation] = []
         func rejectTimelineProjection(_ failure: SceneTimelinePlaybackFailure,
                                       from admitted: [SceneScriptOwnerEffects]) -> Set<SceneDynamicTarget> {
             let failed = admitted.filter { owner in
@@ -715,12 +705,8 @@ extension SceneDesktopWallpaperSession {
                     guard let particleEmission else {
                         return Set(admitted.filter { !$0.particlePlaybackCommands.isEmpty }.map(\.ownerTarget))
                     }
-                    let timeline: [SceneDynamicTarget: SceneDynamicValue]
-                    switch timelineProjection(admitted, excluding: rejected) {
-                    case let .success(projected): timeline = projected
-                    case let .failure(failure):
-                        return rejectTimelineProjection(failure, from: admitted)
-                    }
+                    // This pass validated the same admitted owners before attempting emission.
+                    let timeline = settledTimelineValues
                     let resolution = SceneDynamicSnapshotResolver().resolve(
                         frameIndex: timing.frameIndex, generation: 0, index: definitionIndex,
                         base: preliminarySceneScriptResolution, timelineValues: timeline,
@@ -767,8 +753,11 @@ extension SceneDesktopWallpaperSession {
                     return owner.ownerTarget
                 }
                 let rejected = Set(failures.map(\.ownerTarget)).union(unpreparedParticleOwners)
-                switch timelineProjection(admitted, excluding: rejected) {
-                case .success: break
+                let eligible = rejected.isEmpty ? admitted : admitted.filter { !rejected.contains($0.ownerTarget) }
+                let commands = SceneScriptAnimationHandleBridge.orderedMutations(in: eligible)
+                switch launchContext.timelinePlaybackRuntime.preview(commands, sceneTime: timing.sceneTime) {
+                case let .success(values):
+                    (settledTimelineValues, settledTimelineCommands) = (values, commands)
                 case let .failure(failure):
                     return rejected.union(rejectTimelineProjection(failure, from: admitted))
                 }
@@ -818,7 +807,6 @@ extension SceneDesktopWallpaperSession {
             )
         }
 #endif
-        let animationMutations = SceneScriptAnimationHandleBridge.orderedMutations(in: admittedOwnerEffects)
         let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in: admittedOwnerEffects)
         let mediaPlaybackCommands = SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: admittedOwnerEffects)
         let textureAnimationCommands = admittedOwnerEffects.flatMap(
@@ -954,7 +942,7 @@ extension SceneDesktopWallpaperSession {
         commitSimulatedSceneFrame(
             launchContext,
             pendingEvaluation: pendingEvaluation,
-            animationMutations: animationMutations,
+            animationMutations: settledTimelineCommands,
             mediaPlaybackCommands: mediaPlaybackCommands,
             textureAnimationCommands: textureAnimationCommands,
             puppetAnimationCommands: admittedOwnerEffects.flatMap(\.puppetAnimationCommands),
