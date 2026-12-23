@@ -204,11 +204,6 @@ class WallpaperManager: ObservableObject {
         lastAppliedHotkeySettings = HotkeySettingsSnapshot(settings: settings)
     }
 
-    func normalizedPath(_ path: String) -> String {
-        // 路径比较统一先做标准化，避免符号链接、相对路径和大小写差异造成重复项。
-        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
     var thumbnailReadyPublisher: AnyPublisher<String, Never> {
         thumbnailReadySubject.eraseToAnyPublisher()
     }
@@ -224,6 +219,13 @@ class WallpaperManager: ObservableObject {
                 self?.thumbnailReadySubject.send(normalized)
             }
         }
+    }
+}
+
+nonisolated extension WallpaperManager {
+    func normalizedPath(_ path: String) -> String {
+        // 路径比较统一先做标准化，避免符号链接、相对路径和大小写差异造成重复项。
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     func pathExists(_ path: String) -> Bool {

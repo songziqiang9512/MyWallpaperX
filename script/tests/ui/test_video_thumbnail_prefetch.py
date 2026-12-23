@@ -359,9 +359,19 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             # a product memory-only cache API solely for this fixture.
             cache_source = ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift"
             cache = cache_source.read_text()
-            self.assertEqual(cache.count('private let imageCache:'), 1)
             cache_copy = work / 'ThumbnailCache.swift'
-            cache_copy.write_text(cache.replace('private let imageCache:', 'let imageCache:', 1))
+            cache_copy.write_text(cache + """
+extension ThumbnailCache {
+    var isIdle: Bool { lock.withLock { requests.isEmpty } }
+    func releaseDecodedImages() { imageCache.removeAllObjects() }
+}
+""")
+            with actual.open('a') as file:
+                file.write("""
+extension AppKitThumbnailProvider {
+    func hasFinishedPrefetch(_ id: String) -> Bool { prefetches[Data(id.utf8)]?.readyKey != nil }
+}
+""")
             sources[sources.index(cache_source)] = cache_copy
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library', *map(str, sources),

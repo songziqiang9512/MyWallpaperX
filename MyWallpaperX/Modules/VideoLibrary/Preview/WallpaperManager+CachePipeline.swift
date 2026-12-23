@@ -22,7 +22,7 @@ nonisolated struct VideoThumbnailAsset: Sendable {
     }
 }
 
-extension WallpaperManager {
+nonisolated extension WallpaperManager {
     func currentCacheGeneration() -> UInt64 { previewTasks.generation }
 
     func hasRecentThumbnailGenerationFailure(for normalizedPath: String) -> Bool {
@@ -55,7 +55,9 @@ extension WallpaperManager {
         let path = thumbnailOutputURL(forKey: key, revision: revision).path
         return pathExists(path) ? path : nil
     }
+}
 
+extension WallpaperManager {
     func configuredThumbnailAsset(for wallpaper: VideoWallpaper, key: String) -> VideoThumbnailAsset? {
         guard let path = wallpaper.thumbnailPath, !isGeneratedThumbnailPath(path, forKey: key), pathExists(path) else {
             return nil

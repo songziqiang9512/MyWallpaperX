@@ -38,7 +38,7 @@ extension SceneDesktopWallpaperHost {
         pendingLaunchCompletion = completion
         let complete: (@MainActor (Result<SceneRuntimeModel, Error>) -> Void)? =
             completion.map { completion in
-                { [weak self] result in
+                { @MainActor [weak self] result in
                     guard let self, self.nextLaunchRequestGeneration == requestGeneration else { return }
                     self.pendingLaunchCompletion = nil
                     completion(result)

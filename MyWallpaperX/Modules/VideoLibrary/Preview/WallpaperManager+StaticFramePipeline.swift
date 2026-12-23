@@ -10,7 +10,7 @@ nonisolated enum StaticFramePreparation: Sendable {
     case thumbnailFallback(ThumbnailRequest?)
 }
 
-extension WallpaperManager {
+nonisolated extension WallpaperManager {
     func staticFrameCacheSlot(forKey key: String) -> URL {
         staticFrameCacheDirectory.appendingPathComponent(key, isDirectory: true)
     }
@@ -25,7 +25,9 @@ extension WallpaperManager {
         let output = staticFrameCacheSlot(forKey: key).appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
         return pathExists(output.path) ? output.path : nil
     }
+}
 
+extension WallpaperManager {
     func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full, generation: UInt64? = nil) {
         let capturedGeneration = generation ?? currentCacheGeneration()
         previewTasks.scheduleFrame(normalizedPath(url.path), generation: capturedGeneration) { [weak self] in
@@ -64,7 +66,7 @@ extension WallpaperManager {
         return current
     }
 
-    func generateStaticFrame(for url: URL, generation: UInt64? = nil,
+    nonisolated func generateStaticFrame(for url: URL, generation: UInt64? = nil,
                              preparation: StaticFramePreparation = .full) -> String? {
         let generation = generation ?? currentCacheGeneration()
         let normalized = normalizedPath(url.path)

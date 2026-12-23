@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-struct SteamWorkshopScenePropertyContext {
+nonisolated struct SteamWorkshopScenePropertyContext {
     let catalog: SceneUserPropertyCatalog
     let actionableKeys: Set<String>
     let staticActionableKeys: Set<String>

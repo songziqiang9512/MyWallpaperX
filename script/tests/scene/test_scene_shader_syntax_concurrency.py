@@ -20,7 +20,9 @@ import Foundation
                 precondition(SceneShaderSourceTextFacts.containsWord(name, in: text))
                 precondition(!SceneShaderSourceTextFacts.containsWord(name + "x", in: text))
                 precondition(SceneShaderSourceTextFacts.textureSlot("g_Texture7") == 7)
-                precondition(SceneShaderSourceTextFacts.textureSlot("g_Texture8") == nil)
+                precondition(SceneShaderSourceTextFacts.textureSlot("g_Texture8") == 8)
+                precondition(SceneShaderSourceTextFacts.textureSlot("g_Texture9") == 9)
+                precondition(SceneShaderSourceTextFacts.textureSlot("g_Texture10") == nil)
                 let values = ["(", name, ",", "(", "other", ",", "tail", ")", ")"]
                 let tokens = values.enumerated().map { index, value in
                     SceneAuthoredShaderToken(kind: .symbol, text: value, line: 1, column: index + 1)

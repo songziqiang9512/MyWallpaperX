@@ -41,7 +41,7 @@ struct SteamWorkshopQueryItem: Equatable {
     }
 
     let links: Links
-    var publishedFileId: String { links.publishedFileId }
+    nonisolated var publishedFileId: String { links.publishedFileId }
     var creatorSteamId: String? { links.creatorSteamId }
     let title: String
     let description: String?

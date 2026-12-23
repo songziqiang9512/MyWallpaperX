@@ -520,7 +520,7 @@ nonisolated enum SceneAuthoredShaderFragmentSyntax {
     }
 }
 
-extension SceneAuthoredShaderSyntaxAnalyzer {
+nonisolated extension SceneAuthoredShaderSyntaxAnalyzer {
     /// The typed-declaration lookup every fragment analyzer repeats: the name is
     /// declared exactly once with an accepted type and written unconditionally.
     static func uniqueDefinition(

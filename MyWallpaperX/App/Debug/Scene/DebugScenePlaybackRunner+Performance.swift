@@ -95,7 +95,7 @@ extension DebugScenePlaybackRunner {
 
         private func recordSample() {
             if recordsDrawablePresentation { recordDrawablePresentationSample() }
-            DebugScenePlaybackRunner.runtimeHost.refreshPerformanceResourceGauges()
+            _ = DebugScenePlaybackRunner.runtimeHost.refreshPerformanceResourceGauges()
             let counters = ScenePerformanceCounterHub.shared.snapshot()
             sampleCount += 1
             gpuAllocatedSampledPeakBytes = max(

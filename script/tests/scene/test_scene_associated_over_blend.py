@@ -777,6 +777,7 @@ class SceneAssociatedOverBlendTests(unittest.TestCase):
             [
                 "xcrun",
                 "swiftc",
+                "-default-isolation", "MainActor", "-warnings-as-errors",
                 "-O",
                 "-o",
                 str(cls.binary),

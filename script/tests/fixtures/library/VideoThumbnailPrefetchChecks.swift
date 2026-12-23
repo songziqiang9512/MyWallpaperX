@@ -70,8 +70,11 @@ final class WallpaperManager {
             VideoLibraryThumbnailStore.sharedCache.cachedImage(forKey: path) != nil
         }
         checks["removedDemandSkipsQueuedSourceValidation"] = manager.count(b.id) == 0
-        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-        VideoLibraryThumbnailStore.sharedCache.imageCache.removeAllObjects()
+        // Published pixels can still be held by the producer until its disk write retires.
+        checks["prefetchRetiredBeforeMemoryRelease"] = pump {
+            provider.hasFinishedPrefetch(a.id) && VideoLibraryThumbnailStore.sharedCache.isIdle
+        }
+        VideoLibraryThumbnailStore.sharedCache.releaseDecodedImages()
         provider.replacePrefetch(with: [a])
         checks["completedNearbyLeaseRewarmsAfterMemoryRelease"] = pump {
             VideoLibraryThumbnailStore.sharedCache.cachedImage(forKey: path) != nil

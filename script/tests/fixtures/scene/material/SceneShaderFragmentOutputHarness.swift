@@ -210,6 +210,13 @@ private enum FragmentOutputProbe {
                 guard bytes == (try encoder.encode(b)) else { throw NSError(domain: "fixture-memory-drift", code: 1) }
                 programs[name] = try JSONSerialization.jsonObject(with: bytes)
             }
+            // Let the asynchronous writer finish before this short-lived cold process exits.
+            let deadline = Date().addingTimeInterval(5)
+            while Date() < deadline {
+                let files = FileManager.default.subpaths(atPath: cache.path) ?? []
+                if files.filter({ $0.hasSuffix(".json") }).count >= programs.count { break }
+                Thread.sleep(forTimeInterval: 0.005)
+            }
             output["programs"] = programs
             output["completedBefore"] = before
             output["completedAfter"] = SceneAuthoredShaderFrontend.completedCacheSnapshot.completedEntries
