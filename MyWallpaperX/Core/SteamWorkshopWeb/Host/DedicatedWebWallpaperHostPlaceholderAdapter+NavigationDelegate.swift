@@ -179,7 +179,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         clearAudioSpectrumDemand(for: screenID)
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {}
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard let screenID = screenIDForCurrentNavigation(navigation, webView: webView) else { return }
+        // The replacement document did not receive these downs. Do not send it cancellation either.
+        admittedDesktopGestureScreenByButton = admittedDesktopGestureScreenByButton.filter { $0.value != screenID }
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let screenID = screenIDForCurrentNavigation(navigation, webView: webView) else { return }

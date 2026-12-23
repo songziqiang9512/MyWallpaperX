@@ -49,6 +49,7 @@ final class Host {
     struct HostSurface { let webView: WKWebView }
     struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
     var navigationOwnershipByScreen: [UInt32: NavigationOwnership] = [:]
+    var admittedDesktopGestureScreenByButton: [Int: UInt32] = [:]
     enum Severity { case info, warning, error }
     enum Phase { case ready, launching }
     static let webContentRecoveryCoolingWindow: TimeInterval = 5 * 60
@@ -235,6 +236,20 @@ RECOVERY_NAVIGATION_CHECKS = r"""
                 exit(1)
             }
         }
+        do {
+            let h = Host(), first = WKWebView("first"), second = WKWebView("second")
+            h.surfaces = [1: .init(webView: first), 2: .init(webView: second)]
+            let retired = WKNavigation(), current = WKNavigation(), request = h.currentRequest!.id
+            h.navigationOwnershipByScreen[1] = .init(requestID: request, navigation: current)
+            h.admittedDesktopGestureScreenByButton = [0: 1, 1: 2, 2: 1]
+            h.webView(first, didCommit: retired)
+            h.webView(second, didCommit: current)
+            expect(h.admittedDesktopGestureScreenByButton == [0: 1, 1: 2, 2: 1],
+                   "obsolete or foreign commit took the live document's gestures")
+            h.webView(first, didCommit: current)
+            expect(h.admittedDesktopGestureScreenByButton == [1: 2] && h.receipts.isEmpty,
+                   "replacement inherited old buttons or changed a peer/retirement path")
+        }
         for lateFailure in [false, true] {
             let h = Host(), first = WKWebView("first"), second = WKWebView("second")
             h.surfaces = [1: .init(webView: first), 2: .init(webView: second)]
@@ -316,6 +331,7 @@ class WebNavigationPolicyTests(unittest.TestCase):
         source = NAVIGATION_SOURCE.read_text()
         program = (recovery_program(source, host_types, False).split("@main struct Harness", 1)[0]
                    + "\nextension Host {\n" + source_block(identity, "func screenIDForCurrentNavigation(")
+                   + "\n" + source_block(source, "func webView(_ webView: WKWebView, didCommit")
                    + "\n" + source_block(source, "func webView(_ webView: WKWebView, didFinish")
                    + "\n" + source_block(source, "func handleNavigationFailure(")
                    + RECOVERY_NAVIGATION_CHECKS).replace("CGDirectDisplayID", "UInt32")
@@ -379,6 +395,7 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 var webContentRecoveryByScreen: [CGDirectDisplayID: WebContentRecovery] = [:]
                 struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
                 var navigationOwnershipByScreen: [CGDirectDisplayID: NavigationOwnership] = [:]
+                var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
                 var readyScreenIDs = Set<CGDirectDisplayID>()
                 var launchFailureMessages: [String] = []
 
