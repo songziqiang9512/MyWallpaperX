@@ -62,11 +62,11 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
 
     func restoreEdgeState(_ state: SceneScriptCursorEdgeState) {
         previousHits = state.previousHits.filter { ownerLayerIDs.contains($0.key) }
-        capturedHits = state.capturedHits.filter { ownerLayerIDs.contains($0.key) }
+        capturedHits = state.capturedHits.filter { hasActiveBinding(layerID: $0.key) }
         previousPointerPosition = state.previousPointerPosition
         previousPrimaryButtonIsDown = state.previousPrimaryButtonIsDown
         pendingEvents = state.pendingEvents.filter { !disabledTargets.contains($0.ownerTarget) }
-        capturedSurfaceID = state.capturedSurfaceID
+        capturedSurfaceID = capturedHits.isEmpty ? nil : state.capturedSurfaceID
         previousSurfaceID = state.previousSurfaceID
         previousSurface = state.previousSurface
         clearCandidateEvents()
@@ -148,18 +148,15 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             }
         }
         var failures = initializationFailures.filter { bindingsByTarget[$0.key] != nil }
-        for (target, failure) in failures where failure.permanentlyDisablesOwner {
-            disabledTargets.insert(target)
-        }
-        func hasActiveBinding(layerID: Int) -> Bool {
-            (bindingsByLayer[layerID] ?? []).contains { binding in
-                !disabledTargets.contains(binding.ownerTarget)
-            }
-        }
         func removeCaptureIfOrphaned(layerID: Int) {
             if !hasActiveBinding(layerID: layerID) {
                 capturedHits.removeValue(forKey: layerID)
+                if capturedHits.isEmpty { capturedSurfaceID = nil }
             }
+        }
+        for (target, failure) in failures where failure.permanentlyDisablesOwner {
+            disabledTargets.insert(target)
+            if let binding = bindingsByTarget[target] { removeCaptureIfOrphaned(layerID: binding.layerID) }
         }
         for binding in bindings where binding.owner.hasAudioRegistration
             && !disabledTargets.contains(binding.ownerTarget) {
@@ -683,6 +680,10 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
         )
     }
 
+    private func hasActiveBinding(layerID: Int) -> Bool {
+        (bindingsByLayer[layerID] ?? []).contains { !disabledTargets.contains($0.ownerTarget) }
+    }
+
     private func synchronize(
         hits: [Int: SceneScriptCursorHit],
         pointerPosition: SIMD2<Float>?,
@@ -690,12 +691,7 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
         surfaceID: UInt32? = nil,
         surface: SceneScriptSurfaceInput? = nil
     ) {
-        previousHits = hits.filter { entry in
-            ownerLayerIDs.contains(entry.key)
-                && (bindingsByLayer[entry.key] ?? []).contains { binding in
-                    !disabledTargets.contains(binding.ownerTarget)
-                }
-        }
+        previousHits = hits.filter { ownerLayerIDs.contains($0.key) && hasActiveBinding(layerID: $0.key) }
         previousPointerPosition = pointerPosition
         previousPrimaryButtonIsDown = primaryButtonIsDown
         capturedHits = [:]
@@ -780,6 +776,7 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
         ownerLayerIDs.subtract(layerIDs)
         previousHits = previousHits.filter { !layerIDs.contains($0.key) }
         capturedHits = capturedHits.filter { !layerIDs.contains($0.key) }
+        if capturedHits.isEmpty { capturedSurfaceID = nil }
         pendingEvents.removeAll { disabledTargets.contains($0.ownerTarget) }
         candidateEvents.removeAll { disabledTargets.contains($0.ownerTarget) }
         candidateFailures.subtract(disabledTargets)
