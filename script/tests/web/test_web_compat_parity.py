@@ -167,6 +167,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
 
+    def test_ordinary_inline_hover_keeps_nonapplicable_and_quoted_rules_inactive(self) -> None:
+        self.scenario("ordinary-inline-hover")
+
     def test_font_import_recovery_ignores_authored_false_media(self) -> None:
         self.scenario("deferred-font-import-media")
 

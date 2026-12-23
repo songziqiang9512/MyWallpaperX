@@ -109,6 +109,36 @@ extension Scenarios {
         expect(passed == true, "only transformed imports recover; native authored media and layer identity stay intact")
     }
 
+    static func ordinaryInlineHoverStyles() async throws {
+        let host = PageHost(html: #"""
+        <style>
+          #probe { position: fixed; inset: 0; background-color: rgb(1, 2, 3); }
+          #probe:hover { background-color: rgb(11, 12, 13); }
+          #probe[data-marker=":hover"] { color: rgb(21, 22, 23); }
+          #probe[data-marker=".__mwx-hover"] { color: rgb(41, 42, 43); }
+          @media print { #probe:hover { background-color: rgb(31, 32, 33); } }
+        </style>
+        <div id="probe" data-marker=".__mwx-hover"></div>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const probe = document.getElementById('probe');
+          const flat = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules])
+            .find(rule => rule.selectorText === '#probe:hover');
+          const usesModernRules = flat?.cssRules?.length === 0;
+          window.__myWallpaperSetPassiveMouseState(true, 0.25, 0.25, 0);
+          window.__myWallpaperDispatchMouseEvent('pointermove', 0.25, 0.25, 0, 0, 1);
+          const paint = getComputedStyle(probe);
+          if (!usesModernRules || !probe.classList.contains('__mwx-hover')) return false;
+          return paint.backgroundColor === 'rgb(11, 12, 13)' &&
+            paint.color === 'rgb(41, 42, 43)';
+        })()
+        """#) as? Bool
+        expect(passed == true, "ordinary inline hover paints without enabling print or reinterpreting a quoted selector")
+    }
+
     static func domListenerTypeConversion() async throws {
         let host = PageHost(html: #"""
         <div class="slider-container" id="first"><span class="slider"></span></div>

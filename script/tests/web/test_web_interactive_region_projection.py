@@ -162,7 +162,7 @@ console.log('web-interactive-region-projection-pass');
                            pointer.index('  window.__myWallpaperSetSyntheticHoverChain =')]
         script = r"""
 const vm = require('node:vm'), assert = require('node:assert/strict');
-function page(styleSheets, links, responseText) {
+function page(styleSheets, links, responseText, modern = false) {
   const styles = [], fetches = [];
   let currentResponse = responseText;
   const context = {
@@ -179,6 +179,10 @@ function page(styleSheets, links, responseText) {
       return Promise.resolve({ ok: true, text: () => Promise.resolve(currentResponse) });
     }
   };
+  if (modern) {
+    context.CSSStyleRule = class CSSStyleRule {};
+    Object.defineProperty(context.CSSStyleRule.prototype, 'cssRules', { get() { return []; } });
+  }
   context.window = context; vm.createContext(context); vm.runInContext(PRODUCTION, context);
   return { context, styles, fetches,
     discover: () => context.__myWallpaperEnsureSyntheticHoverStyles(),
@@ -234,6 +238,43 @@ function page(styleSheets, links, responseText) {
   delayed.discover();
   assert.equal(delayed.styles.length, 1, 'late stylesheet load is rescanned without a global CSSOM hook');
   assert.equal(delayed.fetches.length, 1);
+
+  const flat = selectorText => ({selectorText, cssRules: [], style: {cssText: 'color: red'}});
+  const ordinaryRules = [
+    flat('.hot:hover'), flat('[data-state=":hover"]'), flat('.escape\\:hover'),
+    flat('.hyphen:hover-possible'),
+    {selectorText: '.outer:hover', cssRules: [flat('.nested:hover')], style: {cssText: 'color: red'}},
+    {cssRules: [flat('.media:hover')]},
+  ];
+  const inline = { ownerNode: {localName: 'style'}, cssRules: ordinaryRules, media: {mediaText: ''} };
+  const skipped = [
+    {...inline, media: {mediaText: 'print'}, cssRules: [flat('.print:hover')]},
+    {...inline, disabled: true, cssRules: [flat('.disabled:hover')]},
+    {...inline, href: 'other.css', ownerNode: {localName: 'link'}, cssRules: [flat('.other:hover')]},
+  ];
+  const exact = page([inline, ...skipped], [], '', true);
+  exact.discover();
+  assert.equal(exact.styles.length, 1, 'a modern ordinary CSSStyleRule has an empty child list');
+  assert.equal(exact.styles[0].textContent, '.hot.__mwx-hover { color: red }');
+  const laterInline = {...inline, cssRules: []};
+  const late = page([laterInline, ...skipped], [], '', true);
+  late.discover();
+  assert.deepEqual(late.styles, [], 'outside the supported source/selector boundary must not install a style');
+  laterInline.cssRules.push(flat('.later:hover'));
+  late.discover();
+  assert.equal(late.styles[0].textContent, '.later.__mwx-hover { color: red }');
+  // Recovery probes an ordinary sheet only after the original pass decided
+  // not to start fallback. A broken eligibility getter must not cause fetch.
+  const throwingMedia = {...inline, get media() { throw new Error('inaccessible metadata'); }};
+  const safe = page([throwingMedia], [{href: 'old.css', sheet: throwingMedia}], '', true);
+  safe.discover();
+  assert.deepEqual(safe.styles, []);
+  assert.deepEqual(safe.fetches, []);
+  const opaque = page([inline, blocked], [unreadableLink], '.old:hover { color: blue }', true);
+  opaque.discover(); await opaque.settled();
+  assert.deepEqual(opaque.fetches, ['cross-origin.css']);
+  assert.equal(opaque.styles[0].textContent, '.old.__mwx-hover { color: blue }',
+    'keep the original unreadable stylesheet owner when it is needed');
   console.log('web-hover-cssom-discovery-pass');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """.replace('PRODUCTION', json.dumps(discover))
