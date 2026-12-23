@@ -589,8 +589,8 @@ extension SteamWorkshopService {
     }
 
     func cancelDownload(itemID: String) {
-        guard currentAccountDownloadJob(for: itemID) != nil else { return }
-        cancelDownloadImmediately(itemID: itemID, showFeedback: true)
+        guard let job = currentAccountDownloadJob(for: itemID) else { return }
+        cancelDownloadImmediately(itemID: itemID, showFeedback: true, expectedJob: job)
     }
 
     /// 用户暂停：helper 侧复用 CancelDownload 收口在途传输；staging 与已下载
@@ -663,13 +663,15 @@ extension SteamWorkshopService {
         }
     }
 
-    func cancelDownloadImmediately(itemID: String? = nil, showFeedback: Bool) {
+    func cancelDownloadImmediately(itemID: String? = nil, showFeedback: Bool, expectedJob: SteamDownloadJob? = nil) {
         let keys: [String]
         if let itemID {
-            if let key = activeDownloadJobKeysByItemID[itemID] {
+            // Terminal cleanup can still occupy the previous worker slot.
+            let expectedKey = expectedJob.map { "\($0.id)-\($0.attempt)" }
+            if let key = activeDownloadJobKeysByItemID[itemID], expectedKey == nil || key == expectedKey {
                 keys = [key]
             } else {
-                if let job = downloadJobStore.activeJob(forWorkshopItemId: itemID) {
+                if let job = expectedJob ?? downloadJobStore.activeJob(forWorkshopItemId: itemID) {
                     guard downloadJobStore.cancel(id: job.id) != nil else {
                         // 保留暂停标记，避免队列推进时意外续传。
                         downloadError = String(localized: "Couldn’t save the abandoned download task. Try again.")

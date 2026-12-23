@@ -6661,6 +6661,7 @@
         "test_online_image_library",
         "test_steam_download_tasks_popover",
         "test_steam_download_history",
+        "test_steam_library_interactions",
         "test_steam_appkit_interaction",
         "test_library_remote_toolbar",
         "test_library_window_toolbar"

@@ -173,24 +173,35 @@ import Combine
     private func perform(_ row: DownloadTaskRow, action: DownloadTaskAction) {
         let reference = row.id.reference
         if reference.provider == .steamWorkshop {
-            let job = steam.downloadJobStore.jobs.first { "\($0.id)-\($0.attempt)" == row.id.attemptID }
-            let terminal = steam.downloadJobStore.history.first { $0.id == row.id.attemptID }
-            if action == .removeHistory, let terminal {
-                if let job, job.state == .failed, job.accountSteamId == steam.steamAuth.steamId,
-                   !steam.discardFailedDownload(jobID: job.id) { return }
-                steam.downloadJobStore.removeHistory(forJobID: terminal.jobID, accountSteamId: terminal.accountSteamId)
-            } else if action == .revealFile {
-                if let record = steam.downloadRecord(for: reference.sourceID) { steam.revealItem(record) }
-            } else {
-                guard let account = job?.accountSteamId ?? terminal?.accountSteamId,
-                      account == steam.steamAuth.steamId else { return }
+            switch action {
+            case .cancel, .pause, .resume, .promote:
+                // The latest rendered row can lag the source's next attempt.
+                guard let job = steam.downloadJobStore.activeJob(forWorkshopItemId: reference.sourceID),
+                      job.accountSteamId == steam.steamAuth.steamId,
+                      "\(job.id)-\(job.attempt)" == row.id.attemptID else { return }
                 switch action {
-                case .retry: steam.downloadWorkshopItem(id: reference.sourceID, pageTitle: row.title)
-                case .cancel: if let job, SteamWorkshopDownloadTaskProjection.isCancellable(job) { steam.cancelDownloadImmediately(itemID: reference.sourceID, showFeedback: false) }
-                case .pause: if job != nil { steam.pauseDownload(itemID: reference.sourceID) }
-                case .resume: if job != nil { steam.resumeDownload(itemID: reference.sourceID) }
-                case .promote: if job != nil { steam.promoteQueuedDownload(itemID: reference.sourceID) }
+                case .cancel:
+                    if SteamWorkshopDownloadTaskProjection.isCancellable(job) {
+                        steam.cancelDownloadImmediately(itemID: reference.sourceID, showFeedback: false, expectedJob: job)
+                    }
+                case .pause: steam.pauseDownload(itemID: reference.sourceID)
+                case .resume: steam.resumeDownload(itemID: reference.sourceID)
+                case .promote: steam.promoteQueuedDownload(itemID: reference.sourceID)
                 default: break
+                }
+            case .revealFile:
+                if let record = steam.downloadRecord(for: reference.sourceID) { steam.revealItem(record) }
+            case .retry, .removeHistory:
+                let job = steam.downloadJobStore.jobs.first { "\($0.id)-\($0.attempt)" == row.id.attemptID }
+                let terminal = steam.downloadJobStore.history.first { $0.id == row.id.attemptID }
+                if action == .removeHistory, let terminal {
+                    if let job, job.state == .failed, job.accountSteamId == steam.steamAuth.steamId,
+                       !steam.discardFailedDownload(jobID: job.id) { return }
+                    steam.downloadJobStore.removeHistory(forJobID: terminal.jobID, accountSteamId: terminal.accountSteamId)
+                } else {
+                    guard let account = job?.accountSteamId ?? terminal?.accountSteamId,
+                          account == steam.steamAuth.steamId else { return }
+                    if action == .retry { steam.downloadWorkshopItem(id: reference.sourceID, pageTitle: row.title) }
                 }
             }
         } else if action == .removeHistory {
