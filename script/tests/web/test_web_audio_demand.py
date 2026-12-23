@@ -483,7 +483,10 @@ class Element {
 }
 const location = {href: 'mwx-local://wallpaper/index.html'};
 class Media extends Element {
+  #provider = null;
   constructor() { super('video'); this.playCalls = 0; this.pauseCalls = 0; this.loads = 0; this.paused = false; }
+  get srcObject() { return this.#provider; }
+  set srcObject(provider) { this.#provider = provider; }
   get src() { const value = this.getAttribute('src'); return value ? new URL(value, location.href).href : ''; }
   set src(value) { this.attributes.set('src', String(value)); }
   get currentSrc() { return this.selectedSource ?? ''; }
@@ -604,6 +607,7 @@ for (const authorPaused of [false, true]) {
 const unrelated = new Media(); unrelated.src = 'other.mp4'; unrelated.selectedSource = unrelated.src;
 let unrelatedQueries = 0;
 unrelated.querySelectorAll = () => { unrelatedQueries++; throw new Error('unrelated author children'); };
+Object.defineProperty(unrelated, 'srcObject', { get() { unrelatedQueries++; throw new Error('unrelated provider getter'); } });
 const sibling = new Media(); sibling.src = 'failed.mp4'; sibling.selectedSource = sibling.src;
 const siblingFallback = new Source(); siblingFallback.src = 'valid.mp4';
 sibling.children = [siblingFallback]; nodes.length = 0; nodes.push(unrelated, sibling);
@@ -616,6 +620,48 @@ const stillFailed = new Media(); stillFailed.src = 'failed.mp4'; stillFailed.sel
 nodes.length = 0; nodes.push(stillFailed); vm.runInContext(FAILURE, context);
 stillFailed.play(); assert.equal(stillFailed.playCalls, 0, 'actual current failure without a new declaration stays suppressed');
 assert.equal(stillFailed.__mwxMissingSource, 'mwx-local://wallpaper/failed.mp4');
+stillFailed.srcObject = {};
+stillFailed.play(); assert.equal(stillFailed.playCalls, 1, 'a stream replaces the failed URL without a new URL');
+assert.equal(stillFailed.__mwxMissingSource, 'mwx-local://wallpaper/failed.mp4', 'using a provider is not evidence that the old URL is usable');
+stillFailed.srcObject = null; stillFailed.play();
+assert.equal(stillFailed.playCalls, 1, 'unassigning the provider restores the same failed URL policy');
+for (const childOnly of [false, true]) {
+  const replacing = new Media(), child = new Source();
+  if (childOnly) {
+    child.src = 'failed.mp4'; child.parentElement = replacing; replacing.children = [child];
+  } else replacing.src = 'failed.mp4';
+  replacing.srcObject = {};
+  nodes.splice(0, nodes.length, replacing); vm.runInContext(FAILURE, context);
+  assert.deepEqual([replacing.pauseCalls, replacing.loads, replacing.__mwxMissingSource], [0, 0, undefined],
+    'a late request failure cannot pause or reload the active provider');
+  assert.equal((childOnly ? child : replacing).getAttribute('src'), 'failed.mp4', 'do not alter inactive URL declarations');
+  replacing.play(); assert.equal(replacing.playCalls, 1);
+  replacing.srcObject = null;
+  vm.runInContext(FAILURE, context);
+  assert.equal(replacing.pauseCalls, 1, 'current URL failures still take their existing path');
+  assert.equal(replacing.loads, childOnly ? 2 : 1, 'the existing source-element reset also reloads its parent');
+}
+for (const assignsRealObject of [false, true]) {
+  const shadowed = new Media();
+  shadowed.src = 'failed.mp4';
+  if (assignsRealObject) shadowed.srcObject = {};
+  let reads = 0;
+  Object.defineProperty(shadowed, 'srcObject', { get() {
+    reads++;
+    if (assignsRealObject) throw new Error('shadow cannot hide the native provider');
+    return {};
+  } });
+  nodes.splice(0, nodes.length, shadowed); vm.runInContext(FAILURE, context);
+  shadowed.play();
+  assert.deepEqual([reads, shadowed.pauseCalls, shadowed.playCalls],
+    assignsRealObject ? [0, 0, 1] : [0, 1, 0],
+    'only the native provider, not an author getter, supersedes the failed URL');
+}
+const noProbeYet = new Media();
+noProbeYet.src = 'failed.mp4';
+context.__mwxHasAssignedMediaProvider = null;
+nodes.splice(0, nodes.length, noProbeYet); vm.runInContext(FAILURE, context);
+assert.equal(noProbeYet.pauseCalls, 1, 'a page waiting for injection still uses the original URL failure path');
 console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true, authorPause: true,
   retainedAlternative: true, sourceChanges: true, lateFailure: true, currentFailure: true}));
 '''.replace('PRODUCTION', json.dumps("\n".join(blocks))).replace('FAILURE', json.dumps(failure))
