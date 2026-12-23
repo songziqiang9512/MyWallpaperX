@@ -383,11 +383,11 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     private func applyItems(_ items: [SteamWorkshopBrowserItem]) {
         let current = service.displayedBrowserItems
         guard SteamWorkshopGridItems.hasSameOrderedIDs(items, as: current) else { return }
-        // Already on the main queue after publication. A restored browse route
-        // can hand the live rows straight to the normal layout/snapshot gates.
+        // Accepted publications queue the current rows, never stale metadata.
+        // Warm Back can still hand them straight to the native layout gates.
         let ready = (cardTransitionTicket != nil || service.pendingBrowserScrollRestoreOffset != nil)
             && !current.isEmpty && service.browserState == .loaded
-        pendingItems = ready ? current : items
+        pendingItems = current
         guard !isItemsApplyScheduled else { return }
         if ready { applyPendingItemsIfReady(); return }
         isItemsApplyScheduled = true
@@ -402,7 +402,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
               updateLayoutItemSize(),
               let items = pendingItems else { return }
         pendingItems = nil
-        commitItems(items)
+        if SteamWorkshopGridItems.sharesRows(items, service.displayedBrowserItems) { commitItems(items) }
     }
 
     private func commitItems(_ items: [SteamWorkshopBrowserItem]) {
