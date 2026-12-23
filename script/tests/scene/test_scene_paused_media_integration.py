@@ -44,7 +44,7 @@ PROTOCOL = {"canvas": [256, 256], "surfaces": 2, "requestedDurationSeconds": 6,
             "pausedDecodeDelaySeconds": 2, "centerRGB": [0, 255, 255],
             "channelTolerance": 4, "minimumGreenPixels": 20,
             "minimumCoverPixels": 1000,
-            "requiredCapture": "scene-ready-window.png", "optionalCapture": "scene-after-window.png",
+            "initialCapture": "scene-ready-window.png", "finalCapture": "scene-after-window.png",
             "evidenceBoundary": "selected surface pixels; both surfaces completion; no official parity"}
 SCRIPT = """let visible=false;
 let events=0;
@@ -162,19 +162,22 @@ class ScenePausedMediaIntegrationTests(unittest.TestCase):
                 ready_events = list(re.finditer(
                     rf"MWX media thumbnail store: phase=ready generation=1 hasColor={flag} hasPreserved={flag}", ordered_log))
                 self.assertEqual(len(ready_events), 1, log[-6000:])
-                self.assertRegex(log, r"phase=snapshot reason=ready request=\d+ source=metal ")
-                self.assertNotRegex(log, r"phase=snapshot-failed reason=ready ")
-                captures = [PROTOCOL["requiredCapture"]]
-                if (evidence / PROTOCOL["optionalCapture"]).is_file():
-                    self.assertRegex(log, r"phase=snapshot reason=after request=\d+ source=metal ")
-                    captures.append(PROTOCOL["optionalCapture"])
-                pixels = {name: measure(evidence / name) for name in captures}
-                for name, sample in pixels.items():
+                self.assertNotRegex(log, r"phase=snapshot-failed reason=(ready|after) ")
+                for reason, name in (("ready", PROTOCOL["initialCapture"]), ("after", PROTOCOL["finalCapture"])):
                     with self.subTest(paused=paused, capture=name):
+                        snapshot = re.search(rf"phase=snapshot reason={reason} request=(\d+) source=metal ", ordered_log)
+                        self.assertIsNotNone(snapshot, log[-6000:])
+                        # Metal encodes the pixels before the asynchronous PNG write completes.
+                        encoded_at = ordered_log.index(f"phase=snapshot-encoded request={snapshot[1]} ")
+                        before_cover = encoded_at < ready_events[0].start()
+                        self.assertEqual(before_cover, paused and reason == "ready", log[-6000:])
+                        fallback = before_cover or malformed
+                        color = [255, 0, 0] if fallback else expected
+                        sample = pixels[name] = measure(evidence / name)
                         self.assertTrue(all(abs(a - b) <= PROTOCOL["channelTolerance"]
-                            for a, b in zip(sample["centerRGB"], expected)), sample)
+                            for a, b in zip(sample["centerRGB"], color)), sample)
                         self.assertGreater(sample["greenCount"], PROTOCOL["minimumGreenPixels"], sample)
-                        self.assertGreater(sample["redCount" if malformed else "cyanCount"],
+                        self.assertGreater(sample["redCount" if fallback else "cyanCount"],
                                            PROTOCOL["minimumCoverPixels"], sample)
                 completed = [tuple(map(int, row)) for row in re.findall(
                     r"state=completed frame=(\d+) surface=(\d+) gpu=completed", log)]
@@ -223,8 +226,8 @@ class ScenePausedMediaIntegrationTests(unittest.TestCase):
                         shutil.copy2(path, saved / path.name)
 
     def test_current_cover_reaches_both_paused_surfaces_without_media_vm_replay(self):
-        control = self.run_scene(False)[PROTOCOL["requiredCapture"]]
-        paused = self.run_scene(True)[PROTOCOL["requiredCapture"]]
+        control = self.run_scene(False)[PROTOCOL["finalCapture"]]
+        paused = self.run_scene(True)[PROTOCOL["finalCapture"]]
         for key in ("dimensions", "cyanCount"):
             self.assertEqual(paused[key], control[key], (paused, control))
 
