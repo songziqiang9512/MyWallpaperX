@@ -378,7 +378,8 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
             // An unrelated framebuffer fact must not widen or invalidate this
             // material's color contract.
         } else {
-            for fact in textureFacts.compactMap({ $0 }) where fact.isFramebufferInput {
+            for value in textureFacts {
+                guard let fact = value, fact.isFramebufferInput else { continue }
                 switch fact.content {
                 case let .color(.resolved(representation)):
                     framebufferRepresentations.insert(representation)
@@ -537,7 +538,8 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
             }
             fragmentOutput = .opaque
         case .premultipliedAlpha:
-            guard textureFacts.compactMap({ $0 }).allSatisfy({ fact in
+            guard textureFacts.allSatisfy({ value in
+                guard let fact = value else { return true }
                 switch fact.content {
                 case .scalarRedUnorm, .redGreenUnorm, .scalarRedFloat16,
                      .redGreenFloat16, .data:
