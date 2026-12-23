@@ -211,19 +211,29 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_particle_playback_command_at(
 }
 
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_particle_transform(
-    MWXSceneQuickJSOwner *owner, int64_t layer_id, double origin[3], double scale[3], double angles[3]) {
-    if (owner == NULL || owner->domain->active_owner != owner || !owner->domain->callback_active)
+    MWXSceneQuickJSOwner *owner, int64_t layer_id, uint32_t slot_hint,
+    MWXSceneQuickJSParticleTransform *output
+) {
+    if (owner == NULL || owner->domain->active_owner != owner ||
+        !owner->domain->callback_active || output == NULL)
         return MWX_SCENE_QUICKJS_STALE_OWNER;
-    for (uint32_t index = 0; index < owner->domain->layer_count; ++index) {
+    const MWXSceneQuickJSDomain *domain = owner->domain;
+    uint32_t first = 0;
+    if (domain->configured_layer_runtime_count == domain->authored_layer_count &&
+        slot_hint < domain->authored_layer_count && slot_hint < domain->layer_count) {
+        const MWXSceneQuickJSLayerRecord *hinted = &domain->layers[slot_hint];
+        if (hinted->configured && !hinted->destroyed && hinted->layer_id == layer_id) first = slot_hint;
+    }
+    for (uint32_t index = first; index < domain->layer_count; ++index) {
         MWXSceneQuickJSLayerRecord *record = &owner->domain->layers[index];
         if (!record->configured || record->destroyed || record->layer_id != layer_id) continue;
         MWXSceneQuickJSAuthoredLayerMutationRecord *mutation = mwx_scene_quickjs_authored_mutation_for_layer(owner, index);
         MWXSceneQuickJSAuthoredLayerMutationRecord *baseline = mwx_scene_quickjs_authored_mutation_baseline_for_layer(owner, index);
-        memcpy(origin, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
+        memcpy(output->origin, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
             MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ORIGIN, mutation ? mutation->origin : record->current_origin, record->current_origin), 3 * sizeof(double));
-        memcpy(scale, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
+        memcpy(output->scale, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
             MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_SCALE, mutation ? mutation->scale : record->scale, record->scale), 3 * sizeof(double));
-        memcpy(angles, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
+        memcpy(output->angles, mwx_scene_quickjs_layer_authored_transform_value(mutation, baseline,
             MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ANGLES, mutation ? mutation->angles : record->angles, record->angles), 3 * sizeof(double));
         return MWX_SCENE_QUICKJS_OK;
     }

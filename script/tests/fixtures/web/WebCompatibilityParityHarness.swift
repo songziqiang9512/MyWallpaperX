@@ -377,6 +377,8 @@ enum Scenarios {
         case "f01": try await shadowRootMediaTakeover()
         case "early-shadow-media": try await earlyShadowMediaTakeover()
         case "f40": try await domContentLoadedListenerIdentity()
+        case "dcl-event-type": try await domListenerTypeConversion()
+        case "ordinary-inline-hover": try await ordinaryInlineHoverStyles()
         case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "audio-output": try await audioOutputVolume()
@@ -387,6 +389,7 @@ enum Scenarios {
         case "frames": try await frameInjectionBoundaries()
         case "release-diagnostics": try await releaseWithoutDiagnosticBridge()
         case "text-media-demand": try await textMutationMediaDemand()
+        case "deferred-font-import-media": try await deferredFontImportMedia()
         case "bridge-budget": try await bridgeBudgetConservation()
         default:
             throw NSError(domain: "WebCompatibilityParity", code: 2, userInfo: [
@@ -478,7 +481,30 @@ enum Scenarios {
     static func emptySourceLateAssignment() async throws {
         let host = PageHost(html: """
         <html><body><audio id="lateMedia" muted loop><source id="lateSource"></audio>
+        <video id="direct" muted playsinline src=""></video>
+        <video id="child" muted playsinline><source src=""></video>
         <script>
+        const direct = document.getElementById('direct'), child = document.getElementById('child');
+        const canvas = document.createElement('canvas'), paint = canvas.getContext('2d');
+        canvas.width = canvas.height = 16;
+        paint.fillRect(0, 0, 16, 16);
+        const stream = canvas.captureStream(20);
+        let frame = 0;
+        const repaint = setInterval(() => {
+          paint.fillStyle = ++frame % 2 ? 'white' : 'black'; paint.fillRect(0, 0, 16, 16);
+        }, 40);
+        let providerResets = 0;
+        for (const video of [direct, child]) {
+          const nativeLoad = video.load;
+          video.load = function() { ++providerResets; return nativeLoad.call(this); };
+          video.srcObject = stream;
+          video.play().catch(() => {});
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+          window.parserProvidersKeptPlaying = providerResets === 0 && !direct.paused && !child.paused
+            && !direct.hasAttribute('src') && !child.firstElementChild.hasAttribute('src');
+          setTimeout(() => { clearInterval(repaint); stream.getTracks().forEach(track => track.stop()); }, 500);
+        });
         window.retainedSource = document.getElementById('lateSource');
         window.lateMedia = document.getElementById('lateMedia');
         document.addEventListener('DOMContentLoaded', () => {
@@ -493,6 +519,8 @@ enum Scenarios {
         try await host.open()
         let retained = try await host.script("window.emptySourceWasRetained === true") as? Bool
         expect(retained == true, "DCL must preserve the author's empty source node/reference")
+        let providers = try await host.script("window.parserProvidersKeptPlaying === true") as? Bool
+        expect(providers == true, "DCL removes empty declarations without restarting parser-started media providers")
         try await host.waitUntil("lateMedia.readyState >= 2 && !lateMedia.paused && lateMedia.currentTime > 0.02",
             label: "late assignment to retained source plays actual WAV")
         let error = try await host.script("window.latePlayError") as? String

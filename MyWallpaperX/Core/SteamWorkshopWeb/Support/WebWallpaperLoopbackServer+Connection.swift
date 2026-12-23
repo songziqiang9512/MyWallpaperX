@@ -219,6 +219,13 @@ extension WebWallpaperLoopbackServer {
         var request = URLRequest(url: requestURL)
         if let rangeHeader = headerValue(named: "Range", in: headerLines) {
             request.setValue(rangeHeader, forHTTPHeaderField: "Range")
+            if !isHeadRequest {
+                for line in headerLines where line.utf8.starts(with: "if-range:".utf8,
+                    by: { ($0 >= 65 && $0 <= 90 ? $0 + 32 : $0) == $1 }) {
+                    request.setValue(String(decoding: line.utf8.dropFirst(9), as: UTF8.self), forHTTPHeaderField: "If-Range")
+                    break
+                }
+            }
         }
         if (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL))
             || (!isHeadRequest && (ifNoneMatch != nil || ifModifiedSince != nil)) {
@@ -248,7 +255,7 @@ extension WebWallpaperLoopbackServer {
             if isHeadRequest {
                 let pathExtension = resource.fileURL.pathExtension
                 if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
-                    let range = try WebWallpaperLocalSchemeHandler.byteRange(for: request, totalSize: stat.fileSize)
+                    let range = try WebWallpaperLocalSchemeHandler.byteRange(for: request, fileStat: stat)
                     sendHTTPResponse(statusCode: range == nil ? 200 : 206,
                         mimeType: WebWallpaperLocalSchemeHandler.mimeType(pathExtension: pathExtension),
                         totalSize: stat.fileSize, range: range, body: Data(),

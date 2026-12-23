@@ -89,6 +89,8 @@ import Foundation
         publishDownloadHides()
     }
 
+    var hasDownloadHides: Bool { !downloadHides.isEmpty }
+
     func downloadHideRevisions(for references: Set<WallpaperReference>, canonical: [WallpaperReference: WallpaperReference]) -> [WallpaperReference: Int64] {
         var revisions: [WallpaperReference: Int64] = [:]
         for (reference, revision) in downloadHides {

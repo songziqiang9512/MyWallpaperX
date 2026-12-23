@@ -123,6 +123,8 @@ class WebCompatibilityParityTests(unittest.TestCase):
                 "swiftc",
                 "-parse-as-library", "-D", "DEBUG",
                 str(host / "WebWallpaperPlaybackScript.swift"),
+                str(host.parent / "Support/WebWallpaperCSSImportTransformer.swift"),
+                str(host.parent / "Support/WebWallpaperTextMatching.swift"),
                 *map(str, sorted(host.glob("DedicatedWebWallpaperHostCompatibilityScript+*.swift"))),
                 str(directory / "Harness.swift"),
                 str(NETWORK_FIXTURE),
@@ -165,6 +167,12 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
 
+    def test_ordinary_inline_hover_keeps_nonapplicable_and_quoted_rules_inactive(self) -> None:
+        self.scenario("ordinary-inline-hover")
+
+    def test_font_import_recovery_ignores_authored_false_media(self) -> None:
+        self.scenario("deferred-font-import-media")
+
     def test_text_refreshes_input_without_rescanning_song_demand(self) -> None:
         self.scenario("text-media-demand")
 
@@ -176,6 +184,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
 
     def test_f40_dom_content_loaded_listener_identity(self) -> None:
         self.scenario("f40")
+
+    def test_dom_content_loaded_preserves_native_event_type_conversion(self) -> None:
+        self.scenario("dcl-event-type")
 
     def test_canvas_filters_affect_pixels_and_restore_state(self) -> None:
         self.scenario("canvas-filters")

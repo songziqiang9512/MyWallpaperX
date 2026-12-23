@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import Synchronization
 
 /// The catalog observes these rows directly. Playback can reconcile an existing
 /// selection after the SQLite read but cannot publish a second list.
@@ -23,7 +24,8 @@ import Foundation
         let epoch: UInt64
     }
     private var wallpaperIndexSaveRevision: UInt64 = 0
-    private(set) var wallpaperIndexSaveEpoch: UInt64 = 0
+    private nonisolated let indexEpoch = Atomic<UInt64>(0)
+    nonisolated var wallpaperIndexSaveEpoch: UInt64 { indexEpoch.load(ordering: .relaxed) }
     @Published private(set) var didFinishInitialIndexLoad = false
     private var initialIndexChanges = WallpaperIndexStartupChanges()
     private var initialIndexLoadGeneration: UInt64 = 0
@@ -371,7 +373,7 @@ import Foundation
     func reset() {
         wallpapersAutoSaveWorkItem?.cancel()
         wallpapersAutoSaveWorkItem = nil
-        wallpaperIndexSaveEpoch &+= 1
+        _ = indexEpoch.wrappingAdd(1, ordering: .relaxed)
         invalidateInitialIndexLoad()
         didFinishInitialIndexLoad = true
         pendingWallpaperIndexSave = nil

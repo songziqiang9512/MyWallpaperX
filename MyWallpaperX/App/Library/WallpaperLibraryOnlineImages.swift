@@ -314,15 +314,19 @@ import Combine
         let menu = content.publishedAvailability.isPublishedLocally
             ? commands.contextMenu(for: [content], includeRecoverySourcePage: false) ?? NSMenu() : NSMenu()
         menu.autoenablesItems = false
-        let downloading = library.progress[artwork.firstAssetID] != nil
+        let assetID = artwork.firstAssetID
+        let downloading = library.progress[assetID] != nil
         if content.publishedAvailability == .remote, content.capabilities.contains(.download) {
             let download = ActionMenuItem(title: String(localized: "Download Original"), symbol: "arrow.down") { [weak self] in self?.downloadFirst(artwork) }
             let apply = ActionMenuItem(title: String(localized: "Download and Set as Wallpaper"), symbol: "play.fill") { [weak self] in self?.downloadFirst(artwork, apply: true) }
             download.isEnabled = !downloading; apply.isEnabled = !downloading
             menu.addItem(download); menu.addItem(apply)
         }
-        if downloading, !content.publishedAvailability.isPublishedLocally {
-            menu.addItem(ActionMenuItem(title: String(localized: "Cancel Download"), symbol: "xmark") { [weak self] in self?.library.cancel(artwork.firstAssetID) })
+        if downloading, !content.publishedAvailability.isPublishedLocally,
+           let attemptID = library.downloadActivity(for: assetID)?.attemptID {
+            menu.addItem(ActionMenuItem(title: String(localized: "Cancel Download"), symbol: "xmark") { [weak self] in
+                self?.library.cancel(assetID, attemptID: attemptID)
+            })
         }
         if content.publishedAvailability == .remote, content.capabilities.contains(.quickLook) {
             menu.addItem(ActionMenuItem(title: String(localized: "Temporary Preview"), symbol: "eye") { [weak self] in _ = self?.inspector.preview(content: content) })

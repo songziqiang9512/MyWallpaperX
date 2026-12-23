@@ -42,9 +42,7 @@ nonisolated extension ScenePuppetAnimationEvaluator {
                   world.columns.2.w == 0, world.columns.3.w == 1 else {
                 throw DirectSkinningFailure.nonAffinePoseTransform(index)
             }
-            let skin = skinMatricesScratch[index]
-            guard [skin.columns.0, skin.columns.1, skin.columns.2, skin.columns.3]
-                .allSatisfy(Self.isFinite) else {
+            guard Self.isFinite(skinMatricesScratch[index]) else {
                 throw DirectSkinningFailure.nonFiniteSkinMatrix(index)
             }
         }

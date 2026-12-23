@@ -40,7 +40,7 @@ Session cadence
 | 实例属性 | `LaunchContext.liveState`、原 BindingProgram | Program 持验证和索引，LiveState 持当前值/revision；发布 typed snapshot |
 | 脚本 heap 与模块 | 同场景 QuickJS domain、各 property owner | Swift typed mutation 可拒绝；JS heap 不复制回滚；owner 退出撤事件/timer/job |
 | 本屏模拟与冻结帧 | `Session.Surface` | 粒子/Puppet 实例保本屏输入；View 只消费已形成的 SimulationFrame |
-| 动态文字、媒体封面 | Session 的唯一 Text Store / Media Store | 各屏共享同一次就绪快照；重建不关 producer；会话结束排空。封面串行队列只借用尚有效的待解码请求；较新输入替换后，未开始的旧请求立即放开压缩字节，在途仍由原排空屏障等待。 封面快照只持一份按用途限定的 provider 状态表和就绪／待处理代次；就绪纹理覆盖替换等待，mask 与保留原通道共用纹理。暂停或已提交帧仍可借旧快照直到自己的释放边界。 |
+| 动态文字、媒体封面 | Session 的唯一 Text Store / Media Store | 各屏共享同一次就绪快照；重建不关 producer；会话结束排空。封面串行队列只借用尚有效的待解码请求；较新输入替换后，未开始的旧请求立即放开压缩字节，在途仍由原排空屏障等待。 封面快照只持一份按用途限定的 provider 状态表和就绪／待处理代次；就绪纹理覆盖替换等待，mask 与保留原通道共用纹理。暂停或已提交帧仍可借旧快照直到自己的释放边界。 暂停中增屏加入已消费 cadence 的封面代次；尚未由任一屏提交的输入沿原待提交回执，已提交的输入沿 Store 待处理或终态代次。较新的 Inbox 输入等下一次实际 cadence，不阻塞旧帧合法的迟到封面，也不重跑脚本。 |
 | 视频与声音 | Session 的 Video/Sound registry 及原 source | source/voice 状态独立；stop 与 AV borrower 最终释放分别判断 |
 | 来源与资源 identity | `SceneResourceView`、typed lookup identity、各 producer | 路径解析、来源租约、purpose、publication 分开；不另造资源注册中心 |
 | 资源总额 | `SceneResourceBudget.shared` | 只管字节租约；cache/pool 子额度和真实对象使用期仍归原 owner |
@@ -65,6 +65,8 @@ Session cadence
 
 SceneScript 首次启动资格只收可见性和粒子目标，沿原作者绑定规则拒绝重复写入；不先准备一份待丢弃的材质或作者脚本资源计划。加载状态准备好后，最终候选仍用原完整投影决定脚本种子、材质消费者与实际资源需求。
 完整候选在同一目录以 typed target 索引唯一脚本，重复目标全部不准入；计划按作者顺序取候选，直接用户属性按同一目标核对 key 和值类型。后续采纳材质证明沿原候选目录更新，不重算脚本准入。
+
+Cursor 的现有 Vector、Scalar 与 String owner 在冷准入时合并生成借入绑定和缺失几何回执。只有当前 descriptor 与 VM 已安装的作者图层为同一份经验证的值时才借用已有 ID 索引；复制或替换图层仍从本次请求读取，即使 native catalog signature 一致。重复 typed target 仍全部拒绝，作者顺序、其他回调、失败域和逐帧状态不变。
 
 BindingProgram 在构造/解码入口验证并建立索引；普通属性求值只处理当前输入。自然尺寸回填只改 descriptor 几何，不重算既有准备计划。动态 topology 与 frame schema 分别按实际 revision 更新，同 revision 不回填完整活动树。parent、update 顺序和 render 依赖是三种关系，不能互相替代。
 
@@ -118,7 +120,7 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 <a id="authored-source-image-inputs"></a>
 ### 作者图像材质的输入和失败范围
 
-`usershadervalues` 进入原属性 Program，以层、pass、材质和 uniform 定位。只有 Program 的实际接口消费输入；直接属性声明若没有可用项目 producer，在准备阶段使用可编码的 shader 默认，缺合法默认时局部拒绝。无光照的透明源材质复用同一 Program 与层颜色所有权，移除无关光照许可。辅助纹理依据资源与活动采样的通道合同准备，函数位置与资源拼写不改变采样 ABI。作者源材质一旦被实际准备，原解析图像持续作为该材质的输入。已有局部失败和底图回退保持原合同，曝光、alpha、LOD 和切换事务仍归原 owner。用独立作者输入、改名、等价表达式和材质失败验证，再比较活动层、普通底图与终端结果。
+`usershadervalues` 进入原属性 Program，以层、pass、材质和 uniform 定位。只有 Program 的实际接口消费输入；直接属性声明若没有可用项目 producer，在准备阶段使用可编码的 shader 默认，缺合法默认时局部拒绝。无光照的透明源材质复用同一 Program 与层颜色所有权，移除无关光照许可。辅助纹理依据资源与活动采样的通道合同准备，函数位置与资源拼写不改变采样 ABI。作者源材质一旦被实际准备，原解析图像持续作为该材质的输入。 冷准备仅在存在同模型的逐层材质实例或 named 参与者时拒绝共享，不复制匹配图层表；同模型匹配仍沿原路径正规化，属性和脚本生产者仍先完成原准入。已有局部失败和底图回退保持原合同，曝光、alpha、LOD 和切换事务仍归原 owner。用独立作者输入、改名、等价表达式和材质失败验证，再比较活动层、普通底图与终端结果。
 
 <a id="script-screen-resize"></a>
 ### SceneScript 屏幕尺寸事件
@@ -136,11 +138,15 @@ QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。�
 6. 任一屏提交后，Session 消费唯一 pending provider 输入，文字与封面各请求一次；一个 attempt 的所有屏仍消费循环前固定的 publication。全未提交保留到重试或下一 cadence 覆盖。
 7. 原 commit/finalize 接纳 typed mutation、动画/媒体命令、storage 与 topology；下一 cadence 不重放已消费的 VM 或事件。
 
+同一个输入样本内，SceneScript 的全局光标和实际图层命中共用同一份相机投影，而不是在卡片命中时再解析一次相机和抖动。全局光标仍按原生远平面或正交平面求点；图层仍使用自己的透视回放准入、文字栅格位置和原平滑视差预览。全屏 owner 使用原全局点，缺 drawable 原结果仍空；保留跨屏离开、捕获外拖和失败的原输入身份，不跨样本、屏幕或帧留缓存。
+
 粒子参与资格在当前 VM 准备阶段按已发布屏集合与脚本代次检查一次，取全部当前屏已准备粒子层的交集。同帧 instance 字段、直接显隐与父容器资源检查共用该交集，不跨帧保存；播放观察仍只发布全部屏根实例意图、版本一致的层。Surface 保实际粒子实例，粒子 Runtime 以同一个层索引服务资格、播放观察、命令和显隐；索引只在构造与实际退休后跟随有序模拟数组重建，不改绘制顺序或跨屏共享状态。
 
 SceneScript 世界矩阵仅在原有快照需要更新时，按原列序转换为固定 16 个 Double，并借用同一次同步 C 调用的临时缓冲；C 校验后拷入原 staged snapshot。缺失、非有限、提交与撤销条件不变。Puppet 骨骼配置仍取得可持有的矩阵值，不借用临时缓冲。
 
 SceneScript 粒子命令预检只为实际发出粒子命令的 owner 汇总预算，不再复制其它 owner 的整份回调集合；同一 owner 的其它回调仍计入原总预算。最多暂存 64 条粒子命令，超预算时保留原拒绝 owner 次序。有效命令仍按原 callback epoch 与序号推进，观察代次、退役与固定点重验不变。
+
+作者显式 emit 读取同一回调前缀的原点、缩放和角度。经验证的作者槽位只作同步 C 读取提示，实际 ID 或槽状态不符仍按原目录查找，所有局部值经一个固定数值回执交给 Swift，不再为每个祖先分配三份临时数组。Alpha、变换继承、预算、排序和事务提交仍由原 owner 决定；无显式发射不进入这条路径。
 
 SceneScript 非图层命令预检只对同次有序 owner bundles 汇总一次 Puppet、TEX 与媒体预算，并记录实际发出的命令类别。跳过未出现的类别，不复制各类别的 owner 数组；原 Puppet 动画、骨骼、Timeline、TEX、媒体的拒绝顺序、各类别内 owner 顺序、预算和视频优先于音频的局部校验不变。Puppet 注册正负可抵消，不能用总数判断是否需校验。该分类是每次固定点调用的临时值，不改变原暂停入口、接受后的提交及回滚。 帧内 Timeline 只在本次固定点回合为已准入 owner 排序并预览一次。粒子发射检查只有该回合没有新外部拒绝时才能读取同一预览，最终提交则使用最后成功回合的同一指令序列；动态层、粒子或存储新增拒绝仍触发原完整重验。预览仍不改变播放位置或观察水位，提交仍由原 Timeline owner 处理。
 

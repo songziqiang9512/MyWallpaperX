@@ -269,6 +269,37 @@ extension Scenarios {
             check('late-Audio-autoplay-really-starts', await wait(() => !autoplay.paused));
             autoplay.pause();
 
+            {
+              // No camera or network media: an owned canvas supplies the provider.
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 16;
+              const paint = canvas.getContext('2d');
+              paint.fillRect(0, 0, 16, 16);
+              const stream = canvas.captureStream(10);
+              const video = document.createElement('video'); playing.push(video);
+              video.muted = true; video.playsInline = true;
+              video.__mwxMissingSource = new URL('failed.mp4', location.href).href;
+              video.srcObject = stream;
+              Object.defineProperty(video, 'srcObject', { get() { return null; } });
+              document.body.appendChild(video);
+              let tick = 0;
+              const repaint = setInterval(() => {
+                paint.fillStyle = (++tick % 2 === 0) ? 'white' : 'black';
+                paint.fillRect(0, 0, 16, 16);
+              }, 40);
+              try {
+                const result = await Promise.race([
+                  video.play().then(() => !video.paused),
+                  sleep(1500).then(() => false),
+                ]);
+                check('installed-native-provider-plays-after-failed-URL-despite-shadow-property', result);
+              } finally {
+                clearInterval(repaint);
+                video.pause();
+                video.remove();
+                stream.getTracks().forEach(track => track.stop());
+              }
+            }
             const frame = document.createElement('iframe'); frame.srcdoc = '<html><body></body></html>'; document.body.appendChild(frame);
             check('same-origin-child-receives-real-bootstrap', await wait(() => typeof frame.contentWindow.__myWallpaperSetGlobalVolume === 'function'));
             const child = frame.contentWindow, childAudio = new child.Audio(); childAudio.volume = 0.4; child.document.body.appendChild(childAudio);

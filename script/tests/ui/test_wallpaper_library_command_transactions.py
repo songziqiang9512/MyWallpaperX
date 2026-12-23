@@ -75,7 +75,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         fixture = fixture.replace('// ACTUAL_REMOVAL_COMMANDS', removal_methods + '\n' + perform)
         restoration = '\n'.join(declaration(commands, signature) for signature in (
             '    func makeRestoreLibraryAction(',
-            '    static func makeExplicitLibraryRestorationReceipt('))
+            '    static func makeExplicitLibraryRestorationReceipt(', '    private static func libraryRestoration('))
         fixture = fixture.replace('// ACTUAL_RESTORATION_COMMANDS', restoration.replace(
             'in workspace: WallpaperLibraryWorkspace', 'in workspace: RemovalWorkspace'))
         catalog_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift'
@@ -83,7 +83,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         hides = '\n'.join(next(line for line in catalog.splitlines() if line.startswith(signature)) for signature in (
             '    private var downloadHides:', '    private var downloadHideRevision:'))
         hides += '\n' + '\n'.join(declaration(catalog, signature) for signature in (
-            '    func hideDownloads(', '    func downloadHideRevisions(', '    func restoreDownload(', '    private func publishDownloadHides('))
+            '    var hasDownloadHides:', '    func hideDownloads(', '    func downloadHideRevisions(',
+            '    func restoreDownload(', '    private func publishDownloadHides('))
         workspace_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryWorkspace.swift'
         restoration_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRestorationChecks.swift'
         image_removal_fixture = ROOT / 'script/tests/fixtures/library/OnlineImageCommandRemovalChecks.swift'

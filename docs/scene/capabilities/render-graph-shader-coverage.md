@@ -142,6 +142,8 @@ Program仍准备一个数值binding，主身份供原ABI/语义身份、直user�
 
 `RuntimeCatalog` 准备模板及资源需求，执行能力构造器准备 graph/material 能力、变体与 frame-input 合同；运行 catalog 只保消费者所需声明及 claim。`MaterialCapability.bindFrame` 选择已准备结果，Finalizer 解析本帧资源与值，PassEncoder 查询预热后的 PSO，GraphExecutor 编码。
 
+Finalizer 的颜色投影和 PassEncoder 的 PSO 键验证直接遍历原定长可选槽，不复制去空数组。无绑定槽不参与判断；存在的每个纹理仍须通过原设备身份检查，framebuffer 的未知颜色、PMA 辅助槽类型、显式插值及 attachment 变体继续沿原拒绝和返回顺序。保精确纹理身份、编译键构成、缓存政策和 Metal 绑定；编译源内容变化按原构建身份自然使旧缓存失效。Linux 只对照同一 Swift 规则的键与颜色结果，原生多设备、attachment 支持及实际图中像素待 macOS 补验。
+
 源码：[Finalizer](../../../MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialProgramFinalizer.swift)、[PassEncoder](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialPassEncoder.swift)、[GraphExecutor](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialGraphExecutor.swift)。缓存边界见[启动合同](../architecture/scene-launch-responsiveness-contract.md#cache)。
 
 <a id="sampling"></a>

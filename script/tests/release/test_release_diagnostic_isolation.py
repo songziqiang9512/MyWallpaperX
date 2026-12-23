@@ -403,6 +403,8 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
         sources = [host / ("DedicatedWebWallpaperHostCompatibilityScript+" + part + ".swift")
                    for part in ["BootstrapFoundation", "MediaDiscovery", "MediaObservers", "InteractionAndRuntimeMedia",
                                 "InteractionAndRuntimeLogging", "HostBridge", "Scheduling", "RemoteStylesheets"]]
+        sources.extend(host.parent / f"Support/{name}.swift"
+                       for name in ("WebWallpaperCSSImportTransformer", "WebWallpaperTextMatching"))
         harness = r'''
         import Foundation
         @main enum Check {

@@ -2,12 +2,15 @@ let webCompatibilityScriptInteractionAndRuntimeMedia = #"""
   if (window.HTMLMediaElement && window.HTMLMediaElement.prototype) {
     try {
       const mediaProto = window.HTMLMediaElement.prototype;
+      // The late scheme-failure callback must use the same native fact.
+      window.__mwxHasAssignedMediaProvider = wallpaperHasAssignedMediaProvider;
       const originalPlay = mediaProto.play;
       if (typeof originalPlay === 'function' && !mediaProto.__mwxPlayWrapped) {
         mediaProto.__mwxPlayWrapped = true;
         mediaProto.play = function(...args) {
           const missingSource = String(this.__mwxMissingSource || '').trim();
-          if (missingSource) {
+          // The failed URL says nothing about an assigned media provider.
+          if (missingSource && !wallpaperHasAssignedMediaProvider(this)) {
             // innerHTML/replaceChildren may attach a source created before it
             // had a media parent. Consume its current declaration, not stale
             // currentSrc (WebKit can retain the failed selection while loading).

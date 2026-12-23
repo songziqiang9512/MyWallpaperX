@@ -30,7 +30,7 @@ def remote_stylesheet_behavior_script(production: str, debug: bool) -> str:
     """Execute the Swift-composed recovery script against controlled DOM/events."""
     return r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
-function page(layer = null) {
+function page(layer = null, authoredRel = 'stylesheet') {
   let clock = 0, clockCalls = 0, nextTimer = 0, mutation;
   const timers = new Map(), scheduled = [], logs = [], capturedStates = [];
   const links = [], styles = [], documentEvents = new Map();
@@ -49,7 +49,7 @@ function page(layer = null) {
     querySelector() { return null; }
   }
   class Link extends Element {
-    constructor() { super('link'); this.relList = {contains: name => this.rel.split(/\s+/).includes(name)}; }
+    constructor() { super('link'); this.relList = {contains: name => this.rel.split(/[\t\n\f\r ]+/).includes(name)}; }
     get rel() { return this.getAttribute('rel') ?? ''; }
     set rel(value) { this.setAttribute('rel', value); }
     get as() { return this.getAttribute('as') ?? ''; }
@@ -59,7 +59,7 @@ function page(layer = null) {
   }
   const link = new Link();
   link.rel = 'preload'; link.as = 'style'; link.href = 'https://fonts.googleapis.com/original.css';
-  link.setAttribute('data-mwx-deferred-stylesheet', 'stylesheet');
+  link.setAttribute('data-mwx-deferred-stylesheet', authoredRel);
   link.setAttribute('crossorigin', 'anonymous'); link.setAttribute('integrity', 'sha256-authored');
   if (layer !== null) link.setAttribute('data-mwx-import-layer', layer);
   link.isConnected = true; links.push(link);
@@ -96,6 +96,12 @@ function page(layer = null) {
     clock = target;
   };
   return {link, links, styles, timers, scheduled, logs, capturedStates, advance,
+    scanImports(rules) {
+      document.styleSheets = [{cssRules: rules.map(([href, mediaText, layerName]) =>
+        ({type: 3, href, media: {mediaText}, layerName}))}];
+      for (const callback of documentEvents.get('DOMContentLoaded') ?? []) callback();
+      advance(0);
+    },
     state: () => capturedStates.at(-1), clockCalls: () => clockCalls,
     fire(type) { for (const callback of documentEvents.get(type) ?? []) callback({target: link}); },
     attribute() { mutation([{type: 'attributes', target: link}]); },
@@ -118,6 +124,14 @@ assert.equal(waiting.state().phase, 'applied');
 assert.equal(waiting.link.rel, 'stylesheet'); assert.equal(waiting.timers.size, 0);
 assert.equal(waiting.logs.some(log => log.type === 'resource.remote-stylesheet.recovered'), DEBUG);
 assert.equal(waiting.logs.length > 0, DEBUG, 'Release has no logger even when a native log handler exists');
+
+const compoundRel = page(null, 'one\u00a0two \u0301other stylesheet');
+compoundRel.link.rel = 'one\u00a0two \u0301other preload';
+compoundRel.link.sheet = {}; compoundRel.fire('load');
+assert.equal(compoundRel.state().phase, 'applied');
+assert.equal(compoundRel.link.rel, 'one\u00a0two \u0301other stylesheet');
+assert.equal(compoundRel.link.relList.contains('one\u00a0two'), true);
+assert.equal(compoundRel.link.relList.contains('two'), false);
 
 const retry = page(); retry.fire('error');
 assert.equal(retry.state().phase, 'waiting-retry');
@@ -183,6 +197,17 @@ assert.equal(waitingRemoved.state().phase, 'cancelled'); assert.equal(waitingRem
 assert.equal(waitingRemoved.timers.size, 0, 'removal also cancels an unstarted retry');
 const layerRemoved = page('theme'); layerRemoved.fire('load'); layerRemoved.styles[0].remove(); layerRemoved.advance(50);
 assert.equal(layerRemoved.state().phase, 'cancelled'); assert.equal(layerRemoved.timers.size, 0);
+const imports = page();
+const marker = 'mwx-deferred-google-font-import';
+const font = name => 'https://fonts.googleapis.com/' + name + '.css';
+imports.scanImports([
+  [font('disabled'), 'not all'], [font('mixed'), 'not all, print'],
+  [font('combined-marker'), 'not all, ' + marker],
+  [font('selected'), marker], [font('named'), marker, 'theme'], [font('anonymous'), marker, ''],
+  ['https://other.invalid/outside.css', marker]
+]);
+assert.deepEqual(imports.links.slice(1).map(l => [l.href, l.getAttribute('data-mwx-import-layer')]),
+  [[font('selected'), null], [font('named'), 'theme'], [font('anonymous'), '']]);
 console.log('remote-stylesheet-state-machine-pass');
 '''.replace("PRODUCTION", json.dumps(production)).replace("DEBUG", json.dumps(debug))
 
@@ -205,7 +230,7 @@ class WebResponseTransformerTests(unittest.TestCase):
             let htmlUTF8 = Data((fixtureFont + authoredText).utf8)
             let htmlRewritten = Data((fixtureResult + authoredText).utf8)
             let cssUTF8 = Data(#"@charset "windows-1252"; @import "http://fonts.googleapis.com/css2?family=Inter"; .x::after{content:"星际 🦋"}"#.utf8)
-            let cssRewritten = Data(#"@charset "windows-1252"; @import url("https://fonts.googleapis.com/css2?family=Inter") not all; .x::after{content:"星际 🦋"}"#.utf8)
+            let cssRewritten = Data(#"@charset "windows-1252"; @import url("https://fonts.googleapis.com/css2?family=Inter") mwx-deferred-google-font-import; .x::after{content:"星际 🦋"}"#.utf8)
             for (kind, original, expected) in [
                 (WebWallpaperResponseTransformer.Kind.html, htmlUTF8, htmlRewritten),
                 (.css, cssUTF8, cssRewritten)
@@ -253,6 +278,51 @@ class WebResponseTransformerTests(unittest.TestCase):
                            "stylesheet boundary repair must not rewrite a transformed tag twice")
                 }
             }
+
+            let customMarkup = [
+                #"<link_theme-preview rel='stylesheet' href='https://fonts.googleapis.com/component' data-author='🦋'></link_theme-preview>"#,
+                "<link\u{2002}theme-card rel='stylesheet' href='https://fonts.googleapis.com/component'>",
+                #"<script_module-view></script_module-view>"#,
+                #"<style_theme-card></style_theme-card>"#,
+                #"<title主题-card></title主题-card>"#,
+                #"<script>const text = '</script_preview><link rel=stylesheet href=https://fonts.googleapis.com/not-a-tag>';</script>"#
+            ]
+            for custom in customMarkup {
+                let before = signature + Data((custom + fixtureFont).utf8)
+                let expected = signature + Data((custom + fixtureResult).utf8)
+                expect(WebWallpaperResponseTransformer.transform(before, kind: .html) == expected,
+                       "only exact HTML tag names control raw text or stylesheet rewriting: \(custom)")
+            }
+            let rawClosers = [
+                (#"<script type="application/json">{"text":"星际 </ſcript> "#, #""}</ScRiPt>"#),
+                (#"<style>.cover:after { content: '</ſtyle> "#, #"'; }</STYLE>"#),
+                (#"<noscript>保持 </noſcript> "#, #"</NoScRiPt>"#),
+                (#"<noembed>不完整关闭 </noembed-suffix> "#, #"</nOeMbEd>"#),
+                (#"<title>组合字符 </titlÉ> "#, #"</TiTlE>"#)
+            ]
+            let literalLink = #"<link rel='stylesheet' href='https://fonts.googleapis.com/literal'>"#
+            for (head, end) in rawClosers {
+                let body = head + literalLink + end
+                for prefix in [Data(), signature] {
+                    let closed = prefix + Data((body + fixtureFont).utf8)
+                    let expected = prefix + Data((body + fixtureResult).utf8)
+                    expect(WebWallpaperResponseTransformer.transform(closed, kind: .html) == expected,
+                           "only the exact ASCII end tag may expose the following real stylesheet: \(head)")
+                }
+                let open = Data((head + literalLink).utf8)
+                expect(WebWallpaperResponseTransformer.transform(open, kind: .html) == open,
+                       "a lookalike end tag cannot expose literal text at EOF")
+            }
+            for space in ["\u{00a0}", "\u{2003}", "\u{000b}"] {
+                let original = Data("<link rel='legacy\(space)stylesheet' href='http://fonts.googleapis.com/not-a-token'>".utf8)
+                expect(WebWallpaperResponseTransformer.transform(original, kind: .html) == original,
+                       "non-HTML whitespace does not introduce a stylesheet relationship")
+            }
+            let relWithNBSP = Data("<link rel='one\u{00a0}two\t \u{0301}other\u{000c}stylesheet' href='http://fonts.googleapis.com/real'>".utf8)
+            let sameTokens = Data(("<link rel='one\u{00a0}two \u{0301}other preload' href='https://fonts.googleapis.com/real'" +
+                " as=\"style\" data-mwx-deferred-stylesheet=\"one\u{00a0}two \u{0301}other stylesheet\">").utf8)
+            expect(WebWallpaperResponseTransformer.transform(relWithNBSP, kind: .html) == sameTokens,
+                   "real ASCII separators admit the stylesheet without changing its neighboring token")
 
             print("response-encoding-pass")
         '''
@@ -398,7 +468,7 @@ class WebResponseTransformerTests(unittest.TestCase):
             @import "https://fonts.googleapis.com/css2?family=Late";
             """#
             let transformedCSS = WebWallpaperCSSImportTransformer.transform(css)
-            expect(transformedCSS.contains(#"@import url("https://fonts.googleapis.com/css2?family=Inter") not all;"#), "eligible Google import should be deferred and upgraded to HTTPS")
+            expect(transformedCSS.contains(#"@import url("https://fonts.googleapis.com/css2?family=Inter") mwx-deferred-google-font-import;"#), "eligible Google import should be deferred and upgraded to HTTPS")
             expect(transformedCSS.contains(#"@import "https://fonts.googleapis.com/css2?family=Late";"#), "late import should remain untouched")
 
             let supportedGoogleImports = [
@@ -410,13 +480,18 @@ class WebResponseTransformerTests(unittest.TestCase):
             for (index, statement) in supportedGoogleImports.enumerated() {
                 let transformed = WebWallpaperCSSImportTransformer.transform(statement)
                 expect(transformed.hasPrefix(#"@import url("https://fonts.googleapis.com/"#), "supported Google import \(index) should normalize to HTTPS")
-                expect(transformed.hasSuffix(#"") not all;"#), "supported Google import \(index) should become nonblocking")
+                expect(transformed.hasSuffix(#"") mwx-deferred-google-font-import;"#), "supported Google import \(index) should become nonblocking")
             }
 
             let cssStringOnly = #"body::before { content: '@import "https://fonts.googleapis.com/not-a-rule";'; }"#
             expect(WebWallpaperCSSImportTransformer.transform(cssStringOnly) == cssStringOnly, "CSS strings must remain untouched")
             let conditionalImport = #"@import url("https://fonts.googleapis.com/css2?family=Print") print;"#
             expect(WebWallpaperCSSImportTransformer.transform(conditionalImport) == conditionalImport, "conditional imports must retain their authored media semantics")
+            for query in ["not all", "not all, print", "only", "layer(user) not all"] {
+                let authored = "@import url(\"https://fonts.googleapis.com/disabled.css\") " + query + ";"
+                expect(WebWallpaperCSSImportTransformer.transform(authored) == authored,
+                       "author-disabled and invalid media are not host deferral markers")
+            }
             let compoundMediaImport = #"@import url("https://fonts.googleapis.com/css2?family=Wide") screen and (min-width:400px);"#
             expect(WebWallpaperCSSImportTransformer.transform(compoundMediaImport) == compoundMediaImport, "compound media imports must retain their authored media semantics")
             // layer()/layer 是无条件层指定（非媒体条件）：改写为非阻塞时保留
@@ -424,24 +499,24 @@ class WebResponseTransformerTests(unittest.TestCase):
             // 重插，层语义不丢。
             let layeredImport = #"@import url(//fonts.googleapis.com/css2?family=Layered) layer(fonts);"#
             let transformedLayered = WebWallpaperCSSImportTransformer.transform(layeredImport)
-            expect(transformedLayered == #"@import url("https://fonts.googleapis.com/css2?family=Layered") layer(fonts) not all;"#, "named-layer import must defer with the authored layer segment preserved")
+            expect(transformedLayered == #"@import url("https://fonts.googleapis.com/css2?family=Layered") layer(fonts) mwx-deferred-google-font-import;"#, "named-layer import must defer with the authored layer segment preserved")
             let anonymousLayerImport = #"@import url(https://fonts.googleapis.com/css2?family=Anon) layer;"#
             let transformedAnonymousLayer = WebWallpaperCSSImportTransformer.transform(anonymousLayerImport)
-            expect(transformedAnonymousLayer == #"@import url("https://fonts.googleapis.com/css2?family=Anon") layer not all;"#, "anonymous-layer import must defer with the bare layer segment preserved")
+            expect(transformedAnonymousLayer == #"@import url("https://fonts.googleapis.com/css2?family=Anon") layer mwx-deferred-google-font-import;"#, "anonymous-layer import must defer with the bare layer segment preserved")
             let unsafeLayerNameImport = #"@import url(https://fonts.googleapis.com/css2?family=Weird) layer(a)b);"#
             expect(WebWallpaperCSSImportTransformer.transform(unsafeLayerNameImport) == unsafeLayerNameImport, "layer names needing re-serialization must remain untouched")
             let emptyLayerNameImport = #"@import url(https://fonts.googleapis.com/css2?family=NoName) layer();"#
             expect(WebWallpaperCSSImportTransformer.transform(emptyLayerNameImport) == emptyLayerNameImport, "empty layer names must remain untouched")
             let layeredMediaImport = #"@import url("https://fonts.googleapis.com/css2?family=LayeredScreen") layer(base) screen;"#
             expect(WebWallpaperCSSImportTransformer.transform(layeredMediaImport) == layeredMediaImport, "layer+media compound qualifiers must retain their authored semantics")
-            // 裸 screen 在壁纸 WKWebView 恒真：随 not all 丢弃无语义损失，
+            // 裸 screen 在壁纸 WKWebView 恒真：随禁用媒体标记丢弃无语义损失，
             // 必须与其他恒真形式一样改写为非阻塞。
             let screenQualifiedImport = #"@import url("https://fonts.googleapis.com/css2?family=ScreenOnly") screen;"#
             let transformedScreenQualified = WebWallpaperCSSImportTransformer.transform(screenQualifiedImport)
-            expect(transformedScreenQualified == #"@import url("https://fonts.googleapis.com/css2?family=ScreenOnly") not all;"#, "bare screen qualifier is always true in the wallpaper webview and must defer like unqualified imports")
+            expect(transformedScreenQualified == #"@import url("https://fonts.googleapis.com/css2?family=ScreenOnly") mwx-deferred-google-font-import;"#, "bare screen qualifier is always true in the wallpaper webview and must defer like unqualified imports")
             let screenQualifiedQuotedImport = #"@import "https://fonts.googleapis.com/css2?family=ScreenQuoted" screen;"#
             let transformedScreenQuoted = WebWallpaperCSSImportTransformer.transform(screenQualifiedQuotedImport)
-            expect(transformedScreenQuoted == #"@import url("https://fonts.googleapis.com/css2?family=ScreenQuoted") not all;"#, "quoted import with bare screen qualifier must defer and normalize to HTTPS")
+            expect(transformedScreenQuoted == #"@import url("https://fonts.googleapis.com/css2?family=ScreenQuoted") mwx-deferred-google-font-import;"#, "quoted import with bare screen qualifier must defer and normalize to HTTPS")
 
             expect(WebWallpaperResponseTransformer.supportsTransformation(for: URL(fileURLWithPath: "/tmp/index.HTML")), "HTML should be transformable")
             expect(WebWallpaperResponseTransformer.supportsTransformation(for: URL(fileURLWithPath: "/tmp/site.css")), "CSS should be transformable")

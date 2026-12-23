@@ -196,10 +196,10 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     sources, helper_hashes = prepare_video_thumbnail_generator_sources(tree, work, template, includes_cache=True)
     original_hashes.update(helper_hashes)
     pipeline = sources[0]
-    pipeline.write_text(replace_once(pipeline.read_text(),
-        '    func generateThumbnail(for url: URL, request: ThumbnailRequest? = nil, completion: @escaping (VideoThumbnailAsset?) -> Void) {',
-        '    func generateThumbnail(for url: URL, request: ThumbnailRequest? = nil, completion: @escaping (VideoThumbnailAsset?) -> Void) {\n'
-        '        importStages.record("requested-" + url.path, nil)'))
+    pipeline_text = pipeline.read_text()
+    entry = declaration(pipeline_text, '    func generateThumbnail(for url: URL,')
+    instrumented = entry.replace('{\n', '{\n        importStages.record("requested-" + url.path, nil)\n', 1)
+    pipeline.write_text(replace_once(pipeline_text, entry, instrumented))
     provider = provider_file.read_text()
     provider = replace_once(provider, '    private let decodeQueue = DispatchQueue(', '    let decodeQueue = DispatchQueue(')
     card = card_file.read_text()

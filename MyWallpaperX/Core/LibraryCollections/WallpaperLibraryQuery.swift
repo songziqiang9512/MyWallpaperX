@@ -408,11 +408,20 @@ nonisolated enum WallpaperLibraryQuery {
                 !excluded.contains($0)
             }
         case .downloads:
-            let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
-            if resolver.preservesSourceRows, hidden.isEmpty, catalog.excludedDownloadReferences.isEmpty {
-                admitSource(catalog.downloads)
+            if resolver.preservesSourceRows {
+                let hidden = catalog.sessionHiddenDownloadReferences
+                let excluded = catalog.excludedDownloadReferences
+                if hidden.isEmpty, excluded.isEmpty { admitSource(catalog.downloads) }
+                else {
+                    // The resolver already proved unique source ownership and no aliases.
+                    // Removing excluded rows needs neither a re-resolution nor a second seen set.
+                    for row in catalog.downloads where !excluded.contains(row.providerReference) && !hidden.contains(row.reference) {
+                        admit(row)
+                    }
+                }
                 break
             }
+            let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
             try unique(catalog.downloads.indices, resolving: { index in
                 guard !catalog.excludedDownloadReferences.contains(catalog.downloads[index].providerReference) else { return nil }
                 return try resolve(catalog.downloads[index].reference)

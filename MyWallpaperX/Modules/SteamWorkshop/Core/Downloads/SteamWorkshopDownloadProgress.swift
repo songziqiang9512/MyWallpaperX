@@ -190,10 +190,13 @@ final class SteamWorkshopDownloadProgressStore {
         notify(itemID: itemID, snapshot: nil)
     }
 
-    func removeAll() {
-        let itemIDs = Array(snapshotsByItemID.keys)
-        snapshotsByItemID.removeAll()
-        itemIDs.forEach { notify(itemID: $0, snapshot: nil) }
+    func removeAll(except activeJobKeys: [String: String] = [:]) {
+        let retired = snapshotsByItemID.compactMap { id, snapshot in
+            activeJobKeys[id] == snapshot.jobKey ? nil : id
+        }
+        for id in retired { snapshotsByItemID[id] = nil }
+        // A nil observer can synchronously publish for another retired item.
+        for id in retired where snapshotsByItemID[id] == nil { notify(itemID: id, snapshot: nil) }
     }
 
     private func transition(itemID: String, jobKey: String, phase: Snapshot.Phase, failureMessage: String?) {

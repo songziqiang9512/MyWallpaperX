@@ -63,22 +63,28 @@ extension WallpaperManager {
         let indexEpoch = videoLibrary.wallpaperIndexSaveEpoch
         let normalizedURLs = urls.map { URL(fileURLWithPath: normalizedPath($0.path)) }
 
-        importAssetPipelineQueue.async { [weak self] in
+        importAssetPipelineQueue.async { [weak self, videoLibrary] in
             guard let self else { return }
 
+            // Full reset advances the index epoch before clearing. Capture the
+            // cache generation first; old work cannot borrow the reset's new
+            // generation or publish into it. A cache-only clear keeps the import.
             // 阶段1：优先全量生成缩略图，保证列表可视体验。
             for url in normalizedURLs {
+                let generation = self.currentCacheGeneration()
+                guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
                 autoreleasepool {
                     let semaphore = DispatchSemaphore(value: 0)
-                    self.generateThumbnail(for: url) { _ in semaphore.signal() }
+                    self.generateThumbnail(for: url, expectedGeneration: generation) { _ in semaphore.signal() }
                     semaphore.wait()
                 }
             }
 
             // 阶段2：缩略图全部完成后，再串行提取静帧（静默后台）。
             for url in normalizedURLs {
+                let generation = self.currentCacheGeneration()
+                guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
                 autoreleasepool {
-                    let generation = self.currentCacheGeneration()
                     guard let frame = self.generateStaticFrame(for: url, generation: generation) else { return }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch,
@@ -88,6 +94,7 @@ extension WallpaperManager {
                 }
             }
 
+            guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
             Task { @MainActor in
                 await self.videoLibrary.updateImportedMetadata(for: normalizedURLs, epoch: indexEpoch,
                                                                notify: self.notifyThumbnailReady)

@@ -4,6 +4,16 @@
 //
 
 let webCompatibilityScriptBootstrapResourceRewriting = #"""
+  const wallpaperHasAssignedMediaProvider = (() => {
+    const prototype = window.HTMLMediaElement?.prototype;
+    const getProvider = prototype && Object.getOwnPropertyDescriptor(prototype, 'srcObject')?.get;
+    const apply = Reflect.apply;
+    return (node) => {
+      try { return typeof getProvider === 'function' && apply(getProvider, node, []) != null; }
+      catch (_) { return false; }
+    };
+  })();
+
   window.__myWallpaperRewriteLocalFileURL = function(rawValue) {
     if (rawValue === null || rawValue === undefined) return '';
     const value = String(rawValue).trim();
@@ -50,7 +60,7 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
   window.__myWallpaperIsInvalidMediaSourceValue = function(rawValue) {
     return rawValue === null || rawValue === undefined || String(rawValue).trim() === '';
   };
-  const myWallpaperClearInvalidMediaSource = (node, attributeName, rawValue) => {
+  const myWallpaperClearInvalidMediaSource = (node, attributeName, rawValue, automatic = false) => {
     try {
       const normalizedAttributeName = String(attributeName || 'src');
       if (typeof node.removeAttribute === 'function') {
@@ -58,7 +68,8 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
       }
       try { node.__mwxInvalidMediaSource = String(rawValue || ''); } catch (_) {}
       try {
-        if (typeof HTMLMediaElement !== 'undefined' && node instanceof HTMLMediaElement && typeof node.load === 'function') {
+        if (typeof HTMLMediaElement !== 'undefined' && node instanceof HTMLMediaElement
+          && (!automatic || !wallpaperHasAssignedMediaProvider(node)) && typeof node.load === 'function') {
           node.load();
         }
       } catch (_) {}
@@ -68,6 +79,7 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
           parent &&
           typeof HTMLMediaElement !== 'undefined' &&
           parent instanceof HTMLMediaElement &&
+          (!automatic || !wallpaperHasAssignedMediaProvider(parent)) &&
           typeof parent.load === 'function'
         ) {
           parent.load();
@@ -256,7 +268,8 @@ let webCompatibilityScriptBootstrapResourceRewriting = #"""
               myWallpaperIsMediaOrSourceElement(node) &&
               window.__myWallpaperIsInvalidMediaSourceValue(current)
             ) {
-              myWallpaperClearInvalidMediaSource(node, attributeName, current);
+              // Removing an empty URL need not restart an assigned media object.
+              myWallpaperClearInvalidMediaSource(node, attributeName, current, true);
               return;
             }
             const rewritten = window.__myWallpaperRewriteLocalFileURL(current);

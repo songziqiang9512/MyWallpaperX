@@ -12,6 +12,33 @@ final class SceneResolvedMaterialFinalizerFixture {
     lazy var failures = SceneResolvedMaterialFinalizerFailureCases(self)
 
     init(device: MTLDevice) { self.device = device }
+
+    private func compileStateKeyChecks() -> [String: Bool] {
+        let a = preparation.programA
+        let b = preparation.programB
+        let standard = a.metalCompileStateKey(
+            attachmentPixelFormat: .bgra8Unorm, sampleCount: 1, device: device)
+        let next = b.metalCompileStateKey(
+            attachmentPixelFormat: .bgra8Unorm, sampleCount: 1, device: device)
+        let replay = a.metalCompileStateKey(attachmentPixelFormat: .bgra8Unorm,
+            sampleCount: 4, passRole: .terminalSourceOver, device: device)
+        let masked = a.metalCompileStateKey(attachmentPixelFormat: .bgra8Unorm,
+            sampleCount: 1, colorWriteMask: .red, device: device)
+        return [
+            "sparseLocalTextureProducesKey": standard?.deviceRegistryID == device.registryID,
+            "publicationRevisionKeepsKey": standard != nil && standard == next,
+            "terminalMultisampleKeyPreservesRole": replay?.passRole == .terminalSourceOver
+                && replay?.sampleCount == 4 && replay != standard,
+            "writeMaskChangesKey": masked?.colorWriteMaskRawValue == MTLColorWriteMask.red.rawValue
+                && masked != standard,
+            "invalidFormatRejected": a.metalCompileStateKey(
+                attachmentPixelFormat: .invalid, sampleCount: 1, device: device) == nil,
+            "emptyMaskRejected": a.metalCompileStateKey(attachmentPixelFormat: .bgra8Unorm,
+                sampleCount: 1, colorWriteMask: [], device: device) == nil,
+            "wrongAttachmentSamplingRejected": a.metalCompileStateKey(attachmentPixelFormat: .bgra8Unorm,
+                sampleCount: 4, passRole: .terminalAttachmentSourceOver, device: device) == nil,
+        ]
+    }
     // Runs the established cases once before collecting an optional observer.
     func run(additionalResults: () throws -> [String: Any] = { [:] }) rethrows -> [String: Any] {
         let device = self.device
@@ -310,6 +337,7 @@ final class SceneResolvedMaterialFinalizerFixture {
                     fixture.preparation.runtimeLoopStaticProducerAccepted,
                 "pointerStatePrimaryButtonEncoded": fixture.preparation.pointerStateEncoded,
             ],
+            "compileStateKey": compileStateKeyChecks(),
             "identity": [
                 "semanticStable": fixture.preparation.programA.semanticIdentity == fixture.preparation.programB.semanticIdentity,
                 "exactRevisionSensitive": fixture.preparation.programA.exactIdentity != fixture.preparation.programB.exactIdentity,

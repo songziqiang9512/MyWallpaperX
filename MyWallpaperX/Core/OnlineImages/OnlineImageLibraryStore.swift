@@ -109,6 +109,7 @@ actor OnlineImageLibraryStore {
     func failed(_ source: OnlineImageSource, message: String) -> OnlineImageLocalSnapshot {
         snapshot.sourceStatuses[source] = .init(phase: .failed(message: message),
             hasSuccessfulScan: snapshot.sourceStatuses[source]?.hasSuccessfulScan == true)
+        snapshot.failedPublicationOrder &+= 1
         return snapshot
     }
 

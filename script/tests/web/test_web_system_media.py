@@ -921,6 +921,8 @@ class WebSystemMediaTests(unittest.TestCase):
             "xcrun", "swiftc", "-parse-as-library", str(shared / "SystemMediaSnapshotStore.swift"),
             str(shared / "SystemMediaSnapshot.swift"), str(HOST / "WebWallpaperPlaybackScript.swift"),
             *map(str, sorted(HOST.glob("DedicatedWebWallpaperHostCompatibilityScript+*.swift"))),
+            str(HOST.parent / "Support/WebWallpaperCSSImportTransformer.swift"),
+            str(HOST.parent / "Support/WebWallpaperTextMatching.swift"),
             str(cls.directory / "Harness.swift"), "-o", str(cls.directory / "harness")
         ], text=True, capture_output=True, timeout=180)
         if result.returncode:

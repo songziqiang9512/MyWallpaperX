@@ -40,8 +40,13 @@ void mwx_scene_quickjs_domain_end_particle_frame(MWXSceneQuickJSDomain *domain);
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_particle_charge(
     MWXSceneQuickJSDomain *domain, uint64_t work, size_t bytes);
 void mwx_scene_quickjs_domain_particle_release(MWXSceneQuickJSDomain *domain, size_t bytes);
+typedef struct MWXSceneQuickJSParticleTransform {
+    double origin[3], scale[3], angles[3];
+} MWXSceneQuickJSParticleTransform;
+// The Swift offset is advisory. Native record identity remains authoritative.
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_particle_transform(
-    MWXSceneQuickJSOwner *owner, int64_t layer_id, double origin[3], double scale[3], double angles[3]);
+    MWXSceneQuickJSOwner *owner, int64_t layer_id, uint32_t slot_hint,
+    MWXSceneQuickJSParticleTransform *output);
 size_t mwx_scene_quickjs_domain_particle_reserved(const MWXSceneQuickJSDomain *domain);
 uint64_t mwx_scene_quickjs_domain_particle_work(const MWXSceneQuickJSDomain *domain);
 

@@ -57,11 +57,12 @@ final class SchemeTask: NSObject, WKURLSchemeTask {
     var failures = 0
     var onResponse: (() -> Void)?
     var onChunk: (() -> Void)?
-    init(_ url: URL, method: String = "GET", range: String? = nil, etag: String? = nil) {
+    init(_ url: URL, method: String = "GET", range: String? = nil, etag: String? = nil, resumeTag: String? = nil) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         if let range { request.setValue(range, forHTTPHeaderField: "Range") }
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let resumeTag { request.setValue(resumeTag, forHTTPHeaderField: "If-Range") }
         self.request = request
     }
     func didReceive(_ response: URLResponse) { self.response = response as? HTTPURLResponse; onResponse?() }
@@ -307,8 +308,15 @@ final class TCP {
         check(unsatisfied.response?.statusCode == 416 && unsatisfied.failure == nil && unsatisfied.bytes.isEmpty
             && unsatisfied.response?.value(forHTTPHeaderField: "Content-Range") == "bytes */\(body.count)", "scheme 416 is recoverable HTTP")
         check(deliver(SchemeTask(url, range: "bytes=1-2,4-5")).failure != nil, "multipart rejection retained")
+        let currentTag = ranged.response!.value(forHTTPHeaderField: "ETag")!
+        let sameRange = deliver(SchemeTask(url, range: "bytes=1-3", resumeTag: currentTag))
+        let oldRange = deliver(SchemeTask(url, range: "bytes=99999999-", resumeTag: "\"old-version\""))
+        check(sameRange.response?.statusCode == 206 && sameRange.bytes == body[1...3], "scheme If-Range accepts the exact current tag")
+        check(oldRange.response?.statusCode == 200 && oldRange.bytes == body
+            && oldRange.response?.value(forHTTPHeaderField: "Content-Range") == nil,
+            "scheme If-Range does not seek the stale range in the new version")
         resourceIOTrace.reset()
-        let unchanged = deliver(SchemeTask(url, etag: ranged.response!.value(forHTTPHeaderField: "ETag")))
+        let unchanged = deliver(SchemeTask(url, etag: currentTag))
         check(unchanged.response?.statusCode == 304 && unchanged.bytes.isEmpty, "scheme 304")
         check(resourceIOTrace.count("open") == 0 && resourceIOTrace.count("pathStat") == 1,
             "304 does not open a body FD")
@@ -622,8 +630,18 @@ final class TCP {
             client.request(selectedPath, range: "bytes=99999999-")
             let rejected = client.response()
             check(rejected.status == 416 && rejected.count == 0 && rejected.headers["content-range"] == "bytes */\(body.count)", "TCP recoverable 416")
+            let tag = response.headers["etag"]!
+            client.request(selectedPath, range: "bytes=1-3", extra: "If-Range: \(tag)\r\n")
+            let resumed = client.response()
+            check(resumed.status == 206 && resumed.body == body[1...3], "TCP If-Range keeps the byte slice only for the current tag")
+            client.request(selectedPath, range: "bytes=99999999-", extra: "If-Range: W/\(tag)\r\n")
+            let restarted = client.response()
+            check(restarted.status == 200 && restarted.body == body && restarted.headers["content-range"] == nil,
+                "TCP weak validator uses the ordinary full response instead of a stale range")
+            client.request(selectedPath, range: "bytes=1-3", extra: "iF-rAnGe:\t \(tag)  \r\nIf-Range: \"stale\"\r\n")
+            check(client.response().status == 206, "first case-insensitive If-Range header owns the decision")
             resourceIOTrace.reset()
-            client.request(selectedPath, range: "bytes=0-3", extra: "If-None-Match: \(response.headers["etag"]!)\r\n")
+            client.request(selectedPath, range: "bytes=0-3", extra: "If-None-Match: \(tag)\r\nIf-Range: \"stale\"\r\n")
             check(client.response().status == 304, "TCP 304")
             requestCosts["tcp-304-header-splits"] = resourceIOTrace.count("headerSplit")
             requestCosts["tcp-304-date"] = resourceIOTrace.count("httpDate")
@@ -861,8 +879,8 @@ class WebRangeStreamingTests(unittest.TestCase):
             "WebWallpaperLocalSchemeHandler+Resolve.swift": [
                 ("    static func fileStat(for fileURL: URL) -> FileStat? {",
                  '    static func fileStat(for fileURL: URL) -> FileStat? {\n        resourceIOTrace.record("pathStat")'),
-                ("    static func httpDateString(from date: Date) -> String {",
-                 '    static func httpDateString(from date: Date) -> String {\n        resourceIOTrace.record("httpDate")')],
+                ("httpDateCodec.string(from: date)",
+                 'resourceIOTrace.record("httpDate"); return httpDateCodec.string(from: date)')],
             "WebWallpaperLocalSchemeHandler+IO.swift": [
                 ("            guard let bytes = try? handle.read(upToCount: count),",
                  '            resourceIOTrace.record("schemeRead")\n            guard let bytes = try? handle.read(upToCount: count),'),
@@ -875,9 +893,9 @@ class WebRangeStreamingTests(unittest.TestCase):
                 ("            descriptor = Darwin.open(resource.fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)",
                  '            resourceIOTrace.record("open")\n            resourceIOTrace.hook("before", at: resource.fileURL)\n            descriptor = Darwin.open(resource.fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)'),
                 ("            var facts = stat()", '            resourceIOTrace.record("fstat")\n            var facts = stat()'),
-                ("            return (current, handle, fileStat, range,", '            resourceIOTrace.hook("after", at: resource.fileURL)\n            return (current, handle, fileStat, range,'),
-                ("    static func byteRange(for request: URLRequest, totalSize: Int64) throws -> ClosedRange<Int64>? {",
-                 '    static func byteRange(for request: URLRequest, totalSize: Int64) throws -> ClosedRange<Int64>? {\n        resourceIOTrace.record("range")'),
+                ("            return OpenedResource(resource: current, handle: handle, stat: fileStat, range:", '            resourceIOTrace.hook("after", at: resource.fileURL)\n            return OpenedResource(resource: current, handle: handle, stat: fileStat, range:'),
+                ("    static func byteRange(for request: URLRequest, fileStat: FileStat) throws -> ClosedRange<Int64>? {",
+                 '    static func byteRange(for request: URLRequest, fileStat: FileStat) throws -> ClosedRange<Int64>? {\n        resourceIOTrace.record("range")'),
             ],
         }
         # Observe actual IO, header splitting and date formatting in temporary

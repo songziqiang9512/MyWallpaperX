@@ -340,10 +340,10 @@ let webRemoteStylesheetCompatibilityScript = #"""
     const importRuleType = typeof CSSRule === 'undefined' ? 3 : CSSRule.IMPORT_RULE;
     const scanRules = (rules) => Array.from(rules || []).forEach((rule) => {
       try {
-        if (rule.type === importRuleType) {
+        if (rule.type === importRuleType &&
+            rule.media?.mediaText === '\#(WebWallpaperCSSImportTransformer.deferredImportMedia)') {
           const href = new URL(rule.href, document.location.href);
-          const media = String(rule.media && rule.media.mediaText || '').toLowerCase().replace(/\s+/g, ' ').trim();
-          if (href.host === 'fonts.googleapis.com' && /(^|,)\s*not all\s*(,|$)/.test(media)) {
+          if (href.host === 'fonts.googleapis.com') {
             // layer() 由 CSSOM 从 media 列表里解析为 layerName：null=无层，
             // ''=匿名层，非空=命名层（Safari 17.4+；缺失时按无层恢复，行为
             // 与旧版一致，不回退）。

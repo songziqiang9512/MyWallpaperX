@@ -51,6 +51,8 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 **CPU BC 颜色规范化。** [单图 BC 上传](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneCompressedTextureUploader.swift)先核对所有已选作者 mip 的块字节数及裁剪前后的链尺寸，再分配原设备纹理；每次只解码、上传并释放一级 RGBA。裁剪只遍历输出可见块列，源行步幅保持原储存宽度。只有预乘色用途才原位处理独占 RGBA；BC1 仍跳过，BC2/3 仍使用与原始 RGBA 相同的舍入。未被选中的级、保通道的值、原生 BC、大图 GPU 规范化、资源准入和可见就绪边界均不变。合成 TEX 的 Linux 受控上传不代表 Metal、App 首帧或系统内存。
 
+**内嵌 TEX 的两项头部事实。** 原准备 owner 始终读取 format-0 首 mip 的有效像素尺寸，供旧容器布局、图集和纹理选级。仅在原 JPEG／PNG 声明及物理 mip 表仍可能接纳时校验余级；逐级保实际格式与 ImageIO 显示尺寸，首个不匹配即失去完整链资格。加载、作者尾级、缓存及坏级回退继续消费原同一来源，不缓存额外探查表。
+
 <a id="mp4-tex-snapshot"></a> **普通 MP4 TEX 的有效载荷。** 受管资源已完整读取并核定 revision。格式 0 的无附加元数据单图、单 mip、非体积、非精灵图条目中，未压缩 MP4 的记录恰到条目末尾时，容器读取保留快照的 Data 区间。其它未压缩 mip 保留独立 Data。外部文件可能映射原文件，仍复制剪出的载荷。解码缓存为所持整条快照计费，媒体写者只写有效区间。缓存沿原准备结束退役，材质媒体声明可沿既有使用期继续持该区间。实测归[工作卡](../../development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial)。
 
 <a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。 VP9 WebM 的 EBML/VP9 解析同步借用源字节，返回相对该 Data 视图的包范围；仍按原元素、时序和取消边界验证，重封装写者不借用跨解析寿命的指针。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)

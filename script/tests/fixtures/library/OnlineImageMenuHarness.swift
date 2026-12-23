@@ -54,6 +54,18 @@ private enum WallpaperPlaybackSequence { typealias Snapshot = UUID }
 @MainActor private final class OnlineImageLibrary {
     static let shared = OnlineImageLibrary()
     var progress: [OnlineImageAssetID: Double] = [:]
+    private var attempts: [OnlineImageAssetID: UUID] = [:]
+    func beginTransfer(_ id: OnlineImageAssetID, progress fraction: Double) {
+        attempts[id] = UUID()
+        progress[id] = fraction
+    }
+    func endTransfer(_ id: OnlineImageAssetID) {
+        attempts[id] = nil
+        progress[id] = nil
+    }
+    func downloadActivity(for id: OnlineImageAssetID) -> (attemptID: UUID, assetID: OnlineImageAssetID)? {
+        attempts[id].map { ($0, id) }
+    }
     var downloads: [(id: OnlineImageAssetID, apply: Bool)] = []
     var cancellations: [OnlineImageAssetID] = []
     var records: [WallpaperReference: OnlineImageLocalRecord] = [:]
@@ -64,7 +76,12 @@ private enum WallpaperPlaybackSequence { typealias Snapshot = UUID }
         downloads.append((artwork.firstAssetID, apply))
     }
     func cancel(_ id: OnlineImageAssetID) {
-        cancellations.append(id); progress.removeValue(forKey: id)
+        cancellations.append(id)
+        endTransfer(id)
+    }
+    func cancel(_ id: OnlineImageAssetID, attemptID: UUID) {
+        guard attempts[id] == attemptID else { return }
+        cancel(id)
     }
 }
 
@@ -234,7 +251,7 @@ private typealias PixabayService = MenuOnline
             checks["\(source)-remote-preview-delegates-the-exact-content-without-admitting-another-download"] = value.inspector.previews == [content]
                 && value.library.downloads.count == 2 && value.library.records.isEmpty
 
-            value.library.progress[artwork.firstAssetID] = 0.25
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.25)
             let busy = value.menu(content, source: source)!
             checks["\(source)-busy-menu-disables-start-actions-and-keeps-cancel-source-author"] = !entry(busy, "下载原图").isEnabled
                 && !entry(busy, "下载并设为壁纸").isEnabled && entry(busy, "取消下载").isEnabled
@@ -248,6 +265,25 @@ private typealias PixabayService = MenuOnline
             checks["\(source)-cancel-dispatches-to-the-existing-transfer-and-restores-starts"] = value.library.cancellations == [artwork.firstAssetID]
                 && value.library.progress[artwork.firstAssetID] == nil
                 && entry(value.menu(content, source: source)!, "下载原图").isEnabled
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.1)
+            let previousRemote = value.menu(content, source: source)!
+            value.library.endTransfer(artwork.firstAssetID)
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.6)
+            let currentRemote = value.library.downloadActivity(for: artwork.firstAssetID)?.attemptID
+            let remoteBefore = value.library.cancellations.count
+            perform(previousRemote, "取消下载")
+            checks["\(source)-stale-online-menu-does-not-cancel-new-attempt"] =
+                currentRemote != nil && value.library.downloadActivity(for: artwork.firstAssetID)?.attemptID == currentRemote
+                && value.library.cancellations.count == remoteBefore
+            if value.library.downloadActivity(for: artwork.firstAssetID) == nil {
+                value.library.beginTransfer(artwork.firstAssetID, progress: 0.6)
+            }
+            let freshOnlineBefore = value.library.cancellations.count
+            perform(value.menu(content, source: source)!, "取消下载")
+            checks["\(source)-fresh-online-menu-cancels-new-attempt"] =
+                value.library.cancellations.count == freshOnlineBefore + 1
+                && value.library.cancellations.last == artwork.firstAssetID
+                && value.library.downloadActivity(for: artwork.firstAssetID) == nil
             perform(idle, "查看作者作品")
             checks["\(source)-author-command-keeps-typed-source-id-name-and-origin"] = value.authors == [.init(source: source, id: "77", name: "Author")]
                 && value.authorOrigins == [source == .wallhaven ? .wallhaven : .pixiv]
@@ -297,8 +333,8 @@ private typealias PixabayService = MenuOnline
                 let other = OnlineImageArtwork(source: source, artworkID: source == .wallhaven ? "def456" : "67890",
                     title: "Other", sourceURL: URL(string: "https://example.invalid/other")!, kind: .image)
                 let before = value.library.cancellations.count
-                value.library.progress[artwork.firstAssetID] = 0.25
-                value.library.progress[other.firstAssetID] = 0.75
+                value.library.beginTransfer(artwork.firstAssetID, progress: 0.25)
+                value.library.beginTransfer(other.firstAssetID, progress: 0.75)
                 let localBusy = value.menu(localContent, source: source)!
                 checks["\(source)-local-\(state)-busy-has-one-shared-cancel-and-keeps-original-actions"] =
                     entry(localBusy, "取消下载").isEnabled && !localBusy.autoenablesItems
@@ -322,7 +358,7 @@ private typealias PixabayService = MenuOnline
                 if source == .wallhaven { value.wallhaven.state.items = [artwork] }
                 else { value.pixiv.state.items = [artwork] }
 
-                value.library.progress[artwork.firstAssetID] = 0.5
+                value.library.beginTransfer(artwork.firstAssetID, progress: 0.5)
                 let heldPage = value.menu(localContent, source: source)!
                 value.workspace.presentation.page = .videos
                 perform(heldPage, "取消下载")
@@ -350,7 +386,7 @@ private typealias PixabayService = MenuOnline
                     Array(value.library.cancellations.dropFirst(before)) == [artwork.firstAssetID, artwork.firstAssetID]
                     && value.library.progress[artwork.firstAssetID] == nil
                     && value.library.progress[other.firstAssetID] == 0.75
-                value.library.progress.removeValue(forKey: other.firstAssetID)
+                value.library.endTransfer(other.firstAssetID)
             }
             let missing = OnlineImageContentProjection.local(record,
                 url: URL(fileURLWithPath: "/unused/fixture.jpg"), available: false)
@@ -383,7 +419,7 @@ private typealias PixabayService = MenuOnline
             WallpaperLibrarySheetPresentation.allowsInput = true
             value.workspace.presentation.canEditCollections = false
             value.commands.canOrganize = false
-            value.library.progress[artwork.firstAssetID] = 0.4
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.4)
             let readOnly = value.menu(missing, source: source)!
             checks["\(source)-read-only-recovery-fallback-retains-one-online-source-page"] =
                 readOnly.items.filter { ["打开原网页", "查看原网页"].contains($0.title) }.count == 1
@@ -398,6 +434,25 @@ private typealias PixabayService = MenuOnline
             value.workspace.presentation.canEditCollections = true
             value.commands.canOrganize = true
             value.workspace.presentation.page = .downloads
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.1)
+            let previousLibrary = value.commands.contextMenu(for: [missing])!
+            value.library.endTransfer(artwork.firstAssetID)
+            value.library.beginTransfer(artwork.firstAssetID, progress: 0.6)
+            let currentLibrary = value.library.downloadActivity(for: artwork.firstAssetID)?.attemptID
+            let libraryBefore = value.library.cancellations.count
+            perform(previousLibrary, "取消下载")
+            checks["\(source)-stale-library-menu-does-not-cancel-new-attempt"] =
+                currentLibrary != nil && value.library.downloadActivity(for: artwork.firstAssetID)?.attemptID == currentLibrary
+                && value.library.cancellations.count == libraryBefore
+            if value.library.downloadActivity(for: artwork.firstAssetID) == nil {
+                value.library.beginTransfer(artwork.firstAssetID, progress: 0.6)
+            }
+            let freshLibraryBefore = value.library.cancellations.count
+            perform(value.commands.contextMenu(for: [missing])!, "取消下载")
+            checks["\(source)-fresh-library-menu-cancels-new-attempt"] =
+                value.library.cancellations.count == freshLibraryBefore + 1
+                && value.library.cancellations.last == artwork.firstAssetID
+                && value.library.downloadActivity(for: artwork.firstAssetID) == nil
             let libraryMenu = value.commands.contextMenu(for: [missing])!
             checks["\(source)-ordinary-library-keeps-original-recovery-page-and-retry"] =
                 libraryMenu.items.filter { ["打开原网页", "查看原网页"].contains($0.title) }.count == 1

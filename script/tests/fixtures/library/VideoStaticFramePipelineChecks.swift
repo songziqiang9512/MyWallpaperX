@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import CryptoKit
 import Foundation
+import Synchronization
 import ImageIO
 
 // Complete production cache/static-frame methods are compiled beside this
@@ -40,7 +41,12 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // ACTUAL_PATH_METHODS
     // ACTUAL_CLEAR_METHOD
     var videoLibrary: WallpaperManager { self }
-    var wallpaperIndexSaveEpoch: UInt64 = 0
+    private let indexEpoch = Atomic<UInt64>(0)
+    var wallpaperIndexSaveEpoch: UInt64 { indexEpoch.load(ordering: .relaxed) }
+    func resetIndexAndPreviewsForProbe() {
+        _ = indexEpoch.wrappingAdd(1, ordering: .relaxed)
+        clearPreviewCacheArtifacts()
+    }
     func updateImportedMetadata(for urls: [URL], epoch: UInt64, notify: @escaping (String) -> Void) async {}
     // ACTUAL_IMPORT_BATCH
     // ACTUAL_SYNC_METHOD
@@ -226,6 +232,30 @@ typealias SystemDesktopWallpaper = WallpaperManager
                 && callbacks.count("old-coalesced-playback") == 1
                 && callbacks.path("old-coalesced-playback") == nil
                 && value.updates.count == 1 && signature(callbacks.path("rebuild-while-old-AV-is-held")) == pixelsA
+        }
+        do {
+            let first = root.appendingPathComponent("reset-first.mp4")
+            let retired = root.appendingPathComponent("reset-retired.mp4")
+            let fresh = root.appendingPathComponent("reset-fresh.mp4")
+            for source in [first, retired, fresh] { try fm.copyItem(at: a, to: source) }
+            let value = try owner("index-reset", source: first)
+            let blocked = observed.holdNext(first), before = observed.count(retired)
+            value.scheduleImportedAssetsProcessing([first, retired])
+            precondition(pump { blocked.didEnter })
+            value.resetIndexAndPreviewsForProbe()
+            let oldDrained = DecodeHold()
+            value.importAssetPipelineQueue.async { oldDrained.arrive() }
+            let drainedWhileOldAVStillHeld = pump { oldDrained.didEnter }
+            blocked.release.signal()
+            let retiredThumbnail = expectedThumbnail(value, retired)
+            checks["indexResetRetiresRemainingImportThumbnailsAndFrames"] = drainedWhileOldAVStillHeld
+                && observed.count(retired) == before && !fm.fileExists(atPath: retiredThumbnail.path)
+                && !fm.fileExists(atPath: expected(value, first).path) && !fm.fileExists(atPath: expected(value, retired).path)
+                && value.updates.isEmpty
+            value.scheduleImportedAssetsProcessing([fresh])
+            checks["newImportStillProducesAfterIndexReset"] = pump { value.updates.count == 1 }
+                && value.updates.first?.0 == value.normalizedPath(fresh.path)
+                && signature(expected(value, fresh).path) == pixelsA
         }
         for kind in ["import", "fallback"] {
             let source = root.appendingPathComponent("late-" + kind + ".mp4")

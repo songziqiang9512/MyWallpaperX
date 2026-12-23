@@ -84,7 +84,9 @@ final class WallpaperIndexStore {
         var items: [VideoWallpaper] = []
         var step = sqlite3_step(statement)
         while step == SQLITE_ROW {
-            let id = stringColumn(statement, index: 0) ?? UUID().uuidString
+            let id = sqlite3_column_text(statement, 0).map {
+                String(decoding: UnsafeBufferPointer(start: $0, count: Int(sqlite3_column_bytes(statement, 0))), as: UTF8.self)
+            } ?? UUID().uuidString
             let title = stringColumn(statement, index: 1) ?? ""
             let path = stringColumn(statement, index: 2) ?? ""
             let thumbnailPath = stringColumn(statement, index: 3)
@@ -246,7 +248,13 @@ final class WallpaperIndexStore {
             sqlite3_clear_bindings(statement)
 
             sqlite3_bind_int64(statement, 1, sqlite3_int64(index))
-            bindText(wallpaper.id, to: statement, index: 2)
+            // Profile and relationship IDs are opaque UTF-8, not C strings.
+            try wallpaper.id.withCString { bytes in
+                guard sqlite3_bind_text64(statement, 2, bytes, sqlite3_uint64(wallpaper.id.utf8.count),
+                                          sqliteTransient, UInt8(SQLITE_UTF8)) == SQLITE_OK else {
+                    throw StoreError.statementStepFailed(lastSQLiteErrorMessage())
+                }
+            }
             bindText(wallpaper.title, to: statement, index: 3)
             bindText(wallpaper.path, to: statement, index: 4)
             bindOptionalText(wallpaper.thumbnailPath, to: statement, index: 5)

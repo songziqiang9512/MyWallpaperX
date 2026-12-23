@@ -9,6 +9,8 @@ from script.tests.steam.test_steam_library_interactions import method
 
 ROOT = Path(__file__).resolve().parents[3]
 RESOLVE = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler+Resolve.swift"
+RANGE = RESOLVE.with_name("WebWallpaperLocalSchemeHandler+IO.swift")
+HANDLER = RESOLVE.with_name("WebWallpaperLocalSchemeHandler.swift")
 
 HARNESS = r"""
 typealias Handler = WebWallpaperLocalSchemeHandler
@@ -51,6 +53,18 @@ precondition(fstat(file.fileDescriptor, &facts) == 0)
 let descriptor = Handler.responseValidators(for: Handler.FileStat(facts))
 precondition(replacement.entityTag == descriptor.entityTag, "path and descriptor must agree")
 precondition(replacement.lastModified == descriptor.lastModified)
+let fileStat = Handler.FileStat(facts)
+var request = URLRequest(url: url)
+request.setValue("bytes=1-3", forHTTPHeaderField: "Range")
+for tag in [after.entityTag, "W/" + descriptor.entityTag, descriptor.lastModified!] {
+    request.setValue(tag, forHTTPHeaderField: "If-Range")
+    precondition(try! Handler.byteRange(for: request, fileStat: fileStat) == nil,
+        "old, weak and second-resolution validators must not splice a newer file into an earlier range")
+}
+request.setValue(descriptor.entityTag, forHTTPHeaderField: "If-Range")
+precondition(try! Handler.byteRange(for: request, fileStat: fileStat) == 1...3)
+request.setValue(nil, forHTTPHeaderField: "If-Range")
+precondition(try! Handler.byteRange(for: request, fileStat: fileStat) == 1...3)
 precondition(Handler.fileStat(for: next) == nil)
 precondition(Handler.fileStat(for: root) == nil)
 """
@@ -62,25 +76,23 @@ class WebResponseValidatorsTests(unittest.TestCase):
         signatures = ["struct FileStat {", "static func fileStat(", "struct ResponseValidators {",
                       "static func responseValidators(", "static func isNotModified(\n        ifNoneMatch:",
                       "static func httpDateString(", "static func parseHTTPDate("]
-        code = "\n".join(method(source, signature) for signature in signatures)
+        codec = "private static let httpDateCodec = HTTPDateCodec()"
+        self.assertIn(codec, source)
+        code = "\n".join([codec,
+            method(source, "private nonisolated final class HTTPDateCodec:"),
+            *(method(source, signature) for signature in signatures)])
+        code += "\n" + method(RANGE.read_text(), "static func byteRange(")
+        code += "\n" + method(HANDLER.read_text(), "enum LocalSchemeError: LocalizedError {")
         platform = "Darwin" if sys.platform == "darwin" else "Glibc"
         if platform == "Glibc":
             code = code.replace("st_mtimespec", "st_mtim").replace("st_ctimespec", "st_ctim")
-        header = """enum WebWallpaperLocalSchemeHandler {
-            static let httpDateLock = NSLock()
-            static let httpDateFormatter: DateFormatter = {
-                let value = DateFormatter()
-                value.locale = Locale(identifier: "en_US_POSIX")
-                value.timeZone = TimeZone(secondsFromGMT: 0)
-                value.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-                return value
-            }()
-        """
         compiler = ["xcrun", "swiftc"] if platform == "Darwin" else ["swiftc"]
         with tempfile.TemporaryDirectory(prefix="mwx-web-validators-") as raw:
             directory = Path(raw)
             swift, binary = directory / "main.swift", directory / "validator-checks"
-            swift.write_text(f"import Foundation\nimport {platform}\n" + header + code + "\n}\n" + HARNESS)
+            networking = "import FoundationNetworking\n" if platform == "Glibc" else ""
+            swift.write_text(f"import Foundation\n{networking}import {platform}\nenum WebWallpaperLocalSchemeHandler {{\n"
+                             + code + "\n}\n" + HARNESS)
             for mode in ("-Onone", "-O"):
                 with self.subTest(mode=mode):
                     case = directory / mode

@@ -55,6 +55,21 @@ func customMaterialUserColorChecks() -> [String: Bool] {
         materialInstancesByLayerID: [:], scriptBindings: [], materialPropertyTargets: targets, provenBindings: [fact])
     var fullFact = fact
     fullFact.canLowerToCompositor = false
+    func admitsSharedSource(_ peers: [Descriptor.Layer], named: Set<Int> = [],
+                            instances: [Int: SceneDocument.SceneLayerMaterialInstance] = [:]) -> Bool {
+        var scene = descriptor
+        scene.layers += peers
+        return SceneBaseMaterialProviderBindingCompiler.admittedSourceMaterials([fact], descriptor: scene,
+            materialInstancesByLayerID: instances, propertyCompilation: compiled, namedLayerIDs: named).count == 1
+    }
+    let alternate = Descriptor.Layer(id: 998, contentKind: "image",
+        imagePath: "  MODELS\\mixed-color.json\n", effects: [])
+    let unrelated = Descriptor.Layer(id: 992, contentKind: "image",
+        imagePath: "models/unrelated.json", effects: [])
+    let pathless = Descriptor.Layer(id: 993, contentKind: "image", imagePath: nil, effects: [])
+    let instance = SceneDocument.SceneLayerMaterialInstance(id: 991,
+        textureSlots: [], userTextureInputs: [], hasUserTextureOverride: false,
+        combos: [:], unknownKeys: [], isMalformed: true)
     let fullSource = SceneBaseMaterialProviderBindingCompiler.compile(descriptor: descriptor,
         materialInstancesByLayerID: [:], scriptBindings: [], materialPropertyTargets: targets,
         materialColorTargets: [model: colorTarget], provenBindings: [fullFact])
@@ -64,6 +79,13 @@ func customMaterialUserColorChecks() -> [String: Bool] {
         "arbitraryColorKeyUsesVector3Publisher": program.instructions.contains { $0.target == colorTarget && $0.valueType == .vector3 },
         "innerFlagUsesTheSameEncodedMaterialPath": program.instructions.contains { $0.target == nestedTarget && $0.valueType == .bool },
         "completeMixedClosureIsAdmitted": admitted(program),
+        "ownerlessSharedReferencesKeepOriginalMaterial": admitsSharedSource([clone, alternate]),
+        "matchingNamedAliasUsesExistingCanonicalModelPath": !admitsSharedSource([clone, alternate], named: [998]),
+        "matchingInstanceRejectsEvenIfOneOtherAliasIsClear": !admitsSharedSource([clone, alternate], instances: [991: instance]),
+        "unrelatedOwnersDoNotBlockSharedSource": admitsSharedSource([unrelated, pathless], named: [992],
+            instances: [991: instance, 993: instance]),
+        "duplicateLayerIdentityStillChecksEveryMatchingRow": !admitsSharedSource([unrelated, .init(id: 992,
+            contentKind: "image", imagePath: model, effects: [])], named: [992]),
         "fullProgramRetainsTheSameCompleteProducerClosure": admitted(program, [fullFact]),
         "fullProgramDoesNotRegisterMaterialMultipliers": fullSource.authoredMaterialColors.isEmpty
             && fullSource.materialColorTargets.isEmpty && fullSource.sourceMaterialAlphaPropertyTargets.isEmpty,

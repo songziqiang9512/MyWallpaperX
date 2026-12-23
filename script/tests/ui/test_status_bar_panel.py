@@ -112,6 +112,11 @@ class StatusBarPanelTests(unittest.TestCase):
         self.assertIn("makeFirstResponder(self.panelController.panel)", toggle)
         harness = (ROOT / "script/tests/fixtures/ui/StatusBarPanelFocusHarness.swift").read_text()
         harness = harness.replace("    // PRODUCTION_TOGGLE", toggle)
+        for marker, signature in [
+            ("PRODUCTION_DID_SHOW", "    func popoverDidShow("),
+            ("PRODUCTION_DID_CLOSE", "    func popoverDidClose("),
+        ]:
+            harness = harness.replace("    // " + marker, method(controller, signature))
         with tempfile.TemporaryDirectory(prefix="mwx-status-focus-", dir="/private/tmp") as folder:
             work = Path(folder)
             source = work / "Checks.swift"

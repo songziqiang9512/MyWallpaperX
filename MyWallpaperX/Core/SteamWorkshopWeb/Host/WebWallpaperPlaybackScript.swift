@@ -63,7 +63,15 @@ let webWallpaperPlaybackScript = #"""
   // CSSTransition 无该耦合，保留原生 pause/play 集合语义。
   const FREEZE_STYLE_TEXT = '*, *::before, *::after { animation-play-state: paused !important; }';
   const FREEZE_STYLE_FLAG = 'data-mwx-policy-freeze';
+  // Keep the exact stylesheet for resume without retaining abandoned DOM subtrees.
   const freezeStyleNodes = new Set();
+  const FreezeStyleReference = WeakRef;
+  const dereferenceFreezeStyle = Function.prototype.call.bind(WeakRef.prototype.deref);
+  const FreezeStyleFinalizer = FinalizationRegistry;
+  const registerFreezeStyle = Function.prototype.call.bind(FinalizationRegistry.prototype.register);
+  const unregisterFreezeStyle = Function.prototype.call.bind(FinalizationRegistry.prototype.unregister);
+  const forgetFreezeStyle = freezeStyleNodes.delete.bind(freezeStyleNodes);
+  let collectedFreezeStyles;
   let freezeInstalledRoots = new WeakSet();
   const installFreezeStyleInto = (root) => {
     try {
@@ -74,7 +82,10 @@ let webWallpaperPlaybackScript = #"""
       style.setAttribute(FREEZE_STYLE_FLAG, '');
       style.textContent = FREEZE_STYLE_TEXT;
       host.appendChild(style);
-      freezeStyleNodes.add(style);
+      const reference = new FreezeStyleReference(style);
+      freezeStyleNodes.add(reference);
+      collectedFreezeStyles ??= new FreezeStyleFinalizer(forgetFreezeStyle);
+      registerFreezeStyle(collectedFreezeStyles, style, reference, reference);
       freezeInstalledRoots.add(root);
     } catch (_) {}
   };
@@ -98,8 +109,9 @@ let webWallpaperPlaybackScript = #"""
     for (const shadowRoot of found) installFreezeStyleInto(shadowRoot);
   };
   const removeFreezeStyles = () => {
-    for (const style of freezeStyleNodes) {
-      try { style.remove(); } catch (_) {}
+    for (const reference of freezeStyleNodes) {
+      unregisterFreezeStyle(collectedFreezeStyles, reference);
+      try { dereferenceFreezeStyle(reference)?.remove(); } catch (_) {}
     }
     freezeStyleNodes.clear();
     freezeInstalledRoots = new WeakSet();

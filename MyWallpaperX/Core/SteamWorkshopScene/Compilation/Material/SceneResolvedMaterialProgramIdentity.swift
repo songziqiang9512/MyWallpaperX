@@ -565,8 +565,9 @@ nonisolated extension SceneResolvedMaterialProgram {
               sampleCount > 0,
               !colorWriteMask.isEmpty,
               device.registryID != 0,
-              exactIdentity.textureSlots.compactMap({ $0 }).allSatisfy({
-                  $0.deviceRegistryID == device.registryID
+              exactIdentity.textureSlots.allSatisfy({ slot in
+                  guard let slot else { return true }
+                  return slot.deviceRegistryID == device.registryID
               }) else {
             return nil
         }

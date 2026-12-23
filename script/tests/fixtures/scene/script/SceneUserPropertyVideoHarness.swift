@@ -123,6 +123,12 @@ enum SceneMediaThumbnailTextureStore { struct Snapshot {} }
 
         let frameRegistry = SceneFrameTextureRegistry()
         let peerRegistry = SceneFrameTextureRegistry()
+        let legacyKey = "retained-still"
+        let legacyStill = device.makeTexture(descriptor: MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false))!
+        let mixed = SceneUserPropertyTextureLoadResult(textures: [legacyKey: legacyStill],
+            textureCandidates: [:], providerStates: declarations.providerStates,
+            videoDeclarations: declarations.videoDeclarations, reportLines: [])
         let binding = SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding(layerID: layerID,
             source: .layerInstance, slotIndex: 0, provider: .userProperty(property))
         let renderer = SceneMetalRenderer(baseMaterialProviderBindings: .init(baseMaterialBindings: [layerID: binding]),
@@ -138,21 +144,31 @@ enum SceneMediaThumbnailTextureStore { struct Snapshot {} }
             frameIndex += 1
             let now = CACurrentMediaTime()
             let timing = SceneFrameTiming(frameIndex: frameIndex, hostTime: now, sceneTime: now - start)
-            let first = SceneFrameUserPropertyTextureAssembly.make(prepared: declarations,
+            let first = SceneFrameUserPropertyTextureAssembly.make(prepared: mixed,
                 videoSources: sources, timing: timing)!
-            let second = SceneFrameUserPropertyTextureAssembly.make(prepared: declarations,
+            let second = SceneFrameUserPropertyTextureAssembly.make(prepared: mixed,
                 videoSources: sources, timing: timing)!
             latest = publication(first, property)
-            frameRegistry.beginFrame(frameIndex: frameIndex, layerSources: [:], userPropertyStates: first.states)
-            peerRegistry.beginFrame(frameIndex: frameIndex, layerSources: [:], userPropertyStates: second.states)
+            let typed = SceneFrameTextureIdentity.materialUserProperty(property)
+            let alias = SceneFrameTextureIdentity.userProperty(property.propertyKey)
+            frameRegistry.beginFrame(frameIndex: frameIndex, layerSources: [:],
+                userPropertyTextures: first.legacyImageTextures, userPropertyStates: first.states)
+            peerRegistry.beginFrame(frameIndex: frameIndex, layerSources: [:],
+                userPropertyTextures: second.legacyImageTextures, userPropertyStates: second.states)
             checks["twoSurfacesUseSameCompleteAtom"] = checks["twoSurfacesUseSameCompleteAtom", default: true]
                 && latest.isComplete && latest.generationIsCurrent
                 && publication(second, property).texture === latest.texture
                 && publication(second, property).contentGeneration == latest.contentGeneration
-                && first.textures[property.propertyKey] === latest.texture
-                && peerRegistry.resource(for: .materialUserProperty(property))?.publication.candidate.identity
-                    == latest.candidate.identity
-                && frameRegistry.texture(for: .userProperty(property.propertyKey)) === latest.texture
+                && [frameRegistry, peerRegistry].allSatisfy { registry in
+                    guard let typedResource = registry.resource(for: typed),
+                          let aliasResource = registry.resource(for: alias) else { return false }
+                    return typedResource.publication.isSameAtom(as: latest)
+                        && aliasResource.publication.isSameAtom(as: latest)
+                        && typedResource.resourceGeneration == aliasResource.resourceGeneration
+                        && registry.texture(for: .userProperty(legacyKey)) === legacyStill
+                }
+                && first.legacyImageTextures[property.propertyKey] == nil
+                && second.legacyImageTextures[hidden.propertyKey] == nil
             let selected = renderer.baseMaterialTextureSelection(for: layer, imageTextures: .init()).source!
             pixels.append(try MaterialVideoFixtureSupport.draw(selected, layer: layer,
                 tint: .init(repeating: 1), device: device, queue: queue, pipeline: pipeline))

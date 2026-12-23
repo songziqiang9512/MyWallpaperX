@@ -85,13 +85,7 @@ final class ScreenSaverIntegration: NSObject, ObservableObject {
                 guard let current = try readConfiguration(in: root), let content = current.content else {
                     throw Failure.message(String(localized: "No usable video is saved yet. Choose a video first."))
                 }
-                let media = try ScreenSaverPaths.mediaRoot(in: root, generation: content.mediaGeneration)
-                let video = try ScreenSaverPaths.resource(content.entryRelativePath, in: media)
-                let poster = try ScreenSaverPaths.resource(content.posterRelativePath, in: media)
-                guard FileManager.default.isReadableFile(atPath: video.path),
-                      FileManager.default.isReadableFile(atPath: poster.path) else {
-                    throw Failure.message(String(localized: "The saved video or still frame can’t be read. Save the video again."))
-                }
+                try requireReadableMedia(content, in: root)
                 let value = ScreenSaverConfiguration(content: content, fillMode: fillMode,
                                                       playsOnBattery: playsOnBattery)
                 try commit(value, in: root, request: request)
@@ -181,13 +175,24 @@ final class ScreenSaverIntegration: NSObject, ObservableObject {
         return value
     }
 
+    private nonisolated func requireReadableMedia(_ content: ScreenSaverConfiguration.Content, in root: URL) throws {
+        let media = try ScreenSaverPaths.mediaRoot(in: root, generation: content.mediaGeneration)
+        let video = try ScreenSaverPaths.resource(content.entryRelativePath, in: media)
+        let poster = try ScreenSaverPaths.resource(content.posterRelativePath, in: media)
+        guard FileManager.default.isReadableFile(atPath: video.path),
+              FileManager.default.isReadableFile(atPath: poster.path) else {
+            throw Failure.message(String(localized: "The saved video or still frame can’t be read. Save the video again."))
+        }
+    }
+
     private nonisolated func publish(_ input: PublicationInput, fillMode: String,
                                     playsOnBattery: Bool, request: UInt64) throws -> ScreenSaverConfiguration {
         try requests.check(request)
         let root = try rootURL()
         // Replace unreadable content only after this video and poster deploy.
         if input.revision != nil, let reusablePublication, reusablePublication.0 == input,
-           (try? readConfiguration(in: root))?.content == reusablePublication.1 {
+           (try? readConfiguration(in: root))?.content == reusablePublication.1,
+           (try? requireReadableMedia(reusablePublication.1, in: root)) != nil {
             let value = ScreenSaverConfiguration(content: reusablePublication.1, fillMode: fillMode,
                                                   playsOnBattery: playsOnBattery)
             try commit(value, in: root, request: request)

@@ -41,6 +41,11 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         /// Later UI browsing must not silently expand this playback source.
         let sourceQuery: WallpaperLibraryQueryState?
 
+        /// Reissue authority for the same immutable membership without revalidating it.
+        func atRevision(_ revision: UInt64) -> Snapshot {
+            Snapshot(source: source, revision: revision, sourceQuery: sourceQuery, validatedEntries: entries)
+        }
+
         init(source: Source, revision: UInt64, entries: [Entry],
              sourceQuery: WallpaperLibraryQueryState? = nil, previous: Snapshot? = nil) throws {
             if case .page(let page) = source, page.isRemoteBrowse || page == .playlists { throw Failure.invalidSource }
@@ -311,14 +316,15 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             let nextPending = refresh(oldPending), nextCommitted = refresh(oldCommitted)
             guard nextPending?.entries != oldPending?.entries || nextCommitted?.entries != oldCommitted?.entries
                 || refresh(oldReserved)?.entries != oldReserved?.entries else { return }
+            // Only an exhausted round can be rearmed by a resource improvement.
             if let oldCommitted, let nextCommitted {
-                improved = resourceImproved(from: oldCommitted, to: nextCommitted)
+                improved = isExhausted && resourceImproved(from: oldCommitted, to: nextCommitted)
                 // Availability keeps exactly the original identities and order,
                 // including any removal boundary already captured by the session.
                 committed?.snapshot = nextCommitted
             }
             if let oldPending, let nextPending {
-                improved = improved || resourceImproved(from: oldPending, to: nextPending)
+                improved = improved || (isExhausted && resourceImproved(from: oldPending, to: nextPending))
                 pendingSnapshot = nextPending
             }
         } else {
@@ -444,6 +450,8 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         if !sameSource || change == .reset {
             backHistory.removeAll()
             forwardHistory.removeAll()
+            // No visit from the prior source can belong to these new stacks.
+            if !sameSource { return }
         }
         let members = historyMembers(in: snapshot, previous: old)
         var appendPrevious = true

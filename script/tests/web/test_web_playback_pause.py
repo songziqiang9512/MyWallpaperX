@@ -265,8 +265,27 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 }
                 let intervalCalls = (try await js("intervalRoundTrip.calls")) as? Int
                 precondition(intervalSettled && intervalCalls == 2, "Reentrant pause/resume left a cancelled interval armed")
+                _ = try await js("""
+                    (() => {
+                      const root = document.body.appendChild(document.createElement('div')).attachShadow({mode:'open'});
+                      window.freezeRootChild = root.appendChild(document.createElement('div'));
+                      root.appendChild(document.createElement('style')).setAttribute('data-mwx-policy-freeze', 'author');
+                      return true;
+                    })();
+                    """)
                 adapter.updatePaused(true, to: view)
                 try await wait(0.15) // Child postMessage and compositor settle.
+                let freezeSheets = try await js("""
+                    (() => {
+                      const root = freezeRootChild.getRootNode();
+                      const sheets = [...root.querySelectorAll('style[data-mwx-policy-freeze]')];
+                      root.host.remove(); // Only a child is kept by the author.
+                      window.movedFreezeStyle = document.querySelector('style[data-mwx-policy-freeze]');
+                      if (movedFreezeStyle) document.body.appendChild(movedFreezeStyle);
+                      return sheets.length === 2 && !!movedFreezeStyle;
+                    })()
+                    """) as? Bool
+                precondition(freezeSheets == true, "Missing document or shadow policy style")
                 let frozen = try await counters()
                 try await wait(0.4)
                 let still = try await counters()
@@ -289,6 +308,16 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 precondition(authoredState == "paused")
                 precondition(abs(resumed[5] - still[5]) < 0.01, "Author CSS pause was overridden")
                 precondition(resumed[8] > held[8] + 0.01, "Native media failed to resume: held=\(held), resumed=\(resumed)")
+                let freezeSheetsRemoved = try await js("""
+                    (() => {
+                      const root = freezeRootChild.getRootNode();
+                      document.body.appendChild(root.host);
+                      return !movedFreezeStyle.isConnected
+                        && root.querySelectorAll('style[data-mwx-policy-freeze]').length === 1
+                        && root.querySelector('style[data-mwx-policy-freeze]')?.getAttribute('data-mwx-policy-freeze') === 'author';
+                    })()
+                    """) as? Bool
+                precondition(freezeSheetsRemoved == true, "Resume left a policy style or removed the author’s style")
                 // 多 frame 注入面（D5）：宿主定向推送直达同源子 frame——属性推送
                 // 走 adapter.applyProperties（deliverStatePush 逐 endpoint 投递），
                 // 不再经主 frame 中继；dom.ready 只由顶层 frame 发出；子 frame 的
@@ -496,6 +525,8 @@ vm.runInNewContext(PRODUCTION, page);
             blocks("BootstrapFoundation", "window.__myWallpaperIsMediaPlayAbortError =",
                    "window.__myWallpaperIsOptionalAudioPlayError =", "window.__myWallpaperWrapMediaPlayPromise =",
                    "window.wallpaperRegisterAudioStream ="),
+            source_block((host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text(),
+                         "const wallpaperHasAssignedMediaProvider =") + ")();",
             blocks("InteractionAndRuntimeMedia", "if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)"),
             blocks("MediaObservers", "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play",
                    "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause"),
@@ -812,6 +843,8 @@ console.log('web-scheduler-clock-and-pause-pass');
             source = host / "WebWallpaperPlaybackScript.swift"
             result = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "DEBUG", str(source), str(host / "WebMediaPlaybackGate.swift"),
                 *map(str, sorted(host.glob("DedicatedWebWallpaperHostCompatibilityScript+*.swift"))),
+                str(host.parent / "Support/WebWallpaperCSSImportTransformer.swift"),
+                str(host.parent / "Support/WebWallpaperTextMatching.swift"),
                 str(path / "Harness.swift"), "-o", str(path / "harness")],
                 capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stderr)

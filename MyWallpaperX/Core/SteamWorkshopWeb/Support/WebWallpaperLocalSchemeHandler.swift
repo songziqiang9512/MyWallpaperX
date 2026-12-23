@@ -219,6 +219,8 @@ recordDeny(error)
             const sourceNodes = Array.from(node.querySelectorAll('source'));
             if (!declaredSource && !sourceNodes.some((source) =>
               String(source.src || source.getAttribute('src') || '').trim() === failedURL)) return;
+            // An assigned provider takes precedence over both URL declarations.
+            try { if (window.__mwxHasAssignedMediaProvider?.(node) === true) return; } catch (_) {}
             try { node.__mwxMissingSource = failedURL; } catch (_) {}
             // Host cleanup is not an authored pause of the next valid source.
             try {

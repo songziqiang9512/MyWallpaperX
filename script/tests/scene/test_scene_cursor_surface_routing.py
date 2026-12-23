@@ -30,6 +30,7 @@ final class SceneMetalView {
     var surfaceInputFrameMarkers: [Float] = []
     var resolvedAttachmentMarkers: [Float] = []
     var requiresSceneScriptCameraWorldFrames = false
+    var hitIDs: Set<Int> = [1]
     func sceneScriptCursorWorldFrames(dynamicValues:SceneDynamicSnapshot,
         descriptor:SceneRenderDescriptor,layersByID:[Int:SceneRenderDescriptor.Layer],
         staticWorldFrames:[Int:simd_float4x4],dynamicLayerIDs:Set<Int>,
@@ -59,9 +60,11 @@ final class SceneMetalView {
         worldFrames:[Int:simd_float4x4]
     ) -> SceneScriptCursorFrameSample {
         consumedFrameMarkers.append(worldFrames[1]?.columns.3.x ?? -1)
-        let hit = SceneScriptCursorHit(layerID:1,worldPosition:.init(Double(pointer.normalizedPosition.x),0,0),localPosition:.init(Double(pointer.normalizedPosition.x),0,0))
         let projectedOwners = pointer.isInside ? ownerLayerIDs : capturedOwnerLayerIDs
-        let projections = projectedOwners.contains(1) ? [1:hit] : [:]
+        let position = SIMD3(Double(pointer.normalizedPosition.x),0,0)
+        let projections = Dictionary(uniqueKeysWithValues: projectedOwners.intersection(hitIDs).map { id in
+            (id, SceneScriptCursorHit(layerID:id,worldPosition:position,localPosition:position))
+        })
         return .init(hits:pointer.isInside ? projections : [:],ownerProjections:projections,
             pointerPosition:pointer.normalizedPosition,primaryButtonIsDown:pointer.primaryButtonIsDown,
             surface:sceneScriptSurfaceInput(pointer:pointer,timing:timing,
@@ -327,6 +330,91 @@ CHECKS = r'''
         let polledPress = buttonFrame(polling,pollingProgram)
         polling.feed(10.45,false,inside:10,position:-0.5,source:.poll)
         out["polledButton"] = ["pressed":polledPress,"released":buttonFrame(polling,pollingProgram)]
+        // Value callbacks use the phase's shared Surface input, not a cursor
+        // callback's event payload. Read through the real QuickJS `input` host.
+        let ordinarySource = """
+          export function update(value) {
+              return new Vec3(input.cursorLeftDown ? 1 : 0,
+                              input.cursorScreenPosition.x, engine.screenResolution.x);
+          }
+        """
+        let (_,ordinaryOwners) = try make([(.origin,ordinarySource)])
+        let ordinary = ordinaryOwners[0]
+        func ordinaryUpdate(_ host: SceneDesktopWallpaperSession) throws -> [Double] {
+            let result = try ordinary.evaluate(input: .vector3(0,0,0),
+                frame: .init(replacingSurfaceOf: frame, with: host.frameSurface),
+                scriptPropertiesJSON: "{}", userPropertiesJSON: "{}", expectedGeneration: 1,
+                interruptBudget: nil).get()
+            guard case let .vector3(x,y,z) = result.value else { preconditionFailure("ordinary value") }
+            return [x,y,z]
+        }
+        var ordinaryRows: [String:[Double]] = [:]
+        for (monitor, peer) in [("local",false),("global",true),("poll",false)] {
+            let host = SceneDesktopWallpaperSession()
+            if monitor == "local" { host.localPointerEventMonitor = true }
+            if monitor == "global" { host.globalPointerEventMonitor = true }
+            let (program,_) = try make([(.origin,buttonScript)])
+            host.feed(1,true,inside:10,position:-0.5,source:monitor == "poll" ? .poll : .edge)
+            if monitor != "poll" { host.feed(2,false,inside:10,position:0.75,source:.poll) }
+            _ = buttonFrame(host,program)
+            ordinaryRows["\(monitor)-press"] = try ordinaryUpdate(host)
+            if peer {
+                host.feed(3,false,inside:20,position:0.2,source:.movement)
+                _ = buttonFrame(host,program)
+                ordinaryRows["\(monitor)-captured-peer"] = try ordinaryUpdate(host)
+            }
+            host.feed(4,false,inside:peer ? 20 : 10,position:-0.5,
+                source:monitor == "poll" ? .poll : .edge)
+            if monitor != "poll" { host.feed(5,true,inside:10,position:0.5,source:.poll) }
+            _ = buttonFrame(host,program)
+            ordinaryRows["\(monitor)-release"] = try ordinaryUpdate(host)
+        }
+        let overflowHost = SceneDesktopWallpaperSession()
+        overflowHost.localPointerEventMonitor = true
+        let (overflowProgram,_) = try make([(.origin,buttonScript)])
+        overflowHost.feed(1,true,inside:10,position:-0.5)
+        _ = buttonFrame(overflowHost,overflowProgram)
+        for i in 0...512 { overflowHost.feed(Double(i + 2),false,inside:10,position:0.25,source:.movement) }
+        let overflowBatch = overflowHost.prepare(overflowProgram)
+        precondition(overflowBatch.overflowed)
+        ordinaryRows["overflow-rebases-poll"] = try ordinaryUpdate(overflowHost)
+        out["ordinaryButtonAuthority"] = ordinaryRows
+        // A retiring layer cannot keep routing a physical drag to its former
+        // display. A healthy captured peer can; the button itself is unchanged.
+        for mode in ["retire", "restore", "callbackFailure", "healthyPeer"] {
+            let host = SceneDesktopWallpaperSession()
+            host.localPointerEventMonitor = true
+            let failure = "export function cursorDown(e){throw Error('owner stopped');}"
+            let first = mode == "callbackFailure" ? failure : buttonScript
+            let (program,_) = try make(mode == "healthyPeer" ? [(.origin,first),(.origin,buttonScript)] : [(.origin,first)],
+                                      separateLayers: mode == "healthyPeer")
+            if mode == "healthyPeer" { host.surfaces[10]!.metalView.hitIDs.insert(2) }
+            host.feed(1,true,inside:10,position:-0.5)
+            let pressed = buttonFrame(host,program)
+            let beforeRetirement = program.edgeStateSnapshot()
+            if mode != "callbackFailure" {
+                _ = program.retire(layerIDs:[1],frame:frame,userPropertiesJSON:"{}")
+            }
+            if mode == "restore" { program.restoreEdgeState(beforeRetirement) }
+            let edge = program.edgeStateSnapshot()
+            host.feed(2,true,inside:20,position:0.25,source:.movement)
+            let next = host.prepare(program)
+            let ordinary = try ordinaryUpdate(host)
+            let result = dispatch(program,next.samples)
+            program.finalizeLayerMutations(committing:true)
+            host.feed(3,false,inside:20,position:0.25)
+            let released = dispatch(program,host.prepare(program).samples)
+            program.finalizeLayerMutations(committing:true)
+            let releasedMutation = released.ownerEffects.first { $0.ownerTarget == target(.origin,2) }?.layerMutations.last
+            out["captureOwner-" + mode] = [
+                "pressedFailures":pressed["failures"]!, "capture":edge.capturedSurfaceID ?? 0,
+                "capturedIDs":edge.capturedHits.keys.sorted(),"held":edge.previousPrimaryButtonIsDown,
+                "surfaces":next.samples.compactMap(\.surfaceID),"ordinary":ordinary,
+                "nextEffects":result.ownerEffects.count,"releaseEffects":released.ownerEffects.count,
+                "peerRelease":releasedMutation?.origin.x ?? 0,
+                "finalHeld":program.edgeStateSnapshot().previousPrimaryButtonIsDown,
+            ]
+        }
         let retired = SceneDesktopWallpaperSession()
         let (retiredProgram,_) = try make([(.origin,buttonScript)])
         retired.feed(10,true,inside:10,position:-0.5,source:.poll)
@@ -584,6 +672,15 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
                         'callbacks':callbacks,'capture':capture,'held':held,'failures':[],
                     })
 
+    def test_value_update_uses_the_same_consolidated_button_as_cursor_callbacks(self):
+        self.assertEqual(self.result['ordinaryButtonAuthority'], {
+            'local-press': [1, 0.75, 10], 'local-release': [0, 0.5, 10],
+            'global-press': [1, 0.75, 10], 'global-captured-peer': [1, 2, 10],
+            'global-release': [0, 0.5, 10],
+            'poll-press': [1, -0.5, 10], 'poll-release': [0, -0.5, 10],
+            'overflow-rebases-poll': [0, 0.25, 10],
+        })
+
     def test_poll_only_button_edges_remain_when_monitors_are_absent(self):
         self.assertEqual(self.result['polledButton'], {
             'pressed':{'callbacks':[1,-0.5,-0.5],'capture':10,'held':True,'failures':[]},
@@ -596,6 +693,18 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
             'released':{'callbacks':[],'capture':0,'held':False,'failures':[]},
             'nextClick':{'callbacks':[1123,-0.5,-0.5],'capture':0,'held':False,'failures':[]},
         })
+
+    def test_last_captured_layer_cannot_pin_the_previous_display(self):
+        for mode in ('retire','restore','callbackFailure','healthyPeer'):
+            peer = mode == 'healthyPeer'
+            with self.subTest(mode=mode):
+                self.assertEqual(self.result['captureOwner-' + mode], {
+                    'pressedFailures':['exception'] if mode == 'callbackFailure' else [],
+                    'capture':10 if peer else 0,'capturedIDs':[2] if peer else [],'held':True,
+                    'surfaces':[10 if peer else 20],'ordinary':[1, 2, 10] if peer else [1, 0.25, 20],
+                    'nextEffects':0,'releaseEffects':1 if peer else 0,'peerRelease':12 if peer else 0,
+                    'finalHeld':False,
+                })
 
     def test_presentation_retry_cannot_replay_physical_edges(self):
         self.assertTrue(self.result['nextBatchHasNoHistoricalEdges'])

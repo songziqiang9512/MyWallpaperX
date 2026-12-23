@@ -76,6 +76,121 @@ final class NetworkBridgeStub: NSObject, WKScriptMessageHandler {
 
 @MainActor
 extension Scenarios {
+    static func deferredFontImportMedia() async throws {
+        let css = #"""
+        @import url("https://fonts.googleapis.com/ordinary.css");
+        @import url("https://fonts.googleapis.com/layered.css") layer(theme);
+        @import url("https://fonts.googleapis.com/anonymous.css") layer;
+        @import url("https://fonts.googleapis.com/disabled.css") not all;
+        @import url("https://fonts.googleapis.com/print.css") not all, print;
+        @import url("https://fonts.googleapis.com/invalid.css") only;
+        @import url("https://fonts.googleapis.com/combined.css") not all, mwx-deferred-google-font-import;
+        @import url("https://example.invalid/unrelated.css") mwx-deferred-google-font-import;
+        """#
+        let transformed = WebWallpaperCSSImportTransformer.transform(css)
+        let host = PageHost(html: """
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+        <style id="imports">\(transformed)</style>
+        """, beforeCompatibilityScript: webRemoteStylesheetCompatibilityScript)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("document.querySelectorAll('link[data-mwx-css-import-recovery]').length >= 3",
+                                 label: "the three generated import recovery links")
+        let passed = try await host.script(#"""
+        (() => {
+          const rules = Array.from(document.querySelector('#imports').sheet.cssRules);
+          const links = Array.from(document.querySelectorAll('link[data-mwx-css-import-recovery]'),
+            link => [new URL(link.href).pathname, link.getAttribute('data-mwx-import-layer')]);
+          return !matchMedia('mwx-deferred-google-font-import').matches &&
+            rules.map(rule => rule.media.mediaText).slice(3, 6).join('|') === 'not all|not all, print|not all' &&
+            JSON.stringify(links) === JSON.stringify([['/ordinary.css', null], ['/layered.css', 'theme'], ['/anonymous.css', '']]);
+        })()
+        """#) as? Bool
+        expect(passed == true, "only transformed imports recover; native authored media and layer identity stay intact")
+    }
+
+    static func ordinaryInlineHoverStyles() async throws {
+        let host = PageHost(html: #"""
+        <style>
+          #probe { position: fixed; inset: 0; background-color: rgb(1, 2, 3); }
+          #probe:hover { background-color: rgb(11, 12, 13); }
+          #probe[data-marker=":hover"] { color: rgb(21, 22, 23); }
+          #probe[data-marker=".__mwx-hover"] { color: rgb(41, 42, 43); }
+          @media print { #probe:hover { background-color: rgb(31, 32, 33); } }
+        </style>
+        <div id="probe" data-marker=".__mwx-hover"></div>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const probe = document.getElementById('probe');
+          const flat = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules])
+            .find(rule => rule.selectorText === '#probe:hover');
+          const usesModernRules = flat?.cssRules?.length === 0;
+          window.__myWallpaperSetPassiveMouseState(true, 0.25, 0.25, 0);
+          window.__myWallpaperDispatchMouseEvent('pointermove', 0.25, 0.25, 0, 0, 1);
+          const paint = getComputedStyle(probe);
+          if (!usesModernRules || !probe.classList.contains('__mwx-hover')) return false;
+          return paint.backgroundColor === 'rgb(11, 12, 13)' &&
+            paint.color === 'rgb(41, 42, 43)';
+        })()
+        """#) as? Bool
+        expect(passed == true, "ordinary inline hover paints without enabling print or reinterpreting a quoted selector")
+    }
+
+    static func domListenerTypeConversion() async throws {
+        let host = PageHost(html: #"""
+        <div class="slider-container" id="first"><span class="slider"></span></div>
+        <script>
+        const observed = window.__listenerFacts = {};
+        let casts = 0, delivered = 0, removed = 0;
+        const listener = () => { ++delivered; };
+        document.addEventListener({toString(){ return (++casts === 1) ? 'first-event' : 'different'; }}, listener);
+        document.dispatchEvent(new Event('first-event'));
+        observed.add = casts === 1 && delivered === 1;
+
+        casts = 0;
+        const retired = () => { ++removed; };
+        document.addEventListener('first-event', retired);
+        document.removeEventListener({toString(){ return (++casts === 1) ? 'first-event' : 'different'; }}, retired);
+        document.dispatchEvent(new Event('first-event'));
+        observed.remove = casts === 1 && removed === 0;
+        document.removeEventListener('first-event', listener);
+
+        const element = document.createElement('span');
+        casts = 0;
+        element.addEventListener({toString(){ ++casts; return 'ordinary'; }}, listener);
+        element.removeEventListener({toString(){ ++casts; return 'ordinary'; }}, listener);
+        observed.unwrapped = casts === 2;
+        try { document.addEventListener({toString(){ throw Error('coerced too soon'); }}); }
+        catch (error) { observed.missingListener = error instanceof TypeError; }
+        try { document.addEventListener(Symbol('event'), listener); }
+        catch (error) { observed.symbol = error instanceof TypeError; }
+
+        document.addEventListener('DOMContentLoaded', () => {
+          observed.firstScaffold = document.querySelectorAll('#first .next-button').length === 1;
+          const later = document.createElement('div');
+          later.id = 'later'; later.className = 'slider-container';
+          later.innerHTML = '<span class="slider"></span>';
+          document.body.appendChild(later);
+        });
+        let readyCasts = 0;
+        window.addEventListener({toString(){ ++readyCasts; return 'DOMContentLoaded'; }}, () => {
+          observed.dynamicScaffold = readyCasts === 1 &&
+            document.querySelectorAll('#later .next-button').length === 1;
+        }, {once: true});
+        </script>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script("""
+        ['add','remove','unwrapped','missingListener','symbol','firstScaffold','dynamicScaffold']
+          .every(name => window.__listenerFacts[name] === true)
+        """) as? Bool
+        expect(passed == true, "native event conversion runs once and DCL keeps its existing slider setup")
+    }
+
     static func nativeXHRAbort() async throws {
         let cases = ["new-abort", "opened-abort-send", "active-abort-success", "active-abort-failure",
                      "active-abort-arraybuffer", "active-abort-resend", "opened-abort-send-abort", "rs2-abort", "abort-rs4-open", "abort-rs4-open-send",

@@ -13,6 +13,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var refreshScheduled = false
     private var observing = false
+    private var panelSamplingActive = false
     private var presentation: StatusBarPanelPresentation?
     private var favoriteInFlight = false
 
@@ -50,11 +51,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         timer.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(200))
         timer.setEventHandler { [weak self] in
             guard let self else { return }
-            if self.observing || WallpaperInterfaceSettings.shared.values.statusIcon == .gpuUsage {
-                SystemMonitor.shared.refreshRuntimeStats(includeNetwork: self.observing)
+            if self.panelSamplingActive || WallpaperInterfaceSettings.shared.values.statusIcon == .gpuUsage {
+                SystemMonitor.shared.refreshRuntimeStats(includeNetwork: self.panelSamplingActive)
             }
             self.refreshStatusBarIcon()
-            if self.observing {
+            if self.panelSamplingActive {
                 self.refreshApplicationStats()
                 self.refreshPanel()
             }
@@ -118,8 +119,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if popover.isShown { popover.performClose(nil); return }
         guard let button = statusItem?.button else { return }
         startObserving()
-        SystemMonitor.shared.refreshRuntimeStats(includeNetwork: true)
-        refreshApplicationStats()
         refreshPanel()
         // An inactive accessory app cannot own the key window, so opening the
         // control panel activates this app just enough to give the panel
@@ -226,7 +225,18 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if popover.contentSize != size { popover.contentSize = size }
     }
 
+    func popoverDidShow(_ notification: Notification) {
+        guard observing, popover.isShown, !panelSamplingActive else { return }
+        // The first panel paint uses cached state. Start metric sampling when
+        // AppKit has finished presenting it, even if the status clock is due.
+        panelSamplingActive = true
+        SystemMonitor.shared.refreshRuntimeStats(includeNetwork: true)
+        refreshApplicationStats()
+        panelController.panel.applyMetrics(SystemMonitor.shared.stats)
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        panelSamplingActive = false
         observing = false
         panelController.panel.playback.stopTarget = nil
         SystemMonitor.shared.endNetworkSampling()

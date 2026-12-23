@@ -1,7 +1,7 @@
 """Production process and visible network sampling with controlled native reads.
 
 Both configurations execute the production sampler; no timer, status item,
-window, network read or GPU sample is created by this gate.
+window, live network read or GPU sample is created by this gate.
 """
 import hashlib
 import json
@@ -31,13 +31,15 @@ class SystemMonitorStatsTests(unittest.TestCase):
             fields.append(matches[0])
         fields.append(declaration(source, "    private let processSecondsPerTick:").replace(
             "mach_timebase_info(", "MonitorProcessRead.timebase(") + "()")
-        runtime_fields = [line for line in source.splitlines() if any(
-            line.startswith('    private var ' + field + ':')
-            for field in ('lastNetUp', 'lastNetDown', 'lastNetSampleTime'))]
-        self.assertEqual(len(runtime_fields), 3)
+        runtime_fields = [declaration(source, "    private struct NetworkInterface")]
+        network_state = re.findall(r"^    private var lastNetwork:.*$", source, re.MULTILINE)
+        self.assertEqual(len(network_state), 1)
+        runtime_fields.extend(network_state)
         runtime = '\n'.join(declaration(source, signature) for signature in (
-            '    func refreshRuntimeStats(', '    func endNetworkSampling(', '    private func readNetwork('))
+            '    func refreshRuntimeStats(', '    func endNetworkSampling(', '    private func readNetwork(',
+            '    private func rawNetworkBytes('))
         runtime = runtime.replace('Date()', 'MonitorRuntimeRead.now')
+        runtime = runtime.replace('getifaddrs(', 'MonitorRuntimeRead.read(').replace('freeifaddrs(', 'MonitorRuntimeRead.release(')
         reader = declaration(source, "    func refreshApplicationStats(")
         self.assertEqual(reader.count("proc_pid_rusage("), 1)
         reader = reader.replace("proc_pid_rusage(", "MonitorProcessRead.read(", 1)

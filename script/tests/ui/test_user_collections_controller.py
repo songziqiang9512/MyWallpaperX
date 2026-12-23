@@ -30,6 +30,9 @@ class UserCollectionsControllerTests(unittest.TestCase):
             self.assertEqual(source.count(actor_marker), 1, actor_marker)
             self.assertEqual(source.count(snapshot_marker), 1, snapshot_marker)
             source = source.replace(actor_marker, actor_marker + '\n    nonisolated(unsafe) static var snapshotReadCount = 0', 1)
+            history_marker = 'token: LibraryHistoryWriterToken, sequence: UInt64, at date: Date) throws -> Bool {'
+            self.assertEqual(source.count(history_marker), 1)
+            source = source.replace(history_marker, history_marker + '\n        HistoryFIFOProbe.shared.holdIfArmed(sequence)')
             store_path.write_text(source.replace(snapshot_marker, snapshot_marker + '\n        Self.snapshotReadCount += 1', 1))
             controller_path = work / 'UserCollectionsController.swift'
             source = controller_path.read_text()
@@ -38,6 +41,9 @@ class UserCollectionsControllerTests(unittest.TestCase):
             self.assertEqual(source.count(class_marker), 1, class_marker)
             self.assertEqual(source.count(aliases_marker), 1, aliases_marker)
             source = source.replace(class_marker, class_marker + '\n    static var aliasDerivationCount = 0', 1)
+            tail_marker = '    private var tail: Task<Void, Never>?'
+            self.assertEqual(source.count(tail_marker), 1)
+            source = source.replace(tail_marker, tail_marker + '\n    var observedHistoryTail: Task<Void, Never>? { tail }')
             controller_path.write_text(source.replace(aliases_marker, '        Self.aliasDerivationCount += 1\n' + aliases_marker, 1))
             binary = work / "checks"
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",

@@ -145,7 +145,7 @@ self.recordDeny(denied)
                 if isHeadRequest {
                     let pathExtension = resource.fileURL.pathExtension
                     if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
-                        let range = try Self.byteRange(for: request, totalSize: stat.fileSize)
+                        let range = try Self.byteRange(for: request, fileStat: stat)
                         let length = range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize
                         return .ready(PreparedResponse(response: try Self.makeResponse(for: requestURL,
                             mimeType: Self.mimeType(pathExtension: pathExtension), totalSize: stat.fileSize,
@@ -444,7 +444,7 @@ recordDeny(denied)
             let fileStat = FileStat(facts)
             let pathExtension = actualURL.pathExtension
             let transform = WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension)
-            let range = transform == .passthrough ? try Self.byteRange(for: request, totalSize: fileStat.fileSize) : nil
+            let range = transform == .passthrough ? try Self.byteRange(for: request, fileStat: fileStat) : nil
             if let range { try handle.seek(toOffset: UInt64(range.lowerBound)) }
             return OpenedResource(resource: current, handle: handle, stat: fileStat, range: range,
                 length: range.map { $0.upperBound - $0.lowerBound + 1 } ?? fileStat.fileSize,
@@ -455,10 +455,17 @@ recordDeny(denied)
         }
     }
 
-    static func byteRange(for request: URLRequest, totalSize: Int64) throws -> ClosedRange<Int64>? {
+    static func byteRange(for request: URLRequest, fileStat: FileStat) throws -> ClosedRange<Int64>? {
+        let totalSize = fileStat.fileSize
         guard totalSize > 0 else { return nil }
         guard let headerValue = request.value(forHTTPHeaderField: "Range")?.trimmingCharacters(in: .whitespacesAndNewlines),
               headerValue.isEmpty == false else {
+            return nil
+        }
+        // A date has only second precision here; it cannot prove this is the
+        // same file version. Resume only against the exact, strong FD tag.
+        if request.httpMethod == "GET", let validator = request.value(forHTTPHeaderField: "If-Range"),
+           validator.trimmingCharacters(in: .whitespacesAndNewlines) != fileStat.entityTag {
             return nil
         }
         guard headerValue.hasPrefix("bytes=") else {

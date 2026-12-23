@@ -441,6 +441,18 @@ class SceneResolvedMaterialProgramFinalizerTests(unittest.TestCase):
             self.result,
         )
 
+    def test_compile_state_key_keeps_sparse_program_and_attachment_contract(self) -> None:
+        for result in (self.result, self.warmed_result):
+            self.assertEqual(result["compileStateKey"], {
+                "sparseLocalTextureProducesKey": True,
+                "publicationRevisionKeepsKey": True,
+                "terminalMultisampleKeyPreservesRole": True,
+                "writeMaskChangesKey": True,
+                "invalidFormatRejected": True,
+                "emptyMaskRejected": True,
+                "wrongAttachmentSamplingRejected": True,
+            })
+
     def test_prepared_variant_preserves_current_serial_frame_facts(self) -> None:
         cases = self.result["preparedVariantFrames"]
         self.assertEqual([name for name, passed in cases.items() if not passed], [], cases)

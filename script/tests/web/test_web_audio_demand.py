@@ -448,6 +448,7 @@ class WebAudioDemandTests(unittest.TestCase):
         observers = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+MediaObservers.swift").read_text()
         foundation = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
         blocks = [foundation[foundation.index("  const wallpaperHostVolume ="):foundation.index("  const nativeAudioConnect =")]]
+        blocks.append(source_block(resource, "  const wallpaperHasAssignedMediaProvider =") + ")();")
         blocks += [source_block(resource, marker) + ";" for marker in (
             "  window.__myWallpaperRewriteLocalFileURL = function",
             "  const myWallpaperIsMediaOrSourceElement =",
@@ -466,6 +467,7 @@ class WebAudioDemandTests(unittest.TestCase):
             source_block(observers, "    if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause === 'function')"),
             source_block(bridge, "  const wallpaperShouldResumeMediaAfterHostPause =") + ";",
             source_block(bridge, "  window.__myWallpaperSetPaused = function") + ";",
+            source_block(resource, "    const sanitizePlaceholderMediaSources =") + ";",
         ]
         scheme = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift").read_text()
         failure = method(scheme, "    func silenceFailedMediaRequestIfNeeded(")
@@ -473,17 +475,21 @@ class WebAudioDemandTests(unittest.TestCase):
         failure = failure.replace('\\(escapedRequestURL)', 'mwx-local://wallpaper/failed.mp4')
         script = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
-const nodes = [], notifications = [];
+const nodes = [], notifications = [], parserPlaceholders = [];
 class Element {
   constructor(tag) { this.tagName = tag; this.attributes = new Map(); this.children = []; this.parentElement = null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
+  hasAttribute(name) { return this.attributes.has(name); }
   removeAttribute(name) { this.attributes.delete(name); }
   querySelectorAll(selector) { assert.equal(selector, 'source'); return this.children; }
 }
 const location = {href: 'mwx-local://wallpaper/index.html'};
 class Media extends Element {
+  #provider = null;
   constructor() { super('video'); this.playCalls = 0; this.pauseCalls = 0; this.loads = 0; this.paused = false; }
+  get srcObject() { return this.#provider; }
+  set srcObject(provider) { this.#provider = provider; }
   get src() { const value = this.getAttribute('src'); return value ? new URL(value, location.href).href : ''; }
   set src(value) { this.attributes.set('src', String(value)); }
   get currentSrc() { return this.selectedSource ?? ''; }
@@ -497,7 +503,10 @@ class Source extends Element {
   set src(value) { this.attributes.set('src', String(value)); }
 }
 const context = {URL, Element, HTMLMediaElement: Media, HTMLSourceElement: Source,
-  document: {location, querySelectorAll(selector) { assert.equal(selector, 'audio,video'); return nodes; }},
+  document: {location, querySelectorAll(selector) {
+    if (selector === 'audio,video,source,link') return parserPlaceholders;
+    assert.equal(selector, 'audio,video'); return nodes;
+  }},
   hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: new Set(),
   playbackStateListeners: [paused => notifications.push(paused)],
   dispatchEvent() {}, __myWallpaperSetPagePaused() {},
@@ -542,6 +551,23 @@ objectMedia.play(); assert.equal(objectMedia.playCalls, 1, 'srcObject is handed 
 objectMedia.pause(); assert.equal(objectMedia.__myWallpaperAuthorPaused, true);
 objectMedia.play(); assert.equal(objectMedia.__myWallpaperAuthorPaused, false);
 assert.equal(objectMedia.playCalls, 2, 'author resume still delegates through both actual wrappers');
+// Raw parser attributes do not go through the author setter wrappers before DCL.
+for (const childSource of [false, true]) {
+  for (const assigned of [false, true]) {
+    const video = new Media(), source = new Source();
+    source.parentElement = video;
+    const declaration = childSource ? source : video;
+    declaration.attributes.set('src', '');
+    if (assigned) video.srcObject = {};
+    let reads = 0;
+    Object.defineProperty(video, 'srcObject', { get() { reads++; return assigned ? null : {}; } });
+    parserPlaceholders.splice(0, parserPlaceholders.length, declaration);
+    vm.runInContext('sanitizePlaceholderMediaSources()', context);
+    assert.deepEqual([declaration.hasAttribute('src'), video.loads, reads], [false, assigned ? 0 : 1, 0]);
+    declaration.setAttribute('src', '');
+    assert.equal(video.loads, assigned ? 1 : 2, 'explicit author operation remains unchanged');
+  }
+}
 const knownMissing = new Media(); knownMissing.src = 'media/null'; knownMissing.__mwxMissingSource = knownMissing.src;
 knownMissing.play(); assert.equal(knownMissing.playCalls, 0, 'actual failed-source marker still controls play');
 for (const attribute of [false, true]) {
@@ -604,6 +630,7 @@ for (const authorPaused of [false, true]) {
 const unrelated = new Media(); unrelated.src = 'other.mp4'; unrelated.selectedSource = unrelated.src;
 let unrelatedQueries = 0;
 unrelated.querySelectorAll = () => { unrelatedQueries++; throw new Error('unrelated author children'); };
+Object.defineProperty(unrelated, 'srcObject', { get() { unrelatedQueries++; throw new Error('unrelated provider getter'); } });
 const sibling = new Media(); sibling.src = 'failed.mp4'; sibling.selectedSource = sibling.src;
 const siblingFallback = new Source(); siblingFallback.src = 'valid.mp4';
 sibling.children = [siblingFallback]; nodes.length = 0; nodes.push(unrelated, sibling);
@@ -616,6 +643,48 @@ const stillFailed = new Media(); stillFailed.src = 'failed.mp4'; stillFailed.sel
 nodes.length = 0; nodes.push(stillFailed); vm.runInContext(FAILURE, context);
 stillFailed.play(); assert.equal(stillFailed.playCalls, 0, 'actual current failure without a new declaration stays suppressed');
 assert.equal(stillFailed.__mwxMissingSource, 'mwx-local://wallpaper/failed.mp4');
+stillFailed.srcObject = {};
+stillFailed.play(); assert.equal(stillFailed.playCalls, 1, 'a stream replaces the failed URL without a new URL');
+assert.equal(stillFailed.__mwxMissingSource, 'mwx-local://wallpaper/failed.mp4', 'using a provider is not evidence that the old URL is usable');
+stillFailed.srcObject = null; stillFailed.play();
+assert.equal(stillFailed.playCalls, 1, 'unassigning the provider restores the same failed URL policy');
+for (const childOnly of [false, true]) {
+  const replacing = new Media(), child = new Source();
+  if (childOnly) {
+    child.src = 'failed.mp4'; child.parentElement = replacing; replacing.children = [child];
+  } else replacing.src = 'failed.mp4';
+  replacing.srcObject = {};
+  nodes.splice(0, nodes.length, replacing); vm.runInContext(FAILURE, context);
+  assert.deepEqual([replacing.pauseCalls, replacing.loads, replacing.__mwxMissingSource], [0, 0, undefined],
+    'a late request failure cannot pause or reload the active provider');
+  assert.equal((childOnly ? child : replacing).getAttribute('src'), 'failed.mp4', 'do not alter inactive URL declarations');
+  replacing.play(); assert.equal(replacing.playCalls, 1);
+  replacing.srcObject = null;
+  vm.runInContext(FAILURE, context);
+  assert.equal(replacing.pauseCalls, 1, 'current URL failures still take their existing path');
+  assert.equal(replacing.loads, childOnly ? 2 : 1, 'the existing source-element reset also reloads its parent');
+}
+for (const assignsRealObject of [false, true]) {
+  const shadowed = new Media();
+  shadowed.src = 'failed.mp4';
+  if (assignsRealObject) shadowed.srcObject = {};
+  let reads = 0;
+  Object.defineProperty(shadowed, 'srcObject', { get() {
+    reads++;
+    if (assignsRealObject) throw new Error('shadow cannot hide the native provider');
+    return {};
+  } });
+  nodes.splice(0, nodes.length, shadowed); vm.runInContext(FAILURE, context);
+  shadowed.play();
+  assert.deepEqual([reads, shadowed.pauseCalls, shadowed.playCalls],
+    assignsRealObject ? [0, 0, 1] : [0, 1, 0],
+    'only the native provider, not an author getter, supersedes the failed URL');
+}
+const noProbeYet = new Media();
+noProbeYet.src = 'failed.mp4';
+context.__mwxHasAssignedMediaProvider = null;
+nodes.splice(0, nodes.length, noProbeYet); vm.runInContext(FAILURE, context);
+assert.equal(noProbeYet.pauseCalls, 1, 'a page waiting for injection still uses the original URL failure path');
 console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true, authorPause: true,
   retainedAlternative: true, sourceChanges: true, lateFailure: true, currentFailure: true}));
 '''.replace('PRODUCTION', json.dumps("\n".join(blocks))).replace('FAILURE', json.dumps(failure))

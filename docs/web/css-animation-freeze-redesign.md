@@ -29,7 +29,7 @@
 选 **(a) CSSAnimation 走样式表冻结、WAAPI/CSSTransition 保留原生 API 的双轨制**。候选 (b) 全量继续原生 API + 恢复时重建动画（cancel+重触发）被否决：重建改变动画身份（startTime/effect 关联丢失、作者持有的引用失效），比解耦更破坏页面。
 
 1. **冻结（CSSAnimation）**：向 light DOM 注入 `<style data-mwx-policy-freeze>`（`*, *::before, *::after { animation-play-state: paused !important; }`），并向每个 open shadow root 注入同一文本的 style 节点（外层样式表不穿 shadow 边界——本设计核心难点）。shadow root 集合用与 `wallpaperMediaNodes` 同型的递归遍历（`querySelectorAll('*')` + `shadowRoot` 递归；`contentDocument` 同源 iframe 由该 frame 自身的脚本实例负责，不跨层注入）。样式表冻结不需要捕捉动画进集合：冻结时点已有根内新增的 CSS 动画天然被 `!important` 压住；冻结窗口内新建的 shadow root 由冻结期原生定时器幂等重扫补挂（≤1s；WebKit 实测 shadow 内 animationstart 不冒泡到 document，事件方案不可行）。
-2. **恢复（CSSAnimation）**：移除全部注入节点。作者的 `animation-play-state`（含暂停窗口内切到 paused 的）在移除后自然生效——现行恢复侧的 computed 校验（:106-111）对该类不再需要。
+2. **恢复（CSSAnimation）**：移除仍存活的原注入节点。暂停账只弱跟踪原节点：作者已放手的分离子树可随 WebKit GC 回收，不阻止仍由作者持有、已移回页面或移到其他容器的原节点在恢复时撤除；不按标记搜索或移除作者样式。作者的 `animation-play-state`（含暂停窗口内切到 paused 的）在移除后自然生效——现行恢复侧的 computed 校验（:106-111）对该类不再需要。
 3. **WAAPI/CSSTransition**：无 `animation-play-state` 耦合可破坏，保留现行原生 pause/play 与集合语义（含 `transitionrun` 捕捉、play/animate 拦截回压）。
 4. **作者 play during freeze（CSSAnimation）**：作者代码调 `anim.play()` 时样式表压不住（规范：API 调用后 play-state 失效）——保留现行 `Animation.prototype.play` 拦截对该类立即回压 `pauseAnimation.call`。该边角接受单动画解耦（作者显式 play 本身就是在与冻结对抗，且现行实现同样如此）；正常策略周期（无人为 play）不再产生任何解耦。
 5. **作者 pause during freeze（CSSAnimation）**：无需处理——样式表已压住，作者 pause 后恢复时样式表移除、其 paused 意图由其自身的 play-state/调用状态自然保持。

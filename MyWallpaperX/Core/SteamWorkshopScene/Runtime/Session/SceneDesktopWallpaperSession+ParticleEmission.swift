@@ -105,9 +105,9 @@ extension SceneDesktopWallpaperSession {
             guard visited.insert(id).inserted, let layer = layersByID[id] else {
                 throw SceneScriptScalarRuntimeFailure.staleOwner
             }
-            var origin = [Double](repeating: 0, count: 3)
-            var scale = origin, angles = origin
-            guard mwx_scene_quickjs_owner_particle_transform(owner, Int64(id), &origin, &scale, &angles) == MWX_SCENE_QUICKJS_OK else {
+            var transform = MWXSceneQuickJSParticleTransform()
+            guard mwx_scene_quickjs_owner_particle_transform(owner, Int64(id),
+                UInt32(exactly: layer.layerIndex) ?? UInt32.max, &transform) == MWX_SCENE_QUICKJS_OK else {
                 throw SceneScriptScalarRuntimeFailure.staleOwner
             }
             func record(_ field: SceneDynamicLayerField, _ value: SIMD3<Double>) {
@@ -124,11 +124,11 @@ extension SceneDesktopWallpaperSession {
                 }
                 values[target] = .vector3(value.x, value.y, value.z)
             }
-            record(.origin, .init(origin[0], origin[1], origin[2]))
-            record(.scale, .init(scale[0], scale[1], scale[2]))
-            record(.angles, .init(SceneScriptAngleUnits.radians(fromDegrees: angles[0]),
-                SceneScriptAngleUnits.radians(fromDegrees: angles[1]),
-                SceneScriptAngleUnits.radians(fromDegrees: angles[2])))
+            record(.origin, .init(transform.origin.0, transform.origin.1, transform.origin.2))
+            record(.scale, .init(transform.scale.0, transform.scale.1, transform.scale.2))
+            record(.angles, .init(SceneScriptAngleUnits.radians(fromDegrees: transform.angles.0),
+                SceneScriptAngleUnits.radians(fromDegrees: transform.angles.1),
+                SceneScriptAngleUnits.radians(fromDegrees: transform.angles.2)))
             current = layer.parentID
         }
         var alpha = 1.0

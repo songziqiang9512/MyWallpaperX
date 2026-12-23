@@ -56,9 +56,50 @@ import Foundation
 }
 
 @MainActor private enum MonitorRuntimeRead {
+    typealias Interface = (name: String, index: UInt16, address: UInt8?, length: UInt8, up: UInt32, down: UInt32)
     static var now = Date(timeIntervalSince1970: 0)
-    static var bytes: (up: UInt64, down: UInt64) = (0, 0)
-    static var networkReads = 0, gpuReads = 0
+    static var interfaces: [Interface] = []
+    static var networkReads = 0, gpuReads = 0, frees = 0
+    static var fails = false
+    private static var cleanups: [() -> Void] = []
+
+    static func read(_ result: UnsafeMutablePointer<UnsafeMutablePointer<ifaddrs>?>) -> Int32 {
+        networkReads += 1
+        guard !fails else { return -1 }
+        var first: UnsafeMutablePointer<ifaddrs>?
+        for (name, index, family, length, up, down) in interfaces.reversed() {
+            let item = UnsafeMutablePointer<ifaddrs>.allocate(capacity: 1)
+            let address = family.map { family in
+                let pointer = UnsafeMutablePointer<sockaddr_dl>.allocate(capacity: 1)
+                var value = sockaddr_dl()
+                value.sdl_len = length
+                value.sdl_family = family
+                value.sdl_index = index
+                pointer.initialize(to: value)
+                return pointer
+            }
+            let counters = UnsafeMutablePointer<if_data>.allocate(capacity: 1)
+            var sample = if_data(); sample.ifi_obytes = up; sample.ifi_ibytes = down
+            counters.initialize(to: sample)
+            let nameBytes = strdup(name)!
+            var record = ifaddrs()
+            record.ifa_next = first
+            record.ifa_name = nameBytes
+            record.ifa_addr = address.map { UnsafeMutableRawPointer($0).assumingMemoryBound(to: sockaddr.self) }
+            record.ifa_data = UnsafeMutableRawPointer(counters)
+            item.initialize(to: record)
+            first = item
+            cleanups.append { free(nameBytes); address?.deallocate(); counters.deallocate(); item.deallocate() }
+        }
+        result.pointee = first
+        return 0
+    }
+
+    static func release(_ first: UnsafeMutablePointer<ifaddrs>) {
+        frees += 1
+        cleanups.forEach { $0() }
+        cleanups.removeAll()
+    }
 }
 
 @MainActor private final class SystemMonitor {
@@ -66,10 +107,6 @@ import Foundation
     // ACTUAL_PROCESS_SAMPLER
     // ACTUAL_RUNTIME_STATE
     // ACTUAL_RUNTIME_SAMPLER
-    private func rawNetworkBytes() -> (up: UInt64, down: UInt64) {
-        MonitorRuntimeRead.networkReads += 1
-        return MonitorRuntimeRead.bytes
-    }
     private func readGPUUsage() -> Double? { MonitorRuntimeRead.gpuReads += 1; return 0.25 }
     var sampledPIDs: Set<Int32> { Set(processSamples.keys) }
 }
@@ -196,18 +233,18 @@ import Foundation
         for _ in 0..<3 { runtime.refreshRuntimeStats() }
         check("closed-panel-keeps-gpu-icon-with-zero-network-reads", MonitorRuntimeRead.gpuReads == 3
             && MonitorRuntimeRead.networkReads == 0 && runtime.stats.gpuUsage == 0.25)
-        MonitorRuntimeRead.bytes = (1_000, 2_000)
+        MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_000, 2_000)]
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("opening-network-session-primes-without-a-fabricated-rate", MonitorRuntimeRead.networkReads == 1
             && runtime.stats.netUpBytesPerSec == 0 && runtime.stats.netDownBytesPerSec == 0)
         MonitorRuntimeRead.now = Date(timeIntervalSince1970: 2)
-        MonitorRuntimeRead.bytes = (1_200, 2_600)
+        MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_200, 2_600)]
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("visible-network-samples-use-the-current-session-difference", runtime.stats.netUpBytesPerSec == 100
             && runtime.stats.netDownBytesPerSec == 300)
         runtime.endNetworkSampling()
         MonitorRuntimeRead.now = Date(timeIntervalSince1970: 3_600)
-        MonitorRuntimeRead.bytes = (1_000_000, 2_000_000)
+        MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_000_000, 2_000_000)]
         runtime.refreshRuntimeStats()
         check("ending-network-session-does-no-read-and-drops-the-rate", MonitorRuntimeRead.networkReads == 2
             && runtime.stats.netUpBytesPerSec == 0 && runtime.stats.netDownBytesPerSec == 0)
@@ -215,10 +252,43 @@ import Foundation
         check("reopening-never-averages-traffic-from-hidden-time", runtime.stats.netUpBytesPerSec == 0
             && runtime.stats.netDownBytesPerSec == 0)
         MonitorRuntimeRead.now = Date(timeIntervalSince1970: 3_602)
-        MonitorRuntimeRead.bytes = (1_000_100, 2_000_400)
+        MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_000_100, 2_000_400)]
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("reopened-network-session-reports-only-visible-traffic", runtime.stats.netUpBytesPerSec == 50
             && runtime.stats.netDownBytesPerSec == 200 && MonitorRuntimeRead.networkReads == 4)
+        // Preserve the actual linked-list traversal and interface baselines;
+        // only Darwin's read and the clock are injected above.
+        func row(_ name: String, _ index: UInt16, _ up: UInt32, _ down: UInt32,
+                 family: UInt8? = UInt8(AF_LINK), length: UInt8 = UInt8(MemoryLayout<sockaddr_dl>.size))
+            -> MonitorRuntimeRead.Interface { (name, index, family, length, up, down) }
+        func network(_ second: Double, _ rows: [MonitorRuntimeRead.Interface], fails: Bool = false) -> [Double] {
+            MonitorRuntimeRead.now = Date(timeIntervalSince1970: second)
+            MonitorRuntimeRead.interfaces = rows
+            MonitorRuntimeRead.fails = fails
+            runtime.refreshRuntimeStats(includeNetwork: true)
+            return [runtime.stats.netUpBytesPerSec, runtime.stats.netDownBytesPerSec]
+        }
+        runtime.endNetworkSampling()
+        let releases = MonitorRuntimeRead.frees
+        _ = network(0, [row("en0", 1, 200, 300)])
+        check("inserted-adapter-does-not-report-historical-bytes", network(2,
+            [row("en0", 1, 400, 900), row("en4", 4, 17_000, 28_000)]) == [100, 300])
+        check("removed-adapter-does-not-erase-other-traffic", network(4, [row("en0", 1, 600, 1_700)]) == [100, 400])
+        check("new-interface-reusing-name-has-its-own-baseline", network(6, [row("en0", 8, 2_000, 3_900)]) == [0, 0])
+        check("new-interface-reusing-index-has-its-own-baseline", network(8, [row("en1", 8, 4_000, 5_900)]) == [0, 0])
+        check("exact-virtual-and-IP-rows-still-do-not-affect-link-traffic", network(10,
+            [row("en1", 8, 4_100, 6_300), row("lo0", 2, 20_000, 30_000), row("en1", 8, 17_000, 600, family: 2),
+             row("ignored", 3, 5_000, 5_000, family: nil), row("short", 1, 200_000, 200_000, length: 2)]) == [50, 200])
+        _ = network(12, [row("en1", 8, UInt32.max - 9, 6_500), row("en4", 4, 20_000, 25_000)])
+        check("a-decrease-never-estimates-wrapped-bytes-or-drops-the-other-adapter", network(14,
+            [row("en1", 8, 6, 6_900), row("en4", 4, 20_200, 25_600)]) == [100, 500])
+        check("failed-sample-clears-the-visible-rate-without-freeing-an-empty-read", network(16, [], fails: true) == [0, 0]
+            && MonitorRuntimeRead.frees == releases + 8)
+        check("first-good-sample-after-error-reprimes-instead-of-including-old-bytes", network(18,
+            [row("en1", 8, 8_000, 17_000)]) == [0, 0])
+        _ = network(20, [row("en1", 8, 8_200, 17_300)])
+        check("even-short-empty-sample-releases-the-old-baseline", network(20.05, []) == [0, 0]
+            && network(22, [row("en1", 8, 80_000, 173_000)]) == [0, 0])
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }

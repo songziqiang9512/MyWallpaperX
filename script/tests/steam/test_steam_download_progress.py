@@ -16,6 +16,7 @@ import Foundation
 @main struct Harness {
     @MainActor static func main() {
         checkObserverSnapshots()
+        checkScopedClear()
         let store = SteamWorkshopDownloadProgressStore()
         var itemAEvents: [SteamWorkshopDownloadProgressSnapshot?] = []
         var itemBEvents = 0
@@ -94,6 +95,31 @@ import Foundation
         store.removeAll()
         precondition(store.snapshot(for: "A") == nil)
         print("Download progress: scoped observer, 0/1/50/100 boundaries, retry identity and terminal retention PASS")
+    }
+
+    @MainActor static func checkScopedClear() {
+        let store = SteamWorkshopDownloadProgressStore()
+        store.begin(itemID: "live", jobKey: "live-1", attempt: 1)
+        store.begin(itemID: "keep-retired", jobKey: "old-1", attempt: 1)
+        for id in ["A", "B"] { store.begin(itemID: id, jobKey: "retired-\(id)", attempt: 1) }
+        var events: [String: [String]] = [:]
+        var replaced: String?
+        for id in ["A", "B"] {
+            _ = store.addObserver(for: id) { snapshot in
+                events[id, default: []].append(snapshot?.jobKey ?? "nil")
+                guard snapshot == nil, replaced == nil else { return }
+                let other = id == "A" ? "B" : "A"
+                replaced = other
+                store.begin(itemID: other, jobKey: "new-\(other)", attempt: 2)
+            }
+        }
+        store.removeAll(except: ["live": "live-1", "keep-retired": "new-2"])
+        precondition(store.snapshot(for: "live")?.jobKey == "live-1")
+        precondition(store.snapshot(for: "keep-retired") == nil, "a different attempt does not inherit the old progress")
+        guard let replaced else { preconditionFailure("clearing must notify an actually retired observer") }
+        precondition(store.snapshot(for: replaced)?.jobKey == "new-\(replaced)")
+        precondition(events[replaced] == ["retired-\(replaced)", "new-\(replaced)"],
+            "a nil notification from the clear must not supersede a later attempt's connecting result")
     }
 
     @MainActor static func checkObserverSnapshots() {

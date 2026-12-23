@@ -150,8 +150,13 @@ extension SceneDesktopWallpaperSession {
         }
         let surface: SceneScriptSurfaceInput?
         if let displayID = frameSurfaceID,
-           let pointer = current.first(where: { $0.id == displayID })?.pointer,
+           var pointer = current.first(where: { $0.id == displayID })?.pointer,
            let view = surfaces[displayID]?.metalView {
+            // Supply the same button level to value callbacks, even when the
+            // polled position (or its display) differs from the last edge.
+            if monitorsPrimaryButton && !overflowed {
+                pointer.primaryButtonIsDown = wasDown
+            }
             if previousSurfaceID == displayID, previousInput == pointer {
                 surface = samples.last?.surface
             } else {

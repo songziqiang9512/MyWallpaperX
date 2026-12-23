@@ -867,7 +867,7 @@ performanceTelemetry?.recordPreparation(
             compositionCaptureRequestID: compositionCaptureRequestID,
             imageTextures: frameImageTextures,
             layerTopology: layerTopology,
-            userPropertyTextures: frameUserTextures.textures,
+            userPropertyTextures: frameUserTextures.legacyImageTextures,
             userPropertyTextureStates: frameUserTextures.states,
             mediaThumbnail: mediaThumbnail,
             specializedBaseTextureSamplings: specializedBaseTextureSamplings,

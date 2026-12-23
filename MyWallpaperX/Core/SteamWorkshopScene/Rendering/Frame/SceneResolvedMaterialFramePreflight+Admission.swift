@@ -39,11 +39,6 @@ nonisolated extension SceneMetalRenderer {
         performanceTelemetry: SceneFramePerformanceTelemetry? = nil,
         specializedBaseTextureSamplings: [Int: SceneTextureSampling] = [:],
         imagePipeline: SceneImageLayerPipeline?,
-        userPropertyTextures: [String: MTLTexture],
-        userPropertyStates: [
-            SceneUserPropertyTextureIdentity: SceneTextureProviderState
-        ],
-        mediaThumbnail: SceneMediaThumbnailTextureStore.Snapshot,
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         worldFramesByLayerID: [Int: simd_float4x4],

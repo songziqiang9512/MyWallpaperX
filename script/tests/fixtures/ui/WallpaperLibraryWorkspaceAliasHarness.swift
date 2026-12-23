@@ -66,7 +66,16 @@
         _ = workspace.presentation.switchPage(.videos)
         _ = workspace.presentation.setQueryState(.init(search: "unrelated"))
         _ = try await workspace.collections!.perform(.deletePlaylist(id))
+        let current = manager.libraryPlaybackSequence.committed!
+        let preserved = manager.libraryPlaybackSequence.pending
+        let generation = manager.libraryPlaybackSequence.rotationGeneration
         workspace.didEditMembers(of: .playlist(id), deleted: true)
+        checks[label + "DeletedSourceKeepsVisibleTicketAndPendingAuthority"] = workspace.relationships.playlists.isEmpty
+            && manager.libraryPlaybackSequence.committed?.ticket == current.ticket
+            && manager.libraryPlaybackSequence.committed?.snapshot == current.snapshot
+            && manager.libraryPlaybackSequence.committed?.isDetached == true
+            && manager.libraryPlaybackSequence.pending == preserved
+            && manager.libraryPlaybackSequence.rotationGeneration == generation
         manager.presentPreparedTarget()
         checks[label + "DeletedPendingSourceCommitsDetachedFixedCapture"] = manager.libraryPlaybackSequence.committed?.reference == image
             && manager.libraryPlaybackSequence.committed?.ticket == pending.ticket

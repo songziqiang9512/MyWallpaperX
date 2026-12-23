@@ -146,22 +146,26 @@ let webCompatibilityScriptMediaObservers = #"""
         domReadyWrappedListeners.set(listener, wrappedListener);
         return wrappedListener;
       };
+      // Do not pre-convert calls the platform already owns, including invalid
+      // receivers/arity. For eligible calls convert exactly once with the
+      // same hint as Web IDL; unlike String(Symbol()), this rejects Symbols.
+      const nativeApply = Reflect.apply;
       EventTarget.prototype.addEventListener = function(type, listener, options) {
-        if (
-          String(type || '') === 'DOMContentLoaded' &&
-          typeof listener === 'function' &&
-          (this === document || this === window)
-        ) {
+        if (arguments.length < 2 || !(this === document || this === window) || typeof listener !== 'function') {
+          return nativeApply(originalAddEventListener, this, arguments);
+        }
+        type = typeof type === 'string' ? type : `${type}`;
+        if (type === 'DOMContentLoaded') {
           return originalAddEventListener.call(this, type, wrapDOMContentLoadedListener(listener), options);
         }
         return originalAddEventListener.call(this, type, listener, options);
       };
       EventTarget.prototype.removeEventListener = function(type, listener, options) {
-        if (
-          String(type || '') === 'DOMContentLoaded' &&
-          typeof listener === 'function' &&
-          (this === document || this === window)
-        ) {
+        if (arguments.length < 2 || !(this === document || this === window) || typeof listener !== 'function') {
+          return nativeApply(originalRemoveEventListener, this, arguments);
+        }
+        type = typeof type === 'string' ? type : `${type}`;
+        if (type === 'DOMContentLoaded') {
           const wrappedListener = domReadyWrappedListeners.get(listener);
           if (wrappedListener) {
             return originalRemoveEventListener.call(this, type, wrappedListener, options);

@@ -553,6 +553,7 @@
         "script/tests/web/test_web_compat_parity.py",
         "script/tests/web/test_web_early_shadow_media.py",
         "script/tests/fixtures/web/WebCompatibilityParityHarness.swift",
+        "script/tests/fixtures/web/WebCompatibilityAudioOutputChecks.swift",
         "script/tests/fixtures/web/WebCompatibilityPropertyReplayChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperHTMLTransformer.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperCSSImportTransformer.swift",
@@ -1073,6 +1074,7 @@
       ],
       "modules": [
         "test_scene_frame_presentation_integration",
+        "test_scene_paused_media_integration",
         "test_scene_particle_playback_integration",
         "test_scene_reflection_history_integration",
         "test_scene_debug_capture_shutdown"
@@ -4400,6 +4402,7 @@
       "id": "base-material-color-lowering",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialColorModulationCompiler.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialProviderBindingCompiler.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderNeutralTextureTintAnalyzer.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialProviderBindingProgram.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneInitialMediaEffectVisibilityProjection.swift",
@@ -5815,7 +5818,8 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
         "script/tests/ui/test_video_index_ordered_save.py",
-        "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift"
+        "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift",
+        "script/tests/fixtures/library/VideoOpaqueIndexChecks.swift"
       ],
       "modules": [
         "test_video_index_ordered_save"
@@ -6205,6 +6209,7 @@
       "id": "main-library-fixed-commands",
       "patterns": [
         "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/App/Library/WallpaperLibraryRelationshipUndo.swift",
         "MyWallpaperX/Shared/Components/ActionMenuItem.swift",
         "script/tests/ui/test_wallpaper_library_command_transactions.py",
@@ -6446,7 +6451,8 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "script/tests/fixtures/ui/LibraryToolbarSignoutHarness.swift",
         "script/tests/fixtures/library/OnlineImageMenuHarness.swift",
-        "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
+        "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
       ],
       "modules": [
         "test_library_remote_toolbar",
@@ -6559,7 +6565,9 @@
     {
       "id": "video-thumbnail-generation",
       "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
+        "script/tests/ui/test_video_thumbnail_prefetch.py",
         "MyWallpaperX/Modules/VideoLibrary/Preview/VideoPreviewTasks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+CachePipeline.swift",
         "MyWallpaperX/Modules/VideoLibrary/Preview/WallpaperManager+StaticFramePipeline.swift",
@@ -6571,6 +6579,17 @@
       "modules": [
         "test_video_thumbnail_prefetch",
         "test_video_removal_receipts"
+      ]
+    },
+    {
+      "id": "steam-active-cache-clear-progress",
+      "patterns": [
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift",
+        "script/tests/steam/test_steam_library_reload_coalescing.py"
+      ],
+      "modules": [
+        "test_steam_download_progress",
+        "test_steam_library_reload_coalescing"
       ]
     },
     {

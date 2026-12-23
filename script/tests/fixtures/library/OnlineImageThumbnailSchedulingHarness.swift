@@ -233,9 +233,9 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
     static func leases() async throws {
         let coordinator = coordinator()
         let resource = url("leases")
-        let first = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .prefetch) }
+        let first = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .prefetch, generation: 0) }
         try await eventually("first started") { ControlledThumbnailProtocol.state.count(resource) == 1 }
-        let second = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .visible) }
+        let second = Task { await coordinator.loadEncodedSource(for: .init(url: resource), priority: .visible, generation: 0) }
         try await eventually("both consumers") { await coordinator.consumerCount(resource) == 2 }
         first.cancel()
         try expect(await first.value == nil, "cancelled consumer must return without waiting for shared HTTP")
@@ -246,8 +246,8 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(ControlledThumbnailProtocol.state.count(resource) == 1, "same URL requested twice")
 
         let sharedURL = url("shared-encoded-receipt")
-        let preload = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .prefetch) }
-        let visible = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .visible) }
+        let preload = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .prefetch, generation: 0) }
+        let visible = Task { await coordinator.loadEncodedSource(for: .init(url: sharedURL), priority: .visible, generation: 0) }
         try await eventually("both consumers join the HTTP receipt") { await coordinator.consumerCount(sharedURL) == 2 }
         try await eventually("one request started") { ControlledThumbnailProtocol.state.count(sharedURL) == 1 }
         ControlledThumbnailProtocol.state.deliver(sharedURL, data: Data([7, 8]))
@@ -260,7 +260,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         let cohortURL = url("shared-cohort")
         let cohort = (0..<48).map { index in
             Task { await coordinator.loadEncodedSource(for: .init(url: cohortURL),
-                priority: index % 3 == 0 ? .visible : .prefetch) }
+                priority: index % 3 == 0 ? .visible : .prefetch, generation: 0) }
         }
         try await eventually("all consumers join one pending request") {
             let count = await coordinator.consumerCount(cohortURL)
@@ -281,12 +281,12 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
             && ControlledThumbnailProtocol.state.count(cohortURL) == 1, "cohort did not retire its sole request")
 
         let lastURL = url("last-consumer")
-        let last = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible) }
+        let last = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible, generation: 0) }
         try await eventually("last started") { ControlledThumbnailProtocol.state.count(lastURL) == 1 }
         last.cancel()
         try expect(await last.value == nil, "last cancellation did not return")
         try await eventually("HTTP cancelled") { ControlledThumbnailProtocol.state.count(lastURL, stopped: true) == 1 }
-        let retry = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible) }
+        let retry = Task { await coordinator.loadEncodedSource(for: .init(url: lastURL), priority: .visible, generation: 0) }
         try await eventually("retry started") { ControlledThumbnailProtocol.state.count(lastURL) == 2 }
         ControlledThumbnailProtocol.state.deliver(lastURL, data: Data([9]))
         try expect(await retry.value?.data == Data([9]), "cancelled request poisoned later retry")
@@ -534,12 +534,13 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         await cache.clearAll()
     }
     static func fullRequestEpoch() async throws {
-        let cache = OnlineImageThumbnailCache(requestCoordinator: coordinator())
+        let coordinator = coordinator(), cache = OnlineImageThumbnailCache(requestCoordinator: coordinator)
         await cache.clearAll()
         let resource = url("clear-network"), data = pngData()
         let old = Task { await cache.image(for: resource, request: thumbnailTarget(256), priority: .visible) }
         try await eventually("old HTTP") { ControlledThumbnailProtocol.state.count(resource) == 1 }
         await cache.clearAll()
+        try await eventually("retired HTTP is detached before late delivery") { ControlledThumbnailProtocol.state.count(resource, stopped: true) == 1 }
         ControlledThumbnailProtocol.state.deliver(resource, data: data)
         try expect(await old.value == nil, "late HTTP request crossed cache clear epoch")
         try expect(await cache.cachedEncodedSource(for: resource) == nil, "late HTTP repopulated raw cache")
@@ -549,6 +550,24 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         ControlledThumbnailProtocol.state.deliver(resource, data: data)
         try expect(await fresh.value != nil, "fresh request failed after clear")
         try expect(await cache.cachedEncodedSource(for: resource)?.data == data, "fresh request did not persist")
+        await cache.clearAll()
+
+        let sameURL = url("clear-while-network-held"), freshData = pngData(width: 800, height: 450)
+        let state = ControlledThumbnailProtocol.state
+        let prior = Task { await cache.image(for: sameURL, request: thumbnailTarget(256), priority: .prefetch) }
+        try await eventually("old transport held") { state.count(sameURL) == 1 }
+        let oldPeer = Task { await cache.image(for: sameURL, request: thumbnailTarget(256), priority: .visible) }
+        try await eventually("both old waiters share one transport") { await coordinator.consumerCount(sameURL) == 2 }
+        await cache.clearAll()
+        let current = Task { await cache.image(for: sameURL, request: thumbnailTarget(256), priority: .visible) }
+        try await eventually("new transport while old reply was never delivered") { state.count(sameURL) == 2 }
+        try await eventually("old transport actually cancelled") { state.count(sameURL, stopped: true) == 1 }
+        let priorResult = await prior.value, peerResult = await oldPeer.value
+        try expect(priorResult == nil && peerResult == nil, "clear left a retired network waiter attached")
+        state.deliver(sameURL, data: freshData)
+        try expect(await current.value != nil, "fresh thumbnail did not arrive while the old reply stayed retired")
+        try expect(await cache.cachedEncodedSource(for: sameURL)?.data == freshData,
+            "fresh lookup adopted the cleared HTTP producer")
         await cache.clearAll()
     }
     static func scopes() async throws {

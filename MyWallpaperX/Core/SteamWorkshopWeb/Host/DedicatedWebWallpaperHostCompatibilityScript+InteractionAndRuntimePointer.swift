@@ -48,11 +48,14 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
           }
         }
       };
+      // CSSStyleRule can expose an empty child list on modern WebKit.
+      // Keep that recovery separate from the existing readable and fetched rules.
       const collectRules = (ruleList) => {
         for (const rule of Array.from(ruleList || [])) {
           try {
-            if (rule.cssRules) {
-              collectRules(rule.cssRules);
+            const children = rule.cssRules;
+            if (children) {
+              if (children.length) collectRules(children);
               continue;
             }
             const selectorText = String(rule.selectorText || '');
@@ -79,7 +82,25 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       const stylesheetLinks = Array.from(document.querySelectorAll('link[rel~="stylesheet"][href]')).filter((link) => {
         try { return !readableStyleSheets.has(link.sheet); } catch (_) { return true; }
       });
-      if (stylesheetLinks.length === 0 || typeof fetch !== 'function') return;
+      if (stylesheetLinks.length === 0 || typeof fetch !== 'function') {
+        if (!readableStyleSheets.size || typeof CSSStyleRule !== 'function' ||
+            !('cssRules' in CSSStyleRule.prototype)) return;
+        for (const sheet of readableStyleSheets) {
+          try {
+            const media = sheet.media?.mediaText;
+            if (sheet.disabled || sheet.href || sheet.ownerNode?.localName !== 'style' || (media && media !== 'all')) continue;
+            for (const rule of sheet.cssRules) {
+              const selector = rule.selectorText;
+              // Do not reinterpret strings, escapes, nested or grouped rules.
+              if (typeof selector !== 'string' || !/:hover(?=$|[ >+~,:\t\n\r\f.#])/.test(selector) ||
+                  !/^[a-zA-Z0-9._# >+~,:\t\n\r\f-]+$/.test(selector) || rule.cssRules?.length !== 0) continue;
+              if (rule.style?.cssText) appendSyntheticRule(rules, selector, rule.style.cssText);
+            }
+          } catch (_) {}
+        }
+        appendSyntheticHoverStyle(rules);
+        return;
+      }
       window.__mwxSyntheticHoverStyleLoading = true;
       Promise.all(stylesheetLinks.map((link) => {
         try {

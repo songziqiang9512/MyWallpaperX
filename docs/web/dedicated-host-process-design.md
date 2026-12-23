@@ -104,12 +104,12 @@ WebKit 允许一次交付完整正文。当前小资源已经只读一块，但�
 <a id="web-response-transformation"></a>
 ## HTML 和 CSS 正文转换
 
-`WebWallpaperResponseTransformer` 为本地 scheme 和 loopback 共用。HTML 在原始字节中查找最后一个 `<link` 前缀，忽略 ASCII 大小写。它的 UTF-8 字节偏移只限定解析器继续寻找标签起点的范围。解析器仍读取完整标签，识别引号、注释和原始文本元素，不能按这个偏移截断 UTF-16 字符串。这个偏移只限制候选的搜索，不截断实际标签；原始文本的结束标记若在边界之后，那里不再可能暴露待改写标签。非候选标签名不再单独分配或转小写，原来语义不参与判定的标签不做额外工作。 插入字体预加载标记时依据同一次标签解析保留 `<link>` 的属性边界：末个无引号值紧邻 `>` 的斜杠仍是值的一部分，不能当独立闭合斜杠挪出 URL 或其他作者属性。
+`WebWallpaperResponseTransformer` 为本地 scheme 和 loopback 共用。HTML 在原始字节中查找最后一个 `<link` 前缀，忽略 ASCII 大小写。它的 UTF-8 字节偏移只限定解析器继续寻找标签起点的范围。解析器仍读取完整标签，识别引号、注释和原始文本元素，不能按这个偏移截断 UTF-16 字符串。这个偏移只限制候选的搜索，不截断实际标签；原始文本的结束标记若在边界之后，那里不再可能暴露待改写标签。 原始文本的结束标签只按 ASCII 字母折叠；如 `</ſcript>` 的 Unicode 近形仍是作者内容，文本里的字体标记不改写。非候选标签名不再单独分配或转小写，原来语义不参与判定的标签不做额外工作。 只有标签名前缀之后是 ASCII HTML 空白、斜杠或右尖括号时，才把它判为完整的 `link` 或原始文本标签；例如 `link_theme-preview` 和 `script_module-view` 仍是作者标签。字体链接的 `rel` 只按 HTML ASCII 空白分词，不把 NBSP 等字符拆成新关系；恢复样式表时保留同一组关系。 插入字体预加载标记时依据同一次标签解析保留 `<link>` 的属性边界：末个无引号值紧邻 `>` 的斜杠仍是值的一部分，不能当独立闭合斜杠挪出 URL 或其他作者属性。
 
 <a id="web-css-import-byte-preflight"></a>
 **样式表的转换预检。** `WebWallpaperCSSImportTransformer` 在原始字节中最多检查 32 个 `@`。遇到后接 `i`、`I` 或非 ASCII 字节的候选，或已达检查上限，就交给原解析器。能排除导入的正文直接返回，预检不会决定哪些规则可改写。
 
-解析器只改写符合条件的顶层 Google Fonts `@import`。多处改写按原 UTF-16 范围一次拼接，中间的注释、跳过的规则和媒体限定符原样保留。[响应转换测试](../../script/tests/web/test_web_response_transformer.py)覆盖解码次数、密集注释、Unicode、分层导入和晚出现的规则。
+解析器只改写符合条件的顶层 Google Fonts `@import`。多处改写按原 UTF-16 范围一次拼接，中间的注释、跳过的规则和媒体限定符原样保留。[响应转换测试](../../script/tests/web/test_web_response_transformer.py)覆盖解码次数、密集注释、Unicode、分层导入和晚出现的规则。 恢复脚本只识别正文转换器写入的专用恒假媒体类型 `mwx-deferred-google-font-import`，不会把作者的 `not all`、被浏览器序列化为 `not all` 的无效媒体或普通复合条件当成可恢复导入。保持原 Google Fonts 主机范围、命名及匿名层和重试策略；该标记只用于兼容改写，不是授权凭据。
 
 早期预检实验只在两部样式表中的一部测得明确收益，未进入 WKWebView 验收。原收据 `.artifacts/wallpaper-quality-web-css-byte-preflight-20261205/receipts.zip` 不证明当前有界预检与批量改写能加快首画面。
 

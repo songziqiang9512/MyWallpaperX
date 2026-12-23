@@ -624,14 +624,16 @@ extension SceneDesktopWallpaperSession {
             dynamicValues: dynamicValues, descriptor: projection.descriptor,
             layersByID: projection.layersByID, staticWorldFrames: projection.staticWorldFrames,
             dynamicLayerIDs: projection.dynamicLayerIDs)
-        let media = SceneMediaThumbnailInbox.shared.latest()
+        let media = mediaThumbnailTextures!.snapshot()
+        // The rebuilt surface joins the committed cadence, not a newer inbox event.
+        let mediaInputGeneration = pendingProviderUpdate?.mediaInput.generation
+            ?? media.pendingGeneration ?? media.generation
         // A rebuilt surface can seed an older committed snapshot while paused.
         surface.updateSimulation(timing: timing, dynamicValues: dynamicValues, propertyRevision: nil,
             puppetAnimationFrame: animationFrame,
             spriteTimes: context.textureAnimationPlaybackRuntime.playbackTimes(
                 layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime),
-            layerTopology: topology, mediaThumbnail: mediaThumbnailTextures!.snapshot(),
-            mediaInputGeneration: media.generation,
+            layerTopology: topology, mediaThumbnail: media, mediaInputGeneration: mediaInputGeneration,
             audioSpectrum: presentation.listensToAudio ? SceneAudioSpectrumInbox.shared.prepareFrame().snapshot : .silent)
     }
 

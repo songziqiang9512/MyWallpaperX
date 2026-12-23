@@ -146,7 +146,8 @@ enum WebWallpaperHTMLTransformer {
             return nil
         }
         let range = NSRange(location: offset, length: end - offset + 1)
-        guard !isClosing else { return (range, false, nil) }
+        // A punctuation or Unicode suffix is still part of an HTML tag name.
+        guard !isClosing, isTagBoundary(source.character(at: index)) else { return (range, false, nil) }
         let nameLength = index - nameStart
         if nameLength == 4 && source.prefixAt("link", nameStart) { return (range, true, nil) }
         return (range, false, RawTextTag.at(nameStart, length: nameLength, in: source))
@@ -182,7 +183,13 @@ enum WebWallpaperHTMLTransformer {
             let match = source.range(of: needle, options: [.caseInsensitive], range: searchRange)
             guard match.location != NSNotFound else { return nil }
             let boundary = NSMaxRange(match)
-            if boundary >= source.length || isTagBoundary(source.character(at: boundary)) {
+            // Foundation can fold Unicode letters (such as long s), but
+            // HTML raw-text and RCDATA end tags only fold ASCII letters.
+            if match.length == needle.utf8.count,
+               (boundary >= source.length || isTagBoundary(source.character(at: boundary))),
+               name.utf8.enumerated().allSatisfy({ offset, letter in
+                   source.character(at: match.location + 2 + offset) | 0x20 == UInt16(letter)
+               }) {
                 return match.location
             }
             searchStart = match.location + 2
@@ -201,7 +208,8 @@ enum WebWallpaperHTMLTransformer {
             return nil
         }
 
-        let relTokens = rel.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let relTokens = rel.utf8.split { isWhitespace(UInt16($0)) }
+            .map { String(decoding: $0, as: UTF8.self) }
         let loweredTokens = relTokens.map { $0.lowercased() }
         guard loweredTokens.contains("stylesheet"),
               !loweredTokens.contains("alternate"),
