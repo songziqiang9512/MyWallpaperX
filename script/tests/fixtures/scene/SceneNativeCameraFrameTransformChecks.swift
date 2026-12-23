@@ -8,6 +8,7 @@ struct SceneFrameContext {
     let sceneTime: Double
     let screenSize: CGSize
     let dynamicValues: SceneDynamicSnapshot
+    var cameraProperties: SceneDynamicCameraPropertyProjection { dynamicValues.cameraPropertyProjection() }
 }
 
 struct SceneMetalRenderer {
@@ -93,7 +94,8 @@ struct SceneMetalRenderer {
 
     static func frame(_ renderer: SceneMetalRenderer, _ values: SceneDynamicSnapshot,
                       _ current: [Int: simd_float4x4],
-                      descriptor: SceneRenderDescriptor? = nil) -> SceneParticleCameraFrame {
+                      descriptor: SceneRenderDescriptor? = nil,
+                      perspectiveReplayRootIDs: Set<Int> = []) -> SceneParticleCameraFrame {
         let context = SceneFrameContext(sceneTime: 1, screenSize: viewport, dynamicValues: values)
 #if CAMERA_BASELINE_FACTORY
         return renderer.makeCameraFrame(frameContext: context, worldFrames: current)
@@ -101,7 +103,7 @@ struct SceneMetalRenderer {
         let descriptor = descriptor ?? renderer.renderDescriptor
         return renderer.makeCameraFrame(frameContext: context, descriptor: descriptor,
             layersByID: Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) }),
-            worldFrames: current)
+            worldFrames: current, perspectiveReplayRootIDs: perspectiveReplayRootIDs)
 #endif
     }
 
@@ -338,7 +340,18 @@ struct SceneMetalRenderer {
         let nativeZoomed = frame(staticNative, nativeZoomSnapshot, worlds(staticNative, nativeZoomSnapshot))
         let selectedZoomed = frame(selectedNative, nativeZoomSnapshot, worlds(selectedNative, nativeZoomSnapshot))
         let cursor = SIMD2<Float>(0.4, -0.3)
+        let canvasWithReplayRoot = frame(canvas, movedSnapshot, worlds(canvas, movedSnapshot),
+            perspectiveReplayRootIDs: [7])
+        let nativeWithReplayRoot = frame(selectedNative, selectedDefaults, worlds(selectedNative, selectedDefaults),
+            perspectiveReplayRootIDs: [7])
         return ["pixels": pixels, "recovered": recovered, "facts": [
+            "cursorGlobalProjectionIgnoresLayerReplayRoots":
+                // The sample may pass its layer replay configuration to the shared camera;
+                // generic pointer polling uses only the native far plane or orthographic matrix.
+                canvasWithReplayRoot.orthographicViewProjection == moved.orthographicViewProjection
+                && nativeWithReplayRoot.nativeCursorWorldPosition(cursor) != nil
+                && nativeWithReplayRoot.nativeCursorWorldPosition(cursor)
+                    == selectedSeeded.nativeCursorWorldPosition(cursor),
             "typedCameraInput": inputFacts(movedValues, movedSnapshot),
             "canonicalDoesNotUseSavedEye": canvas.renderDescriptor.camera.eye == [0.7, 3, 6]
                 && seeded.orthographicViewProjection == base.orthographicViewProjection

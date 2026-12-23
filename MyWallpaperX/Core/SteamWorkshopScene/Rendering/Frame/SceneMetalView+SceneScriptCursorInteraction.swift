@@ -37,6 +37,16 @@ extension SceneMetalView {
         let cameraFrame = renderer.makeCameraFrame(
             frameContext: frameContext, descriptor: descriptor,
             layersByID: layersByID, worldFrames: worldFrames, adjustment: cameraAdjustment)
+        return sceneScriptSurfaceInput(pointer: pointer, frameContext: frameContext,
+            cameraFrame: cameraFrame, sceneOrthoHeight: descriptor.camera.orthoHeight)
+    }
+
+    private func sceneScriptSurfaceInput(
+        pointer: SceneSurfacePointerEvent,
+        frameContext: SceneFrameContext,
+        cameraFrame: SceneParticleCameraFrame,
+        sceneOrthoHeight: Float?
+    ) -> SceneScriptSurfaceInput? {
         let world: SIMD3<Float>?
         if cameraFrame.defaultsToPerspective {
             world = cameraFrame.nativeCursorWorldPosition(pointer.normalizedPosition)
@@ -49,7 +59,7 @@ extension SceneMetalView {
         guard let world else { return nil }
         let authoredWorld = SceneLayerCursorGeometry.authoredWorldPosition(
             world,
-            sceneOrthoHeight: descriptor.camera.orthoHeight
+            sceneOrthoHeight: sceneOrthoHeight
         )
         let screenWidth = Double(frameContext.screenSize.width)
         let screenHeight = Double(frameContext.screenSize.height)
@@ -90,19 +100,30 @@ extension SceneMetalView {
         perspectiveReplayRootIDs: Set<Int>,
         worldFrames: [Int: simd_float4x4]
     ) -> SceneScriptCursorFrameSample {
-        let surface = sceneScriptSurfaceInput(
-            pointer: pointer, timing: timing, dynamicValues: dynamicValues,
-            descriptor: descriptor, layersByID: layersByID, worldFrames: worldFrames
-        )
+        guard metalLayer.drawableSize.width > 0, metalLayer.drawableSize.height > 0 else {
+            return .init(hits: [:], ownerProjections: [:],
+                pointerPosition: pointer.normalizedPosition,
+                primaryButtonIsDown: pointer.primaryButtonIsDown, surface: nil,
+                surfaceID: surfaceID, leavingSurface: leavingSurface,
+                nativeShortcutGesture: pointer.nativeShortcutGesture)
+        }
+        let frameContext = makeFrameContext(
+            timing: timing, dynamicValues: dynamicValues, parallax: .zero, audioSpectrum: .silent)
+        // Camera space is independent of the later layer-only parallax preview.
+        // Per-layer perspective roots affect hit tests, not the global pointer.
+        let cameraFrame = renderer.makeCameraFrame(
+            frameContext: frameContext, descriptor: descriptor, layersByID: layersByID,
+            worldFrames: worldFrames, perspectiveReplayRootIDs: perspectiveReplayRootIDs,
+            adjustment: cameraAdjustment)
+        let surface = sceneScriptSurfaceInput(pointer: pointer, frameContext: frameContext,
+            cameraFrame: cameraFrame, sceneOrthoHeight: descriptor.camera.orthoHeight)
         let projections = originInteractionProjections(
             pointer.isInside ? ownerLayerIDs : capturedOwnerLayerIDs,
             pointer: pointer,
             surface: surface,
-            timing: timing,
-            dynamicValues: dynamicValues,
-            descriptor: descriptor,
+            frameContext: frameContext,
+            cameraFrame: cameraFrame,
             layersByID: layersByID,
-            perspectiveReplayRootIDs: perspectiveReplayRootIDs,
             worldFrames: worldFrames
         )
         return .init(
@@ -179,21 +200,14 @@ extension SceneMetalView {
         _ ownerLayerIDs: Set<Int>,
         pointer: SceneSurfacePointerEvent,
         surface: SceneScriptSurfaceInput?,
-        timing: SceneFrameTiming,
-        dynamicValues: SceneDynamicSnapshot,
-        descriptor: SceneRenderDescriptor,
+        frameContext: SceneFrameContext,
+        cameraFrame: SceneParticleCameraFrame,
         layersByID: [Int: SceneRenderDescriptor.Layer],
-        perspectiveReplayRootIDs: Set<Int>,
         worldFrames: [Int: simd_float4x4]
     ) -> (hits: [Int: SceneScriptCursorHit], ownerProjections: [Int: SceneScriptCursorHit]) {
-        guard metalLayer.drawableSize.width > 0,
-              metalLayer.drawableSize.height > 0,
-              !ownerLayerIDs.isEmpty else { return ([:], [:]) }
-        var cardProjection: (
-            camera: SceneParticleCameraFrame,
-            parallax: SceneLayerParallax.Configuration,
-            pointer: SIMD2<Float>
-        )?
+        guard !ownerLayerIDs.isEmpty else { return ([:], [:]) }
+        let dynamicValues = frameContext.dynamicValues
+        var cardProjection: (parallax: SceneLayerParallax.Configuration, pointer: SIMD2<Float>)?
         let submittedText = submittedTextSnapshot
         var hits: [Int: SceneScriptCursorHit] = [:]
         var projections: [Int: SceneScriptCursorHit] = [:]
@@ -215,26 +229,18 @@ extension SceneMetalView {
                 continue
             }
             if cardProjection == nil {
-                let frameContext = makeSmoothedFrameContext(
-                    timing: timing, dynamicValues: dynamicValues, audioSpectrum: .silent,
-                    advancesParallax: false
-                )
-                let cameraFrame = renderer.makeCameraFrame(
-                    frameContext: frameContext, descriptor: descriptor,
-                    layersByID: layersByID, worldFrames: worldFrames,
-                    perspectiveReplayRootIDs: perspectiveReplayRootIDs, adjustment: cameraAdjustment)
+                let smoothed = makeSmoothedFrameContext(timing: frameContext.timing,
+                    dynamicValues: dynamicValues, audioSpectrum: .silent, advancesParallax: false)
                 cardProjection = (
-                    cameraFrame,
                     renderer.parallaxConfiguration(
                         cameraFrame: cameraFrame,
-                        viewportSize: frameContext.screenSize,
-                        cameraProperties: frameContext.cameraProperties,
-                        allowsMouseParallax: frameContext.allowsMouseParallax
-                    ),
-                    frameContext.cameraParallaxPosition
+                        viewportSize: smoothed.screenSize,
+                        cameraProperties: smoothed.cameraProperties,
+                        allowsMouseParallax: smoothed.allowsMouseParallax),
+                    smoothed.cameraParallaxPosition
                 )
             }
-            let (cameraFrame, parallax, parallaxPosition) = cardProjection!
+            let (parallax, parallaxPosition) = cardProjection!
             let model = renderer.imageModelMatrix(
                 for: layer,
                 worldFramesByLayerID: worldFrames,
