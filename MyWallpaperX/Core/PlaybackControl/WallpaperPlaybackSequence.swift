@@ -311,14 +311,15 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             let nextPending = refresh(oldPending), nextCommitted = refresh(oldCommitted)
             guard nextPending?.entries != oldPending?.entries || nextCommitted?.entries != oldCommitted?.entries
                 || refresh(oldReserved)?.entries != oldReserved?.entries else { return }
+            // Only an exhausted round can be rearmed by a resource improvement.
             if let oldCommitted, let nextCommitted {
-                improved = resourceImproved(from: oldCommitted, to: nextCommitted)
+                improved = isExhausted && resourceImproved(from: oldCommitted, to: nextCommitted)
                 // Availability keeps exactly the original identities and order,
                 // including any removal boundary already captured by the session.
                 committed?.snapshot = nextCommitted
             }
             if let oldPending, let nextPending {
-                improved = improved || resourceImproved(from: oldPending, to: nextPending)
+                improved = improved || (isExhausted && resourceImproved(from: oldPending, to: nextPending))
                 pendingSnapshot = nextPending
             }
         } else {

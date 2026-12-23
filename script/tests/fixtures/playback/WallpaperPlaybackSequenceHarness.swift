@@ -279,6 +279,25 @@ typealias Sequence = WallpaperPlaybackSequence
         resourceRevived.updateSource(try snapshot([a, replacedB, c, d], 3), reason: .availability)
         checks["newPublishedResourceVersionPermitsOneNewBoundedRound"] = !resourceRevived.isExhausted
             && resourceRevived.proposeAdvance(mode: .sequential, cause: .timer, chooseIndex: { _ in 0 })?.entry == replacedB
+        let unavailable = Sequence.Entry(reference: b.reference, runtime: .video, isPlayable: false, resourceRevision: "missing-v2")
+        var unavailableRefresh = failed
+        unavailableRefresh.updateSource(try snapshot([a, unavailable, c, d], 3), reason: .availability)
+        checks["unavailableResourceMetadataCannotReviveAnExhaustedRound"] = unavailableRefresh.isExhausted
+            && unavailableRefresh.committed?.snapshot.entries[1] == unavailable
+        unavailableRefresh.updateSource(try snapshot([a, b, c, d], 4), reason: .availability)
+        checks["newlyPlayableCandidateRearmsTheOriginalExhaustedRound"] = !unavailableRefresh.isExhausted
+            && unavailableRefresh.proposeAdvance(mode: .sequential, cause: .timer, chooseIndex: { _ in 0 })?.entry == b
+        var activeRefresh = start()
+        let activeAdvance = activeRefresh.proposeAdvance(mode: .sequential, cause: .timer, chooseIndex: { _ in 0 })!
+        let activeTicket = ticket(.video)
+        precondition(activeRefresh.stage(activeAdvance, ticket: activeTicket))
+        let activeGeneration = activeRefresh.rotationGeneration
+        activeRefresh.updateSource(try snapshot([replacedA, b, c, d], 3), reason: .availability)
+        checks["activeRefreshStillAppliesCurrentResourceAndSettlesTheAdmittedTicket"] = !activeRefresh.isExhausted
+            && activeRefresh.rotationGeneration != activeGeneration && activeRefresh.pending?.ticket == activeTicket
+            && activeRefresh.committed?.snapshot.entries.first == replacedA
+            && activeRefresh.commit(activeTicket)?.reference == b.reference
+            && activeRefresh.committed?.snapshot.entries.first == replacedA
         let explicitRetry = failed.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })!
         checks["explicitManualRetryStartsNewBoundedRound"] = explicitRetry.entry == b
         let retryTicket = ticket(.video)
