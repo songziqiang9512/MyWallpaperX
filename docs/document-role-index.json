@@ -289,7 +289,7 @@
       "lastReviewed": "2026-11-28",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6f94d70fc7391fc89e8a3845094ff1ff66f1bbdf5a0b8fe6be949a245436999f",
+        "sourceSHA256": "b0e699efe5bc8dc6bbb9c75be1a761a4690ceb70d6c79035a04ed8bbef71a95e",
         "method": "document_registry --audit + document_health --check",
         "scope": "复核设置和资料库的屏保窗口呈现与当前源读取。",
         "limitations": "源码与导航复核，验收范围沿屏保运行记录。"

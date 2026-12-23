@@ -188,6 +188,32 @@ private nonisolated final class CopyController: @unchecked Sendable {
         checks["MatchingRevisionReusesGenerationWithoutReadingDeletedSource"] = revisionReused.content == revisionFirst.content
             && revisionReused.publicationID != revisionFirst.publicationID
         try FileManager.default.copyItem(at: video, to: revisionVideo)
+        phase = "same revision repairs missing deployed media"
+        let savedRoot = try media(revisionReused, root: revisionRoot)
+        let oldLease = try ScreenSaverMediaLease(root: savedRoot)
+        let savedPoster = try ScreenSaverPaths.resource(revisionReused.content!.posterRelativePath, in: savedRoot)
+        try FileManager.default.removeItem(at: savedPoster)
+        let repaired = try await begin(revisionOwner, revisionInput).value().get()
+        let repairedRoot = try media(repaired, root: revisionRoot)
+        let repairedPoster = try ScreenSaverPaths.resource(repaired.content!.posterRelativePath, in: repairedRoot)
+        checks["MatchingRevisionRepairsMissingPosterWithoutInvalidatingAnActiveLease"] = repairedRoot != savedRoot
+            && CGImageSourceCreateWithURL(repairedPoster as CFURL, nil) != nil
+            && FileManager.default.fileExists(atPath: savedRoot.path)
+        withExtendedLifetime(oldLease) {}
+        let repairedClip = try ScreenSaverPaths.resource(repaired.content!.entryRelativePath, in: repairedRoot)
+        try FileManager.default.removeItem(at: repairedClip)
+        let clipRestored = try await begin(revisionOwner, revisionInput).value().get()
+        let clipRestoredRoot = try media(clipRestored, root: revisionRoot)
+        let restoredClip = try ScreenSaverPaths.resource(clipRestored.content!.entryRelativePath, in: clipRestoredRoot)
+        let clipRestoredBytes = try Data(contentsOf: restoredClip), revisionSourceBytes = try Data(contentsOf: revisionVideo)
+        checks["MatchingRevisionRepairsMissingVideo"] = clipRestoredRoot != repairedRoot && clipRestoredBytes == revisionSourceBytes
+        try FileManager.default.removeItem(at: revisionVideo)
+        try FileManager.default.removeItem(at: restoredClip)
+        let unreadable = try currentData(revisionRoot)
+        let unavailable = await begin(revisionOwner, revisionInput).value()
+        let afterUnavailable = try currentData(revisionRoot)
+        checks["MatchingRevisionWithUnavailableSourceDoesNotReportOrPublishSuccess"] = failed(unavailable) && afterUnavailable == unreadable
+        try FileManager.default.copyItem(at: video, to: revisionVideo)
         phase = "changed revision redeploys"
         let updatedRevision = ScreenSaverIntegration.PublicationInput(videoURL: revisionVideo, title: revisionInput.title,
             revision: "r2", sourceIdentity: revisionInput.sourceIdentity)
