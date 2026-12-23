@@ -25,11 +25,32 @@ import Metal
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
             provider: CGDataProvider(data: rgba as CFData)!, decode: nil,
             shouldInterpolate: false, intent: .defaultIntent)!
-        let encoded = NSMutableData()
-        let destination = CGImageDestinationCreateWithData(encoded, "public.png" as CFString, 1, nil)!
-        CGImageDestinationAddImage(destination, image, nil)
-        precondition(CGImageDestinationFinalize(destination))
-        let png = encoded as Data
+        func encodePNG(_ image: CGImage) -> Data {
+            let encoded = NSMutableData()
+            let destination = CGImageDestinationCreateWithData(encoded, "public.png" as CFString, 1, nil)!
+            CGImageDestinationAddImage(destination, image, nil)
+            precondition(CGImageDestinationFinalize(destination))
+            return encoded as Data
+        }
+        let png = encodePNG(image)
+        func legacyEmbeddedMips() -> Data {
+            var data = Data("TEXV0005\0TEXI0001\0".utf8)
+            func fields(_ values: [UInt32]) {
+                for value in values {
+                    var word = value.littleEndian
+                    withUnsafeBytes(of: &word) { data.append(contentsOf: $0) }
+                }
+            }
+            fields([0,2,8,8,8,8,0])
+            data.append(Data("TEXB0002\0".utf8))
+            fields([1,2])
+            for side in [8,4] {
+                let payload = side == 8 ? png : encodePNG(image.cropping(to: CGRect(x: 0, y: 0, width: side, height: side))!)
+                fields([UInt32(side),UInt32(side),0,0,UInt32(payload.count)])
+                data.append(payload)
+            }
+            return data
+        }
         func container(mipCount: UInt32 = 1, flags: UInt32 = 2, format: UInt32 = 0,
                        texb3: Bool = false, freeFormat: UInt32 = 13,
                        mipWidth: UInt32 = 8, lowerWidth: UInt32? = nil) -> Data {
@@ -59,6 +80,7 @@ import Metal
         var results: [String: String] = [:]
         for (name, bytes) in [
             ("valid", container()),
+            ("legacy-embedded-mips", legacyEmbeddedMips()),
             ("valid-texb3", container(texb3: true)),
             ("texb3-size-mismatch", container(texb3: true, mipWidth: 7)),
             ("texb3-format-mismatch", container(texb3: true, freeFormat: 2)),
@@ -104,6 +126,7 @@ class SceneTexParseAuthorityTests(unittest.TestCase):
                 self.skipTest("Metal unavailable")
             self.assertEqual(json.loads(result.stdout), {
                 "valid": "loaded:1:[255, 255, 255, 255]",
+                "legacy-embedded-mips": "loaded:2:[255, 255, 255, 255]",
                 "valid-texb3": "loaded:1:[255, 255, 255, 255]",
                 "texb3-size-mismatch": "rejected",
                 "texb3-format-mismatch": "rejected",

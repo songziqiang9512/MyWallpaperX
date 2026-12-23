@@ -190,20 +190,31 @@ nonisolated final class SceneTextureLoader {
             }
             // Capture ImageIO header facts once with this parsed resource. All
             // purposes and GPU-cache hits consume the same immutable metadata.
-            let sizes = container.mips.map { SceneTextureMipUploader.embeddedImagePixelSize($0.data) }
-            firstEmbeddedMipSize = sizes.first ?? nil
-            let expectedMagic: Data?
-            switch container.freeImageFormat {
-            case 2: expectedMagic = Data([0xFF, 0xD8, 0xFF])
-            case 13: expectedMagic = Data([0x89, 0x50, 0x4E, 0x47])
-            default: expectedMagic = nil
+            let mips = container.mips
+            guard let first = mips.first else {
+                firstEmbeddedMipSize = nil; hasValidTexb3EmbeddedMipChain = false
+                return
             }
-            hasValidTexb3EmbeddedMipChain = expectedMagic.map { magic in
-                SceneTexContainer.valid2DMipDimensions(container.mips.map { ($0.width, $0.height) })
-                    && zip(container.mips, sizes).allSatisfy { mip, size in
-                        mip.data.starts(with: magic) && size == CGSize(width: mip.width, height: mip.height)
-                    }
-            } ?? false
+            firstEmbeddedMipSize = SceneTextureMipUploader.embeddedImagePixelSize(first.data)
+            let expectedMagic: [UInt8]
+            switch container.freeImageFormat {
+            case 2: expectedMagic = [0xFF, 0xD8, 0xFF]
+            case 13: expectedMagic = [0x89, 0x50, 0x4E, 0x47]
+            default:
+                hasValidTexb3EmbeddedMipChain = false
+                return
+            }
+            guard first.data.starts(with: expectedMagic),
+                  firstEmbeddedMipSize == CGSize(width: first.width, height: first.height),
+                  SceneTexContainer.valid2DMipDimensions(mips.map { ($0.width, $0.height) }) else {
+                hasValidTexb3EmbeddedMipChain = false
+                return
+            }
+            hasValidTexb3EmbeddedMipChain = mips.dropFirst().allSatisfy { mip in
+                mip.data.starts(with: expectedMagic)
+                    && SceneTextureMipUploader.embeddedImagePixelSize(mip.data)
+                        == CGSize(width: mip.width, height: mip.height)
+            }
         }
 
         var decodedByteCost: Int? {

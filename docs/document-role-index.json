@@ -956,13 +956,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-20",
+      "lastReviewed": "2026-12-23",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "56adacdd9fda075be7eaa58707126554a152c30d753c8ad06ca75b421793b1d0",
+        "sourceSHA256": "561a014b674e29a7cf195720a6ae376e60e4cccaf22cf228ecdd20d85c0b4755",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。本次另核离屏 LRU 实际移除费用、历史余额以及暂时阻塞。 本次另核同物理 token 的纹理、槽位、成本和历史重供入口。 同步核历史复制及预处理选择顺序。 本次另核暖代次复用、读验/消费、layout history 集合。 另核单 layer graph 的 FBO 槽位稳定复用与有/无交换的历史闭包。 另核暖提交 working view 中选中代次的唯一定位和省略项 release。 另核预约读视图与实物代次所需阶段分离，以及提交验证兼用最终资源保护键。 复核一般预检的在途计数、退役最早选择、历史种子优先级及原拒绝原因。 复核三个原有时点复用同一保护代次定义。 复核离屏预检一次读取 ID 与访问序最大值且保持溢出拒绝。 复核来源整原子接纳与已发布范围／文字摆位的无重复读验。 另核 TEX 格式前缀与自动 MIP 精确来源的冷期移交。",
-        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。 历史投影的 CPU 对照不替代实际原生 Metal pin/回读。 选择序列仅 Linux 执行，真 Metal 分支的重供和取消未测。 本次暖代次 CPU 校验不替代 native Metal 的取消与已消费状态。 本次目标布局与历史闭包仅 Linux CPU 等价；真实 Metal 像素、驻留和首帧待验。 本次暖提交为 Linux CPU 切片和受控资源代次；尚待实际 Metal 正常／取消／退役替换验证。 预约与提交投影仅 Linux Swift，不含实际 GPU 池性能。 新预检以 Linux Swift CPU、受控 resident 和真实 graph 布局复验；实际 Metal 配额、同条件帧耗时及图像留给后续验证。 本次只在 Linux 验 CPU 代次投影；Metal 池真实回收、命令完成与像素待验。 Linux 只验证纯预检模拟，未运行真实 Metal 内存压力和像素。 Linux 只验不可变纹理壳下的来源身份、等价和回退；真实 Metal 字形及视频切换待验。 来源表仅 Linux 验合成文件/包身份、受控分配和清退；未核 Apple GPU 或进程物理占用。"
+        "scope": "核对静态 MDL 顶点展开与索引上传，保留 PKGV 跨页读取、资源使用期与 VP9 包边界，并核松散目录相对名/排序/属性收据；复核历史固定槽、effect 闭包、旧代次令牌和 swap 判定。本次另核离屏 LRU 实际移除费用、历史余额以及暂时阻塞。 本次另核同物理 token 的纹理、槽位、成本和历史重供入口。 同步核历史复制及预处理选择顺序。 本次另核暖代次复用、读验/消费、layout history 集合。 另核单 layer graph 的 FBO 槽位稳定复用与有/无交换的历史闭包。 另核暖提交 working view 中选中代次的唯一定位和省略项 release。 另核预约读视图与实物代次所需阶段分离，以及提交验证兼用最终资源保护键。 复核一般预检的在途计数、退役最早选择、历史种子优先级及原拒绝原因。 复核三个原有时点复用同一保护代次定义。 复核离屏预检一次读取 ID 与访问序最大值且保持溢出拒绝。 复核来源整原子接纳与已发布范围／文字摆位的无重复读验。 另核 TEX 格式前缀与自动 MIP 精确来源的冷期移交。 另核内嵌 TEX 首级尺寸与完整链资格的冷期独立、正常原图与 mip 回退。",
+        "limitations": "Linux 测试覆盖 MDL Reader、上传字节与隔离目录枚举；历史兼容为 Linux Swift CPU；实际 Metal buffer、历史像素、Apple simd 和 macOS 首帧未验证。本次 Scene 仅 Linux CPU 复验，真实 Metal 提交、历史恢复与像素待验。 历史投影的 CPU 对照不替代实际原生 Metal pin/回读。 选择序列仅 Linux 执行，真 Metal 分支的重供和取消未测。 本次暖代次 CPU 校验不替代 native Metal 的取消与已消费状态。 本次目标布局与历史闭包仅 Linux CPU 等价；真实 Metal 像素、驻留和首帧待验。 本次暖提交为 Linux CPU 切片和受控资源代次；尚待实际 Metal 正常／取消／退役替换验证。 预约与提交投影仅 Linux Swift，不含实际 GPU 池性能。 新预检以 Linux Swift CPU、受控 resident 和真实 graph 布局复验；实际 Metal 配额、同条件帧耗时及图像留给后续验证。 本次只在 Linux 验 CPU 代次投影；Metal 池真实回收、命令完成与像素待验。 Linux 只验证纯预检模拟，未运行真实 Metal 内存压力和像素。 Linux 只验不可变纹理壳下的来源身份、等价和回退；真实 Metal 字形及视频切换待验。 来源表仅 Linux 验合成文件/包身份、受控分配和清退；未核 Apple GPU 或进程物理占用。 本次仅验证 Linux Swift、真实 TEX Reader 与便携头部解码对照；Apple ImageIO、Metal 像素和窗口冷启动待验。"
       }
     },
     {
