@@ -187,6 +187,21 @@ final class GridCell: NSCollectionViewItem {
         update(all)
         checks["sameTurnUpdatesCoalesceToLatest"] = browser.actualIDs().isEmpty
             && pump { idle() && browser.actualIDs() == all.map(\.id) }
+        // A source publisher can change before a previously scheduled
+        // native submission. The older layout must not reach AppKit first.
+        let priorSubmissions = browser.dataSource.submissions.count
+        let expired = Array(all.prefix(3))
+        update(expired)
+        browser.applyItems(expired)
+        var current = all
+        current[0].title = "New authoritative publication"
+        update(current)
+        checks["differentRowsSupersededBeforeApplyNeverSubmitTheOldTopology"] = pump {
+            idle() && browser.itemsByID["01"] == current.first
+        } && !browser.dataSource.submissions.dropFirst(priorSubmissions).contains(expired.map(\.id))
+        update(all)
+        _ = pump { idle() && browser.itemsByID["01"] == all.first }
+        browser.metadataIDs.removeAll()
         browser.collectionView.layoutSubtreeIfNeeded()
         let visible = Set(browser.collectionView.indexPathsForVisibleItems().compactMap { browser.dataSource.itemIdentifier(for: $0) })
         let hydration = "sameOrderHydrationPublishesAllRowsButReconfiguresOnlyChangedVisibleCards"

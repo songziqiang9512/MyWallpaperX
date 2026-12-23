@@ -36,7 +36,7 @@ struct SteamWorkshopGridItems {
 
     init(_ rows: [SteamWorkshopBrowserItem] = [], replacing previous: Self? = nil) {
         self.rows = rows
-        if let previous, rows.count == previous.rows.count, Self.sharesRows(rows, previous.rows) {
+        if let previous, Self.sharesRows(rows, previous.rows) {
             orderedIDs = previous.orderedIDs
             indexByID = previous.indexByID
             return
@@ -58,11 +58,12 @@ struct SteamWorkshopGridItems {
 
     /// A metadata-only delivery need not compare any offscreen values.
     func sharesRowStorage(with other: Self) -> Bool {
-        rows.count == other.rows.count && Self.sharesRows(rows, other.rows)
+        Self.sharesRows(rows, other.rows)
     }
 
-    private static func sharesRows(_ rows: [SteamWorkshopBrowserItem], _ current: [SteamWorkshopBrowserItem]) -> Bool {
-        rows.withUnsafeBufferPointer { buffer in
+    static func sharesRows(_ rows: [SteamWorkshopBrowserItem], _ current: [SteamWorkshopBrowserItem]) -> Bool {
+        guard rows.count == current.count else { return false }
+        return rows.withUnsafeBufferPointer { buffer in
             current.withUnsafeBufferPointer { buffer.baseAddress == $0.baseAddress }
         }
     }
