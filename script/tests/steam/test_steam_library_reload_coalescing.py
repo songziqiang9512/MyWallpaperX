@@ -54,8 +54,11 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
                 assert member.count(marker) == 1
                 member = member.replace(marker, '        metadataReads += 1\n        return try Self.scanManagedDownloadSnapshots(')
             members.append(member)
-        members.append(extract((CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text(),
-                               '    func clearAllCachedState('))
+        recovery = (CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift').read_text()
+        members.append(extract(recovery, '    func clearAllCachedState('))
+        members.append(extract(recovery, '    private func liveProgressJobKeys('))
+        filtering = (CORE / 'Downloads/SteamWorkshopService+DownloadFiltering.swift').read_text()
+        members.append(extract(filtering, '    var currentSteamDownloadAccount:'))
         for signature in COALESCING_MEMBERS:
             member = extract(source, signature)
             if 'finishInstalledLibraryScan(' in signature:
@@ -88,7 +91,7 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
                          ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift']
         observed = [pathlib.Path(__file__), CORE / 'Library/SteamWorkshopService+DownloadLibrarySync.swift',
                     CORE / 'Browse/SteamWorkshopService+BrowseStateRecovery.swift', CORE / 'SteamWorkshopAPIModels.swift',
-                    *model_sources, *SOURCES]
+                    CORE / 'Downloads/SteamWorkshopService+DownloadFiltering.swift', *model_sources, *SOURCES]
         cls.input_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         harness = r'''
 import Foundation
@@ -136,7 +139,7 @@ enum ScanGate {
 }
 
 @MainActor final class CacheClearAuth {
-    let accountID = "kept-account"
+    let steamId = "kept-account"
     private(set) var cancellations = 0
     func cancelPendingAuthentication() { cancellations += 1 }
 }
@@ -168,10 +171,6 @@ final class CacheClearCompletion: @unchecked Sendable {
     func finish() { lock.lock(); completed = true; onMain = Thread.isMainThread; lock.unlock() }
     var finishedOnMain: Bool { lock.lock(); defer { lock.unlock() }; return completed && onMain }
 }
-@MainActor final class CacheClearProgress {
-    private(set) var clears = 0
-    func removeAll() { clears += 1 }
-}
 enum CacheClearOption {
     case idle, discovery, video, all, featured, subscriptionDate, week, none
     var title: String { "Steam Workshop" }
@@ -189,7 +188,7 @@ enum CacheClearOption {
     var hasCompletedInstalledLibraryLoad = false
     let steamAuth = CacheClearAuth()
     let steamKitBrowseStore = CacheClearBrowseStore()
-    let downloadProgressStore = CacheClearProgress()
+    let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     let downloadJobStore: SteamDownloadJobStore
     var browserFetchTask: Task<Void, Never>?
     var browserItems = ["old"], displayedBrowserItems = ["old"]
@@ -202,7 +201,9 @@ enum CacheClearOption {
     var browserLoadMoreRetryAfter = Date.distantFuture
     var selectedBrowserItemError: String? = "old", currentWorkshopItemID: String? = "old"
     var isRefreshingSelectedBrowserItem = true
-    var currentPageTitle = "old", activeDownloadItemIDs: Set<String> = ["active"]
+    var currentPageTitle = "old", activeDownloadItemIDs: Set<String> = []
+    var activeDownloadTasks: [String: Task<Void, Never>] = [:]
+    var activeDownloadJobKeysByItemID: [String: String] = [:]
     var selectedDownloadInspectorItem: String? = "old", selectedDownloadDetailItem: String? = "old"
     var selectedDownloadDetailError: String? = "old", downloadError: String? = "old"
     var isRefreshingSelectedDownloadDetailItem = true
@@ -321,6 +322,23 @@ enum CacheClearOption {
         // --- Scenario 1: continuous refresh while a scan is in flight. ---
         try publish("100001", "alpha-v1")
         let retainedJob = service.downloadJobStore.enqueue(workshopItemId: "654321", title: "Retained queued job", accountSteamId: "kept-account").job
+        let queued = service.downloadJobStore.enqueue(workshopItemId: "654322", title: "Current worker", accountSteamId: "kept-account").job
+        let live = service.downloadJobStore.apply(.started, toID: queued.id)!
+        let key = "\(live.id)-\(live.attempt)"
+        let worker = Task<Void, Never> { try? await Task.sleep(nanoseconds: 20_000_000_000) }
+        defer { worker.cancel() }
+        service.activeDownloadTasks[key] = worker
+        service.activeDownloadJobKeysByItemID[live.workshopItemId] = key
+        service.activeDownloadItemIDs = [live.workshopItemId]
+        let progress = service.downloadProgressStore
+        progress.begin(itemID: live.workshopItemId, jobKey: key, attempt: live.attempt)
+        progress.begin(itemID: "previous", jobKey: "retired-1", attempt: 1)
+        progress.fail(itemID: "previous", jobKey: "retired-1", message: "Failed")
+        precondition(progress.receiveHelperEvent(itemID: live.workshopItemId, jobKey: key, attempt: live.attempt,
+            sequence: 1, stage: "chunks", totalBytes: 100, verifiedBytes: 25))
+        var observedProgress: [Int?] = []
+        let progressObserver = progress.addObserver(for: live.workshopItemId) { observedProgress.append($0?.percent) }
+        defer { progress.removeObserver(progressObserver) }
         let jobBytesBefore = try Data(contentsOf: base.appendingPathComponent("jobs.json"))
         let browseTask = Task { while !Task.isCancelled { await Task.yield() } }
         service.browserFetchTask = browseTask
@@ -354,8 +372,15 @@ enum CacheClearOption {
         precondition(!FileManager.default.fileExists(atPath: retired[0].path)
             && postClearBytes == Data("new".utf8),
             "completion waits for detached deletion while new cache writes remain intact")
-        precondition(service.steamAuth.accountID == "kept-account" && service.steamAuth.cancellations == 1)
-        precondition(service.downloadJobStore.jobs == [retainedJob])
+        precondition(service.steamAuth.steamId == "kept-account" && service.steamAuth.cancellations == 1)
+        precondition(service.downloadJobStore.jobs == [retainedJob, live] && !worker.isCancelled)
+        precondition(service.activeDownloadItemIDs == [live.workshopItemId] && observedProgress == [25]
+            && progress.snapshot(for: "previous") == nil)
+        precondition(!progress.receiveHelperEvent(itemID: live.workshopItemId, jobKey: key, attempt: live.attempt,
+            sequence: 1, stage: "chunks", totalBytes: 100, verifiedBytes: 40))
+        precondition(progress.receiveHelperEvent(itemID: live.workshopItemId, jobKey: key, attempt: live.attempt,
+            sequence: 2, stage: "chunks", totalBytes: 100, verifiedBytes: 50))
+        precondition(observedProgress == [25, 50], "clearing browse caches must not interrupt a current receipt")
         let jobBytesAfter = try Data(contentsOf: base.appendingPathComponent("jobs.json"))
         precondition(jobBytesBefore == jobBytesAfter, "cache clearing must not cancel/rewrite the durable download queue")
         precondition(service.navigationVersion == 1 && !service.isUpdatingBrowserQueryProgrammatically && !service.suppressAutomaticBrowseNavigation)

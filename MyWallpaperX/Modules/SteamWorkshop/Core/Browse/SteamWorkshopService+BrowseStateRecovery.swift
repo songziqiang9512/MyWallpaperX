@@ -60,17 +60,18 @@ extension SteamWorkshopService {
         isRefreshingSelectedBrowserItem = false
         currentWorkshopItemID = nil
         currentPageTitle = String(localized: "Steam Workshop")
-        activeDownloadItemIDs.removeAll()
         downloads = []
         selectedDownloadInspectorItem = nil
         selectedDownloadDetailItem = nil
         selectedDownloadDetailError = nil
         isRefreshingSelectedDownloadDetailItem = false
         downloadError = nil
-        // 在途/排队下载同样不属于"清除缓存"：cancelAll 会把任务持久化
-        // 置 cancelled 并销毁排队意图；派生进度态清空即可，任务自身由
-        // 下载管线收尾。
-        downloadProgressStore.removeAll()
+        // Progress and active IDs belong to the still-running download, not
+        // the browse cache. Its next receipt must keep the same attempt.
+        let liveDownloads = liveProgressJobKeys()
+        let liveIDs = Set(liveDownloads.keys)
+        if activeDownloadItemIDs != liveIDs { activeDownloadItemIDs = liveIDs }
+        downloadProgressStore.removeAll(except: liveDownloads)
 
         browseContext = .discovery
         authorReturnContext = nil
@@ -94,4 +95,24 @@ extension SteamWorkshopService {
         reloadInstalledItems()
     }
 
+    private func liveProgressJobKeys() -> [String: String] {
+        guard let account = currentSteamDownloadAccount, !activeDownloadTasks.isEmpty else { return [:] }
+        var keys: [String: String] = [:]
+        for job in downloadJobStore.jobs where job.accountSteamId == account {
+            let itemID = job.workshopItemId
+            guard !removingDownloadIDs.contains(itemID), let key = activeDownloadJobKeysByItemID[itemID],
+                  let worker = activeDownloadTasks[key], key == "\(job.id)-\(job.attempt)" else { continue }
+            switch job.state {
+            case .running, .staged, .committing:
+                if !worker.isCancelled { keys[itemID] = key }
+            case .completed:
+                // The commit is durable; the worker may still owe the installed row.
+                if let progress = downloadProgressStore.snapshot(for: itemID),
+                   progress.jobKey == key, progress.phase == .saving { keys[itemID] = key }
+            default:
+                break
+            }
+        }
+        return keys
+    }
 }

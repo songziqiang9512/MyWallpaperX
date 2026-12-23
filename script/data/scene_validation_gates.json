@@ -6582,6 +6582,17 @@
       ]
     },
     {
+      "id": "steam-active-cache-clear-progress",
+      "patterns": [
+        "MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopDownloadProgress.swift",
+        "script/tests/steam/test_steam_library_reload_coalescing.py"
+      ],
+      "modules": [
+        "test_steam_download_progress",
+        "test_steam_library_reload_coalescing"
+      ]
+    },
+    {
       "id": "steam-legacy-record-discovery",
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/Browse/SteamWorkshopService+BrowseStateRecovery.swift",

@@ -19,7 +19,7 @@
 | 任务意图、FIFO、attempt、历史与执行 | [JobStore](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopJobStore.swift)、[Downloads](../../MyWallpaperX/Modules/SteamWorkshop/Core/Downloads/SteamWorkshopService+Downloads.swift) |
 | staging 校验、发布、消费租约与回收 | [LibraryTransaction](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryTransaction.swift)、[Publication](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryPublication.swift)、[DownloadLibrarySync](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopService+DownloadLibrarySync.swift)、[VersionLeaseRegistry](../../MyWallpaperX/Modules/SteamWorkshop/Core/Library/SteamWorkshopLibraryVersionLease.swift) |
 
-订阅、下载、设为壁纸是独立动作。取消订阅不删本地，删除本地不取消订阅，下载成功只更新同一 ready 数据源与相关视图，不跳页、不隐式订阅或播放。未知订阅状态先查询；写入结果不确定时先对账，不自动重复写入。 任务面板“全部清除”只放弃当前账号的failed jobs并清terminal history；queued/running/staged/committing均不取消，清历史本身不改活动任务或队列。
+订阅、下载、设为壁纸是独立动作。取消订阅不删本地，删除本地不取消订阅，下载成功只更新同一 ready 数据源与相关视图，不跳页、不隐式订阅或播放。未知订阅状态先查询；写入结果不确定时先对账，不自动重复写入。 任务面板“全部清除”只放弃当前账号的failed jobs并清terminal history；queued/running/staged/committing均不取消，清历史本身不改活动任务或队列。设置里的「清除缓存」另只清浏览与派生资源；保留当前账号、确有执行且尝试号相符的下载进度，包括已提交待替换为入库条目的保存状态。它们继续沿原进度序号、原任务结束回执结算；仅退役或遗留进度随清理移除。
 
 ## 2. 认证、身份与 IPC
 
