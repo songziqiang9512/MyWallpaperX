@@ -83,9 +83,11 @@ extension Harness {
         var facts2: [String: Any] = [
             "batchLayerIDs": batches.map(\.layerID),
             "refractionLayerIDs": batches.filter { $0.refraction != nil }.map(\.layerID),
-            "sameTextureIdentity": batches.filter { $0.refraction != nil }.allSatisfy {
-                $0.texture === $0.refraction?
-                    .resolvedNormalArguments()?.texture
+            "normalBindings": batches.compactMap { batch -> [String: Bool]? in
+                guard let normal = batch.refraction?.resolvedNormalArguments() else { return nil }
+                return ["distinct": batch.texture !== normal.texture,
+                        "sameExtent": batch.texture.width == normal.texture.width && batch.texture.height == normal.texture.height,
+                        "usesFrames": normal.usesParticleFrames, "hasFormat": normal.authoredFormat != nil]
             },
             "staticCandidateLayerIDs": batches.filter {
                 $0.refraction?.usesStaticNormalCandidate == true
@@ -294,7 +296,9 @@ extension Harness {
             device: device
         )
         let childPath = "particles/presets/snowstormfog.json"
-        let childBatches = runtime.advance(by: 0.5).filter {
+        // The second instance scales the rate down. Observe both after their first emission.
+        for _ in 0..<47 { _ = runtime.advance(by: 1.0 / 60.0) }
+        let childBatches = runtime.advance(by: 1.0 / 60.0).filter {
             [513, 534].contains($0.layerID) && $0.particlePath == childPath
         }
         var facts5: [String: Any] = [

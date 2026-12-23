@@ -16,11 +16,11 @@ from pathlib import Path
 if __package__:
     from script.tests.scene.test_scene_particle_assets import SWIFT_SOURCES as ASSET_SOURCES
     from script.tests.scene.test_scene_particle_runtime import SWIFT_SOURCES as RUNTIME_SOURCES
-    from script.tests.support.scene_particle_runtime_configuration_cases import NO_TIMESTAMP_OBSERVATION_SUPPORT
+    from script.tests.support.scene_particle_runtime_configuration_cases import PARTICLE_HARNESS_SUPPORT
 else:
     from script.tests.scene.test_scene_particle_assets import SWIFT_SOURCES as ASSET_SOURCES
     from script.tests.scene.test_scene_particle_runtime import SWIFT_SOURCES as RUNTIME_SOURCES
-    from script.tests.support.scene_particle_runtime_configuration_cases import NO_TIMESTAMP_OBSERVATION_SUPPORT
+    from script.tests.support.scene_particle_runtime_configuration_cases import PARTICLE_HARNESS_SUPPORT
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 BASE_HARNESS = FIXTURES / "scene/particles/SceneParticleRuntimeHarness.swift"
@@ -53,7 +53,7 @@ class SceneParticleMaterialCoverageTests(unittest.TestCase):
         start = source.index("    static func main() throws {")
         end = source.index("    static func renderDescriptor(", start)
         harness = directory / BASE_HARNESS.name
-        harness.write_text(NO_TIMESTAMP_OBSERVATION_SUPPORT + source[:start] + HARNESS_MAIN + source[end:])
+        harness.write_text(PARTICLE_HARNESS_SUPPORT + source[:start] + HARNESS_MAIN + source[end:])
         cls.binary = directory / "particle-coverage"
         cls.compilation = subprocess.run([
             swiftc, "-D", "DEBUG", *(str(path) for path in SWIFT_SOURCES), str(harness),

@@ -24,7 +24,14 @@ def _declaration(source: str, marker: str) -> str:
 # real Metal encoders; only timing observations are outside these behavior gates.
 # Particle admission, simulation, instance buffers and renderer decisions remain
 # the real product sources. The separate timestamp gate tests that diagnostic.
-NO_TIMESTAMP_OBSERVATION_SUPPORT = "#if DEBUG\nimport Metal\n" + _declaration(
+# Runtime evidence can contain either authored light counts or legacy flags.
+FORMAT = Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Format"
+PARTICLE_HARNESS_SUPPORT = "extension SceneDocument.SceneObjectTimeline {\n" + _declaration(
+    (FORMAT / "SceneDocumentObject.swift").read_text(), "nonisolated enum Host: String, CaseIterable, Codable",
+) + "\n}\n" + _declaration(
+    (FORMAT / "SceneDocument+General.swift").read_text(),
+    "nonisolated struct LightClassesDescriptor:",
+) + "\n#if DEBUG\nimport Metal\n" + _declaration(
     ((Path(__file__).resolve().parents[1] / "fixtures") / "scene/SceneColorBlendCaptureRegionHarness.swift").read_text(),
     "enum SceneGPUStageTimestampHook {",
 ) + "\n#endif\n"
@@ -47,7 +54,7 @@ def compile_runtime_configurations(cls, source_root, swift_sources, harness_sour
     for source in harness_sources:
         if source.name == "SceneParticleRuntimeHarness.swift":
             copied = directory / source.name
-            copied.write_text(NO_TIMESTAMP_OBSERVATION_SUPPORT
+            copied.write_text(PARTICLE_HARNESS_SUPPORT
                               + source.read_text().replace("// PRODUCTION_PARTICLE_MODEL_METHODS", model_methods))
             prepared_harnesses.append(copied)
         else:

@@ -49,8 +49,11 @@ extension Harness {
         var firstHitBatches: [SceneParticleDrawBatch] = []
         var firstRootInstances: [SceneParticleGPUInstance] = []
         var firstHitFrame = -1
+        // The authored emitter responds to the low bands. Silence produces no burst.
+        let levels = Array(repeating: Float(1), count: SceneParticleAudioInput.bandCount)
         for frame in 0..<(8 * 60) {
-            let batches = runtime.advance(by: 1.0 / 60.0)
+            let input = SceneParticleAudioInput(left: levels, right: levels, generation: UInt64(frame + 1))
+            let batches = runtime.advance(by: 1.0 / 60.0, audioInput: input)
             let hitBatches = batches.filter { $0.particlePath == hitPath }
             if !hitBatches.isEmpty {
                 firstHitFrame = frame
@@ -63,7 +66,13 @@ extension Harness {
         }
         let hitBatches = firstHitBatches
         let hitInstances = hitBatches.flatMap(\.instances)
-        let pixels = renderEventDeathBatches(hitBatches, device: device)
+        // Keep birth counts separate from pixel coverage after a quarter second of expansion.
+        var expanded = hitBatches
+        for offset in 1...15 {
+            let input = SceneParticleAudioInput(left: levels, right: levels, generation: UInt64(firstHitFrame + offset + 1))
+            expanded = runtime.advance(by: 1.0 / 60.0, audioInput: input).filter { $0.particlePath == hitPath }
+        }
+        let pixels = renderEventDeathBatches(expanded, device: device)
         var facts2: [String: Any] = [
             "firstHitFrame": firstHitFrame,
             "hitInstanceCount": hitInstances.count,
@@ -101,7 +110,7 @@ extension Harness {
     ) -> [String: Int] {
         let width = 1280
         let height = 831
-        guard !batches.isEmpty,
+        guard let center = batches.first?.instances.first?.positionAndSize,
               let pipeline = SceneParticleMetalPipeline(device: device),
               let queue = device.makeCommandQueue(),
               let command = queue.makeCommandBuffer() else { return [:] }
@@ -122,15 +131,15 @@ extension Harness {
         pass.colorAttachments[0].storeAction = .store
         guard let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return [:] }
 
-        let origin = SIMD2<Float>(1783.794, 2160 - 589.649)
-        let halfExtents = SIMD2<Float>(Float(width) / Float(height) * 1080, 1080)
+        // Draw in particle space at one pixel per unit, independent of the sample camera.
+        let halfExtents = SIMD2<Float>(Float(width), Float(height)) * 0.5
         let model = simd_float4x4(columns: (
             SIMD4(1 / halfExtents.x, 0, 0, 0),
             SIMD4(0, 1 / halfExtents.y, 0, 0),
             SIMD4(0, 0, 1, 0),
             SIMD4(
-                (origin.x - 1920) / halfExtents.x,
-                1 - origin.y / halfExtents.y,
+                -center.x / halfExtents.x,
+                -center.y / halfExtents.y,
                 0,
                 1
             )

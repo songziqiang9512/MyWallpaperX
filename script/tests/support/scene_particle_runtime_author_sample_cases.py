@@ -144,7 +144,7 @@ class SceneParticleAuthorSampleCases:
         self.assertFalse(result["layer529ChildUnsupported"])
 
 
-    def test_real_3768229922_loads_strict_refraction_without_duplicate_upload(self) -> None:
+    def test_real_3768229922_keeps_color_and_normal_roles_for_one_source(self) -> None:
         if not REFRACTION_SAMPLE_EVIDENCE.is_file() or not REFRACTION_SAMPLE_CACHE.is_dir():
             self.skipTest("isolated 3768229922 runtime evidence is unavailable")
         result = self.run_harness(
@@ -155,7 +155,10 @@ class SceneParticleAuthorSampleCases:
         self.assertEqual(
             sorted(result["refractionLayerIDs"]), [1103, 1144], result
         )
-        self.assertTrue(result["sameTextureIdentity"])
+        self.assertEqual(
+            result["normalBindings"],
+            [{"distinct": True, "sameExtent": True, "usesFrames": True, "hasFormat": True}] * 2,
+        )
         self.assertEqual(result["staticCandidateLayerIDs"], [])
         self.assertEqual(result["amounts"], [0.5, 0.5])
         self.assertNotIn("refractionUnsupported", result["diagnostics"])
@@ -216,7 +219,10 @@ class SceneParticleAuthorSampleCases:
         self.assertEqual(result["activeTrailChildLayers"], [239, 245, 248], result)
         for layer_id in ("239", "245", "248"):
             self.assertGreater(result["maximumTrailChildInstances"][layer_id], 0, result)
-        self.assertGreaterEqual(result["minimumTrailStretch"], 1)
+        # This spritetrail sets only maxlength. Slow drops can be shorter than one unit.
+        self.assertGreater(result["minimumTrailStretch"], 0)
+        self.assertLess(result["minimumTrailStretch"], 1)
+        self.assertGreater(result["maximumTrailStretch"], result["minimumTrailStretch"])
         self.assertLessEqual(result["maximumTrailStretch"], 2)
         self.assertEqual(result["trailChildUnsupported"], [])
         for layer_id in (239, 245, 248):

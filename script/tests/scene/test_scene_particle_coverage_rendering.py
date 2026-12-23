@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from script.tests.scene.test_scene_particle_material_coverage import (
-    BASE_HARNESS, NO_TIMESTAMP_OBSERVATION_SUPPORT, SWIFT_SOURCES,
+    BASE_HARNESS, PARTICLE_HARNESS_SUPPORT, SWIFT_SOURCES,
 )
 
 
@@ -37,7 +37,7 @@ class SceneParticleCoverageRenderingTests(unittest.TestCase):
         start = source.index("    static func main() throws {")
         end = source.index("    static func renderDescriptor(", start)
         harness = directory / BASE_HARNESS.name
-        harness.write_text(NO_TIMESTAMP_OBSERVATION_SUPPORT + source[:start] + COVERAGE_MAIN + source[end:])
+        harness.write_text(PARTICLE_HARNESS_SUPPORT + source[:start] + COVERAGE_MAIN + source[end:])
         binary = directory / "coverage-rendering"
         compilation = subprocess.run([
             swiftc, "-D", "DEBUG", *(str(path) for path in SWIFT_SOURCES), str(harness),

@@ -141,12 +141,7 @@ struct SceneRenderDescriptor: Codable {
     }
     var camera = CameraDescriptor()
     struct Lighting: Codable {
-        struct Classes: Codable {
-            var directional = false
-            var point = false
-            var spot = false
-        }
-        var lightClasses = Classes()
+        var lightClasses = LightClassesDescriptor()
         var ambientColorRGB: [Float]? = nil
     }
     var lighting: Lighting? = nil
@@ -197,7 +192,6 @@ enum SceneShaderUserValueKind: String, Codable {
 
 struct SceneDocument {
     struct SceneObjectTimeline: Codable {
-        enum Host: String, Codable { case origin, angles, scale }
         let host: Host
     }
     struct ShaderValue: Codable {
