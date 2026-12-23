@@ -199,7 +199,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             guard let surface = surfaces[gestureScreenID] else { continue }
             let normalizedPoint = normalizedPoint(for: NSEvent.mouseLocation, in: surface)
             let pointerID = buttonNumber == 0 ? 1 : buttonNumber + 1
-            let domButton = buttonNumber == 1 ? 2 : buttonNumber
+            let domButton = domMouseButton(forNativeButton: buttonNumber)
             let script = String(
                 format: "window.__myWallpaperDispatchMouseEvent('pointercancel', %.6f, %.6f, %d, 0, %d);",
                 normalizedPoint.x,
@@ -355,13 +355,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 
     func domMouseButton(for event: NSEvent) -> Int {
-        switch event.type {
-        case .rightMouseDown, .rightMouseUp, .rightMouseDragged:
-            return 2
-        case .otherMouseDown, .otherMouseUp, .otherMouseDragged:
-            return max(1, Int(event.buttonNumber))
-        default:
-            return 0
+        domMouseButton(forNativeButton: desktopGestureButtonNumber(for: event) ?? 0)
+    }
+
+    private func domMouseButton(forNativeButton button: Int) -> Int {
+        // AppKit numbers right before middle; DOM button values reverse them.
+        switch button {
+        case 1: return 2
+        case 2: return 1
+        default: return button
         }
     }
 }

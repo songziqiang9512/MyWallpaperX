@@ -30,10 +30,12 @@ typealias CGDirectDisplayID = UInt32
     static var pressedMouseButtons: UInt32 = 0
     let type: EventType
     let buttons: Int
-    let buttonNumber = 2
+    let buttonNumber: Int
     let scrollingDeltaX: CGFloat = 1
     let scrollingDeltaY: CGFloat = 2
-    init(_ type: EventType, buttons: Int = 0) { self.type = type; self.buttons = buttons }
+    init(_ type: EventType, buttons: Int = 0, buttonNumber: Int = 2) {
+        self.type = type; self.buttons = buttons; self.buttonNumber = buttonNumber
+    }
 }
 @MainActor final class View {
     static var orderedScripts: [String] = []
@@ -82,17 +84,6 @@ struct Screen { let frame: NSRect }
     var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
     var interactiveRegionsByScreen: [CGDirectDisplayID: [InteractiveRegion]] = [:]
     func eventButtonMask(_ event: NSEvent) -> Int { event.buttons }
-    func pointerIdentifier(for event: NSEvent) -> Int { 1 }
-    func domMouseButton(for event: NSEvent) -> Int { 0 }
-    func domMouseEventType(for event: NSEvent) -> String? {
-        switch event.type {
-        case .mouseMoved, .leftMouseDragged: "pointermove"
-        case .leftMouseDown: "pointerdown"
-        case .leftMouseUp: "pointerup"
-        case .scrollWheel: "wheel"
-        default: nil
-        }
-    }
     // PRODUCTION_METHODS
 }
 @main struct PointerChecks {
@@ -170,6 +161,33 @@ struct Screen { let frame: NSRect }
         expect(surface.webView.scripts.count == beforeButtons + 4, "poll cannot turn an external drag into passive input")
         expect(adapter.lastPassivePointerLocation == nil, "buttoned poll invalidates passive position")
         NSEvent.pressedMouseButtons = 0
+
+        // AppKit numbers right/center differently from DOM button (not buttons).
+        typealias MouseType = NSEvent.EventType
+        let mapped: [(MouseType, MouseType, MouseType, Int, Int)] = [
+            (.rightMouseDown, .rightMouseDragged, .rightMouseUp, 1, 2),
+            (.otherMouseDown, .otherMouseDragged, .otherMouseUp, 2, 1),
+            (.otherMouseDown, .otherMouseDragged, .otherMouseUp, 3, 3),
+        ]
+        for (down, dragged, up, native, dom) in mapped {
+            let presses = [(down, "pointerdown", 1 << native), (dragged, "pointermove", 1 << native), (up, "pointerup", 0)]
+            for (event, name, mask) in presses {
+                adapter.forwardPassiveMouseEvent(NSEvent(event, buttons: mask, buttonNumber: native),
+                                                 to: surface, normalizedPoint: point)
+                expect(surface.webView.scripts.last ==
+                    "window.__myWallpaperSetPassiveMouseState(true, 0.250000, 0.250000, \(mask)); " +
+                    "window.__myWallpaperDispatchMouseEvent('\(name)', 0.250000, 0.250000, \(dom), \(mask), \(native + 1));",
+                    "named DOM button differs from the native slot, not the held mask or pointer ID")
+            }
+            adapter.admittedDesktopGestureScreenByButton[native] = surface.screenID
+            let cancellationPoint = adapter.normalizedPoint(for: NSEvent.mouseLocation, in: surface)
+            let cancellationPosition = String(format: "%.6f, %.6f", cancellationPoint.x, cancellationPoint.y)
+            adapter.cancelAdmittedDesktopGestures(for: surface.screenID)
+            expect(surface.webView.scripts.last ==
+                "window.__myWallpaperDispatchMouseEvent('pointercancel', \(cancellationPosition), \(dom), 0, \(native + 1));"
+                && adapter.admittedDesktopGestureScreenByButton.isEmpty,
+                "cancel the same DOM button without changing gesture ownership")
+        }
 
         adapter.forwardPassiveMouseEvent(NSEvent(.leftMouseDragged, buttons: 0x1_8000_0001),
                                          to: surface, normalizedPoint: CGPoint(x: 0.1234568, y: 0.875))
@@ -354,6 +372,8 @@ class WebPassivePointerDeliveryTests(unittest.TestCase):
         methods += "\n" + "\n".join(method(forwarding, marker) for marker in [
             "func destinationSurfaceForMouseEvent(", "func desktopGestureButtonNumber(",
             "func isDesktopGestureStart(", "func isDesktopGestureContinuation(",
+            "func domMouseEventType(", "func pointerIdentifier(", "func domMouseButton(for event:",
+            "func domMouseButton(forNativeButton ", "func cancelAdmittedDesktopGestures(",
         ])
         methods += "\n" + "\n".join(method(hit_testing, marker) for marker in [
             "func targetSurface(", "func normalizedPoint(", "func admittedPointerSurface(",
