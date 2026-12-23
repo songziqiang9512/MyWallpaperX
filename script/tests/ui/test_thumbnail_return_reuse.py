@@ -65,18 +65,29 @@ class ThumbnailReturnReuseTests(unittest.TestCase):
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
             adapter_source = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCellAdapter.swift'
             adapter = adapter_source.read_text()
-            branch = adapter.split('            case .steam(let value):', 1)[1].split('\n            case .onlineImage', 1)[0]
+            preview = declaration(adapter, '        struct SteamPreview {')
+            assets = declaration(adapter, '    private func prefetchAssets(')
+            prepare = assets.split('case .steam(let value):', 1)[1].split('case .onlineImage', 1)[0]
+            branch = adapter.split('case .steam:\n', 1)[1].split('case .onlineImage', 1)[0]
             prefetch = declaration(adapter, '    private final class Prefetch').replace('private final class', 'final class', 1)
             support = work / 'ActualAdapterPrefetch.swift'
-            support.write_text('import AppKit\n' + prefetch + '''
+            support.write_text('import AppKit\n' + preview + '\n' + prefetch + '''
 enum SteamWorkshopDownloadGridSupport {
     static func fallbackDisplayItem(for record: SteamWorkshopDownloadRecord) -> SteamWorkshopBrowserItem {
         preconditionFailure("Fixture supplies the original browser item")
     }
 }
 @MainActor func makeAdapterSteamPrefetch(_ value: SteamWorkshopDownloadRecord, pixels: Int) -> Prefetch {
-    let demand = Prefetch(assets: []), steam = SteamWorkshopService(), steamPixelLimit = pixels
-''' + branch + '\n    return demand\n}\n')
+    let steam = SteamWorkshopService(), steamPixelLimit = pixels
+    var steamPreview: SteamPreview?
+    let extra: [String]
+''' + prepare + '''
+    let demand = Prefetch(assets: extra)
+    func start(_ steamSources: SteamPreview?) {
+''' + branch + '''
+    }
+    start(steamPreview)
+''' + '\n    return demand\n}\n')
             state_source = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift'
             state = state_source.read_text()
             finish = declaration(state, '    private func finish(')
