@@ -181,6 +181,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard let screenID = screenIDForCurrentNavigation(navigation, webView: webView) else { return }
+        // A new document must receive the current stationary pointer once.
+        if let location = lastPassivePointerLocation, location.surfaceID == surfaces[screenID]?.id {
+            lastPassivePointerLocation = nil
+        }
         // The replacement document did not receive these downs. Do not send it cancellation either.
         admittedDesktopGestureScreenByButton = admittedDesktopGestureScreenByButton.filter { $0.value != screenID }
     }

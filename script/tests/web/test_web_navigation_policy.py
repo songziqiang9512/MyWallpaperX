@@ -46,10 +46,11 @@ final class WKWebView {
     init(_ name: String) { self.name = name }
 }
 final class Host {
-    struct HostSurface { let webView: WKWebView }
+    struct HostSurface { let id = UUID(); let webView: WKWebView }
     struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
     var navigationOwnershipByScreen: [UInt32: NavigationOwnership] = [:]
     var admittedDesktopGestureScreenByButton: [Int: UInt32] = [:]
+    var lastPassivePointerLocation: (surfaceID: UUID, normalizedPoint: CGPoint)?
     enum Severity { case info, warning, error }
     enum Phase { case ready, launching }
     static let webContentRecoveryCoolingWindow: TimeInterval = 5 * 60
@@ -242,13 +243,25 @@ RECOVERY_NAVIGATION_CHECKS = r"""
             let retired = WKNavigation(), current = WKNavigation(), request = h.currentRequest!.id
             h.navigationOwnershipByScreen[1] = .init(requestID: request, navigation: current)
             h.admittedDesktopGestureScreenByButton = [0: 1, 1: 2, 2: 1]
+            let point = CGPoint(x: 0.25, y: 0.25)
+            let firstSurfaceID = h.surfaces[1]!.id, secondSurfaceID = h.surfaces[2]!.id
+            h.lastPassivePointerLocation = (firstSurfaceID, point)
             h.webView(first, didCommit: retired)
             h.webView(second, didCommit: current)
             expect(h.admittedDesktopGestureScreenByButton == [0: 1, 1: 2, 2: 1],
                    "obsolete or foreign commit took the live document's gestures")
+            expect(h.lastPassivePointerLocation?.surfaceID == firstSurfaceID
+                   && h.lastPassivePointerLocation?.normalizedPoint == point,
+                   "obsolete or foreign commit must not reopen stationary input")
             h.webView(first, didCommit: current)
+            expect(h.lastPassivePointerLocation == nil, "new document must not inherit the old hover position")
             expect(h.admittedDesktopGestureScreenByButton == [1: 2] && h.receipts.isEmpty,
                    "replacement inherited old buttons or changed a peer/retirement path")
+            h.lastPassivePointerLocation = (secondSurfaceID, point)
+            h.webView(first, didCommit: current)
+            expect(h.lastPassivePointerLocation?.surfaceID == secondSurfaceID
+                   && h.lastPassivePointerLocation?.normalizedPoint == point,
+                   "this replacement must not reopen stationary input on another screen")
         }
         for lateFailure in [false, true] {
             let h = Host(), first = WKWebView("first"), second = WKWebView("second")
@@ -381,6 +394,7 @@ class WebNavigationPolicyTests(unittest.TestCase):
             /// 定义的成员（状态容器、诊断、surface 查询、启动失败上报）。
             final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject {
                 struct HostSurface {
+                    let id = UUID()
                     let screenID: CGDirectDisplayID
                     let webView: WKWebView
                 }
@@ -396,6 +410,7 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
                 var navigationOwnershipByScreen: [CGDirectDisplayID: NavigationOwnership] = [:]
                 var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
+                var lastPassivePointerLocation: (surfaceID: UUID, normalizedPoint: CGPoint)?
                 var readyScreenIDs = Set<CGDirectDisplayID>()
                 var launchFailureMessages: [String] = []
 
