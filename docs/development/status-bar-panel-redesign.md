@@ -61,7 +61,7 @@
 
 状态栏只投影现有owner：WallpaperManager.playbackSwitch.committed＋switchSelections → 当前确认的Video/工坊记录/静态URL → 标题与缩略图候选 → 面板；命令回到现有navigator/multiplexer/设置动作。UI本地只有显示状态、正在请求的缩略图及其取消代次，不增加播放状态或设置的第二权威。已追查RuntimeSwitching的commit/finalize/prune：选择字典在提交和有效执行存续时保留，失败/丢失不把pending冒充current；静态URL也从同一已确认选择读取，不从系统桌面或UI选择猜测。
 
-关闭面板或退出时撤销视图订阅和图片consumer，丢弃迟到UI结果；不取消引擎播放。打开先使用已有状态和缓存图，不等待同步采样；沿原2秒监控快照更新数字，不新增轮询、常驻采集、诊断或图表历史。首版不顺便重写SystemMonitor。导航启用只读已提交Sequence是否还有可用后继，点击后由原navigator准入；不扫描私有视频/工坊来源。展开期直接订阅原pauseSnapshots及catalog/playbackChanges，退出本专项旧通知；关闭时撤销订阅，不监听Scene逐帧统计。
+关闭面板或退出时撤销视图订阅和图片consumer，丢弃迟到UI结果；不取消引擎播放。打开先使用已有状态和缓存图，不等待同步采样；AppKit 完成显示后才采集本次面板的首份指标，之后沿原2秒监控快照更新数字，不新增轮询、常驻采集、诊断或图表历史。首版不顺便重写SystemMonitor。导航启用只读已提交Sequence是否还有可用后继，点击后由原navigator准入；不扫描私有视频/工坊来源。展开期直接订阅原pauseSnapshots及catalog/playbackChanges，退出本专项旧通知；关闭时撤销订阅，不监听Scene逐帧统计。
 
 面板显示前只装配原生控件和内存状态，不准备引擎或属性。封面版本键、共享缓存首次建目录/旧缓存维护先在按需utility队列执行；本地封面复用既有Steam解码缓存、版本键与800px静态解码，失败后仍交原远程请求/退避链，不新建缓存。Video同样先在后台首次访问既有缓存，再使用原provider；每次回到UI均检查代次和取消，关闭不会接收迟到封面。按钮只在点击后分发原动作，不在打开时解析恢复目标或作者属性。
 
