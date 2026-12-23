@@ -212,9 +212,6 @@ nonisolated struct SceneMetalRenderer {
             if let failure = encodeSceneDrawing(
                 imageTextures: imageTextures, textureUseRevision: textureUseRevision,
                 layerTopology: layerTopology,
-                userPropertyTextures: userPropertyTextures,
-                userPropertyTextureStates: userPropertyTextureStates,
-                mediaThumbnail: mediaThumbnail,
                 specializedBaseTextureSamplings: specializedBaseTextureSamplings,
                 imagePipeline: imagePipeline,
                 frameProjection: frameProjection,

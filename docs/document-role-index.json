@@ -1011,13 +1011,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "视频与声音运行边界",
-      "lastReviewed": "2026-12-19",
+      "lastReviewed": "2026-12-23",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "278747fcc8ca16466e485868bea0bf13350e14ca35f3fb119b24c8da40a473a8",
+        "sourceSHA256": "2e47d1c5178dcc13ae2780cfde888c687b207e825907be06401c1f70a09ab7c8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通视频脚本观察、材质视频 Surface 的共享绑定及原提交与发布边界。",
-        "limitations": "Linux 对照只覆盖实际绑定与取帧决策的独立逻辑；真实 macOS 冷启动、加屏、休眠恢复、AVFoundation 与 Metal 仍待验。"
+        "scope": "定位普通视频脚本观察、材质视频 Surface 的共享绑定及原提交与发布边界。 另核用户属性视频只随 typed publication 交 Registry，保有效裸键别名与普通静图代理。",
+        "limitations": "Linux 对照只覆盖实际绑定与取帧决策的独立逻辑；真实 macOS 冷启动、加屏、休眠恢复、AVFoundation 与 Metal 仍待验。 用户属性视频双档仅核实际组装、publication、Registry 和受控解码/纹理交接；真实 Apple 多屏、播放取图和输出未运行。"
       }
     },
     {

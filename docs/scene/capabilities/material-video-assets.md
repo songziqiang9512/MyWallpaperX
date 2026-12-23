@@ -15,6 +15,8 @@ Sound 使用独立的 SoundPlaybackProgram/Registry、voice 和局部播放计�
 
 素材文件的授权/OwnedFile 与 AV borrower 持续到实际读取结束。stop、释放一个 texture 或 GPU barrier 都不能代替 AV item/asset 借用终态。
 
+用户属性视频的每屏准备只交已验证的 typed publication；同屏原 FrameTextureRegistry 以相同资源代次供给 typed 请求及兼容裸键，不在帧组装另建一份裸视频纹理表，也不把已交给 Registry 的纹理状态再转发给材质准入。静图的原裸键依旧兜底，其他 purpose 不得冒充颜色；从准备文件到首帧待取、当前代次、旧帧复用、拒帧回滚、暂停与退役仍由原 Source / Registry 承担。
+
 <a id="position"></a>
 ## 视频时间与发布
 

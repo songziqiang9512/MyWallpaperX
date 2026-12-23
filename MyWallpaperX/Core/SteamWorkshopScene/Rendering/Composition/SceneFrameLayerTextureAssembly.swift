@@ -75,7 +75,7 @@ enum SceneFrameLayerTextureAssembly {
 /// A prepared video file alone cannot satisfy a surface's first-frame gate.
 enum SceneFrameUserPropertyTextureAssembly {
     nonisolated struct Snapshot {
-        let textures: [String: MTLTexture]
+        let legacyImageTextures: [String: MTLTexture]
         let states: [SceneUserPropertyTextureIdentity: SceneTextureProviderState]
     }
 
@@ -84,7 +84,6 @@ enum SceneFrameUserPropertyTextureAssembly {
         videoSources: [SceneUserPropertyTextureIdentity: SceneVideoTextureSource],
         timing: SceneFrameTiming
     ) -> Snapshot? {
-        var textures = prepared.textures
         var states = prepared.providerStates
         for declaration in prepared.videoDeclarations.values {
             let identity = declaration.identity
@@ -92,8 +91,7 @@ enum SceneFrameUserPropertyTextureAssembly {
                   let publication = frame.userPropertyPublication(for: identity),
                   publication.isComplete, publication.generationIsCurrent else { return nil }
             states[identity] = .ready(publication)
-            textures[identity.propertyKey] = publication.texture
         }
-        return Snapshot(textures: textures, states: states)
+        return Snapshot(legacyImageTextures: prepared.textures, states: states)
     }
 }
