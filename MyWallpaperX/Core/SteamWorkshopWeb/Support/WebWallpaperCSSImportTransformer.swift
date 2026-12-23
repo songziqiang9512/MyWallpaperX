@@ -6,6 +6,10 @@
 import Foundation
 
 enum WebWallpaperCSSImportTransformer {
+    // A reserved unknown media type is false but survives CSSOM serialization.
+    // "not all" also represents authored and invalid queries, so it cannot identify our imports.
+    static let deferredImportMedia = "mwx-deferred-google-font-import"
+
     private static let quotedGoogleFontImportExpression = try! NSRegularExpression(
         pattern: #"^@import\s+([\"'])((?:https?:)?//fonts\.googleapis\.com/[^\"']+)\1\s*([^;]*);$"#,
         options: [.caseInsensitive]
@@ -131,9 +135,9 @@ enum WebWallpaperCSSImportTransformer {
               components.host?.lowercased() == "fonts.googleapis.com" else {
             return nil
         }
-        // 限定符分类处置：裸 screen 在壁纸 WKWebView 恒真，随 not all 丢弃无
+        // 限定符分类处置：裸 screen 在壁纸 WKWebView 恒真，随禁用媒体标记丢弃无
         // 语义损失；layer/layer(name) 是无条件层指定（非媒体条件），保留原
-        // 段并追加 not all——恢复侧（RemoteStylesheets）以
+        // 段并追加禁用媒体标记——恢复侧（RemoteStylesheets）以
         // <style>@import … layer(name);</style> 重插，层语义不丢。其余限定
         // 符（可能为假的媒体如 print、supports()、layer+媒体复合）保留作者
         // 语义不动；可能为假者浏览器本就不取。
@@ -149,9 +153,9 @@ enum WebWallpaperCSSImportTransformer {
         components.scheme = "https"
         guard let secureURL = components.string else { return nil }
         if let layerSegment {
-            return "@import url(\"\(secureURL)\") \(layerSegment) not all;"
+            return "@import url(\"\(secureURL)\") \(layerSegment) \(deferredImportMedia);"
         }
-        return "@import url(\"\(secureURL)\") not all;"
+        return "@import url(\"\(secureURL)\") \(deferredImportMedia);"
     }
 
     /// `layer` / `layer(<name>)`（大小写不敏感）返回原样段；层名含括号/

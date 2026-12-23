@@ -843,6 +843,8 @@ console.log('web-scheduler-clock-and-pause-pass');
             source = host / "WebWallpaperPlaybackScript.swift"
             result = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "DEBUG", str(source), str(host / "WebMediaPlaybackGate.swift"),
                 *map(str, sorted(host.glob("DedicatedWebWallpaperHostCompatibilityScript+*.swift"))),
+                str(host.parent / "Support/WebWallpaperCSSImportTransformer.swift"),
+                str(host.parent / "Support/WebWallpaperTextMatching.swift"),
                 str(path / "Harness.swift"), "-o", str(path / "harness")],
                 capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stderr)

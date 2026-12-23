@@ -109,7 +109,7 @@ WebKit 允许一次交付完整正文。当前小资源已经只读一块，但�
 <a id="web-css-import-byte-preflight"></a>
 **样式表的转换预检。** `WebWallpaperCSSImportTransformer` 在原始字节中最多检查 32 个 `@`。遇到后接 `i`、`I` 或非 ASCII 字节的候选，或已达检查上限，就交给原解析器。能排除导入的正文直接返回，预检不会决定哪些规则可改写。
 
-解析器只改写符合条件的顶层 Google Fonts `@import`。多处改写按原 UTF-16 范围一次拼接，中间的注释、跳过的规则和媒体限定符原样保留。[响应转换测试](../../script/tests/web/test_web_response_transformer.py)覆盖解码次数、密集注释、Unicode、分层导入和晚出现的规则。
+解析器只改写符合条件的顶层 Google Fonts `@import`。多处改写按原 UTF-16 范围一次拼接，中间的注释、跳过的规则和媒体限定符原样保留。[响应转换测试](../../script/tests/web/test_web_response_transformer.py)覆盖解码次数、密集注释、Unicode、分层导入和晚出现的规则。 恢复脚本只识别正文转换器写入的专用恒假媒体类型 `mwx-deferred-google-font-import`，不会把作者的 `not all`、被浏览器序列化为 `not all` 的无效媒体或普通复合条件当成可恢复导入。保持原 Google Fonts 主机范围、命名及匿名层和重试策略；该标记只用于兼容改写，不是授权凭据。
 
 早期预检实验只在两部样式表中的一部测得明确收益，未进入 WKWebView 验收。原收据 `.artifacts/wallpaper-quality-web-css-byte-preflight-20261205/receipts.zip` 不证明当前有界预检与批量改写能加快首画面。
 

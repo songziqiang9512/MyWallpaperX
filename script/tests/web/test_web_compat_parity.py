@@ -123,6 +123,8 @@ class WebCompatibilityParityTests(unittest.TestCase):
                 "swiftc",
                 "-parse-as-library", "-D", "DEBUG",
                 str(host / "WebWallpaperPlaybackScript.swift"),
+                str(host.parent / "Support/WebWallpaperCSSImportTransformer.swift"),
+                str(host.parent / "Support/WebWallpaperTextMatching.swift"),
                 *map(str, sorted(host.glob("DedicatedWebWallpaperHostCompatibilityScript+*.swift"))),
                 str(directory / "Harness.swift"),
                 str(NETWORK_FIXTURE),
@@ -164,6 +166,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
 
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
+
+    def test_font_import_recovery_ignores_authored_false_media(self) -> None:
+        self.scenario("deferred-font-import-media")
 
     def test_text_refreshes_input_without_rescanning_song_demand(self) -> None:
         self.scenario("text-media-demand")

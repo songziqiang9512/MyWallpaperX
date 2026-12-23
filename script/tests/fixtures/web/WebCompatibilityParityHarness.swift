@@ -387,6 +387,7 @@ enum Scenarios {
         case "frames": try await frameInjectionBoundaries()
         case "release-diagnostics": try await releaseWithoutDiagnosticBridge()
         case "text-media-demand": try await textMutationMediaDemand()
+        case "deferred-font-import-media": try await deferredFontImportMedia()
         case "bridge-budget": try await bridgeBudgetConservation()
         default:
             throw NSError(domain: "WebCompatibilityParity", code: 2, userInfo: [

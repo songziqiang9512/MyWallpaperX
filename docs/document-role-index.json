@@ -1190,9 +1190,9 @@
       "lastReviewed": "2026-12-23",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fca1dc615931d18f6a17e57174f7dc5a66bbf1949029390b755dfd0dd13fee66",
+        "sourceSHA256": "2179fafeb89cccd6e0854f697d7ebe052562d188a265a15e954265c322b32b76",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。 核对启动属性种子向当前值一次交接及晚注册重放。 核对同一 WebKit 持久 store 删除凭据跨宽限期、在用重试和异步枚举；恢复后重新删除隔离旧回执。 核对字体链接的无引号属性与独立闭合斜杠，Linux 双档源实跑；不替代 WebKit 原生显示。 核对完整标签名与属性关系的 ASCII 空白、自定义元素和原始文本邻边；实际 WKWebView 显示待验。 核对 Unicode 近形原始文本结束标签、作者 JSON 及正常 ASCII 闭合；Linux Swift 和 WebKitGTK 解析，macOS WKWebView 仍待。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。 核对启动属性种子向当前值一次交接及晚注册重放。 核对同一 WebKit 持久 store 删除凭据跨宽限期、在用重试和异步枚举；恢复后重新删除隔离旧回执。 核对字体链接的无引号属性与独立闭合斜杠，Linux 双档源实跑；不替代 WebKit 原生显示。 核对完整标签名与属性关系的 ASCII 空白、自定义元素和原始文本邻边；实际 WKWebView 显示待验。 核对 Unicode 近形原始文本结束标签、作者 JSON 及正常 ASCII 闭合；Linux Swift 和 WebKitGTK 解析，macOS WKWebView 仍待。 核对只恢复由 CSS 转换器标记的字体导入；保作者的禁用／无效媒体与原命名、匿名层。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。启动种子仅验 Node 文档对象所有权，原生多屏 WebContent footprint 待验。 回收验证使用 Linux Swift 与受控 WebKit 回执；实际 WKWebsiteDataStore、30 秒真实宽限期和真实设备上的持久数据留存仍待验。"
       }
     },

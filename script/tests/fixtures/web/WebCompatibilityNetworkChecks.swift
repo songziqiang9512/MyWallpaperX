@@ -76,6 +76,39 @@ final class NetworkBridgeStub: NSObject, WKScriptMessageHandler {
 
 @MainActor
 extension Scenarios {
+    static func deferredFontImportMedia() async throws {
+        let css = #"""
+        @import url("https://fonts.googleapis.com/ordinary.css");
+        @import url("https://fonts.googleapis.com/layered.css") layer(theme);
+        @import url("https://fonts.googleapis.com/anonymous.css") layer;
+        @import url("https://fonts.googleapis.com/disabled.css") not all;
+        @import url("https://fonts.googleapis.com/print.css") not all, print;
+        @import url("https://fonts.googleapis.com/invalid.css") only;
+        @import url("https://fonts.googleapis.com/combined.css") not all, mwx-deferred-google-font-import;
+        @import url("https://example.invalid/unrelated.css") mwx-deferred-google-font-import;
+        """#
+        let transformed = WebWallpaperCSSImportTransformer.transform(css)
+        let host = PageHost(html: """
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+        <style id="imports">\(transformed)</style>
+        """, beforeCompatibilityScript: webRemoteStylesheetCompatibilityScript)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("document.querySelectorAll('link[data-mwx-css-import-recovery]').length >= 3",
+                                 label: "the three generated import recovery links")
+        let passed = try await host.script(#"""
+        (() => {
+          const rules = Array.from(document.querySelector('#imports').sheet.cssRules);
+          const links = Array.from(document.querySelectorAll('link[data-mwx-css-import-recovery]'),
+            link => [new URL(link.href).pathname, link.getAttribute('data-mwx-import-layer')]);
+          return !matchMedia('mwx-deferred-google-font-import').matches &&
+            rules.map(rule => rule.media.mediaText).slice(3, 6).join('|') === 'not all|not all, print|not all' &&
+            JSON.stringify(links) === JSON.stringify([['/ordinary.css', null], ['/layered.css', 'theme'], ['/anonymous.css', '']]);
+        })()
+        """#) as? Bool
+        expect(passed == true, "only transformed imports recover; native authored media and layer identity stay intact")
+    }
+
     static func nativeXHRAbort() async throws {
         let cases = ["new-abort", "opened-abort-send", "active-abort-success", "active-abort-failure",
                      "active-abort-arraybuffer", "active-abort-resend", "opened-abort-send-abort", "rs2-abort", "abort-rs4-open", "abort-rs4-open-send",
