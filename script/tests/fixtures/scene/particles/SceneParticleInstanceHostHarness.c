@@ -263,6 +263,20 @@ static size_t prefix_count;
 static MWXSceneQuickJSResult emission(void *opaque, MWXSceneQuickJSOwner *owner,
     const MWXSceneQuickJSParticlePlaybackCommand *command, MWXSceneQuickJSParticlePlaybackState *projection) {
     (void)opaque;
+    MWXSceneQuickJSParticleTransform direct = {0}, fallback = {0};
+    const MWXSceneQuickJSResult x = mwx_scene_quickjs_owner_particle_transform(owner, command->layer_id, 0, &direct);
+    const MWXSceneQuickJSResult y = mwx_scene_quickjs_owner_particle_transform(owner, command->layer_id, UINT32_MAX, &fallback);
+    const double expected = prefix_count == 0 ? 2.5 : 6.25;
+    check(x == MWX_SCENE_QUICKJS_OK && y == x &&
+        memcmp(direct.origin, fallback.origin, sizeof(direct.origin)) == 0 &&
+        memcmp(direct.scale, fallback.scale, sizeof(direct.scale)) == 0 &&
+        memcmp(direct.angles, fallback.angles, sizeof(direct.angles)) == 0 &&
+        direct.origin[0] == expected, "emit prefix typed transform and old search agree");
+    check(mwx_scene_quickjs_owner_particle_transform(owner, 999, 0, &direct) == MWX_SCENE_QUICKJS_STALE_OWNER,
+        "an authored slot cannot authorize another identity");
+    MWXSceneQuickJSParticleTransform wrong = {0};
+    check(mwx_scene_quickjs_owner_particle_transform(owner, command->layer_id, 1, &wrong) == x &&
+        wrong.origin[0] == expected, "foreign live slot falls back to original lookup");
     if (prefix_count >= 2) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
     MWXSceneQuickJSResult result = mwx_scene_quickjs_owner_particle_instance_alpha(
         owner, command->layer_id, &prefix[prefix_count]);
@@ -272,14 +286,17 @@ static MWXSceneQuickJSResult emission(void *opaque, MWXSceneQuickJSOwner *owner,
 
 static void test_prefix(MWXSceneQuickJSDomain *domain) {
     MWXSceneQuickJSOwner *owner = make_owner(domain,
-        "export function update(v){thisLayer.instance.alpha=.25;thisLayer.emitParticles(1);"
-        "thisLayer.instance.alpha=.75;thisLayer.emitParticles(1);return v;}" );
+        "export function update(v){thisLayer.origin=new Vec3(2.5,0,0);thisLayer.instance.alpha=.25;thisLayer.emitParticles(1);"
+        "thisLayer.origin=new Vec3(6.25,0,0);thisLayer.instance.alpha=.75;thisLayer.emitParticles(1);return v;}" );
     if (owner == NULL) return;
     mwx_scene_quickjs_domain_begin_particle_frame(domain, emission, NULL, NULL, 1000, 1024);
     double output;
     check(update(owner, 7, 0, &output) == MWX_SCENE_QUICKJS_OK &&
         prefix_count == 2 && prefix[0] == .25 && prefix[1] == .75, "emit captures each setter prefix");
     double alpha;
+    MWXSceneQuickJSParticleTransform inactive = {0};
+    check(mwx_scene_quickjs_owner_particle_transform(owner, 42, 0, &inactive) == MWX_SCENE_QUICKJS_STALE_OWNER,
+        "an authored slot cannot be read after callback exits");
     check(mwx_scene_quickjs_owner_particle_instance_alpha(owner, 42, &alpha) == MWX_SCENE_QUICKJS_STALE_OWNER,
         "native getter unavailable outside callback");
     mwx_scene_quickjs_owner_discard_layer_mutations(owner);
