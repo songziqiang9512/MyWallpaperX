@@ -30,136 +30,142 @@ nonisolated enum SceneScriptOwnerEffectsRuntimeValidation {
         puppetAnimationRuntime: ScenePuppetAnimationPlaybackRuntime? = nil
     ) -> [SceneScriptOwnerEffectsRuntimeFailure] {
         var failures: [SceneScriptOwnerEffectsRuntimeFailure] = []
-        let puppetOwners = effects.filter {
-            !$0.puppetAnimationCommands.isEmpty || $0.puppetAnimationCallbackRegistrations != 0
+        var puppetCommandCount = 0
+        var textureAnimationCommandCount = 0
+        var mediaCommandCount = 0
+        var hasPuppetAnimation = false
+        var hasPuppetBone = false
+        var hasTimeline = false
+        // Count and classify the immutable owner batch once. A signed Puppet
+        // registration total may cancel out, so it cannot stand in for presence.
+        for owner in effects {
+            puppetCommandCount += owner.puppetAnimationCommands.count
+            puppetCommandCount += owner.puppetAnimationCallbackRegistrations
+            textureAnimationCommandCount += owner.textureAnimationCommands.count
+            mediaCommandCount += owner.mediaPlaybackCommands.count
+            hasPuppetAnimation = hasPuppetAnimation || !owner.puppetAnimationCommands.isEmpty
+                || owner.puppetAnimationCallbackRegistrations != 0
+            hasPuppetBone = hasPuppetBone || !owner.puppetBoneMutations.isEmpty
+            hasTimeline = hasTimeline || !owner.animationMutations.isEmpty
         }
-        let puppetCommandCount = puppetOwners.reduce(0) {
-            $0 + $1.puppetAnimationCommands.count + $1.puppetAnimationCallbackRegistrations
-        }
-        for owner in puppetOwners {
-            let reason: String?
-            if owner.puppetAnimationCallbackRegistrations < 0 {
-                reason = "invalid Puppet animation callback registration count"
-            } else if puppetCommandCount > 64 {
-                reason = "frame Puppet animation command budget exceeded"
-            } else if let puppetAnimationRuntime {
-                let requiresSource = owner.puppetAnimationCallbackRegistrations != 0
-                    || owner.puppetAnimationCommands.contains {
-                        if case .setVisible = $0.action { return true }
-                        return false
-                    }
-                let validation: Result<Void, ScenePuppetAnimationPlaybackRuntime.Failure>?
-                if requiresSource {
-                    validation = ScenePuppetAnimationPropertyTarget.source(for: owner.ownerTarget).map { source in
-                        puppetAnimationRuntime.validate(owner.puppetAnimationCommands,
-                            sourceLayerID: source.layerID, sourceAnimationLayerID: source.animationLayerID,
+        if hasPuppetAnimation {
+            for owner in effects where !owner.puppetAnimationCommands.isEmpty
+                || owner.puppetAnimationCallbackRegistrations != 0 {
+                let reason: String?
+                if owner.puppetAnimationCallbackRegistrations < 0 {
+                    reason = "invalid Puppet animation callback registration count"
+                } else if puppetCommandCount > 64 {
+                    reason = "frame Puppet animation command budget exceeded"
+                } else if let puppetAnimationRuntime {
+                    let requiresSource = owner.puppetAnimationCallbackRegistrations != 0
+                        || owner.puppetAnimationCommands.contains {
+                            if case .setVisible = $0.action { return true }
+                            return false
+                        }
+                    let validation: Result<Void, ScenePuppetAnimationPlaybackRuntime.Failure>?
+                    if requiresSource {
+                        validation = ScenePuppetAnimationPropertyTarget.source(for: owner.ownerTarget).map { source in
+                            puppetAnimationRuntime.validate(owner.puppetAnimationCommands,
+                                sourceLayerID: source.layerID, sourceAnimationLayerID: source.animationLayerID,
+                                frameIndex: timing.frameIndex)
+                        }
+                    } else {
+                        validation = puppetAnimationRuntime.validate(owner.puppetAnimationCommands,
                             frameIndex: timing.frameIndex)
                     }
-                } else {
-                    validation = puppetAnimationRuntime.validate(owner.puppetAnimationCommands,
-                        frameIndex: timing.frameIndex)
-                }
-                if let validation {
-                    switch validation {
-                    case .success: reason = nil
-                    case let .failure(failure): reason = String(describing: failure)
+                    if let validation {
+                        switch validation {
+                        case .success: reason = nil
+                        case let .failure(failure): reason = String(describing: failure)
+                        }
+                    } else {
+                        reason = "Puppet visibility and ended callbacks require a prepared nested owner"
                     }
-                } else {
-                    reason = "Puppet visibility and ended callbacks require a prepared nested owner"
-                }
-            } else { reason = "Puppet animation runtime unavailable" }
-            if let reason {
-                failures.append(.init(ownerTarget: owner.ownerTarget, subsystem: .puppetAnimation,
-                    commandCount: owner.puppetAnimationCommands.count
-                        + owner.puppetAnimationCallbackRegistrations, reason: reason))
-            }
-        }
-        for owner in effects where !owner.puppetBoneMutations.isEmpty {
-            let ownerLayerID: Int? = {
-                switch owner.ownerTarget {
-                case .camera(.origin): return owner.sourceLayerID
-                case let .layer(id, _), let .text(id, _), let .particle(id, _),
-                     let .effectConstant(id, _, _, _), let .effectVisibility(id, _),
-                     let .scriptInstanceProperty(id, _): return id
-                default: return nil
-                }
-            }()
-            let valid = ownerLayerID != nil && owner.puppetBoneMutations.allSatisfy {
-                guard $0.layerID == ownerLayerID && $0.boneIndex >= 0 else { return false }
-                switch $0.operation {
-                case let .matrix(matrix): return matrix.count == 16 && matrix.allSatisfy { Float($0).isFinite }
-                case let .impulse(value):
-                    let vector = SIMD3<Float>(value)
-                    return vector.x.isFinite && vector.y.isFinite && vector.z.isFinite
+                } else { reason = "Puppet animation runtime unavailable" }
+                if let reason {
+                    failures.append(.init(ownerTarget: owner.ownerTarget, subsystem: .puppetAnimation,
+                        commandCount: owner.puppetAnimationCommands.count
+                            + owner.puppetAnimationCallbackRegistrations, reason: reason))
                 }
             }
-            if !valid {
-                failures.append(.init(
-                    ownerTarget: owner.ownerTarget,
-                    subsystem: .puppetBone,
-                    commandCount: owner.puppetBoneMutations.count,
-                    reason: "invalid Puppet bone mutation identity or payload"
-                ))
-            }
         }
-        for owner in effects where !owner.animationMutations.isEmpty {
-            if case let .failure(failure) = timelineRuntime.validate(
-                owner.animationMutations,
-                sceneTime: timing.sceneTime
-            ) {
-                failures.append(.init(
-                    ownerTarget: owner.ownerTarget,
-                    subsystem: .animation,
-                    commandCount: owner.animationMutations.count,
-                    reason: String(describing: failure)
-                ))
-            }
-        }
-
-        let textureAnimationOwners = effects.filter {
-            !$0.textureAnimationCommands.isEmpty
-        }
-        let textureAnimationCommandCount = textureAnimationOwners.reduce(0) {
-            $0 + $1.textureAnimationCommands.count
-        }
-        if textureAnimationCommandCount > 64 {
-            failures.append(contentsOf: textureAnimationOwners.map { owner in
-                .init(
-                    ownerTarget: owner.ownerTarget,
-                    subsystem: .textureAnimation,
-                    commandCount: owner.textureAnimationCommands.count,
-                    reason: "frame texture animation command budget exceeded"
-                )
-            })
-        } else {
-            for owner in textureAnimationOwners {
-                if case let .failure(failure) = textureAnimationRuntime.validate(owner.textureAnimationCommands) {
+        if hasPuppetBone {
+            for owner in effects where !owner.puppetBoneMutations.isEmpty {
+                let ownerLayerID: Int? = {
+                    switch owner.ownerTarget {
+                    case .camera(.origin): return owner.sourceLayerID
+                    case let .layer(id, _), let .text(id, _), let .particle(id, _),
+                         let .effectConstant(id, _, _, _), let .effectVisibility(id, _),
+                         let .scriptInstanceProperty(id, _): return id
+                    default: return nil
+                    }
+                }()
+                let valid = ownerLayerID != nil && owner.puppetBoneMutations.allSatisfy {
+                    guard $0.layerID == ownerLayerID && $0.boneIndex >= 0 else { return false }
+                    switch $0.operation {
+                    case let .matrix(matrix): return matrix.count == 16 && matrix.allSatisfy { Float($0).isFinite }
+                    case let .impulse(value):
+                        let vector = SIMD3<Float>(value)
+                        return vector.x.isFinite && vector.y.isFinite && vector.z.isFinite
+                    }
+                }
+                if !valid {
                     failures.append(.init(
                         ownerTarget: owner.ownerTarget,
-                        subsystem: .textureAnimation,
-                        commandCount: owner.textureAnimationCommands.count,
+                        subsystem: .puppetBone,
+                        commandCount: owner.puppetBoneMutations.count,
+                        reason: "invalid Puppet bone mutation identity or payload"
+                    ))
+                }
+            }
+        }
+        if hasTimeline {
+            for owner in effects where !owner.animationMutations.isEmpty {
+                if case let .failure(failure) = timelineRuntime.validate(
+                    owner.animationMutations,
+                    sceneTime: timing.sceneTime
+                ) {
+                    failures.append(.init(
+                        ownerTarget: owner.ownerTarget,
+                        subsystem: .animation,
+                        commandCount: owner.animationMutations.count,
                         reason: String(describing: failure)
                     ))
                 }
             }
         }
-
-        let mediaOwners = effects.filter { !$0.mediaPlaybackCommands.isEmpty }
-        let mediaCommandCount = mediaOwners.reduce(0) {
-            $0 + $1.mediaPlaybackCommands.count
+        if textureAnimationCommandCount != 0 {
+            for owner in effects where !owner.textureAnimationCommands.isEmpty {
+                let reason: String
+                if textureAnimationCommandCount > 64 {
+                    reason = "frame texture animation command budget exceeded"
+                } else if case let .failure(failure) = textureAnimationRuntime.validate(owner.textureAnimationCommands) {
+                    reason = String(describing: failure)
+                } else {
+                    continue
+                }
+                failures.append(.init(
+                    ownerTarget: owner.ownerTarget,
+                    subsystem: .textureAnimation,
+                    commandCount: owner.textureAnimationCommands.count,
+                    reason: reason
+                ))
+            }
         }
+
+        guard mediaCommandCount != 0 else { return failures }
         if mediaCommandCount > 64 {
-            failures.append(contentsOf: mediaOwners.map { owner in
-                .init(
+            for owner in effects where !owner.mediaPlaybackCommands.isEmpty {
+                failures.append(.init(
                     ownerTarget: owner.ownerTarget,
                     subsystem: .mediaPlayback,
                     commandCount: owner.mediaPlaybackCommands.count,
                     reason: "frame media playback command budget exceeded"
-                )
-            })
+                ))
+            }
             return failures
         }
-        for owner in mediaOwners {
+        for owner in effects where !owner.mediaPlaybackCommands.isEmpty {
             let video = owner.mediaPlaybackCommands.filter { $0.destination == .videoTexture }
             let sound = owner.mediaPlaybackCommands.filter { $0.destination == .soundLayer }
             var reason: String?
