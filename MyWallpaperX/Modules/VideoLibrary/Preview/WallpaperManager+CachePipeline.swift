@@ -74,8 +74,9 @@ extension WallpaperManager {
         return (asset, true)
     }
 
-    func generateThumbnail(for url: URL, request: ThumbnailRequest? = nil, completion: @escaping (VideoThumbnailAsset?) -> Void) {
-        let generation = currentCacheGeneration()
+    func generateThumbnail(for url: URL, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil,
+                           completion: @escaping (VideoThumbnailAsset?) -> Void) {
+        let generation = expectedGeneration ?? currentCacheGeneration()
         let normalized = normalizedPath(url.path)
         let key = cacheKey(forNormalizedPath: normalized)
         generateThumbnail(forNormalizedPath: normalized, key: key, request: request, expectedGeneration: generation,
