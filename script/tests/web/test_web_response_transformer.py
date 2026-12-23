@@ -30,7 +30,7 @@ def remote_stylesheet_behavior_script(production: str, debug: bool) -> str:
     """Execute the Swift-composed recovery script against controlled DOM/events."""
     return r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
-function page(layer = null) {
+function page(layer = null, authoredRel = 'stylesheet') {
   let clock = 0, clockCalls = 0, nextTimer = 0, mutation;
   const timers = new Map(), scheduled = [], logs = [], capturedStates = [];
   const links = [], styles = [], documentEvents = new Map();
@@ -49,7 +49,7 @@ function page(layer = null) {
     querySelector() { return null; }
   }
   class Link extends Element {
-    constructor() { super('link'); this.relList = {contains: name => this.rel.split(/\s+/).includes(name)}; }
+    constructor() { super('link'); this.relList = {contains: name => this.rel.split(/[\t\n\f\r ]+/).includes(name)}; }
     get rel() { return this.getAttribute('rel') ?? ''; }
     set rel(value) { this.setAttribute('rel', value); }
     get as() { return this.getAttribute('as') ?? ''; }
@@ -59,7 +59,7 @@ function page(layer = null) {
   }
   const link = new Link();
   link.rel = 'preload'; link.as = 'style'; link.href = 'https://fonts.googleapis.com/original.css';
-  link.setAttribute('data-mwx-deferred-stylesheet', 'stylesheet');
+  link.setAttribute('data-mwx-deferred-stylesheet', authoredRel);
   link.setAttribute('crossorigin', 'anonymous'); link.setAttribute('integrity', 'sha256-authored');
   if (layer !== null) link.setAttribute('data-mwx-import-layer', layer);
   link.isConnected = true; links.push(link);
@@ -118,6 +118,14 @@ assert.equal(waiting.state().phase, 'applied');
 assert.equal(waiting.link.rel, 'stylesheet'); assert.equal(waiting.timers.size, 0);
 assert.equal(waiting.logs.some(log => log.type === 'resource.remote-stylesheet.recovered'), DEBUG);
 assert.equal(waiting.logs.length > 0, DEBUG, 'Release has no logger even when a native log handler exists');
+
+const compoundRel = page(null, 'one\u00a0two \u0301other stylesheet');
+compoundRel.link.rel = 'one\u00a0two \u0301other preload';
+compoundRel.link.sheet = {}; compoundRel.fire('load');
+assert.equal(compoundRel.state().phase, 'applied');
+assert.equal(compoundRel.link.rel, 'one\u00a0two \u0301other stylesheet');
+assert.equal(compoundRel.link.relList.contains('one\u00a0two'), true);
+assert.equal(compoundRel.link.relList.contains('two'), false);
 
 const retry = page(); retry.fire('error');
 assert.equal(retry.state().phase, 'waiting-retry');
@@ -253,6 +261,31 @@ class WebResponseTransformerTests(unittest.TestCase):
                            "stylesheet boundary repair must not rewrite a transformed tag twice")
                 }
             }
+
+            let customMarkup = [
+                #"<link_theme-preview rel='stylesheet' href='https://fonts.googleapis.com/component' data-author='🦋'></link_theme-preview>"#,
+                "<link\u{2002}theme-card rel='stylesheet' href='https://fonts.googleapis.com/component'>",
+                #"<script_module-view></script_module-view>"#,
+                #"<style_theme-card></style_theme-card>"#,
+                #"<title主题-card></title主题-card>"#,
+                #"<script>const text = '</script_preview><link rel=stylesheet href=https://fonts.googleapis.com/not-a-tag>';</script>"#
+            ]
+            for custom in customMarkup {
+                let before = signature + Data((custom + fixtureFont).utf8)
+                let expected = signature + Data((custom + fixtureResult).utf8)
+                expect(WebWallpaperResponseTransformer.transform(before, kind: .html) == expected,
+                       "only exact HTML tag names control raw text or stylesheet rewriting: \(custom)")
+            }
+            for space in ["\u{00a0}", "\u{2003}", "\u{000b}"] {
+                let original = Data("<link rel='legacy\(space)stylesheet' href='http://fonts.googleapis.com/not-a-token'>".utf8)
+                expect(WebWallpaperResponseTransformer.transform(original, kind: .html) == original,
+                       "non-HTML whitespace does not introduce a stylesheet relationship")
+            }
+            let relWithNBSP = Data("<link rel='one\u{00a0}two\t \u{0301}other\u{000c}stylesheet' href='http://fonts.googleapis.com/real'>".utf8)
+            let sameTokens = Data(("<link rel='one\u{00a0}two \u{0301}other preload' href='https://fonts.googleapis.com/real'" +
+                " as=\"style\" data-mwx-deferred-stylesheet=\"one\u{00a0}two \u{0301}other stylesheet\">").utf8)
+            expect(WebWallpaperResponseTransformer.transform(relWithNBSP, kind: .html) == sameTokens,
+                   "real ASCII separators admit the stylesheet without changing its neighboring token")
 
             print("response-encoding-pass")
         '''
