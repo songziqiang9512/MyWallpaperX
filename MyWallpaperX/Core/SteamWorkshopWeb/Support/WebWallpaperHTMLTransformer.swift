@@ -191,7 +191,7 @@ enum WebWallpaperHTMLTransformer {
     }
 
     private static func rewriteLinkTag(_ tag: String) -> String? {
-        guard let attributes = parseAttributes(in: tag),
+        guard let (attributes, terminalAttributeIsUnquoted) = parseAttributes(in: tag),
               let hrefAttribute = attributes["href"],
               let href = hrefAttribute.value,
               let hrefValueRange = hrefAttribute.valueRange,
@@ -238,13 +238,15 @@ enum WebWallpaperHTMLTransformer {
         for replacement in replacements.sorted(by: { $0.range.location > $1.range.location }) {
             mutableTag.replaceCharacters(in: replacement.range, with: replacement.value)
         }
-        let closingOffset = mutableTag.hasSuffix("/>") ? mutableTag.length - 2 : mutableTag.length - 1
+        // An adjacent slash belongs to the final unquoted attribute, not to the tag closing syntax.
+        let closingWidth = !terminalAttributeIsUnquoted && mutableTag.hasSuffix("/>") ? 2 : 1
+        let closingOffset = mutableTag.length - closingWidth
         let marker = " as=\"style\" data-mwx-deferred-stylesheet=\"\(escapeAttribute(originalRel))\""
         mutableTag.insert(marker, at: closingOffset)
         return mutableTag as String
     }
 
-    private static func parseAttributes(in tag: String) -> [String: Attribute]? {
+    private static func parseAttributes(in tag: String) -> ([String: Attribute], terminalAttributeIsUnquoted: Bool)? {
         let source = tag as NSString
         guard source.length >= 6,
               WebWallpaperTextMatching.hasPrefix("<link", in: source, at: 0, caseInsensitive: true) else {
@@ -252,6 +254,7 @@ enum WebWallpaperHTMLTransformer {
         }
 
         var attributes: [String: Attribute] = [:]
+        var terminalAttributeIsUnquoted = false
         var index = 5
         let contentEnd = source.length - 1
         while index < contentEnd {
@@ -298,6 +301,7 @@ enum WebWallpaperHTMLTransformer {
                 }
                 valueEnd = index
                 guard valueEnd > valueStart else { return nil }
+                terminalAttributeIsUnquoted = valueEnd == contentEnd
             }
             let valueRange = NSRange(location: valueStart, length: valueEnd - valueStart)
             attributes[name] = Attribute(
@@ -305,7 +309,7 @@ enum WebWallpaperHTMLTransformer {
                 valueRange: valueRange
             )
         }
-        return attributes
+        return (attributes, terminalAttributeIsUnquoted)
     }
 
     private static func normalizedGoogleFontHref(_ href: String) -> String? {

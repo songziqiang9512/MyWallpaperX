@@ -95,6 +95,7 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
         capability: SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability,
         lease: SceneGraphRenderTargetLease,
         frame: SceneResolvedMaterialFrameSnapshot,
+        namedDependencyTextures: inout SceneFrameTextureRegistrySnapshot?,
         frameInputs: SceneResolvedMaterialRuntimeBridge.FrameInputs,
         terminalReplayTarget: MTLTexture?,
         terminalReplayBlendMode: Int,
@@ -145,16 +146,31 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
                 boundedDetail: nil, rejection: .graphStructureRejected))
         }
         let dependencyInputs = frameInputs.dependencyEffects
-        var dependencyFrame = frame
-        for dependency in dependencyInputs {
-            guard dependency.frameEpoch > 0,
-                  let resource = dependency.reservedMaterialResource,
-                  let replacement = frameTextureSnapshot(
-                    dependencyFrame,
-                    overlaying: dependency.namedReference,
-                    resource: resource,
-                    frameEpoch: dependency.frameEpoch
-                  ) else { return .failure(.graphPublicationRejected) }
+        let dependencyFrame: SceneResolvedMaterialFrameSnapshot
+        if dependencyInputs.isEmpty {
+            dependencyFrame = frame
+        } else {
+            var textures: SceneFrameTextureRegistrySnapshot
+            if let namedDependencyTextures {
+                textures = namedDependencyTextures
+            } else {
+                textures = frame.textureRegistrySnapshot
+                for dependency in dependencyInputs {
+                    guard dependency.frameEpoch > 0, dependency.frameEpoch == textures.frameEpoch,
+                          let resource = dependency.reservedMaterialResource,
+                          let replacement = textures.overlayingNamedLayerTarget(
+                            dependency.namedReference, resource: resource
+                          ) else { return .failure(.graphPublicationRejected) }
+                    textures = replacement
+                }
+                // The same input and base are used by later active stages of this prepare.
+                if stageIndex + 1 < capability.stages.count {
+                    namedDependencyTextures = textures
+                }
+            }
+            guard let replacement = frame.replacingTextureSnapshot(textures) else {
+                return .failure(.graphPublicationRejected)
+            }
             dependencyFrame = replacement
         }
         let preparedExecution = lease.table.capabilityID == nil ? nil : lease.table.preparedExecution
@@ -750,20 +766,6 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
         return token == resource.token.rawValue
     }
 
-    private func frameTextureSnapshot(
-        _ frame: SceneResolvedMaterialFrameSnapshot,
-        overlaying reference: SceneNamedTextureReference,
-        resource: SceneFrameTextureResource,
-        frameEpoch: UInt64
-    ) -> SceneResolvedMaterialFrameSnapshot? {
-        let snapshot = frame.textureRegistrySnapshot
-        guard snapshot.frameEpoch == frameEpoch,
-              let replacement = snapshot.overlayingNamedLayerTarget(
-                reference,
-                resource: resource
-              ) else { return nil }
-        return frame.replacingTextureSnapshot(replacement)
-    }
 }
 
 #if DEBUG

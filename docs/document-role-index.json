@@ -303,7 +303,7 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b4e07d8dde0fce22b367b65445bcc1eefd11e4e34e79a6264a11a599342e5fb0",
+        "sourceSHA256": "a380206b4d9f298f241e3766dcf496f2cee0c97ad42dfeb5d557a9463069c929",
         "method": "document_registry --audit + document_health --check",
         "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
@@ -914,10 +914,10 @@
       "lastReviewed": "2026-12-22",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2dd3931b68696706ba9ddf1f05f696696e1d7595de5c3552eecf7074c370a0a1",
+        "sourceSHA256": "3697454564f775280f7a95a6a48452d73b994bbd6b54eb066039728b7abce7b6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权；SceneScript 已安装图层 catalog 的冷准备值复用；准备队列、启动回执与活动 Session 的持有边界；SceneScript 实时快照的固定三分量与同步原生拷贝；聚光锥在冷准备完成准入、共享数值计划与释放原始证据；向量构造期描述符、相机原点及 Cursor 归属。另核基础材质和 Graph 系统纹理需求的单一逐帧发布。 另核媒体封面统一用途状态与旧帧寿命。另核无封面时 effect 初始投影与启动准入共用一次作者 owner 分类。 另核粒子子系统单一模板值表与有序位置路由。 另核 SceneScript Swift owner 的作者行借用、位置索引、退休及原身份。 另核光标帧按 owner 汇聚及原提交、失败和顺序。 另核媒体协调器使用唯一有序 owner 效果序列，值及提交/撤销归属不变。 另核逐层世界矩阵固定16值、同步拷贝及原提交/撤销。 另核粒子命令按实际 owner 聚合与原固定点、预算及顺序。 另核同次屏准备共享初始粒子图层索引和变换，独立模拟与失效次序不变。 另核 String 每帧选择性回执回滚和已退役动态 owner。 另核同一帧无准入增量时复用已解析的初步快照。 另核 SceneScript 同次准入仅为已变化的拓扑收集退休和准备文字出生回执，仍保留净零资源出生。",
-        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。SceneScript 已安装图层冷准备及多屏代次需 Apple 原生复核。Session 内存结论为 Linux 隔离持有测试；macOS 首帧、实际内存和多屏待验。本次三分量通过 Linux 受控 Swift/C QuickJS；macOS 多屏、Metal 帧交付与实际观感待验；聚光原生画面、实际占用与增量加屏待验；向量描述符持有期及 Cursor/相机原点用 Linux 受控 QuickJS，macOS 构建和实际占用待验。系统纹理当前复核 Linux Swift 状态与精确用途；Metal 实际媒体刷新、回滚及多屏待验。 媒体封面状态为 Linux 受控 Swift/GCD 对照，ImageIO、原生像素和暂停多屏待验。初始 owner 用 Linux 作者解析和受控可见性，macOS 实际无封面首帧及接入封面待验。 子模板对照仅 Linux 实际 CPU/受控渲染边界；macOS Metal 像素与多屏生命周期待验。 作者行仅 Linux Swift 行为及持有数据对照；Apple App 首帧、跨屏及内存足迹待验。 光标汇聚由 Linux Swift/C QuickJS 的受控帧验证；macOS 点击、跨屏拖拽、实际 Metal 提交与媒体画面待补。 媒体事务仅 Linux Swift/C QuickJS 复核；原生构建、Metal 和实际音视频墙纸待验。 世界矩阵仅 Linux Swift/C QuickJS 与受控 SIMD，Apple SIMD、Metal、多屏实景和进程实测待验。 粒子命令预检仅在 Linux Swift 受控验证；原生 SceneScript 实际发射、失败回退与多屏同步待验。 粒子共享准备为 Linux 受控 Swift/SIMD；M4 真多屏首帧、热插拔和进程足迹待验。 String 回执由 Linux Swift/QuickJS 受控验证；Mac 原生 Scene、多屏和帧时待验。 帧 overlay 为 Linux typed resolver 隔离验证；macOS Scene 实际呈现、多屏与交互帧时间待验。 动态图层回执为 Linux Swift/C QuickJS 行为与 CPU 档位对照；实际 macOS 动态克隆、Metal 呈现与多屏尚待验证。"
+        "scope": "播放状态与设置归属和测试输入；Puppet Single 创建清单的冷准备与实例共享；SceneScript fallback 的原生生产条件与帧 schema 所有权；SceneScript 已安装图层 catalog 的冷准备值复用；准备队列、启动回执与活动 Session 的持有边界；SceneScript 实时快照的固定三分量与同步原生拷贝；聚光锥在冷准备完成准入、共享数值计划与释放原始证据；向量构造期描述符、相机原点及 Cursor 归属。另核基础材质和 Graph 系统纹理需求的单一逐帧发布。 另核媒体封面统一用途状态与旧帧寿命。另核无封面时 effect 初始投影与启动准入共用一次作者 owner 分类。 另核粒子子系统单一模板值表与有序位置路由。 另核 SceneScript Swift owner 的作者行借用、位置索引、退休及原身份。 另核光标帧按 owner 汇聚及原提交、失败和顺序。 另核媒体协调器使用唯一有序 owner 效果序列，值及提交/撤销归属不变。 另核逐层世界矩阵固定16值、同步拷贝及原提交/撤销。 另核粒子命令按实际 owner 聚合与原固定点、预算及顺序。 另核同次屏准备共享初始粒子图层索引和变换，独立模拟与失效次序不变。 另核 String 每帧选择性回执回滚和已退役动态 owner。 另核同一帧无准入增量时复用已解析的初步快照。 另核 SceneScript 同次准入仅为已变化的拓扑收集退休和准备文字出生回执，仍保留净零资源出生。 另核 SceneScript 非图层命令类别预检、原预算与拒绝次序。 另核同一 Graph prepare 按执行 stage 复用已准入 named 基础纹理视图、节点另叠现状。",
+        "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。Puppet 配套验证为 CPU 准备和实例注册；Apple SIMD、Scene 原生多屏与克隆实际播放待验。Script fallback 的端到端 App 启动仍需原生验证。SceneScript 已安装图层冷准备及多屏代次需 Apple 原生复核。Session 内存结论为 Linux 隔离持有测试；macOS 首帧、实际内存和多屏待验。本次三分量通过 Linux 受控 Swift/C QuickJS；macOS 多屏、Metal 帧交付与实际观感待验；聚光原生画面、实际占用与增量加屏待验；向量描述符持有期及 Cursor/相机原点用 Linux 受控 QuickJS，macOS 构建和实际占用待验。系统纹理当前复核 Linux Swift 状态与精确用途；Metal 实际媒体刷新、回滚及多屏待验。 媒体封面状态为 Linux 受控 Swift/GCD 对照，ImageIO、原生像素和暂停多屏待验。初始 owner 用 Linux 作者解析和受控可见性，macOS 实际无封面首帧及接入封面待验。 子模板对照仅 Linux 实际 CPU/受控渲染边界；macOS Metal 像素与多屏生命周期待验。 作者行仅 Linux Swift 行为及持有数据对照；Apple App 首帧、跨屏及内存足迹待验。 光标汇聚由 Linux Swift/C QuickJS 的受控帧验证；macOS 点击、跨屏拖拽、实际 Metal 提交与媒体画面待补。 媒体事务仅 Linux Swift/C QuickJS 复核；原生构建、Metal 和实际音视频墙纸待验。 世界矩阵仅 Linux Swift/C QuickJS 与受控 SIMD，Apple SIMD、Metal、多屏实景和进程实测待验。 粒子命令预检仅在 Linux Swift 受控验证；原生 SceneScript 实际发射、失败回退与多屏同步待验。 粒子共享准备为 Linux 受控 Swift/SIMD；M4 真多屏首帧、热插拔和进程足迹待验。 String 回执由 Linux Swift/QuickJS 受控验证；Mac 原生 Scene、多屏和帧时待验。 帧 overlay 为 Linux typed resolver 隔离验证；macOS Scene 实际呈现、多屏与交互帧时间待验。 动态图层回执为 Linux Swift/C QuickJS 行为与 CPU 档位对照；实际 macOS 动态克隆、Metal 呈现与多屏尚待验证。 非图层预检为隔离的 Swift 命令和运行时对照；macOS 实际音像、Metal 与多屏待验。 Graph named 为 Linux Swift 原资源元数据、受控 Metal 属性载体及局部耗时；Metal 画面、原生多屏与帧耗时待验。"
       }
     },
     {
@@ -1190,9 +1190,9 @@
       "lastReviewed": "2026-12-22",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e7c8adbfde5f54949bb6834307820352e0e80986e6afdd8346be5ccfd0018e34",
+        "sourceSHA256": "e0a35d7d1819f43da32102d77844f5565b4d9622966a6c98faf80ebdfa54f559",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。 核对启动属性种子向当前值一次交接及晚注册重放。 核对同一 WebKit 持久 store 删除凭据跨宽限期、在用重试和异步枚举；恢复后重新删除隔离旧回执。",
+        "scope": "复核作品准备与空宿主寿命、替换退出及旧输出恢复的顺序，以及显示重建、启动失败、非活动 Space、激活失效、音量投影及已关闭 AudioContext 的退役边界。 复核原生媒体门启动与可观察群组确认的单一归属。 复核按已核 cohort 顺序只判定一次的可见性及非活动 Space 优先路径。 复核原生媒体回执同步重入、销毁与导航边界。 复核迟到频谱与租约 challenge 不持已退文档。 复核 hello 与系统歌曲信息的迟到回执及已编码快照释放。 核对 WebContent 终止与本屏旧导航完成的顺序。 核对冷 HTML 只寻找仍有候选的范围，保留标签完整读取与原始文本。 核对启动属性种子向当前值一次交接及晚注册重放。 核对同一 WebKit 持久 store 删除凭据跨宽限期、在用重试和异步枚举；恢复后重新删除隔离旧回执。 核对字体链接的无引号属性与独立闭合斜杠，Linux 双档源实跑；不替代 WebKit 原生显示。",
         "limitations": "Linux 以真实恢复定时器、父端控制及受控进程回执对照；未验 macOS 原生 WebKit 进程、实际声音或出画。启动种子仅验 Node 文档对象所有权，原生多屏 WebContent footprint 待验。 回收验证使用 Linux Swift 与受控 WebKit 回执；实际 WKWebsiteDataStore、30 秒真实宽限期和真实设备上的持久数据留存仍待验。"
       }
     },

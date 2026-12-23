@@ -24,11 +24,12 @@ class SteamLibraryInteractionTests(unittest.TestCase):
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
         records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
         downloads = (CORE / 'Downloads/SteamWorkshopService+Downloads.swift').read_text()
+        support = (CORE / 'SteamWorkshopServiceSupport.swift').read_text()
         scene_project = (ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Format/SceneProject.swift').read_text()
         harness = r'''
 import AppKit
 import Combine
-''' + method(models, 'nonisolated enum SteamWorkshopDownloadContentType:') + r'''
+''' + method(models, 'nonisolated enum SteamWorkshopDownloadContentType:') + '\n' + method(support, 'enum SteamWorkshopDownloadStop {') + r'''
 nonisolated enum SceneProjectLoader {
 ''' + method(scene_project, '    static func scenePackageURL(') + r'''
 }
@@ -45,6 +46,13 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     var downloadError: String?
     var retried: [String] = []
+    var taskCommands: [String] = []
+    var activeDownloadJobKeysByItemID: [String: String] = [:]
+    var activeDownloadTasks: [String: Task<Void, Never>] = [:]
+    var downloadStopByJobKey: [String: SteamWorkshopDownloadStop] = [:]
+    var steamJobItemPayloads: [String: String] = [:]
+    var pausedDownloadItemIDs = Set<String>()
+    var statusMessage = ""
     var source = Source.featured
     var browserEntryChecks = 0, browserSectionEntries = 0
     var browserQuery = "author-query", currentBrowserScrollOffsetY: CGFloat = 317.25
@@ -64,11 +72,13 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     func downloadWorkshopItem(id: String, pageTitle: String) { retried.append(id) }
     func downloadRecord(for id: String) -> URL? { nil }
     func revealItem(_ url: URL) {}
-    func cancelDownloadImmediately(itemID: String, showFeedback: Bool) {}
-    func pauseDownload(itemID: String) {}
-    func resumeDownload(itemID: String) {}
-    func promoteQueuedDownload(itemID: String) {}
-''' + method(downloads, '    func discardFailedDownload(') + '\n' + method(records, '    nonisolated static func localWorkshopContentType(') + '\n' + method(navigation, '    func requestSteamWorkshopBrowserSelection(') + r'''
+    func pauseDownload(itemID: String) { taskCommands.append("pause:" + itemID) }
+    func resumeDownload(itemID: String) { taskCommands.append("resume:" + itemID) }
+    func promoteQueuedDownload(itemID: String) {
+        taskCommands.append("promote:" + itemID)
+        _ = downloadJobStore.promote(workshopItemId: itemID, forAccount: steamAuth.steamId)
+    }
+''' + method(downloads, '    func cancelDownloadImmediately(') + '\n' + method(downloads, '    func discardFailedDownload(') + '\n' + method(records, '    nonisolated static func localWorkshopContentType(') + '\n' + method(navigation, '    func requestSteamWorkshopBrowserSelection(') + r'''
 }
 // Unselected source/file/history effects are recording leaves. The entire
 // generic action dispatcher and real Steam discard/JobStore execute unchanged.
@@ -201,6 +211,57 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         actions.perform(failedRow, action: .removeHistory)
         actions.clearHistory()
         precondition(service.retried == ["3"] && store.job(id: other.id) == other)
+
+        // A rendered row can receive input before the RunLoop delivers the
+        // next JobStore observation. Use the actual persisted queue in between.
+        service.steamAuth.steamId = "A"
+        let oldQueued = job("123456", .queued), formerQueueRow = row(oldQueued, phase: .queued)
+        precondition(store.cancel(id: oldQueued.id) != nil)
+        let replacement = job("123456", .queued)
+        precondition(oldQueued.id != replacement.id && store.job(id: oldQueued.id)?.state == .cancelled)
+        actions.perform(formerQueueRow, action: .promote)
+        precondition(service.taskCommands.isEmpty && store.job(id: replacement.id) == replacement,
+            "a stale queued row cannot promote a different job for the same item")
+        let currentQueueRow = row(replacement, phase: .queued)
+        actions.perform(currentQueueRow, action: .promote)
+        precondition(service.taskCommands == ["promote:123456"]
+            && store.job(id: replacement.id)!.queueOrdinal < replacement.queueOrdinal)
+        precondition(store.apply(.started, toID: replacement.id) != nil)
+        actions.perform(currentQueueRow, action: .cancel)
+        let first = store.job(id: replacement.id)!
+        let firstRow = row(first, phase: .transferring)
+        actions.perform(firstRow, action: .pause)
+        precondition(store.apply(.paused, toID: first.id) != nil)
+        let firstPaused = row(first, phase: .paused)
+        actions.perform(firstPaused, action: .resume)
+        precondition(store.apply(.started, toID: first.id) != nil)
+        let second = store.job(id: first.id)!
+        precondition(second.attempt == first.attempt + 1)
+        actions.perform(firstRow, action: .pause)
+        actions.perform(firstPaused, action: .resume)
+        precondition(service.taskCommands == ["promote:123456", "pause:123456", "resume:123456"],
+            "a resumed job accepts commands for only its current attempt")
+        service.steamAuth.steamId = "B"
+        actions.perform(row(second, phase: .transferring), action: .cancel)
+        precondition(service.taskCommands.count == 3)
+        service.steamAuth.steamId = "A"
+        actions.perform(row(second, phase: .transferring), action: .cancel)
+        precondition(store.job(id: second.id)?.state == .cancelled, "current cancel still stops a job without a worker")
+        let terminalWorker = Task { try? await Task.sleep(nanoseconds: 1_000_000_000); return }
+        let terminalKey = "\(second.id)-\(second.attempt)"
+        defer { terminalWorker.cancel() }
+        service.activeDownloadJobKeysByItemID[second.workshopItemId] = terminalKey
+        service.activeDownloadTasks[terminalKey] = terminalWorker
+        let next = job("123456", .queued)
+        actions.perform(row(second, phase: .transferring), action: .pause)
+        actions.perform(row(second, phase: .paused), action: .resume)
+        precondition(service.taskCommands.count == 3,
+            "the prior terminal job cannot pause or resume a replacement")
+        actions.perform(row(next, phase: .queued), action: .cancel)
+        precondition(store.job(id: next.id)?.state == .cancelled && !terminalWorker.isCancelled,
+            "a newly queued job must not forward cancel to its predecessor's retiring worker")
+        service.cancelDownloadImmediately(itemID: second.workshopItemId, showFeedback: false)
+        precondition(terminalWorker.isCancelled, "internal deletion still stops its explicitly terminal worker")
 
         let shell = WallpaperLibraryWindowComposition()
         shell.establishDirectoryReturnContext()

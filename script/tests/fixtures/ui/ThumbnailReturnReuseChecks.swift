@@ -381,7 +381,7 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
             requests.append(($0, $1, $2, $3))
         })
         func settle(_ controller: SteamWorkshopPreviewPrefetchController) {
-            precondition(pump { !controller.preparationIsRunning && controller.pendingSources == nil }, "source preparation timed out")
+            precondition(pump { controller.activePreparation == nil && controller.pendingSources == nil }, "source preparation timed out")
         }
         let nearby = SteamWorkshopPreviewPrefetchController.Candidate(id: online.id, item: online, record: installed)
         observedPrefetch!.replace(with: [nearby], maxPixelSize: 256)
@@ -428,16 +428,35 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
         }
         precondition(blocked.wait(timeout: .now() + 2) == .success)
         let countBeforeBlocked = requests.count
+        let revokedURL = root.appendingPathComponent("revoked-prefetch.gif")
+        try original.write(to: revokedURL)
+        let revokedItem = item("revoked-prefetch", remote.appendingPathComponent("revoked-prefetch.gif"))
+        let revoked = SteamWorkshopPreviewPrefetchController.Candidate(
+            id: revokedItem.id, item: revokedItem, record: record(revokedItem, preview: revokedURL))
+        let revokedPrimary = "prepared:" + revokedURL.absoluteString
+        let revokedRemote = "prepared:" + revokedItem.previewImageURL!.absoluteString
         let coalesced = SteamWorkshopPreviewPrefetchController(load: { requests.append(($0, $1, $2, $3)) })
-        coalesced.replace(with: [nearby], maxPixelSize: 256)
+        coalesced.replace(with: [revoked], maxPixelSize: 256)
         coalesced.replace(with: [nearby], maxPixelSize: 800)
         coalesced.cancelAll()
         coalesced.replace(with: [nearby], maxPixelSize: 512)
+        let retiredURL = root.appendingPathComponent("retired-prefetch.gif")
+        try original.write(to: retiredURL)
+        let retiredItem = item("retired-prefetch", retiredURL)
+        let retiredKey = "prepared:" + retiredURL.absoluteString
+        var retired: SteamWorkshopPreviewPrefetchController? = SteamWorkshopPreviewPrefetchController(load: {
+            requests.append(($0, $1, $2, $3))
+        })
+        retired!.replace(with: [.init(id: retiredItem.id, item: retiredItem, record: nil)], maxPixelSize: 256)
+        retired = nil
         checks["blockedFileChecksLeaveMainThreadResponsive"] = requests.count == countBeforeBlocked
         release.signal()
         settle(coalesced)
         checks["latestViewportSurvivesHideAndLateSourcePreparation"] = requests.count == countBeforeBlocked + 1
             && requests.last!.1 == 512
+        checks["revokedViewportDoesNotPrepareObsoleteSources"] = ReuseInputObservation.counter.count(revokedPrimary) == 0
+            && ReuseInputObservation.counter.count(revokedRemote) == 0
+        checks["deinitPreventsQueuedSourcePreparation"] = ReuseInputObservation.counter.count(retiredKey) == 0
         coalesced.cancelAll()
 
         do {

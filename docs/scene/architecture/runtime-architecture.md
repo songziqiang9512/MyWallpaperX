@@ -142,6 +142,8 @@ SceneScript 世界矩阵仅在原有快照需要更新时，按原列序转换�
 
 SceneScript 粒子命令预检只为实际发出粒子命令的 owner 汇总预算，不再复制其它 owner 的整份回调集合；同一 owner 的其它回调仍计入原总预算。最多暂存 64 条粒子命令，超预算时保留原拒绝 owner 次序。有效命令仍按原 callback epoch 与序号推进，观察代次、退役与固定点重验不变。
 
+SceneScript 非图层命令预检只对同次有序 owner bundles 汇总一次 Puppet、TEX 与媒体预算，并记录实际发出的命令类别。跳过未出现的类别，不复制各类别的 owner 数组；原 Puppet 动画、骨骼、Timeline、TEX、媒体的拒绝顺序、各类别内 owner 顺序、预算和视频优先于音频的局部校验不变。Puppet 注册正负可抵消，不能用总数判断是否需校验。该分类是每次固定点调用的临时值，不改变原暂停入口、接受后的提交及回滚。
+
 String 程序的逐帧回执只回滚仍拥有 binding 的拒绝 owner；无拒绝时无需扫描或重建 String 的媒体代次、属性回执。已接纳 owner 和输入观察水位不回退；完整恢复仍清理早已退役的动态 owner 回执，计时器及原生句柄寿命不变。
 
 前置与最终 snapshot 有不同消费者，不能合成一个阶段来省调用。camera、visibility、particle、texture command 的当帧/next-frame 边界由各自实际语义决定，不能统一改为立即或下一帧。
@@ -164,6 +166,8 @@ General基准与CameraTransforms相对倍率共用此值求解顺序但保独立
 PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state identity；帧只附当前资源、值和设备/附件事实。HostUniformSchema 做准备分类，UniformEncoder 编码已分类输入。 作者指针 uniform 沿同一帧的屏幕输入发布；内置图层采样/合成不消费局部指针，不另求逆，原 Metal 布局的该槽保留为零。图 TextureIdentity 自带 layer-source 与 input-role 值语义，准备和实际 target/transition 共用。
 
 普通底图 Store 在安装时确认其同层直接发布资格；未改变的已安装资源随帧读取同一份值。帧只处理实际覆盖的动态图像、文字、视频及 source material；原子发布仍须与本批纹理和图层匹配，不把未完整视频发布伪装成 typed ready。被拒绝的替换不得借原候选复活；原 snapshot、Geometry/Sprite 路由和 GPU 生命周期不改。
+
+同一次 Graph prepare 固定本帧 named 预留输入及其底层快照。首个实际执行的 stage 沿原作者顺序完整验证并叠入 named 资源；后续执行 stage 只借这份纹理视图。空、跳过和首次无效输入保留原路径，独立准备／另屏不共享此视图。每个 material 节点仍在该值上分别叠自己的 graph/current/history 资源；命令、接受失败的型别和 GPU pin 不改。
 
 终端 Compositor 从原 DrawRequest 取得尚未被 Program 消费的依赖，不另传同一依赖的单数投影。正常绘制与延后复用共用最终合成；延后复用沿原 ticket 记账已消费的输入，即使当前 request 的依赖向量为空。
 

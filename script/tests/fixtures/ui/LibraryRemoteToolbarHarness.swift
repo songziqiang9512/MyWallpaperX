@@ -27,6 +27,9 @@ enum AuthDisplayState { case online, connecting, awaitingInput, expired, failed,
     @Published var jobs: [SteamDownloadJob] = []
     @Published var history: [SteamDownloadHistoryEntry] = []
     var clearedAccounts: [String] = []
+    func activeJob(forWorkshopItemId itemID: String) -> SteamDownloadJob? {
+        jobs.first { $0.workshopItemId == itemID && $0.isActive }
+    }
     func clearHistory(forAccount account: String? = nil) {
         clearedAccounts.append(account ?? "all-local")
         history = account.map { account in history.filter { $0.accountSteamId != account } } ?? []
@@ -74,7 +77,7 @@ struct ToolbarPreviewItem { var previewImageURL: URL? = nil }
     // BROWSER_PREVIEW_LEAF
     func revealItem(_ record: ToolbarDownloadRecord) {}
     func isDownloadPaused(itemID: String) -> Bool { false }
-    func cancelDownloadImmediately(itemID: String, showFeedback: Bool) {}
+    func cancelDownloadImmediately(itemID: String? = nil, showFeedback: Bool, expectedJob: SteamDownloadJob? = nil) {}
     func pauseDownload(itemID: String) {}
     func resumeDownload(itemID: String) {}
     func promoteQueuedDownload(itemID: String) {}
