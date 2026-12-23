@@ -93,10 +93,10 @@ actor OnlineImageThumbnailRequestCoordinator {
         }
     }
 
-    static let shared = OnlineImageThumbnailRequestCoordinator()
     private let session: WallpaperNetworkSession
     private let scheduler = OnlineImageThumbnailRequestScheduler()
     private var inFlight: [String: InFlightRequest] = [:]
+    private var cacheGeneration = 0
 
     init(session: WallpaperNetworkSession? = nil) {
         if let session { self.session = session; return }
@@ -109,13 +109,16 @@ actor OnlineImageThumbnailRequestCoordinator {
         self.session = WallpaperNetworkSession(configuration: configuration)
     }
 
-    func loadEncodedSource(for source: OnlineImageThumbnailRequest, priority: OnlineImageThumbnailRequestPriority) async -> ThumbnailEncodedSource? {
+    func loadEncodedSource(for source: OnlineImageThumbnailRequest, priority: OnlineImageThumbnailRequestPriority,
+                           generation: Int) async -> ThumbnailEncodedSource? {
         guard source.hasValidTransport else { return nil }
         let consumerID = UUID()
         let key = source.cacheURL.absoluteString
         return await withTaskCancellationHandler {
-            guard !Task.isCancelled else { return nil }
             return await withCheckedContinuation { continuation in
+                guard !Task.isCancelled, generation >= cacheGeneration else { continuation.resume(returning: nil); return }
+                // A post-clear request can reach this actor before the clear message.
+                advanceCacheGeneration(to: generation)
                 if let request = inFlight[key] {
                     request.consumers[consumerID] = continuation
                     if priority == .visible, request.priority.current() == .prefetch {
@@ -157,13 +160,25 @@ actor OnlineImageThumbnailRequestCoordinator {
         }
     }
 
+    func advanceCacheGeneration(to generation: Int) {
+        guard generation > cacheGeneration else { return }
+        cacheGeneration = generation
+        let retired = inFlight
+        inFlight = [:]
+        for request in retired.values { cancel(request) }
+    }
+
     func invalidate(scopeID: String) {
         let keys = inFlight.compactMap { $0.value.scopeID == scopeID ? $0.key : nil }
         for key in keys {
             guard let request = inFlight.removeValue(forKey: key) else { continue }
-            request.task.cancel()
-            request.consumers.values.forEach { $0.resume(returning: nil) }
+            cancel(request)
         }
+    }
+
+    private func cancel(_ request: InFlightRequest) {
+        request.task.cancel()
+        request.consumers.values.forEach { $0.resume(returning: nil) }
     }
 
     private func cancelConsumer(_ id: UUID, forKey key: String) {
@@ -259,7 +274,7 @@ actor OnlineImageThumbnailRequestScheduler {
 // MARK: - 缩略图磁盘缓存
 
 actor OnlineImageThumbnailCache {
-    static let shared = OnlineImageThumbnailCache()
+    static let shared = OnlineImageThumbnailCache(requestCoordinator: .init())
 
     /// Preserve the installed disk-cache namespace across the module rename.
     private let cacheDir: URL = {
@@ -312,7 +327,7 @@ actor OnlineImageThumbnailCache {
     }
     private var scopes: [String: ScopeState] = [:]
     private var invalidatingScopes: [String: Int] = [:]
-    init(requestCoordinator: OnlineImageThumbnailRequestCoordinator = .shared) {
+    init(requestCoordinator: OnlineImageThumbnailRequestCoordinator) {
         self.requestCoordinator = requestCoordinator
         Task { await self.evictExpired() }
     }
@@ -398,13 +413,15 @@ actor OnlineImageThumbnailCache {
     }
 
     /// 清空缓存（内存 + 磁盘）：设置「清除缓存」统一入口调用
-    func clearAll() {
+    func clearAll() async {
         cacheGeneration &+= 1
+        let generation = cacheGeneration
         memCache.removeAllObjects()
         preparedImages.clearAll(cancelInFlight: true)
         scopes.removeAll()
         try? FileManager.default.removeItem(at: cacheDir)
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        await requestCoordinator.advanceCacheGeneration(to: generation)
     }
 
     /// Captures the clear epoch before either disk or network work begins.
@@ -424,7 +441,7 @@ actor OnlineImageThumbnailCache {
            let image = await prepare(input, for: url, request: request, generation: generation,
                priority: priority, scope: scope, persistsSourceData: false) { return image }
         guard !Task.isCancelled, generation == cacheGeneration, isCurrent(scope),
-              let input = await requestCoordinator.loadEncodedSource(for: source, priority: priority) else { return nil }
+              let input = await requestCoordinator.loadEncodedSource(for: source, priority: priority, generation: generation) else { return nil }
         return await prepare(input, for: url, request: request, generation: generation,
             priority: priority, scope: scope, persistsSourceData: true)
     }

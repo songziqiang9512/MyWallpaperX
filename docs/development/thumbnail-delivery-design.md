@@ -193,6 +193,8 @@ Steam 下载视频封面显式清缓存时，沿下载封面管线同一锁退�
 
 R115实施决定：在线actor继续独占HTTP/账户、压缩数据与原磁盘有效期，成功解码后才持久化；原`ThumbnailCache`承接已取得输入的短解码、兼容就绪图、取消与发布，退出在线Operation/DecodeKey/独立解码请求表与就绪cache。原始Data是已有输入，不再套一层来源槽、复制磁盘或新增revision表。单结果桥接沿[AsyncStream取消语义](https://developer.apple.com/documentation/swift/asyncstream/continuation/ontermination)，同步登记后再等待，clear/账户退出必须终止旧准备而使新需求可独立开始；本地原clear仍保既有consumer终态规则。实际显示request贯穿Online/Pixabay浏览网格及详情，成员探查不碰LRU；Tint保完整画面fit。一次成功 HTTP 回执或一次原盘读取各生成原字节与 32B 内容签名的同一不可变值；同传输消费者和压缩数据内存命中直接复用，尺寸变化不再哈希同一份 bytes。同一传输的消费者登记与单项撤销直接更改 actor 所有的在途表项，不复制共享请求的消费者表；最后一个离开才取消传输，账号范围和旧回执拒绝不变。冷 decode 与 LRU 仍按签名隔离同 URL 的不同内容；暖图、缓存格式、账户范围、成功原字节写权与取消准入不变。Pixabay下载详情退出重复的渐变/crop预览类，复用现SIL预览面，保原占位symbol和AX文字；远端预览按实际bounds/backing请求。Steam原帧/动画与其余本地小图后续接同契约，不把本批在线完成当全模块完成。HTTP成功发布动作保留在原Request的SourcePublication，nil→required→published只升级一次；最终锁防晚加入遗漏，暖动作也纳入原退役表。缓存来源无raw写权，旧cached A不能回写新HTTP B；普通图片只在实际UI交付叶切Main，Stream直接交付。零产品调用的在线直接Data注入API及旧decoder解码包装随旧owner退出，测试改走真实来源入口，不能保测试专用产品路径。
 
+在线「清除缓存」同时把原 cache generation 交给唯一的 HTTP 合并 owner：已清的 generation 不再接受新 waiter，原请求取消、各等待者结算 `nil`，不退账号会话；先到的新请求也能推进同一代次，晚到的 clear 回执不撤新请求。保原暖命中、同代合并/优先级、URL 与账号范围、磁盘格式和原显示就绪准入。清理后同 URL 即使服务器尚未回旧请求，第一张回访图也只能由新请求提供。
+
 [在线缩略图原始缓存](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)沿用现有磁盘文件名。对缓存 URL 绝对字符串的 UTF-8 做 Base64 编码后，只把 `/` 换成 `_`、`+` 换成 `-`，保留末尾的 `=`，旧文件无需迁移。撤销账号范围时，仅当文件名是纯 ASCII 且不含这两个替换字符，才跳过反向替换。仍须成功解码 Base64 和 UTF-8、匹配本次范围的键前缀才移除文件。见[旧键读取和账号隔离用例](../../script/tests/fixtures/library/OnlineImageThumbnailSchedulingHarness.swift)。
 
 - R114先贯穿共享缓存、SIL/Video、原Grid/Adapter/picker和两类详情。共用`ThumbnailRequest`只含实际二维backing像素和fill/fit，置于`Shared`值类型层，Core不依赖UI缓存；矩形比例不因两轴独立取档改变，原方卡64px档仍可用于方形需求。
