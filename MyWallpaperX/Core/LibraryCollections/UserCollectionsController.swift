@@ -15,6 +15,9 @@ import Foundation
     private var tail: Task<Void, Never>?
     private var admission: UInt64 = 0
     private var historyToken: LibraryHistoryWriterToken?
+    // Explicit relationship commands close the current batch without retiring
+    // failed receipts; the next batch can still retry those in FIFO order.
+    private var historyTurn: UInt64 = 0
     private var pendingHistory: [SuccessfulUse] = []
     private var hasIssuedOrganizationUndo = false
 
@@ -23,6 +26,7 @@ import Foundation
         let locator: WallpaperLocator?
         let sequence: UInt64
         let date: Date
+        let turn: UInt64
     }
 
     init(store: UserCollectionsStore, snapshot: UserCollectionsSnapshot) {
@@ -33,12 +37,9 @@ import Foundation
     @discardableResult
     func perform(_ commands: [UserCollectionsCommand], undoName: String? = nil,
                  expectedEpoch: UUID? = nil) async throws -> UserCollectionsSnapshot {
-        let clearsHistory = commands.contains {
-            switch $0 { case .clearRecent, .removeRecent, .removeDeletedSources: return true; default: return false }
-        }
-        let pendingSequences = clearsHistory ? Set(pendingHistory.map(\.sequence)) : []
+        let admittedThrough = historyTurn
         return try await enqueueOperation(expectedEpoch: expectedEpoch, undoName: undoName,
-            afterCommit: { _, state in self.discardClearedHistory(commands, admitted: pendingSequences, aliases: state.aliases) }) { _, epoch in
+            afterCommit: { _, state in self.discardClearedHistory(commands, through: admittedThrough, aliases: state.aliases) }) { _, epoch in
                 try await self.store.apply(commands, expectedEpoch: epoch)
             }
     }
@@ -48,6 +49,7 @@ import Foundation
         _ operation: @escaping @MainActor (UserCollectionsSnapshot, UUID) async throws -> UserCollectionsSnapshot?) async throws -> UserCollectionsSnapshot {
         guard !isResetting, expectedEpoch == nil || expectedEpoch == snapshot.resetEpoch else { throw UserCollectionsError.staleResetEpoch }
         let generation = admission, epoch = expectedEpoch ?? snapshot.resetEpoch, preceding = tail
+        historyTurn &+= 1
         let task = Task { @MainActor in
             await preceding?.value
             guard self.admission == generation else { throw UserCollectionsError.staleResetEpoch }
@@ -99,8 +101,8 @@ import Foundation
     /// Removing history must not resurrect an earlier failed metadata write on
     /// exit flush. Retire only events admitted before the successful clear; real
     /// later playback events still publish normally, with the original watermark.
-    private func discardClearedHistory(_ commands: [UserCollectionsCommand], admitted: Set<UInt64>, aliases: [WallpaperReferenceAlias]) {
-        guard !admitted.isEmpty else { return }
+    private func discardClearedHistory(_ commands: [UserCollectionsCommand], through turn: UInt64, aliases: [WallpaperReferenceAlias]) {
+        guard let first = pendingHistory.first, first.turn <= turn else { return }
         var clearAll = false, removed = Set<WallpaperReference>()
         for command in commands {
             switch command {
@@ -111,7 +113,7 @@ import Foundation
         }
         guard clearAll || !removed.isEmpty else { return }
         if clearAll {
-            pendingHistory.removeAll { admitted.contains($0.sequence) }
+            pendingHistory.removeAll { $0.turn <= turn }
             return
         }
         let targets = Dictionary(uniqueKeysWithValues: aliases.map { ($0.alias, $0.canonical) })
@@ -121,7 +123,7 @@ import Foundation
             return value
         }
         removed = Set(removed.map(canonical))
-        pendingHistory.removeAll { admitted.contains($0.sequence) && removed.contains(canonical($0.reference)) }
+        pendingHistory.removeAll { $0.turn <= turn && removed.contains(canonical($0.reference)) }
     }
 
     @discardableResult
@@ -191,22 +193,22 @@ import Foundation
     func recordSuccessfulUse(_ reference: WallpaperReference, locator: WallpaperLocator?,
                              sequence: UInt64, at date: Date = Date()) {
         guard !isResetting else { return }
-        pendingHistory.append(SuccessfulUse(reference: reference, locator: locator, sequence: sequence, date: date))
+        pendingHistory.append(SuccessfulUse(reference: reference, locator: locator, sequence: sequence, date: date, turn: historyTurn))
         scheduleHistoryDrain()
     }
 
     private func scheduleHistoryDrain() {
-        let generation = admission, preceding = tail
+        let generation = admission, turn = historyTurn, preceding = tail
         let task = Task { @MainActor in
             await preceding?.value
             guard self.admission == generation else { return }
-            await self.drainHistory(generation: generation)
+            await self.drainHistory(generation: generation, through: turn)
         }
         tail = task
     }
 
-    private func drainHistory(generation: UInt64) async {
-        guard !pendingHistory.isEmpty else { return }
+    private func drainHistory(generation: UInt64, through turn: UInt64) async {
+        guard let first = pendingHistory.first, first.turn <= turn else { return }
         do {
             if historyToken == nil {
                 let token = try await store.startHistorySession(expectedEpoch: snapshot.resetEpoch)
@@ -214,12 +216,13 @@ import Foundation
                 historyToken = token
             }
             guard let token = historyToken else { return }
-            while admission == generation, let event = pendingHistory.first {
+            while admission == generation, let event = pendingHistory.first, event.turn <= turn {
                 _ = try await store.recordSuccessfulUse(event.reference, locator: event.locator,
                                                         token: token, sequence: event.sequence, at: event.date)
                 guard admission == generation else { return }
                 pendingHistory.removeFirst()
             }
+            guard admission == generation else { return }
             let state = try await store.snapshot()
             guard admission == generation else { return }
             snapshot = state

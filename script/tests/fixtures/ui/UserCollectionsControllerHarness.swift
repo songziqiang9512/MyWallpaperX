@@ -2,6 +2,24 @@ import Foundation
 import Combine
 import SQLite3
 
+nonisolated final class HistoryFIFOProbe: @unchecked Sendable {
+    static let shared = HistoryFIFOProbe()
+    let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var sequence: UInt64?
+
+    func arm(_ sequence: UInt64) { lock.withLock { self.sequence = sequence } }
+    func holdIfArmed(_ sequence: UInt64) {
+        guard lock.withLock({
+            guard self.sequence == sequence else { return false }
+            self.sequence = nil
+            return true
+        }) else { return }
+        entered.signal()
+        precondition(release.wait(timeout: .now() + 8) == .success)
+    }
+}
+
 @main struct UserCollectionsControllerHarness {
     static func sql(_ url: URL, _ statement: String) throws {
         var database: OpaquePointer?
@@ -66,6 +84,37 @@ import SQLite3
         checks["sourceReceiptsPreservePerKeyTriggerOrdering"] = triggered.favorites.map(\.reference) == [refs[0]]
             && triggered.members.count == 3 && publications == [after, triggered]
         return checks
+    }
+
+    @MainActor static func concurrentHistoryClear(in url: URL) async throws -> [String: Bool] {
+        let store = UserCollectionsStore(url: url)
+        let controller = UserCollectionsController(store: store, snapshot: try await store.snapshot())
+        let old = WallpaperReference(provider: .videoLibrary, sourceID: "just-played")
+        let prior = WallpaperReference(provider: .videoLibrary, sourceID: "previous")
+        let later = WallpaperReference(provider: .steamWorkshop, sourceID: "played-after-clear")
+        controller.recordSuccessfulUse(prior, locator: nil, sequence: 0)
+        let initialFlush = await controller.flush()
+        let probe = HistoryFIFOProbe.shared
+        probe.arm(1)
+        controller.recordSuccessfulUse(old, locator: nil, sequence: 1)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while probe.entered.wait(timeout: .now()) != .success {
+            precondition(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        let originalTail = controller.observedHistoryTail
+        let clear = Task { @MainActor in try await controller.perform(.clearRecent) }
+        while controller.observedHistoryTail == originalTail {
+            precondition(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        controller.recordSuccessfulUse(later, locator: nil, sequence: 2)
+        probe.release.signal()
+        let cleared = try await clear.value
+        let flush = await controller.flush()
+        let reopened = try await UserCollectionsStore(url: url, allowCreate: false).snapshot()
+        return ["admittedClearCannotConsumePlaybackFromTheNextFIFOTurn": initialFlush == nil && flush == nil
+            && cleared.recent.isEmpty && reopened.recent.map(\.reference) == [later] && controller.snapshot == reopened]
     }
 
     @MainActor static func main() async throws {
@@ -219,6 +268,8 @@ import SQLite3
         checks["new-success-after-canonical-removal-is-not-suppressed"] = aliasController.snapshot.recent.map(\.reference) == [target, retained]
         let receiptURL = url.deletingLastPathComponent().appendingPathComponent("receipts.sqlite3")
         checks.merge(try await deletionReceipts(in: receiptURL)) { $0 && $1 }
+        let concurrentClearURL = url.deletingLastPathComponent().appendingPathComponent("concurrent-clear.sqlite3")
+        checks.merge(try await concurrentHistoryClear(in: concurrentClearURL)) { $0 && $1 }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }
