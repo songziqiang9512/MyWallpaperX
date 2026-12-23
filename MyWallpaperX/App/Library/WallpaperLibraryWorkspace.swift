@@ -519,13 +519,11 @@ import Foundation
         let source = WallpaperPlaybackSequence.Source.page(page)
         for captured in capturedPlaybackSources where captured.snapshot.source == source {
             let original = captured.snapshot
+            if deleted {
+                manager.updateLibraryPlaybackSource(original.atRevision(projectionRevision), reason: .sourceDeleted, targetTicket: captured.ticket)
+                continue
+            }
             do {
-                if deleted {
-                    let removal = try WallpaperPlaybackSequence.Snapshot(source: original.source, revision: projectionRevision,
-                        entries: original.entries, sourceQuery: original.sourceQuery)
-                    manager.updateLibraryPlaybackSource(removal, reason: .sourceDeleted, targetTicket: captured.ticket)
-                    continue
-                }
                 guard let query = original.sourceQuery else { continue }
                 let result = try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog.catalog,
                     relationships: relationships)

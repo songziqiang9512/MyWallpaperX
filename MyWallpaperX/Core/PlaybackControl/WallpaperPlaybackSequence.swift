@@ -41,6 +41,11 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         /// Later UI browsing must not silently expand this playback source.
         let sourceQuery: WallpaperLibraryQueryState?
 
+        /// Reissue authority for the same immutable membership without revalidating it.
+        func atRevision(_ revision: UInt64) -> Snapshot {
+            Snapshot(source: source, revision: revision, sourceQuery: sourceQuery, validatedEntries: entries)
+        }
+
         init(source: Source, revision: UInt64, entries: [Entry],
              sourceQuery: WallpaperLibraryQueryState? = nil, previous: Snapshot? = nil) throws {
             if case .page(let page) = source, page.isRemoteBrowse || page == .playlists { throw Failure.invalidSource }
@@ -445,6 +450,8 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         if !sameSource || change == .reset {
             backHistory.removeAll()
             forwardHistory.removeAll()
+            // No visit from the prior source can belong to these new stacks.
+            if !sameSource { return }
         }
         let members = historyMembers(in: snapshot, previous: old)
         var appendPrevious = true

@@ -125,6 +125,22 @@ typealias Sequence = WallpaperPlaybackSequence
         _ = commit(&model, model.proposeAdvance(.previous, policy: .randomHistory, mode: .random, chooseIndex: { _ in 0 })!)
         _ = commit(&model, model.proposeSelection(a.reference, from: all)!)
         checks["explicitSelectionResetsForwardBranchOnlyAtCommit"] = model.forwardHistory.isEmpty && model.backHistory == [b.reference]
+        do {
+            var switching = start()
+            for _ in 0..<2 { _ = commit(&switching, switching.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })!) }
+            _ = commit(&switching, switching.proposeAdvance(.previous, policy: .randomHistory, mode: .random, chooseIndex: { _ in 0 })!)
+            let newSource = try snapshot([d, b], 2, source: .page(.downloads))
+            let staged = switching.proposeSelection(d.reference, from: newSource)!
+            checks["aDifferentSourceDoesNotBorrowVisitsEvenWhenItContainsThePreviousWallpaper"] =
+                switching.backHistory == [a.reference] && switching.forwardHistory == [c.reference]
+                && commit(&switching, staged).source == newSource.source
+                && switching.committed?.snapshot == newSource
+                && switching.backHistory.isEmpty && switching.forwardHistory.isEmpty
+            let sameSource = try snapshot([a, entry("d", playable: false), b], 3, source: newSource.source)
+            _ = commit(&switching, switching.proposeSelection(a.reference, from: sameSource)!)
+            checks["sameSourceReselectionStillRetainsItsPreviousMemberWhenTemporarilyUnavailable"] =
+                switching.backHistory == [d.reference] && switching.forwardHistory.isEmpty
+        }
         let repeated = commit(&model, model.proposeSelection(a.reference, from: all)!)
         checks["explicitSameContentNewTicketRecordsRecentAgain"] = repeated.shouldRecordRecent && model.committed?.reference == a.reference
         let beforeRecovery = model.committed!, historyBeforeRecovery = model.backHistory
