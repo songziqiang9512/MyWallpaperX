@@ -559,11 +559,8 @@ nonisolated struct ScenePuppetAnimationEvaluator {
     }
 
     static func isFinite(_ matrix: simd_float4x4) -> Bool {
-        [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
-            .allSatisfy { column in
-                column.x.isFinite && column.y.isFinite
-                    && column.z.isFinite && column.w.isFinite
-            }
+        let (x, y, z, w) = matrix.columns
+        return isFinite(x) && isFinite(y) && isFinite(z) && isFinite(w)
     }
 
     func planarControls(

@@ -376,7 +376,7 @@ MDLV0013 的 52 字节顶点布局与已有 position/UV bind mesh 消费者相�
 
 MDLA Reader 单次遍历原文件定位本版本骨架和各已知动画标记的首次位置；可选动画仍区分缺失、版本冲突及 MDMP 尾内的其他标记。定位后先核对轨道完整字节数，再从原缓冲直接读每个 36 字节的平移、旋转、缩放记录和可选逐骨 alpha，不将打包的三分量按带填充的 SIMD 内存布局读取。Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 auxiliary presence；Selector/Evaluator 决定实际可执行通道。会话 AnimationPlaybackRuntime 唯一持当前有序实例、clip 位置、rate、blend、命令和事件；每屏 Surface 持派生 selection、pose/physics 与骨骼写入，不另定实例寿命。
 
-- 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。
+- 同 cadence 先同步 committed 成员、采样动画，准备 pre-script pose，执行 VM，应用骨骼写入，完成 skinning/attachment 并冻结。暂停、无 drawable 和 GPU retry 只消费该帧。 原 evaluator 在局部、父链 world 和 Direct skin 矩阵按原顺序检查全部 16 个 Float，不逐骨构造列数组；仍保图像/模型原有各自准入、最早失败和 bind 回退。
 - 图片 Puppet 的准备直接从原网格顶点取 XYZ 写入最终蒙皮顶点值，不再单独构建临时坐标数组；DirectModel 的现有输入和顶点、uv、法线/切线、失败顺序不变。
 - 图像与 DirectModel 原初始骨骼准备仍验证同一 Float 父链、绑定和参考姿态。准备对象只保存实际交给 VM 的 Double locals、骨名、Int32 父索引和物理可用位；VM 如前按真实放置构建 world，省去一个不会被读取的整份冷 Double world 副本。
 - Surface 随已提交成员投影 clip 的姿态不变属性。准备候选与最近成功发布的 pose 签名借两份独立缓冲交换，只在实际发布时前移；复用旧结果或发生无效输入时不把临时值发布。骨骼修订独立于各 clip，空成员仍可感知骨骼写入。
