@@ -69,7 +69,8 @@ private struct OnlineImageAssetID: Hashable { init?(reference: WallpaperReferenc
 @MainActor private final class OnlineImageLibrary {
     static let shared = OnlineImageLibrary()
     var progress: [OnlineImageAssetID: Int] = [:]
-    func cancel(_ id: OnlineImageAssetID) {}
+    func downloadActivity(for id: OnlineImageAssetID) -> (attemptID: UUID, assetID: OnlineImageAssetID)? { nil }
+    func cancel(_ id: OnlineImageAssetID, attemptID: UUID) {}
 }
 private enum SteamWorkshopDownloadGridSupport {
     static func isRetryEligible(_ record: Record) -> Bool { record.status == .failed }

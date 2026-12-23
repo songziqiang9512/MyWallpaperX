@@ -657,8 +657,11 @@ import Combine
                 for entry in recovery.items { recovery.removeItem(entry); menu.addItem(entry) }
             }
             if let assetID = OnlineImageAssetID(reference: item.providerReference),
-               OnlineImageLibrary.shared.progress[assetID] != nil {
-                add(String(localized: "Cancel Download"), "xmark") { OnlineImageLibrary.shared.cancel(assetID) }
+               OnlineImageLibrary.shared.progress[assetID] != nil,
+               let attemptID = OnlineImageLibrary.shared.downloadActivity(for: assetID)?.attemptID {
+                add(String(localized: "Cancel Download"), "xmark") {
+                    OnlineImageLibrary.shared.cancel(assetID, attemptID: attemptID)
+                }
             }
         }
         if includeFavorite {

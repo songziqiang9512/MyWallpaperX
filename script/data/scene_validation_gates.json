@@ -6450,7 +6450,8 @@
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
         "script/tests/fixtures/ui/LibraryToolbarSignoutHarness.swift",
         "script/tests/fixtures/library/OnlineImageMenuHarness.swift",
-        "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift"
+        "MyWallpaperX/App/Library/WallpaperLibraryOnlineImages.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift"
       ],
       "modules": [
         "test_library_remote_toolbar",
