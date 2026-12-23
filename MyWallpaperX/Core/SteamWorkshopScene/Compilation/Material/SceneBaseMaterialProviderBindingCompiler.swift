@@ -54,12 +54,14 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
                 if usesAuthored(target, as: .scalar) { fact.authoredOnlyUniforms.insert(name) }
                 else if !hasUserProducer(target, key: key, type: .scalar) { return nil }
             }
-            guard descriptor.layers.filter({
-                $0.imagePath.map { normalized($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-                    == fact.modelPath
-            }).allSatisfy({
-                materialInstancesByLayerID[$0.id] == nil && !namedLayerIDs.contains($0.id)
-            }) else { return nil }
+            if !materialInstancesByLayerID.isEmpty || !namedLayerIDs.isEmpty {
+                // Only an actual per-layer owner can block a shared model.
+                guard !descriptor.layers.contains(where: {
+                    (materialInstancesByLayerID[$0.id] != nil || namedLayerIDs.contains($0.id))
+                        && $0.imagePath.map { normalized($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                            == fact.modelPath
+                }) else { return nil }
+            }
             return fact
         }
     }
