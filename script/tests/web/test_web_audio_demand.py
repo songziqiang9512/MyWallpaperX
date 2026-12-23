@@ -448,6 +448,7 @@ class WebAudioDemandTests(unittest.TestCase):
         observers = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+MediaObservers.swift").read_text()
         foundation = (HOST / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
         blocks = [foundation[foundation.index("  const wallpaperHostVolume ="):foundation.index("  const nativeAudioConnect =")]]
+        blocks.append(source_block(resource, "  const wallpaperHasAssignedMediaProvider =") + ")();")
         blocks += [source_block(resource, marker) + ";" for marker in (
             "  window.__myWallpaperRewriteLocalFileURL = function",
             "  const myWallpaperIsMediaOrSourceElement =",
@@ -466,6 +467,7 @@ class WebAudioDemandTests(unittest.TestCase):
             source_block(observers, "    if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause === 'function')"),
             source_block(bridge, "  const wallpaperShouldResumeMediaAfterHostPause =") + ";",
             source_block(bridge, "  window.__myWallpaperSetPaused = function") + ";",
+            source_block(resource, "    const sanitizePlaceholderMediaSources =") + ";",
         ]
         scheme = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperLocalSchemeHandler.swift").read_text()
         failure = method(scheme, "    func silenceFailedMediaRequestIfNeeded(")
@@ -473,11 +475,12 @@ class WebAudioDemandTests(unittest.TestCase):
         failure = failure.replace('\\(escapedRequestURL)', 'mwx-local://wallpaper/failed.mp4')
         script = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
-const nodes = [], notifications = [];
+const nodes = [], notifications = [], parserPlaceholders = [];
 class Element {
   constructor(tag) { this.tagName = tag; this.attributes = new Map(); this.children = []; this.parentElement = null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
+  hasAttribute(name) { return this.attributes.has(name); }
   removeAttribute(name) { this.attributes.delete(name); }
   querySelectorAll(selector) { assert.equal(selector, 'source'); return this.children; }
 }
@@ -500,7 +503,10 @@ class Source extends Element {
   set src(value) { this.attributes.set('src', String(value)); }
 }
 const context = {URL, Element, HTMLMediaElement: Media, HTMLSourceElement: Source,
-  document: {location, querySelectorAll(selector) { assert.equal(selector, 'audio,video'); return nodes; }},
+  document: {location, querySelectorAll(selector) {
+    if (selector === 'audio,video,source,link') return parserPlaceholders;
+    assert.equal(selector, 'audio,video'); return nodes;
+  }},
   hostLogger: null, rewriteStyleValue: value => value, audioContextInstances: [], audioStreams: new Set(),
   playbackStateListeners: [paused => notifications.push(paused)],
   dispatchEvent() {}, __myWallpaperSetPagePaused() {},
@@ -545,6 +551,23 @@ objectMedia.play(); assert.equal(objectMedia.playCalls, 1, 'srcObject is handed 
 objectMedia.pause(); assert.equal(objectMedia.__myWallpaperAuthorPaused, true);
 objectMedia.play(); assert.equal(objectMedia.__myWallpaperAuthorPaused, false);
 assert.equal(objectMedia.playCalls, 2, 'author resume still delegates through both actual wrappers');
+// Raw parser attributes do not go through the author setter wrappers before DCL.
+for (const childSource of [false, true]) {
+  for (const assigned of [false, true]) {
+    const video = new Media(), source = new Source();
+    source.parentElement = video;
+    const declaration = childSource ? source : video;
+    declaration.attributes.set('src', '');
+    if (assigned) video.srcObject = {};
+    let reads = 0;
+    Object.defineProperty(video, 'srcObject', { get() { reads++; return assigned ? null : {}; } });
+    parserPlaceholders.splice(0, parserPlaceholders.length, declaration);
+    vm.runInContext('sanitizePlaceholderMediaSources()', context);
+    assert.deepEqual([declaration.hasAttribute('src'), video.loads, reads], [false, assigned ? 0 : 1, 0]);
+    declaration.setAttribute('src', '');
+    assert.equal(video.loads, assigned ? 1 : 2, 'explicit author operation remains unchanged');
+  }
+}
 const knownMissing = new Media(); knownMissing.src = 'media/null'; knownMissing.__mwxMissingSource = knownMissing.src;
 knownMissing.play(); assert.equal(knownMissing.playCalls, 0, 'actual failed-source marker still controls play');
 for (const attribute of [false, true]) {

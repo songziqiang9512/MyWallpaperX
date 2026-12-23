@@ -496,6 +496,8 @@ vm.runInNewContext(PRODUCTION, page);
             blocks("BootstrapFoundation", "window.__myWallpaperIsMediaPlayAbortError =",
                    "window.__myWallpaperIsOptionalAudioPlayError =", "window.__myWallpaperWrapMediaPlayPromise =",
                    "window.wallpaperRegisterAudioStream ="),
+            source_block((host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text(),
+                         "const wallpaperHasAssignedMediaProvider =") + ")();",
             blocks("InteractionAndRuntimeMedia", "if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)"),
             blocks("MediaObservers", "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play",
                    "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause"),
