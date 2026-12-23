@@ -182,6 +182,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_f40_dom_content_loaded_listener_identity(self) -> None:
         self.scenario("f40")
 
+    def test_dom_content_loaded_preserves_native_event_type_conversion(self) -> None:
+        self.scenario("dcl-event-type")
+
     def test_canvas_filters_affect_pixels_and_restore_state(self) -> None:
         self.scenario("canvas-filters")
 

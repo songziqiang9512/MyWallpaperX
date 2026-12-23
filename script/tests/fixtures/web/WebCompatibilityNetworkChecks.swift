@@ -109,6 +109,58 @@ extension Scenarios {
         expect(passed == true, "only transformed imports recover; native authored media and layer identity stay intact")
     }
 
+    static func domListenerTypeConversion() async throws {
+        let host = PageHost(html: #"""
+        <div class="slider-container" id="first"><span class="slider"></span></div>
+        <script>
+        const observed = window.__listenerFacts = {};
+        let casts = 0, delivered = 0, removed = 0;
+        const listener = () => { ++delivered; };
+        document.addEventListener({toString(){ return (++casts === 1) ? 'first-event' : 'different'; }}, listener);
+        document.dispatchEvent(new Event('first-event'));
+        observed.add = casts === 1 && delivered === 1;
+
+        casts = 0;
+        const retired = () => { ++removed; };
+        document.addEventListener('first-event', retired);
+        document.removeEventListener({toString(){ return (++casts === 1) ? 'first-event' : 'different'; }}, retired);
+        document.dispatchEvent(new Event('first-event'));
+        observed.remove = casts === 1 && removed === 0;
+        document.removeEventListener('first-event', listener);
+
+        const element = document.createElement('span');
+        casts = 0;
+        element.addEventListener({toString(){ ++casts; return 'ordinary'; }}, listener);
+        element.removeEventListener({toString(){ ++casts; return 'ordinary'; }}, listener);
+        observed.unwrapped = casts === 2;
+        try { document.addEventListener({toString(){ throw Error('coerced too soon'); }}); }
+        catch (error) { observed.missingListener = error instanceof TypeError; }
+        try { document.addEventListener(Symbol('event'), listener); }
+        catch (error) { observed.symbol = error instanceof TypeError; }
+
+        document.addEventListener('DOMContentLoaded', () => {
+          observed.firstScaffold = document.querySelectorAll('#first .next-button').length === 1;
+          const later = document.createElement('div');
+          later.id = 'later'; later.className = 'slider-container';
+          later.innerHTML = '<span class="slider"></span>';
+          document.body.appendChild(later);
+        });
+        let readyCasts = 0;
+        window.addEventListener({toString(){ ++readyCasts; return 'DOMContentLoaded'; }}, () => {
+          observed.dynamicScaffold = readyCasts === 1 &&
+            document.querySelectorAll('#later .next-button').length === 1;
+        }, {once: true});
+        </script>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script("""
+        ['add','remove','unwrapped','missingListener','symbol','firstScaffold','dynamicScaffold']
+          .every(name => window.__listenerFacts[name] === true)
+        """) as? Bool
+        expect(passed == true, "native event conversion runs once and DCL keeps its existing slider setup")
+    }
+
     static func nativeXHRAbort() async throws {
         let cases = ["new-abort", "opened-abort-send", "active-abort-success", "active-abort-failure",
                      "active-abort-arraybuffer", "active-abort-resend", "opened-abort-send-abort", "rs2-abort", "abort-rs4-open", "abort-rs4-open-send",
