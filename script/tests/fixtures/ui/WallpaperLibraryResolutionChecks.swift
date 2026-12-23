@@ -90,3 +90,54 @@ nonisolated func verifyPlaylistMemberOrders() throws -> [String: Bool] {
     }
     return checks
 }
+
+nonisolated func verifyDownloadExclusionProjection() throws -> [String: Bool] {
+    func ref(_ provider: WallpaperProvider, _ id: String) -> WallpaperReference { .init(provider: provider, sourceID: id) }
+    let native = ref(.steamWorkshop, "same"), other = ref(.pixabay, "same")
+    let first = ref(.wallhaven, "caf\u{e9}"), second = ref(.wallhaven, "cafe\u{301}")
+    let backing = ref(.videoLibrary, "backing")
+    func row(_ reference: WallpaperReference, owner: WallpaperReference? = nil, title: String,
+             kind: WallpaperMediaKind = .video) -> WallpaperContentItem {
+        .init(reference: reference, providerReference: owner ?? reference, locator: .init(titleHint: title), title: title,
+              kind: kind, publishedAvailability: .available, capabilities: [.inspect, .play], metadata: .init(),
+              acquisition: .idle, update: .idle, aliases: [])
+    }
+    let backed = row(native, owner: backing, title: "workshop backing")
+    let online = row(other, title: "video fixture")
+    let older = row(first, title: "first image", kind: .image), newer = row(second, title: "second image", kind: .image)
+    let recent = WallpaperRecentUse(reference: native, lastSuccessfulUseAt: .distantPast, commitSequence: 1, migrationOrder: nil)
+    func relations(_ aliases: [WallpaperReferenceAlias] = []) -> UserCollectionsSnapshot {
+        .init(revision: 1, resetEpoch: UUID(), playlists: [], members: [], favorites: [], recent: [recent], aliases: aliases, locators: [])
+    }
+    let sourceOrder = WallpaperLibraryQueryState(sort: .sourceOrder)
+    func project(_ catalog: WallpaperLibraryCatalog, _ query: WallpaperLibraryQueryState = .init(sort: .sourceOrder),
+                 _ snapshot: UserCollectionsSnapshot = relations()) throws -> WallpaperLibraryPageResult {
+        try WallpaperLibraryQuery.project(page: .downloads, state: query, catalog: catalog, relationships: snapshot)
+    }
+    var catalog = WallpaperLibraryCatalog(downloads: [backed, online, older, newer],
+        excludedDownloadReferences: [backing], sessionHiddenDownloadReferences: [second])
+    let exact = try project(catalog)
+    let filtered = try project(catalog, .init(kinds: [.video], sort: .name))
+    var result = [
+        "unique-downloads-filter-original-source-owner-and-canonical-hide-before-facets":
+            exact.items == [online, older] && exact.unfilteredCount == 2 && filtered.items == [online] && filtered.unfilteredCount == 2,
+        "download-rules-leave-other-sources-and-global-query-order-alone":
+            try WallpaperLibraryQuery.project(pages: [.downloads, .recent], state: sourceOrder,
+                catalog: catalog, relationships: relations()) == [online, older, backed],
+    ]
+    catalog.excludedDownloadReferences = [native]
+    catalog.sessionHiddenDownloadReferences = [backing]
+    result["correct-comparison-of-provider-rule-and-session-rule-is-not-interchangeable"] = try project(catalog).items == [backed, online, older, newer]
+    let installed = row(native, title: "later native copy")
+    catalog.downloads.append(installed) // a later native owner may substitute the first display row
+    result["duplicate-downloads-still-use-existing-native-owner-at-original-position"] = try project(catalog).items == [installed, online, older, newer]
+    catalog.excludedDownloadReferences = []
+    let alias = WallpaperReferenceAlias(alias: backing, canonical: native, proof: .publishedDownload)
+    result["alias-download-hide-still-canonicalizes-current-published-owner"] = try project(catalog, sourceOrder, relations([alias])).items == [online, older, newer]
+    let back = WallpaperReferenceAlias(alias: native, canonical: backing, proof: .explicitUserRelocation)
+    do {
+        _ = try project(catalog, sourceOrder, relations([alias, back]))
+        result["download-exclusion-still-rejects-reachable-alias-cycle"] = false
+    } catch UserCollectionsError.corruptData { result["download-exclusion-still-rejects-reachable-alias-cycle"] = true }
+    return result
+}

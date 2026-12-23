@@ -303,7 +303,7 @@
       "lastReviewed": "2026-12-21",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "17fceef6965e7922d8f8701709543222784caece5bf6bbcd129471817eab5743",
+        "sourceSHA256": "a0b43d88628c47a6f944913b22377f7d7c5deb94b62f795f33a823ff17d38524",
         "method": "document_registry --audit + document_health --check",
         "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
