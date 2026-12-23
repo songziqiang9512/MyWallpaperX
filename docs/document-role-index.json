@@ -1087,10 +1087,10 @@
       "lastReviewed": "2026-12-18",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "948ed1958cb097d0f899a5212ae256960d09e438278e905b2cc1792f55863f88",
+        "sourceSHA256": "11fafe437cab09f017019dc0e8fbae3a9507f1fbee5b01c20123075e778da028",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。",
-        "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。 显隐准备为 Linux Swift 对照，未验真正窗口、Metal 或 QuickJS 中动态写入。"
+        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。 另核普通 SceneScript 值回调的主键状态与同次 FIFO 一致，保原指针位置与 Surface 选择。",
+        "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。 显隐准备为 Linux Swift 对照，未验真正窗口、Metal 或 QuickJS 中动态写入。 Cursor 以 Linux 真 QuickJS 受控输入验证，未执行 AppKit 事件监视器和实际多屏。"
       }
     },
     {

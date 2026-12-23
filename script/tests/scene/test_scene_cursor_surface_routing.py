@@ -327,6 +327,55 @@ CHECKS = r'''
         let polledPress = buttonFrame(polling,pollingProgram)
         polling.feed(10.45,false,inside:10,position:-0.5,source:.poll)
         out["polledButton"] = ["pressed":polledPress,"released":buttonFrame(polling,pollingProgram)]
+        // Value callbacks use the phase's shared Surface input, not a cursor
+        // callback's event payload. Read through the real QuickJS `input` host.
+        let ordinarySource = """
+          export function update(value) {
+              return new Vec3(input.cursorLeftDown ? 1 : 0,
+                              input.cursorScreenPosition.x, engine.screenResolution.x);
+          }
+        """
+        let (_,ordinaryOwners) = try make([(.origin,ordinarySource)])
+        let ordinary = ordinaryOwners[0]
+        func ordinaryUpdate(_ host: SceneDesktopWallpaperSession) throws -> [Double] {
+            let result = try ordinary.evaluate(input: .vector3(0,0,0),
+                frame: .init(replacingSurfaceOf: frame, with: host.frameSurface),
+                scriptPropertiesJSON: "{}", userPropertiesJSON: "{}", expectedGeneration: 1,
+                interruptBudget: nil).get()
+            guard case let .vector3(x,y,z) = result.value else { preconditionFailure("ordinary value") }
+            return [x,y,z]
+        }
+        var ordinaryRows: [String:[Double]] = [:]
+        for (monitor, peer) in [("local",false),("global",true),("poll",false)] {
+            let host = SceneDesktopWallpaperSession()
+            if monitor == "local" { host.localPointerEventMonitor = true }
+            if monitor == "global" { host.globalPointerEventMonitor = true }
+            let (program,_) = try make([(.origin,buttonScript)])
+            host.feed(1,true,inside:10,position:-0.5,source:monitor == "poll" ? .poll : .edge)
+            if monitor != "poll" { host.feed(2,false,inside:10,position:0.75,source:.poll) }
+            _ = buttonFrame(host,program)
+            ordinaryRows["\(monitor)-press"] = try ordinaryUpdate(host)
+            if peer {
+                host.feed(3,false,inside:20,position:0.2,source:.movement)
+                _ = buttonFrame(host,program)
+                ordinaryRows["\(monitor)-captured-peer"] = try ordinaryUpdate(host)
+            }
+            host.feed(4,false,inside:peer ? 20 : 10,position:-0.5,
+                source:monitor == "poll" ? .poll : .edge)
+            if monitor != "poll" { host.feed(5,true,inside:10,position:0.5,source:.poll) }
+            _ = buttonFrame(host,program)
+            ordinaryRows["\(monitor)-release"] = try ordinaryUpdate(host)
+        }
+        let overflowHost = SceneDesktopWallpaperSession()
+        overflowHost.localPointerEventMonitor = true
+        let (overflowProgram,_) = try make([(.origin,buttonScript)])
+        overflowHost.feed(1,true,inside:10,position:-0.5)
+        _ = buttonFrame(overflowHost,overflowProgram)
+        for i in 0...512 { overflowHost.feed(Double(i + 2),false,inside:10,position:0.25,source:.movement) }
+        let overflowBatch = overflowHost.prepare(overflowProgram)
+        precondition(overflowBatch.overflowed)
+        ordinaryRows["overflow-rebases-poll"] = try ordinaryUpdate(overflowHost)
+        out["ordinaryButtonAuthority"] = ordinaryRows
         let retired = SceneDesktopWallpaperSession()
         let (retiredProgram,_) = try make([(.origin,buttonScript)])
         retired.feed(10,true,inside:10,position:-0.5,source:.poll)
@@ -583,6 +632,15 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
                     self.assertEqual(rows[stage], {
                         'callbacks':callbacks,'capture':capture,'held':held,'failures':[],
                     })
+
+    def test_value_update_uses_the_same_consolidated_button_as_cursor_callbacks(self):
+        self.assertEqual(self.result['ordinaryButtonAuthority'], {
+            'local-press': [1, 0.75, 10], 'local-release': [0, 0.5, 10],
+            'global-press': [1, 0.75, 10], 'global-captured-peer': [1, 2, 10],
+            'global-release': [0, 0.5, 10],
+            'poll-press': [1, -0.5, 10], 'poll-release': [0, -0.5, 10],
+            'overflow-rebases-poll': [0, 0.25, 10],
+        })
 
     def test_poll_only_button_edges_remain_when_monitors_are_absent(self):
         self.assertEqual(self.result['polledButton'], {
