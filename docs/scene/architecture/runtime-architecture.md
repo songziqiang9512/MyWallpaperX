@@ -40,7 +40,7 @@ Session cadence
 | 实例属性 | `LaunchContext.liveState`、原 BindingProgram | Program 持验证和索引，LiveState 持当前值/revision；发布 typed snapshot |
 | 脚本 heap 与模块 | 同场景 QuickJS domain、各 property owner | Swift typed mutation 可拒绝；JS heap 不复制回滚；owner 退出撤事件/timer/job |
 | 本屏模拟与冻结帧 | `Session.Surface` | 粒子/Puppet 实例保本屏输入；View 只消费已形成的 SimulationFrame |
-| 动态文字、媒体封面 | Session 的唯一 Text Store / Media Store | 各屏共享同一次就绪快照；重建不关 producer；会话结束排空。封面串行队列只借用尚有效的待解码请求；较新输入替换后，未开始的旧请求立即放开压缩字节，在途仍由原排空屏障等待。 封面快照只持一份按用途限定的 provider 状态表和就绪／待处理代次；就绪纹理覆盖替换等待，mask 与保留原通道共用纹理。暂停或已提交帧仍可借旧快照直到自己的释放边界。 |
+| 动态文字、媒体封面 | Session 的唯一 Text Store / Media Store | 各屏共享同一次就绪快照；重建不关 producer；会话结束排空。封面串行队列只借用尚有效的待解码请求；较新输入替换后，未开始的旧请求立即放开压缩字节，在途仍由原排空屏障等待。 封面快照只持一份按用途限定的 provider 状态表和就绪／待处理代次；就绪纹理覆盖替换等待，mask 与保留原通道共用纹理。暂停或已提交帧仍可借旧快照直到自己的释放边界。 暂停中增屏加入已消费 cadence 的封面代次；尚未由任一屏提交的输入沿原待提交回执，已提交的输入沿 Store 待处理或终态代次。较新的 Inbox 输入等下一次实际 cadence，不阻塞旧帧合法的迟到封面，也不重跑脚本。 |
 | 视频与声音 | Session 的 Video/Sound registry 及原 source | source/voice 状态独立；stop 与 AV borrower 最终释放分别判断 |
 | 来源与资源 identity | `SceneResourceView`、typed lookup identity、各 producer | 路径解析、来源租约、purpose、publication 分开；不另造资源注册中心 |
 | 资源总额 | `SceneResourceBudget.shared` | 只管字节租约；cache/pool 子额度和真实对象使用期仍归原 owner |

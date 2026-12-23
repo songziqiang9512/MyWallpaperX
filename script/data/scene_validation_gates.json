@@ -1073,6 +1073,7 @@
       ],
       "modules": [
         "test_scene_frame_presentation_integration",
+        "test_scene_paused_media_integration",
         "test_scene_particle_playback_integration",
         "test_scene_reflection_history_integration",
         "test_scene_debug_capture_shutdown"
