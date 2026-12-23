@@ -276,6 +276,26 @@ class WebResponseTransformerTests(unittest.TestCase):
                 expect(WebWallpaperResponseTransformer.transform(before, kind: .html) == expected,
                        "only exact HTML tag names control raw text or stylesheet rewriting: \(custom)")
             }
+            let rawClosers = [
+                (#"<script type="application/json">{"text":"星际 </ſcript> "#, #""}</ScRiPt>"#),
+                (#"<style>.cover:after { content: '</ſtyle> "#, #"'; }</STYLE>"#),
+                (#"<noscript>保持 </noſcript> "#, #"</NoScRiPt>"#),
+                (#"<noembed>不完整关闭 </noembed-suffix> "#, #"</nOeMbEd>"#),
+                (#"<title>组合字符 </titlÉ> "#, #"</TiTlE>"#)
+            ]
+            let literalLink = #"<link rel='stylesheet' href='https://fonts.googleapis.com/literal'>"#
+            for (head, end) in rawClosers {
+                let body = head + literalLink + end
+                for prefix in [Data(), signature] {
+                    let closed = prefix + Data((body + fixtureFont).utf8)
+                    let expected = prefix + Data((body + fixtureResult).utf8)
+                    expect(WebWallpaperResponseTransformer.transform(closed, kind: .html) == expected,
+                           "only the exact ASCII end tag may expose the following real stylesheet: \(head)")
+                }
+                let open = Data((head + literalLink).utf8)
+                expect(WebWallpaperResponseTransformer.transform(open, kind: .html) == open,
+                       "a lookalike end tag cannot expose literal text at EOF")
+            }
             for space in ["\u{00a0}", "\u{2003}", "\u{000b}"] {
                 let original = Data("<link rel='legacy\(space)stylesheet' href='http://fonts.googleapis.com/not-a-token'>".utf8)
                 expect(WebWallpaperResponseTransformer.transform(original, kind: .html) == original,

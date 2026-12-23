@@ -183,7 +183,13 @@ enum WebWallpaperHTMLTransformer {
             let match = source.range(of: needle, options: [.caseInsensitive], range: searchRange)
             guard match.location != NSNotFound else { return nil }
             let boundary = NSMaxRange(match)
-            if boundary >= source.length || isTagBoundary(source.character(at: boundary)) {
+            // Foundation can fold Unicode letters (such as long s), but
+            // HTML raw-text and RCDATA end tags only fold ASCII letters.
+            if match.length == needle.utf8.count,
+               (boundary >= source.length || isTagBoundary(source.character(at: boundary))),
+               name.utf8.enumerated().allSatisfy({ offset, letter in
+                   source.character(at: match.location + 2 + offset) | 0x20 == UInt16(letter)
+               }) {
                 return match.location
             }
             searchStart = match.location + 2
