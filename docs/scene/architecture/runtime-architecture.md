@@ -66,6 +66,8 @@ Session cadence
 SceneScript 首次启动资格只收可见性和粒子目标，沿原作者绑定规则拒绝重复写入；不先准备一份待丢弃的材质或作者脚本资源计划。加载状态准备好后，最终候选仍用原完整投影决定脚本种子、材质消费者与实际资源需求。
 完整候选在同一目录以 typed target 索引唯一脚本，重复目标全部不准入；计划按作者顺序取候选，直接用户属性按同一目标核对 key 和值类型。后续采纳材质证明沿原候选目录更新，不重算脚本准入。
 
+Cursor 的现有 Vector、Scalar 与 String owner 在冷准入时合并生成借入绑定和缺失几何回执。只有当前 descriptor 与 VM 已安装的作者图层为同一份经验证的值时才借用已有 ID 索引；复制或替换图层仍从本次请求读取，即使 native catalog signature 一致。重复 typed target 仍全部拒绝，作者顺序、其他回调、失败域和逐帧状态不变。
+
 BindingProgram 在构造/解码入口验证并建立索引；普通属性求值只处理当前输入。自然尺寸回填只改 descriptor 几何，不重算既有准备计划。动态 topology 与 frame schema 分别按实际 revision 更新，同 revision 不回填完整活动树。parent、update 顺序和 render 依赖是三种关系，不能互相替代。
 
 Surface 按已提交拓扑 revision 复用有投影或无差异的结果，退休已有动态层后回到作者索引。普通帧不重复比较作者顺序。相机、视差和粒子读取该阶段的同一 typed 相机输入；预览不推进平滑器，暂停尺寸重绘沿原冻结输入，只重新几何取景。

@@ -42,30 +42,47 @@ nonisolated extension SceneScriptCursorProgram {
         ).filter { !excludedStandaloneLayerIDs.contains($0.identity.layerID)
             && !claimedTargets.contains($0.identity.target)
             && !rejectedTargets.contains($0.identity.target) }
-        let borrowedBindings = projectedBorrowedBindings(
-            descriptor: descriptor,
-            borrowedOwners: borrowedOwners
-        ).filter { !rejectedTargets.contains($0.ownerTarget) }
-        // A vector owner may have real cursor exports but no safe layer hit
-        // geometry. Preserve its other callbacks; report the cursor route as
-        // a local failure instead of silently publishing an event-only owner
-        // that will never receive an event.
-        let unhitBorrowedTargets = Set(borrowedOwners.compactMap {
-            registration -> SceneDynamicTarget? in
-            guard !rejectedTargets.contains(registration.target) else {
-                return nil
+        var borrowedBindings: [SceneScriptCursorBinding] = []
+        var unhitBorrowedTargets: Set<SceneDynamicTarget> = []
+        // Startup normally installed this very authored catalog before making
+        // owners. Reuse its lookup only for the same validated layer storage.
+        let installedLayers: [Int: SceneRenderDescriptor.Layer]?
+        if !borrowedOwners.isEmpty, let domain,
+           let projection = domain.layerWorldTransformProjection,
+           projection.catalogSignature == domain.layerCatalogSignature,
+           projection.sharesValidatedCatalogInput(with: descriptor) {
+            installedLayers = projection.layersByID
+        } else {
+            installedLayers = nil
+        }
+        for registration in borrowedOwners {
+            let layer = installedLayers.map { $0[registration.layerID] }
+                ?? descriptor.layers.first { $0.id == registration.layerID }
+            // Report the missing hit route without discarding the value owner.
+            guard let layer, SceneScriptCursorHitAdmission.accepts(layer) else {
+                if !rejectedTargets.contains(registration.target) {
+                    unhitBorrowedTargets.insert(registration.target)
+                }
+                continue
             }
-            guard let layer = descriptor.layers.first(where: {
-                $0.id == registration.layerID
-            }), SceneScriptCursorHitAdmission.accepts(layer) else {
-                return registration.target
-            }
-            return nil
-        })
-        var candidateCounts = Dictionary(
-            grouping: standaloneCandidates,
-            by: { $0.identity.target }
-        ).mapValues(\.count)
+            // Registration normally has at least one callback. The borrowed
+            // binding still uses the value owner's own typed target identity.
+            let events = registration.owner.exportedCursorEvents
+            guard !events.isEmpty, !rejectedTargets.contains(registration.owner.target) else { continue }
+            borrowedBindings.append(.init(
+                layerID: registration.layerID,
+                authoredOrdinal: registration.authoredOrdinal,
+                owner: registration.owner,
+                events: events,
+                ownsOwner: false,
+                scriptProperties: registration.scriptProperties,
+                ownerSeedValue: registration.seedValue
+            ))
+        }
+        var candidateCounts: [SceneDynamicTarget: Int] = [:]
+        for candidate in standaloneCandidates {
+            candidateCounts[candidate.identity.target, default: 0] += 1
+        }
         for binding in borrowedBindings {
             candidateCounts[binding.ownerTarget, default: 0] += 1
         }
@@ -181,10 +198,10 @@ nonisolated extension SceneScriptCursorProgram {
             descriptor: descriptor,
             scriptBindings: scriptBindings
         )
-        let counts = Dictionary(
-            grouping: candidates,
-            by: { $0.identity.target }
-        ).mapValues(\.count)
+        var counts: [SceneDynamicTarget: Int] = [:]
+        for candidate in candidates {
+            counts[candidate.identity.target, default: 0] += 1
+        }
         return Set(candidates.compactMap { candidate in
             counts[candidate.identity.target] == 1
                 && !excludedLayerIDs.contains(candidate.identity.layerID)
@@ -202,10 +219,10 @@ nonisolated extension SceneScriptCursorProgram {
             descriptor: descriptor,
             scriptBindings: scriptBindings
         )
-        let counts = Dictionary(
-            grouping: candidates,
-            by: { $0.identity.target }
-        ).mapValues(\.count)
+        var counts: [SceneDynamicTarget: Int] = [:]
+        for candidate in candidates {
+            counts[candidate.identity.target, default: 0] += 1
+        }
         return candidates.compactMap { candidate in
             guard counts[candidate.identity.target] == 1,
                   !excludedLayerIDs.contains(candidate.identity.layerID),
@@ -240,29 +257,6 @@ nonisolated extension SceneScriptCursorProgram {
             }
         }
     }
-
-    private static func projectedBorrowedBindings(
-        descriptor: SceneRenderDescriptor,
-        borrowedOwners: [SceneScriptCursorOwnerRegistration]
-    ) -> [SceneScriptCursorBinding] {
-        borrowedOwners.compactMap { registration in
-            guard let layer = descriptor.layers.first(where: {
-                $0.id == registration.layerID
-            }), SceneScriptCursorHitAdmission.accepts(layer) else { return nil }
-            let events = exportedEvents(registration.owner)
-            guard !events.isEmpty else { return nil }
-            return .init(
-                layerID: registration.layerID,
-                authoredOrdinal: registration.authoredOrdinal,
-                owner: registration.owner,
-                events: events,
-                ownsOwner: false,
-                scriptProperties: registration.scriptProperties,
-                ownerSeedValue: registration.seedValue
-            )
-        }
-    }
-
 
     private static func failedConstruction(
         requestedTargets: Set<SceneDynamicTarget>,

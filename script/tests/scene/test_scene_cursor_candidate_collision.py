@@ -193,6 +193,9 @@ enum Harness {
             "fullscreen": try fullscreenCases(frame: frame),
             "scalarAndStringMultiplicity": try ownerMultiplicity(),
             "scalarOrdinal": try scalarOrdinal(),
+            "borrowedGeometrySnapshot": try borrowedGeometrySnapshot(
+                descriptor, domain: candidate.domain, registration: duplicateRegistration
+            ),
             "mixedStandaloneVectorTargets": mixedStandaloneProjection.targets.count,
             "mixedStandaloneCursorFailure": mixedStandaloneCandidate
                 .constructionReport.cursorFailures[
@@ -249,6 +252,42 @@ enum Harness {
             options: [.sortedKeys]
         )
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func borrowedGeometrySnapshot(
+        _ descriptor: SceneRenderDescriptor,
+        domain: SceneScriptQuickJSDomain?,
+        registration: SceneScriptCursorOwnerRegistration
+    ) throws -> [String: Bool] {
+        let target = registration.target
+        guard let domain, let index = descriptor.layers.firstIndex(where: { $0.id == registration.layerID })
+        else { return [:] }
+        var copy = descriptor
+        // This geometry field is not covered by the native catalog signature.
+        copy.layers[index].parallaxDepthXY = [0.25]
+        let sameSignature = try SceneScriptQuickJSDomain.catalogSignature(for: copy)
+            == domain.layerCatalogSignature
+        func compile(_ requested: SceneRenderDescriptor, rejected: Set<SceneDynamicTarget> = [])
+            -> SceneScriptCursorProgramConstruction {
+            SceneScriptCursorProgram.compileCandidate(
+                domain: domain, descriptor: requested, scriptBindings: [],
+                borrowedOwners: [registration], rejectedTargets: rejected, generation: 41
+            )
+        }
+        let copied = compile(copy)
+        let installed = compile(descriptor)
+        let rejected = compile(copy, rejected: [target])
+        return [
+            "sameSignature": sameSignature,
+            "copiedGeometryRejected": copied.requestedTargets == [target]
+                && copied.instantiatedTargets.isEmpty && copied.failures[target] == .invalidArgument(
+                    "SceneScript cursor layer hit geometry unavailable"
+                ) && !copied.requiresDomainReconstruction,
+            "installedGeometryAccepted": installed.instantiatedTargets == [target]
+                && installed.failures.isEmpty && !installed.requiresDomainReconstruction,
+            "alreadyRejectedIsNotRequested": rejected.requestedTargets.isEmpty
+                && rejected.failures.isEmpty,
+        ]
     }
 
     static func fullscreenCases(frame: SceneScriptFrameInput) throws -> [[String: Any]] {
@@ -629,6 +668,16 @@ class SceneCursorCandidateCollisionTests(unittest.TestCase):
         result = json.loads(subprocess.run([str(self.binary)], check=True,
             capture_output=True, text=True).stdout)
         self.assertEqual(result["scalarOrdinal"], [2, 1])
+
+    def test_borrowed_geometry_checks_the_requested_layer_rows_not_only_the_catalog_signature(self):
+        result = json.loads(subprocess.run([str(self.binary)], check=True,
+            capture_output=True, text=True).stdout)
+        self.assertEqual(result["borrowedGeometrySnapshot"], {
+            "sameSignature": True,
+            "copiedGeometryRejected": True,
+            "installedGeometryAccepted": True,
+            "alreadyRejectedIsNotRequested": True,
+        })
 
     def test_borrowed_child_owner_accepts_authored_transform_defaults(self):
         result = json.loads(subprocess.run([str(self.binary)], check=True,
