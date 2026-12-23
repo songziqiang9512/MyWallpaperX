@@ -138,6 +138,9 @@ nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {
     var unavailable: Set<OnlineImageAssetID> = []
     var sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:]
     var revision: UInt64 = 0
+    // Status failures keep the data revision. Only delivery uses this tie-breaker;
+    // snapshot equality continues to compare the actual published values.
+    var failedPublicationOrder: UInt64 = 0
 
     init(unavailable: Set<OnlineImageAssetID> = [], sourceStatuses: [OnlineImageSource: WallpaperSourceScanStatus] = [:], revision: UInt64 = 0) {
         self.unavailable = unavailable; self.sourceStatuses = sourceStatuses; self.revision = revision

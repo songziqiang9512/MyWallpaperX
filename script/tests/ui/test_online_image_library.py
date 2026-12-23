@@ -50,6 +50,12 @@ class OnlineImageLibraryTests(unittest.TestCase):
                     copy_leaf = b"try FileManager.default.copyItem(at: cachedURL, to: staging)"
                     self.assertEqual(data.count(copy_leaf), 1)
                     data = data.replace(copy_leaf, b"try OriginalCacheCopyProbe.shared.copyItem(at: cachedURL, to: staging)")
+                    local_delivery = b"                self?.accept(try await store.load([source]))"
+                    self.assertEqual(data.count(local_delivery), 1)
+                    data = data.replace(local_delivery,
+                        b"                let loaded = try await store.load([source])\n"
+                        b"                await OnlineImageLocalDeliveryProbe.shared.pause(source)\n"
+                        b"                self?.accept(loaded)")
                 if path.endswith("/OnlineImageLibraryStore.swift"):
                     scan = b"        do { entries = try FileManager.default.contentsOfDirectory(at: directory,"
                     read = b"        do { bytes = try Data(contentsOf: url) }"

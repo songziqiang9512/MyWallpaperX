@@ -679,7 +679,8 @@ import Foundation
     }
 
     private func accept(_ value: OnlineImageLocalSnapshot) {
-        guard value.revision >= snapshot.revision else { return }
+        guard value.revision > snapshot.revision ||
+            (value.revision == snapshot.revision && value.failedPublicationOrder >= snapshot.failedPublicationOrder) else { return }
         // Synchronous @Published observers look up the incoming rows, not the previous snapshot.
         localRecords = value.recordSets
         snapshot = value

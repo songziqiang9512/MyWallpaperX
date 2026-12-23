@@ -35,6 +35,27 @@ nonisolated final class OnlineImageLocalScanProbe: @unchecked Sendable {
     func scans(at directory: URL) -> Int { lock.lock(); defer { lock.unlock() }; return scans[key(directory), default: 0] }
 }
 
+/// Hold only a successfully returned manifest value before App delivery.
+@MainActor final class OnlineImageLocalDeliveryProbe {
+    static let shared = OnlineImageLocalDeliveryProbe()
+    private var source: OnlineImageSource?
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    var isWaiting: Bool { continuation != nil }
+    func arm(_ source: OnlineImageSource) { self.source = source }
+    func pause(_ source: OnlineImageSource) async {
+        guard self.source == source else { return }
+        self.source = nil
+        await withCheckedContinuation { continuation = $0 }
+    }
+    func release() {
+        source = nil
+        let waiting = continuation
+        continuation = nil
+        waiting?.resume()
+    }
+}
+
 extension OnlineImageLibraryHarness {
     static func localIndexDeliveryAndDiscovery() async throws {
         let directory = root.appendingPathComponent("lazy-source-delivery", isDirectory: true)
@@ -116,6 +137,32 @@ extension OnlineImageLibraryHarness {
               value.snapshot.records == beforeFailure.records && value.snapshot.revision == beforeFailure.revision
               && value.snapshot.sourceStatuses[.wallhaven] == beforeFailure.sourceStatuses[.wallhaven]
               && value.content(for: wall.id.reference)?.capabilities.contains(.play) == true)
+        // Preserve the record revision but distinguish a newer failure from a
+        // previously prepared, same-revision load on the other source.
+        try goodIndex.write(to: pixivIndex)
+        await value.refreshLocal([.pixiv]).value
+        let delivery = OnlineImageLocalDeliveryProbe.shared
+        delivery.arm(.wallhaven)
+        defer { delivery.release() }
+        let earlier = value.refreshLocal([.wallhaven])
+        try await eventually("earlier Wallhaven load is ready but not delivered") { delivery.isWaiting }
+        try Data("broken source index".utf8).write(to: pixivIndex)
+        await value.refreshLocal([.pixiv]).value
+        let admittedFailure = value.snapshot
+        check("cross-source-malformed-index-failure-publishes-before-earlier-load", {
+            if case .failed = admittedFailure.sourceStatuses[.pixiv]?.phase { return true }
+            return false
+        }())
+        var delivered: [OnlineImageLocalSnapshot] = []
+        let observe = value.$snapshot.dropFirst().sink { delivered.append($0) }
+        delivery.release()
+        await earlier.value
+        observe.cancel()
+        check("held-older-load-never-publishes-over-a-newer-other-source-failure",
+              delivered.count == 1 && delivered.allSatisfy {
+                $0.revision > admittedFailure.revision && $0.sourceStatuses[.pixiv] == admittedFailure.sourceStatuses[.pixiv]
+                    && $0.recordSets[.pixiv] === admittedFailure.recordSets[.pixiv]
+              })
         try goodIndex.write(to: pixivIndex)
         await value.refreshLocal([.pixiv]).value
         check("recovered-source-refresh-keeps-the-discovered-local-identity", value.record(for: local.id.reference) == local
