@@ -36,10 +36,8 @@ final class SystemMonitor {
 
     private(set) var stats = SystemStats()
 
-    // 网络上次采样
-    private var lastNetUp: UInt64 = 0
-    private var lastNetDown: UInt64 = 0
-    private var lastNetSampleTime: Date?
+    private struct NetworkInterface: Hashable { let index: UInt16; let name: String }
+    private var lastNetwork: (time: Date, bytes: [NetworkInterface: (up: UInt64, down: UInt64)])?
 
     private var processSamples: [Int32: (started: UInt64, cpuTicks: Double)] = [:]
     private var lastProcessSampleTime: TimeInterval?
@@ -60,7 +58,7 @@ final class SystemMonitor {
     }
 
     func endNetworkSampling() {
-        lastNetSampleTime = nil
+        lastNetwork = nil
         stats.netUpBytesPerSec = 0
         stats.netDownBytesPerSec = 0
     }
@@ -130,32 +128,43 @@ final class SystemMonitor {
     // MARK: - 网络速率
 
     private func readNetwork(into s: inout SystemStats) {
-        let (up, down) = rawNetworkBytes()
-        let now = Date()
-        if let previous = lastNetSampleTime, now.timeIntervalSince(previous) > 0.1 {
-            let elapsed = now.timeIntervalSince(previous)
-            let dUp   = up   >= lastNetUp   ? up   - lastNetUp   : 0
-            let dDown = down >= lastNetDown ? down - lastNetDown : 0
-            s.netUpBytesPerSec   = Double(dUp)   / elapsed
-            s.netDownBytesPerSec = Double(dDown) / elapsed
+        let sample = rawNetworkBytes()
+        guard !sample.isEmpty else {
+            lastNetwork = nil
+            s.netUpBytesPerSec = 0
+            s.netDownBytesPerSec = 0
+            return
         }
-
-        lastNetUp         = up
-        lastNetDown       = down
-        lastNetSampleTime = now
+        let now = Date()
+        if let previous = lastNetwork, now.timeIntervalSince(previous.time) > 0.1 {
+            var up: UInt64 = 0, down: UInt64 = 0
+            for (identity, counters) in sample {
+                guard let old = previous.bytes[identity] else { continue }
+                // A counter decrease may be a reset or wrap: do not infer bytes.
+                if counters.up >= old.up { up &+= counters.up - old.up }
+                if counters.down >= old.down { down &+= counters.down - old.down }
+            }
+            let elapsed = now.timeIntervalSince(previous.time)
+            s.netUpBytesPerSec = Double(up) / elapsed
+            s.netDownBytesPerSec = Double(down) / elapsed
+        }
+        lastNetwork = (now, sample)
     }
 
-    private func rawNetworkBytes() -> (up: UInt64, down: UInt64) {
-        var up: UInt64 = 0
-        var down: UInt64 = 0
-        var ifaddrPtr: UnsafeMutablePointer<ifaddrs>? = nil
-        guard getifaddrs(&ifaddrPtr) == 0, let base = ifaddrPtr else { return (0, 0) }
+    private func rawNetworkBytes() -> [NetworkInterface: (up: UInt64, down: UInt64)] {
+        var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddrPtr) == 0, let base = ifaddrPtr else { return [:] }
         defer { freeifaddrs(base) }
 
+        // The link address can be variable-length. Read only the fixed index.
+        guard let indexOffset = MemoryLayout<sockaddr_dl>.offset(of: \.sdl_index) else { return [:] }
+        var sample: [NetworkInterface: (up: UInt64, down: UInt64)] = [:]
         var cursor: UnsafeMutablePointer<ifaddrs>? = base
         while let ifa = cursor {
             defer { cursor = ifa.pointee.ifa_next }
-            guard ifa.pointee.ifa_addr.pointee.sa_family == UInt8(AF_LINK) else { continue }
+            guard let address = ifa.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
+                  Int(address.pointee.sa_len) >= indexOffset + MemoryLayout<UInt16>.size,
+                  let data = ifa.pointee.ifa_data else { continue }
             let name = String(cString: ifa.pointee.ifa_name)
             // 跳过回环和虚拟接口，只统计物理网卡
             let skip = name.hasPrefix("lo") || name.hasPrefix("utun") ||
@@ -163,14 +172,11 @@ final class SystemMonitor {
                        name.hasPrefix("stf") || name.hasPrefix("XHC") ||
                        name.hasPrefix("bridge") || name.hasPrefix("p2p")
             guard !skip else { continue }
-
-            if let dataPtr = ifa.pointee.ifa_data {
-                let ifData = dataPtr.load(as: if_data.self)
-                up   &+= UInt64(ifData.ifi_obytes)
-                down &+= UInt64(ifData.ifi_ibytes)
-            }
+            let index = UnsafeRawPointer(address).loadUnaligned(fromByteOffset: indexOffset, as: UInt16.self)
+            let counters = data.load(as: if_data.self)
+            sample[NetworkInterface(index: index, name: name)] = (UInt64(counters.ifi_obytes), UInt64(counters.ifi_ibytes))
         }
-        return (up, down)
+        return sample
     }
 
     // MARK: - GPU 使用率（IOAccelerator，沙盒可用）
