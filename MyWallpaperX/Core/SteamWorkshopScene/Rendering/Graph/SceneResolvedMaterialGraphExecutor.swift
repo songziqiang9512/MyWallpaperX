@@ -366,6 +366,7 @@ nonisolated final class SceneResolvedMaterialGraphExecutor {
         }
         let allowsHistorySplit = historySplitAllowed(capability: capability, frameInputs: frameInputs)
 
+        var namedDependencyTextures: SceneFrameTextureRegistrySnapshot?
         stageLoop: for index in capability.stages.indices {
             var stageCommands: [Command] = []
             let stageCapability = capability.stages[index]
@@ -467,6 +468,7 @@ nonisolated final class SceneResolvedMaterialGraphExecutor {
                 capability: capability,
                 lease: lease,
                 frame: executionFrame,
+                namedDependencyTextures: &namedDependencyTextures,
                 frameInputs: frameInputs,
                 terminalReplayTarget: capability.supportsTerminalMaterialReplay
                     && (capability.placementTails.isEmpty || placementTail?.effect == effect)

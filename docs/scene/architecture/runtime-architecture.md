@@ -167,6 +167,8 @@ PreparedAssembly 唯一持静态 uniform 计划、layout 与 shader/render-state
 
 普通底图 Store 在安装时确认其同层直接发布资格；未改变的已安装资源随帧读取同一份值。帧只处理实际覆盖的动态图像、文字、视频及 source material；原子发布仍须与本批纹理和图层匹配，不把未完整视频发布伪装成 typed ready。被拒绝的替换不得借原候选复活；原 snapshot、Geometry/Sprite 路由和 GPU 生命周期不改。
 
+同一次 Graph prepare 固定本帧 named 预留输入及其底层快照。首个实际执行的 stage 沿原作者顺序完整验证并叠入 named 资源；后续执行 stage 只借这份纹理视图。空、跳过和首次无效输入保留原路径，独立准备／另屏不共享此视图。每个 material 节点仍在该值上分别叠自己的 graph/current/history 资源；命令、接受失败的型别和 GPU pin 不改。
+
 终端 Compositor 从原 DrawRequest 取得尚未被 Program 消费的依赖，不另传同一依赖的单数投影。正常绘制与延后复用共用最终合成；延后复用沿原 ticket 记账已消费的输入，即使当前 request 的依赖向量为空。
 
 原 `SceneMainPassEncoder` 保首次附件操作（clear 或 load）。首个 encoder 成功创建后，读取前景前先关闭实际写入的 encoder，封口也只关闭当前 encoder。两处都复用已存储的同一附件，不创建空 load/store pass。首次附件操作失败仍交原失败链；保深度 store、组背景、已填历史颜色与后续真实 draw。验证主合成 pass 数和实际颜色等价，再用同条件呈现与 GPU 帧时判断收益。
