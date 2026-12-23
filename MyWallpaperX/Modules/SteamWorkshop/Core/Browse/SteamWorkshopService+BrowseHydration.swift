@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 
 extension SteamWorkshopService {
     func mergeBrowserItem(_ item: SteamWorkshopBrowserItem) {
@@ -35,6 +36,9 @@ extension SteamWorkshopService {
         let primaryKey: String
         let fallbackKey: String?
     }
+    private nonisolated final class Preparation: Sendable {
+        let cancelled = Atomic(false)
+    }
     private static let preparationQueue = DispatchQueue(
         label: "com.songziqiang.MyWallpaperX.steamworkshop.preview.prefetch-source", qos: .utility)
     typealias Loader = @MainActor (URL, Int, SteamWorkshopPreviewLoadCancellation, @escaping (NSImage?) -> Void) -> Void
@@ -42,7 +46,7 @@ extension SteamWorkshopService {
     private var demands: [String: Demand] = [:]
     private var desiredSources: [String: Source] = [:]
     private var pendingSources: [Source]?
-    private var preparationIsRunning = false
+    private var activePreparation: Preparation?
     private var lifecycle: UInt64 = 0
 
     init(load: @escaping Loader = { url, pixels, cancellation, completion in
@@ -50,7 +54,10 @@ extension SteamWorkshopService {
                                       cancellation: cancellation, completion: completion)
     }) { self.load = load }
 
-    deinit { demands.values.forEach { $0.cancellation.cancel() } }
+    deinit {
+        activePreparation?.cancelled.store(true, ordering: .relaxed)
+        demands.values.forEach { $0.cancellation.cancel() }
+    }
 
     func replace(with candidates: [Candidate], maxPixelSize: Int) {
         let sources = candidates.compactMap { candidate -> Source? in
@@ -74,23 +81,28 @@ extension SteamWorkshopService {
     }
 
     private func prepareNextSources() {
-        guard !preparationIsRunning, let sources = pendingSources else { return }
+        guard activePreparation == nil, let sources = pendingSources else { return }
         pendingSources = nil
         guard !sources.isEmpty else { return }
-        preparationIsRunning = true
+        let preparation = Preparation()
+        activePreparation = preparation
         let epoch = lifecycle
         Self.preparationQueue.async { [weak self] in
-            let prepared = sources.map { source in
+            var prepared: [Prepared] = []
+            prepared.reserveCapacity(sources.count)
+            for source in sources {
+                // Only skip work between sources; lifecycle still decides what may publish.
+                guard !preparation.cancelled.load(ordering: .relaxed) else { break }
                 let primaryKey = steamWorkshopPreviewStillKey(for: source.primary, maxPixelSize: source.pixels)
                 // A remote-only card names the same preview in both slots.
                 let fallbackKey = source.fallback.map {
                     $0 == source.primary ? primaryKey : steamWorkshopPreviewStillKey(for: $0, maxPixelSize: source.pixels)
                 }
-                return Prepared(source: source, primaryKey: primaryKey, fallbackKey: fallbackKey)
+                prepared.append(Prepared(source: source, primaryKey: primaryKey, fallbackKey: fallbackKey))
             }
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async { [weak self, prepared] in
                 guard let self else { return }
-                self.preparationIsRunning = false
+                self.activePreparation = nil
                 if self.lifecycle == epoch { self.apply(prepared) }
                 self.prepareNextSources()
             }
@@ -133,6 +145,7 @@ extension SteamWorkshopService {
 
     func cancelAll() {
         lifecycle &+= 1
+        activePreparation?.cancelled.store(true, ordering: .relaxed)
         desiredSources.removeAll()
         pendingSources = nil
         demands.values.forEach { $0.cancellation.cancel() }
