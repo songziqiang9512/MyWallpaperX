@@ -6208,6 +6208,7 @@
       "id": "main-library-fixed-commands",
       "patterns": [
         "MyWallpaperX/App/Library/WallpaperLibraryCommands.swift",
+        "MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift",
         "MyWallpaperX/App/Library/WallpaperLibraryRelationshipUndo.swift",
         "MyWallpaperX/Shared/Components/ActionMenuItem.swift",
         "script/tests/ui/test_wallpaper_library_command_transactions.py",

@@ -305,10 +305,15 @@ import Combine
         let isDownload = content.reference.provider != .videoLibrary && content.reference.provider != .staticImageLibrary
             || content.providerReference.provider != .videoLibrary && content.providerReference.provider != .staticImageLibrary
         guard canOrganize, content.publishedAvailability == .available,
+              !isDownload || workspace.catalog.hasDownloadHides,
+              let collections = workspace.collections,
               let revisions = try? workspace.libraryHideRevisions(for: [content.reference], downloads: isDownload),
-              let revision = revisions[content.reference],
-              let restore = Self.makeExplicitLibraryRestorationReceipt(for: content.reference, in: workspace, downloads: isDownload) else { return nil }
-        let page = workspace.presentation.page, epoch = workspace.relationships.resetEpoch
+              let revision = revisions[content.reference] else { return nil }
+        let page = workspace.presentation.page, epoch = collections.snapshot.resetEpoch
+        // This synchronous admission already resolved the hide. Completion still
+        // rechecks the live alias, revision and reset epoch before changing it.
+        let restore = Self.libraryRestoration(for: content.reference, in: workspace, collections: collections,
+            downloads: isDownload, expected: revision, epoch: epoch)
         let session = workspace.presentation.selectionState.sessionID
         return { [weak self] in
             guard let self, self.canOrganize, self.workspace.relationships.resetEpoch == epoch,
@@ -328,10 +333,16 @@ import Combine
         let isDownload = downloads ?? (reference.provider != .videoLibrary && reference.provider != .staticImageLibrary)
         guard workspace.presentation.canEditCollections, let collections = workspace.collections,
               let revisions = try? workspace.libraryHideRevisions(for: [reference], downloads: isDownload) else { return nil }
-        let epoch = collections.snapshot.resetEpoch, expected = revisions[reference]
+        return libraryRestoration(for: reference, in: workspace, collections: collections, downloads: isDownload,
+            expected: revisions[reference], epoch: collections.snapshot.resetEpoch)
+    }
+
+    private static func libraryRestoration(for reference: WallpaperReference, in workspace: WallpaperLibraryWorkspace,
+                                           collections: UserCollectionsController, downloads: Bool, expected: Int64?,
+                                           epoch: UUID) -> () -> Void {
         return { [weak workspace, collections] in
             guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-            if isDownload {
+            if downloads {
                 guard let workspace else { return }
                 do {
                     let canonical = try WallpaperLibraryQuery.canonicalReferences(workspace.catalog.catalog.sessionHiddenDownloadReferences.union([reference]), relationships: collections.snapshot)

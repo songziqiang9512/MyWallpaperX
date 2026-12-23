@@ -1,5 +1,9 @@
 @MainActor private final class RemovalCatalog {
-    var catalog: WallpaperLibraryCatalog { didSet { didChange?() } }
+    var catalog: WallpaperLibraryCatalog {
+        willSet { willChange?() }
+        didSet { didChange?() }
+    }
+    var willChange: (() -> Void)?
     var didChange: (() -> Void)?
     var refreshes = 0
     init(_ catalog: WallpaperLibraryCatalog) { self.catalog = catalog }
@@ -56,9 +60,23 @@
     var commands: RemovalCommands? = RemovalCommands(workspace)
     func hidden() -> Bool { workspace.catalog.catalog.sessionHiddenDownloadReferences.contains(ref) }
     func settle() async { try? await Task.sleep(nanoseconds: 30_000_000); _ = await collections.flush() }
+    let beforeOrdinary = WallpaperLibraryQuery.resolverInitializationCount
+    let noRestore = commands!.makeRestoreLibraryAction(for: item)
+    checks["unhidden-download-card-does-not-prepare-a-restore-or-rebuild-the-alias-map"] = noRestore == nil
+        && WallpaperLibraryQuery.resolverInitializationCount == beforeOrdinary
+    var originalHideAlreadyVisibleToCommands = false
+    workspace.catalog.willChange = {
+        originalHideAlreadyVisibleToCommands = workspace.catalog.catalog.sessionHiddenDownloadReferences.isEmpty
+            && commands!.makeRestoreLibraryAction(for: item) != nil
+    }
     workspace.catalog.hideDownloads([ref])
+    workspace.catalog.willChange = nil
+    checks["restore-admission-uses-the-hide-owner-before-the-projection-is-published"] = originalHideAlreadyVisibleToCommands
     workspace.didEditMembers(of: .downloads)
+    let beforeHidden = WallpaperLibraryQuery.resolverInitializationCount
     let restore = commands!.makeRestoreLibraryAction(for: item)
+    checks["hidden-download-card-captures-one-existing-canonical-receipt"] = restore != nil
+        && WallpaperLibraryQuery.resolverInitializationCount == beforeHidden + 1
     restore?(); await settle()
     let bytes = try Data(contentsOf: url)
     checks["restore-existing-download-has-a-real-command-with-no-transfer-or-playback"] = restore != nil && !hidden()
