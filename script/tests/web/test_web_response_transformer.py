@@ -188,7 +188,7 @@ console.log('remote-stylesheet-state-machine-pass');
 
 
 class WebResponseTransformerTests(unittest.TestCase):
-    def test_stylesheet_rewrites_preserve_the_original_utf8_signature(self) -> None:
+    def test_stylesheet_rewrites_preserve_byte_and_attribute_boundaries(self) -> None:
         swiftc = shutil.which("swiftc")
         if swiftc is None:
             self.skipTest("swiftc is unavailable")
@@ -223,6 +223,36 @@ class WebResponseTransformerTests(unittest.TestCase):
             let untouchedBOM = signature + Data((fixtureLocal + authoredText).utf8)
             expect(WebWallpaperResponseTransformer.transform(untouchedBOM, kind: .html) == untouchedBOM,
                    "a non-rewriting response retains its original signature and bytes")
+
+            let marker = #" as="style" data-mwx-deferred-stylesheet="stylesheet""#
+            let unquotedEnds = [
+                (#"<link rel='stylesheet' href=http://fonts.googleapis.com/font/>"#,
+                 #"<link rel='preload' href=https://fonts.googleapis.com/font/"# + marker + ">"),
+                (#"<LINK REL=stylesheet HREF=//fonts.googleapis.com/font/>"#,
+                 #"<LINK REL=preload HREF=https://fonts.googleapis.com/font/"# + marker + ">"),
+                (#"<link rel='stylesheet' href='//fonts.googleapis.com/a' data-probe=雪🦋/>"#,
+                 #"<link rel='preload' href='https://fonts.googleapis.com/a' data-probe=雪🦋/"# + marker + ">"),
+                (#"<link data-mwx-defer-stylesheet rel=stylesheet href=http://127.0.0.1:6789/css/>"#,
+                 #"<link data-mwx-defer-stylesheet rel=preload href=http://127.0.0.1:6789/css/"# + marker + ">"),
+                (#"<link rel=stylesheet href=https://fonts.googleapis.com/a/ />"#,
+                 #"<link rel=preload href=https://fonts.googleapis.com/a/ "# + marker + "/>"),
+                (#"<link rel=stylesheet href='https://fonts.googleapis.com/a/'/>"#,
+                 #"<link rel=preload href='https://fonts.googleapis.com/a/'"# + marker + "/>"),
+                (#"<link rel=stylesheet href=https://fonts.googleapis.com/a>"#,
+                 #"<link rel=preload href=https://fonts.googleapis.com/a"# + marker + ">"),
+                (#"<link rel=stylesheet href=https://fonts.googleapis.com/a/ disabled>"#,
+                 #"<link rel=stylesheet href=https://fonts.googleapis.com/a/ disabled>"#)
+            ]
+            for (input, output) in unquotedEnds {
+                for prefix in [Data(), signature] {
+                    let before = prefix + Data(input.utf8)
+                    let expected = prefix + Data(output.utf8)
+                    let transformed = WebWallpaperResponseTransformer.transform(before, kind: .html)
+                    expect(transformed == expected, "slash in a final unquoted attribute must stay in the value: \(input)")
+                    expect(WebWallpaperResponseTransformer.transform(transformed, kind: .html) == transformed,
+                           "stylesheet boundary repair must not rewrite a transformed tag twice")
+                }
+            }
 
             print("response-encoding-pass")
         '''
