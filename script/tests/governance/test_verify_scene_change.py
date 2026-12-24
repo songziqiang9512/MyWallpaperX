@@ -156,6 +156,7 @@ class SceneValidationSelectionTests(unittest.TestCase):
             'script/tests/fixtures/scene/particles/SceneParticleOffscreenReadbackHarness.swift': 'test_scene_particle_rendering',
             'script/tests/fixtures/scene/script/ScenePropertyPresentationChecks.swift': 'test_scene_native_property_list',
             'script/tests/fixtures/web/WebPropertyPresentationChecks.swift': 'test_scene_native_property_list',
+            'script/tests/fixtures/web/WebCompatibilityNetworkChecks.swift': 'test_web_compat_parity',
             'script/tests/support/scene_resolved_material_pass_encoder_fixture.py': 'test_scene_material_texture_transform',
             'script/tests/support/scene_particle_render_test_support.py': 'test_scene_particle_upload_ownership',
             'script/tests/support/scene_wallpaper_graph_output_test_support.py': 'test_scene_wallpaper_graph_terminals',
@@ -925,7 +926,9 @@ class ProductTestMappingTests(unittest.TestCase):
     def test_video_index_routes_metadata_and_storage_to_their_consumers(self) -> None:
         modules, _, _ = verify.mapped_tests(["MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift"], self.registry)
         metadata = {"test_video_index_ordered_save", "test_video_inspector_metadata", "test_wallpaper_library_catalog"}
-        self.assertEqual(modules, metadata | {"test_ui_library_algorithms"})
+        self.assertEqual(modules, metadata | {
+            "test_ui_library_algorithms", "test_video_thumbnail_prefetch", "test_video_removal_receipts",
+        })
         reader = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
         self.assertEqual(verify.mapped_tests([reader], self.registry)[0], metadata)
         for path in ["MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
