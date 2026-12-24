@@ -67,6 +67,15 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             projection = work / "VideoLibraryContentProjection.swift"
             projection.write_text(original.replace(method, observed, 1))
             compiled_paths[projected] = str(projection)
+            pixabay = next(index for index, path in enumerate(compiled_paths) if path.endswith("PixabayLibraryContentProjection.swift"))
+            pixabay_projection = Path(compiled_paths[pixabay])
+            implementation = pixabay_projection.read_text()
+            seam = "        guard let sourceID = download?.id ?? item?.id ?? explicitSourceID,"
+            self.assertEqual(implementation.count(seam), 1)
+            observed_pixabay = work / pixabay_projection.name
+            observed_pixabay.write_text(implementation.replace(seam,
+                '        if download != nil { CatalogFileProbe.shared.noteScan("pixabay-published-row") }\n' + seam, 1))
+            compiled_paths[pixabay] = str(observed_pixabay)
             binary = work / "checks"
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *compiled_paths, str(work / "Controller.swift"), str(work / "Checks.swift"),

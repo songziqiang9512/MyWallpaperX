@@ -19,6 +19,7 @@ import Foundation
     private var steamTask: Task<Void, Never>?
     private var revisions: [WallpaperProvider: UInt64] = [:]
     private var publishedRevisions: [WallpaperProvider: UInt64] = [:]
+    private var projectedPixabayRevision: UInt64?
     private var refreshVideos = false
     private var refreshImages = false
     private var refreshSteam = false
@@ -497,13 +498,24 @@ import Foundation
 
     private func replaceOnline(_ snapshot: PixabayDownloadedContentSnapshot) {
         let revision = nextRevision(.pixabay)
-        let items = snapshot.entries.compactMap { entry in
-            PixabayLibraryContentProjection.project(download: entry,
-                facts: WallpaperContentLocalFacts(isPublishedLocally: true, isAvailable: entry.isAvailable,
-                    canPlay: entry.isAvailable, canDelete: true, canQuickLook: true,
-                    localURL: entry.localURL, resourceRevision: entry.thumbnailSourceKey))
+        // This synchronous source owns the only Pixabay rows. A scan phase
+        // can change without advancing its content revision.
+        if projectedPixabayRevision == snapshot.revision {
+            publishedRevisions[.pixabay] = revision
+            var next = catalog
+            if snapshot.status.hasSuccessfulScan { next.loadedProviders.insert(.pixabay) }
+            next.sourceScanStatuses[.pixabay] = snapshot.status
+            install(next, replacing: nil)
+        } else {
+            let items = snapshot.entries.compactMap { entry in
+                PixabayLibraryContentProjection.project(download: entry,
+                    facts: WallpaperContentLocalFacts(isPublishedLocally: true, isAvailable: entry.isAvailable,
+                        canPlay: entry.isAvailable, canDelete: true, canQuickLook: true,
+                        localURL: entry.localURL, resourceRevision: entry.thumbnailSourceKey))
+            }
+            publish(items, provider: .pixabay, revision: revision, loaded: snapshot.status.hasSuccessfulScan, scanStatus: snapshot.status)
         }
-        publish(items, provider: .pixabay, revision: revision, loaded: snapshot.status.hasSuccessfulScan, scanStatus: snapshot.status)
+        projectedPixabayRevision = snapshot.revision
     }
 
     private func mergedDownloads(

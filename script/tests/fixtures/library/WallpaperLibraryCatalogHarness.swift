@@ -618,54 +618,7 @@
             checks["unchanged-foreign-intents-never-trigger-a-second-revision"] =
                 probe.catalog.revision == before.revision + 1 && probe.catalog.downloads.map(\.providerReference) == expected
         }
-        let statusCatalog = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
-            steam: SteamWorkshopService(), pixabay: statusSource)
-        let initialOnlineItems = statusCatalog.catalog.downloads
-        checks["entry-only-content-revision-is-playable-but-does-not-claim-a-successful-source-scan"] =
-            initialOnlineItems.count == 1 && initialOnlineItems[0].capabilities.contains(.play)
-            && !statusCatalog.catalog.loadedProviders.contains(.pixabay)
-            && statusCatalog.catalog.sourceScanStatuses[.pixabay] == .initial
-        let coldError = WallpaperSourceScanStatus(phase: .failed(message: "Cold source failure"), hasSuccessfulScan: false)
-        let beforeColdFailure = statusCatalog.catalog.revision
-        statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: coldError)
-        checks["phase-only-cold-failure-reaches-catalog-without-hiding-direct-local-entries"] =
-            statusCatalog.catalog.revision > beforeColdFailure && statusCatalog.catalog.downloads == initialOnlineItems
-            && !statusCatalog.catalog.loadedProviders.contains(.pixabay)
-            && statusCatalog.catalog.sourceScanStatuses[.pixabay] == coldError
-        let readyWarnings = WallpaperSourceScanStatus(phase: .ready(warnings: ["Duplicate local filename"]), hasSuccessfulScan: true)
-        statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: readyWarnings)
-        checks["phase-only-first-success-publishes-warnings-and-real-readiness-without-new-content"] =
-            statusCatalog.catalog.downloads == initialOnlineItems && statusCatalog.catalog.loadedProviders.contains(.pixabay)
-            && statusCatalog.catalog.sourceScanStatuses[.pixabay] == readyWarnings
-        let warmLoading = WallpaperSourceScanStatus(phase: .loading, hasSuccessfulScan: true)
-        let beforeWarmLoading = statusCatalog.catalog.revision
-        statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: warmLoading)
-        checks["warm-loading-remains-playable-and-publishes-a-phase-only-catalog-revision"] =
-            statusCatalog.catalog.revision > beforeWarmLoading && statusCatalog.catalog.downloads == initialOnlineItems
-            && statusCatalog.catalog.loadedProviders.contains(.pixabay)
-            && statusCatalog.catalog.sourceScanStatuses[.pixabay] == warmLoading
-        let beforeDuplicate = statusCatalog.catalog.revision, beforeDuplicateSource = statusCatalog.revisions[.pixabay]
-        statusSource.downloadedContent = .init(revision: 2, entries: [pixabayEntry], status: warmLoading)
-        checks["identical-scan-state-and-content-do-not-repeat-projection-or-catalog-publication"] =
-            statusCatalog.catalog.revision == beforeDuplicate && statusCatalog.revisions[.pixabay] == beforeDuplicateSource
-        let warmError = WallpaperSourceScanStatus(phase: .failed(message: "Warm source failure"), hasSuccessfulScan: true)
-        statusSource.downloadedContent = .init(revision: 2, entries: [pixabayEntry], status: warmError)
-        checks["warm-failure-retains-real-success-readiness-and-original-playable-content"] =
-            statusCatalog.catalog.downloads == initialOnlineItems && statusCatalog.catalog.loadedProviders.contains(.pixabay)
-            && statusCatalog.catalog.sourceScanStatuses[.pixabay] == warmError
-        statusSource.downloadedContent = .init(revision: 2, entries: [pixabayEntry],
-            status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
-        checks["retry-ready-clears-prior-warning-or-failure-through-the-single-snapshot"] =
-            statusCatalog.catalog.sourceScanStatuses[.pixabay] == .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
-            && statusCatalog.catalog.downloads == initialOnlineItems && statusSource.refreshRequests == 0
-        let warmSource = PixabayService()
-        warmSource.downloadedContent = .init(revision: 9, entries: [pixabayEntry], status: warmLoading)
-        let lateSubscriber = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
-            steam: SteamWorkshopService(), pixabay: warmSource)
-        checks["initial-subscription-to-a-warm-refresh-preserves-real-success-without-waiting-for-next-scan"] =
-            lateSubscriber.catalog.loadedProviders.contains(.pixabay)
-            && lateSubscriber.catalog.sourceScanStatuses[.pixabay] == warmLoading
-            && lateSubscriber.catalog.downloads.count == 1
+        checks.merge(checkCatalogPixabayStatus(statusSource, entry: pixabayEntry)) { _, result in result }
         func onlineRecord(_ source: OnlineImageSource, page: Int = 0) -> OnlineImageLocalRecord {
             .init(assetID: .init(source: source, artworkID: "42", pageIndex: page), title: "Same online title",
                 sourceURL: URL(string: "https://example.org/42")!, author: nil, authorID: nil, tags: [],

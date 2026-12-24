@@ -367,3 +367,75 @@ func checkCatalogSteamDuplicateFacts(root: URL, video: URL) async -> [String: Bo
                 } && result.map(\.publishedAvailability) == [.unavailable, .available, .unavailable]
                 && result.map(\.locator.path) == [missing.path, video.path, missing.path]]
 }
+
+@MainActor func checkCatalogPixabayStatus(_ statusSource: PixabayService, entry: PixabayDownloadedEntry) -> [String: Bool] {
+    var checks: [String: Bool] = [:]
+    let statusCatalog = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
+        steam: SteamWorkshopService(), pixabay: statusSource)
+    let initialOnlineItems = statusCatalog.catalog.downloads
+    checks["entry-only-content-revision-is-playable-but-does-not-claim-a-successful-source-scan"] =
+        initialOnlineItems.count == 1 && initialOnlineItems[0].capabilities.contains(.play)
+        && !statusCatalog.catalog.loadedProviders.contains(.pixabay)
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == .initial
+    let coldError = WallpaperSourceScanStatus(phase: .failed(message: "Cold source failure"), hasSuccessfulScan: false)
+    let beforeColdFailure = statusCatalog.catalog.revision
+    statusSource.downloadedContent = .init(revision: 1, entries: [entry], status: coldError)
+    checks["phase-only-cold-failure-reaches-catalog-without-hiding-direct-local-entries"] =
+        statusCatalog.catalog.revision > beforeColdFailure && statusCatalog.catalog.downloads == initialOnlineItems
+        && !statusCatalog.catalog.loadedProviders.contains(.pixabay)
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == coldError
+    let readyWarnings = WallpaperSourceScanStatus(phase: .ready(warnings: ["Duplicate local filename"]), hasSuccessfulScan: true)
+    statusSource.downloadedContent = .init(revision: 1, entries: [entry], status: readyWarnings)
+    checks["phase-only-first-success-publishes-warnings-and-real-readiness-without-new-content"] =
+        statusCatalog.catalog.downloads == initialOnlineItems && statusCatalog.catalog.loadedProviders.contains(.pixabay)
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == readyWarnings
+    let warmLoading = WallpaperSourceScanStatus(phase: .loading, hasSuccessfulScan: true)
+    let beforeWarmLoading = statusCatalog.catalog.revision
+    func observedPixabayRows() -> Int { CatalogFileProbe.shared.scans.visits["pixabay-published-row", default: 0] }
+    let beforePhaseOnly = observedPixabayRows()
+    var phaseOnly = statusSource.downloadedContent
+    phaseOnly.update(entries: phaseOnly.entries, completedScan: false, status: warmLoading)
+    statusSource.downloadedContent = phaseOnly
+    checks["same-source-revision-and-new-phase-reuse-pixabay-catalog-rows"] =
+        observedPixabayRows() == beforePhaseOnly && phaseOnly.revision == 1
+    checks["warm-loading-remains-playable-and-publishes-a-phase-only-catalog-revision"] =
+        statusCatalog.catalog.revision > beforeWarmLoading && statusCatalog.catalog.downloads == initialOnlineItems
+        && statusCatalog.catalog.loadedProviders.contains(.pixabay)
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == warmLoading
+    let beforeDuplicate = statusCatalog.catalog.revision, beforeDuplicateSource = statusCatalog.revisions[.pixabay]
+    statusSource.downloadedContent = .init(revision: 2, entries: [entry], status: warmLoading)
+    checks["identical-scan-state-and-content-do-not-repeat-projection-or-catalog-publication"] =
+        statusCatalog.catalog.revision == beforeDuplicate && statusCatalog.revisions[.pixabay] == beforeDuplicateSource
+    let warmError = WallpaperSourceScanStatus(phase: .failed(message: "Warm source failure"), hasSuccessfulScan: true)
+    statusSource.downloadedContent = .init(revision: 2, entries: [entry], status: warmError)
+    checks["warm-failure-retains-real-success-readiness-and-original-playable-content"] =
+        statusCatalog.catalog.downloads == initialOnlineItems && statusCatalog.catalog.loadedProviders.contains(.pixabay)
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == warmError
+    statusSource.downloadedContent = .init(revision: 2, entries: [entry],
+        status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
+    checks["retry-ready-clears-prior-warning-or-failure-through-the-single-snapshot"] =
+        statusCatalog.catalog.sourceScanStatuses[.pixabay] == .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+        && statusCatalog.catalog.downloads == initialOnlineItems && statusSource.refreshRequests == 0
+    let beforeChangedRows = observedPixabayRows()
+    var replacement = entry
+    replacement.thumbnailSourceKey = "another-inode-same-path"
+    replacement.isAvailable = false
+    var latestReceipt = statusSource.downloadedContent
+    latestReceipt.update(entries: [replacement], completedScan: true, status: warmLoading)
+    statusSource.downloadedContent = latestReceipt
+    checks["same-path-new-source-revision-reprojects-new-resource-and-availability"] =
+        observedPixabayRows() > beforeChangedRows && statusCatalog.catalog.downloads.count == 1
+        && statusCatalog.catalog.downloads.first?.locator.path == initialOnlineItems.first?.locator.path
+        && statusCatalog.catalog.downloads.first?.metadata.resourceRevision == "another-inode-same-path"
+        && statusCatalog.catalog.downloads.first?.publishedAvailability == .unavailable
+        && statusCatalog.catalog.sourceScanStatuses[.pixabay] == warmLoading
+    let warmSource = PixabayService()
+    warmSource.downloadedContent = .init(revision: 9, entries: [entry], status: warmLoading)
+    let lateSubscriber = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
+        steam: SteamWorkshopService(), pixabay: warmSource)
+    checks["initial-subscription-to-a-warm-refresh-preserves-real-success-without-waiting-for-next-scan"] =
+        lateSubscriber.catalog.loadedProviders.contains(.pixabay)
+        && lateSubscriber.catalog.sourceScanStatuses[.pixabay] == warmLoading
+        && lateSubscriber.catalog.downloads.count == 1
+    return checks
+}
