@@ -20,7 +20,7 @@ import uuid
 
 from script.tests.support.scene_pkg_fixture import make_package
 from script.tests.support.scene_display_reconciliation_fixture import (
-    assert_retained_surfaces, load_reconciliation_snapshots, reconciliation_interval,
+    assert_retained_surfaces, capture_receipts, load_reconciliation_snapshots, reconciliation_interval,
 )
 
 
@@ -364,6 +364,78 @@ class SceneFramePresentationIntegrationTests(unittest.TestCase):
         log, _ = self.run_scene(2, {"MWX_SCENE_DEBUG_SURFACE_REBUILD_AFTER": "3"},
                                 retiring=True, animation_retirement=True, frozen=True)
         self.assertEqual(len(re.findall(r"phase=surface-resize .*accepted=true", log)), 2)
+
+    def test_paused_added_screen_reuses_the_consumed_sprite_frame(self):
+        with tempfile.TemporaryDirectory(prefix="mwx-paused-sprite-hot-add-") as temporary:
+            root = Path(temporary)
+            content, home, evidence = root / "content", root / "home", root / "evidence"
+            content.mkdir()
+            home.mkdir()
+            (content / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))
+            # The program commits its seek during frame zero, but it affects the next
+            # cadence only. A paused hot-add cannot present the undisplayed seek.
+            scene = {"version": 3, "general": {"orthogonalprojection": {"width": 128, "height": 128}},
+                "objects": [{"id": 5, "name": "Controlled atlas", "image": "models/sprite.json",
+                    "origin": "64 64 0", "size": "48 48", "visible": {"value": True, "script": """
+                        export function update(value) {
+                            const tex = thisLayer.getTextureAnimation();
+                            if (!tex || tex.frameCount !== 2) throw new Error('sprite atlas did not load');
+                            tex.pause(); tex.setFrame(1);
+                            return value;
+                        }
+                    """}}]}
+            material = {"passes": [{"shader": "generic4", "textures": ["materials/sprite.tex"],
+                "combos": {"LIGHTING": 0, "REFLECTION": 0, "NORMALMAP": 0},
+                "constantshadervalues": {"alpha": 1, "brightness": 1, "color": "1 1 1"},
+                "blending": "normal", "cullmode": "nocull"}]}
+            atlas = b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 7, 4, 8, 4, 8, 4, 0)
+            atlas += b"TEXB0002\0" + struct.pack("<I6I", 1, 1, 8, 4, 0, 16, 16)
+            atlas += b"".join(struct.pack("<HHI", color, color, 0) for color in (0xF81F, 0x07FF))
+            atlas += b"TEXS0002\0" + struct.pack("<I", 2)
+            for origin in (0.0, 4.0):
+                atlas += struct.pack("<If6f", 0, 0.25, origin, 0, 4, 0, 0, 4)
+            (content / "scene.pkg").write_bytes(make_package([
+                ("scene.json", json.dumps(scene).encode()),
+                ("models/sprite.json", b'{"material":"materials/sprite.json"}'),
+                ("materials/sprite.json", json.dumps(material).encode()), ("materials/sprite.tex", atlas),
+            ]))
+            environment = {key: value for key, value in os.environ.items() if not key.startswith("MWX_SCENE_DEBUG_")}
+            environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home),
+                MWX_SCENE_GENERIC_SHADER_CACHE=str(root / "shader-cache"),
+                MWX_SCENE_DEBUG_SURFACE_COUNT="2", MWX_SCENE_DEBUG_SURFACE_INITIAL_INDICES="0",
+                MWX_SCENE_DEBUG_SURFACE_TARGET_INDICES="0,1", MWX_SCENE_DEBUG_SURFACE_REBUILD_AFTER="1.5")
+            command = [str(self.app), "--mwx-debug-scene-root", str(content),
+                "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "6",
+                "--mwx-debug-scene-start-paused", "--mwx-debug-scene-after-snapshot-delay", "1.1"]
+            result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
+            log = result.stderr
+            self.assertEqual(result.returncode, 0, log[-5000:])
+            self.assertNotIn("sprite atlas did not load", log)
+            self.assertRegex(log, r"phase=ready [^\n]*surfaces=1 ")
+            self.assertIn("phase=surface-reconciliation state=changed accepted=true surfacesBefore=1 surfacesAfter=2", log)
+            self.assertEqual(re.findall(r"textureAnimationCommands=(\d+) callback=committed nextFrame=true", log), ["2"])
+            self.assertRegex(log, r"phase=stopped surfacesBefore=2 surfacesAfter=0[^\n]*gpuDrained=true")
+            observed = load_reconciliation_snapshots(evidence)
+            targets = {str(row["displayID"]) for row in observed["before"]["requestedTopology"]}
+            before, after, settled = assert_retained_surfaces(self, observed, 1, paused=True, target_displays=targets)
+            original = next(iter(before["surfacesByDisplay"]))
+            newcomer, = targets - {original}
+            self.assertEqual(before["committedFrameIndex"], 0, observed)
+            for sample in (after, settled):
+                for display in (original, newcomer):
+                    row = sample["surfacesByDisplay"][display]
+                    self.assertEqual(row["simulationFrameIndex"], 0, observed)
+                    self.assertEqual(row["spriteTimes"], {"5": 0}, observed)
+            reasons = {"surface-rebuild-after": original, f"surface-added-{newcomer}": newcomer}
+            receipts = capture_receipts(self, log, {reason: (display, after["surfacesByDisplay"][display]["surfaceIdentity"])
+                for reason, display in reasons.items()})
+            for reason, (_, receipt) in receipts.items():
+                self.assertEqual((receipt["frameIndex"], receipt["gpuStatus"]), (0, "completed"), receipt)
+                path = evidence / f"scene-{reason}-window.png"
+                magenta, cyan = (float(subprocess.check_output(
+                    [str(self.pixel_probe), str(path), color], text=True)) for color in ("magenta", "cyan"))
+                self.assertGreater(magenta, 0.005, reason)
+                self.assertLess(cyan, 0.001, reason)
 
     def test_missing_drawable_keeps_peer_playing_and_recovers_latest(self):
         log, completed = self.run_scene(2, {"MWX_SCENE_DEBUG_DRAWABLE_UNAVAILABLE_FRAMES": "2"})

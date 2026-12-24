@@ -628,11 +628,21 @@ extension SceneDesktopWallpaperSession {
         // The rebuilt surface joins the committed cadence, not a newer inbox event.
         let mediaInputGeneration = pendingProviderUpdate?.mediaInput.generation
             ?? media.pendingGeneration ?? media.generation
+        var spriteTimes = context.textureAnimationPlaybackRuntime.playbackTimes(
+            layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime)
+        // All cadence frames share one sample before next-frame commands.
+        // A frame seeded by hot-add (no property revision) is not that sample.
+        if sceneClock.isPaused, !spriteTimes.isEmpty,
+           let sharedSample = surfaces.values.lazy.compactMap(\.simulationFrame).first(where: {
+               $0.propertyRevision != nil && $0.timing.frameIndex == timing.frameIndex
+           }) {
+            for id in surface.metalView.spriteAnimationLayerIDs where spriteTimes[id] != nil {
+                if let time = sharedSample.spriteTimes[id] { spriteTimes[id] = time }
+            }
+        }
         // A rebuilt surface can seed an older committed snapshot while paused.
         surface.updateSimulation(timing: timing, dynamicValues: dynamicValues, propertyRevision: nil,
-            puppetAnimationFrame: animationFrame,
-            spriteTimes: context.textureAnimationPlaybackRuntime.playbackTimes(
-                layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime),
+            puppetAnimationFrame: animationFrame, spriteTimes: spriteTimes,
             layerTopology: topology, mediaThumbnail: media, mediaInputGeneration: mediaInputGeneration,
             audioSpectrum: presentation.listensToAudio ? SceneAudioSpectrumInbox.shared.prepareFrame().snapshot : .silent)
     }
