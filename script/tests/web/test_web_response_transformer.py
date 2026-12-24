@@ -279,6 +279,40 @@ class WebResponseTransformerTests(unittest.TestCase):
                 }
             }
 
+            let doubleQuotedFont = #"<link rel="stylesheet" href="//fonts.googleapis.com/fixtures.css">"#
+            let doubleQuotedResult = #"<link rel="preload" href="https://fonts.googleapis.com/fixtures.css""# + marker + ">"
+            let authorPunctuation = [
+                #"<div id=apos data-author=alice's>雪🦋</div>"#,
+                #"<div id=double data-author=quote"raw>作者值</div>"#,
+                #"<div data-safe="a literal > with ' and &quot; stays quoted">文字</div>"#
+            ]
+            for prefix in [Data(), signature] {
+                expect(WebWallpaperResponseTransformer.transform(
+                           prefix + Data(authorPunctuation.joined(separator: doubleQuotedFont).utf8) + Data(doubleQuotedFont.utf8),
+                           kind: .html) == prefix + Data(authorPunctuation.joined(separator: doubleQuotedResult).utf8)
+                               + Data(doubleQuotedResult.utf8),
+                       "literal quotes in unquoted values must not mask subsequent real stylesheet links")
+            }
+            for authorMarkup in [
+                #"<div data-safe="<link rel=stylesheet href=http://fonts.googleapis.com/literal>">"#,
+                #"<title>文字</title data-author=literal"quote>"#,
+                #"<3 有人写 "作者原文字"#,
+                #"<div /=">原值</div>"#
+            ] {
+                let input = authorMarkup + fixtureFont
+                let expected = authorMarkup.replacingOccurrences(of: fixtureFont, with: fixtureResult) + fixtureResult
+                for prefix in [Data(), signature] {
+                    expect(WebWallpaperResponseTransformer.transform(prefix + Data(input.utf8), kind: .html)
+                           == prefix + Data(expected.utf8), "quote boundaries must expose only actual following tags")
+                }
+            }
+            for incompleteTag in [#"<div data-title="保持 "#, #"<textarea>文字</textarea data-title="保持 "#] {
+                let input = signature + Data((incompleteTag + fixtureLocal +
+                    #"<link rel=stylesheet href=http://fonts.googleapis.com/not-a-tag>"#).utf8)
+                expect(WebWallpaperResponseTransformer.transform(input, kind: .html) == input,
+                       "a link-looking value after the final unclosed quote must stay unmodified")
+            }
+
             let customMarkup = [
                 #"<link_theme-preview rel='stylesheet' href='https://fonts.googleapis.com/component' data-author='🦋'></link_theme-preview>"#,
                 "<link\u{2002}theme-card rel='stylesheet' href='https://fonts.googleapis.com/component'>",

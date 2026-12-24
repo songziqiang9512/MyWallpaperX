@@ -137,18 +137,28 @@ enum WebWallpaperHTMLTransformer {
 
         let isClosing = firstCharacter == 47
         if isClosing { index += 1 }
-        let nameStart = index
-        while index < source.length, isTagNameCharacter(source.character(at: index)) {
-            index += 1
+        let length = source.length
+        guard index < length else { return nil }
+        let initialLetter = source.character(at: index) | 0x20
+        guard (97...122).contains(initialLetter) else {
+            // A non-letter after '<' does not start an element. Keep the existing
+            // handling of other closers, outside normal element tag scanning.
+            guard isClosing, let end = tagClosingOffset(in: source, from: index) else { return nil }
+            return (NSRange(location: offset, length: end - offset + 1), false, nil)
         }
-        guard index > nameStart,
-              let end = tagClosingOffset(in: source, from: index) else {
-            return nil
+        let nameStart = index
+        index += 1
+        while index < length, isTagNameCharacter(source.character(at: index)) { index += 1 }
+        let nameEnd = index
+        // A punctuation or Unicode suffix is still part of an HTML tag name.
+        while index < length, !isTagBoundary(source.character(at: index)) { index += 1 }
+        guard let end = elementTagClosingOffset(in: source, from: index, before: length) else {
+            // An unfinished element tag, including any quoted value, runs through EOF.
+            return (NSRange(location: offset, length: length - offset), false, nil)
         }
         let range = NSRange(location: offset, length: end - offset + 1)
-        // A punctuation or Unicode suffix is still part of an HTML tag name.
-        guard !isClosing, isTagBoundary(source.character(at: index)) else { return (range, false, nil) }
-        let nameLength = index - nameStart
+        guard !isClosing, nameEnd == index else { return (range, false, nil) }
+        let nameLength = nameEnd - nameStart
         if nameLength == 4 && source.prefixAt("link", nameStart) { return (range, true, nil) }
         return (range, false, RawTextTag.at(nameStart, length: nameLength, in: source))
     }
@@ -166,6 +176,41 @@ enum WebWallpaperHTMLTransformer {
                 return index
             }
             index += 1
+        }
+        return nil
+    }
+
+    private static func elementTagClosingOffset(in source: NSString, from offset: Int, before length: Int) -> Int? {
+        var index = offset
+        var hasAttributeName = false
+        while index < length {
+            let character = source.character(at: index)
+            if character == 62 { return index }
+            index += 1
+            if character == 47 {
+                hasAttributeName = false
+            } else if character == 61, hasAttributeName {
+                // A quote is a delimiter only at the start of an attribute value.
+                while index < length, isWhitespace(source.character(at: index)) { index += 1 }
+                guard index < length else { return nil }
+                let first = source.character(at: index)
+                if first == 34 || first == 39 {
+                    index += 1
+                    while index < length, source.character(at: index) != first { index += 1 }
+                    guard index < length else { return nil }
+                    index += 1
+                } else {
+                    while index < length {
+                        let value = source.character(at: index)
+                        if value == 62 { return index }
+                        if isWhitespace(value) { break }
+                        index += 1
+                    }
+                }
+                hasAttributeName = false
+            } else if !hasAttributeName, !isWhitespace(character) {
+                hasAttributeName = true
+            }
         }
         return nil
     }
