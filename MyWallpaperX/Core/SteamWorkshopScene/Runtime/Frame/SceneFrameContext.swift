@@ -172,8 +172,16 @@ nonisolated struct SceneClock {
     nonisolated mutating func pause(hostTime: TimeInterval) {
         guard pausedHostTime == nil else { return }
         let monotonicHostTime = self.monotonicHostTime(hostTime)
+        if anchorsFirstResumedFrame {
+            // The resumed cadence has not consumed its first frame yet.
+            // Rebase at the new host time without counting that interval.
+            pausedSceneTime = (lastHostTime - startHostTime) * rate
+            startHostTime += monotonicHostTime - lastHostTime
+            anchorsFirstResumedFrame = false
+        } else {
+            pausedSceneTime = (monotonicHostTime - startHostTime) * rate
+        }
         pausedHostTime = monotonicHostTime
-        pausedSceneTime = (monotonicHostTime - startHostTime) * rate
         lastHostTime = monotonicHostTime
     }
 

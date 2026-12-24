@@ -353,6 +353,16 @@
       ]
     },
     {
+      "id": "scene-frame-clock-pause",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneFrameContext.swift",
+        "script/tests/scene/test_scene_frame_context.py"
+      ],
+      "modules": [
+        "test_scene_frame_context"
+      ]
+    },
+    {
       "id": "gpu-stage-timestamps",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneFramePerformanceTelemetry.swift",

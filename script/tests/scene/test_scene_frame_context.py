@@ -411,7 +411,26 @@ enum PauseHarness {
             wallDate: Date(timeIntervalSince1970: 4_001)
         )
 
+        // A held first frame has not yet consumed the resume anchor; a
+        // second pause must not charge the time with no resumed cadence.
+        var interrupted = SceneClock(hostTime: 50)
+        _ = interrupted.advance(hostTime: 50, wallDate: beforePause.wallDate)
+        _ = interrupted.advance(hostTime: 50.5, wallDate: beforePause.wallDate)
+        interrupted.pause(hostTime: 50.5)
+        interrupted.resume(hostTime: 60)
+        interrupted.setPlaybackRate(2, hostTime: 61)
+        let beforeRePause = interrupted.currentSceneTime(hostTime: 61.5)
+        interrupted.pause(hostTime: 61.5)
+        let repeatedPause = interrupted.advance(hostTime: 70, wallDate: pausedSecond.wallDate)
+        interrupted.resume(hostTime: 80)
+        let resumedAfterHold = interrupted.advance(hostTime: 82, wallDate: resumedFirst.wallDate)
+        let nextAfterHold = interrupted.advance(hostTime: 82.125, wallDate: resumedSecond.wallDate)
+
         let payload: [String: Any] = [
+            "beforeRePause": beforeRePause,
+            "repeatedPause": timing(repeatedPause),
+            "resumedAfterHold": timing(resumedAfterHold),
+            "nextAfterHold": timing(nextAfterHold),
             "beforePause": timing(beforePause),
             "pausedState": pausedState,
             "pausedFirst": timing(pausedFirst),
@@ -613,6 +632,15 @@ class SceneFrameContextTests(unittest.TestCase):
         self.assertEqual(
             resumed_second["frameIndex"], resumed_first["frameIndex"] + 1
         )
+
+        self.assertEqual(result["beforeRePause"], 0.5)
+        for key in ("repeatedPause", "resumedAfterHold"):
+            timing = result[key]
+            self.assertEqual((timing["sceneTime"], timing["frameTime"], timing["frameIndex"]),
+                             (0.5, 0, 2), key)
+        following = result["nextAfterHold"]
+        self.assertEqual((following["sceneTime"], following["frameTime"], following["frameIndex"]),
+                         (0.75, 0.25, 3))
 
         self.assertFalse(result["pausedAfterReset"])
         self.assertEqual(result["resetFirst"], {
