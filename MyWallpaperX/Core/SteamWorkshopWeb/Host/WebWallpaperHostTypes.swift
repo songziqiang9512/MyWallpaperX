@@ -364,12 +364,6 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         let errorMessage: String?
     }
 
-    /// 目录访问错误去重键：属性名 + 屏幕标识，逐屏独立记录状态迁移。
-    struct DirectoryAccessErrorKey: Hashable {
-        let propertyName: String
-        let screenID: CGDirectDisplayID?
-    }
-
     struct FetchAllDirectorySyncResult {
         let watchedDirectoryPaths: Set<String>
         let snapshotsByProperty: [String: DirectorySnapshot]
@@ -470,8 +464,8 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     var navigationOwnershipByScreen: [CGDirectDisplayID: NavigationOwnership] = [:]
     var loopbackServers: [CGDirectDisplayID: WebWallpaperLoopbackServer] = [:]
     var directorySnapshotsByProperty: [String: DirectorySnapshot] = [:]
-    // 键含屏幕维度：目录访问错误通知按屏去重，多显示器各自收到状态迁移。
-    var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
+    // The scan admits directory access for the current request, not for individual displays.
+    var directoryAccessErrorsByProperty: [String: String] = [:]
     var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     var randomFileEnumeratingDirectoryPaths = Set<String>()
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]

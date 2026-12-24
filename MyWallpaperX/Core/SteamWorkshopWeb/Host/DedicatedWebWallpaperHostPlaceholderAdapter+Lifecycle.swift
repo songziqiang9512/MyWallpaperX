@@ -481,7 +481,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let nonceLiteral = WebWallpaperHostSupport.javaScriptQuotedString(nonce)
         var helloState = generalPropertiesPushBody(for: webView)
         if frameInfo.isMainFrame {
-            let directory = directoryReplayScript(for: webView)
+            let directory = directoryReplayScript()
             // BFCache preserves the document, not its old token. Seed each
             // document once so a renewed lease cannot repeat author callbacks.
             helloState += """

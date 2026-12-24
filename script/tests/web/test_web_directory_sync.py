@@ -38,23 +38,21 @@ final class Host {
     let directorySyncQueue = DispatchQueue(label: "web-directory-sync-test")
     var deferredDirectorySyncWorkItem: DispatchWorkItem?
     var directorySnapshotsByProperty: [String: DirectorySnapshot] = [:]
-    var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
+    var directoryAccessErrorsByProperty: [String: String] = [:]
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     var randomFileEnumeratingDirectoryPaths = Set<String>()
-    var access: [FetchAllDirectoryAccessNotification] = []
     var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
     static let randomFileSnapshotRefreshInterval: TimeInterval = 10
-    func forEachWebView(_ body: (Int) -> Void) { body(0) }
-    func screenID(for webView: Int) -> CGDirectDisplayID? {
-        webView > 0 ? CGDirectDisplayID(webView) : nil
+    var webViews: [Int] = [1]
+    func forEachWebView(_ body: (Int) -> Void) { webViews.forEach(body) }
+    func pushDirectoryState(_ body: String, webView: Int) {
+        if body.hasPrefix("window.__myWallpaperNotifyDirectoryFilesChanged(") {
+            delivered.append(body)
+        }
     }
-    func notifyFetchAllDirectoryChanges(_ body: String, webView: Int) { delivered.append(body) }
     var delivered: [String] = []
     var changes: [ChangeReceipt] { delivered.map(ChangeReceipt.init) }
-    func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: Int) {
-        access.append(.init(propertyName: propertyName, errorMessage: errorMessage))
-    }
 // PRODUCT
 }
 // Production now sends one fixed JavaScript body per change. Decode its
@@ -407,7 +405,7 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
             && fcntl(otherFD, F_GETFD) == -1 }
         check(directoryFDs(forbidden).isEmpty && directoryFDs(directory) == [retainedFD],
               "an ungranted alias cancels only its old directory watcher")
-        check(host.access.contains { $0.propertyName == "second" && $0.errorMessage == "directory_not_authorized" }
+        check(host.directoryAccessErrorsByProperty["second"] == "directory_not_authorized"
             && !host.changes.contains { $0.addedOrChangedFiles.contains(secret.path) }, "ungranted files stay undisclosed")
 
         let gate = DispatchSemaphore(value: 0)
@@ -468,13 +466,8 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         let snapshot = Host.DirectorySnapshot(sourceDirectoryPath: canonical.path, filesByPath: [file: 1])
         host.directorySnapshotsByProperty = ["a": snapshot, "z": snapshot, "stale": snapshot,
                                               "empty": Host.DirectorySnapshot(filesByPath: [:])]
-        host.directoryAccessErrorsByProperty = [
-            .init(propertyName: "é", screenID: 1): "first",
-            .init(propertyName: "é", screenID: 2): "second",
-            .init(propertyName: "z", screenID: 1): "last",
-            .init(propertyName: "obsolete", screenID: 1): "must not replay"
-        ]
-        let first = host.directoryReplayScript(for: 1)
+        host.directoryAccessErrorsByProperty = ["é": "first", "z": "last", "obsolete": "must not replay"]
+        let first = host.directoryReplayScript()
         let deliveredFiles = first.split(separator: "\n")
             .filter { $0.hasPrefix("window.__myWallpaperNotifyDirectoryFilesChanged(") }
             .map { ChangeReceipt(String($0)) }
@@ -483,14 +476,22 @@ func check(_ value: @autoclosure () -> Bool, _ message: String) {
         check(first.hasSuffix("\nwindow.__myWallpaperNotifyDirectoryAccessError(\"z\", \"last\");" +
                               "\nwindow.__myWallpaperNotifyDirectoryAccessError(\"é\", \"first\");"),
               "errors stay ordered and keep the stored Unicode bytes")
-        let second = host.directoryReplayScript(for: 2)
-        check(second.hasSuffix("\nwindow.__myWallpaperNotifyDirectoryAccessError(\"é\", \"second\");")
-              && !second.contains("last") && !second.contains("obsolete"), "errors only replay to their own active screen/property")
+        check(!first.contains("obsolete"), "only current fetchall properties replay an access error")
         try fm.removeItem(at: alias)
         try fm.createSymbolicLink(at: alias, withDestinationURL: outside)
-        let afterRetarget = host.directoryReplayScript(for: 1)
+        let afterRetarget = host.directoryReplayScript()
         check(!afterRetarget.contains("FilesChanged(\"a\"") && afterRetarget.contains("FilesChanged(\"z\""),
               "replay must still resolve and authorize a property with a committed source on every use")
+        host.webViews = []
+        host.currentRequest = .init(id: UUID(), rootURL: root, propertiesJSON:
+            #"{ "empty": { "type": "directory", "mode": "fetchall", "value": "" } }"#,
+            resourceGrants: [], resourceRevision: 1)
+        let empty = host.computeFetchAllDirectorySyncResult(
+            using: host.currentResourceProperties().fetchAll, previousSnapshots: [:], rootURL: root, grants: [])
+        host.applyFetchAllDirectorySyncResult(empty)
+        check(host.directoryWatchTimer == nil && host.directoryWatchersByDirectory.isEmpty &&
+              host.directoryReplayScript().contains(#"DirectoryAccessError("empty", "directory_path_empty")"#),
+              "a failed scan before a display is available still commits its replay without polling")
         let cancellation = WebWallpaperLocalSchemeHandler.RequestCancellation()
         cancellation.cancel()
         let cancelled = host.computeFetchAllDirectorySyncResult(
@@ -769,7 +770,7 @@ assert.deepEqual(seen.splice(0), ['']);
         resource_types += "\nenum WebWallpaperLocalSchemeHandler {\n" + source_block(handler, "class RequestCancellation") + "\n}"
         declarations = [source_block(types, "struct " + name) for name in (
             "RandomFilePool", "DirectorySyncStatus", "FetchAllDirectoryProperty",
-            "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification", "DirectoryAccessErrorKey",
+            "FetchAllDirectoryNotification", "FetchAllDirectoryAccessNotification",
             "FetchAllDirectorySyncResult")]
         declarations += [source_block(types, "class DirectorySnapshot"), source_block(source, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
         declarations += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
@@ -782,8 +783,7 @@ assert.deepEqual(seen.splice(0), ['']);
             "func computeFetchAllDirectorySyncResult(", "func applyFetchAllDirectorySyncResult(",
             "func directorySyncStatus(", "func startDirectoryWatchTimer(", "func stopDirectoryWatchTimer(",
             "func reconfigureDirectoryWatchers(")]
-        declarations += ["@MainActor " + method(replies, "func directoryReplayScript(")
-                         .replace("WKWebView", "Int")]
+        declarations += ["@MainActor " + method(replies, "func directoryReplayScript(")]
         declarations += [method(watchers, signature) for signature in (
             "func stopAllDirectoryWatchers(", "func pollFetchAllDirectoryProperties(")]
         if sys.platform == "darwin":

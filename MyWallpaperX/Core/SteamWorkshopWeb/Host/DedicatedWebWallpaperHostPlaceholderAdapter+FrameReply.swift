@@ -67,7 +67,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint,
         webView: WKWebView
     ) {
-        let script = compatibilityStateScript(for: webView) + directoryReplayScript(for: webView)
+        let script = compatibilityStateScript(for: webView) + directoryReplayScript()
         let sequence = endpoint.advancePushSequence()
         webView.evaluateJavaScript(
             sequencedPushScript(script, sequence: sequence),
@@ -78,7 +78,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     /// Committed directory state is shared by the first main-document ACK and
     /// the complete child-frame snapshot. Neither route starts a new scan.
-    func directoryReplayScript(for webView: WKWebView) -> String {
+    func directoryReplayScript() -> String {
         guard !directorySnapshotsByProperty.isEmpty || !directoryAccessErrorsByProperty.isEmpty else { return "" }
         var script = ""
         // A new document may register after the request's directory scan has
@@ -98,12 +98,10 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             script += "\nwindow.__myWallpaperNotifyDirectoryFilesChanged(\(property), \(files), []);"
         }
         if !directoryAccessErrorsByProperty.isEmpty {
-            let targetScreenID = screenID(for: webView)
             for directory in directoryProperties {
-                let key = DirectoryAccessErrorKey(propertyName: directory.name, screenID: targetScreenID)
-                guard let index = directoryAccessErrorsByProperty.index(forKey: key) else { continue }
-                let (storedKey, error) = directoryAccessErrorsByProperty[index]
-                let property = WebWallpaperHostSupport.javaScriptQuotedString(storedKey.propertyName)
+                guard let index = directoryAccessErrorsByProperty.index(forKey: directory.name) else { continue }
+                let (storedName, error) = directoryAccessErrorsByProperty[index]
+                let property = WebWallpaperHostSupport.javaScriptQuotedString(storedName)
                 let message = WebWallpaperHostSupport.javaScriptQuotedString(error)
                 script += "\nwindow.__myWallpaperNotifyDirectoryAccessError(\(property), \(message));"
             }

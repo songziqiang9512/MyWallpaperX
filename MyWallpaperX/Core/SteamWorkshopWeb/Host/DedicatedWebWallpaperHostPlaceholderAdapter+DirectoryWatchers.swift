@@ -68,31 +68,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         )
     }
 
-    func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) {
+    func pushDirectoryState(_ body: String, webView: WKWebView) {
         deliverStatePush(to: webView) { endpoint in
             sequencedPushScript(body, sequence: endpoint.advancePushSequence())
-        }
-    }
-
-    func notifyFetchAllDirectoryAccessState(
-        propertyName: String,
-        errorMessage: String?,
-        webView: WKWebView
-    ) {
-        // 去重键含屏幕标识：applyFetchAllDirectorySyncResult 会逐屏传入同一批
-        // 通知，键只有属性名时第一屏写入后其余屏会被同一共享键去重拦截，
-        // 多显示器下只有迭代序第一个屏幕能收到目录访问状态迁移。
-        let dedupKey = DirectoryAccessErrorKey(propertyName: propertyName, screenID: screenID(for: webView))
-        let previousError = directoryAccessErrorsByProperty[dedupKey]
-        let trimmedError = errorMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let nextError = trimmedError.isEmpty ? nil : trimmedError
-        guard previousError != nextError else { return }
-        directoryAccessErrorsByProperty[dedupKey] = nextError
-        let property = WebWallpaperHostSupport.javaScriptQuotedString(propertyName)
-        let error = WebWallpaperHostSupport.javaScriptQuotedString(nextError ?? "")
-        deliverStatePush(to: webView) { endpoint in
-            sequencedPushScript("window.__myWallpaperNotifyDirectoryAccessError(\(property), \(error));",
-                                sequence: endpoint.advancePushSequence())
         }
     }
 }

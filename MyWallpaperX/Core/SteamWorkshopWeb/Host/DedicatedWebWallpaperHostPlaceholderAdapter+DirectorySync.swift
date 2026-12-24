@@ -227,7 +227,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func applyFetchAllDirectorySyncResult(_ result: FetchAllDirectorySyncResult) {
         directorySnapshotsByProperty = result.snapshotsByProperty
         let obsoleteErrorKeys = directoryAccessErrorsByProperty.keys.filter {
-            result.snapshotsByProperty[$0.propertyName] == nil
+            result.snapshotsByProperty[$0] == nil
         }
         for key in obsoleteErrorKeys {
             directoryAccessErrorsByProperty.removeValue(forKey: key)
@@ -242,16 +242,22 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             stopDirectoryWatchTimer()
         }
 
+        // Commit each transition once, even when no document is ready yet.
+        let accessUpdates = result.accessNotifications.compactMap { notification -> String? in
+            let name = notification.propertyName
+            let message = notification.errorMessage
+            guard directoryAccessErrorsByProperty[name] != message else { return nil }
+            directoryAccessErrorsByProperty[name] = message
+            let property = WebWallpaperHostSupport.javaScriptQuotedString(name)
+            let error = WebWallpaperHostSupport.javaScriptQuotedString(message ?? "")
+            return "window.__myWallpaperNotifyDirectoryAccessError(\(property), \(error));"
+        }
         forEachWebView { webView in
             for notification in result.changeNotifications {
-                notifyFetchAllDirectoryChanges(notification.scriptBody, webView: webView)
+                pushDirectoryState(notification.scriptBody, webView: webView)
             }
-            for notification in result.accessNotifications {
-                notifyFetchAllDirectoryAccessState(
-                    propertyName: notification.propertyName,
-                    errorMessage: notification.errorMessage,
-                    webView: webView
-                )
+            for body in accessUpdates {
+                pushDirectoryState(body, webView: webView)
             }
         }
     }

@@ -108,7 +108,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     let directorySyncQueue = DispatchQueue(label: "resource-grant-directory-test")
     var deferredDirectorySyncWorkItem: DispatchWorkItem?
     var directorySnapshotsByProperty: [String: DirectorySnapshot] = [:]
-    var directoryAccessErrorsByProperty: [DirectoryAccessErrorKey: String] = [:]
+    var directoryAccessErrorsByProperty: [String: String] = [:]
     var directoryWatchersByDirectory: [String: DirectoryWatcher] = [:]
     var directoryWatchTimer: DispatchSourceTimer?
     var randomFilePoolsByDirectoryPath: [String: RandomFilePool] = [:]
@@ -121,8 +121,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter {
     var randomFilePreparations = 0
     func forEachWebView(_ body: (WKWebView) -> Void) { for view in views { body(view) } }
     func applyProperties(_ value: String) {}
-    func notifyFetchAllDirectoryChanges(_ body: String, webView: WKWebView) { published += 1 }
-    func notifyFetchAllDirectoryAccessState(propertyName: String, errorMessage: String?, webView: WKWebView) {}
+    func pushDirectoryState(_ body: String, webView: WKWebView) { published += 1 }
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         switch command {
 // APPLY BRANCH
@@ -641,7 +640,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
         members = [source_block(types, name) for name in (
             "class DirectorySnapshot", "struct RandomFilePool", "struct DirectorySyncStatus", "struct FetchAllDirectoryProperty",
             "struct FetchAllDirectoryNotification", "struct FetchAllDirectoryAccessNotification",
-            "struct DirectoryAccessErrorKey", "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
+            "struct FetchAllDirectorySyncResult", "class DirectoryWatcher")]
         members += [source_block(directory, "struct ResourceProperties"), "var cachedResourceProperties: ResourceProperties?"]
         members += [source_block(types, "enum DirectoryScanState"), source_block(types, "var currentRequest:")]
         members += [method(directory, name) for name in (

@@ -44,7 +44,7 @@ enum WKContentWorld { case page }
     func refreshSystemMediaSubscription() { mediaRefreshes += 1 }
     func refreshAudioSpectrumDemand() { audioRefreshes += 1 }
     func generalPropertiesPushBody(for view: WKWebView) -> String { "general" }
-    func directoryReplayScript(for view: WKWebView) -> String { "directory" }
+    func directoryReplayScript() -> String { "directory" }
     func applyCompatibilitySnapshot(to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint, webView: WKWebView) {
         compatibilityReplays += 1
     }
