@@ -148,10 +148,15 @@ let webWallpaperPlaybackScript = #"""
     if (!paused) return;
     for (const animation of document.getAnimations()) {
       if (isCssAnimation(animation)) continue; // 样式表统一压住，不入集合。
-      if (animation.playState === 'running') {
-        animations.add(animation);
-        pauseAnimation.call(animation);
+      try {
+        if (animation.playState === 'running' && paused) {
+          animations.add(animation);
+          pauseAnimation.call(animation);
+        }
+      } catch (_) {
+        // An author getter or one native animation must not abort the freeze.
       }
+      if (!paused) return;
     }
   };
   const observer = new MutationObserver(holdAnimations);

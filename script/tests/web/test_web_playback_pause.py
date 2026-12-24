@@ -343,6 +343,25 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     })()
                     """) as? Bool
                 precondition(freezeSheetsRemoved == true, "Resume left a policy style or removed the author’s style")
+                let isolatedFreeze = try await js("""
+                      (() => {
+                        const getter = Object.getOwnPropertyDescriptor(Animation.prototype, 'playState').get;
+                        const broken = document.body.animate([{opacity: .3}, {opacity: .8}], {duration:1000, iterations:Infinity});
+                        const healthy = document.body.animate([{opacity: .3}, {opacity: .8}], {duration:1000, iterations:Infinity});
+                        Object.defineProperty(broken, 'playState', {configurable: true, get() { throw Error('author state read failed'); }});
+                        let stopped;
+                        try {
+                          __myWallpaperSetPagePaused(true);
+                          stopped = getter.call(healthy) === 'paused';
+                        } catch (_) { stopped = false; }
+                        delete broken.playState;
+                        broken.cancel();
+                        healthy.cancel();
+                        __myWallpaperSetPagePaused(false);
+                        return stopped;
+                      })()
+                """) as? Bool
+                precondition(isolatedFreeze == true, "One author animation cannot stop healthy animation freeze")
                 // 多 frame 注入面（D5）：宿主定向推送直达同源子 frame——属性推送
                 // 走 adapter.applyProperties（deliverStatePush 逐 endpoint 投递），
                 // 不再经主 frame 中继；dom.ready 只由顶层 frame 发出；子 frame 的
@@ -965,6 +984,38 @@ animations.advance(1);
 animations.frame(123);
 assert.deepEqual([failures, healthyPlays, timerCalls, frameCalls], [1,1,1,1]);
 assert.deepEqual(animations.visibleAnimations.map(a => a.playState), ['paused','running','paused']);
+
+for (const nested of [false, true]) {
+  const freeze = page();
+  const first = new freeze.context.Animation();
+  const healthy = new freeze.context.Animation();
+  const authorHeld = new freeze.context.Animation();
+  authorHeld.pause();
+  let reads = 0, callbacks = 0;
+  Object.defineProperty(first, 'playState', {
+    configurable: true,
+    get() {
+      if (++reads === 1 && nested) freeze.pause(false);
+      if (!nested) throw Error('author state getter failed');
+      return 'running';
+    }
+  });
+  freeze.visibleAnimations.push(first, healthy, authorHeld);
+  freeze.context.setTimeout(() => ++callbacks, 0);
+  assert.doesNotThrow(() => freeze.pause(true));
+  assert.equal(healthy.playState, nested ? 'running' : 'paused');
+  assert.equal(authorHeld.playState, 'paused');
+  assert.equal(reads, 1, 'no discarded freeze work after a synchronous resume');
+  if (!nested) {
+    freeze.advance(40);
+    assert.equal(callbacks, 0, 'healthy timer remains paused');
+    freeze.pause(false);
+  }
+  freeze.advance(1);
+  assert.equal(callbacks, 1);
+  assert.equal(healthy.playState, 'running');
+  assert.equal(authorHeld.playState, 'paused');
+}
 
 for (const throws of [false,true]) {
   const nextFreeze = page();
