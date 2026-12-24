@@ -38,6 +38,7 @@ let webCompatibilityScriptDOMLifecycleScaffold = #"""
             ensureWindowTopBarForElement(document.body);
           }
           Array.from(scope.querySelectorAll('.wrapper')).forEach(ensureWindowTopBarForElement);
+          if (scope !== document) ensureWindowTopBarForElement(scope);
         } catch (_) {}
       };
       return { install };

@@ -386,6 +386,7 @@ enum Scenarios {
         case "drag-start-cancellation": try await dragStartCancellationEndsOnlyTheDrag()
         case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
+        case "dynamic-wrapper": try await dynamicWrapperScaffold()
         case "audio-output": try await audioOutputVolume()
         case "f19": try await networkBridgeBinaryRestore()
         case "native-abort-matrix": try await nativeAbortMatrix()
@@ -897,6 +898,38 @@ enum Scenarios {
         let twice = try await host.script("window.__f40.twice") as? Int
         expect(removed == 0, "removeEventListener 未按同一性命中包装监听器，已卸载的回调仍被调用 \(removed ?? -1) 次")
         expect(twice == 1, "同一监听器重复注册被原生去重，实际触发 \(twice ?? -1) 次")
+    }
+
+    static func dynamicWrapperScaffold() async throws {
+        let host = PageHost(html: """
+        <body class="wrapper"><section id="initial" class="wrapper"></section>
+        <section id="authored" class="wrapper"><div class="windowTopBar">author toolbar</div></section></body>
+        """)
+        defer { host.close() }
+        try await host.open()
+        _ = try await host.script("""
+        (() => {
+          const direct = (id, css) => Object.assign(document.createElement('section'), {id, className: css});
+          const light = direct('light', 'wrapper'), shadow = direct('shadow', 'wrapper');
+          const outer = direct('outer', ''), nested = direct('nested', 'wrapper');
+          const ordinary = direct('ordinary', ''), own = direct('own', 'wrapper');
+          own.innerHTML = '<div class="windowTopBar">original</div>';
+          const anchor = document.createElement('div'), root = anchor.attachShadow({mode:'open'});
+          root.append(shadow); outer.append(nested);
+          document.body.append(light, outer, ordinary, own, anchor);
+          const bars = node => [...node.children].filter(child => child.className === 'windowTopBar');
+          window.wrapperReceipt = () => {
+            const scaffold = node => bars(node).length === 1 && bars(node)[0].style.display === 'none'
+              && bars(node)[0].querySelectorAll('.windowTopBarButton').length === 3;
+            return [document.body, document.querySelector('#initial'), light, shadow, nested].every(scaffold)
+              && bars(ordinary).length === 0 && bars(own).length === 1 && bars(own)[0].textContent === 'original'
+              && document.querySelector('#authored .windowTopBar').textContent === 'author toolbar';
+          };
+        })();
+        """)
+        try await host.waitUntil("window.wrapperReceipt()", label: "inserted wrapper roots and existing controls")
+        _ = try await host.script("document.body.prepend(document.querySelector('#light'));")
+        try await host.waitUntil("window.wrapperReceipt()", label: "moving a decorated wrapper does not duplicate its toolbar")
     }
 
     /// F29：宿主音量置 0 后动态插入的媒体节点必须继承宿主音量，而不是默认音量 1。

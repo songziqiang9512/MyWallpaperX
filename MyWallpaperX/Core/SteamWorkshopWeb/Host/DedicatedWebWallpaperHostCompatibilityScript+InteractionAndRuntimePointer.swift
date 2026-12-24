@@ -361,6 +361,7 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         if (wallpaperState.pendingCompatibilityPress) wallpaperState.pendingCompatibilityPress = null;
         if (firstDown) suppressCompatibilityMouse = false;
       }
+      const releasingDrag = mouseType === 'pointerup' && wallpaperState.dragging === true;
       let target = wallpaperState.captureTarget || document.elementFromPoint(clientX, clientY) || document.body || document.documentElement;
       if (!target) return;
       const mouseEventInit = mouseEventInitBase(clientX, clientY, buttonValue, buttonsValue);
@@ -474,7 +475,7 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         const mouseEvent = enrichMouseLikeEvent(new MouseEvent(mouseTypeName, mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(mouseEvent);
       }
-      if (mouseType === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function' &&
+      if (!releasingDrag && mouseType === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function' &&
           pointerTargetIsInDocument(target)) {
         const clickEvent = enrichMouseLikeEvent(new MouseEvent('click', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(clickEvent);

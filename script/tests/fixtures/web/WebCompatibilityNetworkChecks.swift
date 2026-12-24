@@ -204,14 +204,14 @@ extension Scenarios {
 
     static func dragStartCancellationEndsOnlyTheDrag() async throws {
         let host = PageHost(html: #"""
-        <style>button {position:fixed;left:8px;top:8px;width:144px;height:80px}</style>
-        <button draggable="true">Drag</button>
+        <style>a {position:fixed;left:8px;top:8px;width:144px;height:80px}</style>
+        <a draggable="true" href="#activated">Drag</a>
         """#)
         defer { host.close() }
         try await host.open()
         let passed = try await host.script(#"""
         (() => {
-          const target = document.querySelector('button');
+          const target = document.querySelector('a');
           const send = (type, x, buttons = 1) => window.__myWallpaperDispatchMouseEvent(
             type, x / innerWidth, 25 / innerHeight, 0, buttons, 1);
           const dragTypes = ['dragstart', 'dragover', 'drag', 'dragend', 'drop'];
@@ -235,11 +235,12 @@ extension Scenarios {
               event.preventDefault();
             }
           });
-          const ordinary = 'pointerdown mousedown pointermove mousemove pointermove mousemove pointermove mousemove pointerup mouseup click';
+          const ordinary = 'pointerdown mousedown pointermove mousemove pointermove mousemove pointermove mousemove pointerup mouseup';
           for (kind of ['veto', 'accept', 'replace']) {
             drags.length = 0;
             pointers.length = 0;
             startCount = 0;
+            history.replaceState(null, '', location.href.split('#')[0]);
             send('pointerdown', 25);
             send('pointermove', 27);
             if (drags.length !== 0) return false;
@@ -249,13 +250,17 @@ extension Scenarios {
               accept: 'dragstart dragover:1@40 drag:1@40 dragover:1@48 drag:1@48 dragend:1@28 drop:1@28',
               replace: 'dragstart dragstart dragover:2@53 drag:2@53 dragover:2@48 drag:2@48 dragend:2@28 drop:2@28'
             }[kind];
-            if (drags.join(' ') !== expected || (kind !== 'replace' && pointers.join(' ') !== ordinary) ||
+            const previousClick = kind !== 'accept';
+            if (drags.join(' ') !== expected ||
+                (kind !== 'replace' && pointers.join(' ') !== (previousClick ? ordinary + ' click' : ordinary)) ||
+                (location.hash === '#activated') !== previousClick ||
+                (kind === 'replace' && pointers.filter(type => type === 'click').length !== 1) ||
                 window.__myWallpaperState.captureTarget !== null) return false;
           }
           return true;
         })()
         """#) as? Bool
-        expect(passed == true, "a vetoed or replaced dragstart must not publish the old drag, but ordinary pointer events must complete")
+        expect(passed == true, "an accepted drag must end without clicking its link; vetoed/retired starts keep ordinary input")
     }
 
     static func retiredPointerTargetsDoNotActivate() async throws {

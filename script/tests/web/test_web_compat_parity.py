@@ -201,6 +201,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_font_import_recovery_ignores_authored_false_media(self) -> None:
         self.scenario("deferred-font-import-media")
 
+    def test_dynamic_wrapper_root_uses_existing_scaffold(self) -> None:
+        self.scenario("dynamic-wrapper")
+
     def test_text_refreshes_input_without_rescanning_song_demand(self) -> None:
         self.scenario("text-media-demand")
 
