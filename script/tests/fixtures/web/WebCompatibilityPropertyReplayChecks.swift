@@ -1,6 +1,100 @@
 import Foundation
 
 extension Scenarios {
+    static func textMutationMediaDemand() async throws {
+        let host = PageHost(html: """
+        <button id="control">OK</button><div id="label">Ready</div>
+        <script>
+        window.mediaCallbackReads = 0;
+        const listener = {
+          get updateMediaProperties() { window.mediaCallbackReads++; return null; }
+        };
+        window.wallpaperPropertyListener = listener;
+        // A data descriptor isolates DOM-triggered rescans from getter-triggered legacy discovery.
+        Object.defineProperty(window, 'wallpaperPropertyListener', { value: listener });
+        </script>
+        """, initialVolume: 0.25)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("window.__myWallpaperInteractiveRegionState.lastSignature.startsWith('button')",
+                                 label: "initial button region")
+        // Deferred document bootstrap may refresh listeners up to 1.5 s after load.
+        try await host.wait(1.7)
+        let initialRegions = host.recorder.interactiveRegionMessageCount
+        _ = try await host.script("""
+        window.mediaCallbackReads = 0;
+        document.getElementById('control').textContent = 'Longer title for the same control';
+        document.getElementById('label').replaceChildren('Updated');
+        """)
+        try await host.wait(0.25)
+        expect(host.recorder.interactiveRegionMessageCount > initialRegions, "text must update input geometry")
+        let textReads = try await host.script("window.mediaCallbackReads") as? Int
+        expect(textReads == 0, "pure text must not refresh song demand; reads=\(String(describing: textReads))")
+
+        _ = try await host.script("""
+        const fragment = document.createDocumentFragment();
+        const newMedia = document.createElement('audio');
+        newMedia.id = 'dynamic-audio';
+        fragment.append(newMedia, 'mixed text change');
+        document.getElementById('label').replaceChildren(fragment);
+        """)
+        try await host.waitUntil("""
+        window.mediaCallbackReads > 0 &&
+        window.__mwxNativeMediaVolume.get.call(document.getElementById('dynamic-audio')) === 0.25
+        """, seconds: 1.5, label: "mixed fragment refresh and media takeover")
+        _ = try await host.script("""
+        window.mediaCallbackReads = 0;
+        document.getElementById('label').textContent = 'Removed the media element';
+        """)
+        try await host.waitUntil("window.mediaCallbackReads > 0", seconds: 1.5, label: "element removal refresh")
+    }
+
+
+    static func synchronousGeneralPropertiesReceipt() async throws {
+        let host = PageHost(html: "<p>Settings delivery</p>")
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const callbacks = [], events = [];
+          const receive = (name, fps) => window.__myWallpaperReceiveGeneralProperties({ name: { value: name }, fps: { value: fps } });
+          let mode, deliveredFirst;
+          addEventListener('wallpaper-general-properties-applied', ({ detail }) => {
+            if (detail.name) events.push(detail.name.value + detail.fps.value);
+            if (mode === 'event' && detail.name?.value === 'outer') receive('inner', 32);
+          });
+          const listener = { applyGeneralProperties(properties) {
+            if (!properties.name) return;
+            callbacks.push(properties.name.value + properties.fps.value);
+            if (properties.name.value !== 'outer' || deliveredFirst) return;
+            deliveredFirst = true;
+            if (mode === 'newer' || mode === 'roundtrip' || mode === 'error') receive('inner', 32);
+            if (mode === 'roundtrip' || mode === 'same') receive('outer', 45);
+            if (mode === 'error') throw Error('after newer settings');
+            if (mode === 'moved') window.wallpaperPropertyListener = {};
+          }};
+          for (const [scenario, expectedCallbacks, expectedEvents] of [
+            ['newer', 'outer45,inner32', 'inner32'],
+            ['same', 'outer45,outer45', 'outer45'],
+            ['roundtrip', 'outer45,inner32,outer45', 'inner32,outer45'],
+            ['error', 'outer45,inner32', 'inner32'],
+            ['event', 'outer45,inner32', 'outer45,inner32'],
+            ['moved', 'outer45', 'outer45']
+          ]) {
+            mode = null;
+            window.wallpaperPropertyListener = listener;
+            receive('reset', 60);
+            callbacks.length = 0; events.length = 0;
+            deliveredFirst = false; mode = scenario;
+            receive('outer', 45);
+            if (callbacks.join(',') !== expectedCallbacks || events.join(',') !== expectedEvents) return false;
+          }
+          return true;
+        })()
+        """#) as? Bool
+        expect(passed == true, "only the current completed general-properties delivery may dispatch its event")
+    }
+
     static func livePropertyListenerHandoff() async throws {
         let host = PageHost(html: "<!doctype html><body></body>")
         defer { host.close() }

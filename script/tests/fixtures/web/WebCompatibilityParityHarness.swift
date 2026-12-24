@@ -373,6 +373,7 @@ enum Scenarios {
     static func run(_ name: String) async throws {
         switch name {
         case "property-listener-handoff": try await livePropertyListenerHandoff()
+        case "general-properties-receipt": try await synchronousGeneralPropertiesReceipt()
         case "empty-source": try await emptySourceLateAssignment()
         case "f01": try await shadowRootMediaTakeover()
         case "early-shadow-media": try await earlyShadowMediaTakeover()
@@ -398,54 +399,6 @@ enum Scenarios {
             ])
         }
         print("web-compat-parity-pass: \(name)")
-    }
-
-    static func textMutationMediaDemand() async throws {
-        let host = PageHost(html: """
-        <button id="control">OK</button><div id="label">Ready</div>
-        <script>
-        window.mediaCallbackReads = 0;
-        const listener = {
-          get updateMediaProperties() { window.mediaCallbackReads++; return null; }
-        };
-        window.wallpaperPropertyListener = listener;
-        // A data descriptor isolates DOM-triggered rescans from getter-triggered legacy discovery.
-        Object.defineProperty(window, 'wallpaperPropertyListener', { value: listener });
-        </script>
-        """, initialVolume: 0.25)
-        defer { host.close() }
-        try await host.open()
-        try await host.waitUntil("window.__myWallpaperInteractiveRegionState.lastSignature.startsWith('button')",
-                                 label: "initial button region")
-        // Deferred document bootstrap may refresh listeners up to 1.5 s after load.
-        try await host.wait(1.7)
-        let initialRegions = host.recorder.interactiveRegionMessageCount
-        _ = try await host.script("""
-        window.mediaCallbackReads = 0;
-        document.getElementById('control').textContent = 'Longer title for the same control';
-        document.getElementById('label').replaceChildren('Updated');
-        """)
-        try await host.wait(0.25)
-        expect(host.recorder.interactiveRegionMessageCount > initialRegions, "text must update input geometry")
-        let textReads = try await host.script("window.mediaCallbackReads") as? Int
-        expect(textReads == 0, "pure text must not refresh song demand; reads=\(String(describing: textReads))")
-
-        _ = try await host.script("""
-        const fragment = document.createDocumentFragment();
-        const newMedia = document.createElement('audio');
-        newMedia.id = 'dynamic-audio';
-        fragment.append(newMedia, 'mixed text change');
-        document.getElementById('label').replaceChildren(fragment);
-        """)
-        try await host.waitUntil("""
-        window.mediaCallbackReads > 0 &&
-        window.__mwxNativeMediaVolume.get.call(document.getElementById('dynamic-audio')) === 0.25
-        """, seconds: 1.5, label: "mixed fragment refresh and media takeover")
-        _ = try await host.script("""
-        window.mediaCallbackReads = 0;
-        document.getElementById('label').textContent = 'Removed the media element';
-        """)
-        try await host.waitUntil("window.mediaCallbackReads > 0", seconds: 1.5, label: "element removal refresh")
     }
 
     static func canvasFilterPixels() async throws {

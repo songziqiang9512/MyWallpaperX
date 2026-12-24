@@ -506,11 +506,15 @@ let webCompatibilityScriptHostBridge = #"""
           lastGeneralPropertiesDelivery.listener === listener &&
           lastGeneralPropertiesDelivery.callback === callback) return;
       const authorProperties = window.__myWallpaperNormalizePropertyBag(properties);
-      lastGeneralPropertiesDelivery = { properties, listener, callback };
+      const receipt = { properties, listener, callback };
+      lastGeneralPropertiesDelivery = receipt;
       if (typeof callback === 'function') {
         callback.call(listener, authorProperties);
       }
-      window.dispatchEvent(new CustomEvent('wallpaper-general-properties-applied', { detail: authorProperties }));
+      // A synchronous author callback may already have published a newer delivery.
+      if (lastGeneralPropertiesDelivery === receipt) {
+        window.dispatchEvent(new CustomEvent('wallpaper-general-properties-applied', { detail: authorProperties }));
+      }
     } catch (error) {
       hostLogger?.post('general-properties.error', error && error.message ? error.message : error);
     }

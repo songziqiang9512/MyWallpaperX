@@ -164,6 +164,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_property_listener_replacement_during_live_dispatch(self) -> None:
         self.scenario("property-listener-handoff")
 
+    def test_nested_general_properties_publish_current_delivery_only(self) -> None:
+        self.scenario("general-properties-receipt")
+
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
 
