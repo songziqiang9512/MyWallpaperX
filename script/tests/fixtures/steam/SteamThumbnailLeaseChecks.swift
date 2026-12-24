@@ -14,26 +14,34 @@ nonisolated enum LeaseClock {
 
 final class LeaseURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
-    private static var pending: [String: LeaseURLProtocol] = [:]
+    private static var pending: [String: [Int: LeaseURLProtocol]] = [:]
     private static var started = Set<String>()
     private static var stopped = Set<String>()
     private static var starts: [String: Int] = [:]
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    private var ordinal = 0
     override func startLoading() {
         let key = request.url!.lastPathComponent
-        Self.lock.lock(); Self.pending[key] = self; Self.started.insert(key); Self.starts[key, default: 0] += 1; Self.lock.unlock()
+        Self.lock.lock()
+        ordinal = Self.starts[key, default: 0] + 1
+        Self.pending[key, default: [:]][ordinal] = self
+        Self.started.insert(key); Self.starts[key] = ordinal
+        Self.lock.unlock()
     }
     override func stopLoading() {
         let key = request.url!.lastPathComponent
-        Self.lock.lock(); Self.pending.removeValue(forKey: key); Self.stopped.insert(key); Self.lock.unlock()
+        Self.lock.lock(); Self.pending[key]?.removeValue(forKey: ordinal); Self.stopped.insert(key); Self.lock.unlock()
     }
     static func hasStarted(_ key: String) -> Bool { lock.lock(); defer { lock.unlock() }; return started.contains(key) }
     static func hasStopped(_ key: String) -> Bool { lock.lock(); defer { lock.unlock() }; return stopped.contains(key) }
     static func startCount(_ key: String) -> Int { lock.lock(); defer { lock.unlock() }; return starts[key, default: 0] }
     static var requestCounts: [String: Int] { lock.lock(); defer { lock.unlock() }; return starts }
-    static func complete(_ key: String, data: Data, status: Int = 200, error: URLError? = nil) {
-        lock.lock(); let operation = pending.removeValue(forKey: key); lock.unlock()
+    static func complete(_ key: String, data: Data, status: Int = 200, error: URLError? = nil, ordinal: Int? = nil) {
+        lock.lock()
+        let selected = ordinal ?? pending[key]?.keys.min()
+        let operation = selected.flatMap { pending[key]?.removeValue(forKey: $0) }
+        lock.unlock()
         guard let operation else { return }
         if let error { operation.client?.urlProtocol(operation, didFailWithError: error); return }
         let response = HTTPURLResponse(url: operation.request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
@@ -446,6 +454,24 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
         checks["transport-cancellation-does-not-record-failure"] = fetch("failure-cancelled", error: URLError(.cancelled)) == nil
             && coordinator.nextRetryDelay(for: cancelURL, priority: .visible) == nil
             && fetch("failure-cancelled") == red && LeaseURLProtocol.startCount("failure-cancelled") == 2
+        // The visible card may still consume its transport after an inspector
+        // retries the same URL. Complete each admitted transport by ordinal.
+        for (key, oldStatus, newStatus) in [("retry-old-failure", 503, 200), ("retry-old-success", 200, 503)] {
+            let url = URL(string: "https://example.invalid/" + key)!
+            var oldResult: Data?, newResult: Data?, oldDone = false, newDone = false
+            Task { oldResult = await coordinator.loadData(from: url, priority: .visible); oldDone = true }
+            guard pump({ LeaseURLProtocol.startCount(key) == 1 }) else { checks[key + "-old-started"] = false; continue }
+            coordinator.resetFailureState(for: url)
+            Task { newResult = await coordinator.loadData(from: url, priority: .userInitiated); newDone = true }
+            guard pump({ LeaseURLProtocol.startCount(key) == 2 }) else { checks[key + "-new-started"] = false; continue }
+            LeaseURLProtocol.complete(key, data: blue, status: newStatus, ordinal: 2)
+            let newIsExpected = pump { newDone } && newResult == (newStatus == 200 ? blue : nil)
+            LeaseURLProtocol.complete(key, data: red, status: oldStatus, ordinal: 1)
+            let oldIsExpected = pump { oldDone } && oldResult == (oldStatus == 200 ? red : nil)
+            checks[key + "-old-and-new-consumers-settle"] = oldIsExpected && newIsExpected
+            let expected: TimeInterval? = newStatus == 200 ? nil : 2
+            checks[key + "-only-new-retry-authority"] = coordinator.nextRetryDelay(for: url, priority: .visible) == expected
+        }
         FileHandle.standardError.write(Data("Lease request counts: \(String(data: try JSONEncoder().encode(LeaseURLProtocol.requestCounts), encoding: .utf8)!)\n".utf8))
         session.invalidateAndCancel()
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
