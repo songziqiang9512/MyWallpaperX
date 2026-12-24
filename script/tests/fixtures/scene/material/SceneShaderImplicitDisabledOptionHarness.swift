@@ -8,6 +8,7 @@ enum SceneShaderImplicitDisabledOptionHarness {
         try acceptsRenamedMultiStageDirectConditions()
         try omissionMatchesExplicitZeroBranch()
         try explicitOneWins()
+        try mixesExplicitDefaultAndSourceProvenOptions()
         try rejectsNonExactForms()
         print("scene_shader_implicit_disabled_option_harness: PASS")
     }
@@ -139,6 +140,31 @@ enum SceneShaderImplicitDisabledOptionHarness {
             resolution.provenance == .explicitResolvedMaterial,
             "explicit one must keep explicit provenance"
         )
+    }
+
+    private static func mixesExplicitDefaultAndSourceProvenOptions() throws {
+        let explicit = "A_EXPLICIT", missing = "B_MISSING", otherMissing = "C_MISSING", authored = "D_AUTHORED"
+        let source = shader(combo: explicit) + shader(combo: missing) + shader(combo: otherMissing)
+            + annotationLine(combo: authored, extra: #", "default":0"#)
+        let environment = try resolved(source: source, explicitCombos: [explicit: 1])
+        let expected: [(String, SceneShaderMacroDefinition, SceneShaderComboProvenance)] = [
+            (explicit, .defined(.integer(1)), .explicitResolvedMaterial),
+            (missing, .undefined, .annotationImplicitDisabledOption),
+            (otherMissing, .undefined, .annotationImplicitDisabledOption),
+            (authored, .defined(.integer(0)), .annotationDefault),
+        ]
+        for (name, definition, provenance) in expected {
+            let option = try comboResolution(name, in: environment)
+            try require(option.binding.definition == definition && option.provenance == provenance,
+                        "mixed default proof changed the compile map for \(name)")
+        }
+        let withUnproven = source + annotationLine(combo: missing)
+        switch resolve(source: withUnproven, explicitCombos: [explicit: 1]) {
+        case .success: throw HarnessFailure(message: "duplicate omitted source option was admitted")
+        case .failure(let failure):
+            try require(failure.code == .missingDefault && failure.combo == missing,
+                        "the first missing default keeps its original diagnostic")
+        }
     }
 
     private static func rejectsNonExactForms() throws {

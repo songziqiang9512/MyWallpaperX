@@ -66,8 +66,6 @@ nonisolated enum SceneShaderVariantResolver {
         }
 
         let explicit = explicitCombos.mapValues(Int64.init)
-        let implicitDisabledOptions = SceneShaderImplicitDisabledOptionAdmission
-            .admittedCombos(in: schemaSources)
         let inactiveProviders = inactiveComboProviders.subtracting(explicit.keys)
         if let disabled = schemas.first(where: {
             $0.isDisabledCombo && explicit[$0.combo] != nil
@@ -113,7 +111,8 @@ nonisolated enum SceneShaderVariantResolver {
             try resolveAuthoredCombos(
                 schemas.filter(\.isAuthoredComboMarker),
                 explicit: explicit,
-                implicitDisabledOptions: implicitDisabledOptions,
+                implicitDisabledOptions: SceneShaderImplicitDisabledOptionAdmission
+                    .admittedCombos(in: schemaSources),
                 definitions: &baseDefinitions,
                 provenance: &baseProvenance
             )
@@ -225,11 +224,13 @@ nonisolated enum SceneShaderVariantResolver {
     private static func resolveAuthoredCombos(
         _ schemas: [Schema],
         explicit: [String: Int64],
-        implicitDisabledOptions: Set<String>,
+        implicitDisabledOptions: @autoclosure () -> Set<String>,
         definitions: inout [String: SceneShaderMacroDefinition],
         provenance: inout [String: SceneShaderComboProvenance]
     ) throws {
         let grouped = Dictionary(grouping: schemas, by: \.combo)
+        // Only a missing authored default can consume this full-source proof.
+        var admittedImplicitlyDisabled: Set<String>?
         for combo in grouped.keys.sorted() {
             guard let comboSchemas = grouped[combo] else { continue }
             let defaults = comboSchemas.compactMap(\.defaultValue)
@@ -242,11 +243,15 @@ nonisolated enum SceneShaderVariantResolver {
                 )
             }
             if explicit[combo] != nil { continue }
-            if defaults.isEmpty,
-               implicitDisabledOptions.contains(combo) {
-                definitions[combo] = .undefined
-                provenance[combo] = .annotationImplicitDisabledOption
-                continue
+            if defaults.isEmpty {
+                if admittedImplicitlyDisabled == nil {
+                    admittedImplicitlyDisabled = implicitDisabledOptions()
+                }
+                if admittedImplicitlyDisabled?.contains(combo) == true {
+                    definitions[combo] = .undefined
+                    provenance[combo] = .annotationImplicitDisabledOption
+                    continue
+                }
             }
             guard defaults.count == comboSchemas.count,
                   let value = uniqueDefaults.first else {

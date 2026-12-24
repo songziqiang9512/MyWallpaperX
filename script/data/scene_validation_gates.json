@@ -2071,7 +2071,8 @@
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/**",
         "script/tests/scene/test_scene_shader_macro_continuation.py",
-        "script/tests/fixtures/scene/material/SceneShaderMacroContinuationChecks.swift"
+        "script/tests/fixtures/scene/material/SceneShaderMacroContinuationChecks.swift",
+        "script/tests/fixtures/scene/material/SceneShaderImplicitDisabledOptionHarness.swift"
       ],
       "modules": [
         "test_scene_graph_condition_schema_evidence",
@@ -2082,6 +2083,7 @@
         "test_scene_shader_preprocessor",
         "test_scene_shader_macro_continuation",
         "test_scene_shader_variant_environment",
+        "test_scene_shader_implicit_disabled_option",
         "test_scene_rgb_blend_scalar_alpha",
         "test_scene_associated_over_blend",
         "test_scene_rgb_difference_enhancement",
