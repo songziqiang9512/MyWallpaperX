@@ -11,6 +11,7 @@ let webWallpaperPlaybackScript = #"""
   const timeout = window.setTimeout.bind(window);
   const clearTimer = window.clearTimeout.bind(window);
   const now = () => performance.now();
+  const nativeApply = Reflect.apply;
   const arm = (entry) => {
     if (paused) { entry.nativeID = null; return; }
     // Only timers recover remaining delay; animation frames use the native callback stamp.
@@ -21,8 +22,8 @@ let webWallpaperPlaybackScript = #"""
       entry.nativeID = undefined;
       if (!entry.repeating) work.delete(entry.id);
       try {
-        if (entry.frame) entry.callback.call(window, stamp);
-        else if (typeof entry.callback === 'function') entry.callback.apply(window, entry.args);
+        if (entry.frame) nativeApply(entry.callback, window, [stamp]);
+        else if (typeof entry.callback === 'function') nativeApply(entry.callback, window, entry.args);
         else (0, eval)(String(entry.callback));
       } finally {
         if (entry.repeating && work.has(entry.id)) {

@@ -799,6 +799,47 @@ partial.advance(50);
 assert.deepEqual(partialTicks, [150, 200]);
 partial.context.clearInterval(partialID);
 
+const callable = page(true), observed = [];
+callable.context.observeCallable = (name, correctReceiver, ...args) =>
+  observed.push([name, correctReceiver, ...args]);
+vm.runInContext([
+  "const capturedApply = Reflect.apply;",
+  "function failLookup() { throw new Error('callable property is not native dispatch'); }",
+  "function frame(stamp) { observeCallable('raf', this === window, stamp); }",
+  "Object.defineProperty(frame, 'call', {get: failLookup});",
+  "function timer(a, b) { observeCallable('timer', this === window, a, b); }",
+  "Object.defineProperty(timer, 'apply', {get: failLookup});",
+  "const proxy = new Proxy(timer, {",
+  "  get() { failLookup(); },",
+  "  apply(target, receiver, argumentsList) {",
+  "    observeCallable('proxy', receiver === window, argumentsList.length);",
+  "    return capturedApply(target, receiver, argumentsList);",
+  "  }",
+  "});",
+  "let count = 0;",
+  "function repeat(value) {",
+  "  observeCallable('interval', this === window, value);",
+  "  if (++count === 2) clearTimeout(interval);",
+  "}",
+  "Object.defineProperty(repeat, 'apply', {get: failLookup});",
+  "requestAnimationFrame(frame);",
+  "setTimeout(proxy, 10, 'value', 7);",
+  "const interval = setInterval(repeat, 20, 'tick');",
+  "const removed = setTimeout(() => observeCallable('cancelled', false), 3);",
+  "clearInterval(removed);",
+  "Reflect.apply = failLookup;",
+].join("\n"), callable.context);
+callable.advance(200);
+assert.deepEqual(observed, [], 'held callbacks never run while awaiting resume');
+callable.pause(false);
+callable.frame(123);
+callable.advance(40);
+assert.deepEqual(observed, [
+  ['raf', true, 123], ['proxy', true, 2], ['timer', true, 'value', 7],
+  ['interval', true, 'tick'], ['interval', true, 'tick']
+], 'callables keep the Window receiver and actual callback args without reading call or apply');
+assert.equal(callable.timers.size, 0, 'cancellation and self-cancellation are unchanged');
+
 console.log('web-scheduler-clock-and-pause-pass');
 '''.replace("PRODUCTION", json.dumps(production)).replace("POLICY", json.dumps(policy))
         result = subprocess.run(["node", "-e", fixture], capture_output=True, text=True, timeout=15)
