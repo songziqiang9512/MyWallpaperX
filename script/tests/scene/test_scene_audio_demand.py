@@ -274,8 +274,12 @@ enum AudioDemandTransitionHarness {
         aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = [.init(id: -1, imagePath: "models/shared.json")]
         let aliasHost = SceneDesktopWallpaperSession()
         aliasHost.surfaces[1] = .init(metalView: .init(renderer: .init(imageCompositor: .init(resolvedMaterialRuntime: sharedSource))))
-        aliasHost.updateAudioSpectrumDemand(aliasContext, hasParticleAudioConsumer: false)
+        aliasHost.updateAudioSpectrumDemand(aliasContext, hasParticleAudioConsumer: nil)
         precondition(aliasHost.audioDemand.spectrum)
+        noConsumerHost.updateAudioSpectrumDemand(aliasContext, hasParticleAudioConsumer: nil)
+        precondition(inbox.current.demanded, "an uninstalled alias cannot revoke the active tap during cold preparation")
+        noConsumerHost.updateAudioSpectrumDemand(aliasContext, hasParticleAudioConsumer: false)
+        precondition(!inbox.current.demanded, "a definitive no-consumer receipt turns the capture off")
         aliasContext.sceneScriptDynamicLayerRuntime.current.dynamicLayers = []
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(!aliasHost.audioDemand.spectrum)
@@ -300,6 +304,10 @@ enum AudioDemandTransitionHarness {
         sharedSource.sourceMaterials = [3: .init(hasAudioSpectrumConsumer: true, sharedModelPath: "models/shared.json")]
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(aliasHost.audioDemand.spectrum)
+        aliasContext.sceneScriptDynamicLayerRuntime.current.destroyedAuthoredLayerIDs = []
+        aliasContext.renderDescriptor.layers = [.init(id: 3, imagePath: nil)]
+        aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
+        precondition(aliasHost.audioDemand.spectrum, "unchanged topology retains a direct prepared source on a peer screen")
         sharedSource.sourceMaterials.removeAll()
         aliasHost.reconcileSystemInputConsumers(aliasContext, topologyChanged: true)
         precondition(!aliasHost.audioDemand.spectrum)

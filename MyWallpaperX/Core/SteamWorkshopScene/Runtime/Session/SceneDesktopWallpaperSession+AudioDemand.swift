@@ -53,9 +53,15 @@ extension SceneDesktopWallpaperSession {
     private func hasSourceMaterialAudioConsumer(
         _ context: SceneDesktopWallpaperLaunchContext, topology: SceneScriptLayerTopologySnapshot
     ) -> Bool {
-        let layers = context.renderDescriptor.layers.filter {
-            !topology.destroyedAuthoredLayerIDs.contains($0.id)
-        } + topology.dynamicLayers
+        guard !surfaces.isEmpty else { return false }
+        // If topology still matches the descriptor, read the authored layer
+        // storage directly. Changed topology keeps the existing shared view.
+        let layers = if topology.destroyedAuthoredLayerIDs.isEmpty, topology.dynamicLayers.isEmpty {
+            context.renderDescriptor.layers
+        } else {
+            context.renderDescriptor.layers.filter { !topology.destroyedAuthoredLayerIDs.contains($0.id) }
+                + topology.dynamicLayers
+        }
         return surfaces.values.contains { surface in
             guard let runtime = surface.metalView.renderer.imageCompositor.resolvedMaterialRuntime else { return false }
             return layers.contains { layer in
