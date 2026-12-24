@@ -86,6 +86,48 @@ nonisolated final class HistoryFIFOProbe: @unchecked Sendable {
         return checks
     }
 
+    @MainActor static func historyPartialWrite(in url: URL) async throws -> [String: Bool] {
+        let store = UserCollectionsStore(url: url)
+        let reopened = UserCollectionsStore(url: url, allowCreate: false)
+        let before = try await store.snapshot()
+        let controller = UserCollectionsController(store: store, snapshot: before)
+        let a = WallpaperReference(provider: .videoLibrary, sourceID: "saved-first")
+        let b = WallpaperReference(provider: .videoLibrary, sourceID: "blocked-second")
+        let c = WallpaperReference(provider: .pixiv, sourceID: "waiting-last")
+        let locator = WallpaperLocator(path: "source.mov", mediaKind: .video)
+        let time = Date(timeIntervalSince1970: 123)
+        try sql(url, """
+            CREATE TRIGGER history_fail_second BEFORE INSERT ON recent WHEN new.ref_key = '\(b.storageKey)'
+            BEGIN SELECT RAISE(ABORT,'controlled recent failure'); END
+            """)
+        var observed: [UserCollectionsSnapshot] = []
+        let publication = controller.$snapshot.dropFirst().sink { observed.append($0) }
+        defer { publication.cancel() }
+        controller.recordSuccessfulUse(a, locator: locator, sequence: 10, at: time)
+        controller.recordSuccessfulUse(b, locator: locator, sequence: 11, at: time - 1)
+        controller.recordSuccessfulUse(c, locator: nil, sequence: 12, at: time - 2)
+        let firstError = await controller.flush()
+        let durable = try await reopened.snapshot()
+        var checks: [String: Bool] = [
+            "partial-history-failure-publishes-only-already-committed-prefix":
+                durable.revision == before.revision + 1 && durable.recent.map(\.reference) == [a]
+                && durable.locators.map(\.reference) == [a] && controller.snapshot == durable && observed == [durable]
+        ]
+        let beforeRetry = observed.count
+        let stillError = await controller.flush()
+        checks["history-retry-does-not-republish-prefix-or-skip-failed-head"] =
+            firstError?.contains("controlled recent failure") == true && firstError == stillError
+            && observed.count == beforeRetry && controller.lastError == stillError
+        try sql(url, "DROP TRIGGER history_fail_second")
+        let retryError = await controller.flush()
+        let recovered = try await reopened.snapshot()
+        checks["history-retry-publishes-failed-head-and-successors-in-original-order"] =
+            retryError == nil && recovered == controller.snapshot && recovered.revision == before.revision + 3
+            && recovered.recent.map(\.reference) == [c, b, a] && recovered.recent.map(\.commitSequence) == [3, 2, 1]
+            && observed.last == recovered
+        return checks
+    }
+
     @MainActor static func concurrentHistoryClear(in url: URL) async throws -> [String: Bool] {
         let store = UserCollectionsStore(url: url)
         let controller = UserCollectionsController(store: store, snapshot: try await store.snapshot())
@@ -270,6 +312,8 @@ nonisolated final class HistoryFIFOProbe: @unchecked Sendable {
         checks.merge(try await deletionReceipts(in: receiptURL)) { $0 && $1 }
         let concurrentClearURL = url.deletingLastPathComponent().appendingPathComponent("concurrent-clear.sqlite3")
         checks.merge(try await concurrentHistoryClear(in: concurrentClearURL)) { $0 && $1 }
+        let partialWriteURL = url.deletingLastPathComponent().appendingPathComponent("partial-history.sqlite3")
+        checks.merge(try await historyPartialWrite(in: partialWriteURL)) { $0 && $1 }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }

@@ -209,6 +209,7 @@ import Foundation
 
     private func drainHistory(generation: UInt64, through turn: UInt64) async {
         guard let first = pendingHistory.first, first.turn <= turn else { return }
+        var writeError: Error?, didCommit = false
         do {
             if historyToken == nil {
                 let token = try await store.startHistorySession(expectedEpoch: snapshot.resetEpoch)
@@ -217,19 +218,28 @@ import Foundation
             }
             guard let token = historyToken else { return }
             while admission == generation, let event = pendingHistory.first, event.turn <= turn {
-                _ = try await store.recordSuccessfulUse(event.reference, locator: event.locator,
+                let wrote = try await store.recordSuccessfulUse(event.reference, locator: event.locator,
                                                         token: token, sequence: event.sequence, at: event.date)
                 guard admission == generation else { return }
                 pendingHistory.removeFirst()
+                didCommit = didCommit || wrote
             }
-            guard admission == generation else { return }
-            let state = try await store.snapshot()
-            guard admission == generation else { return }
-            snapshot = state
-            lastError = nil
         } catch {
-            if admission == generation { lastError = error.localizedDescription }
+            writeError = error
         }
+        guard admission == generation else { return }
+        // Each receipt is a separate transaction. A later write failure
+        // leaves its head queued, but cannot undo the durable prefix.
+        if didCommit || writeError == nil {
+            do {
+                let state = try await store.snapshot()
+                guard admission == generation else { return }
+                snapshot = state
+            } catch {
+                if writeError == nil { writeError = error }
+            }
+        }
+        if admission == generation { lastError = writeError?.localizedDescription }
     }
 
     /// One reset barrier revokes queued commands and pending metadata at once.
