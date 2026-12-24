@@ -69,12 +69,19 @@ import Combine
         }
         images.prepareLocal(sources)
         return DownloadTasksPopoverController(snapshot: { [weak self] in self?.snapshot() ?? .init() }, changes: changes,
-            bindings: .init(perform: { [weak self] row, action in self?.perform(row, action: action) },
+            bindings: .init(
+                perform: { [weak self] row, action in
+                    guard let self, self.perform(row, action: action) else { return }
+                    self.changed.send()
+                },
                 loadThumbnail: { [weak self] row, request, receive in self?.loadThumbnail(row, request: request, receive: receive) },
                 observeProgress: { [weak self] row, receive in self?.observeProgress(row, receive: receive) }),
             retryAllFailed: { [weak self] rows in
                 guard let self else { return }
-                for row in rows { perform(row, action: .retry) }
+                // Each command rechecks its source; only the panel echo is shared.
+                var needsRefresh = false
+                for row in rows where perform(row, action: .retry) { needsRefresh = true }
+                if needsRefresh { changed.send() }
             }, clearHistory: { [weak self] in self?.clearHistory() })
     }
 
@@ -170,7 +177,7 @@ import Combine
         return value
     }
 
-    private func perform(_ row: DownloadTaskRow, action: DownloadTaskAction) {
+    private func perform(_ row: DownloadTaskRow, action: DownloadTaskAction) -> Bool {
         let reference = row.id.reference
         if reference.provider == .steamWorkshop {
             switch action {
@@ -178,7 +185,7 @@ import Combine
                 // The latest rendered row can lag the source's next attempt.
                 guard let job = steam.downloadJobStore.activeJob(forWorkshopItemId: reference.sourceID),
                       job.accountSteamId == steam.steamAuth.steamId,
-                      "\(job.id)-\(job.attempt)" == row.id.attemptID else { return }
+                      "\(job.id)-\(job.attempt)" == row.id.attemptID else { return false }
                 switch action {
                 case .cancel:
                     if SteamWorkshopDownloadTaskProjection.isCancellable(job) {
@@ -196,11 +203,11 @@ import Combine
                 let terminal = steam.downloadJobStore.history.first { $0.id == row.id.attemptID }
                 if action == .removeHistory, let terminal {
                     if let job, job.state == .failed, job.accountSteamId == steam.steamAuth.steamId,
-                       !steam.discardFailedDownload(jobID: job.id) { return }
+                       !steam.discardFailedDownload(jobID: job.id) { return false }
                     steam.downloadJobStore.removeHistory(forJobID: terminal.jobID, accountSteamId: terminal.accountSteamId)
                 } else {
                     guard let account = job?.accountSteamId ?? terminal?.accountSteamId,
-                          account == steam.steamAuth.steamId else { return }
+                          account == steam.steamAuth.steamId else { return false }
                     if action == .retry { steam.downloadWorkshopItem(id: reference.sourceID, pageTitle: row.title) }
                 }
             }
@@ -232,7 +239,7 @@ import Combine
             default: break
             }
         }
-        changed.send()
+        return true
     }
 
     private func clearHistory() {

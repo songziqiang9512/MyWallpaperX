@@ -732,6 +732,24 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
             && service.discardedJobs.isEmpty && service.downloadJobStore.clearedAccounts.isEmpty
         service.steamAuth.steamId = account; await settle()
         retries?.performClick(nil)
+        let singleRetryRequests = service.retryRequests
+        // Observe the synchronous command receipt before the queued source
+        // notifications can run. Both retries still route in terminal order.
+        let secondFailure = SteamDownloadHistoryEntry(jobID: "second-failure", workshopItemId: "123460",
+            title: "Another failed download", accountSteamId: account, attempt: 1, outcome: .failed,
+            failureMessage: "second controlled failure", recordID: nil, terminalAt: Date(timeIntervalSince1970: 6))
+        service.downloadJobStore.history.append(secondFailure)
+        await settle()
+        service.retryRequests.removeAll()
+        var retryPublications: [[String]] = []
+        let retryObservation = taskCommands.changes.sink { retryPublications.append(service.retryRequests) }
+        retries?.performClick(nil)
+        retryObservation.cancel()
+        checks["real-retry-all-publishes-one-synchronous-receipt-after-ordered-requests"] =
+            service.retryRequests == ["123460", "123457"] && retryPublications == [["123460", "123457"]]
+        service.downloadJobStore.history.removeAll { $0.id == secondFailure.id }
+        service.retryRequests = singleRetryRequests
+        await settle()
         let failedRow = taskRoot.flatMap { descendants($0, DownloadTaskRowView.self).first { $0.displayedTask?.id.reference.sourceID == "123457" } }
         let remove = failedRow.flatMap { descendants($0, NSButton.self).first { $0.toolTip == "清除记录" } }
         checks["failed-task-has-one-clear-button"] = failedRow.map {

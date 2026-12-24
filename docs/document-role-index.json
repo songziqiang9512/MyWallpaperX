@@ -300,10 +300,10 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-23",
+      "lastReviewed": "2026-12-24",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ae789394939f1ab9677c425930f593af6f322765f66636a79215f76c4b31d53b",
+        "sourceSHA256": "7846f55ca624055c03d20898465fb392a898e47301e4a9a05c5f6e3a9ad86c69",
         "method": "document_registry --audit + document_health --check",
         "scope": "主窗口资料库与播放装配的归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"

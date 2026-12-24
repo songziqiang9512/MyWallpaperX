@@ -822,9 +822,10 @@ enum SILThumbnailLoadResult { case image(NSImage), unavailable }
     let steam = RouteSteam(), pixabay = RoutePixabay(), images = RouteImages(), localThumbnails = SILThumbnailProvider()
     final class History { var entries: [DownloadTerminalReceipt] = [] }
     let history: History? = .init()
-    let changes = PassthroughSubject<Void, Never>().eraseToAnyPublisher()
+    let changed = PassthroughSubject<Void, Never>()
+    var changes: AnyPublisher<Void, Never> { changed.eraseToAnyPublisher() }
     func snapshot() -> DownloadTaskSnapshot { .init() }
-    func perform(_ row: DownloadTaskRow, action: DownloadTaskAction) {}
+    func perform(_ row: DownloadTaskRow, action: DownloadTaskAction) -> Bool { false }
     func observeProgress(_ row: DownloadTaskRow, receive: @escaping (DownloadTaskProgress) -> Void) -> (() -> Void)? { nil }
     func clearHistory() {}
     // ACTUAL_CONTROLLER_METHODS
