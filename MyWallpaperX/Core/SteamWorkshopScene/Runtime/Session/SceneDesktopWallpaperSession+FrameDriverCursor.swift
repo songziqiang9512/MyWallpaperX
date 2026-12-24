@@ -126,9 +126,11 @@ extension SceneDesktopWallpaperSession {
             )
             samples.append(sample)
             if pointer.primaryButtonIsDown && !wasDown && !sample.hits.isEmpty {
-                capturedSurfaceID = displayID
-                if frameSurfaceID == nil { frameSurfaceID = displayID }
-                captureCandidates = Set(sample.hits.keys)
+                captureCandidates = program.activeCaptureLayerIDs(in: sample.hits)
+                if !captureCandidates.isEmpty {
+                    capturedSurfaceID = displayID
+                    if frameSurfaceID == nil { frameSurfaceID = displayID }
+                }
             } else if !pointer.primaryButtonIsDown {
                 capturedSurfaceID = nil
                 captureCandidates = []

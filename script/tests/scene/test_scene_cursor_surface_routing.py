@@ -379,6 +379,67 @@ CHECKS = r'''
         precondition(overflowBatch.overflowed)
         ordinaryRows["overflow-rebases-poll"] = try ordinaryUpdate(overflowHost)
         out["ordinaryButtonAuthority"] = ordinaryRows
+        // An old failed owner still has projected geometry but no cursor authority.
+        var disabledRoute: [String:Any] = [:]
+        for mode in ["failedOnly", "sameLayerPeer", "activeFirst", "failsInBatch", "uninitializedPeer"] {
+            let router = SceneDesktopWallpaperSession()
+            router.localPointerEventMonitor = true
+            let bad = "export function cursorDown(e) { throw Error('failed owner'); }"
+            let peer = """
+               export function cursorMove(e) { thisLayer.origin=new Vec3(4,engine.screenResolution.x,e.localPosition.x); }
+               export function cursorEnter(e) { thisLayer.origin=new Vec3(5,engine.screenResolution.x,e.localPosition.x); }
+               export function cursorDown(e) { thisLayer.origin=new Vec3(6,engine.screenResolution.x,e.localPosition.x); }
+               export function cursorUp(e) { thisLayer.origin=new Vec3(7,engine.screenResolution.x,e.localPosition.x); }
+               """
+            let sameLayer = mode == "sameLayerPeer" || mode == "uninitializedPeer"
+            let dormant = """
+               let initialized=false;
+               export function init(v) { initialized=true; return v; }
+               export function cursorClick(e) {
+                   if (!initialized) throw Error('cursor ran before init');
+                   thisLayer.origin=new Vec3(8,engine.screenResolution.x,e.localPosition.x);
+               }
+               """
+            let sources:[(SceneDynamicLayerField,String)] = sameLayer
+                ? [(.origin,bad),(.scale,mode == "uninitializedPeer" ? dormant : peer)]
+                : [(.origin,mode == "activeFirst" ? peer : bad),(.origin,peer)]
+            let (program,owners) = try make(sources, borrowed:mode == "uninitializedPeer", separateLayers:!sameLayer)
+            router.surfaces[20]!.metalView.hitIDs = sameLayer ? [1] : [2]
+            var firstFailures:[String] = []
+            if mode == "failedOnly" || mode == "sameLayerPeer" || mode == "uninitializedPeer" {
+                router.feed(130,true,inside:10,position:-0.5)
+                let first = dispatch(program,router.prepare(program).samples)
+                firstFailures = first.failures.values.map(\.code).sorted()
+                program.finalizeLayerMutations(committing:true)
+                let releaseDisplay:UInt32 = mode == "uninitializedPeer" ? 99 : 10
+                router.feed(131,false,inside:releaseDisplay,position:-0.5)
+                _ = dispatch(program,router.prepare(program).samples)
+                program.finalizeLayerMutations(committing:true)
+            }
+            let pendingInit = mode == "uninitializedPeer" && owners[1].needsInitialization
+            router.feed(132,true,inside:10,position:-0.25)
+            let releaseDisplay:UInt32 = mode == "uninitializedPeer" ? 10 : 20
+            router.feed(133,true,inside:releaseDisplay,position:0.25,source:.movement)
+            router.feed(134,false,inside:releaseDisplay,position:0.5)
+            let next = router.prepare(program)
+            let observed = try ordinaryUpdate(router)
+            let result = dispatch(program,next.samples)
+            program.finalizeLayerMutations(committing:true)
+            let samples = next.samples.map { s in [
+                 s.surfaceID.map(Int.init) ?? -1, s.primaryButtonIsDown ? 1 : 0,
+            ] }
+            if mode == "uninitializedPeer" {
+                out["uninitializedPeerActivated"] = pendingInit && !owners[1].needsInitialization
+            }
+            disabledRoute[mode] = [
+                "callbacks":result.ownerEffects.flatMap(\.layerMutations).map { [$0.layerID,Int($0.origin.x),Int($0.origin.y)] },
+                "ordinary":observed, "samples":samples,
+                "previousFailures":firstFailures, "owners":program.ownerCount,
+                "currentFailures":result.failures.values.map(\.code).sorted(),
+                "capture":program.edgeStateSnapshot().capturedSurfaceID ?? 0,
+            ]
+        }
+        out["disabledRoute"] = disabledRoute
         // A retiring layer cannot keep routing a physical drag to its former
         // display. A healthy captured peer can; the button itself is unchanged.
         for mode in ["retire", "restore", "callbackFailure", "healthyPeer"] {
@@ -680,6 +741,31 @@ class CursorSurfaceRoutingTests(unittest.TestCase):
             'poll-press': [1, -0.5, 10], 'poll-release': [0, -0.5, 10],
             'overflow-rebases-poll': [0, 0.25, 10],
         })
+
+    def test_disabled_only_hit_cannot_hold_the_frame_on_the_wrong_display(self):
+        rows = self.result['disabledRoute']
+        self.assertEqual(rows['failedOnly'], {
+            'callbacks': [[2, 4, 20]], 'ordinary': [0, 0.5, 20],
+            'samples': [[10, 1], [20, 1], [20, 0]],
+            'previousFailures': ['exception'], 'currentFailures': [], 'owners': 1, 'capture': 0,
+        })
+        self.assertTrue(self.result['uninitializedPeerActivated'])
+        self.assertEqual(rows['uninitializedPeer'], {
+            'callbacks': [[1, 8, 10]], 'ordinary': [0, 0.5, 10],
+            'samples': [[10, 1], [10, 1], [10, 0]],
+            'previousFailures': ['exception'], 'currentFailures': [], 'owners': 1, 'capture': 0,
+        })
+        captured = [[10, 1], [10, 1], [10, 0], [20, 0]]
+        for mode, callbacks, earlier, current, owners in (
+            ('sameLayerPeer', [[1, 4, 20]], ['exception'], [], 1),
+            ('activeFirst', [[1, 7, 10], [2, 4, 20]], [], [], 2),
+            ('failsInBatch', [[2, 4, 20]], [], ['exception'], 1),
+        ):
+            with self.subTest(mode=mode):
+                self.assertEqual(rows[mode], {
+                    'callbacks': callbacks, 'ordinary': [0, 2, 10], 'samples': captured,
+                    'previousFailures': earlier, 'currentFailures': current, 'owners': owners, 'capture': 0,
+                })
 
     def test_poll_only_button_edges_remain_when_monitors_are_absent(self):
         self.assertEqual(self.result['polledButton'], {

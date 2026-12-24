@@ -47,6 +47,13 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             && !excludingTargets.contains($0.ownerTarget) && $0.owner.hasAudioRegistration }
     }
 
+    /// The caller projected hits only for cursor owners. A failed owner
+    /// keeps its geometry but cannot pin the prospective input surface.
+    func activeCaptureLayerIDs(in hits: [Int: SceneScriptCursorHit]) -> Set<Int> {
+        if disabledTargets.isEmpty { return Set(hits.keys) }
+        return Set(hits.keys.lazy.filter { self.hasActiveBinding(layerID: $0) })
+    }
+
     func edgeStateSnapshot() -> SceneScriptCursorEdgeState {
         .init(
             previousHits: previousHits,
