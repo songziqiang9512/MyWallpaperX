@@ -684,6 +684,87 @@ typealias Sequence = WallpaperPlaybackSequence
             checks["lateTicketScopedUpdateCannotRevokeNewReservation-" + suffix] = targeted.stage(reservation, ticket: reservedTicket)
         }
 
+
+        do {
+            // Distinct containers contain both opaque Unicode spellings and a
+            // reference with the same raw bytes in a different provider.
+            let order = [a, unicode[0], unicode[1], unicode[2], d]
+            let initial = try snapshot(order, 2)
+            let currentTicketResult = start(from: initial)
+            let authorization = currentTicketResult.committed!.ticket
+            var shared = currentTicketResult
+            let unchangedGeneration = shared.rotationGeneration
+            shared.updateSource(initial.atRevision(3), reason: .availability, targetTicket: authorization)
+            checks["sharedAvailabilityStoragePreservesEarlierRevisionAndRotation"] =
+                shared.committed?.snapshot == initial && shared.rotationGeneration == unchangedGeneration
+
+            func facts(_ previous: Sequence.Entry, playable: Bool? = nil, runtime: WallpaperRuntimeKind? = nil,
+                       revision: String? = nil) -> Sequence.Entry {
+                .init(reference: previous.reference, runtime: runtime ?? previous.runtime,
+                      isPlayable: playable ?? previous.isPlayable, resourceRevision: revision ?? previous.resourceRevision)
+            }
+            for (index, label, changed) in [
+                (0, "playable", facts(a, playable: false)),
+                (2, "runtime", facts(unicode[1], runtime: .scene)),
+                (4, "resource", facts(d, revision: "late-mip"))
+            ] {
+                var sameOrder = currentTicketResult
+                var items = order
+                items[index] = changed
+                let updated = try snapshot(items, 3)
+                sameOrder.updateSource(updated, reason: .availability, targetTicket: authorization)
+                checks["sameReferenceOrderedAvailabilityTracksEachFact-" + label] =
+                    sameOrder.committed?.snapshot == updated && sameOrder.rotationGeneration == unchangedGeneration + 1
+                    && sameOrder.committed?.ticket == authorization
+            }
+            // A mismatch after equal first slots must take the ID index path.
+            // Temporary comparison results cannot mark a pure reorder changed.
+            var tail = currentTicketResult
+            tail.updateSource(try snapshot([a, unicode[0], unicode[1], d, unicode[2]], 4), reason: .availability)
+            checks["lastPositionMismatchDoesNotAdvanceGenerationForReorderOnly"] =
+                tail.committed?.snapshot == initial && tail.rotationGeneration == unchangedGeneration
+            let recovered = facts(unicode[1], revision: "restored-decomposed")
+            tail.updateSource(try snapshot([a, unicode[0], d, unicode[2], recovered], 5), reason: .availability)
+            checks["lateMismatchStillRoutesFactsByOpaqueBytes"] =
+                tail.committed?.snapshot.entries == [a, unicode[0], recovered, unicode[2], d]
+                && tail.committed?.snapshot.revision == 5 && tail.rotationGeneration == unchangedGeneration + 1
+
+            let removedRefresh = facts(unicode[2], playable: false)
+            tail.updateSource(try snapshot([a, unicode[0], d, recovered, b], 6), reason: .availability)
+            checks["lateDifferentOwnerNeverInsertsForeignOrDropsOldMembership"] =
+                tail.committed?.snapshot.entries == [a, unicode[0], recovered, removedRefresh, d]
+                    && tail.upcomingReferences(mode: .sequential) == [unicode[0].reference, unicode[1].reference, d.reference]
+
+            // Same source but separate queries and different original order.
+            var pendingQuery = WallpaperLibraryQueryState()
+            pendingQuery.search = "pending-only"
+            var pending = currentTicketResult
+            let pendingInput = try Sequence.Snapshot(source: source, revision: 2, entries: [d, a, unicode[0]], sourceQuery: pendingQuery)
+            let taking = pending.proposeSelection(d.reference, from: pendingInput)!
+            let pendingIdentity = ticket(.video)
+            precondition(pending.stage(taking, ticket: pendingIdentity))
+            let mixed = try snapshot([unicode[0], unicode[2], a, d, recovered], 7)
+            let beforePending = pending
+            pending.updateSource(mixed, reason: .availability)
+            checks["mixedReceiptPreservesBothSnapshotsOwnOrderAndTickets"] =
+                pending.committed?.snapshot.entries == [a, unicode[0], recovered, unicode[2], d]
+                    && pending.pending?.proposal == taking && pending.pending?.ticket == pendingIdentity
+            let pendingCommit = pending.commit(pendingIdentity)
+            checks["unchangedQueriedPendingReceivesAcceptedRevisionOnlyWithRealSharedRefresh"] =
+                pendingCommit?.reference == d.reference && pending.committed?.snapshot.entries == pendingInput.entries
+                    && pending.committed?.snapshot.sourceQuery == pendingInput.sourceQuery
+                    && pending.committed?.snapshot.revision == 7
+            var scoped = beforePending
+            let old = scoped.committed!
+            let onlyPending = try snapshot([facts(d, revision: "only-pending"), a, unicode[0]], 8)
+            scoped.updateSource(onlyPending, reason: .availability, targetTicket: pendingIdentity)
+            checks["availabilityTicketCannotTransferChangeToLivePeer"] =
+                scoped.committed == old && scoped.pending?.ticket == pendingIdentity
+                    && scoped.commit(pendingIdentity)?.reference == d.reference
+                    && scoped.committed?.snapshot.entries == onlyPending.entries
+                    && scoped.committed?.snapshot.sourceQuery == pendingInput.sourceQuery
+        }
+
         var clock = WallpaperRotationDeadline()
         clock.configure(now: 0, interval: 10, eligible: true)
         checks["settingsCannotInventInitialSessionTimer"] = clock.deadline == nil && !clock.hasCommittedSession

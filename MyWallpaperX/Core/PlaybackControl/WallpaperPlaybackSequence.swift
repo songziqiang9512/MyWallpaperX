@@ -310,12 +310,12 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         var improved = false
         if reason == .availability {
             var facts: [WallpaperReference: Entry]?
-            func refresh(_ previous: Snapshot?) -> Snapshot? {
+            func refresh(_ previous: Snapshot?) -> (snapshot: Snapshot, changed: Bool)? {
                 previous.map { availability(snapshot, retaining: $0, facts: &facts) }
             }
-            let nextPending = refresh(oldPending), nextCommitted = refresh(oldCommitted)
-            guard nextPending?.entries != oldPending?.entries || nextCommitted?.entries != oldCommitted?.entries
-                || refresh(oldReserved)?.entries != oldReserved?.entries else { return }
+            let refreshedPending = refresh(oldPending), refreshedCommitted = refresh(oldCommitted)
+            guard refreshedPending?.changed == true || refreshedCommitted?.changed == true || refresh(oldReserved)?.changed == true else { return }
+            let nextPending = refreshedPending?.snapshot, nextCommitted = refreshedCommitted?.snapshot
             // Only an exhausted round can be rearmed by a resource improvement.
             if let oldCommitted, let nextCommitted {
                 improved = isExhausted && resourceImproved(from: oldCommitted, to: nextCommitted)
@@ -538,20 +538,36 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     }
 
     private func availability(_ update: Snapshot, retaining old: Snapshot,
-                              facts: inout [WallpaperReference: Entry]?) -> Snapshot {
-        let entries: [Entry]
-        if old.entries.count == update.entries.count,
-           zip(old.entries, update.entries).allSatisfy({ $0.reference == $1.reference }) {
-            entries = update.entries
-        } else {
-            // Different captured queries can share the same source refresh.
-            // Only index it once, and never add foreign members to either list.
-            if facts == nil { facts = Dictionary(uniqueKeysWithValues: update.entries.lazy.map { ($0.reference, $0) }) }
-            entries = old.entries.map {
-                facts?[$0.reference] ?? Entry(reference: $0.reference, runtime: $0.runtime, isPlayable: false, resourceRevision: $0.resourceRevision)
-            }
+                              facts: inout [WallpaperReference: Entry]?) -> (snapshot: Snapshot, changed: Bool) {
+        // Compare playback facts while validating unchanged positional receipts.
+        // The aligned branch already knows the opaque references match.
+        func sameFacts(_ before: Entry, _ after: Entry) -> Bool {
+            before.isPlayable == after.isPlayable && before.runtime == after.runtime
+                && before.resourceRevision == after.resourceRevision
         }
-        return Snapshot(source: old.source, revision: update.revision, sourceQuery: old.sourceQuery, validatedEntries: entries)
+        let before = old.entries, after = update.entries
+        if before.span.isIdentical(to: after.span) {
+            return (old.atRevision(update.revision), false)
+        }
+        var changed = false
+        if before.count == after.count {
+            var index = 0
+            while index < before.count, before[index].reference == after[index].reference {
+                if !changed { changed = !sameFacts(before[index], after[index]) }
+                index += 1
+            }
+            if index == before.count { return (Snapshot(source: old.source, revision: update.revision, sourceQuery: old.sourceQuery, validatedEntries: after), changed) }
+        }
+        if facts == nil { facts = Dictionary(uniqueKeysWithValues: after.lazy.map { ($0.reference, $0) }) }
+        changed = false
+        let entries = before.map { entry in
+            let current = facts?[entry.reference] ?? Entry(reference: entry.reference, runtime: entry.runtime,
+                isPlayable: false, resourceRevision: entry.resourceRevision)
+            if !changed { changed = !sameFacts(entry, current) }
+            return current
+        }
+        return (Snapshot(source: old.source, revision: update.revision, sourceQuery: old.sourceQuery,
+            validatedEntries: entries), changed)
     }
 
     private func resourceImproved(from old: Snapshot, to next: Snapshot) -> Bool {
