@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from script.tests.steam.test_steam_library_interactions import method
 
-from script.tests.web.test_web_compat_parity import source_block
+from script.tests.web.test_web_compat_parity import host_pause_script, source_block
 
 ROOT = Path(__file__).resolve().parents[3]
 HARNESS = r'''
@@ -530,8 +530,7 @@ vm.runInNewContext(PRODUCTION, page);
             blocks("InteractionAndRuntimeMedia", "if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)"),
             blocks("MediaObservers", "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play",
                    "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause"),
-            blocks("HostBridge", "const wallpaperShouldResumeMediaAfterHostPause =", "window.__myWallpaperSetPaused =",
-                   "window.__myWallpaperApplyInitialPausedState ="),
+            host_pause_script((host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()),
         ])
         script = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
@@ -609,8 +608,7 @@ setImmediate(() => {
         production = source.split('let webWallpaperPlaybackScript = #"""', 1)[1].rsplit('"""#', 1)[0]
         bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
         plugins = (host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapPlugins.swift").read_text()
-        policy = source_block(bridge, "const wallpaperShouldResumeMediaAfterHostPause =")
-        policy += "\n" + source_block(bridge, "window.__myWallpaperSetPaused =")
+        policy = host_pause_script(bridge)
         policy += "\n" + source_block(plugins, "window.wallpaperSetPaused =")
         fixture = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');

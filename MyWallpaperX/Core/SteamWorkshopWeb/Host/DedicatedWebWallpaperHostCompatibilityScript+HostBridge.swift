@@ -688,9 +688,13 @@ let webCompatibilityScriptHostBridge = #"""
   const wallpaperShouldResumeMediaAfterHostPause = (node) => {
     return node.__myWallpaperAuthorPaused !== true;
   };
+  // Only the most recent synchronous delivery may settle this document pause.
+  let wallpaperPauseDelivery = 0;
   window.__myWallpaperSetPaused = function(isPaused, options) {
     const paused = !!isPaused;
+    const receipt = ++wallpaperPauseDelivery;
     window.__myWallpaperSetPagePaused?.(paused);
+    if (wallpaperPauseDelivery !== receipt) return;
     const replayOptions = options || {};
     const shouldNotifyPage =
       !(replayOptions.initialReplay === true && paused === false && window.__myWallpaperLastNotifiedPaused !== true);
@@ -699,24 +703,28 @@ let webCompatibilityScriptHostBridge = #"""
       try {
         if (window.wallpaperPropertyListener && typeof window.wallpaperPropertyListener.setPaused === 'function') {
           window.wallpaperPropertyListener.setPaused(paused);
+          if (wallpaperPauseDelivery !== receipt) return;
         }
         if (window.wallpaperPropertyListener && typeof window.wallpaperPropertyListener.setPlaybackState === 'function') {
           window.wallpaperPropertyListener.setPlaybackState(paused ? 'paused' : 'playing');
+          if (wallpaperPauseDelivery !== receipt) return;
         }
         window.__myWallpaperLastNotifiedPaused = paused;
       } catch (error) {
         hostLogger?.post('pause.error', error && error.message ? error.message : error);
       }
     }
+    if (wallpaperPauseDelivery !== receipt) return;
     try {
       window.dispatchEvent(new CustomEvent('wallpaper-pause-changed', { detail: paused }));
     } catch (_) {}
     // D5：宿主暂停/恢复经 frame 定向推送直达每个已注册 frame（含跨源），
     // 本 frame 的页面通知与媒体控制照常；播放脚本的 postMessage 暂停门仍由
     // 播放脚本自身负责。
-    if (!shouldNotifyPage) return;
+    if (!shouldNotifyPage || wallpaperPauseDelivery !== receipt) return;
     for (const listener of playbackStateListeners) {
       try { listener(paused); } catch (_) {}
+      if (wallpaperPauseDelivery !== receipt) return;
     }
     // 暂停按「回合」而非每次应用区分：同一次宿主暂停可能被重复应用（种子期、
     // dom.ready、DCL/load 重放、applyPausedState），而宿主自己的 suspend() 生效
@@ -727,6 +735,7 @@ let webCompatibilityScriptHostBridge = #"""
     for (const context of audioContextInstances) {
       try {
         const contextState = String(context && context.state ? context.state : '').toLowerCase();
+        if (wallpaperPauseDelivery !== receipt) return;
         if (contextState === 'closed') continue;
         if (paused) {
           // 暂停前快照只在本回合的第一次应用时写：作者/页面自己挂起的上下文
@@ -751,9 +760,11 @@ let webCompatibilityScriptHostBridge = #"""
       } catch (error) {
         hostLogger?.post('audio.context-state.error', error && error.message ? error.message : error);
       }
+      if (wallpaperPauseDelivery !== receipt) return;
     }
     const mediaNodes = new Set(document.querySelectorAll('audio,video'));
     for (const stream of audioStreams) mediaNodes.add(stream);
+    if (wallpaperPauseDelivery !== receipt) return;
     for (const node of mediaNodes) {
       if (!node) continue;
       try {
@@ -777,6 +788,7 @@ let webCompatibilityScriptHostBridge = #"""
             }
             const pausedSource = String(node.currentSrc || node.src || '').trim();
             hostLogger?.post('media.resume.skipped', `author paused ${pausedSource}`.trim());
+            if (wallpaperPauseDelivery !== receipt) return;
             continue;
           }
           const resolvedSource = String(node.currentSrc || node.src || '').trim();
@@ -796,6 +808,7 @@ let webCompatibilityScriptHostBridge = #"""
       } catch (error) {
         hostLogger?.post('media.control.error', error && error.message ? error.message : error);
       }
+      if (wallpaperPauseDelivery !== receipt) return;
     }
     if (!paused && typeof window.__myWallpaperFlushSystemMedia === 'function') {
       window.__myWallpaperFlushSystemMedia();

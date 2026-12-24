@@ -50,6 +50,57 @@ extension Scenarios {
     }
 
 
+    static func reentrantHostPauseKeepsLatestReceipt() async throws {
+        let host = PageHost(html: "<audio></audio>")
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const pause = window.__mwxOriginalMediaPause;
+          let phase = '', started = false, calls = 0;
+          const events = [], statuses = [];
+          window.__myWallpaperSetPaused(false);
+          window.__mwxOriginalMediaPause = function() { calls += 1; return pause.call(this); };
+          const reverse = () => {
+            if (started) return;
+            started = true;
+            window.__myWallpaperSetPaused(false);
+          };
+          try {
+            window.wallpaperPropertyListener = {
+              setPaused(value) { if (phase === 'callback' && value) reverse(); },
+              setPlaybackState(value) {
+                statuses.push(value);
+                if (phase === 'state' && value === 'paused') reverse();
+              }
+            };
+            addEventListener('wallpaper-pause-changed', ({ detail }) => {
+              events.push(detail);
+              if (phase === 'event' && detail) reverse();
+            });
+            for (const name of ['callback', 'state', 'event', 'ordinary']) {
+              phase = ''; window.__myWallpaperSetPaused(false);
+              calls = 0; events.length = 0; statuses.length = 0; started = false;
+              phase = name; window.__myWallpaperSetPaused(true);
+              if (name === 'ordinary') {
+                if (!window.wallpaperEngine_paused || window.__myWallpaperHostPauseApplied !== true ||
+                    events.join(',') !== 'true' || calls !== 1) return false;
+              } else {
+                if (window.wallpaperEngine_paused || window.__myWallpaperHostPauseApplied !== false ||
+                    events.join(',') !== (name === 'event' ? 'true,false' : 'false') ||
+                    statuses.at(-1) !== 'playing' || calls !== 0 || !started) return false;
+              }
+            }
+            return true;
+          } finally {
+            window.__mwxOriginalMediaPause = pause;
+            window.__myWallpaperSetPaused(false);
+          }
+        })()
+        """#) as? Bool
+        expect(passed == true, "an older author pause must not settle or repause media after same-stack resume")
+    }
+
     static func synchronousGeneralPropertiesReceipt() async throws {
         let host = PageHost(html: "<p>Settings delivery</p>")
         defer { host.close() }

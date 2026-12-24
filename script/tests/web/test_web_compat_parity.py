@@ -65,6 +65,13 @@ def source_block(source: str, marker: str) -> str:
     raise AssertionError(f"声明未闭合: {marker}")
 
 
+def host_pause_script(source: str) -> str:
+    """Capture the pause owner together with its document-local delivery state."""
+    start = source.index("  const wallpaperShouldResumeMediaAfterHostPause =")
+    end = source.index("  try {\n    window.__myWallpaperSetGlobalVolume(", start)
+    return source[start:end]
+
+
 HARNESS = (ROOT / "script/tests/fixtures/web/WebCompatibilityParityHarness.swift").read_text()
 NETWORK_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityNetworkChecks.swift"
 AUDIO_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityAudioOutputChecks.swift"
@@ -166,6 +173,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
 
     def test_nested_general_properties_publish_current_delivery_only(self) -> None:
         self.scenario("general-properties-receipt")
+
+    def test_reentrant_host_pause_keeps_latest_receipt(self) -> None:
+        self.scenario("host-pause-receipt")
 
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
