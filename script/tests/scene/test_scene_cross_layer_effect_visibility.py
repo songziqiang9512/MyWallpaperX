@@ -392,8 +392,51 @@ HARNESS = r'''
             && values[.layer(layerID: 1, field: .origin)] == nil
             && values[.layer(layerID: 2, field: .alpha)] == nil
     }
+    static func effectSnapshotSequence(_ renamed: Bool) throws -> [[Int]] {
+        let name = renamed ? "effect peer é" : "effect peer"
+        let scene = catalog(centralName: name)
+        let domain = try SceneScriptQuickJSDomain()
+        try domain.configureLayerRuntimeFields(scene)
+        let reader = try SceneScriptValueOwner(domain: domain,
+            source: "export function update(v){const l=thisScene.getLayer('\(name)');return new Vec3(l.getEffect(0).visible?1:0,l.getEffect(1).visible?1:0,l.getEffectCount());}",
+            target: .layer(layerID: 1, field: .origin), effectNames: [], generation: 1, budget: .default)
+        let definitions: [SceneDynamicTargetDefinition] = [.init(target: effect, valueType: .bool, authoredValue: .bool(false))]
+        func visible() throws -> [Int] {
+            let result = try reader.evaluate(input: .vector3(0,0,0), frame: alphaFrame(0.01, 1),
+                scriptPropertiesJSON: "", userPropertiesJSON: "{}", expectedGeneration: 1, interruptBudget: nil).get()
+            reader.commitLayerMutations()
+            guard case let .vector3(a,b,c) = result.value else { return [] }
+            return [Int(a),Int(b),Int(c)]
+        }
+        func publish(_ value: Bool, selected: Set<Int>, hold: Bool = false) throws {
+            let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 1, generation: 1,
+                definitions: definitions, userValues: [effect: .bool(value)]).snapshot
+            try domain.publishLayerSnapshot(snapshot, descriptor: scene,
+                catalogToken: domain.layerCatalogSignature, runtimeFieldLayerIDs: selected, awaitingHostFrameOutcome: hold)
+        }
+        var sequence = [try visible()]
+        try publish(true, selected: [])
+        sequence.append(try visible())
+        try publish(false, selected: [2])
+        sequence.append(try visible())
+        try publish(true, selected: [2], hold: true)
+        sequence.append(try visible())
+        domain.discardCommittedLayerSnapshot()
+        sequence.append(try visible())
+        try publish(true, selected: [2])
+        sequence.append(try visible())
+        try publish(false, selected: [], hold: true)
+        sequence.append(try visible())
+        domain.discardCommittedLayerSnapshot()
+        sequence.append(try visible())
+        try publish(false, selected: [2])
+        sequence.append(try visible())
+        return sequence
+    }
+
     static func main() throws {
         var out: [String: Any] = [:]
+        out["effectSequences"] = try [false, true].map(effectSnapshotSequence)
         let source = """
         let retained;
         const firstFont=engine.registerAsset("fonts/first.ttf");
@@ -503,6 +546,12 @@ class CrossLayerEffectVisibilityTests(unittest.TestCase):
         self.assertEqual(self.result['effects'], {'0': 1, '1': 0})
         self.assertEqual(self.result['origin'], 5)
         self.assertEqual(self.result['font'], 'fonts/second.ttf')
+
+    def test_effect_snapshot_discard_and_peer_reuse(self):
+        authored, changed = [0, 1, 2], [1, 1, 2]
+        self.assertEqual(self.result['effectSequences'], [
+            [authored, authored, authored, changed, authored, changed, changed, changed, authored],
+        ] * 2)
 
     def test_typed_publication_and_next_frame(self):
         self.assertEqual(self.result['rejected'], 0)

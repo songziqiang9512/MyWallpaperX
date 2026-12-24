@@ -104,6 +104,23 @@ nonisolated extension SceneScriptQuickJSDomain {
         }
     }
 
+    private func stageEffectVisibility(
+        _ layer: SceneRenderDescriptor.Layer, index: Int, snapshot: SceneDynamicSnapshot
+    ) -> MWXSceneQuickJSResult {
+        // The native setter immediately copies these validated visibility bytes.
+        withUnsafeTemporaryAllocation(of: UInt8.self, capacity: layer.effects.count) { values in
+            for (effectIndex, effect) in layer.effects.enumerated() {
+                let resolved = snapshot[.effectVisibility(layerID: layer.id, effectIndex: effectIndex)]?.value
+                let visible: Bool
+                if case let .bool(value)? = resolved { visible = value }
+                else { visible = effect.visible ?? true }
+                values.initializeElement(at: effectIndex, to: visible ? 1 : 0)
+            }
+            return mwx_scene_quickjs_domain_update_layer_effects(
+                handle, UInt32(index), UInt32(values.count), values.baseAddress)
+        }
+    }
+
     func configureLayerRuntimeFields(_ descriptor: SceneRenderDescriptor) throws {
         try publishLayerSnapshot(
             .empty(frameIndex: 0),
@@ -157,15 +174,7 @@ nonisolated extension SceneScriptQuickJSDomain {
                 }
             }
             if !layer.effects.isEmpty {
-                let values: [UInt8] = layer.effects.enumerated().map { effectIndex, effect in
-                    if case let .bool(visible)? = snapshot[.effectVisibility(layerID: layer.id, effectIndex: effectIndex)]?.value {
-                        return visible ? 1 : 0
-                    }
-                    return (effect.visible ?? true) ? 1 : 0
-                }
-                let result = values.withUnsafeBufferPointer {
-                    mwx_scene_quickjs_domain_update_layer_effects(handle, UInt32(index), UInt32(values.count), $0.baseAddress)
-                }
+                let result = stageEffectVisibility(layer, index: index, snapshot: snapshot)
                 guard result == MWX_SCENE_QUICKJS_OK else { throw layerSnapshotFailure(result, diagnostic: diagnostic) }
             }
 

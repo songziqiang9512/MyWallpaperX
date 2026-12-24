@@ -145,14 +145,6 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_begin_layer_snapshot(
                sizeof(pending[index].angles));
         memcpy(pending[index].color, record->color,
                sizeof(pending[index].color));
-        if (record->effect_count > 0) {
-            pending[index].effect_visible = malloc(record->effect_count);
-            if (pending[index].effect_visible == NULL) {
-                clear_snapshot(&pending, domain->authored_layer_count);
-                return MWX_SCENE_QUICKJS_MEMORY_EXCEEDED;
-            }
-            memcpy(pending[index].effect_visible, record->effect_visible, record->effect_count);
-        }
         pending[index].visible = record->visible;
         pending[index].solid = record->solid;
         pending[index].perspective = record->perspective;
@@ -610,9 +602,12 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_commit_layer_snapshot(
         MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
         MWXSceneQuickJSStagedLayerSnapshot *staged =
             &domain->pending_layer_snapshot[index];
-        uint8_t *previous_effect_visible = record->effect_visible;
-        record->effect_visible = staged->effect_visible;
-        staged->effect_visible = previous_effect_visible;
+        // An omitted effect update preserves the published bytes and has no rollback payload.
+        if (staged->effect_visible != NULL) {
+            uint8_t *previous_effect_visible = record->effect_visible;
+            record->effect_visible = staged->effect_visible;
+            staged->effect_visible = previous_effect_visible;
+        }
         double previous_current_origin[3];
         double previous_world_transform[16];
         double previous_scale[3];
@@ -811,9 +806,11 @@ bool mwx_scene_quickjs_domain_rollback_layer_snapshot(
         MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
         MWXSceneQuickJSStagedLayerSnapshot *saved =
             &domain->rollback_layer_snapshot[index];
-        free(record->effect_visible);
-        record->effect_visible = saved->effect_visible;
-        saved->effect_visible = NULL;
+        if (saved->effect_visible != NULL) {
+            free(record->effect_visible);
+            record->effect_visible = saved->effect_visible;
+            saved->effect_visible = NULL;
+        }
         if (saved->text_replaced) {
             free(record->text);
             record->text = saved->text;
@@ -908,7 +905,16 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_update_layer_effects(
         return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
     for (uint32_t i = 0; i < count; ++i)
         if (visible[i] > 1) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
-    if (count > 0) memcpy(domain->pending_layer_snapshot[layer_index].effect_visible, visible, count);
+    if (count > 0) {
+        MWXSceneQuickJSStagedLayerSnapshot *staged = &domain->pending_layer_snapshot[layer_index];
+        if (staged->effect_visible == NULL) {
+            if (memcmp(domain->layers[layer_index].effect_visible, visible, count) == 0)
+                return MWX_SCENE_QUICKJS_OK;
+            staged->effect_visible = malloc(count);
+            if (staged->effect_visible == NULL) return MWX_SCENE_QUICKJS_MEMORY_EXCEEDED;
+        }
+        memcpy(staged->effect_visible, visible, count);
+    }
     return MWX_SCENE_QUICKJS_OK;
 }
 

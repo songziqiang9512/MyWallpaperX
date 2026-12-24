@@ -246,6 +246,11 @@ int main(void) {
     uint8_t invalid_effects[2] = {0, 2};
     failures += check(mwx_scene_quickjs_domain_update_layer_effects(&domain, 0, 2, invalid_effects) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT, "reject invalid effect snapshot", diagnostic);
     failures += check(domain.layers[0].effect_visible[0] == 0, "effects unchanged before commit", diagnostic);
+    uint8_t unchanged[2] = {0, 1};
+    uint8_t *peer_effects = domain.layers[1].effect_visible;
+    failures += check(mwx_scene_quickjs_domain_update_layer_effects(&domain, 1, 2, unchanged) == MWX_SCENE_QUICKJS_OK, "equal peer effects stage", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_update_layer_effects(&domain, 0, 2, unchanged) == MWX_SCENE_QUICKJS_OK, "restaging original values supersedes first update", diagnostic);
+    failures += check(mwx_scene_quickjs_domain_update_layer_effects(&domain, 0, 2, effects) == MWX_SCENE_QUICKJS_OK, "a subsequent update still wins", diagnostic);
     double committed_origin[3] = {9, 8, 7};
     result = mwx_scene_quickjs_domain_set_layer_origin(
         &domain, 0, committed_origin, diagnostic, sizeof(diagnostic)
@@ -264,6 +269,9 @@ int main(void) {
     failures += check_number(domain.camera_transforms.up[1], 1, "camera up committed");
     failures += check_number(domain.camera_transforms.zoom, 2, "camera zoom committed");
     failures += check(domain.layers[0].effect_visible[0] == 1 && domain.layers[0].effect_visible[1] == 0, "effects committed", diagnostic);
+    failures += check(domain.layers[1].effect_visible == peer_effects
+        && domain.rollback_layer_snapshot[1].effect_visible == NULL,
+        "equal effect peer keeps its original storage and has no rollback bytes", diagnostic);
     failures += check(domain.layer_snapshot_generation == 8, "committed generation", diagnostic);
     failures += check(strcmp(domain.layers[0].text, "new-a") == 0, "committed first text", diagnostic);
     failures += check_number(domain.layers[0].scale[0], 2, "committed first scale");
@@ -280,6 +288,9 @@ int main(void) {
         diagnostic
     );
     failures += check(domain.layers[0].effect_visible[0] == 0 && domain.layers[0].effect_visible[1] == 1, "effects rolled back", diagnostic);
+    failures += check(domain.layers[1].effect_visible == peer_effects
+        && domain.layers[1].effect_visible[0] == 0 && domain.layers[1].effect_visible[1] == 1,
+        "rollback leaves an unchanged peer with its original storage and values", diagnostic);
     failures += check(domain.layer_snapshot_generation == 7, "rolled back generation", diagnostic);
     failures += check_number(domain.camera_transforms.eye[0], -9, "camera rolled back");
     failures += check_number(domain.camera_transforms.zoom, 1, "camera zoom rolled back");
