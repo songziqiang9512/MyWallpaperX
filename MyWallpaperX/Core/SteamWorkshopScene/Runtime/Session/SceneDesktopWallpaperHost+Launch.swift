@@ -578,22 +578,23 @@ extension SceneDesktopWallpaperHost {
             resolvedMaterialExecutionCapabilities: resolvedMaterialExecutionCapabilities,
             sourceMaterialCandidateConsumerLayerIDs: sourceMaterialCandidateConsumerLayerIDs
         )
-        let namedSoundPropertyKeys = SceneScriptScalarProgram.projectedVolumePropertyKeys(
-            descriptor: authoredRenderDescriptor,
-            scriptBindings: model.sceneDocument.scriptBindings,
-            timelineTargets: timelineTargets)
-        let soundPropertyDefinitions = Dictionary(
-            grouping: model.project.userProperties.definitions, by: \.key)
-        let resolvedPropertyVolumes = soundPropertyDefinitions.reduce(into: [String: Double]()) { values, entry in
-            guard entry.value.count == 1, entry.value[0].kind == .slider,
-                  case let .number(volume)? = runtimeInput.effectivePropertyValues[entry.key],
-                  volume.isFinite else { return }
-            values[entry.key] = volume
+        func resolvedSoundPropertyVolumes() -> [String: Double] {
+            let soundPropertyDefinitions = Dictionary(
+                grouping: model.project.userProperties.definitions, by: \.key)
+            return soundPropertyDefinitions.reduce(into: [String: Double]()) { values, entry in
+                guard entry.value.count == 1, entry.value[0].kind == .slider,
+                      case let .number(volume)? = runtimeInput.effectivePropertyValues[entry.key],
+                      volume.isFinite else { return }
+                values[entry.key] = volume
+            }
         }
         let soundVolumeConsumerTargets = soundPlaybackProgram
             .sceneScriptVolumeConsumerTargets(for: sceneScriptScalarDefinitions,
-                namedPropertyKeys: namedSoundPropertyKeys,
-                resolvedPropertyVolumes: resolvedPropertyVolumes)
+                namedPropertyKeys: SceneScriptScalarProgram.projectedVolumePropertyKeys(
+                    descriptor: authoredRenderDescriptor,
+                    scriptBindings: model.sceneDocument.scriptBindings,
+                    timelineTargets: timelineTargets),
+                resolvedPropertyVolumes: resolvedSoundPropertyVolumes())
         // Construction and fallback share exclusions before any module planning or evaluation.
         let scalarExcludedTargets = propertyVectorScriptTargets.union(
             sceneScriptScalarTargets.filter { target in

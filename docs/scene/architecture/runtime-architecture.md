@@ -106,6 +106,8 @@ Swift 动态层 owner 只借 LaunchContext 同一份不可变作者行缓冲，�
 
 媒体事件和普通更新的帧协调只汇合有顺序的 owner bundles。图层、Timeline、材质函数与视频指令仍在所属 owner 的事务内，经原准入、命令排序、提交或回滚；协调结果不另存这些跨 owner 数组。每种值程序的帧报告及 transform overlay 保持原路径。
 
+Scene 冷准备仅在已准入的 Sound 层实际消费命名音量时读取当前作者键，匹配后才核对唯一滑块和同一准备值。同一准备调用只建一次被用到的键表和值表；无声音、普通数值音量或未匹配不建无关的表。原首个匹配绑定、属性与数值校验及活期播放器仍各归原 owner。
+
 <a id="script-model-data"></a>
 同一帧准备给 Surface 的最终动态值没有已准入的 Timeline 或 SceneScript 增量时，复用同一已准备索引解析出的 preliminary snapshot；诊断、变换成员和原快照不变，仍由评估事务分配最终代次。有增量仍按原优先级、类型与候选定义合同执行合并，粒子/QuickJS 读取原初步快照及已有生命周期不改。
 

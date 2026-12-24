@@ -341,7 +341,33 @@ enum Harness {
         let consumers = program.sceneScriptVolumeConsumerTargets(for: volumeDefinitions,
             namedPropertyKeys: [.layer(layerID: 702, field: .volume): "renamedRandomGain"],
             resolvedPropertyVolumes: ["renamedRandomGain": 0.5])
+        var keyReads = 0, volumeReads = 0
+        func namedKey(_ key: String) -> [SceneDynamicTarget: String] {
+            keyReads += 1
+            return [.layer(layerID: 702, field: .volume): key]
+        }
+        func volumeProof() -> [String: Double] {
+            volumeReads += 1
+            return ["renamedRandomGain": 0.5]
+        }
+        let empty = SceneSoundPlaybackProgram(bindings: [], diagnostics: [])
+        let noSound = empty.sceneScriptVolumeConsumerTargets(for: volumeDefinitions,
+            namedPropertyKeys: namedKey("renamedRandomGain"), resolvedPropertyVolumes: volumeProof()).isEmpty
+        let ordinary = volumeDefinitions.filter { $0.target == .layer(layerID: 701, field: .volume) }
+        let ordinaryAdmitted = program.sceneScriptVolumeConsumerTargets(for: ordinary,
+            namedPropertyKeys: namedKey("renamedRandomGain"), resolvedPropertyVolumes: volumeProof())
+        let unusedProofsSkipped = noSound && !ordinary.isEmpty && !ordinaryAdmitted.isEmpty
+            && keyReads == 0 && volumeReads == 0
+        let named = volumeDefinitions.filter { $0.target == .layer(layerID: 702, field: .volume) }
+        let wrongKey = program.sceneScriptVolumeConsumerTargets(for: named + named,
+            namedPropertyKeys: namedKey("unrelated"), resolvedPropertyVolumes: volumeProof()).isEmpty
+            && keyReads == 1 && volumeReads == 0
+        let matchingKey = program.sceneScriptVolumeConsumerTargets(for: named + named,
+            namedPropertyKeys: namedKey("renamedRandomGain"), resolvedPropertyVolumes: volumeProof())
+            == [.layer(layerID: 702, field: .volume)] && keyReads == 2 && volumeReads == 1
         let payload: [String: Any] = [
+            "coldVolumeProofs": ["unusedSkipped": unusedProofsSkipped,
+                "wrongKey": wrongKey, "matchingKey": matchingKey],
             // This harness verifies preparation only; these resource carriers
             // do not pretend to contain encoded audio or prove playback.
             "platformOggPlayable": AVURLAsset.isPlayableExtendedMIMEType("audio/ogg"),
@@ -450,6 +476,10 @@ class SceneSoundPlaybackProgramTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_named_volume_preparation_evaluates_only_used_proofs_once(self) -> None:
+        self.assertEqual(self.payload["coldVolumeProofs"], {
+            "unusedSkipped": True, "wrongKey": True, "matchingKey": True})
 
     def test_explicit_startsilent_is_preserved_and_missing_value_is_rejected(self) -> None:
         binding = next(entry for entry in self.payload["bindings"] if entry["layerID"] == 606)

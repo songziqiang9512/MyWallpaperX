@@ -77,10 +77,13 @@ nonisolated struct SceneSoundPlaybackProgram {
     /// the IR raw seed stays independently validated by Scalar projection.
     func sceneScriptVolumeConsumerTargets(
         for definitions: [SceneDynamicTargetDefinition],
-        namedPropertyKeys: [SceneDynamicTarget: String] = [:],
-        resolvedPropertyVolumes: [String: Double] = [:]
+        namedPropertyKeys: @autoclosure () -> [SceneDynamicTarget: String] = [:],
+        resolvedPropertyVolumes: @autoclosure () -> [String: Double] = [:]
     ) -> Set<SceneDynamicTarget> {
-        Set(definitions.compactMap { definition in
+        guard !bindings.isEmpty else { return [] }
+        var propertyKeys: [SceneDynamicTarget: String]?
+        var propertyVolumes: [String: Double]?
+        return Set(definitions.compactMap { definition in
             guard case .layer(_, .volume) = definition.target,
                   case let .scalar(seed) = definition.authoredValue,
                   let binding = bindings.first(where: {
@@ -89,8 +92,10 @@ nonisolated struct SceneSoundPlaybackProgram {
                   seed.isFinite, (0 ... 1).contains(seed)
             else { return nil }
             if let key = binding.volumePropertyKey {
-                guard namedPropertyKeys[definition.target] == key,
-                      let current = resolvedPropertyVolumes[key],
+                if propertyKeys == nil { propertyKeys = namedPropertyKeys() }
+                guard propertyKeys?[definition.target] == key else { return nil }
+                if propertyVolumes == nil { propertyVolumes = resolvedPropertyVolumes() }
+                guard let current = propertyVolumes?[key],
                       current.bitPattern == binding.authoredVolume.bitPattern else { return nil }
             } else if binding.authoredVolume.bitPattern != seed.bitPattern {
                 return nil
