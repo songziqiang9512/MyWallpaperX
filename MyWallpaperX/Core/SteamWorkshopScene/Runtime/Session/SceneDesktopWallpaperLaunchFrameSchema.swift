@@ -166,17 +166,8 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
             stringProgram: sceneScriptStringProgram,
             scalarProgram: sceneScriptScalarProgram
         )
-        let configuredCatalogSignature = propertyVectorScriptProgram.domain?
-            .layerCatalogSignature
-        do {
-            let expectedSignature = try SceneScriptQuickJSDomain
-                .catalogSignature(for: runtimeInput.renderDescriptor)
-            sceneScriptLayerCatalogToken = configuredCatalogSignature == expectedSignature
-                ? configuredCatalogSignature : nil
-        } catch {
-            // A malformed authored configuration cannot authorize a frame catalog.
-            sceneScriptLayerCatalogToken = nil
-        }
+        sceneScriptLayerCatalogToken = propertyVectorScriptProgram.domain?
+            .matchingLaunchCatalogToken(for: runtimeInput.renderDescriptor)
         let templateFailures = sceneScriptStringProgram.configurePreparedTextTemplates(
             domain: propertyVectorScriptProgram.domain,
             descriptor: runtimeInput.renderDescriptor,

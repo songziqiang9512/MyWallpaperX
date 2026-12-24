@@ -81,7 +81,7 @@ enum Harness {
             frame: frame
         )
 
-        let catalogToken = positiveCandidate.domain?.layerCatalogSignature
+        let catalogToken = positiveCandidate.domain?.matchingLaunchCatalogToken(for: descriptor)
         let configuredDomain = positiveCandidate.domain
         try configuredDomain?.configureLayerCatalog(descriptor)
         let copyReceipts = try checkReconfiguredCatalogCopies(descriptor, domain: configuredDomain)
@@ -319,6 +319,9 @@ enum Harness {
                 #":initial={"metadata":{"flags":[null,true],"title":"虹 \/ Café"},"name":"front-video"}"#
             ),
             "installedCatalogReadable": domain.map(readAuthoredCatalog) ?? false,
+            "copiedLaunchToken": [copied, gathered].allSatisfy {
+                domain?.matchingLaunchCatalogToken(for: $0) == original
+            },
         ]
     }
 
@@ -346,6 +349,7 @@ enum Harness {
             "firstInstallRequired": beforeInstallation && domain.layerCatalogSignature == positive,
             "signedZeroSignatures": positive == "camera=0.0|" && negative == "camera=-0.0|",
             "rejectedSignedZeroChange": rejectedCameraChange,
+            "negativeLaunchTokenRejected": domain.matchingLaunchCatalogToken(for: empty) == nil,
         ]
     }
 
@@ -371,6 +375,8 @@ enum Harness {
             "replacementPrepared": ready,
             "sameDetachedStorageRejected": rejectedDetached,
             "authoredSignatureRetained": domain.layerCatalogSignature == signature,
+            "detachedLaunchTokenRejected": domain.matchingLaunchCatalogToken(for: detached) == nil,
+            "authoredLaunchTokenRetained": domain.matchingLaunchCatalogToken(for: authored) == signature,
         ]
     }
 
@@ -630,6 +636,7 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
                 "sameSignatureBytes": True,
                 "canonicalAuthoredJSON": True,
                 "installedCatalogReadable": True,
+                "copiedLaunchToken": True,
             },
         )
         self.assertEqual(
@@ -638,6 +645,7 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
                 "firstInstallRequired": True,
                 "signedZeroSignatures": True,
                 "rejectedSignedZeroChange": True,
+                "negativeLaunchTokenRejected": True,
             },
         )
         self.assertEqual(
@@ -646,6 +654,8 @@ class SceneDependencyVisibilityOwnerTests(unittest.TestCase):
                 "replacementPrepared": True,
                 "sameDetachedStorageRejected": True,
                 "authoredSignatureRetained": True,
+                "detachedLaunchTokenRejected": True,
+                "authoredLaunchTokenRetained": True,
             },
         )
 

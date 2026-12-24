@@ -636,6 +636,16 @@ private nonisolated extension String {
 /// identity, parent, authored size and authored origins come from the prepared
 /// descriptor; every frame overlays only resolved current values.
 nonisolated extension SceneScriptQuickJSDomain {
+    /// The launch schema may borrow the installed token only for the same
+    /// immutable layers and camera. Copy-on-write or a detached runtime
+    /// projection still needs the original signature comparison.
+    func matchingLaunchCatalogToken(for descriptor: SceneRenderDescriptor) -> String? {
+        guard let signature = layerCatalogSignature else { return nil }
+        if let projection = layerWorldTransformProjection, projection.catalogSignature == signature,
+           projection.sharesValidatedCatalogInput(with: descriptor) { return signature }
+        return (try? Self.catalogSignature(for: descriptor)) == signature ? signature : nil
+    }
+
     /// Launch-stable catalog identity: index, id, parent, name, authored
     /// transforms, size and property capabilities of every descriptor layer. This
     /// signature is only built at load/configuration time; the per-frame

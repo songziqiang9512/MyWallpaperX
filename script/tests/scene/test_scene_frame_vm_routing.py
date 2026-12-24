@@ -169,8 +169,7 @@ class SceneFrameVMRoutingTests(unittest.TestCase):
         # freezes the token; the frame driver must pass it per snapshot.
         self.assertIn("sceneScriptLayerCatalogToken", launch_schema)
         self.assertIn(
-            "SceneScriptQuickJSDomain\n"
-            "                .catalogSignature(for: runtimeInput.renderDescriptor)",
+            ".matchingLaunchCatalogToken(for: runtimeInput.renderDescriptor)",
             launch_schema,
         )
         self.assertIn("catalogToken: launchContext.frameSchema", frame)
