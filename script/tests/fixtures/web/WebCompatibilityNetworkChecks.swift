@@ -202,6 +202,74 @@ extension Scenarios {
         expect(passed == true, "only the first canceled pointerdown suppresses the round's compatibility mouse events")
     }
 
+    static func retiredPointerTargetsDoNotActivate() async throws {
+        let host = PageHost(html: #"""
+        <style>button {position:fixed;left:8px;top:8px;width:144px;height:80px}</style>
+        <button id="target">Target</button>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const send = (type, x, button, buttons) => window.__myWallpaperDispatchMouseEvent(
+            type, x / innerWidth, 25 / innerHeight, button, buttons, button + 1);
+          const types = ['pointerdown', 'pointerup', 'mouseup', 'click', 'auxclick', 'contextmenu', 'dragend', 'drop'];
+          for (const [phase, button, mask] of [
+            ['between', 0, 1], ['pointerup', 0, 1], ['mouseup', 0, 1], ['mouseup', 1, 4], ['mouseup', 2, 2],
+            ['adopt', 0, 1], ['dragend', 0, 1], ['dragReplaced', 0, 1], ['dragLive', 0, 1],
+            ['live', 0, 1], ['live', 1, 4], ['live', 2, 2]
+          ]) {
+            const previous = document.getElementById('target');
+            const target = document.createElement('button'); target.id = 'target';
+            if (previous) previous.replaceWith(target); else document.body.append(target);
+            const seen = []; const replacementActivations = [];
+            for (const type of types) target.addEventListener(type, () => seen.push(type));
+            const retire = () => {
+              const replacement = document.createElement('button'); replacement.id = 'target';
+              for (const type of ['click', 'auxclick', 'contextmenu', 'drop']) {
+                replacement.addEventListener(type, () => replacementActivations.push(type));
+              }
+              target.replaceWith(replacement);
+              if (phase === 'adopt') document.implementation.createHTMLDocument('other').body.append(target);
+            };
+            if (['pointerup', 'mouseup', 'dragend'].includes(phase)) target.addEventListener(phase, retire, {once:true});
+            if (phase === 'dragReplaced') target.addEventListener('dragend', () => {
+              const replacement = document.createElement('button'); document.body.append(replacement);
+              replacement.addEventListener('drop', () => replacementActivations.push('drop'));
+              window.__myWallpaperState.captureTarget = replacement;
+              target.remove();
+              replacement.id = 'target';
+            }, {once:true});
+            if (phase.startsWith('drag')) target.draggable = true;
+            target.getRootNode = () => { throw Error('author instance method must not be used by the host'); };
+            send('pointerdown', 25, button, mask);
+            if (phase === 'between' || phase === 'adopt') retire();
+            if (phase.startsWith('drag')) send('pointermove', 60, button, mask);
+            send('pointerup', 25, button, 0);
+            const activated = ['click', 'auxclick', 'contextmenu'][button];
+            const expected = ['pointerdown', 'pointerup', 'mouseup'];
+            if (phase === 'live' || phase.startsWith('drag')) expected.push(activated);
+            if (phase.startsWith('drag')) expected.push('dragend');
+            if (phase === 'dragLive') expected.push('drop');
+            if (seen.join(' ') !== expected.join(' ') || replacementActivations.length !== 0 ||
+                window.__myWallpaperState.captureTarget !== null) return false;
+          }
+          document.getElementById('target')?.remove();
+          const root = document.body.appendChild(document.createElement('span')).attachShadow({mode:'open'});
+          const target = root.appendChild(document.createElement('button'));
+          let shadowClicks = 0;
+          target.addEventListener('click', () => shadowClicks++);
+          const hitTest = document.elementFromPoint;
+          try {
+            document.elementFromPoint = () => target;
+            send('pointerdown', 25, 0, 1); send('pointerup', 25, 0, 0);
+          } finally { document.elementFromPoint = hitTest; }
+          return shadowClicks === 1;
+        })()
+        """#) as? Bool
+        expect(passed == true, "retired targets must not activate; ordinary release and drag cleanup must still complete")
+    }
+
     static func domListenerTypeConversion() async throws {
         let host = PageHost(html: #"""
         <div class="slider-container" id="first"><span class="slider"></span></div>

@@ -182,6 +182,15 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       } catch (_) {}
     }
   };
+  // An author can remove or adopt the target from an up or dragend listener.
+  // Keep the release and its cleanup, but never activate that retired target.
+  const pointerTargetIsInDocument = (() => {
+    const apply = Reflect.apply;
+    const getRootNode = Node.prototype.getRootNode;
+    const options = { composed: true };
+    const args = [options];
+    return (target) => apply(getRootNode, target, args) === document;
+  })();
   const mouseEventInitBase = function(clientX, clientY, buttonValue, buttonsValue) {
     return {
       bubbles: true,
@@ -449,7 +458,8 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         const mouseEvent = enrichMouseLikeEvent(new MouseEvent(mouseTypeName, mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(mouseEvent);
       }
-      if (mouseType === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function' &&
+          pointerTargetIsInDocument(target)) {
         const clickEvent = enrichMouseLikeEvent(new MouseEvent('click', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(clickEvent);
       }
@@ -457,12 +467,14 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
           wallpaperState.captureTarget && wallpaperState.dragging === true && typeof DragEvent === 'function') {
         try {
           const dragDataTransfer = wallpaperState.dragDataTransfer;
-          wallpaperState.captureTarget.dispatchEvent(new DragEvent(
+          const dragTarget = wallpaperState.captureTarget;
+          dragTarget.dispatchEvent(new DragEvent(
             'dragend',
             wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
           ));
-          if (mouseType === 'pointerup') {
-            wallpaperState.captureTarget.dispatchEvent(new DragEvent(
+          if (mouseType === 'pointerup' && wallpaperState.captureTarget === dragTarget &&
+              pointerTargetIsInDocument(dragTarget)) {
+            dragTarget.dispatchEvent(new DragEvent(
               'drop',
               wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
             ));
@@ -479,11 +491,13 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         wallpaperState.dragging = false;
         wallpaperState.dragDataTransfer = null;
       }
-      if (mouseType === 'pointerup' && buttonValue === 1 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 1 && typeof MouseEvent === 'function' &&
+          pointerTargetIsInDocument(target)) {
         const auxClickEvent = enrichMouseLikeEvent(new MouseEvent('auxclick', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(auxClickEvent);
       }
-      if (mouseType === 'pointerup' && buttonValue === 2 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 2 && typeof MouseEvent === 'function' &&
+          pointerTargetIsInDocument(target)) {
         const contextMenuEvent = enrichMouseLikeEvent(new MouseEvent('contextmenu', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(contextMenuEvent);
       }

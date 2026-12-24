@@ -186,6 +186,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_canceled_pointer_round_keeps_activation_events(self) -> None:
         self.scenario("pointer-compatibility-round")
 
+    def test_removing_during_release_does_not_activate_a_retired_target(self) -> None:
+        self.scenario("retired-pointer-target")
+
     def test_font_import_recovery_ignores_authored_false_media(self) -> None:
         self.scenario("deferred-font-import-media")
 
