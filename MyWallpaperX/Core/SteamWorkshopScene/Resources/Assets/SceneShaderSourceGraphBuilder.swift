@@ -73,10 +73,7 @@ nonisolated struct SceneShaderSourceGraphBuilder {
                 completed.insert(identity)
             }
 
-            let includes = file.parsedIncludes ?? SceneShaderContractSourceParser().parse(
-                file.source,
-                stageRelativePath: file.virtualPath
-            ).includes
+            let includes = file.parsedIncludes ?? SceneShaderContractSourceParser().includes(in: file.source)
             for include in includes {
                 let result = try resolveInclude(
                     request: include.relativePath,

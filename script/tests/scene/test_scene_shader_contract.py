@@ -171,6 +171,20 @@ private struct ShaderContractHarness {
             print("parallel-contracts-ok")
             return
         }
+        if CommandLine.arguments[1] == "--include-graph-projection" {
+            let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let contracts = try SceneShaderContractLoader().load(shaderReferences: ["effects/root"], rootURL: root)
+            guard let contract = contracts.first, let graph = contract.sourceGraph else {
+                preconditionFailure("missing authored graph")
+            }
+            let edges = graph.edges.filter { $0.parentVirtualPath != nil }
+            precondition(edges.map(\.request) == ["../unicode.h", "sibling.h", "records.h"])
+            precondition(edges.map(\.line) == [4, 6, 1])
+            precondition(edges.allSatisfy { if case .resolved = $0.outcome { return true }; return false })
+            precondition(!contract.diagnostics.contains { $0.message.contains("malformed JSON") })
+            print("include-graph-projection-ok")
+            return
+        }
         if CommandLine.arguments[1] == "--path-names" {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             let references = try JSONDecoder().decode([String].self,
@@ -356,6 +370,35 @@ class SceneShaderContractTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "parallel-contracts-ok")
+
+    def test_included_sources_project_edges_without_claiming_full_contract_metadata(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = {
+                "effects/root.frag": '#include "records.h"\nvoid main() {}\n',
+                "effects/root.vert": 'void main() {}\n',
+                "effects/records.h": (
+                    '/* open\r\n'
+                    '\u2009#include "not-active.h"\r\n'
+                    'ordinary comment without a marker\r\n'
+                    'close */ #include "../unicode.h"\r\n'
+                    '// [COMBO] {\r\n'
+                    '#include "sibling.h"\r\n'
+                    'const char *marker = "#include escaped";\r\n'
+                ),
+                "unicode.h": "uniform float strength;\n",
+                "effects/sibling.h": "float bias;\n",
+            }
+            for path, text in sources.items():
+                target = root / "shaders" / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(text.encode())
+            result = subprocess.run(
+                [str(self.binary), "--include-graph-projection", str(root)],
+                cwd=REPO_ROOT, capture_output=True, text=True, timeout=30
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "include-graph-projection-ok")
 
     def test_lexical_segments_match_original_function_and_keep_projection(self):
         cases = []

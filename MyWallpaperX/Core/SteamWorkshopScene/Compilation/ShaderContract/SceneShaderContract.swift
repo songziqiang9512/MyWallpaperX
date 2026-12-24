@@ -283,6 +283,25 @@ nonisolated struct SceneShaderContractSourceParser {
         options: [.caseInsensitive]
     )
 
+    nonisolated func includes(in source: String) -> [SceneShaderContract.Include] {
+        var result: [SceneShaderContract.Include] = []
+        var inBlockComment = false
+        for (offset, line) in source.split(
+            omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }
+        ).enumerated() {
+            let hasDirectiveMarker = line.utf8.contains(35)
+            // A line without either byte cannot start an include or change
+            // the scanner's block-comment state. Keep the original line index.
+            guard hasDirectiveMarker || line.utf8.contains(47) else { continue }
+            let raw = String(line)
+            let lexical = SceneShaderLexicalScanner.scan(raw, inBlockComment: &inBlockComment)
+            guard hasDirectiveMarker, let entry = include(in: lexical.code, raw: raw, line: offset + 1)
+            else { continue }
+            result.append(entry)
+        }
+        return result
+    }
+
     nonisolated func parse(
         _ source: String,
         stageRelativePath: String
@@ -305,9 +324,8 @@ nonisolated struct SceneShaderContractSourceParser {
             )
             let code = lexical.code
 
-            if let match = firstMatch(Self.includePattern, in: code),
-               let path = capture(1, match: match, in: code) {
-                includes.append(.init(relativePath: path, raw: line, line: lineNumber))
+            if let entry = include(in: code, raw: line, line: lineNumber) {
+                includes.append(entry)
             }
 
             let declarationMatch = firstMatch(Self.declarationPattern, in: code)
@@ -412,6 +430,12 @@ nonisolated struct SceneShaderContractSourceParser {
             declarations: declarations,
             diagnostics: diagnostics
         )
+    }
+
+    private func include(in code: String, raw: String, line: Int) -> SceneShaderContract.Include? {
+        guard let match = firstMatch(Self.includePattern, in: code),
+              let path = capture(1, match: match, in: code) else { return nil }
+        return .init(relativePath: path, raw: raw, line: line)
     }
 
     nonisolated private func firstMatch(
