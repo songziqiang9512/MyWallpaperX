@@ -21,6 +21,14 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     var videoLibrary: WallpaperManager { self }
     var wallpaperIndexSaveEpoch: UInt64 = 0
     let importStages = ThumbnailCompletions()
+    @MainActor var settingsAutoSaveWorkItem: DispatchWorkItem?
+    @MainActor var missingIndexedAlertWorkItem: DispatchWorkItem?
+    @MainActor var pendingMissingIndexedTitles = Set<String>()
+    @MainActor var missingIndexedFilePaths = Set<String>()
+    @MainActor var missingAlerts: [[String]] = []
+    @MainActor private func presentMissingIndexedFilesAlert(titles: [String]) { missingAlerts.append(titles) }
+    func reset() { wallpaperIndexSaveEpoch &+= 1 }
+    // ACTUAL_MISSING_ALERT_METHODS
     init(root: URL) throws {
         thumbnailCacheDirectory = root.appendingPathComponent("thumbnails", isDirectory: true)
         staticFrameCacheDirectory = root.appendingPathComponent("frames", isDirectory: true)
@@ -398,6 +406,56 @@ nonisolated final class ThumbnailCallbackOwner {}
         let batchDecodeDrained = DecodeHold()
         batch.previewTasks.thumbnailQueue.async(flags: .barrier) { batchDecodeDrained.arrive() }
         precondition(pump { batchDecodeDrained.didEnter })
+        let alert = try WallpaperManager(root: root.appendingPathComponent("missing-alert-reset-cache"))
+        let oldPending = root.appendingPathComponent("old-pending.mp4")
+        let currentMissing = root.appendingPathComponent("new-missing.mp4")
+        let resetWindow = root.appendingPathComponent("old-reset-window.mp4")
+        let retiredEpoch = alert.wallpaperIndexSaveEpoch
+        alert.reportMissingIndexedFile(path: oldPending.path, displayTitle: "Old")
+        func requestMissing(_ item: URL, title: String, result: String) {
+            alert.ensurePreviewAssetsForWallpaper(.init(id: result, title: title, path: item.path),
+                                                   expectedIndexEpoch: alert.wallpaperIndexSaveEpoch) {
+                results.record(result, $0?.path)
+            }
+            // Only drain the worker. The original missing report is now
+            // queued behind this main turn, and must not survive the reset.
+            alert.previewTasks.thumbnailQueue.sync(flags: .barrier) {}
+        }
+        requestMissing(missing, title: "Retired", result: "retired-missing")
+        alert.resetMissingAlertsAsFreshInstall {
+            // Old provider work can reach ensure off-main after the index
+            // epoch changed, but before reset clears the preview cache.
+            let background = DispatchQueue.global(qos: .utility)
+            let done = DispatchSemaphore(value: 0)
+            background.async {
+                assert(!Thread.isMainThread)
+                alert.ensurePreviewAssetsForWallpaper(.init(id: "reset-window", title: "Retired Window", path: resetWindow.path),
+                                                       expectedIndexEpoch: retiredEpoch) {
+                    results.record("reset-window", $0?.path)
+                }
+                alert.previewTasks.thumbnailQueue.sync(flags: .barrier) {}
+                done.signal()
+            }
+            precondition(done.wait(timeout: .now() + 5) == .success)
+        }
+        requestMissing(currentMissing, title: "Current", result: "current-missing")
+        let finishedAlert = pump {
+            results.count("retired-missing") == 1 && results.count("current-missing") == 1 && !alert.missingAlerts.isEmpty
+        }
+        checks["freshInstallRevokesQueuedAndAlreadyAccumulatedMissingAlerts"] = finishedAlert && alert.missingAlerts == [["Current"]]
+            && !alert.missingIndexedFilePaths.contains(alert.normalizedPath(oldPending.path))
+            && !alert.missingIndexedFilePaths.contains(alert.normalizedPath(missing.path))
+            && !alert.missingIndexedFilePaths.contains(alert.normalizedPath(resetWindow.path))
+        requestMissing(oldPending, title: "Fresh Same Path", result: "fresh-missing")
+        alert.clearPreviewCacheArtifacts()
+        checks["freshMissingPathCanReportAgainAndCacheOnlyClearDoesNotEraseIt"] = pump { alert.missingAlerts.count == 2 }
+            && alert.missingAlerts.last == ["Fresh Same Path"] && [currentMissing, oldPending].allSatisfy {
+                alert.missingIndexedFilePaths.contains(alert.normalizedPath($0.path))
+            } && results.path("retired-missing") == nil && results.path("current-missing") == nil
+            && results.path("fresh-missing") == nil && results.path("reset-window") == nil
+        checks["missingAlertCasesSettleEveryConsumerOnce"] = ["retired-missing", "current-missing", "fresh-missing", "reset-window"].allSatisfy {
+            results.count($0) == 1
+        }
         checks["callbacksOnceOnMain"] = results.onceOnMain
         checks["realDecodeRemainsBoundedOffMain"] = observed.boundedOffMain
         let output: [String: Any] = ["checks": checks, "work": work,

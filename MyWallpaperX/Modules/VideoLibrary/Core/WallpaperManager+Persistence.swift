@@ -119,6 +119,8 @@ extension WallpaperManager {
         settingsAutoSaveWorkItem = nil
         missingIndexedAlertWorkItem?.cancel()
         missingIndexedAlertWorkItem = nil
+        pendingMissingIndexedTitles.removeAll()
+        missingIndexedFilePaths.removeAll()
 
         isPlaying = true
         // #7 Manager 侧去重变量已移除，Engine 侧统一去重。

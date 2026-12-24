@@ -32,7 +32,9 @@ final class WallpaperManager: @unchecked Sendable {
         return (value.thumbnailPath.map { VideoThumbnailAsset(path: $0, nativeSize: nil, isGenerated: false) }, true)
     }
     func currentCacheGeneration() -> UInt64 { 0 }
-    func ensurePreviewAssetsForWallpaper(_ value: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparationOnMain = preparationOnMain && Thread.isMainThread; prepared.append(value.id); completion?(nil) }
+    var videoLibrary: WallpaperManager { self }
+    var wallpaperIndexSaveEpoch: UInt64 { 0 }
+    func ensurePreviewAssetsForWallpaper(_ value: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, expectedIndexEpoch: UInt64, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparationOnMain = preparationOnMain && Thread.isMainThread; prepared.append(value.id); completion?(nil) }
 }
 
 @main enum VideoVisiblePreviewRepairChecks {

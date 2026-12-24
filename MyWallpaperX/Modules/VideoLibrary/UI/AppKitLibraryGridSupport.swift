@@ -111,6 +111,7 @@ final class AppKitThumbnailProvider {
         let manager = wallpaperManager
         let snapshot = demand.wallpaper
         let cancellation = demand.cancellation
+        let indexEpoch = manager.videoLibrary.wallpaperIndexSaveEpoch
         let generation = manager.currentCacheGeneration()
         decodeQueue.async { [weak self, weak demand] in
             guard !cancellation.cancelled else { return }
@@ -129,7 +130,8 @@ final class AppKitThumbnailProvider {
                 // Keep this lease in flight until then; the cadence cannot add
                 // more consumers to the same repair while AV is still working.
                 let request = requestForRepair?(current, demand.sourceRevision)
-                manager.ensurePreviewAssetsForWallpaper(current, request: request, expectedGeneration: generation) { [weak self, weak demand] asset in
+                manager.ensurePreviewAssetsForWallpaper(current, request: request, expectedGeneration: generation,
+                                                        expectedIndexEpoch: indexEpoch) { [weak self, weak demand] asset in
                     demand?.isChecking = false
                     guard let asset, asset.isGenerated, let self, let demand, let onRepair = self.onVisiblePreviewRepair,
                           self.visiblePreviews[identity] === demand, self.wallpaperManager.currentCacheGeneration() == generation,
@@ -169,6 +171,7 @@ final class AppKitThumbnailProvider {
                                sourceRevision: String?, priority: ThumbnailCacheRequestPriority,
                                cancellation: ThumbnailCacheRequestCancellation, repairedAsset: VideoThumbnailAsset? = nil,
                                completion: @escaping (NSImage?, String?) -> Void) {
+        let indexEpoch = wallpaperManager.videoLibrary.wallpaperIndexSaveEpoch
         let generation = wallpaperManager.currentCacheGeneration()
         decodeQueue.async { [weak self] in
             guard let self, !cancellation.cancelled else { return }
@@ -236,7 +239,8 @@ final class AppKitThumbnailProvider {
             }
             guard !cancellation.cancelled else { return }
             self.wallpaperManager.ensurePreviewAssetsForWallpaper(wallpaper, request: request,
-                                                                expectedGeneration: generation, completion: load)
+                                                                expectedGeneration: generation, expectedIndexEpoch: indexEpoch,
+                                                                completion: load)
         }
     }
 

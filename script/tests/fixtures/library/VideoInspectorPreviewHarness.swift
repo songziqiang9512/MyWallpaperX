@@ -139,8 +139,9 @@ final class WallpaperManager: ObservableObject {
     var effectiveCurrentWallpaper: VideoWallpaper? { wallpapers.first }
     let thumbnailCacheDirectory = FileManager.default.temporaryDirectory
 
+    var wallpaperIndexSaveEpoch: UInt64 { 0 }
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
-                                        expectedGeneration: UInt64? = nil,
+                                        expectedGeneration: UInt64? = nil, expectedIndexEpoch: UInt64,
         completion: ((VideoThumbnailAsset?) -> Void)? = nil) { completion?(nil) }
 
     /// 源路径 -> 已解析缩略图路径。主线程写、后台队列读，锁保护。

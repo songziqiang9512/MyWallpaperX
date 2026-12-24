@@ -42,7 +42,8 @@ extension WallpaperManager {
     }
 
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
-                                        expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) {
+                                        expectedGeneration: UInt64? = nil, expectedIndexEpoch: UInt64,
+                                        completion: ((VideoThumbnailAsset?) -> Void)? = nil) {
         let generation = expectedGeneration ?? currentCacheGeneration()
         previewTasks.thumbnailQueue.async {
             guard self.currentCacheGeneration() == generation else {
@@ -75,6 +76,7 @@ extension WallpaperManager {
                 self.scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request), generation: generation)
             case .missingSource:
                 DispatchQueue.main.async {
+                    guard self.videoLibrary.wallpaperIndexSaveEpoch == expectedIndexEpoch else { return }
                     self.reportMissingIndexedFile(path: normalized, displayTitle: wallpaper.displayTitle)
                 }
             }

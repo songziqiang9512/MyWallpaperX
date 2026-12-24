@@ -54,12 +54,13 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     static_frames = core.parent / "Preview" / 'WallpaperManager+StaticFramePipeline.swift'
     import_processing = core / 'WallpaperManager+ImportProcessing.swift'
     application = core / 'WallpaperManager+WallpaperApplication.swift'
+    persistence = core / 'WallpaperManager+Persistence.swift'
     model = tree / 'MyWallpaperX/Models/VideoWallpaper.swift'
     still_frame = tree / 'MyWallpaperX/Shared/VideoStillFrame.swift'
     fixture = fixture or tree / 'script/tests/fixtures/library/VideoThumbnailGeneratorChecks.swift'
     request_file = tree / 'MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift'
     tasks = core.parent / "Preview" / "VideoPreviewTasks.swift"
-    inputs = [pipeline, tasks, manager, assets, static_frames, application, import_processing, model,
+    inputs = [pipeline, tasks, manager, assets, static_frames, application, persistence, import_processing, model,
               still_frame, request_file, fixture, tree / THUMBNAIL_CACHE]
     hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
     manager_source = manager.read_text()
@@ -75,6 +76,20 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     harness = harness.replace('// ACTUAL_PATH_METHODS', normalizer + '\n' + declaration(manager_source, '    func pathExists('))
     harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(assets.read_text(), '    func clearPreviewCacheArtifacts('))
     harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
+    marker = '// ACTUAL_MISSING_ALERT_METHODS'
+    if marker in harness and 'func reportMissingIndexedFile(' not in harness:
+        app = application.read_text()
+        reset = declaration(persistence.read_text(), '    func resetToFreshInstallState()')
+        resets = reset[reset.index('        videoLibrary.reset()'):reset.index('\n\n        isPlaying')]
+        resets = resets.replace('        videoLibrary.reset()\n', '        videoLibrary.reset()\n        afterIndexReset()\n', 1)
+        methods = [declaration(assets.read_text(), '    func ensurePreviewAssetsForWallpaper('),
+                   '    @MainActor ' + declaration(app, '    func reportMissingIndexedFile(').lstrip(),
+                   '    @MainActor ' + declaration(app, '    private func scheduleMissingIndexedFilesAlert(').lstrip(),
+                   '    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation, generation: UInt64) {}',
+                   '    @MainActor func resetMissingAlertsAsFreshInstall(afterIndexReset: () -> Void = {}) {\n' + resets +
+                       '\n        clearPreviewCacheArtifacts()\n    }']
+        harness = harness.replace(marker, '\n'.join(methods))
+        harness += '\n' + declaration(static_frames.read_text(), 'nonisolated enum StaticFramePreparation')
     observed = pipeline.read_text() + "\n" + tasks.read_text()
     if not includes_cache:
         harness += '\n' + thumbnail_cache_key(tree)

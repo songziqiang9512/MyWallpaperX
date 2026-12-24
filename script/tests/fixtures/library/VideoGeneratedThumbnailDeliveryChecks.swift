@@ -197,7 +197,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let warmScheduleCalls = manager.importStages.count("schedule-static-" + a.path)
         let warmAVCalls = observed.count(aURL)
         var warmAsset: VideoThumbnailAsset?
-        manager.ensurePreviewAssetsForWallpaper(a) { warmAsset = $0 }
+        manager.ensurePreviewAssetsForWallpaper(a, expectedIndexEpoch: manager.wallpaperIndexSaveEpoch) { warmAsset = $0 }
         checks["warmUIPreparationReturnsReadyThumbnailWithoutSchedulingStaticFrame"] = pump { warmAsset != nil }
             && warmAsset?.path == aJPEG.path
             && manager.importStages.count("schedule-static-" + a.path) == warmScheduleCalls
@@ -473,7 +473,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             }
             controls["queued-clear-owns-original-thumbnail-queue"] = pump { queued.didEnter }
             var finals: [Bool] = []
-            owner.ensurePreviewAssetsForWallpaper(row) { finals.append($0 != nil) }
+            owner.ensurePreviewAssetsForWallpaper(row, expectedIndexEpoch: owner.wallpaperIndexSaveEpoch) { finals.append($0 != nil) }
             owner.clearPreviewCacheArtifacts()
             queued.release.signal()
             checks["pre-clear-queued-demand-completes-nil-without-restarting-generation"] =

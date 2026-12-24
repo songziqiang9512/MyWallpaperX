@@ -20,7 +20,9 @@ final class WallpaperManager {
     func isThumbnailGenerationInFlight(for path: String) -> Bool { false }
     func hasRecentThumbnailGenerationFailure(for path: String) -> Bool { false }
     func currentCacheGeneration() -> UInt64 { 0 }
-    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); preparedRequests.append(request); completion?(nil) }
+    var videoLibrary: WallpaperManager { self }
+    var wallpaperIndexSaveEpoch: UInt64 { 0 }
+    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, expectedIndexEpoch: UInt64, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); preparedRequests.append(request); completion?(nil) }
     // ACTUAL_PATH_METHODS
 }
 
