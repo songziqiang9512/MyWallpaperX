@@ -33,7 +33,7 @@
 3. **WAAPI/CSSTransition**：无 `animation-play-state` 耦合可破坏，保留现行原生 pause/play 与集合语义（含 `transitionrun` 捕捉、play/animate 拦截回压）。
 4. **作者 play during freeze（CSSAnimation）**：作者代码调 `anim.play()` 时样式表压不住（规范：API 调用后 play-state 失效）——保留现行 `Animation.prototype.play` 拦截对该类立即回压 `pauseAnimation.call`。该边角接受单动画解耦（作者显式 play 本身就是在与冻结对抗，且现行实现同样如此）；正常策略周期（无人为 play）不再产生任何解耦。
 5. **作者 pause during freeze（CSSAnimation）**：无需处理——样式表已压住，作者 pause 后恢复时样式表移除、其 paused 意图由其自身的 play-state/调用状态自然保持。
-6. **双轨集合纪律**：`holdAnimations` 遍历时按 `animation instanceof CSSAnimation` 分流——CSSAnimation 不入集合（不原生 pause）；其余入集合。恢复时只对集合成员 `.play()`。`animationstart`/`transitionrun` 监听保留（对 WAAPI/CSSTransition 仍必要；CSSAnimation 事件到达时分流逻辑天然跳过）。
+6. **双轨集合纪律**：`holdAnimations` 遍历时按 `animation instanceof CSSAnimation` 分流——CSSAnimation 不入集合（不原生 pause）；其余入集合。恢复时只尝试集合内仍暂停的动画 `.play()`，保留作者自己的回调。单个动画因原生状态或作者回调无法恢复时，不阻断其余动画和原定时器；若回调又令页面暂停，新一轮仍保有未恢复的工作。`animationstart`/`transitionrun` 监听保留（对 WAAPI/CSSTransition 仍必要；CSSAnimation 事件到达时分流逻辑天然跳过）。
 
 ## 失败与退出
 

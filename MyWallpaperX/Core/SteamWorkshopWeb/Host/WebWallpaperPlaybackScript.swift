@@ -175,6 +175,17 @@ let webWallpaperPlaybackScript = #"""
     if (paused) { animations.add(animation); pauseAnimation.call(animation); }
     return animation;
   };
+  const resumeHeldAnimation = (animation) => {
+    // Only CSS animations explicitly played while frozen entered this set.
+    if (isCssAnimation(animation) && animation.effect?.target instanceof Element) {
+      const style = getComputedStyle(animation.effect.target);
+      const names = style.animationName.split(',').map(value => value.trim());
+      const states = style.animationPlayState.split(',').map(value => value.trim());
+      const index = names.indexOf(animation.animationName);
+      if (index >= 0 && states[index % states.length] === 'paused') return;
+    }
+    if (animation.playState === 'paused' && !paused) animation.play();
+  };
   const message = value => ({ mwxPlaybackPaused: value });
   window.__myWallpaperSetPagePaused = value => {
     const next = !!value;
@@ -196,16 +207,12 @@ let webWallpaperPlaybackScript = #"""
         removeFreezeStyles();
         observer.disconnect();
         for (const animation of animations) {
-          // 集合只含 WAAPI/CSSTransition 与冻结期被作者显式 play 的
-          // CSSAnimation（回压入集）；对后者沿用 computed 校验保作者意图。
-          if (isCssAnimation(animation) && animation.effect?.target instanceof Element) {
-            const style = getComputedStyle(animation.effect.target);
-            const names = style.animationName.split(',').map(value => value.trim());
-            const states = style.animationPlayState.split(',').map(value => value.trim());
-            const index = names.indexOf(animation.animationName);
-            if (index >= 0 && states[index % states.length] === 'paused') continue;
+          try {
+            resumeHeldAnimation(animation);
+          } catch (_) {
+            // One animation cannot stop the remaining animation or timer recovery.
           }
-          if (animation.playState === 'paused') animation.play();
+          if (paused) return; // A synchronous author callback owns the newer freeze.
         }
         animations.clear();
         for (const entry of work.values()) {

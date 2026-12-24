@@ -305,6 +305,20 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 let held = try await counters()
                 precondition(held[2] == 1)
                 precondition(abs(held[8] - still[8]) < 0.01, "Media restarted while native gate was suspended")
+                _ = try await js("""
+                    (() => {
+                      window.thawFailures = 0;
+                      const first = document.createElement('span');
+                      const second = document.createElement('span');
+                      document.body.append(first, second);
+                      window.failedThaw = first.animate([{opacity: 0}, {opacity: 1}], {duration: 1000, iterations: Infinity});
+                      failedThaw.playbackRate = -1;
+                      failedThaw.currentTime = 0;
+                      // This second author hook is independent of the native rejection.
+                      window.throwingThaw = second.animate([{opacity: 0}, {opacity: 1}], {duration: 1000});
+                      throwingThaw.play = () => { ++thawFailures; throw Error('author animation cannot resume'); };
+                    })()
+                    """)
                 adapter.updatePaused(false, to: view)
                 var resumed = try await counters()
                 for _ in 0..<20 where resumed[8] <= held[8] + 0.05 {
@@ -313,6 +327,8 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 }
                 precondition(resumed[0] > still[0] && resumed[1] > still[1] && resumed[2] == 2)
                 precondition(resumed[6] > still[6] && resumed[7] > still[7])
+                let isolatedThaw = try await js("thawFailures === 1 && wa.playState === 'running' && failedThaw.playState === 'paused'") as? Bool
+                precondition(isolatedThaw == true, "One failed animation must not abort healthy animation, frame, or timer recovery")
                 let authoredState = try await js("authorPaused.playState") as? String
                 precondition(authoredState == "paused")
                 precondition(abs(resumed[5] - still[5]) < 0.01, "Author CSS pause was overridden")
@@ -702,15 +718,20 @@ const vm = require('node:vm'), assert = require('node:assert/strict');
 function page(initialPaused = false) {
   let clock = 0, clockCalls = 0, nativeID = 1000;
   const timers = new Map(), frames = new Map();
-  class Animation { pause() { this.playState = 'paused'; } play() {} }
+  class Animation {
+    playState = 'running';
+    pause() { this.playState = 'paused'; }
+    play() { this.playState = 'running'; }
+  }
   class Element { animate() { return new Animation(); } }
+  const visibleAnimations = [];
   const context = {
     CustomEvent: class {}, dispatchEvent() {}, Animation, Element, CSSAnimation: class extends Animation {}, ShadowRoot: class {},
     MutationObserver: class { observe() {} disconnect() {} },
     performance: { now() { clockCalls++; return clock; } },
     document: { head: { appendChild() {} }, querySelectorAll() { return []; },
       createElement() { return { setAttribute() {}, remove() {} }; },
-      addEventListener() {}, getAnimations() { return []; } },
+      addEventListener() {}, getAnimations() { return visibleAnimations; } },
     requestAnimationFrame(callback) { const id = ++nativeID; frames.set(id, callback); return id; },
     cancelAnimationFrame(id) { frames.delete(id); },
     setTimeout(callback, delay) {
@@ -736,7 +757,7 @@ function page(initialPaused = false) {
     }
     clock = target;
   };
-  return { context, timers, frames, advance, clock: () => clock, clockCalls: () => clockCalls,
+  return { context, timers, frames, visibleAnimations, advance, clock: () => clock, clockCalls: () => clockCalls,
     remaining: () => [...timers.values()].map(timer => timer.deadline - clock).sort((a,b) => a-b),
     frame(stamp) { const next = frames.entries().next().value; assert.ok(next); frames.delete(next[0]); next[1](stamp); },
     pause: value => context.__myWallpaperSetPagePaused(value) };
@@ -926,6 +947,50 @@ assert.deepEqual(observed, [
   ['interval', true, 'tick'], ['interval', true, 'tick']
 ], 'callables keep the Window receiver and actual callback args without reading call or apply');
 assert.equal(callable.timers.size, 0, 'cancellation and self-cancellation are unchanged');
+
+const animations = page();
+const firstAnimation = new animations.context.Animation();
+const healthyAnimation = new animations.context.Animation();
+const authorHeld = new animations.context.Animation();
+authorHeld.pause();
+animations.visibleAnimations.push(firstAnimation, healthyAnimation, authorHeld);
+animations.pause(true);
+let failures = 0, healthyPlays = 0, timerCalls = 0, frameCalls = 0;
+firstAnimation.play = () => { ++failures; throw new Error('one animation cannot play'); };
+healthyAnimation.play = () => { ++healthyPlays; healthyAnimation.playState = 'running'; };
+animations.context.setTimeout(() => ++timerCalls, 0);
+animations.context.requestAnimationFrame(() => ++frameCalls);
+assert.doesNotThrow(() => animations.pause(false));
+animations.advance(1);
+animations.frame(123);
+assert.deepEqual([failures, healthyPlays, timerCalls, frameCalls], [1,1,1,1]);
+assert.deepEqual(animations.visibleAnimations.map(a => a.playState), ['paused','running','paused']);
+
+for (const throws of [false,true]) {
+  const nextFreeze = page();
+  const reentrantAnimation = new nextFreeze.context.Animation();
+  const nextAnimation = new nextFreeze.context.Animation();
+  nextFreeze.visibleAnimations.push(reentrantAnimation, nextAnimation);
+  nextFreeze.pause(true);
+  let attempts = 0, laterCalls = 0, stillHeld = 0;
+  reentrantAnimation.play = () => {
+    if (++attempts === 1) {
+      nextFreeze.pause(true);
+      if (throws) throw new Error('author synchronously requested a newer freeze');
+      return;
+    }
+    reentrantAnimation.playState = 'running';
+  };
+  nextAnimation.play = () => { ++laterCalls; nextAnimation.playState = 'running'; };
+  nextFreeze.context.setTimeout(() => ++stillHeld, 0);
+  nextFreeze.pause(false);
+  nextFreeze.advance(50);
+  assert.deepEqual([attempts, laterCalls, stillHeld], [1,0,0], 'hold the newer freeze and its work');
+  nextFreeze.pause(false);
+  nextFreeze.advance(1);
+  assert.deepEqual([attempts, laterCalls, stillHeld], [2,1,1]);
+  assert.deepEqual(nextFreeze.visibleAnimations.map(a => a.playState), ['running','running']);
+}
 
 console.log('web-scheduler-clock-and-pause-pass');
 '''.replace("PRODUCTION", json.dumps(production)).replace("POLICY", json.dumps(policy))
