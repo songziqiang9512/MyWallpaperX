@@ -54,24 +54,9 @@ final class SteamWorkshopPreviewRequestCoordinator {
     private let session: URLSession
     private let scheduler = SteamWorkshopPreviewRequestScheduler()
     private let stateQueue = DispatchQueue(label: "com.songziqiang.MyWallpaperX.steamworkshop.preview.failures")
+    private var failureStates: [String: FailureState] = [:]
 
-    // A reset revokes the retry effects of already admitted transports, not
-    // their consumers. Only active transports and their own receipts retain this token.
-    private nonisolated struct ActiveLoads {
-        let resetRevision: UInt64
-        var count: Int
-    }
-    private nonisolated struct RetryState {
-        var failures: [String: FailureState] = [:]
-        var activeLoads: [String: ActiveLoads] = [:]
-        var resetRevision: UInt64 = 0
-    }
-    // All reads and writes are serialized by stateQueue, not the main actor.
-    private nonisolated(unsafe) var retry = RetryState()
-
-    private nonisolated enum RetryOutcome: Sendable { case success, cancelled, failed(Error, SteamWorkshopPreviewRequestPriority) }
-
-    private nonisolated struct FailureState {
+    private struct FailureState {
         var attempts: Int
         var firstFailureAt: Date
         // nil represents a permanent failure with no retry deadline.
@@ -97,24 +82,24 @@ final class SteamWorkshopPreviewRequestCoordinator {
         priorityProvider: (@Sendable () -> SteamWorkshopPreviewRequestPriority)? = nil
     ) async -> Data? {
         guard cancellation?.cancelled != true else { return nil }
-        let key = url.absoluteString
-        guard let load = admitLoad(key: key, priority: priorityProvider?() ?? priority) else { return nil }
+        if !shouldAttemptLoad(for: url, priority: priorityProvider?() ?? priority) {
+            return nil
+        }
         do {
             let data = try await fetchData(
                 from: url,
                 priority: priority,
                 cancellation: cancellation, priorityProvider: priorityProvider
             )
-            settleLoad(key: key, load: load, outcome: .success)
+            noteSuccess(for: url)
             return data
         } catch {
             if error is CancellationError
                 || (error as? URLError)?.code == .cancelled
                 || cancellation?.cancelled == true {
-                settleLoad(key: key, load: load, outcome: .cancelled)
                 return nil
             }
-            settleLoad(key: key, load: load, outcome: .failed(error, priorityProvider?() ?? priority))
+            noteFailure(for: url, error: error, priority: priorityProvider?() ?? priority)
             return nil
         }
     }
@@ -124,7 +109,7 @@ final class SteamWorkshopPreviewRequestCoordinator {
         priority: SteamWorkshopPreviewRequestPriority
     ) -> TimeInterval? {
         stateQueue.sync {
-            guard let state = retry.failures[url.absoluteString] else { return nil }
+            guard let state = failureStates[url.absoluteString] else { return nil }
             guard let retryAfter = state.retryAfter,
                   !hasExceededRetryWindow(state: state, priority: priority) else { return nil }
             if priority == .userInitiated {
@@ -135,10 +120,8 @@ final class SteamWorkshopPreviewRequestCoordinator {
     }
 
     func resetFailureState(for url: URL) {
-        let key = url.absoluteString
         stateQueue.async {
-            self.retry.failures.removeValue(forKey: key)
-            if self.retry.activeLoads.removeValue(forKey: key) != nil { self.retry.resetRevision &+= 1 }
+            self.failureStates.removeValue(forKey: url.absoluteString)
         }
     }
 
@@ -203,69 +186,70 @@ final class SteamWorkshopPreviewRequestCoordinator {
         }
     }
 
-    private func admitLoad(key: String, priority: SteamWorkshopPreviewRequestPriority) -> UInt64? {
+    private func shouldAttemptLoad(
+        for url: URL,
+        priority: SteamWorkshopPreviewRequestPriority
+    ) -> Bool {
         stateQueue.sync {
-            if let state = retry.failures[key] {
-                guard let retryAfter = state.retryAfter, !hasExceededRetryWindow(state: state, priority: priority),
-                      priority == .userInitiated || Date() >= retryAfter else { return nil }
+            guard let state = failureStates[url.absoluteString] else { return true }
+            guard let retryAfter = state.retryAfter,
+                  !hasExceededRetryWindow(state: state, priority: priority) else { return false }
+            if priority == .userInitiated {
+                return true
             }
-            var loads = retry.activeLoads[key] ?? ActiveLoads(resetRevision: retry.resetRevision, count: 0)
-            loads.count += 1
-            retry.activeLoads[key] = loads
-            return loads.resetRevision
+            return Date() >= retryAfter
         }
     }
 
-    private func settleLoad(key: String, load: UInt64, outcome: RetryOutcome) {
+    private func noteSuccess(for url: URL) {
         stateQueue.async {
-            guard var loads = self.retry.activeLoads[key], loads.resetRevision == load else { return }
-            loads.count -= 1
-            self.retry.activeLoads[key] = loads.count == 0 ? nil : loads
-            switch outcome {
-            case .success: self.retry.failures.removeValue(forKey: key)
-            case .cancelled: break
-            case let .failed(error, priority):
-                self.recordFailure(key: key, error: error, priority: priority)
-            }
+            self.failureStates.removeValue(forKey: url.absoluteString)
         }
     }
 
-    nonisolated private func recordFailure(key: String, error: Error, priority: SteamWorkshopPreviewRequestPriority) {
-        let now = Date()
-        let prior = self.retry.failures[key]
-        let nextAttempts = (prior?.attempts ?? 0) + 1
-        let firstFailureAt = prior?.firstFailureAt ?? now
-        let statusCode = (error as NSError).code
-        let retryAfter: Date?
-        if statusCode == 404 || statusCode == NSURLErrorFileDoesNotExist {
-            retryAfter = nil
-        } else {
-            let delay: TimeInterval
-            switch priority {
-            case .userInitiated:
-                delay = min(8, pow(2, Double(min(nextAttempts, 3))))
-            case .visible:
-                delay = min(16, pow(2, Double(min(nextAttempts + 1, 4))))
-            case .prefetch:
-                delay = min(24, pow(2, Double(min(nextAttempts + 2, 5))))
+    private func noteFailure(
+        for url: URL,
+        error: Error,
+        priority: SteamWorkshopPreviewRequestPriority
+    ) {
+        let key = url.absoluteString
+        stateQueue.async {
+            let now = Date()
+            let prior = self.failureStates[key]
+            let nextAttempts = (prior?.attempts ?? 0) + 1
+            let firstFailureAt = prior?.firstFailureAt ?? now
+            let statusCode = (error as NSError).code
+            let retryAfter: Date?
+            if statusCode == 404 || statusCode == NSURLErrorFileDoesNotExist {
+                retryAfter = nil
+            } else {
+                let delay: TimeInterval
+                switch priority {
+                case .userInitiated:
+                    delay = min(8, pow(2, Double(min(nextAttempts, 3))))
+                case .visible:
+                    delay = min(16, pow(2, Double(min(nextAttempts + 1, 4))))
+                case .prefetch:
+                    delay = min(24, pow(2, Double(min(nextAttempts + 2, 5))))
+                }
+                retryAfter = now.addingTimeInterval(delay)
             }
-            retryAfter = now.addingTimeInterval(delay)
+            self.failureStates[key] = FailureState(
+                attempts: nextAttempts,
+                firstFailureAt: firstFailureAt,
+                retryAfter: retryAfter
+            )
         }
-        self.retry.failures[key] = FailureState(
-            attempts: nextAttempts,
-            firstFailureAt: firstFailureAt,
-            retryAfter: retryAfter
-        )
     }
 
-    nonisolated private func hasExceededRetryWindow(
+    private func hasExceededRetryWindow(
         state: FailureState,
         priority: SteamWorkshopPreviewRequestPriority
     ) -> Bool {
         return Date().timeIntervalSince(state.firstFailureAt) >= maxRetryWindow(for: priority)
     }
 
-    nonisolated private func maxRetryWindow(for priority: SteamWorkshopPreviewRequestPriority) -> TimeInterval {
+    private func maxRetryWindow(for priority: SteamWorkshopPreviewRequestPriority) -> TimeInterval {
         switch priority {
         case .userInitiated:
             return 12
