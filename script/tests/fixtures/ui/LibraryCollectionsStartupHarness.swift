@@ -28,14 +28,36 @@ import Foundation
             }
         }
         if mode == "timeout" {
-            do {
-                _ = try LibraryCollectionsStartupAdmission.waitForResult(timeout: 0.01) {
-                    try await Task.sleep(for: .seconds(5))
-                    throw CocoaError(.fileReadUnknown)
+            for ignoresCancellation in [false, true] {
+                let name = ignoresCancellation ? "lateSuccess" : "lateError"
+                let testDatabase = root.appendingPathComponent(name + ".sqlite3")
+                do {
+                    _ = try LibraryCollectionsStartupAdmission.waitForResult(timeout: 0.02) {
+                        do { try await Task.sleep(for: .seconds(5)) }
+                        catch {
+                            if !ignoresCancellation { throw error }
+                        }
+                        return .recoveryRequired("retired result")
+                    }
+                    checks[name + "FirstWaitTimesOut"] = false
+                } catch {
+                    checks[name + "FirstWaitTimesOut"] = (error as? CocoaError)?.code == .userCancelled
                 }
-                checks["timeoutStopsAdmission"] = false
-            } catch { checks["timeoutStopsAdmission"] = true }
-            checks["timeoutDoesNotCreateDatabase"] = !FileManager.default.fileExists(atPath: database.path)
+                checks[name + "DoesNotCreateDatabase"] = !FileManager.default.fileExists(atPath: testDatabase.path)
+                do {
+                    let result = try LibraryCollectionsStartupAdmission.waitForResult(timeout: 2) {
+                        // Allow the cancelled Task to complete while the
+                        // second main run-loop invocation still owns the wake.
+                        try await Task.sleep(for: .milliseconds(120))
+                        return try await LibraryCollectionsStartupAdmission.prepare(at: testDatabase)
+                    }
+                    if case .ready(_, let snapshot) = result {
+                        checks[name + "CannotInterruptTheNextSQLiteAdmission"] = snapshot.playlists.isEmpty && snapshot.members.isEmpty
+                    } else { checks[name + "CannotInterruptTheNextSQLiteAdmission"] = false }
+                } catch {
+                    checks[name + "CannotInterruptTheNextSQLiteAdmission"] = false
+                }
+            }
         } else if mode == "invalid" {
             let original = Data("not a SQLite database".utf8)
             try original.write(to: database)

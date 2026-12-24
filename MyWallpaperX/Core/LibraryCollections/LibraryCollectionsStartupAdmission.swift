@@ -27,8 +27,13 @@ nonisolated enum LibraryCollectionsStartupOutcome: Sendable {
     ) throws -> LibraryCollectionsStartupOutcome {
         let completion = Completion()
         let task = Task { @MainActor in
-            do { completion.outcome = try await operation() }
-            catch { completion.outcome = .recoveryRequired(error.localizedDescription) }
+            let outcome: LibraryCollectionsStartupOutcome
+            do { outcome = try await operation() }
+            catch { outcome = .recoveryRequired(error.localizedDescription) }
+            // Timeout returns control to the caller's main loop before the
+            // operation has necessarily cooperated with cancellation.
+            guard !Task.isCancelled else { return }
+            completion.outcome = outcome
             CFRunLoopStop(CFRunLoopGetMain())
         }
         CFRunLoopRunInMode(.defaultMode, timeout, false)
