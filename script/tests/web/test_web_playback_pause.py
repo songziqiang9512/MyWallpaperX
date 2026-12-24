@@ -440,6 +440,55 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 true;
                 """, count: 4)
                 precondition(detachedChild.map(\.doubleValue) == [0.5, 1, 1])
+
+                adapter.updatePaused(false, to: view)
+                try await wait(0.25)
+                _ = try await js("""
+                window.endedMediaFacts = {ended: 0, errors: []};
+                window.endedMedia = [new Audio(rateMedia.currentSrc), new Audio(rateMedia.currentSrc)];
+                window.currentMediaEnded = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'ended').get;
+                document.body.appendChild(endedMedia[0]);
+                wallpaperRegisterAudioStream(endedMedia[1]);
+                for (const media of endedMedia) {
+                  media.muted = true;
+                  media.addEventListener('ended', () => endedMediaFacts.ended++, {once:true});
+                  media.play().then(() => { media.currentTime = media.duration - 0.21; })
+                    .catch(error => endedMediaFacts.errors.push(String(error)));
+                }
+                Object.defineProperty(endedMedia[1], 'ended', {get() { throw Error('author shadow'); }});
+                true;
+                """)
+                var bothEnded = false
+                for _ in 0..<45 {
+                    bothEnded = try await js("endedMediaFacts.ended === 2 && endedMedia.every(node => currentMediaEnded.call(node) && node.paused)") as? Bool == true
+                    if bothEnded { break }
+                    try await wait(0.06)
+                }
+                precondition(bothEnded, "Both real one-shot nodes must reach their natural end before the host pause")
+                _ = try await js("window.completedPositions = endedMedia.map(node => node.currentTime); true")
+                adapter.updatePaused(true, to: view)
+                try await wait(0.16)
+                adapter.updatePaused(false, to: view)
+                try await wait(0.23)
+                let didNotReplay = try await js("""
+                endedMediaFacts.errors.length === 0 && !window.wallpaperEngine_paused &&
+                endedMedia.every((node, index) => currentMediaEnded.call(node) && node.paused && node.currentTime === completedPositions[index])
+                """) as? Bool
+                precondition(didNotReplay == true, "Host resume must not replay ended DOM or registered detached media")
+                _ = try await js("""
+                endedMedia[1].play().then(() => { endedMediaFacts.authorReplayed = !currentMediaEnded.call(endedMedia[1]); })
+                  .catch(error => endedMediaFacts.errors.push(String(error)));
+                true;
+                """)
+                var authorReplayed = false
+                for _ in 0..<35 {
+                    authorReplayed = try await js("endedMediaFacts.authorReplayed === true && endedMediaFacts.errors.length === 0") as? Bool == true
+                    if authorReplayed { break }
+                    try await wait(0.06)
+                }
+                precondition(authorReplayed, "Explicit author play after the host resume still rewinds naturally ended media")
+                _ = try await js("endedMedia.forEach(node => { node.pause(); node.remove(); }); true")
+                print("webkit-ended-media-stays-ended-pass")
                 print("webkit-media-rate-source-pass")
                 print("webkit-pause-pass: initial pause, RAF, timers, CSS, Web Animations, iframe, resume, frames, audio rounds")
                 window.orderOut(nil)
@@ -534,8 +583,10 @@ vm.runInNewContext(PRODUCTION, page);
         ])
         script = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
+const nativeTerminal = new WeakSet();
 class Media {
   src = 'music.mp3'; paused = false; plays = 0; pauses = 0; pauseEvents = 0;
+  get ended() { return nativeTerminal.has(this); }
   play() {
     this.plays++;
     if (this.reject) return Promise.reject(this.reject);
@@ -581,6 +632,22 @@ peer.pause = function() { return wrapped.call(this); };
 peer.pause();
 set(false);
 assert.deepEqual([keep.plays, byHook.plays, peer.plays, again.plays, absent.plays, replacement.plays], [0, 0, 0, 2, 0, 1]);
+const completed = new Media(), ready = new Media();
+nativeTerminal.add(completed);
+completed.paused = true;
+let endedReads = 0;
+Object.defineProperty(completed, 'ended', {get() { endedReads++; return false; }});
+Object.defineProperty(ready, 'ended', {get() { endedReads++; throw Error('author getter'); }});
+nodes.push(completed);
+page.wallpaperRegisterAudioStream(completed);
+page.wallpaperRegisterAudioStream(ready);
+set(true); set(false);
+assert.deepEqual([completed.plays, ready.plays, endedReads], [0, 1, 0],
+ 'native terminal state, not the authored property, prevents an automatic rewind');
+nativeTerminal.delete(completed); // A seek or source change is not a lasting ban.
+set(true); set(false);
+assert.deepEqual([completed.plays, ready.plays, endedReads], [1, 2, 0]);
+nodes.splice(nodes.indexOf(completed), 1);
 const denied = new Media(), aborted = new Media(), next = new Media();
 denied.reject = new Error('denied');
 aborted.reject = {name: 'AbortError'};
@@ -891,6 +958,7 @@ console.log('web-scheduler-clock-and-pause-pass');
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("webkit-pause-pass", result.stdout)
             self.assertIn("webkit-media-rate-source-pass", result.stdout)
+            self.assertIn("webkit-ended-media-stays-ended-pass", result.stdout)
 
 
 if __name__ == "__main__":

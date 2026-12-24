@@ -688,6 +688,15 @@ let webCompatibilityScriptHostBridge = #"""
   const wallpaperShouldResumeMediaAfterHostPause = (node) => {
     return node.__myWallpaperAuthorPaused !== true;
   };
+  const wallpaperMediaHasEnded = (() => {
+    const ended = window.HTMLMediaElement &&
+      Object.getOwnPropertyDescriptor(window.HTMLMediaElement.prototype, 'ended')?.get;
+    const apply = Reflect.apply;
+    const args = [];
+    return ended ? (node) => {
+      try { return apply(ended, node, args); } catch (_) { return false; }
+    } : () => false;
+  })();
   // Only the most recent synchronous delivery may settle this document pause.
   let wallpaperPauseDelivery = 0;
   window.__myWallpaperSetPaused = function(isPaused, options) {
@@ -795,6 +804,9 @@ let webCompatibilityScriptHostBridge = #"""
           if (!resolvedSource) {
             continue;
           }
+          // The HTML play algorithm rewinds completed media. A host resume
+          // is not a new playback request for a resource that already ended.
+          if (wallpaperMediaHasEnded(node)) continue;
           const playResult = node.play();
           const wrappedPlayResult = typeof window.__myWallpaperWrapMediaPlayPromise === 'function'
             ? window.__myWallpaperWrapMediaPlayPromise(playResult, node)
