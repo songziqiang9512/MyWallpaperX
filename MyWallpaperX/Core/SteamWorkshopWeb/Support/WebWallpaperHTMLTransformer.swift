@@ -104,6 +104,17 @@ enum WebWallpaperHTMLTransformer {
 
             if WebWallpaperTextMatching.hasPrefix("<!--", in: source, at: lessThan, caseInsensitive: false) {
                 let start = lessThan + 4
+                // WebKit accepts both abrupt empty-comment endings. Never
+                // scan later markup to find '-->' for an already closed comment.
+                if start < source.length, source.character(at: start) == 62 {
+                    cursor = start + 1
+                    continue
+                }
+                if start + 1 < source.length, source.character(at: start) == 45,
+                   source.character(at: start + 1) == 62 {
+                    cursor = start + 2
+                    continue
+                }
                 let searchRange = NSRange(location: start, length: source.length - start)
                 let commentEnd = source.range(of: "-->", options: [], range: searchRange)
                 guard commentEnd.location != NSNotFound else { break }

@@ -282,6 +282,27 @@ class WebResponseTransformerTests(unittest.TestCase):
             expect(WebWallpaperResponseTransformer.transform(untouchedBOM, kind: .html) == untouchedBOM,
                    "a non-rewriting response retains its original signature and bytes")
 
+            // The browser has already left comment state at either abrupt empty closer.
+            let stopComment = #"<!-- literal <link rel='stylesheet' href='https://fonts.googleapis.com/hidden'> -->"#
+            for closer in ["<!-->", "<!--->"] {
+                for prefix in [Data(), signature] {
+                    let before = prefix + Data((authoredText + closer + fixtureFont + stopComment).utf8)
+                    let expected = prefix + Data((authoredText + closer + fixtureResult + stopComment).utf8)
+                    expect(WebWallpaperResponseTransformer.transform(before, kind: .html) == expected,
+                           "an abrupt empty comment exposes a real following link, not any later commented link")
+                }
+                let hiddenInRaw = #"<script type="application/json">{ "source": ""# + closer
+                    + #"<link rel='stylesheet' href='https://fonts.googleapis.com/not-an-element'>" }</script>"#
+                let before = Data((hiddenInRaw + fixtureFont).utf8)
+                expect(WebWallpaperResponseTransformer.transform(before, kind: .html) == Data((hiddenInRaw + fixtureResult).utf8),
+                       "an apparent comment opener inside raw script data is not a comment")
+                // With a real comment started normally, a bare '>' at any later
+                // position is not a closer. EOF still never exposes its contents.
+                let stillComment = Data(("<!--x" + "> " + fixtureFont).utf8)
+                expect(WebWallpaperResponseTransformer.transform(stillComment, kind: .html) == stillComment,
+                       "a nonempty open comment remains opaque through EOF")
+            }
+
             let marker = #" as="style" data-mwx-deferred-stylesheet="stylesheet""#
             let unquotedEnds = [
                 (#"<link rel='stylesheet' href=http://fonts.googleapis.com/font/>"#,
