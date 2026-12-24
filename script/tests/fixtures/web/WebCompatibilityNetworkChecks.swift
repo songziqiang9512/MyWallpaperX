@@ -144,6 +144,48 @@ extension Scenarios {
         <div class="slider-container" id="first"><span class="slider"></span></div>
         <script>
         const observed = window.__listenerFacts = {};
+        const ready = 'DOMContentLoaded';
+        let entries = 0, nameReads = 0, callReads = 0, applyCalls = 0, bypasses = 0;
+        const listenerError = new Error('DCL callback failure');
+        const reported = [];
+        window.addEventListener('error', event => {
+          reported.push(event.isTrusted && observed.windowReceiver === true &&
+            (event.error === listenerError || event.error === null));
+          event.preventDefault();
+        });
+        const direct = function(event) {
+          ++entries;
+          observed.documentReceiver = this === document && event.currentTarget === document && event.isTrusted;
+        };
+        direct.call = () => ++bypasses;
+        document.addEventListener(ready, direct, true);
+        document.addEventListener(ready, direct, {once: true});
+        document.removeEventListener(ready, direct, true);
+        document.addEventListener(ready, direct, {once: true});
+        const callable = new Proxy(function(event) {
+          observed.windowReceiver = this === window && event.currentTarget === window && event.isTrusted;
+          throw listenerError;
+        }, {
+          get(target, key, receiver) {
+            if (key === 'name') {
+              ++nameReads;
+              document.addEventListener(ready, () => ++bypasses, {once: true});
+              throw new Error('not part of native registration');
+            }
+            if (key === 'call') { ++callReads; return null; }
+            return Reflect.get(target, key, receiver);
+          },
+          apply(target, receiver, args) {
+            ++applyCalls;
+            return Reflect.apply(target, receiver, args);
+          }
+        });
+        window.addEventListener(ready, callable, {capture: true, once: true});
+        window.addEventListener('load', () => {
+          observed.nativeError = reported.length === 1 && reported[0] === true;
+          observed.callableDelivery = entries === 1 && applyCalls === 1 &&
+            nameReads === 0 && callReads === 0 && bypasses === 0;
+        }, {once: true});
         let casts = 0, delivered = 0, removed = 0;
         const listener = () => { ++delivered; };
         document.addEventListener({toString(){ return (++casts === 1) ? 'first-event' : 'different'; }}, listener);
@@ -185,10 +227,11 @@ extension Scenarios {
         defer { host.close() }
         try await host.open()
         let passed = try await host.script("""
-        ['add','remove','unwrapped','missingListener','symbol','firstScaffold','dynamicScaffold']
+        ['add','remove','unwrapped','missingListener','symbol','firstScaffold','dynamicScaffold',
+         'documentReceiver','windowReceiver','nativeError','callableDelivery']
           .every(name => window.__listenerFacts[name] === true)
         """) as? Bool
-        expect(passed == true, "native event conversion runs once and DCL keeps its existing slider setup")
+        expect(passed == true, "DCL preserves native event conversion, callable delivery, errors, and slider setup")
     }
 
     static func nativeXHRAbort() async throws {

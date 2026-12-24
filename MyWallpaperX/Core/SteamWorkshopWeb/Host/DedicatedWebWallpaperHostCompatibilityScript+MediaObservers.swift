@@ -127,6 +127,7 @@ let webCompatibilityScriptMediaObservers = #"""
       typeof originalRemoveEventListener === 'function' &&
       EventTarget.prototype.__mwxDOMReadyGuardPatched !== true
     ) {
+      const nativeApply = Reflect.apply;
       const domReadyWrappedListeners = new WeakMap();
       const wrapDOMContentLoadedListener = (listener) => {
         const existingWrappedListener = domReadyWrappedListeners.get(listener);
@@ -140,16 +141,14 @@ let webCompatibilityScriptMediaObservers = #"""
               window.__mwxEnsureOptionalSliderControls.install(document);
             }
           } catch (_) {}
-          return listener.call(this, event);
+          return nativeApply(listener, this, [event]);
         };
-        try { Object.defineProperty(wrappedListener, 'name', { value: listener.name || 'mwxDOMContentLoadedListener' }); } catch (_) {}
         domReadyWrappedListeners.set(listener, wrappedListener);
         return wrappedListener;
       };
       // Do not pre-convert calls the platform already owns, including invalid
       // receivers/arity. For eligible calls convert exactly once with the
       // same hint as Web IDL; unlike String(Symbol()), this rejects Symbols.
-      const nativeApply = Reflect.apply;
       EventTarget.prototype.addEventListener = function(type, listener, options) {
         if (arguments.length < 2 || !(this === document || this === window) || typeof listener !== 'function') {
           return nativeApply(originalAddEventListener, this, arguments);
