@@ -3,6 +3,7 @@
 //  MyWallpaperX
 //
 
+import Darwin
 import Foundation
 
 /// Value snapshot of everything the installed-library record builders need
@@ -337,6 +338,13 @@ extension SteamWorkshopService {
 
         candidateURLs = enumerator.compactMap { element in
             guard let url = element as? URL else { return nil }
+            // A differently named symlink can still lead to an HTML entry.
+            if !supportedExtensions.contains(url.pathExtension.localizedLowercase),
+               url.withUnsafeFileSystemRepresentation({ path in
+                   guard let path else { return false }
+                   var entry = stat()
+                   return lstat(path, &entry) == 0 && (entry.st_mode & S_IFMT) != S_IFLNK
+               }) { return nil }
             return resolvedContainedHTMLURL(url)
         }
 

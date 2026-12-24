@@ -1,5 +1,6 @@
 // Real filesystem admission and one observed enumeration per resolver call.
 // The old sort oracle sees only the exact already-admitted candidate sequence.
+import Darwin
 import Foundation
 
 nonisolated struct HTMLResolutionSnapshot: Sendable {
@@ -317,6 +318,44 @@ nonisolated final class HTMLResolutionObservation: @unchecked Sendable {
             && literalRanksEquivalent && same(forwardTie, upperLiteral) && same(reverseTie, lowerLiteral)
         checks["capturedRootsAndCandidatesStayCanonicalAndContained"] = canonicalAndContained
         checks["preferredFastPathsDoNotEnumerate"] = preferredDoesNotEnumerate
+        let extensions = try fixtures.directory("extensions")
+        let hiddenTarget = try fixtures.file(".target.htm", in: extensions)
+        _ = try fixtures.link("alias.txt", in: extensions, to: hiddenTarget)
+        checks["nonHTMLAliasNameCanReachHTMLTarget"] = same(resolve("extension-alias", in: extensions), hiddenTarget)
+        checks["preferredWithNonHTMLAliasNameStillResolves"] = same(
+            resolve("extension-alias-preferred", in: extensions, preferred: "alias.txt", isPreferredHit: true), hiddenTarget)
+        let chains = try fixtures.directory("chains")
+        let hiddenChained = try fixtures.file(".actual.html", in: chains)
+        let inner = try fixtures.link(".link-other.dat", in: chains, to: hiddenChained)
+        _ = try fixtures.link("plain", in: chains, to: inner)
+        checks["extensionlessAliasChainDoesNotDisappear"] = same(resolve("chain", in: chains), hiddenChained)
+        let deeper = try fixtures.directory("chains/nested")
+        let throughDirectory = try fixtures.link("directory-alias", in: chains, to: deeper)
+        let nestedTarget = try fixtures.file(".through-directory.htm", in: deeper)
+        _ = try fixtures.link("through.bin", in: throughDirectory, to: nestedTarget)
+        let rootThroughLink = try fixtures.link("entry-root-alias", in: fixtures.base, to: chains)
+        let nestedAdmitted = resolve("nested-link-through-root-alias", in: rootThroughLink)
+        checks["middleDirectoryAliasesDoNotEliminateAnAdmittedLeaf"] = same(nestedAdmitted, hiddenChained)
+            && HTMLResolutionObservation.shared.snapshot.candidates?.contains(nestedTarget) == true
+        checks["declaredEntryThroughRootAndDirectoryAliasesRemainsExact"] = same(
+            resolve("declared-through-two-aliases", in: rootThroughLink,
+                preferred: "directory-alias/through.bin", isPreferredHit: true), nestedTarget)
+        let links = try fixtures.directory("broken-links")
+        _ = try fixtures.link("broken.txt", in: links, to: links.appendingPathComponent("missing.html"))
+        _ = try fixtures.link("clipped.txt", in: links, to: outsideEntry)
+        checks["ordinaryAndBrokenAliasRetainContainmentAndAbsence"] = resolve("broken-elsewhere", in: links) == nil
+        let mutable = try fixtures.directory("same-path")
+        let samePathLink = mutable.appendingPathComponent("maychange.bin")
+        try Data([1]).write(to: samePathLink)
+        let replacement = try fixtures.file(".new-target.html", in: mutable)
+        checks["ordinaryNonHTMLDoesNotEnter"] = resolve("ordinary", in: mutable) == nil
+        try FileManager.default.removeItem(at: samePathLink)
+        _ = try fixtures.link("maychange.bin", in: mutable, to: replacement)
+        checks["newLinkAtSamePathReadOnNextResolution"] = same(resolve("new-alias", in: mutable), replacement)
+        try FileManager.default.removeItem(at: samePathLink)
+        try Data([2]).write(to: samePathLink)
+        checks["replacementRegularFileDoesNotReusePriorLink"] = resolve("replaced-alias", in: mutable) == nil
+
         let literalTieURLs: [String: Any] = ["scope": "pure-selection-already-admitted-values-no-filesystem-probe",
             "forwardInput": [greaterLiteral.absoluteString, upperLiteral.absoluteString, lowerLiteral.absoluteString],
             "reverseInput": [greaterLiteral.absoluteString, lowerLiteral.absoluteString, upperLiteral.absoluteString],

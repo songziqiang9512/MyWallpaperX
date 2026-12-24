@@ -45,6 +45,11 @@ CHECKS = {
     'videoHiddenAndDirectoryDoNotBecomeCandidates', 'newVideoAppearsOnNextSelection',
     'removedVideoDoesNotStayRanked', 'replacementUpdatesSizeWithoutLosingPreferredEntry',
     'videoResolverKeepsTheEnumeratedAliasSpelling',
+    'nonHTMLAliasNameCanReachHTMLTarget', 'preferredWithNonHTMLAliasNameStillResolves',
+    'extensionlessAliasChainDoesNotDisappear', 'ordinaryAndBrokenAliasRetainContainmentAndAbsence',
+    'ordinaryNonHTMLDoesNotEnter', 'newLinkAtSamePathReadOnNextResolution',
+    'middleDirectoryAliasesDoNotEliminateAnAdmittedLeaf', 'declaredEntryThroughRootAndDirectoryAliasesRemainsExact',
+    'replacementRegularFileDoesNotReusePriorLink',
 }
 
 
@@ -60,20 +65,16 @@ class SteamHTMLEntryResolutionTests(unittest.TestCase):
         identities = fingerprints()
         owner = OWNER.read_text()
         resolver = declaration(owner, '    nonisolated static func resolveHTMLURL(')
-        admission = '''        candidateURLs = enumerator.compactMap { element in
-            guard let url = element as? URL else { return nil }
-            return resolvedContainedHTMLURL(url)
-        }'''
-        self.assertEqual(resolver.count(admission), 1)
-        selection_start = resolver.index(admission) + len(admission)
+        admission_start = resolver.index('        candidateURLs = enumerator.compactMap {')
+        selection_start = resolver.index('\n        guard candidateURLs.count', admission_start)
         selection_end = resolver.rindex('\n    }')
         selection = resolver[selection_start:selection_end]
         tie_selector = '''    nonisolated static func chooseAdmittedForTieCheck(
         candidateURLs: [URL], normalizedDirectory: URL
     ) -> URL? {
 ''' + selection + '\n    }'
-        resolver = resolver.replace(admission, admission + '\n'
-            '        HTMLResolutionObservation.shared.admitted(candidateURLs, root: normalizedDirectory)', 1)
+        resolver = resolver[:selection_start] + ('\n        HTMLResolutionObservation.shared.admitted('
+            'candidateURLs, root: normalizedDirectory)') + resolver[selection_start:]
         comparator = '{ lhs, rhs in'
         self.assertEqual(resolver.count(comparator), 1)
         resolver = resolver.replace(comparator, comparator + '\n'
