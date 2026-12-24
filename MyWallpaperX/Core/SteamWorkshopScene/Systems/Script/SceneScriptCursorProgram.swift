@@ -570,6 +570,7 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                    dragLayer == nil || dragLayer == binding.layerID
                     || bindingsByLayer[binding.layerID]?.contains(where: {
                         $0.events.contains(.down) && $0.events.contains(.move)
+                            && !disabledTargets.contains($0.ownerTarget)
                     }) != true {
                     record(
                         .down, binding: binding, hit: hit,

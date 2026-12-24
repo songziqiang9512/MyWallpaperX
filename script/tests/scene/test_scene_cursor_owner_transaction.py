@@ -470,6 +470,101 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         }
         return resultByID
     }
+    static func overlappingCursorOwners() throws -> [String:Any] {
+        var overlapRows: [String:Any] = [:]
+        for mode in ["failedDrag", "liveDrag", "clickOnly", "noFront", "sameBatchFailure"] {
+            let descriptor = SceneRenderDescriptor(layers:(1...2).map { id in
+                .init(id:id,layerIndex:id-1,name:id == 1 ? "back" : "front",visible:true,
+                      originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[],sizeWH:[40,40])
+            })
+            let liveBack = """
+              let held=false;
+              export function cursorDown(){ held=true; }
+              export function cursorMove(e){ if(held) thisLayer.origin=new Vec3(4,e.localPosition.x,0); }
+              export function cursorUp(){ held=false; }
+            """
+            let badBack = """
+              export function cursorDown(){ throw Error('ordinary draggable owner failure'); }
+              export function cursorMove(e){ thisLayer.origin=new Vec3(4,e.localPosition.x,0); }
+            """
+            let clickSource = """
+              let clicks=0;
+              export function cursorClick(e){ thisLayer.origin=new Vec3(++clicks,e.localPosition.x,3); }
+            """
+            let front = """
+              let trace=0,held=false;
+              export function cursorDown(){ held=true;trace=1; }
+              export function cursorMove(e){ if(held) trace=trace*10+2; }
+              export function cursorUp(e){ held=false;thisLayer.origin=new Vec3(trace,e.localPosition.x,2); }
+            """
+            var definitions:[(Int,SceneDynamicLayerField,String)]=[]
+            if mode != "clickOnly" {
+                definitions.append((1,.origin,mode == "liveDrag" ? liveBack : badBack))
+            }
+            definitions.append((1,.scale,clickSource))
+            definitions.append((2,.origin,front))
+            let bindings: [SceneScriptBindingIR] = definitions.map { layer, field, source in
+                .init(source:source,owner:.init(kind:.object,objectIndex:layer-1,objectID:layer,
+                    effectIndex:nil,effectID:nil,passIndex:nil,passID:nil),
+                    targetPath:[.key("objects"),.index(layer-1),.key(field.rawValue)],properties:[:],
+                    authoredValue:.string(field == .scale ? "1 1 1" : "0 0 0"),
+                    valueType:.string,wrapperKeys:["script","value"])
+            }
+            let prepared = try SceneScriptQuickJSProgramCandidate.compile(authoredDescriptor:descriptor,
+                runtimeDescriptor:descriptor,scriptBindings:bindings,
+                vectorProjection:SceneScriptVectorProgram.project(descriptor:descriptor,scriptBindings:bindings),
+                userPropertyDefinitions:[],timelineTargets:[],scalarExcludedTargets:[],stringExcludedTargets:[],
+                admittedVectorPassTargets:[],generation:1)
+            let program = prepared.cursorProgram, vector = prepared.vectorProgram
+            let typedOwners = prepared.constructionReport.isComplete && program.ownerCount == definitions.count
+                && program.bindings.map(\.ownerTarget) == definitions.map { target($0.1,$0.0) }
+                && program.bindings.allSatisfy { cursor in !cursor.ownsOwner
+                    && vector.bindings.contains { $0.owner === cursor.owner && $0.definition.target == cursor.ownerTarget } }
+            let topology = SceneScriptDynamicLayerRuntime(descriptor:descriptor,authoredMutationLayerIDs:[1,2])
+            func commit(_ result: SceneScriptCursorFrameResult) -> Bool {
+                let plan = topology.preflightOwnerEffectsToFixedPoint(result.ownerEffects,
+                    excludingOwners:Set(result.failures.keys)) { _,_ in [] }
+                topology.commit(plan.admission.layerPlan)
+                let rejected = plan.externallyRejectedOwners.union(plan.admission.rejectedOwners.compactMap(\.ownerTarget))
+                program.finalizeLayerMutations(committing:true,rejectedOwnerTargets:rejected)
+                vector.finalizeLayerMutations(committing:true,rejectedOwnerTargets:rejected)
+                return rejected == Set(result.failures.keys)
+            }
+            func point(_ x:Double,_ down:Bool,_ layers:[Int]) -> SceneScriptCursorFrameSample {
+                let base=sample(x,down)
+                let hits=Dictionary(uniqueKeysWithValues:layers.map { layer in
+                    (layer,SceneScriptCursorHit(layerID:layer,worldPosition:.init(x*10,0,0),localPosition:.init(x,0,0)))
+                })
+                return .init(hits:hits,ownerProjections:hits,pointerPosition:base.pointerPosition,
+                    primaryButtonIsDown:down,surface:base.surface)
+            }
+            var firstFailures:[String]=[]
+            var priorAdmission = true
+            if mode == "failedDrag" || mode == "noFront" {
+                let prior=dispatch(program,[point(1,true,[1])])
+                firstFailures=prior.failures.values.map(\.code).sorted()
+                let firstAccepted = commit(prior)
+                let releaseAccepted = commit(dispatch(program,[point(3,false,[])]))
+                priorAdmission = firstAccepted && releaseAccepted
+            }
+            let layers = mode == "noFront" ? [1] : [1,2]
+            let points = mode == "sameBatchFailure"
+                ? [point(1,true,[1]),point(3,false,[]),point(3,true,layers),point(4,true,layers),point(4,false,layers)]
+                : [point(3,true,layers),point(4,true,layers),point(4,false,layers)]
+            let result=dispatch(program,points)
+            let admitted = commit(result)
+            let values = topology.snapshot().authoredLayerValues
+            func origin(_ layer: Int) -> [Double] {
+                guard case let .vector3(x,y,z) = values[target(.origin,layer)] else { return [] }
+                return [Double(x),Double(y),Double(z)]
+            }
+            overlapRows[mode]=["priorFailures":firstFailures,"failures":result.failures.values.map(\.code).sorted(),
+                "ownerCount":program.ownerCount,"typedOwners":typedOwners,"admission":priorAdmission && admitted,
+                "backClick":origin(1),"frontDrag":origin(2)]
+        }
+        return overlapRows
+    }
+
     static func main() throws {
         var out:[String:Any] = [:]
         out["retainedCameraRoute"] = try retainedCameraRoute()
@@ -491,6 +586,7 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         precondition(dragged.failures.isEmpty && values(dragged).isEmpty)
         precondition(dragged.ownerEffects.contains { $0.ownerTarget == target(.origin,2) && !$0.layerMutations.isEmpty })
         overlap.finalizeLayerMutations(committing:true)
+        out["disabledDragOverlap"] = try overlappingCursorOwners()
         out["primaryButton"] = try primaryButtonCases()
         out["puppetCursor"] = try puppetCursorCases()
         out["puppetRegistrationDeltas"] = try puppetRegistrationDeltas()
@@ -634,6 +730,21 @@ class CursorOwnerTransactionTests(unittest.TestCase):
                 extra_swift_sources=(SCENE / "Systems/Script/SceneScriptMediaFrameCoordinator.swift",))
             run=subprocess.run([str(binary)],capture_output=True,text=True,check=True)
             cls.result=json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_disabled_drag_does_not_suppress_healthy_click_on_same_layer(self):
+        expected = {
+            "failedDrag": (["exception"], [], 2, [1, 4, 3], [12, 4, 2]),
+            "liveDrag": ([], [], 3, [], [12, 4, 2]),
+            "clickOnly": ([], [], 2, [1, 4, 3], [12, 4, 2]),
+            "noFront": (["exception"], [], 2, [1, 4, 3], []),
+            "sameBatchFailure": ([], ["exception"], 2, [], [12, 4, 2]),
+        }
+        for mode, (prior, current, owners, back, front) in expected.items():
+            with self.subTest(mode=mode):
+                self.assertEqual(self.result["disabledDragOverlap"][mode], {
+                    "typedOwners": True, "admission": True, "ownerCount": owners,
+                    "priorFailures": prior, "failures": current, "backClick": back, "frontDrag": front,
+                })
 
     def test_camera_origin_routes_to_its_owned_layer_after_preparation(self):
         self.assertEqual(self.result["retainedCameraRoute"], [["1:true", "2:false"], ["1:false", "2:true"]])
