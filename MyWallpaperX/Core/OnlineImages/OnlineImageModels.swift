@@ -88,11 +88,21 @@ nonisolated struct OnlineImagePageRequest: Hashable, Sendable {
     var offset: Int? = nil
 }
 
+// An accepted author page and its next offset share the original ordered IDs.
+// The transport epoch prevents reuse after client/session replacement.
+nonisolated struct PixivAuthorPageSnapshot: Sendable {
+    let generation: UUID
+    let author: String
+    let workType: String
+    let ids: [String]
+}
+
 nonisolated struct OnlineImagePage: Sendable {
     var items: [OnlineImageArtwork]
     var next: OnlineImagePageRequest?
     var total: Int? = nil
     var notice: String? = nil
+    var pixivAuthorSnapshot: PixivAuthorPageSnapshot? = nil
 }
 
 /// The manifest owns downloaded images; credentials and expiring CDN URLs are never persisted.

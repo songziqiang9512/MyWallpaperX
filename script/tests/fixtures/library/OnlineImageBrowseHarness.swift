@@ -9,6 +9,7 @@ import Foundation
         let page: OnlineImagePageRequest
         let scope: String
         let refreshAuthorSnapshot: Bool
+        let authorSnapshot: PixivAuthorPageSnapshot?
     }
     var scope = "pixiv-anonymous"
     private(set) var requests: [Request] = []
@@ -16,17 +17,17 @@ import Foundation
     private var pending: [Int: CheckedContinuation<OnlineImagePage, Error>] = [:]
 
     func page(query: WallhavenQuery, request: OnlineImagePageRequest) async throws -> OnlineImagePage {
-        try await fetch(.wallhaven(query), page: request, refreshAuthorSnapshot: false)
+        try await fetch(.wallhaven(query), page: request, refreshAuthorSnapshot: false, authorSnapshot: nil)
     }
     func page(query: PixivQuery, request: OnlineImagePageRequest,
-              refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
-        try await fetch(.pixiv(query), page: request, refreshAuthorSnapshot: refreshAuthorSnapshot)
+              refreshAuthorSnapshot: Bool, authorSnapshot: PixivAuthorPageSnapshot? = nil) async throws -> OnlineImagePage {
+        try await fetch(.pixiv(query), page: request, refreshAuthorSnapshot: refreshAuthorSnapshot, authorSnapshot: authorSnapshot)
     }
     private func fetch(_ query: OnlineImageBrowserSession.Query, page: OnlineImagePageRequest,
-                       refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
+                       refreshAuthorSnapshot: Bool, authorSnapshot: PixivAuthorPageSnapshot?) async throws -> OnlineImagePage {
         let index = requests.count
         requests.append(.init(query: query, page: page, scope: scope,
-                              refreshAuthorSnapshot: refreshAuthorSnapshot))
+                              refreshAuthorSnapshot: refreshAuthorSnapshot, authorSnapshot: authorSnapshot))
         defer { completed.insert(index) }
         return try await withCheckedThrowingContinuation { pending[index] = $0 }
     }
@@ -638,24 +639,25 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.openAuthor(.init(source: .pixiv, id: "77", name: "作者"))
     let first = try await request(library, count: 1)
     let next = OnlineImagePageRequest(page: 2, offset: 24)
-    try await respond(library, index: first, result: .success(.init(items: [artwork(.pixiv, "101")], next: next)))
+    let snapshot = PixivAuthorPageSnapshot(generation: UUID(), author: "77", workType: "illust", ids: ["101", "102"])
+    try await respond(library, index: first, result: .success(.init(items: [artwork(.pixiv, "101")], next: next, pixivAuthorSnapshot: snapshot)))
     try await waitFor("author initial snapshot") { !session.state.isLoading }
     session.fixtureExpireCache(); session.enter()
     let background = try await request(library, count: 2)
     checks["author-background-check-does-not-replace-id-snapshot-under-saved-offset"] =
-        !library.client.requests[background].refreshAuthorSnapshot
+        !library.client.requests[background].refreshAuthorSnapshot && library.client.requests[background].authorSnapshot == nil
     try await respond(library, index: background, result: .success(.init(items: [artwork(.pixiv, "101")], next: next)))
     try await waitFor("author background snapshot") { !session.state.isLoading }
     session.loadMore()
     let more = try await request(library, count: 3)
     checks["author-background-check-keeps-exact-continuation-and-snapshot"] = library.client.requests[more].page == next
-        && !library.client.requests[more].refreshAuthorSnapshot
+        && !library.client.requests[more].refreshAuthorSnapshot && library.client.requests[more].authorSnapshot?.ids == snapshot.ids
     try await respond(library, index: more, result: .success(.init(items: [artwork(.pixiv, "102")], next: nil)))
     try await waitFor("author continuation") { !session.state.isLoading }
     session.refresh()
     let refresh = try await request(library, count: 4)
     checks["author-explicit-refresh-starts-new-id-snapshot-at-first-page"] =
-        library.client.requests[refresh].refreshAuthorSnapshot && library.client.requests[refresh].page == .init()
+        library.client.requests[refresh].refreshAuthorSnapshot && library.client.requests[refresh].page == .init() && library.client.requests[refresh].authorSnapshot == nil
     try await respond(library, index: refresh, result: .success(.init(items: [artwork(.pixiv, "103")], next: nil)))
     try await waitFor("author explicit refresh") { !session.state.isLoading }
     session.leave()

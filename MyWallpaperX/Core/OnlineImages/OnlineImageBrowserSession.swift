@@ -20,6 +20,7 @@ import Foundation
         var items: [OnlineImageArtwork] = []
         var firstPageIDs: [String] = []
         var next: OnlineImagePageRequest?
+        fileprivate var pixivAuthorSnapshot: PixivAuthorPageSnapshot?
         var seenCursors: Set<OnlineImagePageRequest> = []
         var total: Int?
         var notice: String?
@@ -128,7 +129,11 @@ import Foundation
     }
     func loadMore() {
         guard let next = state.next, !state.isLoading else { return }
-        guard !state.seenCursors.contains(next) else { state.next = nil; return }
+        guard !state.seenCursors.contains(next) else {
+            var terminal = state
+            terminal.next = nil; terminal.pixivAuthorSnapshot = nil
+            state = terminal; return
+        }
         fetch(request: next)
     }
 
@@ -146,16 +151,17 @@ import Foundation
             var preparedScope: String?
             var requestFirstPage = firstPage
             do {
-                let fetchPage: (OnlineImagePageRequest, Bool) async throws -> OnlineImagePage
+                let fetchPage: (OnlineImagePageRequest, Bool, PixivAuthorPageSnapshot?) async throws -> OnlineImagePage
                 switch query {
                 case .wallhaven(let value):
                     let client = await library.prepareWallhaven()
-                    fetchPage = { request, _ in try await client.page(query: value, request: request) }
+                    fetchPage = { request, _, _ in try await client.page(query: value, request: request) }
                 case .pixiv(let value):
                     let client = await library.preparePixiv()
-                    fetchPage = { request, refreshesSnapshot in
+                    fetchPage = { request, refreshesSnapshot, snapshot in
                         try await client.page(query: value, request: request,
-                                              refreshAuthorSnapshot: refreshesSnapshot)
+                                              refreshAuthorSnapshot: refreshesSnapshot,
+                                              authorSnapshot: snapshot)
                     }
                 }
                 guard let self, !Task.isCancelled, generation == id, state.query == query else { return }
@@ -171,7 +177,8 @@ import Foundation
                     onResetScroll?()
                 }
                 let sentRequest = replacesScope ? OnlineImagePageRequest() : request
-                let page = try await fetchPage(sentRequest, requestFirstPage == .refresh)
+                let pagingSnapshot = requestFirstPage == nil ? state.pixivAuthorSnapshot : nil
+                let page = try await fetchPage(sentRequest, requestFirstPage == .refresh, pagingSnapshot)
                 guard !Task.isCancelled, generation == id, state.query == query else { return }
                 guard library.requestScope(source) == currentScope else { resetScope(); return }
                 var completed = state
@@ -182,6 +189,9 @@ import Foundation
                 }
                 let next = page.next.flatMap { candidate in
                     candidate == sentRequest || completed.seenCursors.contains(candidate) ? nil : candidate
+                }
+                if !background || replacesScope {
+                    completed.pixivAuthorSnapshot = next == nil ? nil : page.pixivAuthorSnapshot
                 }
                 if background && !replacesScope {
                     completed.items = Self.merging(page.items, into: completed.items, appendNew: false)

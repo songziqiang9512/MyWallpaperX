@@ -409,6 +409,23 @@ private struct Checks {
         let refreshedContinuation = try await successClient.page(query: successQuery, request: refreshed.next!)
         expect(refreshedContinuation.items.map(\.artworkID) == ["105", "104", "103", "102", "101"]
             && refreshedContinuation.next == nil, "author refresh continuation uses the new snapshot")
+
+        // The browsing session may abandon the refresh after the client produced
+        // a newer snapshot. Its accepted first page still owns the original IDs.
+        guard let oldCursor = successOld.next, let snapshot = successOld.pixivAuthorSnapshot else {
+            throw OnlineImageError.invalidResponse
+        }
+        let count = FixtureProtocol.requests.count
+        let stillOld = try await successClient.page(query: successQuery, request: oldCursor, authorSnapshot: snapshot)
+        expect(stillOld.items.map(\.artworkID) == ["106", "105", "104", "103", "102", "101"]
+            && stillOld.next == nil && FixtureProtocol.requests.count == count + 1,
+            "a previously accepted author's offset never follows a later warm snapshot")
+        await successClient.replaceSession(session())
+        do {
+            _ = try await successClient.page(query: successQuery, request: oldCursor, authorSnapshot: snapshot)
+            fatalError("an old author page reached a replaced transport")
+        } catch is CancellationError {}
+        expect(FixtureProtocol.requests.count == count + 1, "retired author snapshot never reaches HTTP")
     }
 
     static func checkMixedWireRows(client: PixivClient) async throws {

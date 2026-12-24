@@ -2,14 +2,14 @@ import Foundation
 
 actor PixivClient {
     private var session: WallpaperNetworkSession
-    private var generation: UInt64 = 0
+    private var generation = UUID()
     private var requestActive = false
     private var waitingRequests: [(UUID, CheckedContinuation<Void, Error>)] = []
     private var operations: [UUID: Task<Data, Error>] = [:]
     private var lastRequestStart: TimeInterval = -.infinity
     private var retryNotBefore: TimeInterval = 0
     private let minimumRequestInterval: TimeInterval
-    private var authorSnapshot: (author: String, type: PixivWorkType, ids: [String])?
+    private var authorSnapshot: PixivAuthorPageSnapshot?
 
     init(session: WallpaperNetworkSession? = nil, minimumRequestInterval: TimeInterval = 1) {
         self.session = session ?? Self.anonymousSession()
@@ -18,19 +18,21 @@ actor PixivClient {
 
     /// A session scope change revokes results even if Foundation finishes an old task.
     func replaceSession(_ session: WallpaperNetworkSession) {
-        generation &+= 1
+        generation = UUID()
         for operation in operations.values { operation.cancel() }
         self.session = session
         authorSnapshot = nil
     }
 
     func page(query: PixivQuery, request: OnlineImagePageRequest = .init(),
-              refreshAuthorSnapshot: Bool = false) async throws -> OnlineImagePage {
+              refreshAuthorSnapshot: Bool = false,
+              authorSnapshot: PixivAuthorPageSnapshot? = nil) async throws -> OnlineImagePage {
         guard request.page > 0 else { throw OnlineImageError.invalidResponse }
         if let author = query.authorID, !author.isEmpty {
             return try await authorPage(author: author, query: query, request: request,
-                                        refreshAuthorSnapshot: refreshAuthorSnapshot)
+                                        refreshAuthorSnapshot: refreshAuthorSnapshot, acceptedSnapshot: authorSnapshot)
         }
+        guard authorSnapshot == nil else { throw OnlineImageError.invalidResponse }
         if !query.searchWord.isEmpty {
             let url = try PixivRequestURL.search(query.searchWord, type: query.workType, page: request.page,
                 order: query.order, ai: query.ai, content: query.content)
@@ -82,15 +84,22 @@ actor PixivClient {
     }
 
     private func authorPage(author: String, query: PixivQuery, request: OnlineImagePageRequest,
-                            refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
+                            refreshAuthorSnapshot: Bool,
+                            acceptedSnapshot: PixivAuthorPageSnapshot?) async throws -> OnlineImagePage {
         guard PixivRequestURL.validID(author), (request.offset ?? 0) >= 0 else { throw OnlineImageError.invalidResponse }
         let capturedGeneration = generation
-        let snapshotIDs: [String]
-        let pendingSnapshot: (author: String, type: PixivWorkType, ids: [String])?
-        if !refreshAuthorSnapshot, let snapshot = authorSnapshot,
-           snapshot.author == author, snapshot.type == query.workType {
-            snapshotIDs = snapshot.ids
-            pendingSnapshot = nil
+        let category = query.workType.rawValue
+        if let acceptedSnapshot {
+            guard !refreshAuthorSnapshot, acceptedSnapshot.author == author,
+                  acceptedSnapshot.workType == category else { throw OnlineImageError.invalidResponse }
+            try requireCurrent(acceptedSnapshot.generation)
+        }
+        let selected: PixivAuthorPageSnapshot
+        let mustPublish: Bool
+        if !refreshAuthorSnapshot, let snapshot = acceptedSnapshot ?? authorSnapshot,
+           snapshot.author == author, snapshot.workType == category {
+            selected = snapshot
+            mustPublish = false
         } else {
             let response: PixivAuthorProfile = try await envelope(PixivRequestURL.make(path: "/ajax/user/\(author)/profile/all"))
             try requireCurrent(capturedGeneration)
@@ -98,13 +107,14 @@ actor PixivClient {
             // IDs are opaque: order numeric decimal strings without converting
             // them to a machine-width integer or changing their identity.
             let ids = values.sorted { $0.count == $1.count ? $0 > $1 : $0.count > $1.count }
-            snapshotIDs = ids
-            pendingSnapshot = (author, query.workType, ids)
+            selected = .init(generation: capturedGeneration, author: author, workType: category, ids: ids)
+            mustPublish = true
         }
+        let snapshotIDs = selected.ids
         let total = snapshotIDs.count
         let offset = request.offset ?? 0
         guard offset < total else {
-            if let pendingSnapshot { authorSnapshot = pendingSnapshot }
+            if mustPublish { authorSnapshot = selected }
             return OnlineImagePage(items: [], next: nil, total: total)
         }
         let end = offset + min(24, total - offset)
@@ -117,13 +127,14 @@ actor PixivClient {
         parameters += currentIDs.map { .init(name: "ids[]", value: $0) }
         let response: PixivAuthorWorks = try await envelope(PixivRequestURL.make(path: "/ajax/user/\(author)/profile/illusts", query: parameters))
         try requireCurrent(capturedGeneration)
-        if let pendingSnapshot { authorSnapshot = pendingSnapshot }
+        if mustPublish { authorSnapshot = selected }
         let items = artworks(currentIDs.lazy.compactMap { id in
             guard let value = response.works[id], value.id == id else { return nil }
             return value
         }, query: query, authorBatch: true)
-        return OnlineImagePage(items: items,
-            next: end < total ? .init(page: request.page + 1, offset: end) : nil, total: total)
+        let next = end < total ? OnlineImagePageRequest(page: request.page + 1, offset: end) : nil
+        return OnlineImagePage(items: items, next: next, total: total,
+                               pixivAuthorSnapshot: next == nil ? nil : selected)
     }
 
     private func artworks(_ values: some Sequence<PixivArtworkDTO>, query: PixivQuery, authorBatch: Bool = false) -> [OnlineImageArtwork] {
@@ -195,7 +206,7 @@ actor PixivClient {
         else { waitingRequests.removeFirst().1.resume() }
     }
 
-    private func perform(_ url: URL, session: WallpaperNetworkSession, expectedGeneration: UInt64) async throws -> Data {
+    private func perform(_ url: URL, session: WallpaperNetworkSession, expectedGeneration: UUID) async throws -> Data {
         try requireCurrent(expectedGeneration)
         let now = ProcessInfo.processInfo.systemUptime
         guard now >= retryNotBefore else { throw OnlineImageError.rateLimited }
@@ -229,7 +240,7 @@ actor PixivClient {
         return data
     }
 
-    private func requireCurrent(_ expected: UInt64) throws {
+    private func requireCurrent(_ expected: UUID) throws {
         guard expected == generation else { throw CancellationError() }
     }
 
