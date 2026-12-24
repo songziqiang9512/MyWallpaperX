@@ -170,6 +170,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_ordinary_inline_hover_keeps_nonapplicable_and_quoted_rules_inactive(self) -> None:
         self.scenario("ordinary-inline-hover")
 
+    def test_canceled_pointer_round_keeps_activation_events(self) -> None:
+        self.scenario("pointer-compatibility-round")
+
     def test_font_import_recovery_ignores_authored_false_media(self) -> None:
         self.scenario("deferred-font-import-media")
 

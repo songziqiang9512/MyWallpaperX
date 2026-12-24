@@ -379,6 +379,7 @@ enum Scenarios {
         case "f40": try await domContentLoadedListenerIdentity()
         case "dcl-event-type": try await domListenerTypeConversion()
         case "ordinary-inline-hover": try await ordinaryInlineHoverStyles()
+        case "pointer-compatibility-round": try await canceledPointerKeepsActivation()
         case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "audio-output": try await audioOutputVolume()

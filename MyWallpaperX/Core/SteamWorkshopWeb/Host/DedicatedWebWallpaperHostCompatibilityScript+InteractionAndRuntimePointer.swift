@@ -341,38 +341,64 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       const buttonValue = Number(button || 0);
       const buttonsValue = Number(buttons || 0);
       const pointerIdValue = Math.max(1, Number(pointerId || 1));
+      const mouseType = String(type);
       const wallpaperState = window.__myWallpaperState || (window.__myWallpaperState = { captureTarget: null, captureButtons: 0 });
+      // Only a first physical button establishes the mouse compatibility round.
+      const firstDown = mouseType === 'pointerdown' && buttonsValue !== 0 &&
+          (buttonsValue & (buttonsValue - 1)) === 0;
+      let suppressCompatibilityMouse = wallpaperState.suppressCompatibilityMouse === true;
+      if (firstDown || mouseType === 'pointercancel' || buttonsValue === 0) {
+        if (suppressCompatibilityMouse) wallpaperState.suppressCompatibilityMouse = false;
+        if (wallpaperState.pendingCompatibilityPress) wallpaperState.pendingCompatibilityPress = null;
+        if (firstDown) suppressCompatibilityMouse = false;
+      }
       let target = wallpaperState.captureTarget || document.elementFromPoint(clientX, clientY) || document.body || document.documentElement;
       if (!target) return;
-      window.__myWallpaperUpdateHoverTarget(target, mouseEventInitBase(clientX, clientY, buttonValue, buttonsValue));
-      if (shouldDeferButtonedPointerEvent(type, target)) {
-        hostLogger?.post('pointer.defer', `${String(type)} target=${target.tagName || 'unknown'} id=${target.id || ''}`.trim());
-        if (String(type) === 'pointerup' || String(type) === 'pointercancel' || buttonsValue === 0) {
-          wallpaperState.captureTarget = null;
-          wallpaperState.captureButtons = 0;
-          wallpaperState.dragArmed = false;
-          wallpaperState.dragging = false;
-          wallpaperState.dragDataTransfer = null;
-        }
-        return;
-      }
       const mouseEventInit = mouseEventInitBase(clientX, clientY, buttonValue, buttonsValue);
       let pointerEvent = null;
-      if (pointerLikeTypes.has(String(type)) && typeof PointerEvent === 'function') {
-        pointerEvent = new PointerEvent(String(type), {
-          ...mouseEventInit,
-          pointerId: pointerIdValue,
-          pointerType: 'mouse',
-          isPrimary: true
-        });
-      } else if (typeof MouseEvent === 'function') {
-        pointerEvent = new MouseEvent(String(type), mouseEventInit);
+      try {
+        if (firstDown) wallpaperState.pendingCompatibilityPress = mouseEventInit;
+        window.__myWallpaperUpdateHoverTarget(target, mouseEventInit);
+        if (shouldDeferButtonedPointerEvent(mouseType, target)) {
+          hostLogger?.post('pointer.defer', `${mouseType} target=${target.tagName || 'unknown'} id=${target.id || ''}`.trim());
+          if (mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) {
+            wallpaperState.captureTarget = null;
+            wallpaperState.captureButtons = 0;
+            wallpaperState.dragArmed = false;
+            wallpaperState.dragging = false;
+            wallpaperState.dragDataTransfer = null;
+          }
+          return;
+        }
+        const usePointerEvent = pointerLikeTypes.has(mouseType) && typeof PointerEvent === 'function';
+        if (usePointerEvent) {
+          pointerEvent = new PointerEvent(mouseType, {
+            ...mouseEventInit,
+            pointerId: pointerIdValue,
+            pointerType: 'mouse',
+            isPrimary: true
+          });
+        } else if (typeof MouseEvent === 'function') {
+          pointerEvent = new MouseEvent(mouseType, mouseEventInit);
+        }
+        if (pointerEvent) {
+          enrichMouseLikeEvent(pointerEvent, target, clientX, clientY);
+          if (firstDown && usePointerEvent) {
+            // A synchronous author callback can finish this round or start another.
+            suppressCompatibilityMouse = target.dispatchEvent(pointerEvent) === false;
+            if (suppressCompatibilityMouse && wallpaperState.pendingCompatibilityPress === mouseEventInit) {
+              wallpaperState.suppressCompatibilityMouse = true;
+            }
+          } else {
+            target.dispatchEvent(pointerEvent);
+          }
+        }
+      } finally {
+        if (firstDown && wallpaperState.pendingCompatibilityPress === mouseEventInit) {
+          wallpaperState.pendingCompatibilityPress = null;
+        }
       }
-      if (pointerEvent) {
-        enrichMouseLikeEvent(pointerEvent, target, clientX, clientY);
-        target.dispatchEvent(pointerEvent);
-      }
-      if (String(type) === 'pointerdown' && buttonsValue !== 0) {
+      if (mouseType === 'pointerdown' && buttonsValue !== 0) {
         wallpaperState.captureTarget = target;
         wallpaperState.captureButtons = buttonsValue;
         if (target && typeof target.setPointerCapture === 'function' && pointerEvent && typeof pointerEvent.pointerId === 'number') {
@@ -385,8 +411,8 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         wallpaperState.dragStartY = clientY;
         wallpaperState.dragDataTransfer = null;
       }
-      const mouseTypeName = pointerToMouseType[String(type)];
-      if (String(type) === 'pointermove' && wallpaperState.captureTarget && typeof DragEvent === 'function') {
+      const mouseTypeName = pointerToMouseType[mouseType];
+      if (mouseType === 'pointermove' && wallpaperState.captureTarget && typeof DragEvent === 'function') {
         if (wallpaperState.dragArmed === true && wallpaperState.dragging !== true) {
           const deltaX = clientX - Number(wallpaperState.dragStartX || 0);
           const deltaY = clientY - Number(wallpaperState.dragStartY || 0);
@@ -417,15 +443,17 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
           } catch (_) {}
         }
       }
-      if (mouseTypeName && typeof MouseEvent === 'function') {
+      if (mouseTypeName && (!suppressCompatibilityMouse ||
+          (mouseType !== 'pointerdown' && mouseType !== 'pointerup' &&
+           (mouseType !== 'pointermove' || buttonsValue === 0))) && typeof MouseEvent === 'function') {
         const mouseEvent = enrichMouseLikeEvent(new MouseEvent(mouseTypeName, mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(mouseEvent);
       }
-      if (String(type) === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 0 && typeof MouseEvent === 'function') {
         const clickEvent = enrichMouseLikeEvent(new MouseEvent('click', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(clickEvent);
       }
-      if ((String(type) === 'pointerup' || String(type) === 'pointercancel' || buttonsValue === 0) &&
+      if ((mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) &&
           wallpaperState.captureTarget && wallpaperState.dragging === true && typeof DragEvent === 'function') {
         try {
           const dragDataTransfer = wallpaperState.dragDataTransfer;
@@ -433,7 +461,7 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
             'dragend',
             wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
           ));
-          if (String(type) === 'pointerup') {
+          if (mouseType === 'pointerup') {
             wallpaperState.captureTarget.dispatchEvent(new DragEvent(
               'drop',
               wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
@@ -441,7 +469,7 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
           }
         } catch (_) {}
       }
-      if (String(type) === 'pointerup' || String(type) === 'pointercancel' || buttonsValue === 0) {
+      if (mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) {
         if (target && typeof target.releasePointerCapture === 'function' && pointerEvent && typeof pointerEvent.pointerId === 'number') {
           try { target.releasePointerCapture(pointerEvent.pointerId); } catch (_) {}
         }
@@ -451,11 +479,11 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         wallpaperState.dragging = false;
         wallpaperState.dragDataTransfer = null;
       }
-      if (String(type) === 'pointerup' && buttonValue === 1 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 1 && typeof MouseEvent === 'function') {
         const auxClickEvent = enrichMouseLikeEvent(new MouseEvent('auxclick', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(auxClickEvent);
       }
-      if (String(type) === 'pointerup' && buttonValue === 2 && typeof MouseEvent === 'function') {
+      if (mouseType === 'pointerup' && buttonValue === 2 && typeof MouseEvent === 'function') {
         const contextMenuEvent = enrichMouseLikeEvent(new MouseEvent('contextmenu', mouseEventInit), target, clientX, clientY);
         target.dispatchEvent(contextMenuEvent);
       }

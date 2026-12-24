@@ -139,6 +139,69 @@ extension Scenarios {
         expect(passed == true, "ordinary inline hover paints without enabling print or reinterpreting a quoted selector")
     }
 
+    static func canceledPointerKeepsActivation() async throws {
+        let host = PageHost(html: #"""
+        <style>
+          body { margin: 0; }
+          button { position: absolute; top: 10px; height: 36px; width: 65px; }
+          #normal { left: 10px; } #cancel { left: 95px; } #passive { left: 180px; }
+        </style>
+        <button id="normal">Normal</button><button id="cancel">Cancel</button><button id="passive">Passive</button>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const normal = document.getElementById('normal');
+          const cancel = document.getElementById('cancel');
+          const passive = document.getElementById('passive');
+          cancel.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault(); });
+          passive.addEventListener('pointerdown', event => event.preventDefault(), { passive: true });
+          const seen = [];
+          for (const target of [normal, cancel, passive]) {
+            for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel',
+                               'mousedown', 'mousemove', 'mouseup', 'click', 'auxclick', 'contextmenu']) {
+              target.addEventListener(type, () => seen.push(type));
+            }
+          }
+          function send(target, type, button, buttons, pointer = 1) {
+            const rect = target.getBoundingClientRect();
+            window.__myWallpaperDispatchMouseEvent(type,
+              (rect.left + rect.width / 2) / window.innerWidth, (rect.top + rect.height / 2) / window.innerHeight,
+              button, buttons, pointer);
+          }
+          const read = () => seen.splice(0).join(' ');
+          const click = target => {
+            send(target, 'pointerdown', 0, 1);
+            send(target, 'pointermove', -1, 1);
+            send(target, 'pointerup', 0, 0);
+            return read();
+          };
+          const ordinary = 'pointerdown mousedown pointermove mousemove pointerup mouseup click';
+          if (click(normal) !== ordinary || click(cancel) !== 'pointerdown pointermove pointerup click' ||
+              click(passive) !== ordinary) return false;
+          send(cancel, 'pointerdown', 0, 1);
+          send(cancel, 'pointerdown', 2, 3, 2);
+          send(cancel, 'pointerup', 0, 2);
+          send(cancel, 'pointermove', -1, 2, 2);
+          send(cancel, 'pointerup', 2, 0, 2);
+          if (read() !== 'pointerdown pointerdown pointerup click pointermove pointerup contextmenu') return false;
+          send(cancel, 'pointerdown', 2, 2, 2);
+          send(cancel, 'pointerdown', 0, 3);
+          send(cancel, 'pointerup', 0, 2);
+          send(cancel, 'pointerup', 2, 0, 2);
+          if (read() !== 'pointerdown mousedown pointerdown mousedown pointerup mouseup click pointerup mouseup contextmenu') return false;
+          send(cancel, 'pointerdown', 0, 1);
+          send(cancel, 'pointercancel', 0, 0);
+          if (read() !== 'pointerdown pointercancel' || click(normal) !== ordinary) return false;
+          send(normal, 'pointerdown', 1, 4, 3);
+          send(normal, 'pointerup', 1, 0, 3);
+          return read() === 'pointerdown mousedown pointerup mouseup auxclick';
+        })()
+        """#) as? Bool
+        expect(passed == true, "only the first canceled pointerdown suppresses the round's compatibility mouse events")
+    }
+
     static func domListenerTypeConversion() async throws {
         let host = PageHost(html: #"""
         <div class="slider-container" id="first"><span class="slider"></span></div>
