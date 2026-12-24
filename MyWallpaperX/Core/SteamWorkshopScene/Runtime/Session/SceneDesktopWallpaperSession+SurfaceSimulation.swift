@@ -25,7 +25,8 @@ extension SceneDesktopWallpaperSession.Surface {
     }
 
     func updateSimulation(
-        timing: SceneFrameTiming, renderFrameInterval: TimeInterval? = nil, dynamicValues: SceneDynamicSnapshot,
+        timing: SceneFrameTiming, renderFrameInterval: TimeInterval? = nil,
+        renderTiming: SceneFrameTiming? = nil, dynamicValues: SceneDynamicSnapshot,
         propertyRevision: UInt64?,
         puppetAnimationFrame: ScenePuppetAnimationPlaybackRuntime.FrameSnapshot,
         spriteTimes: [Int: Float],
@@ -41,7 +42,7 @@ extension SceneDesktopWallpaperSession.Surface {
             puppetPlaybackStates[id]?.apply(scriptBoneMutations: mutations)
         }
         let frameContext = metalView.makeSmoothedFrameContext(
-            timing: timing, dynamicValues: dynamicValues, materialFunctionMutations: materialFunctionMutations,
+            timing: renderTiming ?? timing, dynamicValues: dynamicValues, materialFunctionMutations: materialFunctionMutations,
             audioSpectrum: audioSpectrum, advancesParallax: true
         )
         let spriteAnimationPlaybackTimes = spriteTimes

@@ -437,6 +437,83 @@ class SceneFramePresentationIntegrationTests(unittest.TestCase):
                 self.assertGreater(magenta, 0.005, reason)
                 self.assertLess(cyan, 0.001, reason)
 
+    def test_paused_added_screen_reuses_consumed_shader_time(self):
+        from script.tests.scene.test_scene_authored_sampling_integration import solid_texture
+        from script.web.web_benchmark_capture import png_rgb_pixels
+
+        with tempfile.TemporaryDirectory(prefix="mwx-paused-render-clock-") as temporary:
+            root = Path(temporary)
+            content, home, evidence = root / "content", root / "home", root / "evidence"
+            content.mkdir()
+            home.mkdir()
+            (content / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))
+            scene = {"version": 3, "general": {"orthogonalprojection": {"width": 128, "height": 128}},
+                "objects": [{"id": 5, "name": "Owned authored shader clock", "image": "models/clock.json",
+                    "origin": "64 64 0", "size": "48 48",
+                    "effects": [{"id": 11, "file": "effects/owned_clock/effect.json", "visible": True}]}]}
+            mat = {"passes": [{"shader": "owned_clock", "textures": [None], "blending": "normal",
+                "depthtest": "disabled", "depthwrite": "disabled", "cullmode": "nocull"}]}
+            vertex = b"""attribute vec3 a_Position;
+attribute vec2 a_TexCoord;
+varying vec2 v_TexCoord;
+void main(){gl_Position=vec4(a_Position,1.0);v_TexCoord=a_TexCoord;}
+"""
+            fragment = b"""uniform sampler2D g_Texture0;
+uniform float g_Time;
+uniform float g_Daytime;
+uniform float g_Frametime;
+varying vec2 v_TexCoord;
+void main() {
+    vec4 c = texSample2D(g_Texture0, v_TexCoord);
+    float t = step(2048.0, g_Time);
+    float d = step(0.5, g_Daytime);
+    float f = step(0.001, g_Frametime);
+    gl_FragColor = vec4(c.rgb * vec3(1.0 - t, d + f, t), c.a);
+}
+"""
+            (content / "scene.pkg").write_bytes(make_package([
+                ("scene.json", json.dumps(scene).encode()),
+                ("models/clock.json", b'{"material":"materials/clock.json"}'),
+                ("materials/clock.json", b'{"passes":[{"shader":"genericimage","textures":["materials/white.tex"]}]}'),
+                ("materials/white.tex", solid_texture((255, 255, 255))),
+                ("effects/owned_clock/effect.json", b'{"passes":[{"material":"materials/owned_clock.json"}]}'),
+                ("materials/owned_clock.json", json.dumps(mat).encode()),
+                ("shaders/owned_clock.vert", vertex), ("shaders/owned_clock.frag", fragment),
+            ]))
+            env = {key: value for key, value in os.environ.items() if not key.startswith("MWX_SCENE_DEBUG_")}
+            # This is an ordinary g_Time consumer; freezing its value far from
+            # the real elapsed clock makes the original new-screen path reliably red.
+            env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TZ="UTC",
+                MWX_SCENE_GENERIC_SHADER_CACHE=str(root / "shader-cache"),
+                MWX_SCENE_DEBUG_SURFACE_COUNT="2", MWX_SCENE_DEBUG_SURFACE_INITIAL_INDICES="0",
+                MWX_SCENE_DEBUG_SURFACE_TARGET_INDICES="0,1", MWX_SCENE_DEBUG_SURFACE_REBUILD_AFTER="1.5",
+                MYWALLPAPERX_SCENE_DEBUG_SCENE_TIME="4096", MYWALLPAPERX_SCENE_DEBUG_WALL_DATE="2000-01-01T18:00:00Z")
+            command = [str(self.app), "--mwx-debug-scene-root", str(content),
+                "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "6",
+                "--mwx-debug-scene-start-paused", "--mwx-debug-scene-after-snapshot-delay", "1.1"]
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+            log = result.stderr
+            self.assertEqual(result.returncode, 0, log[-5000:])
+            self.assertRegex(log, r"phase=ready [^\n]*surfaces=1 ")
+            self.assertIn("phase=surface-reconciliation state=changed accepted=true surfacesBefore=1 surfacesAfter=2", log)
+            self.assertRegex(log, r"phase=stopped surfacesBefore=2 surfacesAfter=0[^\n]*gpuDrained=true")
+            observed = load_reconciliation_snapshots(evidence)
+            targets = {str(row["displayID"]) for row in observed["before"]["requestedTopology"]}
+            before, after, _ = assert_retained_surfaces(self, observed, 1, paused=True, target_displays=targets)
+            original = next(iter(before["surfacesByDisplay"]))
+            newcomer, = targets - {original}
+            reasons = {"surface-rebuild-after": original, f"surface-added-{newcomer}": newcomer}
+            receipts = capture_receipts(self, log, {reason: (display, after["surfacesByDisplay"][display]["surfaceIdentity"])
+                for reason, display in reasons.items()})
+            for reason, (_, receipt) in receipts.items():
+                self.assertEqual((receipt["frameIndex"], receipt["gpuStatus"]), (0, "completed"), receipt)
+                decoded = png_rgb_pixels(evidence / f"scene-{reason}-window.png")
+                self.assertIsNotNone(decoded, reason)
+                width, height, rows = decoded
+                offset = (width // 2) * 3
+                color = tuple(rows[height // 2][offset:offset + 3])
+                self.assertTrue(all(abs(a - b) <= 4 for a, b in zip(color, (0, 255, 255))), (reason, color))
+
     def test_missing_drawable_keeps_peer_playing_and_recovers_latest(self):
         log, completed = self.run_scene(2, {"MWX_SCENE_DEBUG_DRAWABLE_UNAVAILABLE_FRAMES": "2"})
         missing = re.findall(r"phase=drawable-unavailable frame=(\d+) surface=(\d+)", log)

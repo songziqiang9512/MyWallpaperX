@@ -632,16 +632,29 @@ extension SceneDesktopWallpaperSession {
             layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime)
         // All cadence frames share one sample before next-frame commands.
         // A frame seeded by hot-add (no property revision) is not that sample.
-        if sceneClock.isPaused, !spriteTimes.isEmpty,
+        let renderTiming: SceneFrameTiming?
+        if sceneClock.isPaused,
            let sharedSample = surfaces.values.lazy.compactMap(\.simulationFrame).first(where: {
                $0.propertyRevision != nil && $0.timing.frameIndex == timing.frameIndex
            }) {
-            for id in surface.metalView.spriteAnimationLayerIDs where spriteTimes[id] != nil {
-                if let time = sharedSample.spriteTimes[id] { spriteTimes[id] = time }
+            let shared = sharedSample.context.timing
+            // Match the consumed visual clock without reusing its elapsed step
+            // or its host timestamp (the new surface still prepares media now).
+            renderTiming = .init(frameIndex: timing.frameIndex, hostTime: timing.hostTime,
+                sceneTime: shared.sceneTime, rawFrameTime: timing.rawFrameTime,
+                simulationFrameTime: timing.simulationFrameTime,
+                droppedFrameTime: timing.droppedFrameTime, wallDate: shared.wallDate)
+            if !spriteTimes.isEmpty {
+                for id in surface.metalView.spriteAnimationLayerIDs where spriteTimes[id] != nil {
+                    if let time = sharedSample.spriteTimes[id] { spriteTimes[id] = time }
+                }
             }
+        } else {
+            renderTiming = nil
         }
         // A rebuilt surface can seed an older committed snapshot while paused.
-        surface.updateSimulation(timing: timing, dynamicValues: dynamicValues, propertyRevision: nil,
+        surface.updateSimulation(timing: timing, renderTiming: renderTiming,
+            dynamicValues: dynamicValues, propertyRevision: nil,
             puppetAnimationFrame: animationFrame, spriteTimes: spriteTimes,
             layerTopology: topology, mediaThumbnail: media, mediaInputGeneration: mediaInputGeneration,
             audioSpectrum: presentation.listensToAudio ? SceneAudioSpectrumInbox.shared.prepareFrame().snapshot : .silent)
