@@ -442,7 +442,7 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(await cache.cachedEncodedSource(for: joinURL)?.data == data && cache.readyImage(for: joinURL, request: thumbnailTarget(512)) === joinedImage,
             "same-data HTTP join did not ensure raw before ready")
 
-        let oldRawURL = url("cached-old-must-not-rewrite-new-HTTP")
+        let oldRawURL = url("cached-old-must-not-rewrite-new-HTTP-or-ready-image")
         await cache.store(ThumbnailEncodedSource(data), for: oldRawURL, generation: generation)
         let rawBefore = ControlledThumbnailProtocol.state.storeAudit(oldRawURL).count
         let oldEntered = DispatchSemaphore(value: 0), oldRelease = DispatchSemaphore(value: 0)
@@ -454,7 +454,8 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         let freshHTTP = Task { await cache.image(for: oldRawURL, request: thumbnailTarget(256), priority: .visible) }
         try await eventually("new HTTP B after raw eviction") { ControlledThumbnailProtocol.state.count(oldRawURL) == 1 }
         ControlledThumbnailProtocol.state.deliver(oldRawURL, data: replacement)
-        try expect(await freshHTTP.value?.size == NSSize(width: 64, height: 36), "new HTTP input joined old cached Data")
+        let newImage = await freshHTTP.value
+        try expect(newImage?.size == NSSize(width: 64, height: 36), "new HTTP input joined old cached Data")
         try expect(await cache.cachedEncodedSource(for: oldRawURL)?.data == replacement, "HTTP B did not store before its final callback")
         oldRelease.signal()
         try expect(await cachedOld.value?.size == NSSize(width: 256, height: 144), "cached A lost its independent old input")
@@ -462,6 +463,12 @@ nonisolated private func holdProbe(_ entered: DispatchSemaphore, release: Dispat
         try expect(await cache.cachedEncodedSource(for: oldRawURL)?.data == replacement
             && ControlledThumbnailProtocol.state.storeAudit(oldRawURL).count - rawBefore == 1,
             "late cached A rewrote newer HTTP B raw data")
+        let sameCrop = thumbnailTarget(256)
+        try expect(cache.readyImage(for: oldRawURL, request: sameCrop) === newImage,
+            "late cached A replaced the decoded warm result of accepted HTTP B")
+        try expect(await cache.image(for: oldRawURL, request: sameCrop, priority: .visible) === newImage
+            && ControlledThumbnailProtocol.state.count(oldRawURL) == 1,
+            "the next visible consumer took stale decoded pixels or needlessly repeated HTTP")
 
         let warmStore = ThumbnailCache(namespace: "online-held-warm-" + UUID().uuidString)
         for operation in ["clear", "prefix"] {

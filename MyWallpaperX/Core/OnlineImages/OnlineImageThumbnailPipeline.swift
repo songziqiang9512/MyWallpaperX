@@ -403,6 +403,7 @@ actor OnlineImageThumbnailCache {
     func store(_ input: ThumbnailEncodedSource, for url: URL, generation: Int, scopeID: String? = nil) {
         guard generation == cacheGeneration else { return }
         let key = url.absoluteString as NSString
+        preparedImages.acceptPreparedSource(forKey: url.absoluteString, signature: input.signature)
         memCache.setObject(input, forKey: key, cost: input.data.count)
         registerRaw(url, scopeID: scopeID)
         let file = cacheFile(for: url)

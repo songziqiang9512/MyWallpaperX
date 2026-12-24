@@ -108,6 +108,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         }
         // Invalidation revokes this request's cache permission; joining cannot restore it.
         var allowsCaching = true
+        var matchesPublishedSource = true
         var sourceDataKey: String?
         var onPriorityPromotion: (@Sendable () -> Void)?
         var task: Task<Void, Never>?
@@ -624,7 +625,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         if request.allowsCaching {
             if let rawStaged, let sourceDataURL { _ = rename(rawStaged.path, sourceDataURL.path) }
             if let staged, let outputURL { _ = rename(staged.path, outputURL.path) }
-            if let display {
+            if let display, request.matchesPublishedSource {
                 failureCache?.removeObject(forKey: key as NSString)
                 imageCache.setObject(display.image, forKey: key as NSString, cost: display.cost,
                     pixels: display.pixels, nativeSize: display.nativeSize, crop: display.crop, signature: signature,
@@ -632,7 +633,8 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
             } else if cachesFailure { failureCache?.setObject(NSNumber(value: true), forKey: key as NSString) }
         }
         let completions: [(NSImage?) -> Void]
-        if display != nil {
+        let canReuse = display != nil && request.matchesPublishedSource
+        if canReuse {
             request.publishedImage = displayImage
             completions = Array(request.imageCompletions.values)
             request.imageCompletions.removeAll()
@@ -641,7 +643,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         }
         lock.unlock()
         completions.forEach { $0(displayImage) }
-        if display != nil {
+        if canReuse {
             lock.lock()
             let allowsPersistence = requests[requestKey] === request && request.allowsCaching
             lock.unlock()
@@ -797,6 +799,16 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         try? FileManager.default.removeItem(at: diskCacheURL(for: key))
     }
 
+    /// Existing waiters keep their pixels, but only the accepted raw source can refill ready variants.
+    func acceptPreparedSource(forKey key: String, signature: Data) {
+        lock.lock(); defer { lock.unlock() }
+        for (requestKey, request) in requests {
+            if case let .image(source, _, current?) = requestKey, source == key {
+                request.matchesPublishedSource = current == signature
+            }
+        }
+    }
+
     /// Scope invalidation only retires matching image requests and ready pixels.
     func removeImages(withKeyPrefix prefix: String, cancelInFlight: Bool = false) {
         lock.lock()
@@ -846,7 +858,8 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
 
     private func inFlightReadyImage(key: String, target: ThumbnailRequest?, signature: Data? = nil) -> NSImage? {
         lock.lock(); defer { lock.unlock() }
-        guard let request = requests[.image(key, target, signature)], request.allowsCaching else { return nil }
+        guard let request = requests[.image(key, target, signature)], request.allowsCaching,
+              request.matchesPublishedSource else { return nil }
         return request.publishedImage
     }
 
