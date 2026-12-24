@@ -242,6 +242,41 @@ import Foundation
 
     static func main() throws {
         var output = candidateValueCases()
+        let resourceStates: [(String, SceneDeferredBaseImageStatus, SceneDeferredBaseImageStatus)] = [
+            ("imageFailure", .failed("image"), .loading),
+            ("atlasFailure", .loading, .failed("atlas")),
+            ("bothReady", .ready, .ready),
+        ]
+        for (name, image, atlas) in resourceStates {
+            let (session, resources, _) = make()
+            resources.atlasSelection = [1: [3]]
+            let accepted = apply(session, ["A": .string("on")])
+            session.promotePendingDeferredLayerVisibilityIfReady()
+            let waiting = snapshot(session, resources)
+            let previousViews = session.surfaces.values.map(\.metalView)
+            if name == "bothReady" {
+                // The old cohort was removed while decoding. Adopt only into the
+                // actual surfaces, including replacement at the same display IDs.
+                installSurfaces(session, FixtureAdoption())
+            }
+            resources.statuses[11] = image
+            resources.atlasStatus = atlas
+            session.promotePendingDeferredLayerVisibilityIfReady()
+            output[name] = ["accepted": accepted, "waiting": waiting,
+                "final": snapshot(session, resources), "atlasTrace": resources.atlasTrace,
+                "previousViewAttempts": previousViews.map(\.attempts)]
+        }
+        do {
+            let (session, resources, _) = make()
+            resources.atlasSelection = [1: [3]]
+            let show = apply(session, ["A": .string("on")])
+            let cancel = apply(session, ["A": .string("off")])
+            resources.statuses[11] = .ready
+            resources.atlasStatus = .ready
+            session.promotePendingDeferredLayerVisibilityIfReady()
+            output["cancelledAtlas"] = ["accepted": [show, cancel],
+                "final": snapshot(session, resources), "atlasTrace": resources.atlasTrace]
+        }
         do {
             let (session, resources, _) = make()
             let first = apply(session, ["A": .string("on")])

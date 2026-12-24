@@ -18,6 +18,9 @@ final class FixtureResources {
     let deferredLayerIDs: Set<Int>
     var statuses: [Int: SceneDeferredBaseImageStatus]
     var requests: [(layerID: Int, generation: UInt64)] = []
+    var atlasSelection: [Int: Set<UInt32>] = [:]
+    var atlasStatus: SceneDeferredBaseImageStatus = .loading
+    var atlasTrace: [String] = []
 
     init(deferredLayerIDs: Set<Int> = [11, 22]) {
         self.deferredLayerIDs = deferredLayerIDs
@@ -34,11 +37,21 @@ final class FixtureResources {
         statuses[layerID] ?? .notDeferred
     }
     func conditionalSelections(values: [String: SceneUserPropertyValue], changedKeys: Set<String>)
-        -> [Int: Set<UInt32>] { [:] }
-    func requestConditionalAtlases(_ selections: [Int: Set<UInt32>], generation: UInt64) {}
-    func conditionalStatus(generation: UInt64) -> SceneDeferredBaseImageStatus { .notDeferred }
+        -> [Int: Set<UInt32>] {
+        changedKeys.contains("A") && values["A"] == .string("on") ? atlasSelection : [:]
+    }
+    func requestConditionalAtlases(_ selections: [Int: Set<UInt32>], generation: UInt64) {
+        atlasTrace.append("request:\(generation)")
+    }
+    func conditionalStatus(generation: UInt64) -> SceneDeferredBaseImageStatus {
+        atlasTrace.append("status:\(generation)")
+        return atlasStatus
+    }
     @discardableResult
-    func finishConditionalAtlases(generation: UInt64, commit: Bool) -> FixtureConditionalUpdates { .init() }
+    func finishConditionalAtlases(generation: UInt64, commit: Bool) -> FixtureConditionalUpdates {
+        atlasTrace.append("finish:\(generation):\(commit)")
+        return .init()
+    }
 }
 
 final class FixtureAdoption {

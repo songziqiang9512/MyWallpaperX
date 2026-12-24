@@ -158,6 +158,27 @@ class SceneDeferredPropertyIntentTests(unittest.TestCase):
         self.assertEqual(result["noSurface"]["views"], [])
         self.assert_committed(result["final"], [True, True], [11, 22])
 
+    def test_mixed_atlas_and_image_await_both_but_either_failure_ends_the_transaction(self) -> None:
+        for name in ("imageFailure", "atlasFailure", "bothReady"):
+            with self.subTest(name=name):
+                result = self.result[name]
+                self.assertTrue(result["accepted"])
+                self.assertIsNotNone(result["waiting"]["pending"])
+                self.assertEqual(result["waiting"]["visible"], [False, False])
+                self.assertTrue(all(view["attempts"] == 0 for view in result["waiting"]["views"]))
+                ready = name == "bothReady"
+                self.assertEqual(result["atlasTrace"], ["request:1", "status:1", "status:1",
+                    f"finish:1:{str(ready).lower()}"])
+                self.assert_committed(result["final"], [ready, False], [11] if ready else [])
+                self.assertEqual(result["previousViewAttempts"], [0, 0])
+
+    def test_cancelled_mixed_intent_ignores_later_resource_readiness(self) -> None:
+        result = self.result["cancelledAtlas"]
+        self.assertEqual(result["accepted"], [True, True])
+        self.assertEqual(result["atlasTrace"], ["request:1", "finish:1:false"])
+        self.assert_committed(result["final"], [False, False], [])
+        self.assertEqual(result["final"]["revision"], 0)
+
     def test_partial_surface_adoption_rolls_back_and_retry_commits_all(self) -> None:
         result = self.result["adoptionRollback"]
         self.assertTrue(result["accepted"])

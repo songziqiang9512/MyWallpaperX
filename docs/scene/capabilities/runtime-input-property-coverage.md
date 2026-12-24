@@ -28,6 +28,8 @@ BindingProgram 在构造/解码时形成验证结果与索引；LaunchContext.li
 
 property key、原始 value、Combo value 和 condition 始终使用作者数据；本地化只作用于显示标题与选项 label，不回写运行输入。作者 text/group 是只读说明，unsupported 类型不生成可写运行能力。面板以已接纳的 effective value 显示当前值，fallback、用户 override 与资源替换状态分别保留；条件隐藏控件不删除其输入。资源更新沿原选择/准备/发布事务处理，失败保原选择，不把 UI 临时编辑值冒充热更新已生效。
 
+条件图层热更从本次变更键的已验证绑定查找需要延后供图的可见层；没有这类图时不扫描绑定目录。原待发布批按原顺序读各图和同代 atlas 状态，不再构造中间状态列表。仍以首个失败结束批次，未全部就绪或没有 Surface 不采用；真正采用后的回滚、共享键及失败保旧合同不变。
+
 | 用户属性 | 当前消费与边界 |
 |---|---|
 | Checkbox、Slider、Color、Combo、Text | 保定义、类型、默认值、显示条件及真实绑定；颜色值与显示色彩空间分开 |

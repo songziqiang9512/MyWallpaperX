@@ -312,20 +312,19 @@ extension SceneDesktopWallpaperSession {
         userValues: [SceneDynamicTarget: SceneDynamicValue],
         changedPropertyKeys: Set<String>
     ) -> Set<Int> {
-        let deferredLayerIDs = context.preparedDeviceResources.baseImages
-            .deferredLayerIDs
-        return Set(
-            context.liveState.program.instructions.compactMap {
-                instruction -> Int? in
-                guard changedPropertyKeys.contains(instruction.propertyKey),
-                      instruction.condition != nil,
-                      case let .layer(layerID, .visibility) = instruction.target,
+        let deferredLayerIDs = context.preparedDeviceResources.baseImages.deferredLayerIDs
+        guard !deferredLayerIDs.isEmpty else { return [] }
+        let instructions = context.liveState.program.instructionsByPropertyKey
+        var selected: Set<Int> = []
+        for key in changedPropertyKeys {
+            for instruction in instructions[key] ?? [] where instruction.condition != nil {
+                guard case let .layer(layerID, .visibility) = instruction.target,
                       deferredLayerIDs.contains(layerID),
-                      case .bool(true)? = userValues[instruction.target]
-                else { return nil }
-                return layerID
+                      case .bool(true)? = userValues[instruction.target] else { continue }
+                selected.insert(layerID)
             }
-        )
+        }
+        return selected
     }
 
     func promotePendingDeferredLayerVisibilityIfReady() {
@@ -333,16 +332,19 @@ extension SceneDesktopWallpaperSession {
               var context = launchContext,
               context.recordID == pending.recordID else { return }
         let resources = context.preparedDeviceResources.baseImages
-        var statuses = pending.layerIDs.map {
-            resources.deferredStatus(for: $0)
+        var failure: String?
+        var allReady = true
+        func observe(_ status: SceneDeferredBaseImageStatus) {
+            if status != .ready { allReady = false }
+            if failure == nil, case let .failed(code) = status { failure = code }
+        }
+        for layerID in pending.layerIDs {
+            observe(resources.deferredStatus(for: layerID))
         }
         if pending.hasConditionalAtlases {
-            statuses.append(resources.conditionalStatus(generation: pending.generation))
+            observe(resources.conditionalStatus(generation: pending.generation))
         }
-        if let failure = statuses.compactMap({ status -> String? in
-            guard case let .failed(code) = status else { return nil }
-            return code
-        }).first {
+        if let failure {
             if pending.hasConditionalAtlases {
                 resources.finishConditionalAtlases(generation: pending.generation, commit: false)
             }
@@ -356,7 +358,7 @@ extension SceneDesktopWallpaperSession {
 #endif
             return
         }
-        guard statuses.allSatisfy({ $0 == .ready }), !surfaces.isEmpty else {
+        guard allReady, !surfaces.isEmpty else {
             return
         }
         var adoptedSurfaces: [Surface] = []
