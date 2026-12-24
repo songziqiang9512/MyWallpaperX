@@ -346,6 +346,31 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
             checks["online-image-manifest-record-admits-recovery-without-favorite-membership-or-history-" + source.rawValue] = manifestOnly != nil
                 && manifestMenu?.items.map(\.title) == ["重新下载", "查看原网页"]
                 && library.retries == [record.id.reference, record.id.reference] && workspace.plays.isEmpty
+
+            let localURL = URL(fileURLWithPath: "/isolated/" + source.displayName + "/missing image.png")
+            func localOnly(_ id: OnlineImageAssetID) -> OnlineImageLocalRecord {
+                .init(assetID: id, title: "Discovered locally", sourceURL: localURL, author: nil, authorID: nil, tags: [],
+                    relativePath: source.displayName + "/missing image.png", pixelWidth: 3, pixelHeight: 2,
+                    fileSizeBytes: 1, firstDownloadedAt: Date(), revision: UUID())
+            }
+            // A held action must consult the present manifest even when the displayed row has not updated.
+            let replaced = localOnly(record.id)
+            library.snapshot = .init(records: [replaced], unavailable: [record.id])
+            manifestOnly?()
+            checks["online-image-held-remote-recovery-does-not-use-local-only-replacement-" + source.rawValue] =
+                library.retries == [record.id.reference, record.id.reference]
+
+            let discovered = localOnly(.init(source: source, artworkID: "local:" + replaced.relativePath))
+            library.snapshot = .init(records: [discovered], unavailable: [discovered.id])
+            let (localWorkspace, localSteam, localPixabay) = setup(discovered.id.reference)
+            let item = OnlineImageContentProjection.local(discovered, url: localURL, available: false)
+            localWorkspace.catalog = .init(downloads: [item])
+            let primary = WallpaperLibraryCommands(localWorkspace, localSteam, localPixabay)
+            let missingMenu = try menu(localWorkspace, localSteam, localPixabay, discovered.id.reference)
+            checks["online-image-missing-local-discovery-has-no-remote-recovery-" + source.rawValue] =
+                !item.capabilities.contains(.retryDownload) && !item.capabilities.contains(.openSource)
+                && primary.makePrimaryAction(for: item) == nil && missingMenu == nil
+                && localWorkspace.relationships.favorites.map(\.reference) == [discovered.id.reference]
         }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }

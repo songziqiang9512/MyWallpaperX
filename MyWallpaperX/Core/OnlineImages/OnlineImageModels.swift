@@ -111,6 +111,7 @@ nonisolated struct OnlineImageLocalRecord: Codable, Equatable, Sendable, Identif
     let revision: UUID
     var rating: WallpaperContentRating? = nil
     var id: OnlineImageAssetID { assetID }
+    var isLocalOnly: Bool { sourceURL.isFileURL }
 }
 
 nonisolated struct OnlineImageLocalSnapshot: Equatable, Sendable {

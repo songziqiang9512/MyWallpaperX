@@ -461,6 +461,17 @@ private typealias PixabayService = MenuOnline
             perform(libraryMenu, "查看原网页")
             checks["\(source)-ordinary-library-recovery-page-keeps-reference"] =
                 Array(MenuBrowser.opened.dropFirst(libraryPageBefore)) == [record.sourceURL]
+            // Same held menu/reference and stale projected row; only the current
+            // manifest lost the original page. Never give a local URL to the browser.
+            let localURL = URL(fileURLWithPath: "/isolated/fixture.png")
+            value.library.records[missing.reference] = .init(assetID: record.id, title: record.title,
+                sourceURL: localURL, author: nil, authorID: nil, tags: [], relativePath: record.relativePath,
+                pixelWidth: 100, pixelHeight: 100, fileSizeBytes: 100, firstDownloadedAt: Date(), revision: UUID())
+            let openedBeforeReplacement = MenuBrowser.opened.count, retriesBeforeReplacement = value.library.retries.count
+            perform(libraryMenu, "查看原网页"); perform(libraryMenu, "重新下载")
+            checks["\(source)-held-library-recovery-cannot-open-or-retry-local-replacement"] =
+                MenuBrowser.opened.count == openedBeforeReplacement && value.library.retries.count == retriesBeforeReplacement
+            value.library.records[missing.reference] = record
             value.workspace.presentation.page = source == .wallhaven ? .wallhaven : .pixiv
             value.selection.selectedContent = missing
             let retry = value.selectedPrimaryAction()!

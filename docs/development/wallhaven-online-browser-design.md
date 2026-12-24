@@ -133,7 +133,7 @@ flowchart LR
 
 首版不实现跨重启断点续传；退出撤销未提交任务，保留成功记录，重启不自动重下。短期签名URL/认证头不持久保存，重试按身份从来源重新解析；不把会过期的下载URL升级为本地播放许可。
 
-2026-11-05用户裁决：只读写 `Wallhaven/.wallhaven.json`、`Pixiv/.pixiv.json`。退出根 `online-images.json`、测试根 `manifest.json`、旧 `在线图片/manifest.json` 的读取/迁移/删除与旧目录回退；不再保留迁移状态、warning或双来源根。旧文件不触碰，Brand目录中的合法未索引图片仍由现发现链收录为local-only，不能从文件名恢复远端身份。当前记录与retiredPaths、原图及原发布/删除事务不变。来源需求仍先读本源隐藏索引，再后台扫描，不依赖登录或网络。
+2026-11-05用户裁决：只读写 `Wallhaven/.wallhaven.json`、`Pixiv/.pixiv.json`。退出根 `online-images.json`、测试根 `manifest.json`、旧 `在线图片/manifest.json` 的读取/迁移/删除与旧目录回退；不再保留迁移状态、warning或双来源根。旧文件不触碰，Brand目录中的合法未索引图片仍由现发现链收录为local-only，不能从文件名恢复远端身份。本地发现的图片缺失时仍保留原列表关系，但回车和右键不提供远端重新下载或原网页；真正下载的图片仍沿来源记录恢复，包括已知多页作品的原页。动作执行时重新核对当前记录的来源。当前记录与retiredPaths、原图及原发布/删除事务不变。来源需求仍先读本源隐藏索引，再后台扫描，不依赖登录或网络。
 
 ## 5. Wallhaven页面和详情
 

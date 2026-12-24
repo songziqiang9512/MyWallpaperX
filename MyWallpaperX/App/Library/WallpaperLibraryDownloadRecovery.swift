@@ -40,14 +40,15 @@ import AppKit
             }
         case .wallhaven, .pixiv:
             let library = OnlineImageLibrary.shared
-            guard library.record(for: reference) != nil,
+            guard library.record(for: reference)?.isLocalOnly == false,
                   downloadable(item) || eligible(reference, in: workspace) != nil else { return nil }
             return { [weak workspace, weak library] in
                 guard let workspace, let library, workspace.relationships.resetEpoch == epoch,
                       workspace.presentation.page == page, workspace.presentation.canEditCollections,
                       workspace.collections?.isResetting == false,
                       let current = try? workspace.content(for: reference), current.reference == reference, !current.capabilities.contains(.play),
-                      matchesSourceIdentity(current, in: workspace), library.record(for: reference) != nil else { return }
+                      matchesSourceIdentity(current, in: workspace),
+                      library.record(for: reference)?.isLocalOnly == false else { return }
                 library.retry(reference)
             }
         default: return nil
@@ -98,7 +99,6 @@ import AppKit
             }
         case .wallhaven, .pixiv:
             let library = OnlineImageLibrary.shared
-            guard library.record(for: reference) != nil else { return nil }
             if let download = makePrimaryAction(for: item, workspace: workspace, steam: steam, pixabay: pixabay) {
                 menu.addItem(ActionMenuItem(title: String(localized: "Redownload"), symbol: "arrow.down.circle", handler: download))
             }
@@ -136,7 +136,7 @@ import AppKit
               current.reference == reference, matchesSourceIdentity(current, in: workspace),
               current.publishedAvailability == .unavailable else { return nil }
         if reference.provider == .wallhaven || reference.provider == .pixiv {
-            return OnlineImageLibrary.shared.record(for: reference) != nil ? current : nil
+            return OnlineImageLibrary.shared.record(for: reference)?.isLocalOnly == false ? current : nil
         }
         guard (try? WallpaperLibraryQuery.hasRetainedRelationship(reference, in: workspace.relationships)) == true else { return nil }
         return current

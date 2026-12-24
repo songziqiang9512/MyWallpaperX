@@ -10,7 +10,7 @@ nonisolated enum OnlineImageContentProjection {
         let facts = WallpaperContentLocalFacts(isPublishedLocally: true, isAvailable: available,
             canPlay: true, canDelete: true, canQuickLook: true, canExport: true)
         var capabilities = facts.capabilities
-        if !record.sourceURL.isFileURL {
+        if !record.isLocalOnly {
             capabilities.insert(.openSource)
             if !available { capabilities.insert(.retryDownload) }
         }
