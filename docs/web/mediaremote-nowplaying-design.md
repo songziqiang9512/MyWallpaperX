@@ -58,7 +58,7 @@ D5 frame 定向推送      SceneMediaThumbnailInbox
 
 Web 独立播放进程按 request UUID 接收主 App 的完整快照，不在子进程另建采集；宿主通过既有 D5 endpoint/token、定向 evaluateJavaScript 和 push sequence 投递，主 frame、同源及跨源子 frame 都按各自有效文档消费。监听注册上报独立 media 需求，不能借用频谱需求；只有 status 监听时仅订阅开关，无需启动歌曲采集；legacy `updateMedia*` 兼容回调也通过同一 reducer 分发。初始化、晚注册、导航后的 hello snapshot 都包含开关和最新媒体状态；endpoint 注销、导航、WebContent 退出与 teardown 同步撤需求。每 endpoint 只保留一个在途投递和最新待发 snapshot，合并时保留最新完整状态，不能丢掉清空或封面变更。最后一个 Scene/Web 需求退出即停止共享观察和轮询，开关关闭时仅保留轻量设置状态同步。
 
-legacy 作者监听对象可在 getter 或回调中同步替换；保留原 getter 读取与同对象重入，但被替换的刷新不再发布歌曲需求或继续重播，包含 A→B→A。若发生在强制 hello 回执中，由当前刷新应答；既有 token 与同文档投递规则不变。发布一份系统曲目后，若实际投递期间也换代，跳过该次剩余 legacy 回调，由替换入口补发同一份当前曲目；现代监听仍按原通道次序消费。Node 已覆盖两条入口，真实 WKWebView 的新回归待 macOS 执行。
+legacy 作者监听对象可在 getter 或回调中同步替换；保留原 getter 读取与同对象重入，但被替换的刷新不再发布歌曲需求或继续重播，包含 A→B→A。若发生在强制 hello 回执中，由当前刷新应答；既有 token 与同文档投递规则不变。发布一份系统曲目后，若实际投递期间也换代，跳过该次剩余 legacy 回调，由替换入口补发同一份当前曲目；现代监听仍按原通道次序消费；同步注册会立即读到当前完整快照，但不会在该次发布中再被遍历，下一次变化才随原列表接收。注册数量、状态订阅和暂停合并不变。Node 与 Linux WebKitGTK 已对照同步注册和晚回执；实际 WKWebView、系统播放器与多屏仍待 macOS 验证。
 
 先一次替换 JS 中的完整会话，再差分派发各事件，保证回调读取其他字段时属于同一曲目。迟到图片、旧导航投递与 A→B→A 曲目回包按 epoch/曲目 generation 拒收。壁纸暂停不等于播放器暂停：页面冻结期间合并更新，恢复先重放最新 snapshot，不制造曲目时间。timeline 复用来源的更新节奏，不为每根柱、每个 frame 或每块屏幕另建计时器。
 

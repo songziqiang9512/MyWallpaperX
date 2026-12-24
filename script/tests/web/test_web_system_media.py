@@ -169,6 +169,7 @@ SCENARIOS = r'''
         case "cached-legacy": try await cachedLegacyOriginalObjectMutation()
         case "reentrant-legacy": try await reentrantLegacyListenerReplacement()
         case "live-reentrant-legacy": try await liveReentrantLegacyListenerReplacement()
+        case "live-reentrant-modern": try await liveReentrantModernListenerRegistration()
         case "state": try await stateAndLifecycle()
         case "frames": try await framesAndNavigation()
         case "general-fps": try await generalFPSAcrossDocuments()
@@ -346,6 +347,37 @@ SCENARIOS = r'''
         """)
         expect((observed as? Bool) == true, "live replacement replay preserves the current song and does not call retired legacy")
     }
+    static func liveReentrantModernListenerRegistration() async throws {
+        let host = PageHost(html: "<html><body></body></html>")
+        let service = SystemMediaService.shared
+        service.publish(snapshot("track-a", revision: 1))
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("__myWallpaperHostFrameEndpointAck === true", label: "live media endpoint acknowledged")
+        _ = try await host.script("""
+          window.modernCalls = [];
+          function remember(label, value) { modernCalls.push([label, value, __myWallpaperMediaState.properties.title]); }
+          wallpaperRegisterMediaPropertiesListener(value => {
+            if (value.title === 'track-b') {
+              wallpaperRegisterMediaPropertiesListener(song => remember('song', song.title));
+              wallpaperRegisterMediaTimelineListener(timeline => remember('time', timeline.position));
+            }
+          });
+          true
+        """)
+        try await host.waitUntil("__myWallpaperMediaState.properties.title === 'track-a'", label: "initial system track")
+        service.publish(snapshot("track-b", revision: 2, position: 77, session: 2))
+        try await host.waitUntil("modernCalls.length >= 2", label: "both author registrations replay the new track immediately")
+        let current = try await host.script("JSON.stringify(modernCalls)") as? String
+        expect(current == #"[["song","track-b","track-b"],["time",77,"track-b"]]"#,
+               "new listeners must not receive the same system delivery again")
+        service.publish(snapshot("track-c", revision: 3, position: 89, session: 3))
+        try await host.waitUntil("modernCalls.length >= 4", label: "new listeners remain active on the next track")
+        let later = try await host.script("JSON.stringify(modernCalls.slice(2))") as? String
+        expect(later == #"[["song","track-c","track-c"],["time",89,"track-c"]]"#,
+               "later callbacks must preserve the order of the changed channels")
+    }
+
     static func reentrantLegacyListenerReplacement() async throws {
         let host = PageHost(html: "<html><body></body></html>")
         defer { host.close() }
@@ -943,6 +975,9 @@ class WebSystemMediaTests(unittest.TestCase):
 
     def test_live_reentrant_legacy_listener_replacement(self):
         self.scenario("live-reentrant-legacy")
+
+    def test_live_reentrant_modern_listener_registration(self):
+        self.scenario("live-reentrant-modern")
 
     def test_reentrant_legacy_listener_replacement(self):
         self.scenario("reentrant-legacy")

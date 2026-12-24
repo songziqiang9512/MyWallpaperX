@@ -32,7 +32,14 @@ let webCompatibilityScriptMediaState = #"""
     window.__myWallpaperMediaIntegrationEnabled = next.status.enabled;
     window.__myWallpaperMediaState = next;
     const legacyRevision = wallpaperPropertyListenerRevision;
-    for (const [key, callback, listeners] of wallpaperSystemMediaChannels) {
+    // New registrations synchronously replay the current value themselves.
+    // Read the append-only bounds before dispatching any changed channel.
+    const listenerCounts = [
+      mediaStatusListeners.length, mediaPropertiesListeners.length, mediaThumbnailListeners.length,
+      mediaTimelineListeners.length, mediaPlaybackListeners.length
+    ];
+    for (let channel = 0; channel < wallpaperSystemMediaChannels.length; ++channel) {
+      const [key, callback, listeners] = wallpaperSystemMediaChannels[channel];
       // Thumbnail objects are reused when the host omits unchanged artwork, so
       // timeline updates never scan/base64-serialize the cover on the JS thread.
       const changed = key === 'thumbnail'
@@ -52,7 +59,8 @@ let webCompatibilityScriptMediaState = #"""
           hostLogger?.post('media.' + key + '.error', error && error.message ? error.message : error);
         }
       }
-      for (const listener of listeners) {
+      for (let index = 0; index < listenerCounts[channel]; ++index) {
+        const listener = listeners[index];
         try { listener(next[key]); } catch (_) {}
       }
     }

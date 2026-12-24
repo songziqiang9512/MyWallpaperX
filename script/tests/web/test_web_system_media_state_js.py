@@ -141,7 +141,71 @@ console.log('web-system-media-legacy-replacement-pass');
 '''
 
 
-def existing_listener_bootstrap() -> str:
+REENTRANT_MODERN_REGISTRATION_CHECKS = r'''
+const assert = require('node:assert/strict'), vm = require('node:vm');
+const context = {hostLogger:null, __myWallpaperHostFrameEndpointToken:'live',
+  __myWallpaperHostFrameDocumentNonce:'doc', wallpaperEngine_paused:false,
+  __myWallpaperMediaState:{status:{}, properties:{}, thumbnail:{}, timeline:{}, playback:{}},
+  webkit:{messageHandlers:{wallpaperHostFrameEndpoint:{postMessage() {}}}}};
+context.window = context;
+vm.createContext(context);
+vm.runInContext('const scheduleWallpaperPropertyListenerReplay = () => {};\n' + PRODUCTION, context);
+
+const calls = [];
+const track = (sequence, title, enabled = true) => context.__myWallpaperApplySystemMedia({
+  epoch:'1', revision:'1', deliverySequence:String(sequence), status:{enabled},
+  properties:{title}, thumbnail:{thumbnail:title}, timeline:{position:sequence}, playback:{state:1, title}
+}, 'live', 'doc');
+const watch = (name, channel, field) => context['wallpaperRegisterMedia' + channel + 'Listener'](
+  value => calls.push([name, value[field], context.__myWallpaperMediaState.properties.title]));
+context.wallpaperPropertyListener = {updateMediaStatus(value) {
+  if (!value.enabled) return;
+  watch('same-legacy', 'Status', 'enabled');
+  watch('next-legacy', 'Properties', 'title');
+}};
+context.wallpaperRegisterMediaPropertiesListener(value => {
+  if (value.title === 'A') {
+    watch('same-modern', 'Properties', 'title');
+    watch('next-modern', 'Timeline', 'position');
+  }
+  if (value.title === 'D') watch('flush-playback', 'Playback', 'title');
+});
+context.wallpaperRegisterMediaThumbnailListener(value => {
+  if (value.thumbnail === 'A') watch('same-art', 'Thumbnail', 'thumbnail');
+});
+assert.equal(track(1, 'A'), true);
+assert.deepEqual(calls.splice(0), [
+  ['same-legacy', true, 'A'], ['next-legacy', 'A', 'A'], ['same-modern', 'A', 'A'],
+  ['next-modern', 1, 'A'], ['same-art', 'A', 'A']
+]);
+assert.equal(track(2, 'B'), true);
+assert.deepEqual(calls.splice(0), [
+  ['next-legacy', 'B', 'B'], ['same-modern', 'B', 'B'], ['same-art', 'B', 'B'], ['next-modern', 2, 'B']
+]);
+context.wallpaperEngine_paused = true;
+assert.equal(track(3, 'C'), true);
+assert.equal(track(4, 'D'), true);
+assert.deepEqual(calls, []);
+context.wallpaperEngine_paused = false;
+context.__myWallpaperFlushSystemMedia();
+assert.deepEqual(calls.splice(0), [
+  ['flush-playback', 'D', 'D'], ['next-legacy', 'D', 'D'], ['same-modern', 'D', 'D'],
+  ['same-art', 'D', 'D'], ['next-modern', 4, 'D']
+]);
+const repeated = [];
+const listener = value => repeated.push(value.title);
+context.wallpaperRegisterMediaPropertiesListener(listener);
+context.wallpaperRegisterMediaPropertiesListener(listener);
+context.wallpaperRegisterMediaPropertiesListener(null);
+assert.deepEqual(repeated.splice(0), ['D', 'D']);
+context.wallpaperEngine_paused = true;
+assert.equal(track(5, 'clear', false), true);
+assert.deepEqual(repeated, ['clear', 'clear']);
+console.log('web-system-media-new-registration-pass');
+'''
+
+
+def existing_listener_bootstrap(*, include_modern_registration: bool = False) -> str:
     text = BOOTSTRAP.read_text()
     markers = (
         ("  let wallpaperPropertyListenerValue =", "  const wallpaperHostVolume"),
@@ -149,7 +213,15 @@ def existing_listener_bootstrap() -> str:
         ("  try {\n    Object.defineProperty(window, 'wallpaperPropertyListener',",
          "  window.wallpaperSetPlaybackStateListener ="),
     )
-    return "\n".join(text[text.index(start):text.index(end, text.index(start))] for start, end in markers)
+    if include_modern_registration:
+        markers = (
+            ("  const mediaStatusListeners = [];", "  const playbackStateListeners = [];"),
+            *markers,
+            ("  window.wallpaperRegisterMediaStatusListener =", "  const replayWallpaperPropertyListenerState ="),
+            ("  window.wallpaperRegisterMediaPlaybackListener =", '"""#'),
+        )
+    source = "\n".join(text[text.index(start):text.index(end, text.index(start))] for start, end in markers)
+    return source
 
 
 class WebSystemMediaStateJSTests(unittest.TestCase):
@@ -163,6 +235,18 @@ class WebSystemMediaStateJSTests(unittest.TestCase):
                                 text=True, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('web-system-media-legacy-replacement-pass', result.stdout)
+
+    def test_reentrant_modern_registration_only_replays_current_delivery_once(self):
+        node = shutil.which('node')
+        if node is None:
+            self.skipTest('Node is unavailable')
+        media = SOURCE.read_text().split('#"""', 1)[1].rsplit('"""#', 1)[0]
+        source = existing_listener_bootstrap(include_modern_registration=True) + media
+        result = subprocess.run(
+            [node, '-e', REENTRANT_MODERN_REGISTRATION_CHECKS.replace('PRODUCTION', json.dumps(source))],
+            text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('web-system-media-new-registration-pass', result.stdout)
 
     def test_legacy_decimal_identity_state_and_callback_order(self):
         node = shutil.which('node')
