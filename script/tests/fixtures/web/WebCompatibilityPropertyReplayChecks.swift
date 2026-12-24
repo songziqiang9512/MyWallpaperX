@@ -46,5 +46,41 @@ extension Scenarios {
         """#) as? String
         expect(received == #"{"calls":[["current","edited",true]],"events":["edited"]}"#,
                "only the current listener consumes the host edit: " + (received ?? "nil"))
+        let nested = try await host.script(#"""
+        (() => {
+          const realTimeout = window.setTimeout, realRAF = window.requestAnimationFrame;
+          const previous = window.wallpaperPropertyListener;
+          const calls = [], events = [];
+          const capture = event => {
+            if (event.detail.mwxOrder) events.push(event.detail.mwxOrder.value);
+          };
+          const bag = value => ({mwxOrder: {value}});
+          const enterSynchronously = work => {
+            window.setTimeout = callback => { callback(); return 0; };
+            window.requestAnimationFrame = callback => { callback(performance.now()); return 0; };
+            try { work(); } finally {
+              window.setTimeout = realTimeout;
+              window.requestAnimationFrame = realRAF;
+            }
+          };
+          const listener = {applyUserProperties(properties) {
+            if (!properties.mwxOrder) return;
+            const value = properties.mwxOrder.value;
+            calls.push([value, this === listener]);
+            if (value === 'outer') enterSynchronously(() => __myWallpaperApplyProperties(bag('inner')));
+          }};
+          window.addEventListener('wallpaper-properties-applied', capture);
+          enterSynchronously(() => {
+            wallpaperRegisterPropertyListener(listener);
+            __myWallpaperApplyProperties(bag('outer'));
+            __myWallpaperApplyProperties(bag('inner'));
+          });
+          window.removeEventListener('wallpaper-properties-applied', capture);
+          wallpaperRegisterPropertyListener(previous);
+          return JSON.stringify({calls, events});
+        })()
+        """#) as? String
+        expect(nested == #"{"calls":[["outer",true],["inner",true]],"events":["inner"]}"#,
+               "a newer applied receipt owns the baseline and publication: " + (nested ?? "nil"))
     }
 }

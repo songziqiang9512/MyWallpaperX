@@ -358,6 +358,7 @@ let webCompatibilityScriptHostBridge = #"""
     const state = myWallpaperPropertyReplayState;
     const snapshot = state.pending;
     if (!snapshot) return;
+    const previouslyApplied = state.applied;
     try {
       // 与 replayWallpaperPropertyListenerState 同一应用门：DOMContentLoaded
       // 即放行，window.load 只作为二次重放兜底（`load` 可能因子资源挂起永不触发）。
@@ -384,10 +385,11 @@ let webCompatibilityScriptHostBridge = #"""
     const callback = listener.applyUserProperties;
     // A getter may switch listeners before the callback starts. The setter
     // queues a replay for the final listener. An A→B→A getter must not starve A.
-    if (revision !== wallpaperPropertyListenerRevision && wallpaperPropertyListenerValue !== listener) return;
+    if (state.pending !== snapshot ||
+        (revision !== wallpaperPropertyListenerRevision && wallpaperPropertyListenerValue !== listener)) return;
     const { signatures, properties } = snapshot;
-    const previous = state.applied?.listener === listener && state.applied.callback === callback
-      ? state.applied.signatures : null;
+    const previous = previouslyApplied?.listener === listener && previouslyApplied.callback === callback
+      ? previouslyApplied.signatures : null;
     const changed = [];
     // Compare entries in the prepared order. Parse only changed values to
     // preserve isolation without copying the complete signature map.
@@ -395,6 +397,9 @@ let webCompatibilityScriptHostBridge = #"""
       if (previous?.get(entry[0]) !== entry[1]) changed.push(entry);
     }
     const consume = function(notify) {
+      // Author code and the host's scheduling hooks can deliver a new receipt
+      // before this call unwinds. It already owns the applied baseline and event.
+      if (state.applied !== previouslyApplied) return false;
       state.applied = { listener, callback, signatures };
       if (state.pending === snapshot) {
         state.pending = null;
@@ -404,6 +409,7 @@ let webCompatibilityScriptHostBridge = #"""
         const detail = window.__myWallpaperNormalizePropertyBag(properties);
         window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', { detail }));
       }
+      return true;
     };
     if (previous && changed.length === 0) {
       consume(false);
@@ -416,15 +422,17 @@ let webCompatibilityScriptHostBridge = #"""
     const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(changed));
     const applyResult = myWallpaperInvokeUserPropertyCallback(listener, callback, authorProperties);
     if (applyResult.completed === true) {
-      consume(true);
+      if (!consume(true)) return;
       hostLogger?.post('properties.applied', `count=${changed.length}`);
       return;
     }
 
     const error = applyResult.error;
     const isInitializationError = myWallpaperIsPropertyInitializationError(error);
+    // Do not attribute a stale callback's retry budget to the latest receipt.
+    if (state.pending !== snapshot || state.applied !== previouslyApplied) return;
     if (state.attempt === 0 && isInitializationError && applyResult.scheduledAsyncWork === true) {
-      consume(true);
+      if (!consume(true)) return;
       hostLogger?.post('properties.deferred-side-effect', myWallpaperPropertyErrorMessage(error) || 'initialization error');
       return;
     }
@@ -438,7 +446,7 @@ let webCompatibilityScriptHostBridge = #"""
       \#(webPropertyResultBindingDiagnostic)myWallpaperApplyPropertiesIndividually(
         authorProperties, listener, callback, signatures
       );
-      consume(true);
+      if (!consume(true)) return;
       \#(webPropertyPartialDiagnostic)
       return;
     }
@@ -447,17 +455,18 @@ let webCompatibilityScriptHostBridge = #"""
     if (myWallpaperIsColorArrayCompatibilityError(error)) {
       const compatibleBag = myWallpaperColorArrayCompatibleBag(authorProperties);
       const compatibleResult = myWallpaperInvokeUserPropertyCallback(listener, callback, compatibleBag.properties);
+      if (state.applied !== previouslyApplied) return;
       for (const key of compatibleBag.convertedKeys) {
         hostLogger?.post('properties.compat.color-array', key);
       }
-      consume(true);
+      if (!consume(true)) return;
       if (compatibleResult.completed === true) {
         hostLogger?.post('properties.applied.compatible', `colors=${compatibleBag.convertedKeys.length}`);
         return;
       }
       terminalError = compatibleResult.error;
-    } else {
-      consume(true);
+    } else if (!consume(true)) {
+      return;
     }
     const message = myWallpaperPropertyErrorMessage(terminalError) || terminalError;
     hostLogger?.post('properties.error', message);
