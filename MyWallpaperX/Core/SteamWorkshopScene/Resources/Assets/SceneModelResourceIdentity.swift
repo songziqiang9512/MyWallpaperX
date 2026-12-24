@@ -6,7 +6,9 @@ nonisolated struct SceneModelResourceIdentity: Hashable, Sendable {
     let value: String
 
     init(_ path: String) {
-        value = path.replacingOccurrences(of: "\\", with: "/")
-            .trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
+        // Without U+005C there is no slash substitution to perform.
+        let slashNormalized = path.utf8.contains(UInt8(ascii: "\\"))
+            ? path.replacingOccurrences(of: "\\", with: "/") : path
+        value = slashNormalized.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
     }
 }

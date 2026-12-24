@@ -104,6 +104,26 @@ func preparedImageMaterialChecks() -> [String: Any] {
     var customShader = explicit
     customShader.shaderPath = "shaders/unseen.frag"
     checks["sourceShaderDoesNotBecomeBuiltinCandidate"] = catalog(customShader).builtinModelPaths.isEmpty
+    let orphanDepthState = SceneMaterialRenderState.compile(blending: "normal",
+        depthTest: "enabled", depthWrite: "disabled", cullMode: "nocull", alphaWriting: "default")!
+    let withoutModels = ScenePreparedImageMaterialCatalog(descriptor: .init(layers: [],
+        modelMaterialLinks: [], materialPasses: [explicit, customShader],
+        preparedImageMaterialStatesByModelPath: [model: orphanDepthState], texturePropertyKeys: []))
+    checks["unlinkedPassesRetainIndependentDepthState"] = withoutModels.profiles.isEmpty
+        && withoutModels.builtinModelPaths.isEmpty && withoutModels.proceduralSolidModelPaths.isEmpty
+        && withoutModels.renderStates == [model: orphanDepthState]
+
+    let alias = "models/Cafe\u{301}.json"
+    let composed = "Models/Café.json"
+    let canonicalMaterial = "materials/画材/模型.json"
+    let unicodePass = replacingInputs(explicit, materialPath: canonicalMaterial)
+    let unicodeAlias = ScenePreparedImageMaterialCatalog(descriptor: descriptor([unicodePass],
+        modelPath: "  " + alias + "\r\n", materialPath: " MATERIALS\\画材\\模型.JSON "))
+    checks["unicodeModelAndBackslashMaterialStillJoin"] = unicodeAlias.profiles[composed.lowercased()] == explicitProfile
+        && unicodeAlias.builtinModelPaths == [composed.lowercased()]
+    let nearPath = " MATERIALS＼画材＼模型.JSON "
+    checks["fullWidthSlashDoesNotBecomeAModelPathSeparator"] = ScenePreparedImageMaterialCatalog(
+        descriptor: descriptor([unicodePass], modelPath: alias, materialPath: nearPath)).builtinModelPaths.isEmpty
     var defaultTierTwo = explicit
     defaultTierTwo.shaderPath = "genericimage2"
     defaultTierTwo.alphaWriting = "default"

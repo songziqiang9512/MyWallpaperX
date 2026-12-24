@@ -10,11 +10,12 @@ nonisolated struct ScenePreparedImageMaterialCatalog {
     let renderStates: [String: SceneMaterialRenderState]
 
     init(descriptor: SceneRenderDescriptor) {
-        let passesByMaterial = Dictionary(grouping: descriptor.materialPasses) {
-            SceneModelResourceIdentity($0.materialPath).value
-        }
         let linksByModel = Dictionary(grouping: descriptor.modelMaterialLinks) {
             SceneModelResourceIdentity($0.modelPath).value
+        }
+        // Material-only resources do not contribute a model claim.
+        let passesByMaterial = linksByModel.isEmpty ? [:] : Dictionary(grouping: descriptor.materialPasses) {
+            SceneModelResourceIdentity($0.materialPath).value
         }
         var profiles: [String: SceneBaseMaterialLightingProfile] = [:]
         var builtinModels = Set<String>()
