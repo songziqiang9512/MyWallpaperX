@@ -1,4 +1,8 @@
 let webCompatibilityScriptInteractionAndRuntimeMedia = #"""
+  // A method saved by the parser can replay later without changing the existing
+  // post-DOM-ready author marker or applying the mixer an extra time.
+  let wallpaperParsePausedMedia, wallpaperEarlyMediaPause, wallpaperNativeMediaPause;
+  let wallpaperMediaObserversReady = false;
   if (window.HTMLMediaElement && window.HTMLMediaElement.prototype) {
     try {
       const mediaProto = window.HTMLMediaElement.prototype;
@@ -8,6 +12,7 @@ let webCompatibilityScriptInteractionAndRuntimeMedia = #"""
       if (typeof originalPlay === 'function' && !mediaProto.__mwxPlayWrapped) {
         mediaProto.__mwxPlayWrapped = true;
         mediaProto.play = function(...args) {
+          wallpaperParsePausedMedia?.delete(this);
           const missingSource = String(this.__mwxMissingSource || '').trim();
           // The failed URL says nothing about an assigned media provider.
           if (missingSource && !wallpaperHasAssignedMediaProvider(this)) {
@@ -32,6 +37,17 @@ let webCompatibilityScriptInteractionAndRuntimeMedia = #"""
           }
           return playResult;
         };
+      }
+      const nativePause = mediaProto.pause;
+      if (typeof nativePause === 'function') {
+        wallpaperEarlyMediaPause = function() {
+          const result = nativePause.apply(this, arguments);
+          if (!wallpaperMediaObserversReady) (wallpaperParsePausedMedia ??= new WeakSet()).add(this);
+          return result;
+        };
+        mediaProto.pause = wallpaperEarlyMediaPause;
+        wallpaperNativeMediaPause = nativePause;
+        window.__mwxOriginalMediaPause = nativePause;
       }
     } catch (_) {}
   }

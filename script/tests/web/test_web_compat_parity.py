@@ -65,6 +65,12 @@ def source_block(source: str, marker: str) -> str:
     raise AssertionError(f"声明未闭合: {marker}")
 
 
+def early_media_methods(source: str) -> str:
+    start = source.index("  let wallpaperParsePausedMedia")
+    end = source.index("  const visibilityOverrideResults", start)
+    return source[start:end]
+
+
 def host_pause_script(source: str) -> str:
     """Capture the pause owner together with its document-local delivery state."""
     start = source.index("  const wallpaperShouldResumeMediaAfterHostPause =")

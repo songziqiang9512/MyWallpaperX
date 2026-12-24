@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 from script.tests.steam.test_steam_library_interactions import method
-from script.tests.web.test_web_compat_parity import host_pause_script, source_block
+from script.tests.web.test_web_compat_parity import early_media_methods, host_pause_script, source_block
 from script.tests.web.test_web_spectrum_delivery import HARNESS as DELIVERY_HARNESS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -462,7 +462,7 @@ class WebAudioDemandTests(unittest.TestCase):
             "patchURLBackedProperty(HTMLSourceElement.prototype, 'src');",
             "const originalSetAttribute = Element.prototype.setAttribute;",
             source_block(resource, "      Element.prototype.setAttribute = function") + ";",
-            source_block(interaction, "  if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)") ,
+            early_media_methods(interaction), "wallpaperMediaObserversReady = true;",
             source_block(observers, "    if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play === 'function')"),
             source_block(observers, "    if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause === 'function')"),
             host_pause_script(bridge),

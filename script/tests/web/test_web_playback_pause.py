@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from script.tests.steam.test_steam_library_interactions import method
 
-from script.tests.web.test_web_compat_parity import host_pause_script, source_block
+from script.tests.web.test_web_compat_parity import early_media_methods, host_pause_script, source_block
 
 ROOT = Path(__file__).resolve().parents[3]
 HARNESS = r'''
@@ -165,6 +165,10 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
         <div id=animated></div><div id=wa></div>
         <audio id=media muted autoplay loop src="data:audio/wav;base64,__MEDIA__"></audio>
         <script>
+        window.parserMedia = [new Audio(document.getElementById('media').src), new Audio(document.getElementById('media').src)];
+        document.body.appendChild(parserMedia[0]);
+        wallpaperRegisterAudioStream(parserMedia[1]);
+        parserMedia.forEach(node => { node.autoplay = node.muted = node.loop = true; node.pause(); });
         window.framesSeen=0; window.ticks=0; window.timeouts=0; window.cancelled=0; window.correctThis=0;
         const frame=()=>{framesSeen++;requestAnimationFrame(frame)};requestAnimationFrame(frame);
         setInterval(()=>ticks++,20);setTimeout(()=>timeouts++,250);
@@ -243,6 +247,11 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                 precondition(running[6] > 3 && running[7] > 3)
                 precondition(running[4] > 0 && running[5] > 0, "Animations did not start after resume")
                 precondition(running[8] > 0.1, "Native WebKit media did not start")
+                let authorParserIntent = try await js("""
+                    [window, frames[0]].every(frame => frame.parserMedia.every(node => node.paused && node.currentTime === 0))
+                    """) as? Bool
+                precondition(authorParserIntent == true, "Explicit parser-time pause must survive the existing host resume")
+                print("webkit-parser-media-intent-pass")
                 let callbackSemantics = try await js("correctThis") as? Int
                 precondition(callbackSemantics == 2, "Native callback this/arguments semantics changed")
                 _ = try await js("""
@@ -576,7 +585,10 @@ vm.runInNewContext(PRODUCTION, page);
                    "window.wallpaperRegisterAudioStream ="),
             source_block((host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapResourceRewriting.swift").read_text(),
                          "const wallpaperHasAssignedMediaProvider =") + ")();",
-            blocks("InteractionAndRuntimeMedia", "if (window.HTMLMediaElement && window.HTMLMediaElement.prototype)"),
+            early_media_methods((host / "DedicatedWebWallpaperHostCompatibilityScript+InteractionAndRuntimeMedia.swift").read_text()),
+            "window.parserPlay = HTMLMediaElement.prototype.play;",
+            "window.parserMedia = new HTMLMediaElement(); window.parserMedia.pause();",
+            "wallpaperMediaObserversReady = true;",
             blocks("MediaObservers", "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play",
                    "if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause"),
             host_pause_script((host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()),
@@ -604,6 +616,13 @@ page.window = page;
 vm.runInNewContext(PRODUCTION, page);
 const set = page.__myWallpaperSetPaused;
 const keep = new Media(), byHook = new Media(), later = new Media(), again = new Media();
+nodes.push(page.parserMedia);
+set(true); set(false);
+assert.equal(page.parserMedia.plays, 0, 'an early authored pause survives DOM readiness and host resume');
+page.parserPlay.call(page.parserMedia);
+set(true); set(false);
+assert.equal(page.parserMedia.plays, 2, 'the saved parser method clears only the earlier pause');
+nodes.pop();
 nodes.push(keep, byHook, again);
 page.wallpaperRegisterAudioStream(again); page.wallpaperRegisterAudioStream(again);
 page.__myWallpaperApplyInitialPausedState(false);
@@ -675,7 +694,8 @@ setImmediate(() => {
         production = source.split('let webWallpaperPlaybackScript = #"""', 1)[1].rsplit('"""#', 1)[0]
         bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
         plugins = (host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapPlugins.swift").read_text()
-        policy = host_pause_script(bridge)
+        policy = early_media_methods((host / "DedicatedWebWallpaperHostCompatibilityScript+InteractionAndRuntimeMedia.swift").read_text())
+        policy += host_pause_script(bridge)
         policy += "\n" + source_block(plugins, "window.wallpaperSetPaused =")
         fixture = r'''
 const vm = require('node:vm'), assert = require('node:assert/strict');
@@ -959,6 +979,7 @@ console.log('web-scheduler-clock-and-pause-pass');
             self.assertIn("webkit-pause-pass", result.stdout)
             self.assertIn("webkit-media-rate-source-pass", result.stdout)
             self.assertIn("webkit-ended-media-stays-ended-pass", result.stdout)
+            self.assertIn("webkit-parser-media-intent-pass", result.stdout)
 
 
 if __name__ == "__main__":

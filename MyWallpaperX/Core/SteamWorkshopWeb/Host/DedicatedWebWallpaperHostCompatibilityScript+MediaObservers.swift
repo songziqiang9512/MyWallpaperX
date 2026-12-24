@@ -190,12 +190,14 @@ let webCompatibilityScriptMediaObservers = #"""
     } catch (_) {}
     const registeredMediaNodes = new WeakSet();
     \#(webCompatibilityScriptMediaDiagnosticState)
+    wallpaperMediaObserversReady = true;
     // 作者意图记录：页面自己调用 play()/pause() 才改写 __myWallpaperAuthorPaused。
     // 宿主暂停走 WebKit 原生媒体门（setAllMediaPlaybackSuspended）与兼容层的
     // 原始方法调用，都不经过这两个包装器，因此不会被误记为作者暂停。
     if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.play === 'function') {
       const _originalPlay = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function() {
+        wallpaperParsePausedMedia?.delete(this);
         try { this.__myWallpaperAuthorPaused = false; } catch (_) {}
         prepareWallpaperMediaPlayback(this);
         return _originalPlay.apply(this, arguments);
@@ -204,7 +206,8 @@ let webCompatibilityScriptMediaObservers = #"""
     // 原始 pause 交给 window 保存：宿主暂停分支必须绕过本包装器调用它，
     // 否则兼容层自己的暂停会被记成作者暂停，恢复时被错误地跳过播放。
     if (typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.pause === 'function') {
-      const _originalPause = HTMLMediaElement.prototype.pause;
+      const mediaPause = HTMLMediaElement.prototype.pause;
+      const _originalPause = mediaPause === wallpaperEarlyMediaPause ? wallpaperNativeMediaPause : mediaPause;
       window.__mwxOriginalMediaPause = _originalPause;
       HTMLMediaElement.prototype.pause = function() {
         try { this.__myWallpaperAuthorPaused = true; } catch (_) {}

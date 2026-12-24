@@ -686,7 +686,7 @@ let webCompatibilityScriptHostBridge = #"""
   };
   // 读取最近一次作者调用，包括本轮恢复通知里的 pause()，而非旧快照。
   const wallpaperShouldResumeMediaAfterHostPause = (node) => {
-    return node.__myWallpaperAuthorPaused !== true;
+    return node.__myWallpaperAuthorPaused !== true && !wallpaperParsePausedMedia?.has(node);
   };
   const wallpaperMediaHasEnded = (() => {
     const ended = window.HTMLMediaElement &&
