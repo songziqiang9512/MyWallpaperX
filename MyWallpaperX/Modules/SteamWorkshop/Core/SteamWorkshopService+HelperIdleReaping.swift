@@ -27,7 +27,7 @@ extension SteamWorkshopService {
             ),
             // 活动龄期以出站请求时钟戳为准；服务释放后按“永不 dormancy”处理（宁漏勿误）。
             lastActivity: { [weak self] in self?.steamServiceClient.lastRequestActivity ?? Date() },
-            reap: { @MainActor [weak self] in await self?.steamServiceClient.stop() }
+            reap: { @MainActor [weak self] in await self?.steamServiceClient.reapIdleHelper() }
         )
         helperIdleReaper = reaper
         reaper.begin()

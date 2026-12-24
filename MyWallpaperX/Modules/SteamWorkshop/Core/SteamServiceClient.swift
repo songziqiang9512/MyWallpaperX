@@ -196,6 +196,11 @@ final class SteamServiceClient {
     private var restartWorkItem: DispatchWorkItem?
     private var handshakeTimeoutWorkItem: DispatchWorkItem?
     private var isStopping = false
+    private struct IdleRetirement {
+        var acceptsReads = true
+        var readers: [UUID: CheckedContinuation<Void, Error>] = [:]
+    }
+    private var idleRetirement: IdleRetirement?
     private var timeoutWorkItems: [String: DispatchWorkItem] = [:]
 
     /// Anonymous read commands may recover a terminated helper directly from
@@ -233,7 +238,7 @@ final class SteamServiceClient {
     /// 只读观察信号；请求路径不读它，行为零变化。回收策略由模块 owner
     /// （SteamWorkshopService）装配，见 SteamWorkshopService+HelperIdleReaping.swift。
     var isReadyAndQuiet: Bool {
-        if case .ready = state { return pendingRequests.isEmpty }
+        if idleRetirement == nil, case .ready = state { return pendingRequests.isEmpty }
         return false
     }
 
@@ -331,6 +336,24 @@ final class SteamServiceClient {
 
     /// 显式停止：发送 shutdown，超时强杀；所有 pending 以 cancelled 收口，不重启。
     func stop(shutdownTimeout: TimeInterval = 5) async {
+        if let retirement = idleRetirement {
+            // An explicit stop revokes work waiting on the same retirement.
+            // Only the original drain may report that its child has exited.
+            idleRetirement = .init(acceptsReads: false)
+            for reader in retirement.readers.values { reader.resume(throwing: RequestError.cancelled) }
+            return
+        }
+        await stop(shutdownTimeout: shutdownTimeout, idleReap: false)
+    }
+
+    /// The existing idle policy has already admitted a quiet retirement.
+    /// Only that path may defer public reads until the stopping process exits.
+    func reapIdleHelper(shutdownTimeout: TimeInterval = 5) async {
+        guard isReadyAndQuiet else { return }
+        await stop(shutdownTimeout: shutdownTimeout, idleReap: true)
+    }
+
+    private func stop(shutdownTimeout: TimeInterval, idleReap: Bool) async {
         restartWorkItem?.cancel()
         handshakeTimeoutWorkItem?.cancel()
         isStopping = true
@@ -353,11 +376,45 @@ final class SteamServiceClient {
             transport.scheduleForcedTermination(after: shutdownTimeout)
             if sentTerminal {
                 // 给 helper 一个有界的退出窗口；等待与其自然终止。
+                if idleReap {
+                    // There were no in-flight requests at idle admission.
+                    // Shutdown results or late events from this transport
+                    // must not change the client's state while it drains.
+                    transport.onOutput = nil
+                    idleRetirement = .init()
+                }
                 await waitBriefly(forTerminationOf: transport, limit: shutdownTimeout)
             }
         }
         transport.terminate()
         state = .terminated
+        if let retirement = idleRetirement {
+            idleRetirement = nil
+            let result: Result<Void, Error> = transport.isRunning ? .failure(RequestError.notReady) : .success(())
+            for waiter in retirement.readers.values { waiter.resume(with: result) }
+        }
+    }
+
+    private func waitForIdleRetirement() async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { (waiter: CheckedContinuation<Void, Error>) in
+                guard !Task.isCancelled else { return waiter.resume(throwing: CancellationError()) }
+                guard idleRetirement?.acceptsReads == true,
+                      let count = idleRetirement?.readers.count else {
+                    return waiter.resume(throwing: RequestError.notReady)
+                }
+                guard count < SteamServiceProtocol.maxPendingRequests else {
+                    return waiter.resume(throwing: RequestError.helperError(code: "rateLimited", message: "request capacity exceeded"))
+                }
+                idleRetirement?.readers[id] = waiter
+            }
+        }, onCancel: { [weak self] in
+            Task { @MainActor in
+                self?.idleRetirement?.readers.removeValue(forKey: id)?.resume(throwing: CancellationError())
+            }
+        })
+        try Task.checkCancellation()
     }
 
     // MARK: - 请求
@@ -380,6 +437,11 @@ final class SteamServiceClient {
         // Process readiness is independent of account authentication. Public queries
         // can start the helper without creating a login attempt or opening UI.
         let mayRecoverTerminatedHelper = Self.anonymousReadCommands.contains(command)
+        let waitedForIdleExit = mayRecoverTerminatedHelper && idleRetirement != nil
+        if waitedForIdleExit {
+            try await waitForIdleRetirement()
+            guard capturedEpoch == accountEpoch else { throw RequestError.cancelled }
+        }
         if state == .idle || state == .connecting || (state == .terminated && mayRecoverTerminatedHelper) {
             _ = try await start()
         }
@@ -395,7 +457,7 @@ final class SteamServiceClient {
            !identity.capabilities.contains(SteamServiceProtocol.cdnDownloadCapability) {
             throw RequestError.incompatibleProtocol
         }
-        guard !accountScoped || capturedEpoch == accountEpoch else { throw RequestError.cancelled }
+        guard !(accountScoped || waitedForIdleExit) || capturedEpoch == accountEpoch else { throw RequestError.cancelled }
         let isControl = Self.controlCommands.contains(command)
         // Keep teardown/Guard responsive even when all business slots are occupied.
         let requestLimit = SteamServiceProtocol.maxPendingRequests + (isControl ? 8 : 0)

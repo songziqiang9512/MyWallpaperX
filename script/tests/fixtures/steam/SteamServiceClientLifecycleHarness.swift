@@ -149,6 +149,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
         try await stagedReceiptLifecycle()
         commandTaxonomyConformance()
         try await helperIdleReapingLifecycle()
+        try await publicReadDuringIdleRetirement()
         print("Steam client lifecycle: cold start, synchronous reply, cancellation, frame limit, timeout teardown, crash restart, stale callback PASS")
     }
 
@@ -263,6 +264,57 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
     }
 
     // MARK: - helper 空闲回收（fake transport + fake scheduler）
+
+    @MainActor static func publicReadDuringIdleRetirement() async throws {
+        for signsOut in [false, true] {
+            let old = FakeSteamTransport(), next = FakeSteamTransport()
+            var starts = 0, deletes = 0
+            let client = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in
+                starts += 1
+                return starts == 1 ? old : next
+            })
+            let auth = SteamAuthRoute(client: client, persistence: .init(
+                remember: { false }, setRemember: { _ in }, setRestoreAuthorized: { _ in },
+                save: { _ in false }, delete: { deletes += 1; return true }, saveMetadata: { _ in }, clearMetadata: {}
+            ))
+            let initial = try await client.start()
+            let retire = Task { await client.reapIdleHelper(shutdownTimeout: 1) }
+            let deadline = ContinuousClock.now.advanced(by: .milliseconds(500))
+            while old.sends == 0, ContinuousClock.now < deadline { await Task.yield() }
+            old.onOutput?(Data((String(repeating: "x", count: SteamServiceProtocol.maxFrameBytes + 1) + "\n").utf8))
+            precondition(!client.isReadyAndQuiet && old.isRunning && client.currentIdentity == initial
+                && old.requests.first?["command"] as? String == "shutdown")
+            var entrants = 0
+            let browse = Task { entrants += 1; return try await client.request(command: "queryBrowse", timeout: 0.1) }
+            let details = Task { entrants += 1; return try await client.request(command: "queryDetails", timeout: 0.1) }
+            while entrants < 2, ContinuousClock.now < deadline { await Task.yield() }
+            precondition(entrants == 2 && starts == 1)
+            details.cancel()
+            let cancelled = await details.result
+            if case .failure(let error) = cancelled { precondition(error is CancellationError) }
+            else { preconditionFailure("cancelled idle waiter succeeded") }
+            let protected = await Task { try await client.request(command: "listSubscriptions", timeout: 0.1) }.result
+            if case .failure(let error) = protected { precondition(error as? SteamServiceClient.RequestError == .notReady) }
+            else { preconditionFailure("protected request joined idle retirement") }
+            if signsOut {
+                let cleared = await auth.signOut()
+                precondition(cleared && deletes == 1 && client.accountEpoch == 1 && old.isRunning)
+            }
+            precondition(old.requests.count == 1 && starts == 1)
+            old.crash(exitStatus: 0)
+            await retire.value
+            let result = await browse.result
+            if signsOut {
+                guard case .failure(let error) = result else { preconditionFailure("signed-out browse started helper") }
+                precondition(error as? SteamServiceClient.RequestError == .cancelled && starts == 1 && next.requests.isEmpty)
+            } else {
+                let receipt = try result.get()
+                precondition(receipt.ok == true && starts == 2 && client.currentIdentity?.sessionGeneration == initial.sessionGeneration + 1
+                    && next.requests.map { $0["command"] as? String } == ["queryBrowse"])
+            }
+            await client.stop(shutdownTimeout: 0)
+        }
+    }
 
     @MainActor static func helperIdleReapingLifecycle() async throws {
         var virtualNow = Date(timeIntervalSince1970: 1_000_000)
