@@ -37,16 +37,13 @@ nonisolated struct SceneTimelineKeyframe: Codable, Equatable {
     let locksAngle: Bool?
     let locksLength: Bool?
 
-    /// 当前 keyframe 到 `end` 这一条普通相邻段消费的端点与 control value。首帧 back /
-    /// 末帧 front 只在 wrap-loop 闭合段消费，由 animation 级 helper 另行纳入。
-    nonisolated func valuesIncludingEnabledControls(
-        to end: SceneTimelineKeyframe
-    ) -> [Double] {
-        var values = [value]
-        if let front, front.isEnabled { values.append(value + front.y) }
-        if let back = end.back, back.isEnabled { values.append(end.value + back.y) }
-        values.append(end.value)
-        return values
+    /// The parser and bounded targets consume the same adjacent or wrap handles.
+    nonisolated func allEnabledTangentValues(
+        to end: SceneTimelineKeyframe, satisfy predicate: (Double) -> Bool
+    ) -> Bool {
+        if let front, front.isEnabled, !predicate(value + front.y) { return false }
+        if let back = end.back, back.isEnabled, !predicate(end.value + back.y) { return false }
+        return true
     }
 }
 
@@ -115,27 +112,16 @@ nonisolated struct SceneTimelineAnimation: Codable, Equatable {
     /// 当前动画真正消费的端点与 Bézier control values。普通段使用 `start.front` /
     /// `end.back`；wrap-loop 另消费末帧 `front` 与首帧 `back`。bounded target 必须检查
     /// 这整个凸包，不能遗漏循环闭合段，也不能让单关键帧绕过作者值校验。
-    nonisolated func consumedControlValues(
-        in lane: [SceneTimelineKeyframe]
-    ) -> [Double] {
-        var values = lane.map(\.value)
-        for (start, end) in zip(lane, lane.dropFirst()) {
-            if let front = start.front, front.isEnabled {
-                values.append(start.value + front.y)
-            }
-            if let back = end.back, back.isEnabled {
-                values.append(end.value + back.y)
-            }
-        }
-        if options.wrapsLoop, let first = lane.first, let last = lane.last {
-            if let front = last.front, front.isEnabled {
-                values.append(last.value + front.y)
-            }
-            if let back = first.back, back.isEnabled {
-                values.append(first.value + back.y)
-            }
-        }
-        return values
+    /// Cold bounds consume authored keys, decoded adjacent handles, then the wrap seam.
+    nonisolated func allConsumedControlValues(
+        in lane: [SceneTimelineKeyframe], satisfy predicate: (Double) -> Bool
+    ) -> Bool {
+        guard lane.allSatisfy({ predicate($0.value) }),
+              zip(lane, lane.dropFirst()).allSatisfy({
+                  $0.allEnabledTangentValues(to: $1, satisfy: predicate)
+              }) else { return false }
+        guard options.wrapsLoop, let first = lane.first, let last = lane.last else { return true }
+        return last.allEnabledTangentValues(to: first, satisfy: predicate)
     }
 }
 
@@ -367,7 +353,7 @@ nonisolated enum SceneTimelineAnimationParser {
             return nil
         }
         guard zip(keyframes, keyframes.dropFirst()).allSatisfy({
-            $0.valuesIncludingEnabledControls(to: $1).allSatisfy(\.isFinite)
+            $0.allEnabledTangentValues(to: $1, satisfy: \.isFinite)
         }) else {
             diagnostics.append(.init(code: .nonFiniteValue, laneIndex: laneIndex))
             return nil

@@ -5105,6 +5105,7 @@
     {
       "id": "timeline-fixture-inputs",
       "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneTimelineAnimation.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDefault2DCameraInputProfile.swift",
         "script/tests/scene/test_scene_timeline_target_compiler.py",
@@ -5115,6 +5116,8 @@
         "script/tests/fixtures/scene/script/scene_timeline_combined_cases.py"
       ],
       "modules": [
+        "test_scene_timeline_ir",
+        "test_scene_timeline_evaluator",
         "test_scene_timeline_target_compiler",
         "test_scene_timeline_runtime",
         "test_scene_effect_timeline_groups"

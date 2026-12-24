@@ -194,7 +194,7 @@ nonisolated enum SceneDefault2DCameraInputProfile {
         else { return false }
         for (index, lane) in animation.lanes.enumerated() {
             let base = Double(authored[index])
-            guard animation.consumedControlValues(in: lane).allSatisfy({ control in
+            guard animation.allConsumedControlValues(in: lane, satisfy: { control in
                 let value = base + control
                 return value.isFinite && abs(value) <= maximumOriginMagnitude
             }) else { return false }
@@ -205,10 +205,11 @@ nonisolated enum SceneDefault2DCameraInputProfile {
     static func timelineZoomUpperBound(_ authored: Double, animation: SceneTimelineAnimation) -> Float? {
         guard acceptsZoom(authored), animation.componentCount == 1 else { return nil }
         var maximum = authored
-        for value in animation.consumedControlValues(in: animation.lanes[0]) {
-            guard acceptsZoom(value) else { return nil }
+        guard animation.allConsumedControlValues(in: animation.lanes[0], satisfy: { value in
+            guard acceptsZoom(value) else { return false }
             maximum = max(maximum, value)
-        }
+            return true
+        }) else { return nil }
         // The evaluator runs in Double, but the camera consumes Float. Keep
         // the rounded bound on the covering side of a half-ULP control.
         let rounded = Float(maximum)

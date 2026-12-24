@@ -478,7 +478,7 @@ nonisolated enum SceneTimelineTargetCompiler {
             guard resolved.authoredValue.valueType == resolved.valueType,
                   resolved.authoredValue.isFinite,
                   timeline.animation.lanes.allSatisfy({ lane in
-                      timeline.animation.consumedControlValues(in: lane).allSatisfy(\.isFinite)
+                      timeline.animation.allConsumedControlValues(in: lane, satisfy: \.isFinite)
                   }) else {
                 diagnostics.append("\(label): \(Diagnostic.invalidAuthoredValue.rawValue)")
                 return
@@ -772,7 +772,7 @@ nonisolated enum SceneTimelineTargetCompiler {
             return false
         }
         return animation.lanes.allSatisfy { lane in
-            animation.consumedControlValues(in: lane).allSatisfy {
+            animation.allConsumedControlValues(in: lane) {
                 $0.isFinite && $0 >= 1 && $0 <= maximumDynamicTextWidth
             }
         }

@@ -131,6 +131,8 @@ effect instance 的数值常量在同一 layer/effect 内一次收集，再按�
 
 验收沿真实 parser→TargetCompiler→PlaybackRuntime→DynamicSnapshot→prepared uniform bytes→Metal/terminal：不同曲线、跨 pass 别名、改名、同名其他 effect、冲突分量与健康 peer、play/pause/stop/setFrame/完成重启及退休；核实际时间下的动态颜色与独立作者活动相位。编译/绑定或晚相位零值不作可见效果证明；树形合同不冒充官方像素一致性。
 
+Timeline 冷解析逐段检查已启用的相邻 Bézier 手柄，不再构造临时数值数组。已有相机原点／倍率、文字换行宽度及联动层的范围准入，按原顺序遍历端点、相邻手柄，再在原 wrap 条件下检查闭合手柄；不重复保存一份控制值。保留关闭手柄、单关键帧、拒绝范围与相机 Float 上界，曲线采样、共享时钟和运行值不变。
+
 <a id="timeline-events"></a>
 ### Property Timeline 的自然事件
 
