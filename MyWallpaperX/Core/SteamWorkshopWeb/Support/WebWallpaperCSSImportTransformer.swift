@@ -11,12 +11,12 @@ enum WebWallpaperCSSImportTransformer {
     static let deferredImportMedia = "mwx-deferred-google-font-import"
 
     private static let quotedGoogleFontImportExpression = try! NSRegularExpression(
-        pattern: #"^@import\s+([\"'])((?:https?:)?//fonts\.googleapis\.com/[^\"']+)\1\s*([^;]*);$"#,
+        pattern: #"^@import[\x09\x0A\x0C\x0D ]+([\"'])((?:https?:)?//fonts\.googleapis\.com/[^\"']+)\1[\x09\x0A\x0C\x0D ]*([^;]*);$"#,
         options: [.caseInsensitive]
     )
 
     private static let urlGoogleFontImportExpression = try! NSRegularExpression(
-        pattern: #"^@import\s+url\(\s*(?:([\"'])((?:https?:)?//fonts\.googleapis\.com/[^\"']+)\1|((?:https?:)?//fonts\.googleapis\.com/[^\s\"'()]+))\s*\)\s*([^;]*);$"#,
+        pattern: #"^@import[\x09\x0A\x0C\x0D ]+url\([\x09\x0A\x0C\x0D ]*(?:([\"'])((?:https?:)?//fonts\.googleapis\.com/[^\"']+)\1|((?:https?:)?//fonts\.googleapis\.com/[^\s\"'()]+))[\x09\x0A\x0C\x0D ]*\)[\x09\x0A\x0C\x0D ]*([^;]*);$"#,
         options: [.caseInsensitive]
     )
 
@@ -131,6 +131,9 @@ enum WebWallpaperCSSImportTransformer {
         let source = statement as NSString
         let fullRange = NSRange(location: 0, length: source.length)
         guard let googleImport = googleFontImport(in: statement, source: source, range: fullRange),
+              // Delegate CSS string escapes and input preprocessing to WebKit.
+              // URLComponents would percent-encode these into a different URL.
+              !googleImport.url.utf8.contains(where: { $0 == 0 || $0 == 9 || $0 == 10 || $0 == 12 || $0 == 13 || $0 == 92 }),
               var components = URLComponents(string: googleImport.url),
               components.host?.lowercased() == "fonts.googleapis.com" else {
             return nil
@@ -141,7 +144,13 @@ enum WebWallpaperCSSImportTransformer {
         // <style>@import … layer(name);</style> 重插，层语义不丢。其余限定
         // 符（可能为假的媒体如 print、supports()、layer+媒体复合）保留作者
         // 语义不动；可能为假者浏览器本就不取。
-        let qualifier = googleImport.qualifier.trimmingCharacters(in: .whitespaces)
+        let rawQualifier = googleImport.qualifier.utf8
+        var end = rawQualifier.endIndex
+        while end != rawQualifier.startIndex,
+              Self.isWhitespace(UInt16(rawQualifier[rawQualifier.index(before: end)])) {
+            rawQualifier.formIndex(before: &end)
+        }
+        let qualifier = String(decoding: rawQualifier[..<end], as: UTF8.self)
         let layerSegment: String?
         if qualifier.isEmpty || qualifier.caseInsensitiveCompare("screen") == .orderedSame {
             layerSegment = nil

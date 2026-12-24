@@ -245,6 +245,39 @@ class WebResponseTransformerTests(unittest.TestCase):
             }
             expect(WebWallpaperResponseTransformer.transform(signature + signature + htmlUTF8, kind: .html)
                    == signature + signature + htmlRewritten, "the authored second U+FEFF is retained")
+            // Keep any CSS string syntax owned by WebKit, not URLComponents.
+            let fontAuthority = "https://fonts.googleapis.com/"
+            for literal in ["\n", "\r", "\u{000C}", "\\\n", "\\\r\n", "\t", "\u{0000}", "\\66 "] {
+                let href = fontAuthority + "a" + literal + "b.css"
+                for target in ["\"\(href)\"", "url('\(href)')"] {
+                    let statement = "@import \(target);"
+                    expect(WebWallpaperCSSImportTransformer.transform(statement).utf8.elementsEqual(statement.utf8),
+                           "CSS escape or input preprocessing must not become percent-encoded URL text")
+                }
+            }
+            for space in ["\u{00A0}", "\u{000B}", "\u{2003}"] {
+                for statement in ["@import \(space)\"\(fontAuthority)a.css\";",
+                                  "@import \"\(fontAuthority)a.css\"\(space);",
+                                  "@import url(\"\(fontAuthority)a.css\") \(space);",
+                                  "@import url(\(fontAuthority)a\(space)b.css);"] {
+                    expect(WebWallpaperCSSImportTransformer.transform(statement).utf8.elementsEqual(statement.utf8),
+                           "non-CSS space must not make an invalid or conditional import unconditional")
+                }
+            }
+            let cssSpaces = " \t\n\r\u{000C}"
+            let validSpaced = "@ImPoRt\(cssSpaces)url(\(cssSpaces)\"\(fontAuthority)a%0Ab.css\"\(cssSpaces))\(cssSpaces)SCREEN\(cssSpaces);"
+            expect(WebWallpaperCSSImportTransformer.transform(validSpaced)
+                   == #"@import url("https://fonts.googleapis.com/a%0Ab.css") mwx-deferred-google-font-import;"#,
+                   "valid CSS separators and a literal percent escape retain normal deferral")
+            let mixedUnsupported = "@import \"\(fontAuthority)wrong\nline.css\";"
+            let earlier = #"@import url(https://fonts.googleapis.com/earlier.css) layer(theme);"#
+            let separator = "\n/* retain: 星河 e\u{0301} */\n"
+            let adjacent = earlier + separator + mixedUnsupported + separator + validSpaced
+            let expected = WebWallpaperCSSImportTransformer.transform(earlier) + separator + mixedUnsupported
+                + separator + WebWallpaperCSSImportTransformer.transform(validSpaced)
+            expect(WebWallpaperCSSImportTransformer.transform(adjacent).utf8.elementsEqual(expected.utf8),
+                   "leaving one unsupported import untouched preserves bytes and the order of both eligible neighbors")
+
             let untouchedBOM = signature + Data((fixtureLocal + authoredText).utf8)
             expect(WebWallpaperResponseTransformer.transform(untouchedBOM, kind: .html) == untouchedBOM,
                    "a non-rewriting response retains its original signature and bytes")
