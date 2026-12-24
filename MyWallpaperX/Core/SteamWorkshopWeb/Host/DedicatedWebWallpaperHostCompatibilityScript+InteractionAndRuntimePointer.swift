@@ -422,21 +422,37 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       }
       const mouseTypeName = pointerToMouseType[mouseType];
       if (mouseType === 'pointermove' && wallpaperState.captureTarget && typeof DragEvent === 'function') {
+        let stillOwnsDragMove = true;
         if (wallpaperState.dragArmed === true && wallpaperState.dragging !== true) {
           const deltaX = clientX - Number(wallpaperState.dragStartX || 0);
           const deltaY = clientY - Number(wallpaperState.dragStartY || 0);
           if (Math.sqrt(deltaX * deltaX + deltaY * deltaY) > wallpaperDragPixelThreshold) {
-            wallpaperState.dragging = true;
-            wallpaperState.dragDataTransfer = wallpaperDragEventDataTransfer();
+            // Consume this start once. Author code may cancel or replace its pointer round.
+            const attempt = {};
+            wallpaperState.dragArmed = attempt;
+            const dragTarget = wallpaperState.captureTarget;
+            const dataTransfer = wallpaperDragEventDataTransfer();
+            let accepted = false;
             try {
-              wallpaperState.captureTarget.dispatchEvent(new DragEvent(
-                'dragstart',
-                wallpaperDragEventInit(clientX, clientY, wallpaperState.dragDataTransfer)
-              ));
+              if (wallpaperState.dragArmed === attempt && wallpaperState.captureTarget === dragTarget) {
+                const event = new DragEvent('dragstart', wallpaperDragEventInit(clientX, clientY, dataTransfer));
+                if (wallpaperState.dragArmed === attempt && wallpaperState.captureTarget === dragTarget) {
+                  const receipt = dragTarget.dispatchEvent(event);
+                  accepted = receipt !== false && !event.defaultPrevented;
+                }
+              }
             } catch (_) {}
+            stillOwnsDragMove = wallpaperState.dragArmed === attempt && wallpaperState.captureTarget === dragTarget;
+            if (wallpaperState.dragArmed === attempt) {
+              wallpaperState.dragArmed = false;
+              if (accepted && stillOwnsDragMove) {
+                wallpaperState.dragDataTransfer = dataTransfer;
+                wallpaperState.dragging = true;
+              }
+            }
           }
         }
-        if (wallpaperState.dragging === true) {
+        if (stillOwnsDragMove && wallpaperState.dragging === true) {
           try {
             // 同一次拖拽共用同一个 dataTransfer：dragstart 里 setData 的数据
             // 在 dragover/drag/drop 监听器中可读。

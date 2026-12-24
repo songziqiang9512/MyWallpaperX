@@ -383,6 +383,7 @@ enum Scenarios {
         case "ordinary-inline-hover": try await ordinaryInlineHoverStyles()
         case "pointer-compatibility-round": try await canceledPointerKeepsActivation()
         case "retired-pointer-target": try await retiredPointerTargetsDoNotActivate()
+        case "drag-start-cancellation": try await dragStartCancellationEndsOnlyTheDrag()
         case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "audio-output": try await audioOutputVolume()

@@ -202,6 +202,62 @@ extension Scenarios {
         expect(passed == true, "only the first canceled pointerdown suppresses the round's compatibility mouse events")
     }
 
+    static func dragStartCancellationEndsOnlyTheDrag() async throws {
+        let host = PageHost(html: #"""
+        <style>button {position:fixed;left:8px;top:8px;width:144px;height:80px}</style>
+        <button draggable="true">Drag</button>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script(#"""
+        (() => {
+          const target = document.querySelector('button');
+          const send = (type, x, buttons = 1) => window.__myWallpaperDispatchMouseEvent(
+            type, x / innerWidth, 25 / innerHeight, 0, buttons, 1);
+          const dragTypes = ['dragstart', 'dragover', 'drag', 'dragend', 'drop'];
+          const pointerTypes = ['pointerdown', 'mousedown', 'pointermove', 'mousemove', 'pointerup', 'mouseup', 'click'];
+          const drags = [], pointers = [];
+          let kind, startCount;
+          for (const type of pointerTypes) target.addEventListener(type, () => pointers.push(type));
+          for (const type of dragTypes) target.addEventListener(type, event => {
+            if (type !== 'dragstart') {
+              drags.push(type + ':' + event.dataTransfer?.getData('text/plain') + '@' + Math.round(event.clientX));
+              return;
+            }
+            drags.push(type);
+            const number = ++startCount;
+            event.dataTransfer?.setData('text/plain', String(number));
+            if (kind === 'veto') event.preventDefault();
+            if (kind === 'replace' && number === 1) {
+              send('pointerup', 40, 0);
+              send('pointerdown', 25);
+              send('pointermove', 53);
+              event.preventDefault();
+            }
+          });
+          const ordinary = 'pointerdown mousedown pointermove mousemove pointermove mousemove pointermove mousemove pointerup mouseup click';
+          for (kind of ['veto', 'accept', 'replace']) {
+            drags.length = 0;
+            pointers.length = 0;
+            startCount = 0;
+            send('pointerdown', 25);
+            send('pointermove', 27);
+            if (drags.length !== 0) return false;
+            send('pointermove', 40); send('pointermove', 48); send('pointerup', 28, 0);
+            const expected = {
+              veto: 'dragstart',
+              accept: 'dragstart dragover:1@40 drag:1@40 dragover:1@48 drag:1@48 dragend:1@28 drop:1@28',
+              replace: 'dragstart dragstart dragover:2@53 drag:2@53 dragover:2@48 drag:2@48 dragend:2@28 drop:2@28'
+            }[kind];
+            if (drags.join(' ') !== expected || (kind !== 'replace' && pointers.join(' ') !== ordinary) ||
+                window.__myWallpaperState.captureTarget !== null) return false;
+          }
+          return true;
+        })()
+        """#) as? Bool
+        expect(passed == true, "a vetoed or replaced dragstart must not publish the old drag, but ordinary pointer events must complete")
+    }
+
     static func retiredPointerTargetsDoNotActivate() async throws {
         let host = PageHost(html: #"""
         <style>button {position:fixed;left:8px;top:8px;width:144px;height:80px}</style>

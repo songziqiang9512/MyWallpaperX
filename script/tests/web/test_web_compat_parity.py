@@ -192,6 +192,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_canceled_pointer_round_keeps_activation_events(self) -> None:
         self.scenario("pointer-compatibility-round")
 
+    def test_canceled_drag_start_keeps_ordinary_pointer_events(self) -> None:
+        self.scenario("drag-start-cancellation")
+
     def test_removing_during_release_does_not_activate_a_retired_target(self) -> None:
         self.scenario("retired-pointer-target")
 
