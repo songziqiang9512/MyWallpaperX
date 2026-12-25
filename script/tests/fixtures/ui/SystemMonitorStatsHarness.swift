@@ -57,7 +57,14 @@ import Foundation
 
 @MainActor private enum MonitorRuntimeRead {
     typealias Interface = (name: String, index: UInt16, address: UInt8?, length: UInt8, up: UInt32, down: UInt32)
-    static var now = Date(timeIntervalSince1970: 0)
+    private static let clockOrigin = ContinuousClock.now
+    static var now = clockOrigin
+    static var wallTime = Date(timeIntervalSinceReferenceDate: 0)
+
+    static func setTime(_ elapsed: Double, wallSecond: Double? = nil) {
+        now = clockOrigin.advanced(by: .seconds(elapsed))
+        wallTime = Date(timeIntervalSinceReferenceDate: wallSecond ?? elapsed)
+    }
     static var interfaces: [Interface] = []
     static var networkReads = 0, gpuReads = 0, frees = 0
     static var fails = false
@@ -237,13 +244,13 @@ import Foundation
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("opening-network-session-primes-without-a-fabricated-rate", MonitorRuntimeRead.networkReads == 1
             && runtime.stats.netUpBytesPerSec == 0 && runtime.stats.netDownBytesPerSec == 0)
-        MonitorRuntimeRead.now = Date(timeIntervalSince1970: 2)
+        MonitorRuntimeRead.setTime(2)
         MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_200, 2_600)]
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("visible-network-samples-use-the-current-session-difference", runtime.stats.netUpBytesPerSec == 100
             && runtime.stats.netDownBytesPerSec == 300)
         runtime.endNetworkSampling()
-        MonitorRuntimeRead.now = Date(timeIntervalSince1970: 3_600)
+        MonitorRuntimeRead.setTime(3_600)
         MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_000_000, 2_000_000)]
         runtime.refreshRuntimeStats()
         check("ending-network-session-does-no-read-and-drops-the-rate", MonitorRuntimeRead.networkReads == 2
@@ -251,7 +258,7 @@ import Foundation
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("reopening-never-averages-traffic-from-hidden-time", runtime.stats.netUpBytesPerSec == 0
             && runtime.stats.netDownBytesPerSec == 0)
-        MonitorRuntimeRead.now = Date(timeIntervalSince1970: 3_602)
+        MonitorRuntimeRead.setTime(3_602)
         MonitorRuntimeRead.interfaces = [("en0", 1, UInt8(AF_LINK), UInt8(MemoryLayout<sockaddr_dl>.size), 1_000_100, 2_000_400)]
         runtime.refreshRuntimeStats(includeNetwork: true)
         check("reopened-network-session-reports-only-visible-traffic", runtime.stats.netUpBytesPerSec == 50
@@ -261,8 +268,9 @@ import Foundation
         func row(_ name: String, _ index: UInt16, _ up: UInt32, _ down: UInt32,
                  family: UInt8? = UInt8(AF_LINK), length: UInt8 = UInt8(MemoryLayout<sockaddr_dl>.size))
             -> MonitorRuntimeRead.Interface { (name, index, family, length, up, down) }
-        func network(_ second: Double, _ rows: [MonitorRuntimeRead.Interface], fails: Bool = false) -> [Double] {
-            MonitorRuntimeRead.now = Date(timeIntervalSince1970: second)
+        func network(_ second: Double, _ rows: [MonitorRuntimeRead.Interface],
+                     fails: Bool = false, wallSecond: Double? = nil) -> [Double] {
+            MonitorRuntimeRead.setTime(second, wallSecond: wallSecond)
             MonitorRuntimeRead.interfaces = rows
             MonitorRuntimeRead.fails = fails
             runtime.refreshRuntimeStats(includeNetwork: true)
@@ -289,6 +297,30 @@ import Foundation
         _ = network(20, [row("en1", 8, 8_200, 17_300)])
         check("even-short-empty-sample-releases-the-old-baseline", network(20.05, []) == [0, 0]
             && network(22, [row("en1", 8, 80_000, 173_000)]) == [0, 0])
+        runtime.endNetworkSampling()
+        _ = network(0, [row("en0", 1, 200, 300)], wallSecond: 100_000)
+        check("network-elapsed-ignores-a-forward-wall-clock-jump", network(2,
+            [row("en0", 1, 400, 900)], wallSecond: 200_000) == [100, 300])
+        check("network-elapsed-ignores-a-backward-wall-clock-jump", network(4,
+            [row("en0", 1, 900, 1_040)], wallSecond: 10_000) == [250, 70])
+        check("network-elapsed-ignores-a-small-wall-clock-correction", network(6,
+            [row("en0", 1, 1_200, 1_940)], wallSecond: 10_001) == [150, 450])
+
+        runtime.endNetworkSampling()
+        _ = network(0, [row("en0", 1, 100, 200)])
+        _ = network(2, [row("en0", 1, 300, 600)])
+        check("short-network-interval-holds-the-last-visible-rate", network(2.0625,
+            [row("en0", 1, 1_000, 2_000)]) == [100, 200])
+        check("short-network-interval-still-advances-the-baseline", network(4.0625,
+            [row("en0", 1, 1_400, 2_600)]) == [200, 300])
+        check("network-elapsed-includes-the-full-gap-between-visible-samples", network(3_604.0625,
+            [row("en0", 1, 37_400, 74_600)]) == [10, 20])
+        check("network-interval-above-the-minimum-publishes-a-rate", network(3_604.1875,
+            [row("en0", 1, 37_450, 74_700)]) == [400, 800])
+        check("successful-read-with-no-eligible-interface-clears-the-rate", network(3_606,
+            [row("lo0", 2, 20_000, 30_000), row("en0", 1, 38_000, 76_000, family: 2)]) == [0, 0])
+        check("first-eligible-interface-after-filtered-rows-only-primes", network(3_608,
+            [row("en0", 1, 40_000, 80_000)]) == [0, 0])
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }

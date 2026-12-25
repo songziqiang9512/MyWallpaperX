@@ -37,7 +37,7 @@ final class SystemMonitor {
     private(set) var stats = SystemStats()
 
     private struct NetworkInterface: Hashable { let index: UInt16; let name: String }
-    private var lastNetwork: (time: Date, bytes: [NetworkInterface: (up: UInt64, down: UInt64)])?
+    private var lastNetwork: (time: ContinuousClock.Instant, bytes: [NetworkInterface: (up: UInt64, down: UInt64)])?
 
     private var processSamples: [Int32: (started: UInt64, cpuTicks: Double)] = [:]
     private var lastProcessSampleTime: TimeInterval?
@@ -135,20 +135,22 @@ final class SystemMonitor {
             s.netDownBytesPerSec = 0
             return
         }
-        let now = Date()
-        if let previous = lastNetwork, now.timeIntervalSince(previous.time) > 0.1 {
-            var up: UInt64 = 0, down: UInt64 = 0
-            for (identity, counters) in sample {
-                guard let old = previous.bytes[identity] else { continue }
-                // A counter decrease may be a reset or wrap: do not infer bytes.
-                if counters.up >= old.up { up &+= counters.up - old.up }
-                if counters.down >= old.down { down &+= counters.down - old.down }
-            }
-            let elapsed = now.timeIntervalSince(previous.time)
-            s.netUpBytesPerSec = Double(up) / elapsed
-            s.netDownBytesPerSec = Double(down) / elapsed
+        let now = ContinuousClock.now
+        defer { lastNetwork = (now, sample) }
+        guard let previous = lastNetwork else { return }
+        let interval = previous.time.duration(to: now)
+        guard interval > .milliseconds(100) else { return }
+
+        var up: UInt64 = 0, down: UInt64 = 0
+        for (identity, counters) in sample {
+            guard let old = previous.bytes[identity] else { continue }
+            // A counter decrease may be a reset or wrap: do not infer bytes.
+            if counters.up >= old.up { up &+= counters.up - old.up }
+            if counters.down >= old.down { down &+= counters.down - old.down }
         }
-        lastNetwork = (now, sample)
+        let elapsed = interval / .seconds(1)
+        s.netUpBytesPerSec = Double(up) / elapsed
+        s.netDownBytesPerSec = Double(down) / elapsed
     }
 
     private func rawNetworkBytes() -> [NetworkInterface: (up: UInt64, down: UInt64)] {

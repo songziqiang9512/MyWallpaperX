@@ -38,7 +38,8 @@ class SystemMonitorStatsTests(unittest.TestCase):
         runtime = '\n'.join(declaration(source, signature) for signature in (
             '    func refreshRuntimeStats(', '    func endNetworkSampling(', '    private func readNetwork(',
             '    private func rawNetworkBytes('))
-        runtime = runtime.replace('Date()', 'MonitorRuntimeRead.now')
+        runtime = runtime.replace('ContinuousClock.now', 'MonitorRuntimeRead.now')
+        runtime = runtime.replace('Date()', 'MonitorRuntimeRead.wallTime')
         runtime = runtime.replace('getifaddrs(', 'MonitorRuntimeRead.read(').replace('freeifaddrs(', 'MonitorRuntimeRead.release(')
         reader = declaration(source, "    func refreshApplicationStats(")
         self.assertEqual(reader.count("proc_pid_rusage("), 1)
