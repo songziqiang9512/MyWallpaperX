@@ -113,6 +113,31 @@ class WebPlaybackListenerDeliveryTests(unittest.TestCase):
         self.assertEqual(json.loads(report.stdout), [True] * 6)
 
 
+class WebDirectoryNotificationJSTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the pure JavaScript owner")
+    def test_one_author_error_does_not_discard_peer_directory_receipts(self) -> None:
+        host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
+        bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
+        start = bridge.index("  window.__myWallpaperNotifyDirectoryFilesChanged =")
+        end = bridge.index("  window.__myWallpaperNotifyDirectoryAccessError =", start)
+        error_report = "const wallpaperReportDirectoryNotificationError ="
+        report_source = source_block(bridge, error_report) if error_report in bridge else ""
+        native = PROPERTY_FIXTURE.read_text().split('static let directoryNotificationIsolationProbe = #"""', 1)[1]
+        probe = native.split('"""#', 1)[0].strip()
+        setup = """
+        const hostLogger = null, window = globalThis, events = new EventTarget();
+        window.__myWallpaperDirectoryState = {};
+        window.addEventListener = events.addEventListener.bind(events);
+        window.removeEventListener = events.removeEventListener.bind(events);
+        window.dispatchEvent = events.dispatchEvent.bind(events);
+        """
+        script = "\n".join((setup, report_source, bridge[start:end], "console.log(JSON.stringify(" + probe + "));"))
+        report = subprocess.run(["node", "--unhandled-rejections=strict", "-"], input=script,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertEqual(json.loads(report.stdout), [True] * 6)
+
+
 class WebCompatibilityParityTests(unittest.TestCase):
     temporary: tempfile.TemporaryDirectory | None = None
     directory: Path | None = None
@@ -320,6 +345,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
 
     def test_release_has_no_diagnostics_but_keeps_ready_and_audio(self) -> None:
         self.scenario("release-diagnostics")
+
+    def test_directory_notifications_survive_one_author_failure(self) -> None:
+        self.scenario("directory-notification-isolation")
 
     def test_frames_injection_boundaries(self) -> None:
         self.scenario("frames")

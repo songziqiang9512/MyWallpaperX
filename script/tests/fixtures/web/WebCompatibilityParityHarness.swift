@@ -375,6 +375,7 @@ enum Scenarios {
         case "property-listener-handoff": try await livePropertyListenerHandoff()
         case "general-properties-receipt": try await synchronousGeneralPropertiesReceipt()
         case "host-pause-receipt": try await reentrantHostPauseKeepsLatestReceipt()
+        case "directory-notification-isolation": try await directoryNotificationFailureIsolation()
         case "empty-source": try await emptySourceLateAssignment()
         case "f01": try await shadowRootMediaTakeover()
         case "early-shadow-media": try await earlyShadowMediaTakeover()

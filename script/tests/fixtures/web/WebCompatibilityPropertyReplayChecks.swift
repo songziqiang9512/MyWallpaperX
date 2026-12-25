@@ -1,6 +1,59 @@
 import Foundation
 
 extension Scenarios {
+    static func directoryNotificationFailureIsolation() async throws {
+        let host = PageHost(html: "<p>Directory notification</p>")
+        defer { host.close() }
+        try await host.open()
+        let deliveries = try await host.script(directoryNotificationIsolationProbe) as? [Bool]
+        expect(deliveries == Array(repeating: true, count: 6),
+               "one directory listener error must not suppress peer receipts or the DOM event")
+    }
+
+    static let directoryNotificationIsolationProbe = #"""
+    (() => {
+      const notify = window.__myWallpaperNotifyDirectoryFilesChanged;
+      const eventName = 'wallpaper-directory-files-changed';
+      return ['ordinary', 'add', 'get', 'remove', 'both', 'replace'].map(mode => {
+        const name = 'slides-' + mode, older = '/old.png', newer = '/new 🌊.png';
+        window.__myWallpaperDirectoryState[name] = [older];
+        const facts = [];
+        const recordEvent = ({detail}) => {
+          if (detail.propertyName === name) facts.push('dom:' + detail.addedOrChangedFiles + ':' + detail.removedFiles);
+        };
+        const alternate = {
+          userDirectoryFilesRemoved(property, paths) { if (this === alternate && property === name) facts.push('swap:' + paths); }
+        };
+        const listener = {
+          userDirectoryFilesAddedOrChanged(property, paths) {
+            if (this === listener && property === name && window.__myWallpaperDirectoryState[name][0] === newer) {
+              facts.push('add:' + paths);
+            }
+            if (mode === 'replace') window.wallpaperPropertyListener = alternate;
+            if (mode === 'add' || mode === 'both' || mode === 'replace') throw Error('author add');
+          },
+          userDirectoryFilesRemoved(property, paths) {
+            if (this === listener && property === name) facts.push('remove:' + paths);
+            if (mode === 'remove' || mode === 'both') throw Error('author remove');
+          }
+        };
+        if (mode === 'get') Object.defineProperty(listener, 'userDirectoryFilesAddedOrChanged', {
+          get() { throw Error('author getter'); }
+        });
+        window.wallpaperPropertyListener = listener;
+        window.addEventListener(eventName, recordEvent);
+        try {
+          notify(name, [newer], [older]);
+          return facts.join('|') === [(mode === 'get' ? '' : 'add:' + newer),
+            (mode === 'replace' ? 'swap:' : 'remove:') + older, 'dom:' + newer + ':' + older].filter(Boolean).join('|')
+            && window.__myWallpaperDirectoryState[name].length === 1;
+        } finally {
+          window.removeEventListener(eventName, recordEvent);
+        }
+      });
+    })()
+    """#
+
     static func textMutationMediaDemand() async throws {
         let host = PageHost(html: """
         <button id="control">OK</button><div id="label">Ready</div>

@@ -551,6 +551,9 @@ let webCompatibilityScriptHostBridge = #"""
       else window.__myWallpaperRunAfterSettledFrames(useSeed);
     }, { once: true });
   }
+  const wallpaperReportDirectoryNotificationError = (error) => {
+    try { hostLogger?.post('directory.notify.error', error && error.message ? error.message : error); } catch (_) {}
+  };
   window.__myWallpaperNotifyDirectoryFilesChanged = function(propertyName, addedOrChangedFiles, removedFiles) {
     const safePropertyName = String(propertyName || '');
     const safeAddedOrChangedFiles = Array.isArray(addedOrChangedFiles) ? addedOrChangedFiles.map((value) => String(value || '')) : [];
@@ -581,6 +584,11 @@ let webCompatibilityScriptHostBridge = #"""
           safeAddedOrChangedFiles
         );
       }
+    } catch (error) {
+      // The removal receipt and DOM event still belong to this committed batch.
+      wallpaperReportDirectoryNotificationError(error);
+    }
+    try {
       if (
         safeRemovedFiles.length > 0 &&
         window.wallpaperPropertyListener &&
@@ -591,6 +599,10 @@ let webCompatibilityScriptHostBridge = #"""
           safeRemovedFiles
         );
       }
+    } catch (error) {
+      wallpaperReportDirectoryNotificationError(error);
+    }
+    try {
       window.dispatchEvent(new CustomEvent('wallpaper-directory-files-changed', {
         detail: {
           propertyName: safePropertyName,
@@ -599,7 +611,7 @@ let webCompatibilityScriptHostBridge = #"""
         }
       }));
     } catch (error) {
-      hostLogger?.post('directory.notify.error', error && error.message ? error.message : error);
+      wallpaperReportDirectoryNotificationError(error);
     }
   };
   window.__myWallpaperNotifyDirectoryAccessError = function(propertyName, errorMessage) {
