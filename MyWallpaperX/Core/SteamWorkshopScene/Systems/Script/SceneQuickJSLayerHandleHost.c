@@ -220,26 +220,41 @@ static JSValue get_children(
     JSValue result = JS_NewArray(context);
     if (JS_IsException(result)) return result;
     const int32_t count = mwx_scene_quickjs_layer_active_count(handle->domain);
+    // On wide catalogs resolve each rank once, including ranks that do not
+    // belong to this parent. Failed scratch allocation keeps the old lookup.
+    _Static_assert(MWX_SCENE_QUICKJS_MAX_LAYERS <= UINT16_MAX, "layer slot must fit");
+    uint16_t *slots = count >= 64 ? calloc((size_t)count, sizeof(*slots)) : NULL;
+    if (slots) {
+        for (uint32_t slot = 0; slot < handle->domain->layer_count; ++slot) {
+            const MWXSceneQuickJSLayerRecord *layer = &handle->domain->layers[slot];
+            const uint32_t rank = (uint32_t)layer->order_index;
+            // Keep the first physical slot for every rank, just like lookup.
+            if (layer->configured && !layer->destroyed && rank < (uint32_t)count && !slots[rank])
+                slots[rank] = (uint16_t)(slot + 1);
+        }
+    }
     uint32_t emitted = 0;
     for (int32_t order = 0; order < count; ++order) {
-        const int32_t storage = mwx_scene_quickjs_layer_storage_at_order(handle->domain, order);
+        const int32_t storage = slots ? (int32_t)slots[order] - 1
+            : mwx_scene_quickjs_layer_storage_at_order(handle->domain, order);
         if (storage < 0) {
+            free(slots);
             JS_FreeValue(context, result);
-            return JS_ThrowInternalError(
-                context, "layer render order is invalid"
-            );
+            return JS_ThrowInternalError(context, "layer render order is invalid");
         }
-        MWXSceneQuickJSLayerRecord *child = &handle->domain->layers[storage];
+        const MWXSceneQuickJSLayerRecord *child = &handle->domain->layers[storage];
         if (!child->has_parent || child->parent_id != record->layer_id) continue;
         JSValue layer = mwx_scene_quickjs_layer_make_layer_handle(context, owner, (uint32_t)storage, true);
         if (JS_IsException(layer) || JS_DefinePropertyValueUint32(
                 context, result, emitted, layer, JS_PROP_C_W_E | JS_PROP_THROW
             ) < 0) {
+            free(slots);
             JS_FreeValue(context, result);
             return JS_EXCEPTION;
         }
         emitted += 1;
     }
+    free(slots);
     return result;
 }
 

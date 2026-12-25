@@ -722,8 +722,61 @@ static void layer_list_own_elements_cases(MWXSceneScriptQuickJSFixture *fixture)
     mwx_scene_quickjs_domain_destroy(domain);
 }
 
+static void wide_layer_list_case(MWXSceneScriptQuickJSFixture *fixture) {
+    char diagnostic[512] = {0};
+    MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
+        32 * 1024 * 1024, 512 * 1024, 100000, diagnostic, sizeof(diagnostic));
+    if (mwx_fixture_check(domain != NULL, "wide lists domain", diagnostic)) {
+        ++fixture->failures; return;
+    }
+    const double origin[3] = {0, 0, 0}, size[2] = {32, 32};
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_catalog(
+        domain, 72, 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "wide lists catalog", diagnostic);
+    for (uint32_t slot = 0; slot < 72; ++slot) {
+        char name[16];
+        snprintf(name, sizeof(name), "layer%u", slot + 1);
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_descriptor(
+            domain, slot, slot + 1, slot > 0 && slot % 10 == 0, 1, name, strlen(name),
+            origin, size, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "wide lists descriptor", diagnostic);
+    }
+    const char *source =
+        "let old,clone;const ids=layers=>layers.map(layer=>layer.id).join(',');"
+        "export function update(mode){const authored=thisScene.getLayer('layer71');"
+        "if(mode===1){clone=thisScene.createLayer({name:'one',text:'copy'});"
+            "thisScene.sortLayer(authored,1);thisScene.sortLayer(clone,2);}"
+        "if(mode===2||mode===3){old=clone;thisScene.destroyLayer(old);"
+            "clone=thisScene.createLayer({name:'replacement'+mode,text:'copy'});thisScene.sortLayer(clone,5);}"
+        "const layers=thisScene.enumerateLayers(),kids=thisLayer.getChildren();"
+        "if(layers.length!==(mode?73:72)||layers[0].id!==1||thisScene.getLayer('layer2').getChildren().length)"
+            "throw Error('wide list sizes');"
+        "if(mode&&(layers[1].id!==71||layers[mode===1?2:5].id!==clone.id))throw Error('wide sort');"
+        "if(ids(kids)!==(mode?'71,11,21,31,41,51,61':'11,21,31,41,51,61,71'))"
+            "throw Error('wide child order');"
+        "if(mode>1){let stale=false;try{old.getChildren()}catch(e){stale=true;}"
+            "if(!stale)throw Error('wide retired handle');}"
+        "if(!mode)for(let i=0;i<layers.length;i++)if(layers[i].id!==i+1)throw Error('wide original order');"
+        "return 75;}";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+        domain, source, strlen(source), 809, diagnostic, sizeof(diagnostic));
+    fixture->failures += mwx_fixture_check(owner != NULL, "wide lists owner", diagnostic);
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_configure_owner_layer(owner, 1, "wide lists target");
+        for (int mode = 0; mode <= 3; ++mode) {
+            fixture->failures += mwx_fixture_update(
+                owner, 809, mode, MWX_SCENE_QUICKJS_OK, 75, "wide render order, child order and handle identity");
+            mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        }
+        fixture->failures += mwx_fixture_check(
+            domain->layer_count == 74 && domain->layers[72].configured && !domain->layers[72].destroyed,
+            "wide lists observe the recycled clone slot", diagnostic);
+        mwx_scene_quickjs_owner_destroy(owner);
+    }
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
 void mwx_fixture_layer_order_cases(MWXSceneScriptQuickJSFixture *fixture) {
     layer_list_own_elements_cases(fixture);
+    wide_layer_list_case(fixture);
     // Run after other order-sensitive fixtures: the committed sort changes
     // the shared catalog order through the topology journal alone.
     fixture->static_sort = mwx_scene_quickjs_owner_create(
