@@ -126,7 +126,7 @@ flowchart LR
 2. 复用/抽出当前`OLDownloadTaskDelegate`中真正通用的流式下载、取消和节流部分，Pixabay仍由原service拥有记录和应用准入；不复制第二个delegate。新图片任务统一由在线图片owner去重、排队、取消和重试。在线来源与本地资料库的右键「取消下载」都固定菜单打开时的原图任务ID；任务结束后对同一张图的重试是新任务，仍在同页或保持同一选中项也不能让旧菜单取消新任务。新的菜单仍可取消当前任务，既有离页、选择、权限与发布边界不变。
 3. 原图用downloadTask落本任务staging，后台识别真实图片类型和metadata；拒绝HTML/坏图、越界尺寸和非支持格式。只为阻止假入库/解码越界做一次必要检查，不全图主线程解码、不增加逐次播放摘要验证。
 4. 发布在同目录原子重命名；manifest用同owner的原子写入作为提交点。每个新revision使用独立文件名，提交前manifest仍指旧文件，不能先覆盖旧字节；记录写失败回滚本次文件。旧revision由同manifest保留待退役信息，回收复用`manager.isLocalSourceFileInUse`保护committed/pending/cancel/retire引用；重启后系统桌面可能仍持旧URL，不能以无App票据或不在现revision就认定可删，系统引用无法确认退出时先保留。仅明确未提交的staging可自动清理，不从孤立文件猜来源。不加后台回收轮询。取消与提交在同一owner线性化：提交前取消无发布，提交后取消不删除已发布资产。
-5. 仅成功提交才发布`.image/.available`及play/organize/reveal/delete等能力，再进入Catalog/我的下载；`.remote`卡仅inspect/download/openSource。进度按当前任务ID节流，更新对应卡片，不让每个网络tick重载整个网格。
+5. 仅成功提交才发布`.image/.available`及play/organize/reveal/delete等能力，再进入Catalog/我的下载；`.remote`卡仅inspect/download/openSource。进度按当前任务ID节流，更新对应卡片，不让每个网络tick重载整个网格。GET 未提供长度时沿用已有来源估计；相同的持续 100% 不重复交付主线程，但沿用原节流时点，有效新分数或再次达到 100% 仍照原规则发送。此进度不是传输、校验或发布成功回执。
 6. 仅“下载并设为壁纸”保留待应用副作用。复用现`ImportedVideoAutoplayGate`同一generation机制和产品intent epoch，在最终消费点核对；不能把图片塞入强制`.video`的`ImportedVideoPlaybackAdmission`。不得新建图片autoplay gate，更不能调用`beginPlaybackIntent(nil)`占位而先停止当前壁纸。文件就绪后才沿原Sequence接纳`.systemStill`票据并交现Manager应用。用户改播/Stop/新一次下载并应用后，旧任务可完成入库但不能抢桌面。
 7. 静态应用失败保留原壁纸，最近只按真实成功提交记录。下载不等于设壁纸成功；不以本地文件已存在绕过原意图/事务。
 8. 删除交给唯一publication owner，关系删除与实体删除沿既有命令事务分别处理；局部失败保留对应记录及错误。重试、覆盖和原下载不可有两个并发发布者。

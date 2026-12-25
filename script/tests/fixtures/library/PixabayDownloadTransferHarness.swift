@@ -268,6 +268,31 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
         try await until { fallbackProgress.count == 1 }
         precondition(fallbackProgress == [0.25], "selected variant size supplies only an unknown GET length")
 
+        var saturatedProgress: [Double] = []
+        let saturation = WallpaperFileTransfer(expectedBytes: 40,
+            stagingURL: destination.appendingPathComponent(".unit-saturation.pending"),
+            progressHandler: { saturatedProgress.append($0) })
+        let ticks: [(Int64, Int64, Double?)] = [
+            (20, -1, 0.5), (40, -1, 1), (50, -1, nil), (60, -1, nil),
+            (80, 200, 0.4), (120, 200, 0.6), (200, 200, 1), (240, 200, nil),
+        ]
+        for (received, expected, visible) in ticks {
+            let before = saturatedProgress.count
+            saturation.urlSession(.shared, downloadTask: dormant, didWriteData: 1,
+                totalBytesWritten: received, totalBytesExpectedToWrite: expected)
+            if let visible {
+                try await until { saturatedProgress.count > before }
+                precondition(saturatedProgress.count == before + 1 && saturatedProgress.last == visible,
+                    "both first hits of 100% and the corrected fractions are dispatched without changing values")
+            } else {
+                // Yield beyond the existing interval before the next tick.
+                // A repeated 100% may not fire even once its time window passes.
+                try await Task.sleep(nanoseconds: 250_000_000)
+                precondition(saturatedProgress.count == before, "identical 100% must not re-notify")
+            }
+        }
+        precondition(saturatedProgress == [0.5, 1, 0.4, 0.6, 1])
+
         service.downloadAndSet(item: item(10, path: "/known", size: 1))
         try await until { !service.downloadingIDs.contains(10) }
         precondition(service.downloadedIDs.contains(10) && service.downloadError == nil)

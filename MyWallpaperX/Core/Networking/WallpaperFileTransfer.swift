@@ -77,11 +77,15 @@ nonisolated final class WallpaperFileTransfer: NSObject, URLSessionDownloadDeleg
         let progress = min(1.0, max(0.0, Double(totalBytesWritten) / Double(total)))
         // URLSession 默认 delegate queue 串行回调，节流状态无需加锁（与 finished 同一假设）
         let now = ProcessInfo.processInfo.systemUptime
-        if let last = lastEmittedProgress,
-           now - lastEmittedAt < Self.progressEmitInterval,
-           progress - last < Self.progressEmitStep,
-           progress < 1.0 {
-            return
+        if let last = lastEmittedProgress {
+            if progress == 1.0, last == 1.0 {
+                // Keep the cadence origin if URLSession later supplies a
+                // better length, but do not deliver an unchanged 100% again.
+                lastEmittedAt = now
+                return
+            }
+            if progress < 1.0, now - lastEmittedAt < Self.progressEmitInterval,
+               progress - last < Self.progressEmitStep { return }
         }
         lastEmittedProgress = progress
         lastEmittedAt = now
