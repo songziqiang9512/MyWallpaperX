@@ -803,6 +803,57 @@ typealias Sequence = WallpaperPlaybackSequence
         adjusted.configure(now: 5, interval: 8, eligible: true)
         adjusted.setPause(effective: false, now: 10)
         checks["pausedIntervalChangePreservesElapsedAndPauseBudget"] = adjusted.remaining == 4 && adjusted.deadline == 14
+        do {
+            var countdown = WallpaperRotationDeadline()
+            countdown.commitSuccess(now: 0, interval: 100, eligible: true)
+            countdown.setPause(effective: true, now: 40)
+            countdown.configure(now: 50, interval: 1, eligible: true)
+            checks["shorterThanElapsedRemainsDueButPaused"] = countdown.remaining == 0 && countdown.deadline == nil
+            countdown.configure(now: 60, interval: 100, eligible: true)
+            countdown.setPause(effective: false, now: 70)
+            checks["repeatedPausedIntervalChangesPreserveAllElapsedTime"] = countdown.remaining == 60 && countdown.deadline == 130
+            countdown.configure(now: 71, interval: 100, eligible: true)
+            checks["unchangedIntervalKeepsTheRestoredDeadline"] = countdown.deadline == 130
+        }
+        do {
+            var preparing = WallpaperRotationDeadline()
+            preparing.commitSuccess(now: 0, interval: 100, eligible: true)
+            preparing.freezeForPreparation(now: 40)
+            preparing.configure(now: 55, interval: 15, eligible: true)
+            preparing.configure(now: 65, interval: 70, eligible: true)
+            preparing.preparationFailed(now: 80)
+            checks["failedPrepareReusesWholeElapsedBudgetAcrossShorterSettings"] = preparing.remaining == 30 && preparing.deadline == 110
+            preparing.commitSuccess(now: 88, interval: 70, eligible: true)
+            checks["realCommitAfterShorteningStillStartsFullBudget"] = preparing.remaining == 70 && preparing.deadline == 158
+        }
+        do {
+            var live = WallpaperRotationDeadline()
+            live.commitSuccess(now: 0, interval: 100, eligible: true)
+            live.configure(now: 40, interval: 1, eligible: true)
+            let immediate = live.deadline
+            checks["shorterActiveIntervalBecomesImmediatelyDue"] = immediate == 40
+            live.configure(now: 40, interval: 100, eligible: true)
+            checks["lengtheningBeforeDueDeliveryRestoresOriginalDeadline"] = live.deadline == 100
+                && !live.takeDue(now: 40, scheduledDeadline: immediate!)
+            live.configure(now: 41, interval: 1, eligible: true)
+            checks["shortenedDeadlineStillSpendsOnce"] = live.takeDue(now: 41, scheduledDeadline: 41)
+                && !live.takeDue(now: 42, scheduledDeadline: 41)
+            live.configure(now: 50, interval: 100, eligible: true)
+            live.preparationFailed(now: 60)
+            checks["alreadyDeliveredTickKeepsOriginalElapsedBudgetOnFailure"] = live.remaining == 59 && live.deadline == 119
+        }
+        do {
+            var disabled = WallpaperRotationDeadline()
+            disabled.commitSuccess(now: 0, interval: 100, eligible: true)
+            disabled.configure(now: 40, interval: 1, eligible: false)
+            disabled.configure(now: 50, interval: 100, eligible: false)
+            disabled.configure(now: 60, interval: 100, eligible: true)
+            checks["disabledIntervalEditsPreserveElapsedWithoutASecondClock"] = disabled.remaining == 60 && disabled.deadline == 120
+            disabled.configure(now: 61, interval: 1, eligible: true)
+            disabled.stop()
+            disabled.configure(now: 90, interval: 100, eligible: true)
+            checks["stopDiscardsPreservedElapsedLikeAnyPriorBudget"] = disabled.remaining == nil && disabled.deadline == nil
+        }
         let beforeInvalidClock = adjusted
         adjusted.commitSuccess(now: .nan, interval: 1, eligible: true)
         adjusted.configure(now: 12, interval: 0, eligible: true)

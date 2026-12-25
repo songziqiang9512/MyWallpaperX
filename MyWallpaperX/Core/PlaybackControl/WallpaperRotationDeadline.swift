@@ -5,7 +5,9 @@ import Foundation
 /// Effective user OR system pause arrives from the existing policy authority.
 nonisolated struct WallpaperRotationDeadline: Equatable, Sendable {
     private(set) var deadline: TimeInterval?
-    private(set) var remaining: TimeInterval?
+    // Keep an overrun caused by shorter settings, even when the timer is due now.
+    private var remainingInterval: TimeInterval?
+    var remaining: TimeInterval? { remainingInterval.map { max(0, $0) } }
     private(set) var interval: TimeInterval = 1
     private(set) var hasCommittedSession = false
     private(set) var isEligible = false
@@ -22,7 +24,7 @@ nonisolated struct WallpaperRotationDeadline: Equatable, Sendable {
         hasCommittedSession = true
         isEligible = eligible
         isPreparing = false
-        remaining = interval
+        remainingInterval = interval
         arm(now: now)
     }
 
@@ -32,9 +34,9 @@ nonisolated struct WallpaperRotationDeadline: Equatable, Sendable {
         guard valid(now), validInterval(interval) else { return }
         guard self.interval != interval || isEligible != eligible else { return }
         captureRemaining(now: now)
-        if let remaining {
-            let elapsed = max(0, self.interval - remaining)
-            self.remaining = max(0, interval - elapsed)
+        if let remainingInterval {
+            let elapsed = max(0, self.interval - remainingInterval)
+            self.remainingInterval = interval - elapsed
         }
         self.interval = interval
         isEligible = eligible
@@ -70,8 +72,7 @@ nonisolated struct WallpaperRotationDeadline: Equatable, Sendable {
     mutating func takeDue(now: TimeInterval, scheduledDeadline: TimeInterval) -> Bool {
         guard valid(now), hasCommittedSession, isEligible, !isPaused, !isPreparing,
               let deadline, deadline == scheduledDeadline, now >= deadline else { return false }
-        remaining = 0
-        self.deadline = nil
+        captureRemaining(now: now)
         isPreparing = true
         return true
     }
@@ -80,11 +81,13 @@ nonisolated struct WallpaperRotationDeadline: Equatable, Sendable {
         hasCommittedSession = false
         isPreparing = false
         deadline = nil
-        remaining = nil
+        remainingInterval = nil
     }
 
     private mutating func captureRemaining(now: TimeInterval) {
-        if let deadline { remaining = max(0, deadline - now) }
+        if let deadline, let remainingInterval, remainingInterval >= 0 {
+            self.remainingInterval = max(0, deadline - now)
+        }
         deadline = nil
     }
 

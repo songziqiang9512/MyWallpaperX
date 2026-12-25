@@ -303,7 +303,7 @@
       "lastReviewed": "2026-12-24",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "886b60fb553726979f15e54130975bb8b9ba3bb17b84372bb0e3841f5b301008",
+        "sourceSHA256": "7dbbf3b3085c316d3eb32e5c8ae65b93ef506fad10128a49fc425426059751be",
         "method": "document_registry --audit + document_health --check",
         "scope": "主窗口资料库与播放装配的归属、非 Steam 下载历史恢复边界",
         "limitations": "历史恢复以隔离真实文件和生产终态入口作源码对照，不证明 Mac AppKit、在线账号或网络下载。"
