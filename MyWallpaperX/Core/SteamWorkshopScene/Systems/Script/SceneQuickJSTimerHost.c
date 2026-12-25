@@ -128,8 +128,10 @@ static JSValue register_timer(
         );
     }
     double milliseconds = 0;
-    if (owner == NULL || argc != 2 || !JS_IsFunction(context, argv[0]) ||
-        JS_ToFloat64(context, &milliseconds, argv[1]) < 0 ||
+    const bool uses_default_delay = magic == 0 && argc == 1;
+    if (owner == NULL || (argc != 2 && !uses_default_delay) ||
+        !JS_IsFunction(context, argv[0]) ||
+        (argc == 2 && JS_ToFloat64(context, &milliseconds, argv[1]) < 0) ||
         !isfinite(milliseconds) || milliseconds < 0 ||
         milliseconds > 86400000.0) {
         return JS_ThrowTypeError(

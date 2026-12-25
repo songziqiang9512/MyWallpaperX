@@ -311,7 +311,65 @@ static void timer_allocation_pressure(MWXSceneScriptQuickJSFixture *fixture) {
         anchor_failures, later_failures, successes, preserved);
 }
 
+static void optional_timeout_delay(MWXSceneScriptQuickJSFixture *fixture) {
+    MWXSceneQuickJSDomain *domain = timer_domain(fixture);
+    if (domain == NULL) return;
+    MWXSceneQuickJSOwner *owner = timer_owner(fixture, domain,
+        "let trace=0;export function init(v){"
+        "if(engine.setTimeout.length!==2||engine.setInterval.length!==2)throw Error('timer arity');"
+        "const canceled=engine.setTimeout(()=>{trace=9;});canceled();"
+        "engine.setTimeout(()=>{trace=1;Promise.resolve().then(()=>{trace=12;});"
+        "engine.setTimeout(()=>{trace=123;});});return v;}"
+        "export function update(){return trace;}");
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_update_at(owner, 71, 0, 0, 0,
+            MWX_SCENE_QUICKJS_OK, 0, "omitted delay initializes without running inline");
+        mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        fixture->failures += mwx_fixture_update_at(owner, 71, 0, 0, 0,
+            MWX_SCENE_QUICKJS_OK, 0, "same cadence does not consume omitted delay");
+        mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        fixture->failures += mwx_fixture_update_at(owner, 71, 0, .01, .01,
+            MWX_SCENE_QUICKJS_OK, 12, "omitted delay fires and drains jobs before update");
+        mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        fixture->failures += mwx_fixture_update_at(owner, 71, 0, .01, .02,
+            MWX_SCENE_QUICKJS_OK, 123, "nested omitted delay waits until next cadence");
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_active_timer_count(owner) == 0,
+            "omitted and canceled timeouts leave no registrations", "");
+    }
+    mwx_scene_quickjs_owner_destroy(owner);
+    owner = timer_owner(fixture, domain,
+        "export function update(){let rejected=0;"
+        "for(const schedule of [()=>engine.setTimeout(),()=>engine.setTimeout(null),"
+        "()=>engine.setTimeout(()=>{},undefined),()=>engine.setTimeout(()=>{},-1),"
+        "()=>engine.setTimeout(()=>{},Infinity),()=>engine.setTimeout(()=>{},1,2),"
+        "()=>engine.setInterval(()=>{})])"
+        "{try{schedule();}catch(e){if(e instanceof TypeError)rejected++;}}return rejected;}");
+    if (owner != NULL) fixture->failures += mwx_fixture_update_at(owner, 71, 0, 0, 0,
+        MWX_SCENE_QUICKJS_OK, 7, "other timer argument validation stays unchanged");
+    mwx_scene_quickjs_owner_destroy(owner);
+    owner = timer_owner(fixture, domain,
+        "export function init(v){for(let i=0;i<32;i++)engine.setTimeout(()=>{});"
+        "try{engine.setTimeout(()=>{});}catch(e){if(e instanceof RangeError)return v;}"
+        "throw Error('expected budget');} export function update(v){return v;}");
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_update_at(owner, 71, 1, 0, 0,
+            MWX_SCENE_QUICKJS_OK, 1, "omitted delay consumes the existing timer budget");
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_active_timer_count(owner) == 32,
+            "omitted delay retains the exact timer budget", "");
+        MWXSceneQuickJSFrameInput frame = {.runtime = .01, .frame_time = .01};
+        uint32_t invoked = 0;
+        MWXSceneQuickJSResult retired = mwx_scene_quickjs_owner_teardown(owner, 71, &frame,
+            "", 0, "{}", 2, &invoked, fixture->diagnostic, sizeof(fixture->diagnostic));
+        fixture->failures += mwx_fixture_check(retired == MWX_SCENE_QUICKJS_OK &&
+            mwx_scene_quickjs_owner_active_timer_count(owner) == 0,
+            "owner teardown removes omitted-delay work", fixture->diagnostic);
+    }
+    mwx_scene_quickjs_owner_destroy(owner);
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
 void mwx_fixture_job_timer_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    optional_timeout_delay(fixture);
     const char *promise_source =
         "let state=0;"
         "export function init(value){"
