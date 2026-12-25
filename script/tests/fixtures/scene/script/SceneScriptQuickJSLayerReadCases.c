@@ -157,7 +157,111 @@ static void check_complete_catalog_order(MWXSceneScriptQuickJSFixture *fixture) 
     }
 }
 
+static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
+    MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
+        2 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic)
+    );
+    if (mwx_fixture_check(domain != NULL, "index operand domain", fixture->diagnostic)) {
+        fixture->failures++; return;
+    }
+    fixture->failures += mwx_fixture_configure_layers(domain);
+    const char *source =
+        "let first,moved;export function update(phase){"
+        "const index=(x)=>thisScene.getLayerIndex(x);let success=true;"
+        "if(phase===1){first=thisLayer;moved=thisScene.getLayer('C1');"
+        "const invalid=['17','Anchor','anchor\\0tail','missing',2,-1,.5,NaN,Infinity,2**31,17n,"
+        "Symbol(),true,null,undefined,{},new String('anchor'),new Number(0),"
+        "{get id(){throw Error('must not inspect argument')}},new Proxy(first,{})];"
+        "if(invalid.some(x=>index(x)!==-1)||index(first)!==0||index(moved)!==1)throw Error('handle/miss');"
+        "const anchorIndex=index('anchor');"
+        "success=anchorIndex===0&&index('C1')===1&&index(0)===0&&index(-0)===0&&index(1)===1;"
+        "shared.indexNamespace=thisScene;shared.indexForeignLayer=moved;"
+        "thisScene.sortLayer(moved,anchorIndex<0?0:anchorIndex);"
+        "success=success&&index('C1')===0&&index('anchor')===1&&index(0)===0&&index(first)===1;"
+        "}else if(phase===2){"
+        "success=index('C1')===0&&index('anchor')===1&&index(moved)===0;"
+        "thisScene.destroyLayer(moved);if(index(moved)!==0)throw Error('destroy must remain deferred');"
+        "}else success=index('C1')===-1&&index(moved)===-1&&index(1)===-1&&index('anchor')===0;"
+        "return success?phase:-phase;};";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+        domain, source, strlen(source), 231, fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_check(owner != NULL, "index operand author", fixture->diagnostic);
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_configure_owner_layer(owner, 17, "index operand owner");
+        for (int phase = 1; phase <= 2; ++phase) {
+            fixture->failures += mwx_fixture_update(owner, 231, phase, MWX_SCENE_QUICKJS_OK, phase,
+                phase == 1 ? "exact name and render ordinal can anchor authored sorting"
+                           : "name and handle keep the committed move order");
+            mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        }
+        // The script commit exports an authored destroy; the host's next
+        // published layer snapshot installs the actual retirement and new ranks.
+        mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
+        const double scale[3] = {1, 1, 1}, angles[3] = {0, 0, 0}, color[3] = {1, 1, 1};
+        char *d = fixture->diagnostic; const size_t n = sizeof(fixture->diagnostic);
+        fixture->failures += mwx_fixture_check(
+            mwx_scene_quickjs_domain_begin_layer_snapshot(domain, 2, 0, d, n) == MWX_SCENE_QUICKJS_OK &&
+            mwx_scene_quickjs_domain_reuse_layer_runtime_fields(domain, 0, d, n) == MWX_SCENE_QUICKJS_OK &&
+            mwx_scene_quickjs_domain_update_layer_runtime_fields(domain, 1, scale, angles, 1, 1, 1, 0,
+                1, "", 0, "", 0, 32, color, d, n) == MWX_SCENE_QUICKJS_OK &&
+            mwx_scene_quickjs_domain_commit_layer_snapshot(domain, d, n) == MWX_SCENE_QUICKJS_OK,
+            "index author retirement publishes from host", d);
+        mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
+        fixture->failures += mwx_fixture_update(owner, 231, 3, MWX_SCENE_QUICKJS_OK, 3,
+            "index operands see author retirement and survivor rank");
+        const char *foreign = "export function update(v){const s=shared.indexNamespace;"
+            "if(s.getLayerIndex('anchor')!==-1||s.getLayerIndex(0)!==-1||"
+            "s.getLayerIndex(thisLayer)!==-1||thisScene.getLayerIndex(shared.indexForeignLayer)!==-1)"
+            "throw Error('borrowed owner or handle gained authority');return v;}";
+        MWXSceneQuickJSOwner *peer = mwx_scene_quickjs_owner_create(
+            domain, foreign, strlen(foreign), 232, fixture->diagnostic, sizeof(fixture->diagnostic));
+        fixture->failures += mwx_fixture_check(peer != NULL, "index operand peer", fixture->diagnostic);
+        if (peer != NULL) {
+            fixture->failures += mwx_fixture_configure_owner_layer(peer, 17, "index operand peer target");
+            fixture->failures += mwx_fixture_update(peer, 232, 4, MWX_SCENE_QUICKJS_OK, 4, "foreign index operands still refused");
+            mwx_scene_quickjs_owner_destroy(owner); owner = NULL;
+            fixture->failures += mwx_fixture_update(peer, 232, 5, MWX_SCENE_QUICKJS_OK, 5, "retired index namespace still refused");
+            mwx_scene_quickjs_owner_destroy(peer);
+        }
+        mwx_scene_quickjs_owner_destroy(owner);
+    }
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
+static void check_layer_index_exact_names(MWXSceneScriptQuickJSFixture *fixture) {
+    static const char *const names[] = {"é", "e\xcc\x81", "é", ""};
+    const double origin[3] = {0, 0, 0}, size[2] = {1, 1};
+    char *d = fixture->diagnostic; const size_t n = sizeof(fixture->diagnostic);
+    MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(2 * 1024 * 1024, 512 * 1024, 100000, d, n);
+    if (mwx_fixture_check(domain != NULL, "exact-name domain", d)) { fixture->failures++; return; }
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_catalog(domain, 4, 0, d, n)
+        == MWX_SCENE_QUICKJS_OK, "exact-name catalog", d);
+    for (uint32_t slot = 0; slot < 4; ++slot) {
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_descriptor(domain, slot,
+            100 + slot, 0, 0, names[slot], strlen(names[slot]), origin, size, d, n) == MWX_SCENE_QUICKJS_OK,
+            "exact-name layer", d);
+    }
+    const char *source =
+        "export function update(){const s=thisScene; const one=s.getLayer(0);const duplicate=s.getLayer(2);"
+        "s.sortLayer(duplicate,0);if(s.getLayer('é').id!==one.id||s.getLayer(0).id!==duplicate.id)"
+        "throw Error('name and render order lost original selection');"
+        "const names=s.getLayerIndex('é')===1&&s.getLayerIndex('e\\u0301')===2&&s.getLayerIndex('')===3;"
+        "return Number(names&&s.getLayerIndex(one)===1&&s.getLayerIndex(0)===0&&s.getLayerIndex(100)===-1);}";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(domain, source, strlen(source), 233, d, n);
+    fixture->failures += mwx_fixture_check(owner != NULL, "exact-name author", d);
+    if (owner != NULL) {
+        fixture->failures += mwx_fixture_configure_owner_layer(owner, 100, "exact-name owner");
+        fixture->failures += mwx_fixture_update(owner, 233, 1, MWX_SCENE_QUICKJS_OK, 1,
+            "names retain duplicate first slot, Unicode byte identity and empty names");
+        mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+        mwx_scene_quickjs_owner_destroy(owner);
+    }
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
 void mwx_fixture_layer_catalog_admission_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    check_layer_index_operands(fixture);
+    check_layer_index_exact_names(fixture);
     check_complete_catalog_order(fixture);
     check_authored_effect_budget(fixture);
     MWXSceneQuickJSDomain *invalid_parent_domain = mwx_scene_quickjs_domain_create(

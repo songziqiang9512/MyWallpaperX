@@ -1087,10 +1087,10 @@
       "lastReviewed": "2026-12-25",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9be175d60d5a044a64b08eca6e548a69ad18aa87c8cf06d7c9ca54c4b4782ac5",
+        "sourceSHA256": "0a3890831d8c9c4f7496942a19c1d788a80ae97f32a69da5dceedb76e925f11f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。 另核普通 SceneScript 值回调的主键状态与同次 FIFO 一致，保原指针位置与 Surface 选择。 末个捕获层退休、恢复旧边或回调失败后，核下一帧回到实际指针所在显示器；仍有健康捕获者则保持原屏，保物理按钮状态。 同一帧中多个作者控制同一 TEX 时，以实际回调次序而非 owner 分组顺序提交；不变更拒绝与次帧生效政策。 核对永久退休在原 QuickJS teardown 结束后释放 owner 独占事件队列和接收链；保销毁回调、可重试提交和健康 peer。 另核省略 setTimeout delay 不再使 init 失败，仍用原 0ms cadence、取消函数、owner 和配额。 核 TEX/粒子写命令不再重放未消费的查询状态，查询仍使用原顺序和真实 emit 预览。",
-        "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。 显隐准备为 Linux Swift 对照，未验真正窗口、Metal 或 QuickJS 中动态写入。 Cursor 以 Linux 真 QuickJS 受控输入验证，未执行 AppKit 事件监视器和实际多屏。 Linux 实际 QuickJS 合同与隔离堆分配对照；未运行 macOS App、Metal 或同进程整场内存验证。 省略延时仅用真 QuickJS 与 Swift 双档回归及公开文档验证；实景、多屏与 macOS 待验。 此项仅 Linux 真 QuickJS 与受控发射回执，非完整模拟、Metal 或 macOS 体感。"
+        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。 另核普通 SceneScript 值回调的主键状态与同次 FIFO 一致，保原指针位置与 Surface 选择。 末个捕获层退休、恢复旧边或回调失败后，核下一帧回到实际指针所在显示器；仍有健康捕获者则保持原屏，保物理按钮状态。 同一帧中多个作者控制同一 TEX 时，以实际回调次序而非 owner 分组顺序提交；不变更拒绝与次帧生效政策。 核对永久退休在原 QuickJS teardown 结束后释放 owner 独占事件队列和接收链；保销毁回调、可重试提交和健康 peer。 另核省略 setTimeout delay 不再使 init 失败，仍用原 0ms cadence、取消函数、owner 和配额。 核 TEX/粒子写命令不再重放未消费的查询状态，查询仍使用原顺序和真实 emit 预览。 核只读 getLayerIndex 的名称、当前序号、句柄及原拓扑发布边界。",
+        "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。 显隐准备为 Linux Swift 对照，未验真正窗口、Metal 或 QuickJS 中动态写入。 Cursor 以 Linux 真 QuickJS 受控输入验证，未执行 AppKit 事件监视器和实际多屏。 Linux 实际 QuickJS 合同与隔离堆分配对照；未运行 macOS App、Metal 或同进程整场内存验证。 省略延时仅用真 QuickJS 与 Swift 双档回归及公开文档验证；实景、多屏与 macOS 待验。 此项仅 Linux 真 QuickJS 与受控发射回执，非完整模拟、Metal 或 macOS 体感。 新增查询仅在 Linux 真 QuickJS 验证；macOS 作者作品与渲染待复验。"
       }
     },
     {

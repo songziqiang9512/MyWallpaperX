@@ -45,6 +45,8 @@ Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事�
 | `sortLayer` | 当前拓扑排序 | 使用实际 layer handle 与合法位置；名称字符串不能代替该 handle 参数 |
 | 文字 clone/模板 | 原 String/Vector program、文本模板与 Store | definition 保留，活动实例有独立值和退出；不是复制 VM heap |
 
+[公开 `getLayerIndex`](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IScene.html#getlayerindex-layer-string-number-ilayer-number) 对名称、当前绘制序号和真实 Layer 句柄返回该层在当前顺序中的位置。名称沿原 `getLayer` 的精确字节与首匹配规则，数字是从零开始的绘制序号而不是图层 ID。缺失、无效序号及不属于当前 owner 的句柄仍返回 `-1`，不转换作者对象或创建句柄。该查询不改变 `sortLayer`、销毁的发布边界或任何写入权限。
+
 动态 Layer 仅保存出生资源、创建尺寸、根关系及作者 seed；完整 upsert 的当前变换/可见性/颜色/文字走原 typed 值通道。结构 revision 不因普通值 setter 推进，也不在稳定帧回填整份作者 Layer。
 
 <a id="dynamic-procedural-solid"></a>无纹理固体复用静态模型已证的中性材质。显式模型请求及状态型脚本可用的作者模型别名进入同一构造目录，沿原脚本路径长度边界发布。拓扑保留脚本尺寸、变换、颜色和 alpha。在拓扑版本更新时，动态来源借用当前 Surface 已有的白纹理，普通合成读取作者几何和颜色。`solid` 字段继续控制命中。缺失的显式纹理沿原资源判定。无自然尺寸可用时，固体模板使用普通非自动尺寸的 1×1 默认值。

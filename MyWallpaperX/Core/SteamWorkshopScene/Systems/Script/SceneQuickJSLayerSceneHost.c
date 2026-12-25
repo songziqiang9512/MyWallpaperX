@@ -24,6 +24,28 @@ int32_t mwx_scene_quickjs_layer_storage_at_order(MWXSceneQuickJSDomain *domain, 
     return -1;
 }
 
+enum { LAYER_LOOKUP_EXCEPTION = -2, LAYER_LOOKUP_INVALID_ORDER = -3 };
+
+static int32_t layer_storage_for_selector(JSContext *context, MWXSceneQuickJSDomain *domain, JSValueConst selector) {
+    if (!JS_IsString(selector)) {
+        double order;
+        if (JS_ToFloat64(context, &order, selector) < 0 || !isfinite(order) ||
+            floor(order) != order || order < 0 || order > INT32_MAX) return LAYER_LOOKUP_INVALID_ORDER;
+        return mwx_scene_quickjs_layer_storage_at_order(domain, (int32_t)order);
+    }
+    size_t length = 0;
+    const char *name = JS_ToCStringLen(context, &length, selector);
+    if (name == NULL) return LAYER_LOOKUP_EXCEPTION;
+    int32_t storage = -1;
+    for (uint32_t index = 0; index < domain->layer_count; ++index) {
+        const MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
+        if (record->configured && !record->destroyed && strlen(record->name) == length &&
+            memcmp(record->name, name, length) == 0) { storage = (int32_t)index; break; }
+    }
+    JS_FreeCString(context, name);
+    return storage;
+}
+
 static JSValue get_layer(
     JSContext *context, JSValueConst this_value, int argc,
     JSValueConst *argv, int magic, void *opaque
@@ -31,23 +53,9 @@ static JSValue get_layer(
     (void)this_value; (void)magic;
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_bound_handle_owner(context, opaque, false);
     if (!mwx_scene_quickjs_layer_callback_owns(owner) || argc != 1) return JS_ThrowTypeError(context, "getLayer unavailable");
-    int32_t storage = -1;
-    if (JS_IsString(argv[0])) {
-        size_t length = 0; const char *name = JS_ToCStringLen(context, &length, argv[0]);
-        if (name == NULL) return JS_EXCEPTION;
-        for (uint32_t index = 0; index < owner->domain->layer_count; ++index) {
-            MWXSceneQuickJSLayerRecord *record = &owner->domain->layers[index];
-            if (record->configured && !record->destroyed && strlen(record->name) == length &&
-                memcmp(record->name, name, length) == 0) { storage = (int32_t)index; break; }
-        }
-        JS_FreeCString(context, name);
-    } else {
-        double numeric = -1;
-        if (JS_ToFloat64(context, &numeric, argv[0]) < 0 || !isfinite(numeric) ||
-            floor(numeric) != numeric || numeric < 0 || numeric > INT32_MAX)
-            return JS_ThrowRangeError(context, "getLayer index is invalid");
-        storage = mwx_scene_quickjs_layer_storage_at_order(owner->domain, (int32_t)numeric);
-    }
+    const int32_t storage = layer_storage_for_selector(context, owner->domain, argv[0]);
+    if (storage == LAYER_LOOKUP_EXCEPTION) return JS_EXCEPTION;
+    if (storage == LAYER_LOOKUP_INVALID_ORDER) return JS_ThrowRangeError(context, "getLayer index is invalid");
     if (storage < 0) return JS_NULL;
     return mwx_scene_quickjs_layer_make_layer_handle(context, owner, (uint32_t)storage, true);
 }
@@ -698,6 +706,13 @@ static JSValue get_layer_index(
     (void)this_value; (void)magic;
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_bound_handle_owner(context, opaque, false);
     if (argc != 1) return JS_ThrowTypeError(context, "getLayerIndex expects one layer");
+    // Primitive selectors borrow getLayer's current order without creating a handle.
+    if (JS_IsString(argv[0]) || JS_IsNumber(argv[0])) {
+        if (!mwx_scene_quickjs_layer_callback_owns(owner)) return JS_NewInt32(context, -1);
+        const int32_t storage = layer_storage_for_selector(context, owner->domain, argv[0]);
+        if (storage == LAYER_LOOKUP_EXCEPTION) return JS_EXCEPTION;
+        return JS_NewInt32(context, storage < 0 ? -1 : owner->domain->layers[storage].order_index);
+    }
     MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_resolve_layer_argument(
         context, owner, argv[0]
     );
