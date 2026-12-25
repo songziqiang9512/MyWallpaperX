@@ -1084,12 +1084,12 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-12-23",
+      "lastReviewed": "2026-12-25",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7dbf155d7a2c0a34b5ac00620ceff0e5750f78a331bc94bf8fac82e587e35100",
+        "sourceSHA256": "f797e23ac24692b2e5b8e2849252f7655cfa2eb84e7d4eef43a30d434417f1d9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。 另核普通 SceneScript 值回调的主键状态与同次 FIFO 一致，保原指针位置与 Surface 选择。 末个捕获层退休、恢复旧边或回调失败后，核下一帧回到实际指针所在显示器；仍有健康捕获者则保持原屏，保物理按钮状态。",
+        "scope": "核定标量/文本重复目标不构造及原顺序，静态模型共用来源目录保多重、缺失或歧义链接/pass 原准入。 另核原 launch 组合输入对应的已准入组成员与逐 owner 粒子需求。 另核普通 SceneScript 值回调的主键状态与同次 FIFO 一致，保原指针位置与 Surface 选择。 末个捕获层退休、恢复旧边或回调失败后，核下一帧回到实际指针所在显示器；仍有健康捕获者则保持原屏，保物理按钮状态。 同一帧中多个作者控制同一 TEX 时，以实际回调次序而非 owner 分组顺序提交；不变更拒绝与次帧生效政策。",
         "limitations": "Linux 真实 QuickJS 及 Swift CPU 投影；无 macOS 生效证据、Metal、真实首帧或新增兼容性结论。 显隐准备为 Linux Swift 对照，未验真正窗口、Metal 或 QuickJS 中动态写入。 Cursor 以 Linux 真 QuickJS 受控输入验证，未执行 AppKit 事件监视器和实际多屏。"
       }
     },

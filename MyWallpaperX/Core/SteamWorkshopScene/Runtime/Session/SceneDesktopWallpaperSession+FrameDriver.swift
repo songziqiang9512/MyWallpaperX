@@ -809,9 +809,7 @@ extension SceneDesktopWallpaperSession {
 #endif
         let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutationsByLayer(in: admittedOwnerEffects)
         let mediaPlaybackCommands = SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: admittedOwnerEffects)
-        let textureAnimationCommands = admittedOwnerEffects.flatMap(
-            \.textureAnimationCommands
-        )
+        let textureAnimationCommands = SceneScriptTextureAnimationCommandBridge.orderedCommands(in: admittedOwnerEffects)
         // The preliminary snapshot already contains authored, user-property,
         // timeline, and stateful SceneScript lanes. Overlay only the current
         // admitted results so surface preparation does not walk every

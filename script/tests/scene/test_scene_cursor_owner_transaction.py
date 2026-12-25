@@ -226,6 +226,60 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         p.finalizeLayerMutations(committing:true)
         return output
     }
+    static func texOrder() throws -> [String: [[Double]]] {
+        var reports: [String: [[Double]]] = [:]
+        for (name, reverse, rejectPeer, atlasID) in [
+            ("normal", false, false, 42), ("reverse", true, false, 42),
+            ("rejected", false, true, 42), ("negative", false, false, -9_007_199_254_740_991),
+            ("positive", false, false, 9_007_199_254_740_991),
+        ] {
+            let domain = try SceneScriptQuickJSDomain()
+            let descriptor = SceneRenderDescriptor(layers: [1,2,atlasID].enumerated().map { index, id in
+                .init(id:id,layerIndex:index,name:id == atlasID ? "atlas" : "input",visible:true,
+                    originXYZ:[0,0,0],scaleXYZ:[1,1,1],scaleHasScript:nil,alpha:1,effects:[],sizeWH:[32,32])
+            })
+            try domain.configureLayerCatalog(descriptor)
+            try domain.publishLayerSnapshot(.empty(frameIndex:0),descriptor:descriptor,textureAnimationSnapshots:[
+                atlasID:.init(layerID:atlasID,frameCount:4,duration:4,rate:1,currentFrame:0,isPlaying:true,
+                    sharedRate:1,sharedCurrentFrame:0,sharedIsPlaying:true)
+            ])
+            let bindings = try (reverse ? [2,1] : [1,2]).enumerated().map { ordinal,id in
+                let repeatWrite = id == 1 ? "t.setFrame(value - 1);" : ""
+                let source = """
+                    export function cursorClick(e) {
+                        const t=thisScene.getLayer('atlas').getTextureAnimation(), value=e.localPosition.x;
+                        if(t.getFrame()!==0) throw Error('uncommitted value leaked');
+                        \(repeatWrite) t.setFrame(value);
+                        if(t.getFrame()!==value) throw Error('current callback did not read its own last value');
+                    }
+                    """
+                let owner = try SceneScriptValueOwner(domain:domain,source:source,target:target(.origin,id),
+                    effectNames:[],allowsStatefulLayerSideEffects:true,generation:1,budget:.default)
+                return SceneScriptCursorBinding(layerID:id,authoredOrdinal:ordinal,owner:owner,
+                    events:owner.exportedCursorEvents,ownsOwner:true,scriptProperties:[:],ownerSeedValue:.vector3(0,0,0))
+            }
+            let cursor = SceneScriptCursorProgram(bindings:bindings,generation:1)
+            let inputs = [(1,1.0),(2,2.0),(1,3.0)].flatMap { id,x in
+                [false,true,false].map { down in
+                    let hit = SceneScriptCursorHit(layerID:id,worldPosition:.init(x,0,0),localPosition:.init(x,0,0))
+                    return SceneScriptCursorFrameSample(hits:[id:hit],ownerProjections:[id:hit],
+                        pointerPosition:.init(Float(x),0),primaryButtonIsDown:down,surface:sample(x,down).surface)
+                }
+            }
+            let result = dispatch(cursor,inputs)
+            precondition(result.failures.isEmpty && result.ownerEffects.count == 2)
+            let topology = SceneScriptDynamicLayerRuntime(descriptor:descriptor,authoredMutationLayerIDs:[1,2,atlasID])
+            let rejected: Set<SceneDynamicTarget> = rejectPeer ? [target(.origin,2)] : []
+            let admitted = topology.preflightOwnerEffectsToFixedPoint(result.ownerEffects,excludingOwners:rejected) { _,_ in [] }
+            let commands = SceneScriptTextureAnimationCommandBridge.orderedCommands(in:admitted.admission.admittedEffects)
+            reports[name] = commands.map { command in
+                guard case let .setFrame(value) = command.action else { fatalError("unexpected TEX command") }
+                return [Double(command.layerID),value]
+            }
+            cursor.finalizeLayerMutations(committing:true,rejectedOwnerTargets:rejected)
+        }
+        return reports
+    }
     static func boneLayerRouting() -> [String:[Int]] {
         func m(_ layer: Int, _ value: Int, _ epoch: UInt64, _ ordinal: UInt32) -> SceneScriptPuppetBoneMutation {
             .init(layerID: layer, boneIndex: 0, operation: .impulse(SIMD3(Double(value), 0, 0)),
@@ -717,6 +771,7 @@ HARNESS = CURSOR_HARNESS_COMMON + r'''
         _ = ended.teardown(frame:frame,userPropertiesJSON:"{}")
         out["teardownPendingEmpty"] = ended.edgeStateSnapshot().pendingEvents.isEmpty
         out["boneLayerRouting"] = boneLayerRouting()
+        out["texOrder"] = try texOrder()
         print(String(data:try JSONSerialization.data(withJSONObject:out,options:[.sortedKeys]),encoding:.utf8)!)
     }
 }
@@ -730,6 +785,16 @@ class CursorOwnerTransactionTests(unittest.TestCase):
                 extra_swift_sources=(SCENE / "Systems/Script/SceneScriptMediaFrameCoordinator.swift",))
             run=subprocess.run([str(binary)],capture_output=True,text=True,check=True)
             cls.result=json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_tex_controls_follow_cursor_callbacks_not_owner_bundle_order(self):
+        for name, layer_id, values in (
+            ("normal", 42, [0, 1, 2, 2, 3]), ("reverse", 42, [0, 1, 2, 2, 3]),
+            ("rejected", 42, [0, 1, 2, 3]),
+            ("negative", -9007199254740991, [0, 1, 2, 2, 3]),
+            ("positive", 9007199254740991, [0, 1, 2, 2, 3]),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.result["texOrder"][name], [[layer_id, value] for value in values])
 
     def test_disabled_drag_does_not_suppress_healthy_click_on_same_layer(self):
         expected = {

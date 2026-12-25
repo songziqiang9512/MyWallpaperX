@@ -476,6 +476,9 @@ static MWXSceneQuickJSLayerRecord *texture_animation_record_for_handle(
     return pending == NULL || !pending->destroyed ? record : NULL;
 }
 
+_Static_assert(MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_JOIN <= 7 &&
+    sizeof(MWXSceneQuickJSTextureAnimationCommand) == 24, "texture animation journal layout");
+
 static bool append_texture_animation_command(
     MWXSceneQuickJSOwner *owner,
     MWXSceneQuickJSLayerRecord *record,
@@ -493,6 +496,7 @@ static bool append_texture_animation_command(
         .kind = kind,
         .layer_id = record->layer_id,
         .number_value = number_value,
+        .callback_epoch = owner->domain->callback_epoch,
     };
     return true;
 }

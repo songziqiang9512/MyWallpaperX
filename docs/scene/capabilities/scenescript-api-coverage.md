@@ -166,7 +166,7 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 | 领域 | 当前实际入口 |
 |---|---|
 | Property Animation | 原 animation handle → TimelinePlaybackRuntime；play/pause/stop/setFrame/rate 共用同一轨道状态 |
-| TEX animation | `getTextureAnimation` → TextureAnimationPlaybackRuntime；typed handle 入口检查存活一次，命令保原 next-frame 顺序 |
+| TEX animation | `getTextureAnimation` → TextureAnimationPlaybackRuntime；typed handle 入口检查存活一次；按实际回调次序合并接纳的命令，同回调保持书写顺序，仍在下一帧生效 |
 | Particle | 原 Layer/ParticleInstance host 的 play/pause/stop/isPlaying/emitParticles 与 typed override；真实出生和预算由原模拟器处理 |
 | Puppet | 原 animation/bone handle、会话 animation runtime 与每屏 pose；未接入 clip/channel 不从 handle 存在推定可播 |
 | 视频 | 原 material/layer video handle → 视频 registry/source；命令目标与被选资源身份保持，不能按路径广播。观察表整体替换时，原 C 事务一次清空暂存绑定，再按 Swift 当前实际绑定写回；空表可一次撤销全部绑定。未替换观察表仍沿原快照继承，已提交状态和回滚不变 |

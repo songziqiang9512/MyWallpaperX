@@ -300,12 +300,16 @@ nonisolated enum SceneScriptMediaPlaybackCommandBridge {
 }
 
 nonisolated enum SceneScriptTextureAnimationCommandBridge {
+    // Stable sort preserves multiple commands issued by the same callback.
+    static func orderedCommands(in effects: [SceneScriptOwnerEffects]) -> [SceneTextureAnimationCommand] {
+        var commands = effects.flatMap(\.textureAnimationCommands)
+        if commands.count > 1 { commands.sort { $0.callbackEpoch < $1.callbackEpoch } }
+        return commands
+    }
+
     static func commands(
         owner: OpaquePointer
-    ) -> Result<
-        [SceneTextureAnimationCommand],
-        SceneScriptScalarRuntimeFailure
-    > {
+    ) -> Result<[SceneTextureAnimationCommand], SceneScriptScalarRuntimeFailure> {
         let count = mwx_scene_quickjs_owner_texture_animation_command_count(
             owner
         )
@@ -336,13 +340,9 @@ nonisolated enum SceneScriptTextureAnimationCommandBridge {
                 action = .pause
             case UInt32(MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_STOP.rawValue):
                 action = .stop
-            case UInt32(
-                MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_SET_FRAME.rawValue
-            ):
+            case UInt32(MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_SET_FRAME.rawValue):
                 action = .setFrame(raw.number_value)
-            case UInt32(
-                MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_SET_RATE.rawValue
-            ):
+            case UInt32(MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_SET_RATE.rawValue):
                 action = .setRate(raw.number_value)
             case UInt32(MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_JOIN.rawValue):
                 action = .join
@@ -353,7 +353,7 @@ nonisolated enum SceneScriptTextureAnimationCommandBridge {
             }
             output.append(.init(
                 layerID: Int(raw.layer_id),
-                action: action
+                action: action, callbackEpoch: raw.callback_epoch
             ))
         }
         return .success(output)

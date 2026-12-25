@@ -303,9 +303,12 @@ typedef enum MWXSceneQuickJSTextureAnimationCommandKind {
 } MWXSceneQuickJSTextureAnimationCommandKind;
 
 typedef struct MWXSceneQuickJSTextureAnimationCommand {
-    uint32_t kind;
-    int64_t layer_id;
+    // All Layer IDs are validated JavaScript-safe integers; store the captured
+    // identity and action together rather than retaining a recyclable slot.
+    uint32_t kind : 3;
+    int64_t layer_id : 54;
     double number_value;
+    uint64_t callback_epoch;
 } MWXSceneQuickJSTextureAnimationCommand;
 
 typedef struct MWXSceneQuickJSFrameInput {

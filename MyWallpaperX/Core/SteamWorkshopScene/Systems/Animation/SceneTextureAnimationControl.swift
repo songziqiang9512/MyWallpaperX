@@ -15,9 +15,8 @@ nonisolated struct SceneTextureAnimationSnapshot: Equatable, Sendable {
     let sharedIsPlaying: Bool
 }
 
-/// Typed command emitted by one SceneScript owner and committed only after
-/// every surface submits.  The existing playback runtime applies it for the
-/// following frame.
+/// Typed command emitted by one SceneScript owner. The existing playback
+/// runtime applies admitted commands at cadence commit, for the next frame.
 nonisolated struct SceneTextureAnimationCommand: Equatable, Sendable {
     nonisolated enum Action: Equatable, Sendable {
         case play
@@ -30,4 +29,11 @@ nonisolated struct SceneTextureAnimationCommand: Equatable, Sendable {
 
     let layerID: Int
     let action: Action
+    let callbackEpoch: UInt64
+
+    init(layerID: Int, action: Action, callbackEpoch: UInt64 = 0) {
+        self.layerID = layerID
+        self.action = action
+        self.callbackEpoch = callbackEpoch
+    }
 }
