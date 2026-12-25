@@ -314,17 +314,19 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 
     func eventButtonMask(_ event: NSEvent) -> Int {
         let pressedButtons = Int(NSEvent.pressedMouseButtons)
+        // The delivered edge is authoritative for its own bit; the polled chord can be newer.
         switch event.type {
-        case .leftMouseDown:
-            return pressedButtons | 1
-        case .rightMouseDown:
-            return pressedButtons | 2
-        case .otherMouseDown:
+        case .leftMouseDown: return pressedButtons | 1
+        case .leftMouseUp: return pressedButtons & ~1
+        case .rightMouseDown: return pressedButtons | 2
+        case .rightMouseUp: return pressedButtons & ~2
+        case .otherMouseDown, .otherMouseUp:
+            let isDown = event.type == .otherMouseDown
             let buttonNumber = max(0, Int(event.buttonNumber))
+            if !isDown, buttonNumber < 2 { return pressedButtons }
             let buttonMask = buttonNumber < Int.bitWidth ? (1 << buttonNumber) : 0
-            return pressedButtons | buttonMask
-        default:
-            return pressedButtons
+            return isDown ? pressedButtons | buttonMask : pressedButtons & ~buttonMask
+        default: return pressedButtons
         }
     }
 

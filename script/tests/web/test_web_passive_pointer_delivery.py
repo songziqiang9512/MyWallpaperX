@@ -25,16 +25,16 @@ typealias CGDirectDisplayID = UInt32
     enum EventType {
         case mouseMoved, leftMouseDown, leftMouseUp, leftMouseDragged
         case rightMouseDown, rightMouseUp, rightMouseDragged, otherMouseDown, otherMouseUp, otherMouseDragged, scrollWheel
+        case unrelated
     }
     static var mouseLocation = NSPoint(x: 25, y: 75)
-    static var pressedMouseButtons: UInt32 = 0
+    static var pressedMouseButtons: Int = 0
     let type: EventType
-    let buttons: Int
     let buttonNumber: Int
     let scrollingDeltaX: CGFloat = 1
     let scrollingDeltaY: CGFloat = 2
-    init(_ type: EventType, buttons: Int = 0, buttonNumber: Int = 2) {
-        self.type = type; self.buttons = buttons; self.buttonNumber = buttonNumber
+    init(_ type: EventType, buttonNumber: Int = 2) {
+        self.type = type; self.buttonNumber = buttonNumber
     }
 }
 @MainActor final class View {
@@ -83,7 +83,6 @@ struct Screen { let frame: NSRect }
     var cachedDesktopInputWindowAllowsForwarding = false
     var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
     var interactiveRegionsByScreen: [CGDirectDisplayID: [InteractiveRegion]] = [:]
-    func eventButtonMask(_ event: NSEvent) -> Int { event.buttons }
     // PRODUCTION_METHODS
 }
 @main struct PointerChecks {
@@ -149,7 +148,8 @@ struct Screen { let frame: NSRect }
 
         let beforeButtons = surface.webView.scripts.count
         for type: NSEvent.EventType in [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .scrollWheel] {
-            adapter.forwardPassiveMouseEvent(NSEvent(type, buttons: type == .leftMouseUp ? 0 : 1),
+            NSEvent.pressedMouseButtons = type == .leftMouseUp ? 0 : 1
+            adapter.forwardPassiveMouseEvent(NSEvent(type),
                                              to: surface, normalizedPoint: point)
         }
         expect(surface.webView.scripts.count == beforeButtons + 4, "gesture and wheel events cannot be position-coalesced")
@@ -172,7 +172,8 @@ struct Screen { let frame: NSRect }
         for (down, dragged, up, native, dom) in mapped {
             let presses = [(down, "pointerdown", 1 << native), (dragged, "pointermove", 1 << native), (up, "pointerup", 0)]
             for (event, name, mask) in presses {
-                adapter.forwardPassiveMouseEvent(NSEvent(event, buttons: mask, buttonNumber: native),
+                NSEvent.pressedMouseButtons = event == down ? 0 : mask
+                adapter.forwardPassiveMouseEvent(NSEvent(event, buttonNumber: native),
                                                  to: surface, normalizedPoint: point)
                 expect(surface.webView.scripts.last ==
                     "window.__myWallpaperSetPassiveMouseState(true, 0.250000, 0.250000, \(mask)); " +
@@ -189,11 +190,40 @@ struct Screen { let frame: NSRect }
                 "cancel the same DOM button without changing gesture ownership")
         }
 
-        adapter.forwardPassiveMouseEvent(NSEvent(.leftMouseDragged, buttons: 0x1_8000_0001),
+        NSEvent.pressedMouseButtons = 0x1_8000_0001
+        adapter.forwardPassiveMouseEvent(NSEvent(.leftMouseDragged),
                                          to: surface, normalizedPoint: CGPoint(x: 0.1234568, y: 0.875))
         expect(surface.webView.scripts.last == "window.__myWallpaperSetPassiveMouseState(true, 0.123457, 0.875000, -2147483647); " +
                "window.__myWallpaperDispatchMouseEvent('pointermove', 0.123457, 0.875000, 0, -2147483647, 1);",
                "preserve the signed 32-bit button mask and six-place rounding")
+
+        // A later chord sample may still include the physical button named by this release.
+        let releases: [(MouseType, Int, Int, Int, Int)] = [
+            (.leftMouseUp, 0, 0, 1, 0),
+            (.rightMouseUp, 1, 2, 7, 5),
+            (.otherMouseUp, 2, 1, 13, 9),
+            (.otherMouseUp, 3, 3, 15, 7),
+            (.otherMouseUp, 31, 31, 0x8000_0001, 1),
+        ]
+        for (type, native, dom, sample, expected) in releases {
+            NSEvent.pressedMouseButtons = sample
+            adapter.forwardPassiveMouseEvent(NSEvent(type, buttonNumber: native),
+                                             to: surface, normalizedPoint: point)
+            let script = surface.webView.scripts.last!
+            expect(script ==
+                "window.__myWallpaperSetPassiveMouseState(true, 0.250000, 0.250000, \(expected)); " +
+                "window.__myWallpaperDispatchMouseEvent('pointerup', 0.250000, 0.250000, \(dom), \(expected), \(native + 1));",
+                "released native slot \(native) must be clear in pointerup and passive state; keep peer buttons")
+        }
+        NSEvent.pressedMouseButtons = 11
+        for invalid in [-1, 0, 1, Int.bitWidth] {
+            expect(adapter.eventButtonMask(NSEvent(.otherMouseUp, buttonNumber: invalid)) == 11,
+                   "an invalid other-button release cannot clear another bit")
+        }
+        NSEvent.pressedMouseButtons = Int.min | 9
+        expect(adapter.eventButtonMask(NSEvent(.otherMouseUp, buttonNumber: Int.bitWidth - 1)) == 9,
+               "a valid high button slot clears only its bit before the wire truncation")
+        NSEvent.pressedMouseButtons = 0
 
         adapter.forwardPassiveMouseEvent(move, to: surface, normalizedPoint: point)
         let replacement = HostSurface()
@@ -372,7 +402,7 @@ class WebPassivePointerDeliveryTests(unittest.TestCase):
         methods += "\n" + "\n".join(method(forwarding, marker) for marker in [
             "func destinationSurfaceForMouseEvent(", "func desktopGestureButtonNumber(",
             "func isDesktopGestureStart(", "func isDesktopGestureContinuation(",
-            "func domMouseEventType(", "func pointerIdentifier(", "func domMouseButton(for event:",
+            "func domMouseEventType(", "func eventButtonMask(", "func pointerIdentifier(", "func domMouseButton(for event:",
             "func domMouseButton(forNativeButton ", "func cancelAdmittedDesktopGestures(",
         ])
         methods += "\n" + "\n".join(method(hit_testing, marker) for marker in [
