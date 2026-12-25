@@ -238,7 +238,9 @@ import Combine
                 if action == .removeHistory, let terminal {
                     if let job, job.state == .failed, job.accountSteamId == steam.steamAuth.steamId,
                        !steam.discardFailedDownload(jobID: job.id) { return false }
-                    steam.downloadJobStore.removeHistory(forJobID: terminal.jobID, accountSteamId: terminal.accountSteamId)
+                    updateSteamHistory {
+                        try steam.downloadJobStore.removeHistory(forJobID: terminal.jobID, accountSteamId: terminal.accountSteamId)
+                    }
                 } else {
                     guard let account = job?.accountSteamId ?? terminal?.accountSteamId,
                           account == steam.steamAuth.steamId else { return false }
@@ -279,8 +281,13 @@ import Combine
     private func clearHistory() {
         do { try history?.clear(); if history != nil { historyError = nil } }
         catch { historyError = String(localized: "Couldn’t clear download history:") + error.localizedDescription }
-        steam.downloadJobStore.clearHistory()
+        updateSteamHistory { try steam.downloadJobStore.clearHistory() }
         changed.send()
+    }
+
+    private func updateSteamHistory(_ mutation: () throws -> Int) {
+        do { _ = try mutation() }
+        catch { steam.downloadError = String(localized: "Couldn’t clear download history:") + " " + error.localizedDescription }
     }
 
     private func steamPhase(_ job: SteamDownloadJob) -> DownloadTaskPhase {

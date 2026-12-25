@@ -99,7 +99,8 @@ import Foundation
 
         let reloaded = SteamDownloadJobStore(persistenceURL: url, now: { clock })
         precondition(reloaded.history == store.history, "restart must not duplicate terminal attempts")
-        precondition(reloaded.clearHistory(forAccount: "A") == 2)
+        let removed = try reloaded.clearHistory(forAccount: "A")
+        precondition(removed == 2)
         precondition(reloaded.history.filter { $0.accountSteamId == "A" }.isEmpty)
         precondition(reloaded.failedJob(forWorkshopItemId: "100", accountSteamId: "A") != nil,
             "clearing history must not remove retryable job intent")
@@ -114,7 +115,10 @@ import Foundation
         let retained = reloaded.history
         try FileManager.default.removeItem(at: url)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
-        precondition(reloaded.clearHistory(forAccount: "B") == 0)
+        let clearFailure = Result { try reloaded.clearHistory(forAccount: "B") }
+        let noChange = try reloaded.clearHistory(forAccount: "A")
+        precondition((try? clearFailure.get()) == nil && noChange == 0,
+            "a rejected save is different from an account with no matching history")
         precondition(reloaded.history == retained)
         try FileManager.default.removeItem(at: url)
 

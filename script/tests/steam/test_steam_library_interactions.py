@@ -122,7 +122,8 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     var historyError: String?
     let changed = PassthroughSubject<Void, Never>()
     init(_ service: SteamWorkshopService) { steam = service }
-''' + method(ui, '    private func clearHistory(') + '\n' + method(ui, '    private func perform(') + r'''
+''' + '\n'.join(method(ui, signature) for signature in (
+    '    private func clearHistory(', '    private func perform(', '    private func updateSteamHistory(')) + r'''
 }
 @MainActor final class Presentation {
     var page = WallpaperLibraryPage.downloads
@@ -199,9 +200,21 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         actions.perform(row(cannotSave, phase: .failed), action: .removeHistory)
         precondition(store.job(id: cannotSave.id) == cannotSave && store.history.contains { $0.jobID == cannotSave.id },
             "a failed intent write must retain the history and retry entry")
+        precondition(service.downloadError?.contains(String(localized: "Couldn’t save the abandoned download task. Try again.")) == true,
+            "the existing failed-intent cancellation still owns its error")
+        service.downloadError = nil
+        let beforeFailedClear = store.history
+        actions.clearHistory()
+        precondition(service.downloadError?.contains(String(localized: "Couldn’t clear download history:")) == true
+            && store.history == beforeFailedClear && actions.historyError == nil,
+            "an actual failed Steam clear must report through the source without removing rows")
+        service.downloadError = nil
+        actions.perform(failedRow, action: .removeHistory)
+        precondition(service.downloadError == nil, "a stale row cannot generate a new error")
         try FileManager.default.removeItem(at: jobsURL)
         try persisted.write(to: jobsURL)
         actions.clearHistory()
+        precondition(service.downloadError == nil, "a repaired Steam write must not send an error")
         precondition(store.history.isEmpty && store.job(id: running.id) == running && store.job(id: queued.id) == queued
             && store.job(id: other.id) == other, "clearing local history changes neither another account's intent nor active queue")
         actions.perform(failedRow, action: .retry)
@@ -211,6 +224,33 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         actions.perform(failedRow, action: .removeHistory)
         actions.clearHistory()
         precondition(service.retried == ["3"] && store.job(id: other.id) == other)
+
+        service.steamAuth.steamId = "A"
+        let alreadyStopping = job("7", .failed)
+        let stoppingRow = row(alreadyStopping, phase: .failed)
+        let usable = jobsURL.appendingPathExtension("after-cancel")
+        var didFailSecondWrite = false
+        let observation = store.$history.dropFirst().sink { values in
+            guard !didFailSecondWrite, values.contains(where: {
+                $0.jobID == alreadyStopping.id && $0.outcome == .cancelled
+            }) else { return }
+            didFailSecondWrite = true
+            try! FileManager.default.moveItem(at: jobsURL, to: usable)
+            try! FileManager.default.createDirectory(at: jobsURL, withIntermediateDirectories: false)
+        }
+        actions.perform(stoppingRow, action: .removeHistory)
+        observation.cancel()
+        precondition(didFailSecondWrite && service.downloadError?.contains(String(localized: "Couldn’t clear download history:")) == true)
+        precondition(store.job(id: alreadyStopping.id)?.state == .cancelled
+            && store.history.contains { $0.jobID == alreadyStopping.id && $0.outcome == .cancelled },
+            "a failed second history write must neither roll back the committed cancellation nor hide its receipt")
+        try FileManager.default.removeItem(at: jobsURL)
+        try FileManager.default.moveItem(at: usable, to: jobsURL)
+        service.downloadError = nil
+        actions.perform(stoppingRow, action: .removeHistory)
+        precondition(!SteamDownloadJobStore(persistenceURL: jobsURL).history.contains { $0.jobID == alreadyStopping.id }
+            && service.downloadError == nil,
+            "repair allows the existing row to clear the original durable receipt")
 
         // A rendered row can receive input before the RunLoop delivers the
         // next JobStore observation. Use the actual persisted queue in between.

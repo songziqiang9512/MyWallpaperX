@@ -357,7 +357,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             '// ACTUAL_HISTORY_OWNER': history_owner.strip(),
             '// ACTUAL_TASK_COMMANDS': '\n'.join(method(tasks.read_text(), signature) for signature in [
                 '    func makePopoverController(', '    private func snapshot(', '    private func perform(',
-                '    private func clearHistory(', '    private func prepareHistorySources(',
+                '    private func clearHistory(', '    private func updateSteamHistory(', '    private func prepareHistorySources(',
                 '    private func steamPhase(', '    private func steamPreviewURL(']),
             '// ACTUAL_DOWNLOAD_LOOKUP': '    var latestDownloadRecordCalls = 0\n' + lookup,
             '// BROWSER_PREVIEW_LEAF': BROWSER_PREVIEW_LEAF,

@@ -418,7 +418,7 @@ final class SteamDownloadJobStore: ObservableObject {
     /// Removes only terminal history records. Jobs, queue intent and the download
     /// library remain untouched.
     @discardableResult
-    func clearHistory(forAccount accountSteamId: String? = nil) -> Int {
+    func clearHistory(forAccount accountSteamId: String? = nil) throws -> Int {
         let candidate: [SteamDownloadHistoryEntry]
         if let accountSteamId {
             candidate = history.filter { $0.accountSteamId != accountSteamId }
@@ -427,8 +427,7 @@ final class SteamDownloadJobStore: ObservableObject {
         }
         let removedCount = history.count - candidate.count
         guard removedCount > 0 else { return 0 }
-        save(jobs, history: candidate)
-        guard lastSaveSucceeded else { return 0 }
+        guard save(jobs, history: candidate) != nil else { throw CocoaError(.fileWriteUnknown) }
         history = candidate
         return removedCount
     }
@@ -436,15 +435,14 @@ final class SteamDownloadJobStore: ObservableObject {
     /// Removes every terminal attempt of one job for the account (panel-side
     /// clearing only; the download library is untouched).
     @discardableResult
-    func removeHistory(forJobID jobID: String, accountSteamId: String?) -> Int {
+    func removeHistory(forJobID jobID: String, accountSteamId: String?) throws -> Int {
         guard let accountSteamId, !accountSteamId.isEmpty else { return 0 }
         let candidate = history.filter {
             $0.accountSteamId != accountSteamId || $0.jobID != jobID
         }
         let removedCount = history.count - candidate.count
         guard removedCount > 0 else { return 0 }
-        save(jobs, history: candidate)
-        guard lastSaveSucceeded else { return 0 }
+        guard save(jobs, history: candidate) != nil else { throw CocoaError(.fileWriteUnknown) }
         history = candidate
         return removedCount
     }

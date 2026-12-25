@@ -6,7 +6,6 @@ import Combine
     private(set) var requests: [[URL]] = []
     func reveal(_ urls: [URL]) { requests.append(urls) }
 }
-
 // Network/authentication and row thumbnail IO are leaves. Toolbar, native
 // popovers, task content/commands, projections and source choices are real.
 // The task values below never carry staging/receipt data in these UI cases.
@@ -30,12 +29,16 @@ enum AuthDisplayState { case online, connecting, awaitingInput, expired, failed,
     func activeJob(forWorkshopItemId itemID: String) -> SteamDownloadJob? {
         jobs.first { $0.workshopItemId == itemID && $0.isActive }
     }
-    func clearHistory(forAccount account: String? = nil) {
+    func clearHistory(forAccount account: String? = nil) throws -> Int {
+        let count = history.count
         clearedAccounts.append(account ?? "all-local")
         history = account.map { account in history.filter { $0.accountSteamId != account } } ?? []
+        return count - history.count
     }
-    func removeHistory(forJobID id: String, accountSteamId: String?) {
+    func removeHistory(forJobID id: String, accountSteamId: String?) throws -> Int {
+        let count = history.count
         history.removeAll { $0.jobID == id && $0.accountSteamId == accountSteamId }
+        return count - history.count
     }
 }
 struct ToolbarDownloadRecord { let id: String; var status: Status; var previewURL: URL? = nil
@@ -47,6 +50,7 @@ struct ToolbarPreviewItem { var previewImageURL: URL? = nil }
     static let shared = SteamWorkshopService()
     let steamAuth = ToolbarAuth(), downloadJobStore = ToolbarJobs()
     @Published var statusMessage = ""
+    var downloadError: String?
     // ACTUAL_STEAM_QUERY_FIELDS
     @Published var browserSectionTitle = "创意工坊"
     @Published var isBrowsingAuthorWorkshop = false

@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-24",
+      "lastReviewed": "2026-12-25",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "373eea7e97cf3e93f5e395ab21029bceaf6fccb337d15c4bad09f069f333bd2f",
+        "sourceSHA256": "73bb8d6e7bfc5b0a23dfc379a8acd495dead01603023ca3b2685449341c30576",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对工坊账号、浏览、下载任务、发布和版本租约的源码与验证入口；覆盖作者工坊返回快照、清浏览缓存不撤销当前下载进度、HTML 回退枚举的非链接过滤及空闲 helper 的公开查询退役交接。",
-        "limitations": "仅核对变更涉及的路径和职责，性能与状态对照使用 Linux 离线取页与清缓存状态对照，目录入口比对使用 Linux 真文件和符号链接、退役交接使用 Linux 实际本地进程与受控 Steam 客户端；Mac 软件包遍历、真实 AppKit 回返动画与 Steam 在线待补。"
+        "scope": "核对工坊账号、浏览、下载任务、发布和版本租约的源码与验证入口；覆盖作者工坊返回快照、清浏览缓存不撤销当前下载进度、HTML 回退枚举的非链接过滤、空闲 helper 的公开查询退役交接及下载任务面板历史清除失败的归属。",
+        "limitations": "仅核对变更涉及的路径和职责，性能与状态对照使用 Linux 离线取页与清缓存状态对照，目录入口比对使用 Linux 真文件和符号链接、退役交接使用 Linux 实际本地进程与受控 Steam 客户端；历史清除使用 Linux 真文件落盘失败和恢复、Mac 夹具仅装配；Mac 软件包遍历、AppKit 面板及回返动画、Steam 在线待补。"
       }
     },
     {
