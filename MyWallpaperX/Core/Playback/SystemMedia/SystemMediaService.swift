@@ -115,11 +115,16 @@ final class SystemMediaService {
 
     private func reloadSource() {
         SceneMediaSourcePreference.refresh()
-        invalidateSource()
+        epoch &+= 1
+        let reloadEpoch = epoch
         timer?.invalidate()
         timer = nil
+        invalidateSource()
+        guard epoch == reloadEpoch else { return }
         publishSnapshot(force: true)
-        guard hasMediaDemand, SceneMediaSourcePreference.isEnabled else { return }
+        // A status observer can synchronously reacquire media demand on enable.
+        // Only that newer reload may install polling and bind the helper reply.
+        guard epoch == reloadEpoch, hasMediaDemand, SceneMediaSourcePreference.isEnabled else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
@@ -129,7 +134,6 @@ final class SystemMediaService {
     }
 
     private func invalidateSource() {
-        epoch &+= 1
         systemSource.stop()
         targetPID = nil
         authorizationChecked = false
@@ -142,8 +146,8 @@ final class SystemMediaService {
         resetWebArtworkPreparation()
         systemRetryDelay = 2
         systemRestartDeadline = nil
-        clearPublishedSession()
         activeSource = .none
+        clearPublishedSession()
     }
 
     private func startSystemSource() {
@@ -386,11 +390,15 @@ final class SystemMediaService {
             systemRetryDelay = 2
             publishSystemSession(value)
         case .noSession, .unavailable:
+            let resultEpoch = epoch
             systemSession = nil
             systemArtworkData = nil
             systemArtworkPalette = nil
             musicSnapshot = nil
             clearPublishedSession()
+            // A clear can synchronously turn over the source. Its old result
+            // must not install a retry or Music fallback for the new helper.
+            guard epoch == resultEpoch else { return }
             activeSource = .system
             usesMusicFallback = false
             if case let .unavailable(failure) = result {
@@ -470,6 +478,7 @@ final class SystemMediaService {
         currentSnapshot = next
         // A callback may retire or replace another subscription synchronously.
         for (id, subscription) in Array(subscriptions) {
+            guard currentSnapshot.revision == next.revision else { break }
             guard subscriptions[id]?.lease == subscription.lease else { continue }
             subscription.receive(next)
         }

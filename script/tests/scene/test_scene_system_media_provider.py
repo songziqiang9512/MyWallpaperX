@@ -326,6 +326,94 @@ nonisolated final class WebArtworkProbe: @unchecked Sendable {
             precondition(SystemMediaSource.latest?.callback == nil)
             precondition(status.last!.media.current == nil)
             provider.unsubscribe(first)
+        case "reentrant-source-reload", "reentrant-source-clear":
+            // Scene's failed ACK leaves a status-only subscription. Its recovery
+            // synchronously rebinds that same consumer to media when enabled again.
+            let resumesOnEnable = name == "reentrant-source-reload"
+            SceneMediaSourcePreference.isEnabled = !resumesOnEnable
+            NSRunningApplication.pid = nil
+            let recovering = UUID()
+            var armed = false, didRebind = false, stale = 0
+            var reboundTimer: Timer?
+            let peers = (0..<4).map { _ in UUID() }
+            func timer() -> Timer? {
+                Mirror(reflecting: provider).children.first { $0.label == "timer" }?.value as? Timer
+            }
+            defer { reboundTimer?.invalidate() }
+            let arm: (SystemMediaSnapshot) -> Void = { received in
+                if received.revision != provider.currentSnapshot.revision { stale += 1 }
+                guard armed, !didRebind, received.enabled, received.media.current == nil else { return }
+                didRebind = true
+                provider.subscribe(recovering) { _ in }
+                reboundTimer = timer()
+            }
+            // Whichever callback runs first takes the reentry; the remaining
+            // unchanged leases witness any superseded outer delivery.
+            for id in peers { provider.subscribe(id, needsMedia: false, receive: arm) }
+            provider.subscribe(first, needsMedia: !resumesOnEnable, receive: arm)
+            if !resumesOnEnable {
+                SystemMediaSource.latest?.deliver(.snapshot(.init(source: "other", identity: "old", title: "Prior track",
+                    artworkChanged: true, artworkData: Data([3]))))
+                precondition(inbox.latest().current == Data([3]))
+            }
+            let starts = SystemMediaSource.starts
+            armed = true
+            if resumesOnEnable {
+                SceneMediaSourcePreference.isEnabled = true
+                DistributedNotificationCenter.default().postNotificationName(SceneMediaSourcePreference.changed,
+                    object: nil, userInfo: nil, deliverImmediately: true)
+                wait { didRebind }
+            } else {
+                provider.unsubscribe(first)
+            }
+            precondition(didRebind && SystemMediaSource.starts == starts + 1)
+            let currentTimer = timer()
+            let sameTimer = currentTimer === reboundTimer
+            let healthy = SystemMediaSource.latest?.callback
+            SystemMediaSource.latest?.deliver(.snapshot(.init(source: "other", identity: "new", title: "Recovered track",
+                artworkChanged: true, artworkData: nil)))
+            let accepted = inbox.latest().properties?.title == "Recovered track"
+            provider.unsubscribe(recovering)
+            let stopped = SystemMediaSource.latest?.callback == nil && timer() == nil
+                && reboundTimer?.isValid == false && currentTimer?.isValid == false
+                && inbox.latest().properties?.title == ""
+            let afterStop = inbox.latest()
+            healthy?(.snapshot(.init(source: "other", identity: "late", title: "Retired reply",
+                artworkChanged: true, artworkData: Data([5]))))
+            let noLateReply = inbox.latest() == afterStop
+            provider.unsubscribe(first)
+            for id in peers { provider.unsubscribe(id) }
+            print("reentry: timer=\(sameTimer), stale=\(stale), result=\(accepted), stopped=\(stopped), late=\(noLateReply)")
+            precondition(sameTimer && stale == 0 && accepted && stopped && noLateReply)
+        case "reentrant-source-terminal":
+            // An old clear may deliver while the callback replaces the only
+            // media subscription. Its expired helper cannot own the retry.
+            NSRunningApplication.pid = nil
+            let replacement = UUID()
+            var armed = false, didReplace = false
+            provider.subscribe(first) { value in
+                guard armed, !didReplace, value.media.properties?.title == "" else { return }
+                didReplace = true
+                provider.unsubscribe(first)
+                provider.subscribe(replacement) { _ in }
+            }
+            let source = SystemMediaSource.latest!
+            source.deliver(.snapshot(.init(source: "other", identity: "old", title: "Prior track",
+                artworkChanged: true, artworkData: nil)))
+            precondition(inbox.latest().properties?.title == "Prior track")
+            armed = true
+            source.deliver(.unavailable(.heartbeatTimeout))
+            precondition(didReplace)
+            // Existing two-second timer; the retry deadline can fall just
+            // after its first tick. Exercise both, without rescheduling it.
+            RunLoop.main.run(until: Date().addingTimeInterval(4.5))
+            source.deliver(.snapshot(.init(source: "other", identity: "new", title: "Recovered track",
+                artworkChanged: true, artworkData: nil)))
+            let accepted = inbox.latest().properties?.title == "Recovered track"
+            provider.unsubscribe(replacement)
+            precondition(SystemMediaSource.latest?.callback == nil)
+            print("terminal replacement: recovered=\(accepted)")
+            precondition(accepted)
         case "publication":
             var received: [SystemMediaSnapshot] = []
             provider.subscribe(first) { received.append($0) }
@@ -787,6 +875,11 @@ class SystemMediaServiceTests(unittest.TestCase):
 
     def test_status_only_demand_and_late_preference(self):
         self.check_case('status-only')
+
+    def test_reentrant_status_recovery_owns_the_new_source_and_timer(self):
+        self.check_case('reentrant-source-reload')
+        self.check_case('reentrant-source-clear')
+        self.check_case('reentrant-source-terminal')
 
     def test_snapshot_fanout_identity_and_codable_round_trip(self):
         self.check_case('publication')
