@@ -349,6 +349,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_directory_notifications_survive_one_author_failure(self) -> None:
         self.scenario("directory-notification-isolation")
 
+    def test_late_directory_replay_survives_one_author_failure(self) -> None:
+        self.scenario("directory-replay-isolation")
+
     def test_frames_injection_boundaries(self) -> None:
         self.scenario("frames")
 

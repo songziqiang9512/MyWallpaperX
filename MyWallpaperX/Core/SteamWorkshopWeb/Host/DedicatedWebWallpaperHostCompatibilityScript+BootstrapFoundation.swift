@@ -778,7 +778,14 @@ let webCompatibilityScriptBootstrapFoundation = #"""
         for (const [propertyName, files] of Object.entries(directoryState)) {
           const safeFiles = Array.isArray(files) ? files.map((value) => String(value || '')) : [];
           if (safeFiles.length > 0) {
-            window.wallpaperPropertyListener.userDirectoryFilesAddedOrChanged(propertyName, safeFiles);
+            const revision = wallpaperPropertyListenerRevision;
+            try {
+              window.wallpaperPropertyListener.userDirectoryFilesAddedOrChanged(propertyName, safeFiles);
+            } catch (_) {
+              // A new listener owns its own replay. A rejected directory
+              // otherwise must not swallow the remaining committed snapshots.
+              if (revision !== wallpaperPropertyListenerRevision) return;
+            }
           }
         }
       }

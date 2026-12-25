@@ -63,6 +63,36 @@ extension Scenarios {
                "one directory listener error must not suppress peer receipts or the DOM event")
     }
 
+    static func lateDirectoryReplayFailureIsolation() async throws {
+        let host = PageHost(html: "<p>Existing directories before the listener registers</p>")
+        defer { host.close() }
+        try await host.open()
+        _ = try await host.script(#"""
+        (() => {
+          const seen = window.lateDirectoryReplaySeen = [];
+          const names = ['brokenAlbum', 'healthyAlbum'];
+          window.__myWallpaperNotifyDirectoryFilesChanged(names[0], ['/first.png'], []);
+          window.__myWallpaperNotifyDirectoryFilesChanged(names[1], ['/second 🌊.webm'], []);
+          const listener = {
+            userDirectoryFilesAddedOrChanged(name, paths) {
+              seen.push([name, paths[0], this === listener]);
+              paths[0] = 'author edited its copy';
+              if (name === names[0]) throw Error('unavailable first album');
+            }
+          };
+          window.wallpaperRegisterPropertyListener(listener);
+        })()
+        """#)
+        try await host.waitUntil("window.lateDirectoryReplaySeen.length === 2",
+                                 label: "a failed registration replay does not swallow the second directory")
+        let passed = try await host.script(#"""
+          JSON.stringify(window.lateDirectoryReplaySeen) ===
+            JSON.stringify([['brokenAlbum', '/first.png', true], ['healthyAlbum', '/second 🌊.webm', true]])
+            && window.__myWallpaperDirectoryState.brokenAlbum[0] === '/first.png'
+        """#) as? Bool
+        expect(passed == true, "late listener keeps the committed directory order and isolated copies")
+    }
+
     static let directoryNotificationIsolationProbe = #"""
     (() => {
       const notify = window.__myWallpaperNotifyDirectoryFilesChanged;
