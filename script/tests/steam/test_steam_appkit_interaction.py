@@ -822,6 +822,7 @@ enum SILThumbnailLoadResult { case image(NSImage), unavailable }
     let steam = RouteSteam(), pixabay = RoutePixabay(), images = RouteImages(), localThumbnails = SILThumbnailProvider()
     final class History { var entries: [DownloadTerminalReceipt] = [] }
     let history: History? = .init()
+    private var didRequestHistorySources = false
     let changed = PassthroughSubject<Void, Never>()
     var changes: AnyPublisher<Void, Never> { changed.eraseToAnyPublisher() }
     func snapshot() -> DownloadTaskSnapshot { .init() }
@@ -940,7 +941,7 @@ enum GridThumbnailDecoder {
         steam = (ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/Preview/SteamWorkshopPreviewRequestCoordinator.swift').read_text()
         for marker, content in {
             '// ACTUAL_CONTROLLER_METHODS': '\n'.join(method(controller, signature) for signature in (
-                '    func makePopoverController(', '    private func steamPreviewURL(',
+                '    func makePopoverController(', '    private func prepareHistorySources(', '    private func steamPreviewURL(',
                 '    private func loadThumbnail(', '    private func loadRemoteThumbnail(')),
             '// ACTUAL_ONLINE_MODELS': '\n'.join(declaration(models, signature) for signature in (
                 'nonisolated enum OnlineImageSource:', 'nonisolated struct OnlineImageAssetID:')),

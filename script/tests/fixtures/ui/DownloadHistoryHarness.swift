@@ -142,6 +142,45 @@ import Foundation
                      "terminal duplicates keep first values before sorting, with stable equal and missing dates")
         let emptyProjection = DownloadTaskProjection.snapshot(current: [], history: [])
         precondition(emptyProjection.active.isEmpty && emptyProjection.history.isEmpty && emptyProjection.count == 0)
+        try checkHistoryReopen(root)
         print("download-history-pass")
     }
+}
+
+/// The assembly supplies the actual App history owner and terminal sink.
+@MainActor private func checkHistoryReopen(_ root: URL) throws {
+    let old = DownloadHistoryHarness.receipt(.pixiv, "saved:p0", "retained", .completed, 100)
+    let missed = DownloadHistoryHarness.receipt(.wallhaven, "during", "blocked", .failed, 200)
+    let fresh = DownloadHistoryHarness.receipt(.pixabay, "42", "after", .completed, 300)
+    let manager = FileManager.default
+    let path = root.appendingPathComponent("blocked-history.json")
+    let original = root.appendingPathComponent("held-history.json")
+    try DownloadHistoryStore(persistenceURL: path).record(old)
+    try manager.moveItem(at: path, to: original)
+    try manager.createDirectory(at: path, withIntermediateDirectories: false)
+    let owner = DownloadHistoryOwner(historyURL: path)
+    precondition(owner.projectedHistory().isEmpty)
+    owner.deliver(missed)
+    precondition(owner.projectedHistory().isEmpty && owner.notice != nil)
+    try manager.removeItem(at: path)
+    owner.deliver(missed)
+    precondition(!manager.fileExists(atPath: path.path), "failed initial read cannot create an empty replacement")
+    try manager.moveItem(at: original, to: path)
+    precondition(owner.projectedHistory().isEmpty, "ordinary projection cannot retry a failed read")
+    owner.deliver(fresh)
+    let reopened = try DownloadHistoryStore(persistenceURL: path).entries
+    precondition(owner.projectedHistory() == [fresh, old] && reopened == [fresh, old] && owner.notice == nil)
+
+    let corrupt = root.appendingPathComponent("corrupt-history-owner.json")
+    let originalBytes = Data("invalid-history".utf8)
+    try originalBytes.write(to: corrupt)
+    let rejected = DownloadHistoryOwner(historyURL: corrupt)
+    rejected.deliver(missed)
+    let retained = try Data(contentsOf: corrupt)
+    precondition(retained == originalBytes && rejected.notice != nil)
+    let recovered = try Data(contentsOf: path)
+    try recovered.write(to: corrupt)
+    rejected.deliver(fresh)
+    precondition(rejected.projectedHistory().isEmpty && rejected.notice != nil,
+                 "terminal I/O recovery must not reopen a previously corrupt history")
 }

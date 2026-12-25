@@ -145,8 +145,7 @@ struct ToolbarActivity {
     let pixabay = PixabayService.shared
     let images = ToolbarImages()
     let historyURL: URL?
-    // ACTUAL_LAZY_HISTORY
-    var historyError: String?
+    // ACTUAL_HISTORY_OWNER
     let changed = PassthroughSubject<Void, Never>()
     var changes: AnyPublisher<Void, Never> { changed.eraseToAnyPublisher() }
     private var subscriptions = Set<AnyCancellable>()

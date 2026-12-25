@@ -9,7 +9,7 @@ import Foundation
 
     private(set) var entries: [DownloadTerminalReceipt]
     let persistenceURL: URL
-    init(persistenceURL: URL? = nil) throws {
+    init(persistenceURL: URL? = nil, requiresExisting: Bool = false) throws {
         self.persistenceURL = persistenceURL ?? FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
         )[0].appendingPathComponent("MyWallpaperX/Downloads/history-v1.json")
@@ -17,7 +17,7 @@ import Foundation
             let data = try Data(contentsOf: self.persistenceURL)
             let contents = try JSONDecoder().decode(Contents.self, from: data)
             entries = contents.entries
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        } catch let error as CocoaError where !requiresExisting && error.code == .fileReadNoSuchFile {
             entries = []
         }
     }

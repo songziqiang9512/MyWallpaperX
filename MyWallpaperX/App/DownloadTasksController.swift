@@ -8,14 +8,37 @@ import Combine
     private let pixabay: PixabayService
     private let images: OnlineImageLibrary
     private let historyURL: URL?
-    private lazy var history: DownloadHistoryStore? = {
-        do { return try DownloadHistoryStore(persistenceURL: historyURL) }
-        catch {
+    private enum HistoryRead {
+        case unopened, loaded(DownloadHistoryStore), failed(canRetry: Bool)
+    }
+    private var historyRead: HistoryRead = .unopened
+    private var didRequestHistorySources = false
+    private var historyError: String?
+    private var history: DownloadHistoryStore? { openHistory() }
+
+    private func openHistory(retry: Bool = false) -> DownloadHistoryStore? {
+        let requiresExisting: Bool
+        switch historyRead {
+        case .unopened: requiresExisting = false
+        case .loaded(let history): return history
+        case .failed(let canRetry):
+            guard retry && canRetry else { return nil }
+            requiresExisting = true
+        }
+        do {
+            let history = try DownloadHistoryStore(persistenceURL: historyURL, requiresExisting: requiresExisting)
+            historyRead = .loaded(history)
+            historyError = nil
+            if requiresExisting, didRequestHistorySources { prepareHistorySources(history.entries) }
+            return history
+        } catch {
+            // Retry storage I/O only; do not keep parsing corrupt history.
+            historyRead = .failed(canRetry: error is CocoaError)
             historyError = String(localized: "Couldn’t read download history:") + error.localizedDescription
             return nil
         }
-    }()
-    private var historyError: String?
+    }
+
     private var subscriptions = Set<AnyCancellable>()
     private let changed = PassthroughSubject<Void, Never>()
     private let localThumbnails = SILThumbnailProvider()
@@ -29,11 +52,8 @@ import Combine
          historyURL: URL? = nil) {
         self.steam = steam; self.pixabay = pixabay; self.images = images
         self.historyURL = historyURL
-        Publishers.Merge(pixabay.downloadTerminals, images.downloadTerminals).sink { [weak self] receipt in
-            guard let self, let history else { return }
-            do { try history.record(receipt); historyError = nil }
-            catch { historyError = String(localized: "The download was finalized, but the history couldn’t be saved:") + error.localizedDescription; changed.send() }
-        }.store(in: &subscriptions)
+        Publishers.Merge(pixabay.downloadTerminals, images.downloadTerminals).sink { [weak self] in self?.recordDownloadTerminal($0) }
+            .store(in: &subscriptions)
         steam.$downloadError.compactMap { $0 }.filter { !$0.isEmpty }
             .receive(on: DispatchQueue.main).sink { [weak self] message in
                 guard let self else { return }
@@ -61,13 +81,27 @@ import Combine
         }.store(in: &subscriptions)
     }
 
-    func makePopoverController() -> DownloadTasksPopoverController {
+    private func recordDownloadTerminal(_ receipt: DownloadTerminalReceipt) {
+        guard let history = openHistory(retry: true) else { return }
+        do { try history.record(receipt); historyError = nil }
+        catch {
+            historyError = String(localized: "The download was finalized, but the history couldn’t be saved:") + error.localizedDescription
+            changed.send()
+        }
+    }
+
+    private func prepareHistorySources(_ entries: [DownloadTerminalReceipt]) {
         var sources = Set<OnlineImageSource>()
-        for receipt in history?.entries ?? [] {
+        for receipt in entries {
             if let id = OnlineImageAssetID(reference: receipt.id.reference) { sources.insert(id.source) }
             if sources.count == OnlineImageSource.allCases.count { break }
         }
         images.prepareLocal(sources)
+    }
+
+    func makePopoverController() -> DownloadTasksPopoverController {
+        didRequestHistorySources = true
+        prepareHistorySources(history?.entries ?? [])
         return DownloadTasksPopoverController(snapshot: { [weak self] in self?.snapshot() ?? .init() }, changes: changes,
             bindings: .init(
                 perform: { [weak self] row, action in

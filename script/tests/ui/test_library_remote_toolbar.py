@@ -334,6 +334,9 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         lookup = method(accessors.read_text(), '    func latestDownloadRecord(').replace(
             'SteamWorkshopDownloadRecord', 'ToolbarDownloadRecord')
         lookup = lookup.replace('{', '{\n        latestDownloadRecordCalls += 1', 1)
+        task_source = tasks.read_text()
+        history_start = task_source.index('    private enum HistoryRead {')
+        history_owner = task_source[history_start:task_source.index('    private var subscriptions', history_start)]
         for marker, content in {
             '// ACTUAL_STEAM_SEARCH_ORDER': declaration(api_models.read_text(), 'struct SteamWorkshopSearchOrder:'),
             '// ACTUAL_STEAM_QUERY_FIELDS': '\n'.join(
@@ -351,10 +354,11 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             '// ACTUAL_TASK_MODELS': '\n'.join(declaration(models.read_text(), signature) for signature in [
                 'enum SteamDownloadJobState:', 'struct SteamDownloadJob:',
                 'enum SteamDownloadHistoryOutcome:', 'struct SteamDownloadHistoryEntry:']),
-            '// ACTUAL_LAZY_HISTORY': declaration(tasks.read_text(), '    private lazy var history:').replace('    private lazy', '    lazy', 1) + '()',
+            '// ACTUAL_HISTORY_OWNER': history_owner.strip(),
             '// ACTUAL_TASK_COMMANDS': '\n'.join(method(tasks.read_text(), signature) for signature in [
                 '    func makePopoverController(', '    private func snapshot(', '    private func perform(',
-                '    private func clearHistory(', '    private func steamPhase(', '    private func steamPreviewURL(']),
+                '    private func clearHistory(', '    private func prepareHistorySources(',
+                '    private func steamPhase(', '    private func steamPreviewURL(']),
             '// ACTUAL_DOWNLOAD_LOOKUP': '    var latestDownloadRecordCalls = 0\n' + lookup,
             '// BROWSER_PREVIEW_LEAF': BROWSER_PREVIEW_LEAF,
             '// TASK_SNAPSHOT_PREVIEW_CHECKS': TASK_SNAPSHOT_PREVIEW_CHECKS,
