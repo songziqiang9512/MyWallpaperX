@@ -451,6 +451,39 @@ import SQLite3
             keySQL("DROP TRIGGER redirect_key")
             keySQL("DELETE FROM aliases")
         }
+
+        // Import completion may carry one valid hide revision and one nil
+        // receipt captured before another wallpaper was hidden.
+        let list = WallpaperPlaylist(name: "Imported", createdAt: date, sidebarRank: 0)
+        let beforeImport = try await keys.apply(.createPlaylist(list), expectedEpoch: keyStart.resetEpoch)
+        let hides = Dictionary(uniqueKeysWithValues: beforeImport.excludedLibraryReferences.map { ($0.reference, $0.revision) })
+        guard let aRevision = hides[a], let bRevision = hides[b] else {
+            throw UserCollectionsError.corruptData("fixture import hide receipts")
+        }
+        let ordered = [b, a].map { WallpaperOrganizationItem(reference: $0, locator: .init(),
+            isPublishedLocally: true, isAvailable: true) }
+        let importCommands: [UserCollectionsCommand] = [
+            .clearLibraryExclusion(b, expectedRevision: nil),
+            .clearLibraryExclusion(a, expectedRevision: aRevision),
+            .addMembers(list.id, ordered, date)
+        ]
+
+        keySQL("UPDATE library_exclusions SET revision=0 WHERE ref_key='\(b.storageKey)'")
+        var rejected = false
+        do {
+            _ = try await keys.apply(importCommands, expectedEpoch: keyStart.resetEpoch)
+        } catch UserCollectionsError.corruptData("exclusion revision") { rejected = true }
+        keySQL("UPDATE library_exclusions SET revision=\(bRevision) WHERE ref_key='\(b.storageKey)'")
+        let reopened = UserCollectionsStore(url: keyURL, allowCreate: false)
+        checks["corrupt-exclusion-in-import-keeps-entire-transaction-from-durable-storage"] =
+            try await reopened.snapshot() == beforeImport && rejected
+
+        let imported = try await keys.apply(importCommands, expectedEpoch: keyStart.resetEpoch)
+        checks["mixed-import-clear-receipts-preserve-late-hide-and-commit-ordered-members-once"] =
+            imported.revision == beforeImport.revision + 1
+            && imported.excludedLibraryReferences == [.init(reference: b, revision: bRevision)]
+            && imported.members.map(\.reference) == [b, a] && imported.members.map(\.position) == [0, 1]
+            && imported.locators.count == 2
         return checks
     }
 

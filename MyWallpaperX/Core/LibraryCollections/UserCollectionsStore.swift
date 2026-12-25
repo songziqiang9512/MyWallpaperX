@@ -149,8 +149,7 @@ actor UserCollectionsStore {
                     try setLibraryExcluded(references, excluded)
                 case .clearLibraryExclusion(let reference, let expectedRevision):
                     let key = try canonical(reference).storageKey
-                    let current = try exclusionRevision(key)
-                    if current == expectedRevision, current != nil {
+                    if let expectedRevision, try exclusionRevision(key) == expectedRevision {
                         try execute("DELETE FROM library_exclusions WHERE ref_key=?", [.text(key)])
                     }
                 case .restoreOrganization(let expected, let replacement):
