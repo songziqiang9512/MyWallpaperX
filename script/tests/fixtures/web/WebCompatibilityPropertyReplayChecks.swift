@@ -1,6 +1,59 @@
 import Foundation
 
 extension Scenarios {
+    static let desktopUtilitiesAuthorProbe = #"""
+    (() => {
+      const current = window.wallpaperGetUtilities();
+      return document.readyState === 'loading' && current.isWallpaper() === true && current.isScreensaver() === false;
+    })()
+    """#
+
+    static func desktopUtilitiesAtDocumentStart() async throws {
+        let probe = desktopUtilitiesAuthorProbe
+        let child = """
+        <!doctype html><head><script>
+          parent.postMessage({desktopUtilityAtParser: window !== top && \(probe)}, '*');
+        </script></head>
+        """
+        let host = PageHost(html: """
+        <!doctype html><head><script>
+          window.desktopUtilityAtParser = \(probe);
+          window.addEventListener('message', event => {
+            if (event.source === document.getElementById('desktop-utility-child')?.contentWindow) {
+              window.desktopUtilityChild = event.data?.desktopUtilityAtParser === true;
+            }
+          });
+        </script></head><body>
+          <iframe id="desktop-utility-child" src="mwx-probe://child/index.html"></iframe>
+        </body>
+        """, crossOriginChildHTML: child, initiallyPaused: true)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("window.desktopUtilityAtParser === true && window.desktopUtilityChild === true",
+                                 label: "desktop utilities in initially paused top and cross-origin parser scripts")
+
+        let retained = PageHost(html: """
+        <!doctype html><head><script>
+          window.retainedUtilityAtParser = window.utilityReads === 0
+            && window.wallpaperGetUtilities === window.authorUtilities
+            && window.wallpaperGetUtilities().custom === 7;
+          window.wallpaperGetUtilities = () => ({ custom: 11 });
+        </script></head>
+        """, beforeCompatibilityScript: """
+        window.utilityReads = 0;
+        window.authorUtilities = () => ({ custom: 7 });
+        Object.defineProperty(window, 'wallpaperGetUtilities', {
+          configurable: true,
+          get() { window.utilityReads++; return window.authorUtilities; },
+          set(value) { window.authorUtilities = value; }
+        });
+        """)
+        defer { retained.close() }
+        try await retained.open()
+        try await retained.waitUntil("window.retainedUtilityAtParser === true && window.wallpaperGetUtilities().custom === 11",
+                                     label: "existing author accessor stays untouched and remains writable")
+    }
+
     static func directoryNotificationFailureIsolation() async throws {
         let host = PageHost(html: "<p>Directory notification</p>")
         defer { host.close() }

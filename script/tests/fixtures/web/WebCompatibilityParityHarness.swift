@@ -393,7 +393,9 @@ enum Scenarios {
         case "native-abort-matrix": try await nativeAbortMatrix()
         case "native-xhr-lifecycle": try await nativeXHRLifecycle()
         case "native-xhr-abort": try await nativeXHRAbort()
-        case "frames": try await frameInjectionBoundaries()
+        case "frames":
+            try await frameInjectionBoundaries()
+            try await desktopUtilitiesAtDocumentStart()
         case "release-diagnostics": try await releaseWithoutDiagnosticBridge()
         case "text-media-demand": try await textMutationMediaDemand()
         case "deferred-font-import-media": try await deferredFontImportMedia()
