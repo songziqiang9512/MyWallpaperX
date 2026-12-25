@@ -481,6 +481,34 @@ void mwx_fixture_texture_animation_cases(MWXSceneScriptQuickJSFixture *fixture) 
         "non-animated layer exposes no texture animation"
     );
     mwx_scene_quickjs_owner_destroy(missing_texture);
+
+    const char *burst_source =
+        "export function update(value){const t=thisLayer.getTextureAnimation();"
+        "if(value<0)return t.getFrame();"
+        "for(let i=0;i<16;++i){t.setFrame(2);t.stop();t.join();t.play();}"
+        "if(t.getFrame()!==1||!t.isPlaying()||t.rate!==1)throw Error('texture burst');"
+        "return value;}";
+    MWXSceneQuickJSOwner *burst = mwx_scene_quickjs_owner_create(
+        fixture->domain, burst_source, strlen(burst_source), 66,
+        fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_configure_owner_layer(burst, 42, "texture burst identity");
+    fixture->failures += mwx_fixture_update(burst, 66, 3, MWX_SCENE_QUICKJS_OK, 3,
+        "texture controls share existing staged frame, rate and playing queries");
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_texture_animation_command_count(burst) == 64,
+        "texture burst fills existing journal exactly", fixture->diagnostic);
+    const uint32_t burst_order[] = {
+        MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_SET_FRAME, MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_STOP,
+        MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_JOIN, MWX_SCENE_QUICKJS_TEXTURE_ANIMATION_PLAY,
+    };
+    for (size_t i = 0; i < 64; ++i)
+        fixture->failures += mwx_fixture_texture_animation_command(
+            burst, i, burst_order[i % 4], i % 4 == 0 ? 2 : 0, "texture burst holds authored journal order");
+    mwx_scene_quickjs_owner_discard_layer_mutations(burst);
+    fixture->failures += mwx_fixture_update(burst, 66, -1, MWX_SCENE_QUICKJS_OK, 0,
+        "texture burst cannot change the next callback's frozen source frame");
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_texture_animation_command_count(burst) == 0,
+        "following query exports no leftover texture controls", fixture->diagnostic);
+    mwx_scene_quickjs_owner_destroy(burst);
 }
 
 void mwx_fixture_effect_animation_cases(MWXSceneScriptQuickJSFixture *fixture) {

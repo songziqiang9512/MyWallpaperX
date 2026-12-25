@@ -280,19 +280,33 @@ static MWXSceneQuickJSResult emission(void *opaque, MWXSceneQuickJSOwner *owner,
     if (prefix_count >= 2) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
     MWXSceneQuickJSResult result = mwx_scene_quickjs_owner_particle_instance_alpha(
         owner, command->layer_id, &prefix[prefix_count]);
-    if (result == MWX_SCENE_QUICKJS_OK) { ++prefix_count; projection->available = 1; }
+    if (result == MWX_SCENE_QUICKJS_OK) { ++prefix_count; projection->available = 1; projection->live = 1; }
     return result;
 }
 
 static void test_prefix(MWXSceneQuickJSDomain *domain) {
     MWXSceneQuickJSOwner *owner = make_owner(domain,
-        "export function update(v){thisLayer.origin=new Vec3(2.5,0,0);thisLayer.instance.alpha=.25;thisLayer.emitParticles(1);"
-        "thisLayer.origin=new Vec3(6.25,0,0);thisLayer.instance.alpha=.75;thisLayer.emitParticles(1);return v;}" );
+        "export function update(v){const t=thisLayer;if(t.isPlaying())throw Error('baseline');"
+        "t.origin=new Vec3(2.5,0,0);t.instance.alpha=.25;t.emitParticles(1);"
+        "if(!t.isPlaying())throw Error('first projection');t.stop();"
+        "if(t.isPlaying())throw Error('stopped prefix');"
+        "t.origin=new Vec3(6.25,0,0);t.instance.alpha=.75;t.emitParticles(1);"
+        "if(!t.isPlaying())throw Error('second projection');return v;}" );
     if (owner == NULL) return;
     mwx_scene_quickjs_domain_begin_particle_frame(domain, emission, NULL, NULL, 1000, 1024);
     double output;
     check(update(owner, 7, 0, &output) == MWX_SCENE_QUICKJS_OK &&
         prefix_count == 2 && prefix[0] == .25 && prefix[1] == .75, "emit captures each setter prefix");
+    check(mwx_scene_quickjs_owner_particle_playback_command_count(owner) == 3,
+        "readbacks do not change authored emit, stop, emit journal");
+    const uint32_t actions[] = {4, 2, 4};
+    for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
+        MWXSceneQuickJSParticlePlaybackCommand command = {0};
+        check(mwx_scene_quickjs_owner_particle_playback_command_at(owner, i, &command,
+            diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK &&
+            command.layer_id == 42 && command.action == actions[i] && command.ordinal == i,
+            "particle control retains owner, authored order and call ordinal");
+    }
     double alpha;
     MWXSceneQuickJSParticleTransform inactive = {0};
     check(mwx_scene_quickjs_owner_particle_transform(owner, 42, 0, &inactive) == MWX_SCENE_QUICKJS_STALE_OWNER,

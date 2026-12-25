@@ -175,6 +175,8 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 
 TEX 控制器将 Scene 时间归一到作者周期，再按渲染使用的 Float 精度取样；定时恰落在周期终点时回到第 0 帧。脚本读取的当前帧与图集及多图渲染沿同一半开区间查找，精确帧边界取下一帧。
 
+QuickJS 在 TEX 的 `getFrame()`、`isPlaying()` 与 `rate` 读取时才投影本 owner 已排入的命令；只发命令的调用不再重放读状态。粒子原 `isPlaying()` 仍在本回调的同 epoch、同目标上读取先前控制和实际发射预览；控制与 `emitParticles()` 不做未使用的这份读取。原命令顺序、预算、授权、错误和提交边界不变；这不改 Sprite/粒子模拟时钟或渲染。
+
 <a id="image-single-animation"></a>
 ### 图片创建一次性 Puppet 动画
 

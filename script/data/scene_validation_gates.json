@@ -2312,6 +2312,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSInternal.h",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSLayerHost.c",
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSLayerMediaHost.c",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSParticleInstanceHost.c",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSLayerSnapshotHost.c",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScript*Program.swift",

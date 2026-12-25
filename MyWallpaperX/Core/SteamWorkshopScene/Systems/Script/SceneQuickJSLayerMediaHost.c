@@ -397,17 +397,17 @@ static JSValue layer_playback_call(JSContext *context, JSValueConst this_value,
             return JS_ThrowTypeError(context, "emitParticles requires an explicit integer from 0 to 1024");
         count = (uint32_t)value;
     }
-    MWXSceneQuickJSParticlePlaybackState staged = record->particle_playback;
-    for (size_t index = 0; index < owner->particle_playback_command_count; ++index) {
-        const MWXSceneQuickJSParticlePlaybackCommand *command = &owner->particle_playback_commands[index];
-        if (command->layer_id != record->layer_id || command->callback_epoch != owner->domain->callback_epoch) continue;
-        if (command->action == 4) { staged = command->verified_projection; continue; }
-        staged.intent = command->action;
-        if (command->action == 2) { staged.live = 0; staged.emission_pending = staged.rearm_has_work; }
-        if (command->action == 0 && !staged.emission_pending)
-            staged.emission_pending = staged.rearm_has_work;
-    }
     if (magic == 3) {
+        MWXSceneQuickJSParticlePlaybackState staged = record->particle_playback;
+        for (size_t index = 0; index < owner->particle_playback_command_count; ++index) {
+            const MWXSceneQuickJSParticlePlaybackCommand *command = &owner->particle_playback_commands[index];
+            if (command->layer_id != record->layer_id || command->callback_epoch != owner->domain->callback_epoch) continue;
+            if (command->action == 4) { staged = command->verified_projection; continue; }
+            staged.intent = command->action;
+            if (command->action == 2) { staged.live = 0; staged.emission_pending = staged.rearm_has_work; }
+            if (command->action == 0 && !staged.emission_pending)
+                staged.emission_pending = staged.rearm_has_work;
+        }
         if (owner->domain->particle_frame_active &&
             mwx_scene_quickjs_domain_particle_charge(owner->domain, 1, 0) != MWX_SCENE_QUICKJS_OK) {
             owner->particle_playback_command_overflow = true;
@@ -606,20 +606,18 @@ static JSValue texture_animation_call(
     if (record == NULL || !record->texture_animation_available)
         return JS_ThrowTypeError(context, "texture animation handle is stale");
     MWXSceneQuickJSOwner *owner = handle->domain->active_owner;
-    double rate = 0, frame = 0;
-    bool is_playing = false;
-    texture_animation_staged_state(
-        owner, record, &rate, &frame, &is_playing
-    );
     switch ((enum TextureAnimationFunction)magic) {
     case TEXTURE_ANIMATION_IS_PLAYING:
+    case TEXTURE_ANIMATION_GET_FRAME: {
+        const bool reading_frame = magic == TEXTURE_ANIMATION_GET_FRAME;
         if (argc != 0)
-            return JS_ThrowTypeError(context, "isPlaying expects no arguments");
-        return JS_NewBool(context, is_playing);
-    case TEXTURE_ANIMATION_GET_FRAME:
-        if (argc != 0)
-            return JS_ThrowTypeError(context, "getFrame expects no arguments");
-        return JS_NewFloat64(context, frame);
+            return JS_ThrowTypeError(context, reading_frame
+                ? "getFrame expects no arguments" : "isPlaying expects no arguments");
+        double rate = 0, frame = 0;
+        bool is_playing = false;
+        texture_animation_staged_state(owner, record, &rate, &frame, &is_playing);
+        return reading_frame ? JS_NewFloat64(context, frame) : JS_NewBool(context, is_playing);
+    }
     case TEXTURE_ANIMATION_SET_FRAME: {
         double value = 0;
         if (argc != 1 || JS_ToFloat64(context, &value, argv[0]) < 0 ||
