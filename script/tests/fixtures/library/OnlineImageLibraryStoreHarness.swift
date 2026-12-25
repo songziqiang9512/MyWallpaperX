@@ -2,10 +2,10 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Only the copied Store's two commit boundaries call this test probe. The
-/// production move, encode, cancellation check and atomic-write bodies remain.
+/// Test-only observation of the original Store's decode and commit boundaries.
+/// The production decode, file attributes, cancellation and writes remain.
 nonisolated final class OnlineImageStoreProbe: @unchecked Sendable {
-    enum Phase { case beforeCheck, afterWrite }
+    enum Phase: Equatable { case beforeCheck, afterWrite, afterDiscoveryDecode(URL) }
     static let shared = OnlineImageStoreProbe()
     private let lock = NSLock()
     private var phase: Phase?
@@ -141,6 +141,67 @@ nonisolated private struct SourceImageIndex: Encodable {
                 && afterFailure.records == unavailable.records && afterFailure.unavailable == unavailable.unavailable
                 && afterFailure.revision == unavailable.revision && Data(contentsOf: indices[.wallhaven]!) == badBytes,
         ]
+    }
+
+    static func discoveryRaceChecks(in work: URL, image: Data) async throws -> [String: Bool] {
+        let files = FileManager.default
+        var checks: [String: Bool] = [:]
+        for (scenario, source) in [("leaf-deleted", OnlineImageSource.wallhaven),
+                                   ("leaf-replaced", .pixiv), ("leaf-edited", .pixiv),
+                                   ("directory-replaced", .wallhaven)] {
+            let root = work.appendingPathComponent(scenario, isDirectory: true)
+            let directory = root.appendingPathComponent(source.displayName, isDirectory: true)
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            let a = directory.appendingPathComponent("10.png")
+            let moving = directory.appendingPathComponent("20.png")
+            let b = directory.appendingPathComponent("30.png")
+            for url in [b, moving, a] { try image.write(to: url) }
+            let originalEditDate = Date(timeIntervalSince1970: 160)
+            if scenario == "leaf-edited" {
+                try files.setAttributes([.modificationDate: originalEditDate], ofItemAtPath: moving.path)
+            }
+            let store = OnlineImageLibraryStore(root: root)
+            let probe = OnlineImageStoreProbe.shared
+            probe.arm(.afterDiscoveryDecode(moving))
+            let pending = Task.detached { try await store.scan(source) }
+            guard probe.waitUntilEntered() else { throw CocoaError(.fileReadUnknown) }
+            let held = root.appendingPathComponent("held", isDirectory: scenario == "directory-replaced")
+            do {
+                defer { probe.release() }
+                if scenario == "directory-replaced" {
+                    try files.moveItem(at: directory, to: held)
+                    try files.createDirectory(at: directory, withIntermediateDirectories: false)
+                } else if scenario == "leaf-edited" {
+                    let handle = try FileHandle(forWritingTo: moving)
+                    try handle.seekToEnd()
+                    try handle.write(contentsOf: Data([0]))
+                    try handle.close()
+                    try files.setAttributes([.modificationDate: originalEditDate], ofItemAtPath: moving.path)
+                    let edited = try files.attributesOfItem(atPath: moving.path)
+                    guard edited[.modificationDate] as? Date == originalEditDate,
+                          (edited[.size] as? NSNumber)?.intValue == image.count + 1 else { throw CocoaError(.fileReadUnknown) }
+                } else {
+                    try files.moveItem(at: moving, to: held)
+                    if scenario == "leaf-replaced" { try image.write(to: moving) }
+                }
+            }
+            let result = await pending.result
+            if scenario == "directory-replaced" {
+                let manifest = directory.appendingPathComponent("." + source.rawValue + ".json")
+                if case .failure = result { checks[scenario] = !files.fileExists(atPath: manifest.path) }
+                else { checks[scenario] = false }
+            } else if case .success(let ready) = result {
+                let reopened = try await OnlineImageLibraryStore(root: root).load([source])
+                if scenario == "leaf-edited" { try image.write(to: moving) }
+                let rescanned = try await store.scan(source)
+                checks[scenario] = ready.records.map(\.sourceURL) == [a, b]
+                    && ready.sourceStatuses[source] == .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+                    && reopened.records == ready.records && rescanned.records.prefix(2).elementsEqual(ready.records)
+                    && (scenario == "leaf-deleted" ? rescanned.records == ready.records
+                        : rescanned.records.dropFirst(2).map(\.sourceURL) == [moving])
+            } else { checks[scenario] = false }
+        }
+        return checks
     }
 
     static func main() async throws {
@@ -475,6 +536,7 @@ nonisolated private struct SourceImageIndex: Encodable {
         checks["wrong-source-index-is-rejected-without-affecting-other-source"] = try rejectedWrongSource
             && otherSource.records.isEmpty && Data(contentsOf: wrongSourceIndex) == wrongSourceBytes
 
+        checks.merge(try await discoveryRaceChecks(in: work, image: image)) { _, current in current }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }

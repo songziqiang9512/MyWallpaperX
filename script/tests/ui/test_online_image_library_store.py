@@ -41,6 +41,10 @@ class OnlineImageLibraryStoreTests(unittest.TestCase):
             read = "        do { bytes = try Data(contentsOf: url) }"
             self.assertEqual(source.count(read), 1)
             source = source.replace(read, "        OnlineImageStoreProbe.shared.recordRead(url)\n" + read)
+            discovery = "                  let info = try? Self.imageInfo(url) else { continue }"
+            self.assertEqual(source.count(discovery), 1)
+            source = source.replace(discovery, discovery +
+                "\n            OnlineImageStoreProbe.shared.pause(at: .afterDiscoveryDecode(url))")
             actual.write_text(source)
             home = work / "home"; home.mkdir()
             environment = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))

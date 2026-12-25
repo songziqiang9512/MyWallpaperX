@@ -74,7 +74,8 @@ actor OnlineImageLibraryStore {
         }
         let excluded = Set(next.records.map(\.relativePath) + next.retiredPaths)
         let relativeDirectory = source.displayName
-        let directory = try containedURL(relativePath: relativeDirectory).url
+        let sourceDirectory = try containedURL(relativePath: relativeDirectory)
+        let directory = sourceDirectory.url
         let entries: [URL]
         do { entries = try FileManager.default.contentsOfDirectory(at: directory,
             includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) }
@@ -90,9 +91,29 @@ actor OnlineImageLibraryStore {
         for (url, name) in candidates {
             let path = relativeDirectory + "/" + name
             guard let resolved = try? containedURL(relativePath: path),
-                  resolved.leafAttributes?[.type] as? FileAttributeType == .typeRegular,
+                  let original = resolved.leafAttributes,
+                  original[.type] as? FileAttributeType == .typeRegular,
                   let info = try? Self.imageInfo(url) else { continue }
-            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            let attributes: [FileAttributeKey: Any]
+            do { attributes = try FileManager.default.attributesOfItem(atPath: url.path) }
+            catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+                // A loose file can disappear after decoding. Do not treat a
+                // disconnected or replaced source directory as a missing row.
+                guard let original = sourceDirectory.leafAttributes,
+                      original[.type] as? FileAttributeType == .typeDirectory,
+                      let current = try? FileManager.default.attributesOfItem(atPath: directory.path),
+                      current[.type] as? FileAttributeType == .typeDirectory,
+                      Self.sameFileIdentity(original, current) == true else { throw error }
+                continue
+            }
+            // The inspected path must still describe the file that supplied
+            // the dimensions, size and original file attributes.
+            if let type = attributes[.type] as? FileAttributeType, type != .typeRegular { continue }
+            if Self.sameFileIdentity(original, attributes) == false { continue }
+            if let before = original[.size] as? NSNumber,
+               let after = attributes[.size] as? NSNumber, before != after { continue }
+            if let before = original[.modificationDate] as? Date,
+               let after = attributes[.modificationDate] as? Date, before != after { continue }
             next.records.append(.init(assetID: .init(source: source, artworkID: "local:" + path),
                 title: url.deletingPathExtension().lastPathComponent, sourceURL: url, author: nil, authorID: nil,
                 tags: [], relativePath: path, pixelWidth: info.width, pixelHeight: info.height,
@@ -234,6 +255,15 @@ actor OnlineImageLibraryStore {
             guard paths.insert(path).inserted else { throw StoreError.invalidManifest }
             try validateRelativePath(path)
         }
+    }
+
+    private static func sameFileIdentity(_ before: [FileAttributeKey: Any], _ after: [FileAttributeKey: Any]) -> Bool? {
+        let device = before[.systemNumber] as? NSNumber, currentDevice = after[.systemNumber] as? NSNumber
+        if let device, let currentDevice, device != currentDevice { return false }
+        guard let inode = before[.systemFileNumber] as? NSNumber,
+              let current = after[.systemFileNumber] as? NSNumber, inode.uint64Value != 0, current.uint64Value != 0 else { return nil }
+        if inode != current { return false }
+        return device != nil && currentDevice != nil ? true : nil
     }
 
     nonisolated static func imageInfo(_ url: URL) throws -> (width: Int, height: Int, bytes: Int64, extensionName: String) {
