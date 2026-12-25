@@ -53,6 +53,10 @@ class LibraryTerminationTests(unittest.TestCase):
                     # Test-only connection access, in the temporary source
                     # copy, installs SQLite triggers without product switches.
                     text += fixture.split('// SQL_GATE_EXTENSION_BEGIN\n')[1].split('// SQL_GATE_EXTENSION_END')[0]
+                if path.name == 'UserCollectionsController.swift':
+                    member = '    private var tail: Task<Void, Never>?'
+                    self.assertEqual(text.count(member), 1)
+                    text = text.replace(member, member + '\n    var testTerminationTail: Task<Void, Never>? { tail }', 1)
                 copied = work / path.name
                 copied.write_text(text)
                 copies.append(str(copied))
@@ -63,13 +67,17 @@ class LibraryTerminationTests(unittest.TestCase):
                 *copies, str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            ran = subprocess.run([str(binary), str(work)], capture_output=True, text=True, timeout=30)
-            self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-            checks = json.loads(ran.stdout)
-            self.assertGreaterEqual(len(checks), 12)
-            for name, passed in checks.items():
-                with self.subTest(name=name): self.assertIs(passed, True)
-            print(json.dumps(checks, sort_keys=True))
+            for scenario, count in (('base', 17), ('startup-prune', 5), ('failure', 5), ('clear', 3), ('reset', 3)):
+                inputs = work / scenario; inputs.mkdir()
+                args = [str(binary), str(inputs)]
+                if scenario != 'base': args.append(scenario)
+                ran = subprocess.run(args, capture_output=True, text=True, timeout=30)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                checks = json.loads(ran.stdout)
+                self.assertEqual(len(checks), count)
+                for name, passed in checks.items():
+                    with self.subTest(scenario=scenario, name=name): self.assertIs(passed, True)
+                print(json.dumps({'scenario': scenario, 'checks': checks}, sort_keys=True))
             self.assertEqual(hashes, {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed})
 
 

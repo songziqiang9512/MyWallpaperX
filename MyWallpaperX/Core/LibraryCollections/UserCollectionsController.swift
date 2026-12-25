@@ -15,6 +15,9 @@ import Foundation
     private var tail: Task<Void, Never>?
     private var admission: UInt64 = 0
     private var historyToken: LibraryHistoryWriterToken?
+    // Organization commands may finish after a failed exit retry. Only
+    // the history writer can report whether those playback receipts failed.
+    private var historyWriteError: String?
     // Explicit relationship commands close the current batch without retiring
     // failed receipts; the next batch can still retry those in FIFO order.
     private var historyTurn: UInt64 = 0
@@ -239,7 +242,10 @@ import Foundation
                 if writeError == nil { writeError = error }
             }
         }
-        if admission == generation { lastError = writeError?.localizedDescription }
+        if admission == generation {
+            historyWriteError = writeError?.localizedDescription
+            lastError = historyWriteError
+        }
     }
 
     /// One reset barrier revokes queued commands and pending metadata at once.
@@ -250,6 +256,7 @@ import Foundation
         isResetting = true
         pendingHistory.removeAll()
         historyToken = nil
+        historyWriteError = nil
         let task = Task { @MainActor in
             await preceding?.value
             guard self.admission == generation else { throw UserCollectionsError.staleResetEpoch }
@@ -283,6 +290,6 @@ import Foundation
             await pending.value
             if tail == pending { break }
         }
-        return pendingHistory.isEmpty ? nil : lastError
+        return pendingHistory.isEmpty ? nil : historyWriteError
     }
 }

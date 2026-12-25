@@ -125,6 +125,70 @@ nonisolated final class TestSQLGate: @unchecked Sendable {
             while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(2)) }
             return condition()
         }
+        if CommandLine.arguments.count > 2 {
+            let mode = CommandLine.arguments[2]
+            let store = UserCollectionsStore(url: root.appendingPathComponent("quit-after-other.sqlite3"))
+            let controller = UserCollectionsController(store: store, snapshot: try await store.snapshot())
+            let workspace = TestWorkspace(controller)
+            MyWallpaperXApplication.libraryWorkspace = workspace
+            MyWallpaperXApplication.personalSettings = TestProfile()
+            let writerGate = TestSQLGate()
+            defer { withExtendedLifetime(writerGate) {} }
+            try await store.installHistoryFailure(holding: writerGate)
+            let manager = WallpaperManager.shared
+            try manager.play(a)
+            let ticket = manager.playbackSwitch.committed?.ticket
+            controller.recordSuccessfulUse(a, locator: nil, sequence: 1)
+            guard await wait({ writerGate.entered }) else { throw CocoaError(.coderReadCorrupt) }
+            let old = controller.testTerminationTail
+            let delegate = AppDelegate()
+            checks["existing-product-quit-enters-reversible-barrier"] =
+                delegate.applicationShouldTerminate(app) == .terminateLater && !workspace.editingAllowed
+            guard await wait({ controller.testTerminationTail != old }) else { throw CocoaError(.coderReadCorrupt) }
+            let flushed = controller.testTerminationTail
+            let late = Task {
+                if mode == "clear" { _ = try await controller.perform(.clearRecent) }
+                else if mode == "reset" { try await controller.reset() }
+                else if mode == "failure" { _ = try await controller.duplicatePlaylist(UUID()) }
+                else { try await controller.pruneUnreferencedPlaylistCoverAssets(expectedEpoch: controller.snapshot.resetEpoch) }
+            }
+            guard await wait({ controller.testTerminationTail != flushed }) else { throw CocoaError(.coderReadCorrupt) }
+            // Both the already-started operation and retry use the same test
+            // trigger. It is not production state, and its allow policy is
+            // identical for both arms.
+            writerGate.unblock()
+            writerGate.unblock()
+            var unrelatedError: String?
+            do { try await late.value }
+            catch { unrelatedError = error.localizedDescription }
+            guard await wait({ app.replies.count == 1 }) else { throw CocoaError(.coderReadCorrupt) }
+            let authorizesQuit = mode == "clear" || mode == "reset"
+            let sqlite = try await UserCollectionsStore(url: root.appendingPathComponent("quit-after-other.sqlite3"), allowCreate: false).snapshot()
+            checks["explicit-clear-or-reset-may-retire-history-but-unrelated-tail-may-not"] =
+                app.replies == [authorizesQuit] && sqlite.recent.isEmpty
+            if !authorizesQuit {
+                checks["rejected-quit-keeps-original-wallpaper-admission-and-status"] =
+                    app.replies == [false] && workspace.editingAllowed
+                    && DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses
+                    && delegate.statusBarController != nil && manager.playbackSwitch.committed?.ticket == ticket
+                checks["quit-alert-uses-failed-history-not-an-unrelated-error"] =
+                    ProbeApplication.alerts.count == 1
+                    && ProbeApplication.alerts.first?.contains("fixture persistence failure") == true
+                    && ((mode == "failure") == (unrelatedError != nil))
+                if !delegate.didPrepareProductTermination {
+                    try await store.removeTestGate(name: "history_failure")
+                    _ = delegate.applicationShouldTerminate(app)
+                    guard await wait({ app.replies.count == 2 }) else { throw CocoaError(.coderReadCorrupt) }
+                }
+                let recovered = try await store.snapshot()
+                checks["repair-retry-saves-original-success-before-real-quit"] =
+                    app.replies == [false,true] && recovered.recent.map(\.reference) == [a]
+            } else {
+                checks["retired-history-does-not-present-a-leftover-error"] = app.replies == [true] && ProbeApplication.alerts.isEmpty
+            }
+            print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
+            return
+        }
         do {
             let store = UserCollectionsStore(url: root.appendingPathComponent("tail.sqlite3"))
             let controller = UserCollectionsController(store: store, snapshot: try await store.snapshot())
@@ -201,7 +265,7 @@ nonisolated final class TestSQLGate: @unchecked Sendable {
 
 // SQL_GATE_EXTENSION_BEGIN
 extension UserCollectionsStore {
-    func installTestGate(_ gate: TestSQLGate, name: String, table: String) throws {
+    private func registerTestGate(_ gate: TestSQLGate, name: String) throws {
         try open()
         let pointer = Unmanaged.passUnretained(gate).toOpaque()
         guard sqlite3_create_function_v2(database, name, 0, SQLITE_UTF8, pointer, { context, _, _ in
@@ -209,11 +273,17 @@ extension UserCollectionsStore {
             Unmanaged<TestSQLGate>.fromOpaque(pointer).takeUnretainedValue().block()
             sqlite3_result_int(context, 0)
         }, nil, nil, nil) == SQLITE_OK else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    func installTestGate(_ gate: TestSQLGate, name: String, table: String) throws {
+        try registerTestGate(gate, name: name)
         try execute("CREATE TEMP TRIGGER \(name) BEFORE INSERT ON \(table) BEGIN SELECT \(name)(); END")
     }
     func removeTestGate(name: String) throws { try execute("DROP TRIGGER \(name)") }
-    func installHistoryFailure() throws {
-        try execute("CREATE TEMP TRIGGER history_failure BEFORE INSERT ON recent BEGIN SELECT RAISE(ABORT, 'fixture persistence failure'); END")
+    func installHistoryFailure(holding gate: TestSQLGate? = nil) throws {
+        if let gate { try registerTestGate(gate, name: "history_hold") }
+        let hold = gate == nil ? "" : "SELECT history_hold(); "
+        try execute("CREATE TEMP TRIGGER history_failure BEFORE INSERT ON recent BEGIN " + hold + "SELECT RAISE(ABORT, 'fixture persistence failure'); END")
     }
 }
 // SQL_GATE_EXTENSION_END

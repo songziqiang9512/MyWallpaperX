@@ -5971,6 +5971,7 @@
         "test_video_index_ordered_save",
         "test_wallpaper_library_query",
         "test_user_collections_controller",
+        "test_library_termination",
         "test_library_collections_startup",
         "test_library_playlist_metadata"
       ]
