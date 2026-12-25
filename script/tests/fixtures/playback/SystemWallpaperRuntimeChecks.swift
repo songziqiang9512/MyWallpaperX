@@ -101,6 +101,24 @@ enum SystemWallpaperRuntimeChecks {
         let context = try runtime.acquire(connection: a, request: requestA, geometry: active)
         if !ProcessInfo.processInfo.isLowPowerModeEnabled {
             guard leased() else { throw CocoaError(.fileReadUnknown) }
+            // The private test runtime observes the original workspace events;
+            // posting to its observer does not sleep the machine or change system settings.
+            let workspace = NSWorkspace.shared.notificationCenter
+            let catalogUpdates = Counter()
+            let token = NotificationCenter.default.addObserver(forName: ScreenSaverConfiguration.changedNotification,
+                object: runtime, queue: nil) { _ in MainActor.assumeIsolated { catalogUpdates.count += 1 } }
+            defer { NotificationCenter.default.removeObserver(token) }
+            let config = root.appendingPathComponent("current.json")
+            for (sleep, wake) in [(NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification),
+                                  (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification)] {
+                workspace.post(name: sleep, object: nil)
+                guard await eventually({ !leased() }) else { throw CocoaError(.fileLocking) }
+                try Data("incomplete publication".utf8).write(to: config, options: .atomic)
+                workspace.post(name: wake, object: nil)
+                guard await eventually({ leased() }), runtime.media?.configuration.publicationID == value.publicationID,
+                      catalogUpdates.count == 0 else { throw CocoaError(.fileReadCorruptFile) }
+                try JSONEncoder().encode(value).write(to: config, options: .atomic)
+            }
         }
         let other = try runtime.acquire(connection: b, request: requestB, geometry: active)
         guard context == other else { throw CocoaError(.validationMultipleErrors) }
@@ -136,6 +154,14 @@ enum SystemWallpaperRuntimeChecks {
         }
         runtime.invalidate(connection: a)
         print("PASS: cold active host without App/notifications, suspend/resume, competing requests, stale update and preview")
+    }
+
+    @MainActor private static func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<100 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return condition()
     }
 
     private static func makeVideo(_ url: URL) async throws {

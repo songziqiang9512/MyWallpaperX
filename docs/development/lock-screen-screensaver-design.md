@@ -47,7 +47,7 @@
 
 ## 5. 生命周期、功耗和失败
 
-AVFoundation自身解码显示，无自建逐帧timer；系统请求失效、连接退出、熄屏或睡眠时释放player/looper及租约，保留静帧。睡眠/电源恢复只对仍有效的surface重建；preventsDisplaySleepDuringVideoPlayback=false，不修改熄屏时间。解码失败在当前激活期保持静帧，不进行忙重试。
+AVFoundation自身解码显示，无自建逐帧timer；系统请求失效、连接退出、熄屏或睡眠时释放player/looper及租约，保留静帧。睡眠/电源恢复只对仍有效的surface重建；如果唤醒时新配置暂时不可读，仍用已接纳的上一份发布重新应用当前电源状态，仍经过原媒体租约和电源条件；本次回退中重新应用失败的surface不报告活动，其他仍有效的surface不受影响。不重发目录通知，也不改变普通配置重读失败的处理。preventsDisplaySleepDuringVideoPlayback=false，不修改熄屏时间。解码失败在当前激活期保持静帧，不进行忙重试。
 
 视频准备期间显示该版本静帧；不可读/无有效时长的候选局部失败，不循环重启。无静帧无法完成发布，保留旧配置。App退出不结束系统屏保；解锁只重算原桌面政策，不重复设壁纸或写最近使用。
 

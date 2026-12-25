@@ -68,7 +68,7 @@ final class SystemWallpaperRuntime {
         refresh()
     }
 
-    func reload() {
+    func reload(reapplyingRetainedMediaOnFailure: Bool = false) {
         guard let configurationRoot else { return }
         do {
             let previous = media?.configuration.publicationID
@@ -80,6 +80,8 @@ final class SystemWallpaperRuntime {
         }
         catch {
             // Keep the last complete atomic publication on a read failure.
+            // Wake still needs to apply the new power state to that publication.
+            if reapplyingRetainedMediaOnFailure, media != nil { refresh(ignoringFailedSurfacesForActivity: true) }
 #if DEBUG
             NSLog("MWX NativeWallpaper: configuration read failed %@", String(describing: error))
 #endif
@@ -101,7 +103,7 @@ final class SystemWallpaperRuntime {
         return (source as String) != kIOPSBatteryPowerValue
     }
 
-    private func refresh() {
+    private func refresh(ignoringFailedSurfacesForActivity: Bool = false) {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         let locked = session?["CGSSessionScreenIsLocked"] as? Bool
         var isShowingVideo = false
@@ -115,9 +117,13 @@ final class SystemWallpaperRuntime {
             let showsVideo = surface.isPreview || (!active.isEmpty &&
                 ((locked ?? active.contains { $0.geometry.presentation == .locked }) || screenSaverActive
                  || active.contains { $0.geometry.presentation == .screenSaver }))
-            isShowingVideo = isShowingVideo || (showsVideo && !surface.isPreview && !active.isEmpty)
-            do { try surface.apply(media, animate: showsVideo && !surface.isPreview && !active.isEmpty && powerAllowsAnimation) }
-            catch { surface.suspend() }
+            let showsActiveVideo = showsVideo && !surface.isPreview && !active.isEmpty
+            do { try surface.apply(media, animate: showsActiveVideo && powerAllowsAnimation) }
+            catch {
+                surface.suspend()
+                if ignoringFailedSurfacesForActivity { continue }
+            }
+            isShowingVideo = isShowingVideo || showsActiveVideo
         }
         if media != nil, isShowingVideo, !displaySleeping, !systemSleeping { activity?.start() }
         else { activity?.stop() }
@@ -148,9 +154,9 @@ final class SystemWallpaperRuntime {
             }))
         }
         observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.displaySleeping = true; $0.refresh() }
-        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.displaySleeping = false; $0.reload() }
+        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.displaySleeping = false; $0.reload(reapplyingRetainedMediaOnFailure: true) }
         observe(workspace, NSWorkspace.willSleepNotification) { $0.systemSleeping = true; $0.refresh() }
-        observe(workspace, NSWorkspace.didWakeNotification) { $0.systemSleeping = false; $0.reload() }
+        observe(workspace, NSWorkspace.didWakeNotification) { $0.systemSleeping = false; $0.reload(reapplyingRetainedMediaOnFailure: true) }
         observe(.default, .NSProcessInfoPowerStateDidChange) { $0.refresh() }
         powerSource = IOPSNotificationCreateRunLoopSource({ pointer in
             MainActor.assumeIsolated {
