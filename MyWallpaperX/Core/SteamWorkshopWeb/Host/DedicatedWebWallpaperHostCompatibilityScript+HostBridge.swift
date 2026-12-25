@@ -506,13 +506,22 @@ let webCompatibilityScriptHostBridge = #"""
   window.__myWallpaperApplyGeneralProperties = function() {
     if (window.__myWallpaperAwaitingGeneralProperties) return;
     try {
+      const revision = wallpaperPropertyListenerRevision;
+      const properties = latestGeneralProperties;
+      const previousDelivery = lastGeneralPropertiesDelivery;
       const listener = window.wallpaperPropertyListener;
       const callback = listener && listener.applyGeneralProperties;
-      const properties = latestGeneralProperties;
+      if ((revision !== wallpaperPropertyListenerRevision && listener !== wallpaperPropertyListenerValue) ||
+          properties !== latestGeneralProperties ||
+          previousDelivery !== lastGeneralPropertiesDelivery) return;
       if (lastGeneralPropertiesDelivery?.properties === properties &&
           lastGeneralPropertiesDelivery.listener === listener &&
           lastGeneralPropertiesDelivery.callback === callback) return;
       const authorProperties = window.__myWallpaperNormalizePropertyBag(properties);
+      // A settings getter or normalizer may synchronously replace the listener or delivery.
+      if ((revision !== wallpaperPropertyListenerRevision && listener !== wallpaperPropertyListenerValue) ||
+          properties !== latestGeneralProperties ||
+          previousDelivery !== lastGeneralPropertiesDelivery) return;
       const receipt = { properties, listener, callback };
       lastGeneralPropertiesDelivery = receipt;
       if (typeof callback === 'function') {

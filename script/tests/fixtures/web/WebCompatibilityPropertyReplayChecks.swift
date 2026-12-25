@@ -314,10 +314,47 @@ extension Scenarios {
             receive('outer', 45);
             if (callbacks.join(',') !== expectedCallbacks || events.join(',') !== expectedEvents) return false;
           }
+          mode = null;
+          for (const kind of ['replaced', 'same', 'throws', 'transient', 'published', 'boxed-value']) {
+            let armed = false;
+            const B = { applyGeneralProperties(value) {
+              callbacks.push((this === B ? 'B:' : 'wrong:') + value.name.value);
+            }};
+            const A = { get applyGeneralProperties() {
+              if (armed && kind !== 'boxed-value') {
+                armed = false;
+                if (kind === 'throws') throw new Error('author getter');
+                window.wallpaperPropertyListener = kind === 'same' ? A : B;
+                if (kind === 'published') window.__myWallpaperApplyGeneralProperties();
+                if (kind === 'published' || kind === 'transient') window.wallpaperPropertyListener = A;
+              }
+              return applyA;
+            }};
+            function applyA(value) { callbacks.push((this === A ? 'A:' : 'wrong:') + value.name.value); }
+            window.wallpaperPropertyListener = A;
+            receive('reset', 60);
+            callbacks.length = 0; events.length = 0;
+            armed = true;
+            const name = kind === 'boxed-value' ? { get value() {
+              if (armed) { armed = false; receive('nested', 32); }
+              return 'outer';
+            }} : { value: 'outer' };
+            window.__myWallpaperReceiveGeneralProperties({ name, fps: { value: 45 } });
+            if (kind === 'replaced') {
+              if (callbacks.length || events.length) return false;
+              window.__myWallpaperApplyGeneralProperties();
+            }
+            const expected = {
+              replaced: ['B:outer', 'outer45'], same: ['A:outer', 'outer45'], throws: ['', ''],
+              transient: ['A:outer', 'outer45'], published: ['B:outer', 'outer45'],
+              'boxed-value': ['A:nested', 'nested32']
+            }[kind];
+            if (callbacks.join(',') !== expected[0] || events.join(',') !== expected[1]) return false;
+          }
           return true;
         })()
         """#) as? Bool
-        expect(passed == true, "only the current completed general-properties delivery may dispatch its event")
+        expect(passed == true, "only the current general-properties delivery may invoke its callback or dispatch its event")
     }
 
     static func livePropertyListenerHandoff() async throws {
