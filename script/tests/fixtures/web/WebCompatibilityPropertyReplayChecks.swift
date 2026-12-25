@@ -99,7 +99,45 @@ extension Scenarios {
         })()
         """#) as? Bool
         expect(passed == true, "an older author pause must not settle or repause media after same-stack resume")
+        let registration = PageHost(html: "<p>Playback state</p>")
+        defer { registration.close() }
+        try await registration.open()
+        let deliveries = try await registration.script(newPlaybackListenerDuringDelivery) as? [Bool]
+        expect(deliveries == Array(repeating: true, count: 6),
+               "late playback listeners get the current state via registration and the next state via broadcast")
     }
+
+    // This same script also runs against the production reducer in a plain JS engine.
+    static let newPlaybackListenerDuringDelivery = #"""
+    (() => {
+      const outcomes = [];
+      const set = window.__myWallpaperSetPaused;
+      const register = window.wallpaperSetPlaybackStateListener;
+      for (const mode of ['legacy', 'event', 'listener']) {
+        for (const next of [true, false]) {
+          set(!next);
+          const entries = [];
+          let armed = false;
+          const enter = (value) => {
+            if (!armed || value !== next) return;
+            armed = false;
+            register((observed) => entries.push(observed));
+          };
+          const event = ({ detail }) => enter(detail);
+          if (mode === 'legacy') window.wallpaperPropertyListener = {setPaused: enter};
+          if (mode === 'event') addEventListener('wallpaper-pause-changed', event);
+          if (mode === 'listener') register(enter);
+          armed = true;
+          set(next);
+          set(!next);
+          if (mode === 'legacy') window.wallpaperPropertyListener = null;
+          if (mode === 'event') removeEventListener('wallpaper-pause-changed', event);
+          outcomes.push(entries.length === 2 && entries[0] === next && entries[1] === !next);
+        }
+      }
+      return outcomes;
+    })()
+    """#
 
     static func synchronousGeneralPropertiesReceipt() async throws {
         let host = PageHost(html: "<p>Settings delivery</p>")

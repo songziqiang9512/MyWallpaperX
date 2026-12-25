@@ -708,6 +708,8 @@ let webCompatibilityScriptHostBridge = #"""
     const shouldNotifyPage =
       !(replayOptions.initialReplay === true && paused === false && window.__myWallpaperLastNotifiedPaused !== true);
     window.wallpaperEngine_paused = paused;
+    // Registration replays this value; only the earlier listeners need delivery.
+    const playbackListenerCount = playbackStateListeners.length;
     if (shouldNotifyPage) {
       try {
         if (window.wallpaperPropertyListener && typeof window.wallpaperPropertyListener.setPaused === 'function') {
@@ -731,7 +733,8 @@ let webCompatibilityScriptHostBridge = #"""
     // 本 frame 的页面通知与媒体控制照常；播放脚本的 postMessage 暂停门仍由
     // 播放脚本自身负责。
     if (!shouldNotifyPage || wallpaperPauseDelivery !== receipt) return;
-    for (const listener of playbackStateListeners) {
+    for (let index = 0; index < playbackListenerCount; ++index) {
+      const listener = playbackStateListeners[index];
       try { listener(paused); } catch (_) {}
       if (wallpaperPauseDelivery !== receipt) return;
     }

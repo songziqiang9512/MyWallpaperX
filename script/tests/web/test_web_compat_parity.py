@@ -36,6 +36,7 @@ import io
 import json
 import math
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -82,6 +83,34 @@ HARNESS = (ROOT / "script/tests/fixtures/web/WebCompatibilityParityHarness.swift
 NETWORK_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityNetworkChecks.swift"
 AUDIO_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityAudioOutputChecks.swift"
 PROPERTY_FIXTURE = ROOT / "script/tests/fixtures/web/WebCompatibilityPropertyReplayChecks.swift"
+
+
+class WebPlaybackListenerDeliveryTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the pure JavaScript owner")
+    def test_registration_replay_does_not_repeat_the_in_progress_broadcast(self) -> None:
+        host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
+        bridge = (host / "DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift").read_text()
+        foundation = (host / "DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift").read_text()
+        registration = source_block(foundation, "window.wallpaperSetPlaybackStateListener =")
+        native_fixture = PROPERTY_FIXTURE.read_text().split('static let newPlaybackListenerDuringDelivery = #"""', 1)[1]
+        probe = native_fixture.split('"""#', 1)[0].strip()
+        setup = """
+        const playbackStateListeners = [], audioContextInstances = [], audioStreams = new Set();
+        const hostLogger = null, wallpaperParsePausedMedia = null;
+        const document = { querySelectorAll: () => [] };
+        class CustomEvent extends Event { constructor(type, options) { super(type); this.detail = options.detail; } }
+        const events = new EventTarget();
+        const window = globalThis;
+        window.dispatchEvent = events.dispatchEvent.bind(events);
+        window.addEventListener = events.addEventListener.bind(events);
+        window.removeEventListener = events.removeEventListener.bind(events);
+        """
+        script = "\n".join((setup, host_pause_script(bridge), registration + ";",
+                             "console.log(JSON.stringify(" + probe + "));"))
+        report = subprocess.run(["node", "--unhandled-rejections=strict", "-"], input=script,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertEqual(json.loads(report.stdout), [True] * 6)
 
 
 class WebCompatibilityParityTests(unittest.TestCase):
