@@ -825,11 +825,13 @@ HARNESS = r'''
         out["endedUnsupportedPending"]=mwx_scene_quickjs_owner_has_pending_puppet_animation_end(persistent.handle)
         if case let .failure(failure)=evaluate(persistent){out["endedUnsupportedRetry"]=failure.code}
         phase("main/teardown")
-        let (_,teardown)=try make("export function init(v){thisObject.addEndedCallback(()=>thisObject.stop());return v;}")
+        let (teardownDomain,teardown)=try make("export function init(v){thisObject.addEndedCallback(()=>thisObject.stop());return v;}")
+        out["teardownPuppetEnrolled"]=mwx_scene_quickjs_domain_animation_owner_count(teardownDomain.handle) == 1
         _=try evaluate(teardown).get();teardown.commitLayerMutations()
         let torn=teardown.teardown(frame:frame,scriptPropertiesJSON:"",userPropertiesJSON:"{}")
         out["teardownQuiescent"]=torn.snapshot.isQuiescent
         out["teardownPendingEnd"]=mwx_scene_quickjs_owner_has_pending_puppet_animation_end(teardown.handle)
+        out["teardownPuppetUnlinked"]=mwx_scene_quickjs_domain_animation_owner_count(teardownDomain.handle) == 0
         print(String(data:try JSONSerialization.data(withJSONObject:out,options:[.sortedKeys]),encoding:.utf8)!)
     }
 }
@@ -983,3 +985,5 @@ class PuppetAnimationHostTests(unittest.TestCase):
         self.assertEqual(self.values["endedUnsupportedRetry"],"disabled")
         self.assertTrue(self.values["teardownQuiescent"])
         self.assertFalse(self.values["teardownPendingEnd"])
+        self.assertTrue(self.values["teardownPuppetEnrolled"])
+        self.assertTrue(self.values["teardownPuppetUnlinked"])

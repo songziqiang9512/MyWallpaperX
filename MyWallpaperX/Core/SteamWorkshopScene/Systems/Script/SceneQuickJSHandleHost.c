@@ -796,6 +796,9 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_teardown_with_provenance(
     }
     owner->material_function_count = 0;
     owner->animation_command_count = 0;
+    // Unlink only enrolled owners, before clearing the Puppet-only enrollment fact.
+    if (owner->handles_animation_events || owner->puppet_animation_configured)
+        mwx_scene_quickjs_destroy_animation_events(owner);
     mwx_scene_quickjs_destroy_puppet_animation_host(owner);
     mwx_scene_quickjs_clear_video_ended_callbacks(owner);
     owner->generation += 1;

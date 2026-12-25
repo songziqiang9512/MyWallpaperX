@@ -40,8 +40,10 @@ static int mwx_fixture_retained_animation_lifetime(uint32_t property_object_is_l
         "export function update(v){if(v===2)shared.obj.getAnimation().play();"
         "if(v===3)shared.getter().pause();return v;}"
         "export function mediaThumbnailChanged(e){a.stop();a.play();}"
+        "export function animationEvent(e,v){shared.animationEvent=e;return v;}"
         "export function applyUserProperties(p){if(p.later)engine.setTimeout(()=>a.pause(),0);}"
-        "export function destroy(){a.stop();}";
+        "export function destroy(){a.stop();if(shared.animationEvent.name!=='observed')"
+        "throw new Error('lost observed animation event');}";
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
         domain, source, strlen(source), 901, diagnostic, sizeof(diagnostic));
     failures += mwx_fixture_check(owner != NULL, "retained animation owner", diagnostic);
@@ -54,6 +56,13 @@ static int mwx_fixture_retained_animation_lifetime(uint32_t property_object_is_l
     failures += mwx_fixture_check(mwx_scene_quickjs_owner_configure_animation_target(
         owner, 1, UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "retained animation configure", diagnostic);
+    mwx_scene_quickjs_owner_configure_animation_events(owner,
+        mwx_scene_quickjs_owner_animation_event_export(owner));
+    MWXSceneQuickJSAnimationEvent event = {.layer_id=17, .name="observed", .frame=1};
+    failures += mwx_fixture_check(mwx_scene_quickjs_domain_publish_animation_events(
+        domain, &event, 1, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK &&
+        mwx_scene_quickjs_owner_has_pending_animation_events(owner),
+        "animation receiver has an admitted event", diagnostic);
     failures += mwx_fixture_update(owner, 901, 1, MWX_SCENE_QUICKJS_OK, 1,
         "init captures current property animation");
     mwx_scene_quickjs_owner_commit_layer_mutations(owner);
@@ -116,11 +125,18 @@ static int mwx_fixture_retained_animation_lifetime(uint32_t property_object_is_l
     // Permanent retirement follows the host barrier, including the initial
     // catalog snapshot's rollback storage as well as every owner journal.
     mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
+    event.name = "not delivered";
+    failures += mwx_fixture_check(mwx_scene_quickjs_domain_publish_animation_events(
+        domain, &event, 1, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK &&
+        mwx_scene_quickjs_owner_has_pending_animation_events(owner),
+        "animation receiver retains its undispatched event until retirement", diagnostic);
     MWXSceneQuickJSFrameInput frame = {.time_of_day=.25, .frame_time=.016, .runtime=3};
     uint32_t invoked = 0;
     failures += mwx_fixture_check(mwx_scene_quickjs_owner_teardown(owner, 901, &frame,
         "", 0, "{}", 2, &invoked, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK
         && invoked == 1, "destroy may use retained animation before revocation", diagnostic);
+    failures += mwx_fixture_check(mwx_scene_quickjs_domain_animation_owner_count(domain) == 0,
+        "irreversible teardown unregisters the animation receiver while its owner is retained", diagnostic);
     failures += mwx_fixture_update(owner, 902, 1, MWX_SCENE_QUICKJS_DISABLED, 0,
         "retired owner cannot execute retained handle");
     mwx_scene_quickjs_owner_destroy(owner);
