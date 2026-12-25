@@ -202,10 +202,8 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
     if (owner->puppet_bone_mutation_count >= MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS)
         return JS_ThrowInternalError(context, "Puppet bone mutation buffer exceeded");
     if (!impulse) {
-        double local[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
         double render_local[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
         double world[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
-        memcpy(local, owner->puppet_bone_local, sizeof(local));
         memcpy(render_local, owner->puppet_bone_render_local,
                owner->puppet_bone_count * sizeof(render_local[0]));
         if (magic == PUPPET_BONE_SET_WORLD) {
@@ -213,19 +211,16 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
             double inverse[16];
             if (!puppet_matrix_inverse(parent < 0 ? owner->puppet_layer_to_world
                                                    : owner->puppet_bone_world[parent], inverse) ||
-                !puppet_matrix_multiply(inverse, matrix, local[bone]))
+                !puppet_matrix_multiply(inverse, matrix, matrix))
                 return JS_ThrowRangeError(context, "Puppet parent transform is singular or out of range");
-        } else {
-            memcpy(local[bone], matrix, sizeof(matrix));
         }
         // A matrix write replaces both views for its bone. Impulses leave the
         // published getters unchanged until the existing physics owner commits.
-        memcpy(render_local[bone], local[bone], sizeof(matrix));
+        memcpy(render_local[bone], matrix, sizeof(matrix));
         if (!puppet_world_pose(owner->puppet_bone_count, owner->puppet_bone_parent,
                               owner->puppet_layer_to_world, render_local, world))
             return JS_ThrowRangeError(context, "Puppet pose is out of range");
-        memcpy(matrix, local[bone], sizeof(matrix));
-        memcpy(owner->puppet_bone_local, local, owner->puppet_bone_count * sizeof(local[0]));
+        memcpy(owner->puppet_bone_local[bone], matrix, sizeof(matrix));
         memcpy(owner->puppet_bone_render_local, render_local,
                owner->puppet_bone_count * sizeof(render_local[0]));
         memcpy(owner->puppet_bone_world, world, owner->puppet_bone_count * sizeof(world[0]));

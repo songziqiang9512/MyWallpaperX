@@ -252,7 +252,30 @@ import Foundation
         let rejected: Bool
         if case .failure = singular { rejected = true } else { rejected = false }
         owner.discardLayerMutations()
+        let atomicOwner = try SceneScriptValueOwner(domain: domain, source: """
+            export function update(v) {
+                thisLayer.setLocalBoneOrigin('left', new Vec3(8,0,0));
+                const enormous = Mat4.identity(); enormous.m[0]=3e38;
+                let rejected=false;
+                try { thisLayer.setLocalBoneTransform('root', enormous); } catch (e) {
+                    rejected=e instanceof RangeError && e.message==='Puppet pose is out of range';
+                }
+                return new Vec3(rejected ? 1 : 0,thisLayer.getLocalBoneOrigin('root').x,
+                    thisLayer.getBoneTransform('left').translation().x);
+            }
+            """, target: .layer(layerID: 42, field: .origin),
+            effectNames: [], generation: 1, budget: .default)
+        var child = matrix(3); child[0] = 2
+        try atomicOwner.configurePuppetBones(layerID: 42,
+            localMatrices: matrix(2) + child + matrix(5),
+            names: ["root", "left", "right"], parents: [-1,0,0], layerToWorld: matrix(10))
+        let atomic = try atomicOwner.evaluate(input: .vector3(0,0,0), frame: frame(),
+            scriptPropertiesJSON: "", userPropertiesJSON: "{}", expectedGeneration: 1, interruptBudget: nil).get()
+        var atomicFacts = atomic.puppetBoneMutations.map { Double($0.boneIndex) }
+        if case let .vector3(x,y,z) = atomic.value { atomicFacts += [x,y,z] }
+        atomicOwner.discardLayerMutations()
         let result: [String: Any] = [
+            "rejectedWorldAfterValidWrite": atomicFacts,
             "impulse":try impulseChecks("left"),"renamedImpulse":try impulseChecks("leaf"),
             "unavailableName":try availabilityChecks(byName:true),"unavailableIndex":try availabilityChecks(byName:false),
             "clamped": clamped, "releasedWrites": released.puppetBoneMutations.count,
@@ -301,6 +324,9 @@ class QuickJSPuppetBoneBehaviorTests(unittest.TestCase):
 
     def test_singular_parent_rejects_world_write(self):
         self.assertTrue(self.result['singularRejected'])
+
+    def test_failed_world_product_keeps_earlier_same_callback_write(self):
+        self.assertEqual(self.result["rejectedWorldAfterValidWrite"], [1, 1, 2, 20])
 
     def test_impulse_and_matrix_share_order_without_immediate_impulse_pose(self):
         expected = [
