@@ -1322,9 +1322,9 @@ assert.equal(isolated.logs.some(log => log.type === 'properties.applied.partial'
 assert.equal(Object.hasOwn(isolated.context.__myWallpaperPropertyReplayState, 'reportedSkips'), DEBUG,
   'Release has no diagnostic history even after a real isolated callback failure');
 vm.runInContext('myWallpaperApplyPropertiesIndividually({broken:{value:true}}, window.wallpaperPropertyListener,' +
-  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures);' +
+  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures, () => true);' +
   'myWallpaperApplyPropertiesIndividually({broken:{value:true}}, window.wallpaperPropertyListener,' +
-  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures);', isolated.context);
+  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures, () => true);', isolated.context);
 assert.equal(brokenCalls, 3, 'diagnostic deduplication cannot gate author callbacks');
 assert.equal(isolated.logs.filter(log => log.type === 'properties.skipped').length, DEBUG ? 1 : 0);
 
@@ -1399,6 +1399,63 @@ for (const mode of ['ordinary', 'first', 'second', 'back-and-repeat', 'already-s
   assert.deepEqual(calls, expected, 'only the listener at the start of delivery receives it: ' + mode);
   assert.deepEqual(real.events.filter(event => event.type === 'wallpaper-properties-applied')
     .map(event => event.detail.tone.value), expected.map(row => row[2]));
+}
+// A listener that retires during an error fallback must not receive more keys or publish an old receipt.
+for (const mode of ['replace-on-first-key', 'replace-and-throw', 'replace-before-color-retry', 'replace-on-color-error-read', 'replace-away-and-back', 'newer-applied-synchronously']) {
+  const calls = [];
+  const bag = {tone:{value:'twilight'}, tint:{type:'color',value:'0.2 0.4 0.6'}, caption:{value:'meridian'}};
+  const B = {applyUserProperties(values) { calls.push(['B', Object.keys(values).join(','), this === B]); }};
+  let moved = false, oldReplay = false;
+  const replace = () => { if (!moved) { moved = true; real.context.wallpaperRegisterPropertyListener(B); } };
+  const A = {applyUserProperties(values) {
+    const keys = Object.keys(values);
+    if (!keys.length) return;
+    if (keys.length > 1) {
+      if (oldReplay || values.tone.value === 'midnight') {
+        calls.push(['A', values.tone.value, this === A]); return;
+      }
+      if (mode === 'replace-on-color-error-read') {
+        if (Array.isArray(values.tint.value)) { calls.push(['stale color array']); return; }
+        throw { get message() { replace(); return 'push is not a function'; } };
+      }
+      throw Error('Cannot read properties of undefined');
+    }
+    const key = keys[0];
+    calls.push(['A', key, this === A, Array.isArray(values[key].value)]);
+    if (key === 'tone' && (mode === 'replace-on-first-key' || mode === 'replace-and-throw')) {
+      replace();
+      if (mode === 'replace-and-throw') throw Error('old author callback threw after replacing itself');
+    }
+    if (key === 'tone' && mode === 'replace-away-and-back') {
+      replace(); oldReplay = true; real.context.wallpaperRegisterPropertyListener(A);
+    }
+    if (key === 'tone' && mode === 'newer-applied-synchronously') {
+      real.context.__myWallpaperApplyProperties({...bag, tone:{value:'midnight'}});
+      real.context.__myWallpaperDrainPendingProperties();
+    }
+    if (key === 'tint' && mode === 'replace-before-color-retry' && !Array.isArray(values.tint.value)) {
+      replace();
+      throw Error('push is not a function');
+    }
+  }};
+  const real = page(A, REGISTRATION);
+  real.context.__myWallpaperApplyProperties(bag);
+  for (let turn = 0; real.timers.size || real.frames.length; turn++) {
+    assert.ok(turn < 36, 'error fallback and listener replacement settle without a new timer');
+    if (real.frames.length) real.settled();
+    else real.runTimer(Math.min(...Array.from(real.timers.values(), timer => timer.delay)));
+  }
+  const expected = mode === 'replace-on-color-error-read' ? [] : [['A', 'tone', true, false]];
+  if (mode === 'replace-before-color-retry') expected.push(['A', 'tint', true, false]);
+  if (mode === 'replace-away-and-back') expected.push(['A', 'twilight', true]);
+  else if (mode === 'newer-applied-synchronously') expected.push(['A', 'midnight', true]);
+  else expected.push(['B', 'tone,tint,caption', true]);
+  assert.deepEqual(calls, expected, 'no more author callbacks belong to the retired fallback: ' + mode);
+  const publications = real.events.filter(event => event.type === 'wallpaper-properties-applied');
+  const accepted = mode === 'newer-applied-synchronously' ? 'midnight' : 'twilight';
+  assert.deepEqual(publications.map(event => event.detail.tone.value), [accepted], mode);
+  assert.equal(real.context.__myWallpaperPropertyReplayState.applied.listener,
+    mode === 'replace-away-and-back' || mode === 'newer-applied-synchronously' ? A : B, mode);
 }
 console.log('web-pending-property-replay-pass');
 '''.replace("REGISTRATION", json.dumps(listener_registration)).replace(

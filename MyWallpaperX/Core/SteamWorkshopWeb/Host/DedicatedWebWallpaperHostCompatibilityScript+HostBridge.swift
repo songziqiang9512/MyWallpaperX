@@ -327,11 +327,12 @@ let webCompatibilityScriptHostBridge = #"""
     } catch (_) {}
   };
   \#(webPropertySkippedDiagnostic)
-  const myWallpaperApplyPropertiesIndividually = function(properties, listener, callback, signatures) {
+  const myWallpaperApplyPropertiesIndividually = function(properties, listener, callback, signatures, canDeliver) {
     \#(webPropertyCountDiagnostic)
     for (const [key, value] of Object.entries(properties || {})) {
       const singleProperty = {};
       singleProperty[key] = value;
+      if (!canDeliver()) break;
       try {
         callback.call(listener, singleProperty);
         \#(webPropertyAppliedDiagnostic)
@@ -340,6 +341,7 @@ let webCompatibilityScriptHostBridge = #"""
           ? myWallpaperColorArrayCompatibleProperty(value)
           : null;
         if (compatibleValue) {
+          if (!canDeliver()) break;
           try {
             callback.call(listener, { [key]: compatibleValue });
             \#(webPropertyAppliedDiagnostic)
@@ -387,6 +389,8 @@ let webCompatibilityScriptHostBridge = #"""
     // queues a replay for the final listener. An A→B→A getter must not starve A.
     if (state.pending !== snapshot ||
         (revision !== wallpaperPropertyListenerRevision && wallpaperPropertyListenerValue !== listener)) return;
+    // A matched A → B → A getter was admitted above; later failures own this receipt only.
+    const listenerRevision = wallpaperPropertyListenerRevision;
     const { signatures, properties } = snapshot;
     const previous = previouslyApplied?.listener === listener && previouslyApplied.callback === callback
       ? previouslyApplied.signatures : null;
@@ -430,7 +434,9 @@ let webCompatibilityScriptHostBridge = #"""
     const error = applyResult.error;
     const isInitializationError = myWallpaperIsPropertyInitializationError(error);
     // Do not attribute a stale callback's retry budget to the latest receipt.
-    if (state.pending !== snapshot || state.applied !== previouslyApplied) return;
+    const canDeliver = () => listenerRevision === wallpaperPropertyListenerRevision &&
+      state.applied === previouslyApplied;
+    if (state.pending !== snapshot || !canDeliver()) return;
     if (state.attempt === 0 && isInitializationError && applyResult.scheduledAsyncWork === true) {
       if (!consume(true)) return;
       hostLogger?.post('properties.deferred-side-effect', myWallpaperPropertyErrorMessage(error) || 'initialization error');
@@ -444,9 +450,9 @@ let webCompatibilityScriptHostBridge = #"""
     }
     if (isInitializationError) {
       \#(webPropertyResultBindingDiagnostic)myWallpaperApplyPropertiesIndividually(
-        authorProperties, listener, callback, signatures
+        authorProperties, listener, callback, signatures, canDeliver
       );
-      if (!consume(true)) return;
+      if (!canDeliver() || !consume(true)) return;
       \#(webPropertyPartialDiagnostic)
       return;
     }
@@ -454,18 +460,19 @@ let webCompatibilityScriptHostBridge = #"""
     let terminalError = error;
     if (myWallpaperIsColorArrayCompatibilityError(error)) {
       const compatibleBag = myWallpaperColorArrayCompatibleBag(authorProperties);
+      if (!canDeliver()) return;
       const compatibleResult = myWallpaperInvokeUserPropertyCallback(listener, callback, compatibleBag.properties);
-      if (state.applied !== previouslyApplied) return;
+      if (!canDeliver()) return;
       for (const key of compatibleBag.convertedKeys) {
         hostLogger?.post('properties.compat.color-array', key);
       }
-      if (!consume(true)) return;
+      if (!canDeliver() || !consume(true)) return;
       if (compatibleResult.completed === true) {
         hostLogger?.post('properties.applied.compatible', `colors=${compatibleBag.convertedKeys.length}`);
         return;
       }
       terminalError = compatibleResult.error;
-    } else if (!consume(true)) {
+    } else if (!canDeliver() || !consume(true)) {
       return;
     }
     const message = myWallpaperPropertyErrorMessage(terminalError) || terminalError;
