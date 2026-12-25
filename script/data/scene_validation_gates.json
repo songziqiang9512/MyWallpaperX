@@ -5835,6 +5835,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
         "script/tests/ui/test_video_index_ordered_save.py",
         "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift",
+        "script/tests/fixtures/library/VideoIndexExplicitSaveFailureChecks.swift",
         "script/tests/fixtures/library/VideoOpaqueIndexChecks.swift"
       ],
       "modules": [

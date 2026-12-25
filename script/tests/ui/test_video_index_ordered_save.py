@@ -31,7 +31,8 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     store = (core / "WallpaperIndexStore.swift").read_text()
     startup = (tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "VideoLibraryIndex.swift").read_text()
     fixture_path = fixture_tree / "script/tests/fixtures/library/VideoIndexOrderedSaveHarness.swift"
-    fixture = fixture_path.read_text() + "\n" + thumbnail_cache_key(tree)
+    failure_fixture = fixture_path.with_name("VideoIndexExplicitSaveFailureChecks.swift")
+    fixture = fixture_path.read_text() + "\n" + failure_fixture.read_text() + "\n" + thumbnail_cache_key(tree)
     # Only widen access for controlled state seeding and queue observations.
     startup = startup.replace("private(set) ", "").replace("    private ", "    ")
     methods = "\n".join(declaration(persistence, signature) for signature in [
@@ -124,7 +125,7 @@ extension WallpaperIndexStore {
         "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift")]
     inputs += [tree / "MyWallpaperX/App/Playback/WallpaperManager.swift", still_frame, tree / THUMBNAIL_CACHE, core.parent / "Preview" / "WallpaperManager+CachePipeline.swift",
         core.parent / "Preview" / "WallpaperManager+StaticFramePipeline.swift",
-        Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
+        Path(__file__).resolve(), fixture_path, failure_fixture, model, tree / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",
         tree / "MyWallpaperX/Models/WallpaperSourceImportResult.swift"]
     inputs += [playback / name for name in (
@@ -188,7 +189,12 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
                           ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
                           ["first-indexed"], ["first-indexed-sql-write", "first-indexed-sql-read"],
                           ["tag-json-write", "tag-json-read"], ["wide-duration-write", "wide-duration-read"],
-                          ["first-indexed-fallback-write", "first-indexed-fallback-read"]]:
+                          ["first-indexed-fallback-write", "first-indexed-fallback-read"],
+                          ["explicit-current-recovered"], ["explicit-replacement-recovered"],
+                          ["explicit-in-flight-recovered"], ["explicit-failed-clean"], ["explicit-success"],
+                          ["explicit-current-locked-write", "explicit-failed-save-reboot-read"],
+                          ["explicit-replacement-locked-write", "explicit-failed-save-reboot-read"],
+                          ["explicit-in-flight-locked-write", "explicit-failed-save-reboot-read"]]:
                 home = work / modes[0]
                 home.mkdir()
                 env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home),

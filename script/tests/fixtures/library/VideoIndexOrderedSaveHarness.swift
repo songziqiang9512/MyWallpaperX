@@ -159,6 +159,9 @@ nonisolated enum WallpaperPlaybackSequence {
             manager.videoLibrary.didFinishInitialIndexLoad = true
         }
         switch mode {
+        case let mode where mode.hasPrefix("explicit-"):
+            try explicitSaveFailure(mode, manager: manager, store: store, a: a, b: b, c: c, checks: &checks)
+
         case "first-indexed":
             let date = Date(timeIntervalSince1970: 1_700_000_000.375)
             var dated = record("dated"); dated.firstIndexedAt = date

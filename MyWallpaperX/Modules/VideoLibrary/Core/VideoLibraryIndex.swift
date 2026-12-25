@@ -349,25 +349,32 @@ import Synchronization
         do {
             try persistWallpaperIndexNow(snapshot)
         } catch {
+            retireWallpaperIndexSaves()
             applyWallpaperIndexSaveResult(.failure(error), snapshot: snapshot)
         }
     }
 
     /// Explicit profile import and exit share the original serial SQLite owner.
-    /// Revoke the old MainActor completion slots before the synchronous queue
-    /// barrier, so an older pending snapshot cannot overwrite the imported one.
+    /// A successful synchronous barrier retires older completion slots, so
+    /// pending saves cannot overwrite a committed replacement. Failure leaves
+    /// already accepted rows with the original writer.
     private func persistWallpaperIndexNow(_ snapshot: [VideoWallpaper]) throws {
         guard didFinishInitialIndexLoad else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "The library is still loading. Save the full index after loading finishes.")])
         }
+        // The SQLite barrier drains earlier transactions. Their main-queue
+        // receipts cannot run until this synchronous call returns.
+        try wallpaperIndexStore.saveWallpapers(snapshot)
+        retireWallpaperIndexSaves()
+        applyWallpaperIndexSaveResult(.success(()), snapshot: snapshot)
+    }
+
+    private func retireWallpaperIndexSaves() {
         wallpapersAutoSaveWorkItem?.cancel()
         wallpapersAutoSaveWorkItem = nil
-        // 最新值排在已提交事务之后；退出不能等回主队列的旧 completion。
         wallpaperIndexSaveRevision &+= 1
         pendingWallpaperIndexSave = nil
         wallpaperIndexSaveInFlight = nil
-        try wallpaperIndexStore.saveWallpapers(snapshot)
-        applyWallpaperIndexSaveResult(.success(()), snapshot: snapshot)
     }
 
     func reset() {
