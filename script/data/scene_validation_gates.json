@@ -4607,6 +4607,7 @@
         "MyWallpaperX/Shell/WallpaperLibraryGridController.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridLayoutSupport.swift",
         "script/tests/fixtures/steam/SteamQueryHarness.swift",
+        "script/tests/fixtures/steam/SteamQueryFirstPageOwnershipChecks.swift",
         "script/tests/fixtures/steam/SteamGridUpdateHarness.swift",
         "script/tests/fixtures/ui/GridViewportSizingHarness.swift",
         "script/tests/fixtures/steam/SteamBrowserContainerHarness.swift",

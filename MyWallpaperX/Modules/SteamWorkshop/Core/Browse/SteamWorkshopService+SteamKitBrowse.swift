@@ -156,9 +156,9 @@ extension SteamWorkshopService {
 
     func loadMoreBrowserItemsIfNeeded() {
         guard !isLoadingMoreBrowserItems,
-              // 刷新在途时抑制 loadMore：loadMore 的 bumpGeneration 会让
-              // 在途刷新回包按代际判废，并泄漏 isRefreshingBrowserFeed。
-              !isRefreshingBrowserFeed,
+              // A same-key navigation keeps its old rows without the refresh
+              // spinner. The first-page task still owns this generation.
+              browserFetchTask == nil, !isRefreshingBrowserFeed,
               hasMoreBrowserItems,
               browserState == .loaded,
               consecutiveEmptyLoadMorePages < Self.maxConsecutiveEmptyLoadMorePages,

@@ -18,6 +18,12 @@ class SteamQueryTests(unittest.TestCase):
         self.assertNotIn('service.showLoginPanel()', guidance)
 
     def test_real_query_and_subscription_owners(self):
+        self.run_query_harness("SteamQueryHarness.swift")
+
+    def test_first_page_owns_pagination_until_it_settles(self):
+        self.run_query_harness("SteamQueryFirstPageOwnershipChecks.swift")
+
+    def run_query_harness(self, harness_name):
         browse = (CORE / 'Browse/SteamWorkshopService+SteamKitBrowse.swift').read_text()
         store = browse[browse.index('@MainActor\nfinal class SteamKitBrowseStore'):]
         projection = browse[browse.index('    private func steamKitPostProcess'):browse.index('\n}\n\n/// 查询条目')]
@@ -45,7 +51,9 @@ class SteamQueryTests(unittest.TestCase):
             '    func enterBrowseSection(', '    func invalidatePersonalBrowseSnapshot(',
             '    func returnToDiscoveryBrowse(', '    func requestSteamWorkshopBrowserSelection('])
         fetching = (CORE / 'Browse/SteamWorkshopService+BrowseFetching.swift').read_text()
-        restoration += '\n' + method(fetching, '    func prepareForBrowserEntry(') + '\n' + method(fetching, '    func refresh(')
+        restoration += '\n' + method(fetching, '    func navigateToBrowse()') + '\n' + method(fetching, '    func prepareForBrowserEntry(') + '\n' + method(fetching, '    func refresh(')
+        restoration = restoration.replace('    func navigateToBrowse() {',
+            '    func navigateToBrowse() {\n        navigations += 1\n        guard drivesRequests else { return }', 1)
         models = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
         creator_parser = method((CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text(),
                                 '    nonisolated static func creatorID(')
@@ -100,7 +108,6 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
  func cancelSelectedItemDetailRefresh() {}
  func dismissDownloadInspector() {}
  func setBrowserQuery(_ value: String) { browserQuery = value }
- func navigateToBrowse() { navigations += 1 }
  var browserQuery = ""
  var hasMoreBrowserItems = false
  var displayedBrowserItems: [MembershipItem] = []
@@ -127,6 +134,9 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         with tempfile.TemporaryDirectory(prefix='mwx-steam-queries-') as folder:
             folder = pathlib.Path(folder)
             extracted = folder / 'ActualBrowseStore.swift'
+            fixture_directory = ROOT / 'script/tests/fixtures/steam'
+            if harness_name != "SteamQueryHarness.swift":
+                fixture += '\n' + method((fixture_directory / 'SteamQueryHarness.swift').read_text(), 'final class QueryTransport:')
             extracted.write_text(fixture)
             sources = [ROOT / 'MyWallpaperX/Models/WallpaperReference.swift', ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
                        ROOT / 'MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift',
@@ -134,7 +144,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
                        *[CORE / name for name in ['SteamServiceProtocol.swift', 'SteamServiceClient.swift',
                         'Browse/SteamWorkshopQueryClient.swift', 'Downloads/SteamWorkshopSubscriptionStore.swift',
                         'Browse/SteamWorkshopBrowseFilters.swift', 'Browse/SteamWorkshopAgeRatingSupport.swift']],
-                       extracted, ROOT / 'script/tests/fixtures/steam/SteamQueryHarness.swift']
+                       extracted, fixture_directory / harness_name]
             binary = folder / 'queries'
             subprocess.run(['xcrun', 'swiftc', '-parse-as-library', *map(str, sources), '-o', str(binary)], check=True, timeout=120)
             subprocess.run([str(binary)], check=True, timeout=30)
