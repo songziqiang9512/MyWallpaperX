@@ -18,6 +18,7 @@ import ImageIO
     private let applyVideoSort: @MainActor (WallpaperLibraryVideoSortPatch, UUID) throws -> Void
     private let beforeApply: @MainActor () -> Void
     private var generation: UInt64 = 0
+    private var preparingResetEpoch: UUID?
 
     private enum Stage: Int, Codable, Sendable {
         case prepared, videos, images, relationships, preferences, viewSort
@@ -77,11 +78,15 @@ import ImageIO
             throw error
         }
         isApplying = true
-        defer { isApplying = false }
+        defer {
+            preparingResetEpoch = nil
+            isApplying = false
+        }
         let epoch = generation, state = collections.snapshot
         let sources = manager.personalSettingsSources + images.personalSettingsSources
         let preferences = currentPreferences()
         let videoSortBefore = try readVideoSort()
+        preparingResetEpoch = state.resetEpoch
         let worker = Task.detached(priority: .utility) {
             let payload = try LibraryPersonalSettings.decode(Data(contentsOf: url))
             try Self.validateCustomCoverCopies(payload.collections.coverAssets)
@@ -97,6 +102,7 @@ import ImageIO
             return (payload, normalized, missing)
         }
         let (payload, paths, missing) = try await worker.value
+        preparingResetEpoch = nil
         try requireGeneration(epoch, resetEpoch: state.resetEpoch)
         let target = payload.preferences.applying(to: manager.settings)
         var targetPreferences = PersonalSettingsPreferences(from: target)
@@ -189,8 +195,15 @@ import ImageIO
 
     /// Only a committed new relationship epoch may retire the old import log.
     func clearRecoveryAfterReset() throws {
-        guard !isApplying else { throw PersonalSettingsError.importInProgress }
+        // A superseded worker can still be reading a profile. It has not
+        // written the recovery log and cannot cross requireGeneration.
+        if isApplying {
+            guard let preparingResetEpoch, preparingResetEpoch != collections.snapshot.resetEpoch, !collections.isResetting else {
+                throw PersonalSettingsError.importInProgress
+            }
+        }
         if let stored = try readRecovery() {
+            guard !isApplying else { throw PersonalSettingsError.importInProgress }
             guard stored.plan.resetEpoch != collections.snapshot.resetEpoch else { throw UserCollectionsError.staleResetEpoch }
             try FileManager.default.removeItem(at: recoveryURL)
         }

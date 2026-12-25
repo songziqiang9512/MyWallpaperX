@@ -884,7 +884,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
 
     /// Explicit reinstall owns the replacement of view preferences as well as
     /// source data. Ordinary recovery never overwrites unsupported saved bytes.
-    func resetViewState() {
+    func resetViewState(allowsEditing: Bool = true) {
         sessions.removeAll()
         unrestrictedCounts = nil
         clearProjections()
@@ -893,7 +893,9 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         settingsError = nil
         lastSavedData = nil
         encodedSettings = nil
-        state = WallpaperLibraryPresentationState()
+        var reset = WallpaperLibraryPresentationState()
+        reset.allowsEditing = allowsEditing
+        state = reset
         if let catalog, let relationships {
             _ = update(catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
         } else { persistSettings() }

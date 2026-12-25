@@ -32,6 +32,9 @@ class PersonalSettingsImportTests(unittest.TestCase):
     def test_only_declared_source_owners_write_and_equal_patches_still_acknowledge(self):
         self.run_profile_harness("source-persistence")
 
+    def test_explicit_reset_can_finish_before_superseded_profile_read(self):
+        self.run_profile_harness("pre-journal-reset")
+
     def run_profile_harness(self, *arguments):
         sources = [ROOT / 'MyWallpaperX' / path for path in (
             'Models/WallpaperKeyboardShortcut.swift', 'Models/WallpaperControls.swift', 'Models/WallpaperSettings.swift',
@@ -65,6 +68,9 @@ class PersonalSettingsImportTests(unittest.TestCase):
         playlist_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsPlaylistMetadataChecks.swift'
         inputs = sources + [coordinator_path, persistence_path, images_path, index_path, video_index_path, fixture_path,
                             sort_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
+        app_entry = ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift'
+        reset_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsResetChecks.swift'
+        inputs.extend((app_entry, reset_fixture_path))
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         persistence, images = persistence_path.read_text(), images_path.read_text()
         fixture = fixture_path.read_text()
@@ -101,6 +107,17 @@ extension WallpaperIndexStore {
             raw_coordinator = coordinator_path.read_text()
             resolve = '                normalized[path] = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path'
             self.assertEqual(raw_coordinator.count(resolve), 1)
+            if arguments == ("pre-journal-reset",):
+                read = "            let payload = try LibraryPersonalSettings.decode(Data(contentsOf: url))"
+                self.assertEqual(raw_coordinator.count(read), 1)
+                raw_coordinator = raw_coordinator.replace(
+                    read, "            ResetProfileReadGate.pauseForFixture()\n" + read)
+            reset_scope = reset_fixture_path.read_text()
+            marker = "    // APP_RESET_BODY"
+            self.assertEqual(reset_scope.count(marker), 1)
+            reset_scope_path = work / 'PersonalSettingsResetChecks.swift'
+            reset_scope_path.write_text(reset_scope.replace(marker,
+                declaration(app_entry.read_text(), "    @MainActor private static func resetLibrary()")))
             observed = work / 'PersonalSettingsImportCoordinator.swift'
             observed.write_text('import Synchronization\n' + raw_coordinator.replace(
                 resolve, '                _ = PersonalSettingsPathReads.count.wrappingAdd(1, ordering: .relaxed)\n' + resolve))
@@ -108,7 +125,8 @@ extension WallpaperIndexStore {
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *map(str, sources), str(observed), str(store), str(actual), str(sort_fixture_path), str(screen_saver_fixture_path),
-                str(source_fixture_path), str(playlist_fixture_path), '-module-cache-path', str(work / 'modules'),
+                str(source_fixture_path), str(playlist_fixture_path), str(reset_scope_path),
+                '-module-cache-path', str(work / 'modules'),
                 '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             home = work / 'home'; home.mkdir()
@@ -122,6 +140,8 @@ extension WallpaperIndexStore {
                 self.assertGreaterEqual(len(checks), 10)
             elif arguments == ("source-persistence",):
                 self.assertGreaterEqual(len(checks), 12)
+            elif arguments == ("pre-journal-reset",):
+                self.assertEqual(len(checks), 16)
             else:
                 self.assertGreaterEqual(len(checks), 25)
             for name, passed in checks.items():

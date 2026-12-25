@@ -336,11 +336,11 @@ enum MyWallpaperXApplication {
                 })
                 try profile.clearRecoveryAfterReset()
                 WallpaperInterfaceSettings.shared.reset()
-                workspace.presentation.resetViewState()
+                workspace.presentation.resetViewState(allowsEditing: profile.allowsEditing && !isPreparingLibraryTermination)
                 let updater = AppUpdateController.shared
                 updater.setAutomaticUpdateChecksEnabled(true)
                 updater.setAutomaticUpdateDownloadsEnabled(true)
-                workspace.setPersonalSettingsReady(true)
+                workspace.setPersonalSettingsReady(profile.allowsEditing && !isPreparingLibraryTermination)
             } catch {
                 workspace.setPersonalSettingsReady(profile.allowsEditing)
                 workspace.presentation.report(error)

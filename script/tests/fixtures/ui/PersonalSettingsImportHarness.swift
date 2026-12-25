@@ -270,6 +270,12 @@ extension Notification.Name {
                 validateVideoSort: { try presentation.validateVideoSortPatch($0, resetEpoch: $1) },
                 applyVideoSort: { try presentation.applyVideoSortPatch($0, resetEpoch: $1) })
         }
+        if CommandLine.arguments.dropFirst(2).contains("pre-journal-reset") {
+            let receipt = try await checkResetBeforeProfileJournal(root: root, storeURL: storeURL, controller: controller,
+                manager: manager, presentation: presentation, makeCoordinator: makeCoordinator)
+            print(String(data: try JSONEncoder().encode(receipt), encoding: .utf8)!)
+            return
+        }
         if CommandLine.arguments.dropFirst(2).contains("video-sort") {
             try await runVideoSortProfileChecks(root: root, manager: manager, images: images, controller: controller,
                 presentation: presentation)

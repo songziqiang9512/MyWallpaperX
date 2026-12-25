@@ -6348,6 +6348,7 @@
         "script/tests/ui/test_library_personal_settings_store.py",
         "script/tests/ui/test_library_profile_readonly.py",
         "script/tests/fixtures/ui/PersonalSettingsImportHarness.swift",
+        "script/tests/fixtures/ui/PersonalSettingsResetChecks.swift",
         "script/tests/fixtures/ui/LibraryPersonalSettingsStoreHarness.swift",
         "script/tests/fixtures/ui/LibraryProfileReadOnlyHarness.swift",
         "MyWallpaperX/Models/WallpaperControls.swift",
