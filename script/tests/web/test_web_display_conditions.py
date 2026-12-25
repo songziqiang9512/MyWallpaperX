@@ -219,10 +219,10 @@ enum Harness {
         }
         result["operatorsUseLongestSpelling"] =
             tokenize("颜色.text === '绿 = 蓝' && !帧率.value") == [
-                .identifier("颜色.text"), .equal, .string("绿 = 蓝"), .and, .not, .identifier("帧率.value")
+                .identifier("颜色.text"), .strictEqual, .string("绿 = 蓝"), .and, .not, .identifier("帧率.value")
             ]
             && tokenize("enabled !==false || amount>= - 0.5 && amount <= 10") == [
-                .identifier("enabled"), .notEqual, .boolean(false), .or, .identifier("amount"),
+                .identifier("enabled"), .strictNotEqual, .boolean(false), .or, .identifier("amount"),
                 .greaterThanOrEqual, .number(-0.5), .and, .identifier("amount"), .lessThanOrEqual, .number(10)
             ]
         result["malformedAndJoinedOperatorsStayUnsupported"] =
@@ -230,6 +230,26 @@ enum Harness {
              "a==\u{FE0F}b", "a &\u{FE0F}& b", "a |\u{200D}| b"].allSatisfy {
                 tokenize($0) == nil && SteamWorkshopService.evaluateWebDisplayCondition($0, inputs: prepared)
             }
+        let strict = SteamWorkshopService.WebDisplayConditionInputs(
+            values: ["mode": .string("01"), "count": .number(1), "on": .bool(true),
+                     "composed": .string("é"), "decomposed": .string("e\u{301}")],
+            definitions: []
+        )
+        let strictCases = [
+            "mode.value == count.value": true,
+            "mode.value === count.value": false,
+            "count.value !== on.value": true,
+            "mode.value === '01'": true,
+            "mode.value !== '1'": true,
+            "composed.value === decomposed.value": false,
+            "unknown_a === unknown_b": true,
+            "unknown_a !== mode.value": true,
+            "false && mode.value ==== 1": true, // Unchanged malformed-expression fallback.
+        ]
+        result["strictEqualityKeepsTypeAndOriginalString"] = strictCases.allSatisfy { expression, expected in
+            SteamWorkshopService.evaluateWebDisplayCondition(expression, inputs: strict) == expected
+                && SteamWorkshopService.WebDisplayConditionProgram(expression).evaluate(inputs: strict) == expected
+        }
         let equalText = SteamWorkshopService.WebDisplayConditionInputs(
             values: ["mode": .string("old=new")], definitions: []
         )
@@ -359,6 +379,32 @@ import Foundation
             ) && service.shouldDisplaySceneProperty(byKey["malformed"]!, inputs: initial, programs: context.conditionPrograms)
                 && !service.shouldDisplaySceneProperty(byKey["unknown"]!, inputs: initial, programs: context.conditionPrograms)
         }
+        let strictCatalog = SceneUserPropertyDefinitionParser().parse(properties: [
+            "gate": ["type": "textinput", "value": "01", "order": 0],
+            "row": ["type": "slider", "value": 2, "condition": "gate.value === 1", "order": 1],
+            "pick": ["type": "combo", "value": "text", "order": 2, "options": [
+                ["value": "num", "label": "Number", "condition": "gate.value === 1"],
+                ["value": "text", "label": "Text", "condition": "gate.value !== 1"],
+                ["value": "loose", "label": "Loose", "condition": "gate.value == 1"]
+            ]]
+        ])
+        let strictContext = SteamWorkshopScenePropertyContext(
+            catalog: strictCatalog, actionableKeys: ["row", "pick"], effectiveValues: strictCatalog.defaultValues
+        )
+        let row = strictCatalog.definitions.first { $0.key == "row" }!
+        let pick = strictCatalog.definitions.first { $0.key == "pick" }!
+        let textInputs = strictContext.conditionInputs(values: strictCatalog.defaultValues)
+        var strictValues = strictCatalog.defaultValues
+        strictValues["gate"] = .number(1)
+        let numberInputs = strictContext.conditionInputs(values: strictValues)
+        facts["strict-authored-row-and-options-use-current-typed-input"] =
+            !service.shouldDisplaySceneProperty(row, inputs: textInputs, programs: strictContext.conditionPrograms)
+            && service.visibleScenePropertyOptions(for: pick, inputs: textInputs, programs: strictContext.conditionPrograms)
+                .map(\.label) == ["Text", "Loose"]
+            && service.shouldDisplaySceneProperty(row, inputs: numberInputs, programs: strictContext.conditionPrograms)
+            && service.visibleScenePropertyOptions(for: pick, inputs: numberInputs, programs: strictContext.conditionPrograms)
+                .map(\.label) == ["Number", "Loose"]
+            && textInputs.comboTextValues["pick"] == "Text" && numberInputs.comboTextValues["pick"] == "Text"
         // Hidden options still supply the author's first matching label. A later
         // unmatched duplicate key must not erase an earlier match.
         func hidden(_ options: [[String: Any]]) -> SceneUserPropertyDefinition {
@@ -500,6 +546,7 @@ class WebDisplayConditionTests(unittest.TestCase):
             "suppressionUsesNormalizedKeysOnly", "programMatchesCurrentAndDefault", "invalidProgramDoesNotInventDependencies",
             "identifierReferencesKeepCaseAndIgnoreLiterals", "largeNumberComparisonDoesNotTrap",
             "refreshKeyRetainsIndependentLegacyRules", "operatorsUseLongestSpelling",
+            "strictEqualityKeepsTypeAndOriginalString",
             "malformedAndJoinedOperatorsStayUnsupported", "operatorFilterStillChecksQuotedText",
             "operatorAdmissionPreservesASCIIAndFallbackBoundaries",
         ]:
@@ -547,7 +594,7 @@ class SceneDisplayConditionProjectionTests(unittest.TestCase):
     def test_scene_context_preserves_full_catalog_current_reset_and_option_semantics(self) -> None:
         result = subprocess.run([str(self.binary)], check=True, capture_output=True, text=True)
         facts = json.loads(result.stdout)
-        self.assertEqual(len(facts), 30)
+        self.assertEqual(len(facts), 31)
         self.assertTrue(all(facts.values()), {key: value for key, value in facts.items() if not value})
 
 

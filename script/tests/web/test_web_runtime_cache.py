@@ -531,6 +531,8 @@ CACHE_CHECKS = r'''
             ["label": "Always", "value": "base"],
             ["label": "Fast", "value": "fast", "condition": "mode.value === 1 && amount.value>=10"],
             ["label": "Slow", "value": "slow", "condition": "mode.value != 1 || amount.value > 20"],
+            ["label": "Wrong type", "value": "wrong-type", "condition": "mode.value === '1'"],
+            ["label": "Strict difference", "value": "different", "condition": "mode.value !== '1'"],
             ["label": "Mixed", "value": "mixed", "condition": "quoted.value == 'x&==&y'"],
             ["label": "Unicode", "value": "unicode", "condition": "颜色.value == '蓝' && mode.value <= 0"],
             ["label": "Unsupported", "value": "legacy", "condition": "false && quoted.value == 'x=y'"],
@@ -549,8 +551,8 @@ CACHE_CHECKS = r'''
         service.overrides = [:]
         var variedPayloads: [[String: Any]] = []
         for (value, shown) in [
-            (1.0, ["base", "fast", "mixed", "legacy", "malformed"]),
-            (0.0, ["base", "slow", "mixed", "unicode", "legacy", "malformed"]),
+            (1.0, ["base", "fast", "different", "mixed", "legacy", "malformed"]),
+            (0.0, ["base", "slow", "different", "mixed", "unicode", "legacy", "malformed"]),
         ] {
             let published = engine.payloads.count
             service.updateWebPropertyValue(.number(value), for: variedMode, record: optionRecord)

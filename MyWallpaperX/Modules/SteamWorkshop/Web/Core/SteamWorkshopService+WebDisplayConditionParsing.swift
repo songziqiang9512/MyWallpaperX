@@ -13,6 +13,8 @@ extension SteamWorkshopService {
         case not
         case equal
         case notEqual
+        case strictEqual
+        case strictNotEqual
         case greaterThan
         case greaterThanOrEqual
         case lessThan
@@ -147,7 +149,7 @@ extension SteamWorkshopService {
             case .leftParen:
                 guard let nested = parseOrExpression(), match(.rightParen) else { return nil }
                 return nested
-            case .rightParen, .and, .or, .not, .equal, .notEqual, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
+            case .rightParen, .and, .or, .not, .equal, .notEqual, .strictEqual, .strictNotEqual, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
                 return nil
             }
         }
@@ -162,7 +164,7 @@ extension SteamWorkshopService {
             guard index < tokens.count else { return nil }
             let token = tokens[index]
             switch token {
-            case .equal, .notEqual, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
+            case .equal, .notEqual, .strictEqual, .strictNotEqual, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
                 index += 1
                 return token
             default:
@@ -204,6 +206,18 @@ extension SteamWorkshopService {
             return (trimmed, false)
         }
 
+        // The three-character operators compare authored values without
+        // numeric coercion or Unicode normalization. Loose checks stay as before.
+        private func strictlyEqual(_ lhs: WebDisplayConditionValue, _ rhs: WebDisplayConditionValue) -> Bool {
+            switch (lhs, rhs) {
+            case let (.bool(a), .bool(b)): return a == b
+            case let (.number(a), .number(b)): return a == b
+            case let (.string(a), .string(b)): return a.utf8.elementsEqual(b.utf8)
+            case (.undefined, .undefined): return true
+            default: return false
+            }
+        }
+
         private func compare(_ lhs: WebDisplayConditionValue, _ rhs: WebDisplayConditionValue, using comparator: WebDisplayConditionToken) -> Bool {
             switch comparator {
             case .equal:
@@ -216,6 +230,9 @@ extension SteamWorkshopService {
                     return left != right
                 }
                 return lhs.stringValue != rhs.stringValue
+            case .strictEqual, .strictNotEqual:
+                let same = strictlyEqual(lhs, rhs)
+                return comparator == .strictEqual ? same : !same
             case .greaterThan:
                 guard let left = lhs.numberValue, let right = rhs.numberValue else { return false }
                 return left > right
@@ -259,9 +276,13 @@ extension SteamWorkshopService {
             case "=", "!":
                 advance()
                 if index < input.endIndex, input[index] == "=" {
-                    tokens.append(character == "=" ? .equal : .notEqual)
                     advance()
-                    if index < input.endIndex, input[index] == "=" { advance() }
+                    if index < input.endIndex, input[index] == "=" {
+                        tokens.append(character == "=" ? .strictEqual : .strictNotEqual)
+                        advance()
+                    } else {
+                        tokens.append(character == "=" ? .equal : .notEqual)
+                    }
                 } else if character == "!" {
                     tokens.append(.not)
                 } else {
