@@ -3,6 +3,11 @@ import Combine
 import Foundation
 import ImageIO
 import SQLite3
+import Synchronization
+
+nonisolated enum PersonalSettingsPathReads {
+    static let count = Atomic<Int>(0)
+}
 
 final class QualityCommandProbe: PlaybackEngineControlling {
     let engineKind: PlaybackEngineKind
@@ -315,6 +320,28 @@ extension Notification.Name {
                 && controller.snapshot.locators.contains { $0.reference == next.reference && $0.locator.path == aliasPath }
             checks["SuccessfulRepeatedImportsLeaveNoRecoveryOrPlaybackSideEffects"] = importer.allowsEditing
                 && !FileManager.default.fileExists(atPath: recovery.path) && manager.recentWrites == 0 && manager.timerRefreshes == 0
+            var pathless = LibraryCollectionsPersonalSettingsImport(locators: [
+                .init(reference: ref("title-only"), locator: .init(titleHint: "Still offline"))])
+            func importOnlyRelations(_ relations: LibraryCollectionsPersonalSettingsImport) async throws -> PersonalSettingsImportSummary {
+                try write(.init(exportedAt: originalDate, preferences: .init(from: manager.settings),
+                    sources: [], collections: relations), to: profile)
+                PersonalSettingsPathReads.count.store(0, ordering: .relaxed)
+                return try await importer.importPersonalSettings(from: profile)
+            }
+            let preferencesOnly = try await importOnlyRelations(.init())
+            let noPreferencePathReads = PersonalSettingsPathReads.count.load(ordering: .relaxed) == 0
+            let titlesOnly = try await importOnlyRelations(pathless)
+            checks["NoProfilePathsAvoidResolvingExistingSourcePaths"] = noPreferencePathReads
+                && PersonalSettingsPathReads.count.load(ordering: .relaxed) == 0
+                && preferencesOnly.missingPathCount == 0 && titlesOnly.missingPathCount == 0
+            let missing = root.appendingPathComponent("still-offline.mp4").path
+            pathless.locators.append(.init(reference: ref("source-missing"), locator: .init(path: missing)))
+            let missingHint = try await importOnlyRelations(pathless)
+            let persistedAfterHint = try WallpaperIndexStore.shared.loadWallpapers()
+            checks["AnImportedPathHintStillUsesTheExistingSourcesAndReportsMissing"] = missingHint.missingPathCount == 1
+                && PersonalSettingsPathReads.count.load(ordering: .relaxed) == secondRows.count + 1
+                && controller.snapshot.locators.contains { $0.reference == ref("source-missing") && $0.locator.path == missing }
+                && persistedAfterHint == secondRows
             func object<T: Encodable>(_ value: T) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) }
             let result: [String: Any] = ["checks": checks, "projection": ["firstRows": try object(firstRows),
                 "secondRows": try object(secondRows), "firstSummary": try object(firstSummary), "secondSummary": try object(secondSummary),

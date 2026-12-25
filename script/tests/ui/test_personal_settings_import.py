@@ -52,6 +52,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
             'Core/SteamWorkshopStorage/ScenePlaybackSource.swift',
             'Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift',
             'App/PersonalSettingsImportCoordinator.swift')]
+        coordinator_path = sources.pop()
         persistence_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift'
         images_path = ROOT / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
         index_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift'
@@ -62,7 +63,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
         screen_saver_fixture_path = ROOT / 'script/tests/fixtures/playback/ScreenSaverPreferencesChecks.swift'
         source_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsSourcePersistenceChecks.swift'
         playlist_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsPlaylistMetadataChecks.swift'
-        inputs = sources + [persistence_path, images_path, index_path, video_index_path, fixture_path,
+        inputs = sources + [coordinator_path, persistence_path, images_path, index_path, video_index_path, fixture_path,
                             sort_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         persistence, images = persistence_path.read_text(), images_path.read_text()
@@ -97,10 +98,16 @@ extension WallpaperIndexStore {
         with tempfile.TemporaryDirectory(prefix='mwx-personal-settings-', dir='/private/tmp') as directory:
             work = Path(directory)
             actual = work / 'Checks.swift'; actual.write_text(fixture)
+            raw_coordinator = coordinator_path.read_text()
+            resolve = '                normalized[path] = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path'
+            self.assertEqual(raw_coordinator.count(resolve), 1)
+            observed = work / 'PersonalSettingsImportCoordinator.swift'
+            observed.write_text('import Synchronization\n' + raw_coordinator.replace(
+                resolve, '                _ = PersonalSettingsPathReads.count.wrappingAdd(1, ordering: .relaxed)\n' + resolve))
             store = work / 'WallpaperIndexStore.swift'; store.write_text(index)
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
-                *map(str, sources), str(store), str(actual), str(sort_fixture_path), str(screen_saver_fixture_path),
+                *map(str, sources), str(observed), str(store), str(actual), str(sort_fixture_path), str(screen_saver_fixture_path),
                 str(source_fixture_path), str(playlist_fixture_path), '-module-cache-path', str(work / 'modules'),
                 '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)

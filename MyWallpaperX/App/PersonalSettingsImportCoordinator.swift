@@ -85,14 +85,15 @@ import ImageIO
         let worker = Task.detached(priority: .utility) {
             let payload = try LibraryPersonalSettings.decode(Data(contentsOf: url))
             try Self.validateCustomCoverCopies(payload.collections.coverAssets)
-            let paths = LibraryPersonalSettings.paths(in: payload, sources: sources)
+            let importedPaths = payload.sources.map(\.path) + payload.collections.locators.compactMap { $0.locator.path }
+            // When the profile uses a path, existing rows still supply the first spelling.
+            let paths = importedPaths.isEmpty ? importedPaths : sources.map(\.path) + importedPaths
             var normalized: [String: String] = [:]
             for path in paths where normalized[path] == nil {
                 normalized[path] = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
             }
-            let importedPaths = Set((payload.sources.map(\.path)
-                + payload.collections.locators.compactMap { $0.locator.path }).map { normalized[$0] ?? $0 })
-            let missing = importedPaths.filter { !FileManager.default.fileExists(atPath: $0) }.count
+            let uniquePaths = Set(importedPaths.map { normalized[$0] ?? $0 })
+            let missing = uniquePaths.filter { !FileManager.default.fileExists(atPath: $0) }.count
             return (payload, normalized, missing)
         }
         let (payload, paths, missing) = try await worker.value

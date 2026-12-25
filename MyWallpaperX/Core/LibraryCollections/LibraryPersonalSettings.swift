@@ -165,10 +165,6 @@ nonisolated enum LibraryPersonalSettings {
                                     missingPathCount: missingPathCount, tagCount: collections.playlists.count))
     }
 
-    static func paths(in payload: PersonalSettingsPayload, sources: [PersonalSettingsLocalSource]) -> [String] {
-        sources.map(\.path) + payload.sources.map(\.path) + payload.collections.locators.compactMap { $0.locator.path }
-    }
-
     private static func validate(_ source: PersonalSettingsLocalSource) throws {
         guard [.videoLibrary, .staticImageLibrary].contains(source.reference.provider),
               !source.reference.sourceID.isEmpty, !source.path.isEmpty else {

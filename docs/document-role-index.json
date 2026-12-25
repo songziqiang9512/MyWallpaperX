@@ -300,13 +300,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-24",
+      "lastReviewed": "2026-12-25",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ee3493bd88806beca9bce62e14220718ba112b67735f32a35252df8c8753c128",
+        "sourceSHA256": "b5097fe84a40b911beb3ad6213d95df9793813bf811361308b34b34e7d15a7e8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "主窗口资料库与播放装配的归属、非 Steam 下载历史恢复边界",
-        "limitations": "历史恢复以隔离真实文件和生产终态入口作源码对照，不证明 Mac AppKit、在线账号或网络下载。"
+        "scope": "主窗口资料库与播放装配的归属、非 Steam 下载历史恢复边界、个人设置导入路径准备",
+        "limitations": "历史恢复以隔离真实文件和生产终态入口作源码对照，个人设置以隔离 SQLite/JSON 与路径解析验证；不证明 Mac AppKit、在线账号或网络下载。"
       }
     },
     {
