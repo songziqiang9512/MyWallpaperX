@@ -4471,13 +4471,16 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlPuppetRigReader.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlPuppetAttachmentReader.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneMdlPuppetAnimationReader.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor.swift",
+        "script/tests/scene/test_scene_alpha_display_builder_fixture.py",
         "script/tests/scene/test_scene_puppet_v21_contract.py"
       ],
       "modules": [
         "test_scene_puppet_v21_contract",
         "test_scene_puppet_rig",
         "test_scene_puppet_mesh",
-        "test_scene_puppet_animation"
+        "test_scene_puppet_animation",
+        "test_scene_alpha_display_builder_fixture"
       ]
     },
     {

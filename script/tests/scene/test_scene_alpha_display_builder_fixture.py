@@ -1,27 +1,9 @@
 #!/usr/bin/env python3
-"""inline alpha 显示权释放的共享原生 builder 回归。
+"""Real project/document/catalog/descriptor CPU builder regression.
 
-真编译 harness（test_scene_solid_layers.py 形态）：磁盘 fixture（project.json +
-scene.json）经 SceneProjectLoader/SceneDocumentLoader/SceneAssetCatalogLoader/
-SceneRenderDescriptorBuilder 真链进入 SceneRuntimeModelBuilder.build，断言
-build 后 renderDescriptor 上的 displayScriptOwnership 与 SceneLayerVisibility
-可见集，钉死三层行为：
-
-1. value:null 的 inline alpha wrapper 无任何发布路径认领 → 第二 tier
-   （SceneScriptScalarDisplayProjection.applyUnclaimedFallback）把
-   displayScriptOwnership.alpha 释放为 false，层回到 authored alpha 显示。
-2. 被发布路径认领的 alpha 目标不被第二 tier 释放：timeline-only 认领的层
-   （claimed 集合是 scalar-projected ∪ timeline 的并集）保持
-   alpha == true；scalar 认领的层由第一 tier 投影更早释放，
-   同样以 alpha == false 落地（admit 桶既有语义，本 fixture 一并钉死终态）。
-3. 无脚本的层 ownership 为空（visible:false, alpha:false）——文档对象上
-   ownership 是非可选解析产物（SceneDocumentObject.swift），descriptor 原样
-   携带；消费端把 nil 与 empty 同等对待（SceneLayerVisibility.isEmpty）。
-
-Harness 编译真实 builder、作者 effect planner 与 CPU 图计划；stub 仅限
-QuickJS VM、原生路由准入、隐式 shader schema 及 MDL/粒子文本叶子，形状沿用
-test_scene_solid_layers.py 与 test_scene_script_binding_parser.py 的既有
-先例。不构建 App。
+Inline alpha falls back only when unclaimed; explicit scalar and Timeline
+participants retain their priority. The builder reads authored geometry and
+Puppet bindings from disk; VM and GPU leaves do not qualify App presentation.
 """
 
 from __future__ import annotations
@@ -569,9 +551,11 @@ enum Harness {
             let model = try SceneRuntimeModelBuilder().build(rootURL: directory.appendingPathComponent(mode))
             let layers = model.renderDescriptor.layers
             let raw = model.assetCatalog.models.first { $0.relativePath == "models/\(mode).json" }?.puppetAttachments ?? []
-            result[mode] = ["rawNames": raw.map(\.name),
-                "bind": layers.first { $0.id == 2 }?.parentAttachmentBindFrame ?? [],
-                "unknownHasBind": layers.first { $0.id == 4 }?.parentAttachmentBindFrame != nil,
+            let sources = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
+            let bind = [2, 5, 6].map { sources[$0]?.parentAttachmentBindFrame ?? [] }
+            let nonBindings = [3, 4, 7, 9].compactMap { sources[$0]?.parentAttachmentBindFrame }
+            result[mode] = ["rawNames": raw.map(\.name), "binds": bind,
+                "nonBindings": nonBindings.count,
                 "healthyOrigin": layers.first { $0.id == 3 }?.originXYZ ?? [],
                 "layerIDs": layers.map(\.id).sorted()]
         }
@@ -731,10 +715,12 @@ class SceneAlphaDisplayBuilderFixtureTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 row = self.result["attachmentPreparation"][mode]
                 self.assertEqual(row["rawNames"], [socket, "peer", socket])
-                self.assertEqual(row["bind"], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *position, 1])
-                self.assertFalse(row["unknownHasBind"])
+                self.assertEqual(row["binds"][0], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *position, 1])
+                self.assertEqual(row["binds"][1][12:16], [-102, 47, 0, 1])
+                self.assertEqual(row["binds"][2], row["binds"][0])
+                self.assertEqual(row["nonBindings"], 0)
                 self.assertEqual(row["healthyOrigin"], [400, 200, 0])
-                self.assertEqual(row["layerIDs"], [1, 2, 3, 4])
+                self.assertEqual(row["layerIDs"], list(range(1, 10)))
 
     def test_prepared_geometry_is_shared_by_actual_descriptor_input_and_cursor_consumers(self) -> None:
         geometry = self.result["preparedGeometry"]
@@ -843,7 +829,12 @@ class SceneAlphaDisplayBuilderFixtureTests(unittest.TestCase):
             objects = [{"id": 1, "image": model_path, "size": "100 100"},
                        {"id": 2, "parent": 1, "attachment": socket, "image": model_path, "size": "20 20"},
                        {"id": 3, "image": model_path, "origin": "400 200 0", "size": "20 20"},
-                       {"id": 4, "parent": 1, "attachment": "not-authored", "image": model_path, "size": "20 20"}]
+                       {"id": 4, "parent": 1, "attachment": "not-authored", "image": model_path},
+                       {"id": 5, "parent": 1, "attachment": "peer", "image": model_path},
+                       {"id": 6, "parent": 3, "attachment": socket, "image": model_path},
+                       {"id": 7, "parent": 99, "attachment": socket, "image": model_path},
+                       {"id": 8, "image": model_path.upper()},
+                       {"id": 9, "parent": 8, "attachment": socket, "image": model_path}]
             (root / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))
             (root / "scene.json").write_text(json.dumps({"version": 3,
                 "general": {"orthogonalprojection": {"width": 1000, "height": 1000}}, "objects": objects}))

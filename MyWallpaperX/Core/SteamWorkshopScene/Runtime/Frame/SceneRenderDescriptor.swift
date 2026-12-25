@@ -146,25 +146,23 @@ nonisolated struct SceneRenderDescriptorBuilder {
             }
         }
         let sortedChildIDs = childIDsByParentID.mapValues { $0.sorted() }
-        let modelMetadataByPath = Dictionary(
-            uniqueKeysWithValues: assetCatalog.models.map {
-                ($0.relativePath, (cropOffsetXY: $0.cropOffsetXY,
-                                  declaredSizeWH: $0.declaredSizeWH,
-                                  puppetPath: $0.puppetPath))
-            }
-        )
-        let puppetAttachmentsByModelPath = Dictionary(
-            uniqueKeysWithValues: assetCatalog.models.map { model in
-                (
-                    model.relativePath,
-                    Dictionary(
-                        uniqueKeysWithValues: model.puppetAttachments.lazy.filter(\.isNamedBinding).map {
-                            ($0.name, $0.sceneBindFrameColumnMajor)
-                        }
-                    )
-                )
-            }
-        )
+        let models = assetCatalog.models
+        let modelIndicesByPath = Dictionary(uniqueKeysWithValues:
+            models.indices.map { (models[$0].relativePath, $0) })
+        var attachmentFramesByModel: [Int: [String: [Float]]] = [:]
+        func parentAttachmentBindFrame(for object: SceneDocument.SceneObject) -> [Float]? {
+            guard let name = object.attachmentName, let parentID = object.parentID,
+                  let parentIndex = objectIndices[parentID], let path = objects[parentIndex].imagePath,
+                  let modelIndex = modelIndicesByPath[path] else { return nil }
+            if let frames = attachmentFramesByModel[modelIndex] { return frames[name] }
+            let attachments = models[modelIndex].puppetAttachments
+            guard !attachments.isEmpty else { return nil }
+            let frames = Dictionary(uniqueKeysWithValues: attachments.lazy.filter(\.isNamedBinding).map {
+                ($0.name, $0.sceneBindFrameColumnMajor)
+            })
+            attachmentFramesByModel[modelIndex] = frames
+            return frames[name]
+        }
         let solidModelPaths = Set(
             assetCatalog.models.filter(\.isSolidLayer).map { $0.relativePath.localizedLowercase }
         )
@@ -204,8 +202,8 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 case "container":
                     break
                 case "image":
-                    guard let path = parent.imagePath, let model = modelMetadataByPath[path],
-                          model.puppetPath == nil, parent.staticModelPath == nil,
+                    guard let path = parent.imagePath, let index = modelIndicesByPath[path],
+                          models[index].puppetPath == nil, parent.staticModelPath == nil,
                           parent.materialInstance == nil, parent.dependencyLayerIDs.isEmpty,
                           parent.authoredDependencies.isEmpty,
                           parent.shape == nil || parent.shape == "quad" else { return nil }
@@ -242,13 +240,8 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 )
                 let contentKind = utilityLayer?.kind.rawValue
                     ?? contentKind(for: object, solidModelPaths: solidModelPaths)
-                let modelMetadata = object.imagePath.flatMap { modelMetadataByPath[$0] }
+                let modelMetadata = object.imagePath.flatMap { modelIndicesByPath[$0] }.map { models[$0] }
                 let puppetMeshPath = modelMetadata?.puppetPath
-                let parentAttachmentBindFrame = object.attachmentName.flatMap { name in
-                    object.parentID.flatMap { objectIndices[$0] }
-                        .flatMap { objects[$0].imagePath }
-                        .flatMap { puppetAttachmentsByModelPath[$0]?[name] }
-                }
                 var layer = SceneRenderDescriptor.Layer(
                     id: object.id,
                     layerIndex: index,
@@ -288,7 +281,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
                     parentID: object.parentID,
                     childLayerIDs: sortedChildIDs[object.id] ?? [],
                     attachmentName: object.attachmentName,
-                    parentAttachmentBindFrame: parentAttachmentBindFrame,
+                    parentAttachmentBindFrame: parentAttachmentBindFrame(for: object),
                     puppetAnimationLayers: object.puppetAnimationLayers,
                     solid: object.solid,
                     visible: object.visible,
