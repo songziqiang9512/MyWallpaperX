@@ -37,14 +37,16 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                  "MyWallpaperX/App/Playback/WallpaperManager+PlaybackSettings.swift",
                  "script/tests/fixtures/ui/WallpaperLibraryRotationSourceChecks.swift",
                  "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
-                 "script/tests/ui/test_wallpaper_library_query.py"]
+                 "script/tests/ui/test_wallpaper_library_query.py",
+                 "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift"]
         hashes = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths + extra}
         fixture = (ROOT / paths[-1]).read_text().replace("// STARTUP_OUTCOME", declaration((ROOT / extra[0]).read_text(), "nonisolated enum LibraryCollectionsStartupOutcome:"))
         navigation, settings = (ROOT / extra[1]).read_text(), (ROOT / extra[2]).read_text()
         advance_signature = '    @discardableResult\n    func advanceLibraryPlayback('
         self.assertEqual(navigation.count(advance_signature), 1)
         rotation = '\n'.join(declaration(navigation, signature) for signature in (
-            '    var librarySequenceMode:', advance_signature))
+            '    var librarySequenceMode:', advance_signature, '    func navigateLibraryPlayback('))
+        fixture += '\n' + declaration((ROOT / extra[6]).read_text(), 'enum ManualNavigationDirection {')
         rotation += '\n' + '\n'.join(declaration(settings, signature) for signature in (
             '    var libraryRotationInterval:', '    var libraryRotationEligible:',
             '    func stopAutoSwitchTimer(', '    func refreshAutoSwitchTimerIfNeeded('))
@@ -68,14 +70,14 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                     marker = "        Task { @MainActor [weak self, weak collections] in"
                     self.assertEqual(source.count(marker), 1, marker)
                     source = source.replace(marker, marker + "\n            defer { WorkspaceBackingProbe.completed += 1 }", 1)
-                    start = "                guard catalog.catalog.loadedProviders == Set(WallpaperProvider.allCases) else { return nil }"
+                    start = "                let entries: [WallpaperPlaybackSequence.Entry] = try WallpaperLibraryQuery.project("
                     self.assertEqual(source.count(start), 1)
                     preparation_probe = (
                         "\n                let preparationsBefore = WallpaperLibraryQuery.fullResolverInitializations\n"
                         '                defer { FileHandle.standardError.write(Data("CATALOG PREPARATIONS global 3 '
                         '\\(WallpaperLibraryQuery.fullResolverInitializations - preparationsBefore)\\n".utf8)) }'
                     )
-                    source = source.replace(start, start + preparation_probe, 1)
+                    source = source.replace(start, preparation_probe + "\n" + start, 1)
                     (work / Path(path).name).write_text(source)
                 elif path == "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift":
                     source = instrument_catalog_preparations((ROOT / path).read_text())

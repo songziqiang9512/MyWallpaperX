@@ -352,7 +352,16 @@ import Foundation
                 let item = try playbackContent(for: reference)
                 return try makeSnapshot(source: .single(item.reference), items: [item], query: nil)
             case .global:
-                guard catalog.catalog.loadedProviders == Set(WallpaperProvider.allCases) else { return nil }
+                let providers = Set(WallpaperProvider.allCases)
+                let loaded = catalog.catalog.loadedProviders
+                guard loaded == providers else {
+                    // Explicit navigation can reach a cold library before any
+                    // page has requested the two on-demand local indices.
+                    if cause == .manualNavigation, personalSettingsReady, collections?.isResetting != true {
+                        prepareSources(providers.subtracting(loaded))
+                    }
+                    return nil
+                }
                 let entries: [WallpaperPlaybackSequence.Entry] = try WallpaperLibraryQuery.project(
                     pages: [.videos, .images, .downloads], state: .init(), catalog: catalog.catalog,
                     relationships: relationships) { entries, rows in

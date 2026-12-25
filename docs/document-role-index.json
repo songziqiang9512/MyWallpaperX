@@ -303,10 +303,10 @@
       "lastReviewed": "2026-12-25",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b5097fe84a40b911beb3ad6213d95df9793813bf811361308b34b34e7d15a7e8",
+        "sourceSHA256": "f2f5cfb7a26dc62fe6b37b491bf26c60fa95ce79befe213cfceeb4ebffe1ef78",
         "method": "document_registry --audit + document_health --check",
-        "scope": "主窗口资料库与播放装配的归属、非 Steam 下载历史恢复边界、个人设置导入路径准备",
-        "limitations": "历史恢复以隔离真实文件和生产终态入口作源码对照，个人设置以隔离 SQLite/JSON 与路径解析验证；不证明 Mac AppKit、在线账号或网络下载。"
+        "scope": "主窗口资料库与播放装配的归属、非 Steam 下载历史恢复边界、个人设置导入路径准备，以及无会话的显式全局导航如何请求冷本地目录",
+        "limitations": "历史恢复以隔离真实文件和生产终态入口作源码对照，个人设置以隔离 SQLite/JSON 与路径解析验证；冷导航用隔离 SQLite/Workspace 与真实本地目录链对照；不证明 Mac AppKit 热键、实际桌面输出、在线账号或网络下载。"
       }
     },
     {

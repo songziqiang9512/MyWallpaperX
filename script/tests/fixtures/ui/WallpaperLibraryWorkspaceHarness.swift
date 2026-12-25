@@ -557,6 +557,109 @@ struct WorkspacePause { let isUserPaused: Bool }
         checks["global-playback-retains-current-native-runtime-and-resource-revision"] = sortedGlobal?.source == .global
             && sortedGlobal?.sourceQuery == nil && sortedGlobal?.entries.first(where: { $0.reference == download })?.runtime == .web
             && sortedGlobal?.entries.first(where: { $0.reference == download })?.resourceRevision == "picked"
+        // A real no-session navigation is allowed from menus or hotkeys
+        // without ever opening the Downloads page. Source readiness is
+        // driven here by controlled local providers, not by the renderer.
+        let coldManager = WallpaperManager()
+        let coldSuite = suite + ".cold-navigation"
+        let coldDefaults = UserDefaults(suiteName: coldSuite)!
+        defer { coldDefaults.removePersistentDomain(forName: coldSuite) }
+        let coldWorkspace = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: initial),
+            manager: coldManager, images: images, steam: steam, pixabay: pixabay, defaults: coldDefaults)
+        _ = coldWorkspace.presentation.switchPage(.videos)
+        _ = coldWorkspace.presentation.setQueryState(.init())
+        let required = Set(WallpaperProvider.allCases)
+        var cold = catalog
+        cold.revision += 1
+        cold.loadedProviders = required.subtracting([.wallhaven, .pixiv])
+        coldWorkspace.catalog.publish(cold)
+        online.preparedSources = []
+        checks["global-restore-does-not-trigger-manual-navigation-preparation"] =
+            coldManager.libraryPlaybackSnapshotProvider?(nil, .global, .restore) == nil && online.preparedSources.isEmpty
+        coldWorkspace.setPersonalSettingsReady(false)
+        coldManager.navigateLibraryPlayback(.next)
+        checks["global-navigation-does-not-start-source-work-during-settings-recovery"] = online.preparedSources.isEmpty
+        coldWorkspace.setPersonalSettingsReady(true)
+        let coldEpoch = coldManager.playbackIntentEpoch
+        let dispatchedBefore = WallpaperLibraryPlaybackRouting.dispatched.count
+        coldManager.navigateLibraryPlayback(.next)
+        checks["explicit-cold-global-navigation-starts-missing-local-indices"] = online.preparedSources == [.wallhaven, .pixiv]
+        checks["explicit-cold-global-navigation-does-not-admit-a-partial-snapshot"] =
+            coldManager.playbackIntentEpoch == coldEpoch && coldManager.libraryPlaybackSequence.pending == nil
+            && WallpaperLibraryPlaybackRouting.dispatched.count == dispatchedBefore
+        cold.revision += 1
+        cold.loadedProviders.insert(.wallhaven)
+        coldWorkspace.catalog.publish(cold)
+        online.preparedSources = []
+        coldManager.navigateLibraryPlayback(.previous)
+        checks["cold-global-navigation-requests-only-the-still-missing-source"] =
+            online.preparedSources == [.pixiv] && coldManager.libraryPlaybackSequence.pending == nil
+        cold.revision += 1
+        cold.loadedProviders = required
+        // Verify the exact catalog delivery even if the device's startup page
+        // does not show videos; do not treat an older page result as readiness.
+        await Task.yield()
+        let revisionBeforeReadiness = coldWorkspace.projectionRevision
+        let completedVideo = WallpaperReference(provider: .videoLibrary, sourceID: "video-after-cold-load")
+        cold.videos.append(content(completedVideo, "After readiness", .video))
+        _ = coldWorkspace.presentation.switchPage(.videos)
+        coldWorkspace.catalog.publish(cold)
+        let delivered = await wait {
+            coldWorkspace.projectionRevision > revisionBeforeReadiness
+                && coldWorkspace.presentation.queryResult.items.contains { $0.reference == completedVideo }
+        }
+        checks["source-readiness-does-not-play-an-old-global-command-automatically"] =
+            delivered && coldManager.playbackIntentEpoch == coldEpoch && coldManager.libraryPlaybackSequence.pending == nil
+            && WallpaperLibraryPlaybackRouting.dispatched.count == dispatchedBefore
+        online.preparedSources = []
+        coldManager.navigateLibraryPlayback(.previous)
+        let allEntries = coldManager.libraryPlaybackSequence.pending?.proposal.snapshot.entries.map(\.reference)
+        checks["next-explicit-global-command-uses-original-complete-source-and-reverse-order"] =
+            allEntries == [video, completedVideo, image, download, pixabayReference]
+            && coldManager.libraryPlaybackSequence.pending?.proposal.entry.reference == pixabayReference
+            && online.preparedSources.isEmpty
+        coldManager.navigateLibraryPlayback(.next)
+        checks["in-flight-global-command-does-not-reprepare-or-replace-the-pending-ticket"] =
+            coldManager.libraryPlaybackSequence.pending?.proposal.entry.reference == pixabayReference
+            && WallpaperLibraryPlaybackRouting.dispatched.count == dispatchedBefore + 1 && online.preparedSources.isEmpty
+
+        // The cold scan may settle after a different explicit selection.
+        // Reset uses the actual relationship writer rather than a flag stand-in.
+        let lateStore = UserCollectionsStore(url: database.deletingLastPathComponent().appendingPathComponent("late-global.sqlite3"))
+        let lateStart = try await lateStore.snapshot()
+        let lateManager = WallpaperManager()
+        let lateWorkspace = WallpaperLibraryWorkspace(startup: .ready(store: lateStore, snapshot: lateStart),
+            manager: lateManager, images: images, steam: steam, pixabay: pixabay, defaults: coldDefaults)
+        _ = lateWorkspace.presentation.switchPage(.videos)
+        _ = lateWorkspace.presentation.setQueryState(.init())
+        var late = catalog
+        late.loadedProviders = required.subtracting([.wallhaven, .pixiv])
+        lateWorkspace.catalog.publish(late)
+        online.preparedSources = []
+        let lateCollections = lateWorkspace.collections!
+        try await lateCollections.reset {
+            lateManager.navigateLibraryPlayback(.next)
+        }
+        checks["global-navigation-does-not-start-source-work-inside-the-relationship-reset"] = online.preparedSources.isEmpty
+            && lateManager.libraryPlaybackSequence.pending == nil
+
+        lateManager.navigateLibraryPlayback(.next)
+        lateWorkspace.requestSingle(video)
+        lateManager.presentPreparedTarget()
+        let visibleTicket = lateManager.playbackSwitch.committed?.ticket
+        let sentBeforeLate = WallpaperLibraryPlaybackRouting.dispatched.count
+        late.loadedProviders = required
+        late.revision += 1
+        late.videos.append(content(completedVideo, "After readiness", .video))
+        lateWorkspace.catalog.publish(late)
+        let lateDelivered = await wait {
+            lateWorkspace.presentation.queryResult.items.contains { $0.reference == completedVideo }
+        }
+        checks["late-global-source-readiness-cannot-displace-a-new-explicit-selection"] = lateDelivered && visibleTicket != nil
+            && lateManager.playbackSwitch.committed?.ticket == visibleTicket
+            && lateManager.libraryPlaybackSequence.committed?.snapshot.source == .single(video)
+            && lateManager.libraryPlaybackSequence.pending == nil && WallpaperLibraryPlaybackRouting.dispatched.count == sentBeforeLate
+
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }
