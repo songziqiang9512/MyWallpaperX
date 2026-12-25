@@ -657,7 +657,73 @@ void mwx_fixture_dynamic_layer_transaction_cases(MWXSceneScriptQuickJSFixture *f
 
 }
 
+static void layer_list_own_elements_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    char diagnostic[512] = {0};
+    MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
+        16 * 1024 * 1024, 512 * 1024, 100000, diagnostic, sizeof(diagnostic));
+    if (mwx_fixture_check(domain != NULL, "layer list domain", diagnostic)) {
+        ++fixture->failures; return;
+    }
+    const double origin[3] = {0, 0, 0}, size[2] = {32, 32};
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_configure_layer_catalog(
+        domain, 5, 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "layer list catalog", diagnostic);
+    const char *names[] = {"root", "pane", "other", "shadow", "end"};
+    for (uint32_t slot = 0; slot < 5; ++slot) {
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_descriptor(
+            domain, slot, (slot + 1) * 10, slot == 1 || slot == 3, 10, names[slot], strlen(names[slot]),
+            origin, size, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "layer list descriptor", diagnostic);
+    }
+    const char *labels[2][3] = {
+        {"ordinary layer list", "layer list ignores array prototype setter", "layer list ignores inherited read-only index"},
+        {"ordinary child list", "child list ignores array prototype setter", "child list ignores inherited read-only index"}
+    };
+    for (int children = 0; children < 2; ++children) {
+        for (int mode = 0; mode < 3; ++mode) {
+            char source[1800];
+            snprintf(source, sizeof(source), "export function update(){let hits=0,list;"
+                "const proto=Array.prototype;"
+                "if(%d)Object.defineProperty(proto,'1',%s);"
+                "try{list=%s;if(thisScene.getLayer('other').getChildren().length!==0)"
+                    "throw Error('leaf list');}"
+                "finally{if(%d)delete proto[1];}"
+                "if(hits!==0)throw Error('inherited setter was called');"
+                "if(!Array.isArray(list)||Object.getPrototypeOf(list)!==proto||"
+                    "list.map(layer=>layer.id).join(',')!=='%s')throw Error('layer list identity or order');"
+                "const own=Object.getOwnPropertyDescriptor(list,'1');"
+                "if(!own||!own.writable||!own.enumerable||!own.configurable)throw Error('ordinary own element');"
+                "const target=list.find(layer=>layer.name==='%s');target.alpha=.25;"
+                "list[1]='author value';if(list[1]!=='author value'||!delete list[1])"
+                    "throw Error('array mutation');return 75;}",
+                mode, mode == 1 ? "{configurable:true,set(_){hits++;}}" : "{configurable:true,value:0}",
+                children ? "thisLayer.getChildren()" : "thisScene.enumerateLayers()", mode,
+                children ? "20,40" : "10,20,30,40,50", children ? "shadow" : "pane");
+            const uint64_t generation = 801 + children * 3 + mode;
+            MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+                domain, source, strlen(source), generation, diagnostic, sizeof(diagnostic));
+            int failures = mwx_fixture_check(owner != NULL, labels[children][mode], diagnostic);
+            if (owner != NULL) {
+                failures += mwx_fixture_configure_owner_layer(owner, 10, labels[children][mode]);
+                failures += mwx_fixture_update(owner, generation, 0, MWX_SCENE_QUICKJS_OK, 75, labels[children][mode]);
+                if (!failures) {
+                    MWXSceneQuickJSLayerMutation mutation = {0};
+                    failures += mwx_fixture_check(mwx_scene_quickjs_owner_layer_mutation_count(owner) == 1
+                        && mwx_scene_quickjs_owner_layer_mutation_at(owner, 0, &mutation,
+                            diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK
+                        && mutation.layer_id == (children ? 40 : 20) && mutation.alpha == .25
+                        && mutation.fields == MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ALPHA,
+                        "listed handle writes the actual layer", diagnostic);
+                }
+                mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+                mwx_scene_quickjs_owner_destroy(owner);
+            }
+            fixture->failures += failures;
+        }
+    }
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
 void mwx_fixture_layer_order_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    layer_list_own_elements_cases(fixture);
     // Run after other order-sensitive fixtures: the committed sort changes
     // the shared catalog order through the topology journal alone.
     fixture->static_sort = mwx_scene_quickjs_owner_create(

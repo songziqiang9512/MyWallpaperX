@@ -734,8 +734,8 @@ static JSValue enumerate_layers(
         JSValue layer = mwx_scene_quickjs_layer_make_layer_handle(
             context, owner, (uint32_t)storage, true
         );
-        if (JS_IsException(layer) || JS_SetPropertyUint32(
-                context, result, (uint32_t)order, layer
+        if (JS_IsException(layer) || JS_DefinePropertyValueUint32(
+                context, result, (uint32_t)order, layer, JS_PROP_C_W_E | JS_PROP_THROW
             ) < 0) {
             JS_FreeValue(context, result);
             return JS_EXCEPTION;

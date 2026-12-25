@@ -232,8 +232,8 @@ static JSValue get_children(
         MWXSceneQuickJSLayerRecord *child = &handle->domain->layers[storage];
         if (!child->has_parent || child->parent_id != record->layer_id) continue;
         JSValue layer = mwx_scene_quickjs_layer_make_layer_handle(context, owner, (uint32_t)storage, true);
-        if (JS_IsException(layer) || JS_SetPropertyUint32(
-                context, result, emitted, layer
+        if (JS_IsException(layer) || JS_DefinePropertyValueUint32(
+                context, result, emitted, layer, JS_PROP_C_W_E | JS_PROP_THROW
             ) < 0) {
             JS_FreeValue(context, result);
             return JS_EXCEPTION;
