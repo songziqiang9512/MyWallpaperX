@@ -456,7 +456,12 @@ import Foundation
                    applyIntent?() == true { requestLibraryPlayback?(asset.id.reference) }
             } catch is CancellationError { }
             catch let error as URLError where error.code == .cancelled { }
-            catch { outcome = .failed; failure = error.localizedDescription; errorMessage = error.localizedDescription }
+            catch {
+                // Transport may have settled before a cancellation reaches it.
+                guard !Task.isCancelled, transfers[id]?.scope == requestScope(id.source) else { return }
+                let message = error.localizedDescription
+                outcome = .failed; failure = message; errorMessage = message
+            }
         }
         transfers[id] = Transfer(id: token, task: task, scope: initialScope, title: title,
                                  phase: .queued, previewURL: previewURL, createdAt: Date())

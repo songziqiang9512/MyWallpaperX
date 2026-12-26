@@ -34,6 +34,7 @@ class OnlineImageLibraryTests(unittest.TestCase):
             "MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift",
             "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
             "script/tests/fixtures/library/OnlineImageLibraryHarness.swift",
+            "script/tests/fixtures/library/OnlineImageDownloadTransferChecks.swift",
             "script/tests/fixtures/library/OnlineImageLocalDiscoveryChecks.swift",
             "script/tests/fixtures/library/OnlineImageAccountMetadataChecks.swift",
             "script/tests/fixtures/library/OnlineImageOriginalCacheChecks.swift",
