@@ -16,9 +16,7 @@ TRAVERSAL = r'''
         }
         func write(_ text: String, _ name: String, _ r: SteamWorkshopDownloadRecord) throws { try Data(text.utf8).write(to: r.folderURL.appendingPathComponent(name)) }
         func capture(_ r: SteamWorkshopDownloadRecord) -> SteamWorkshopService.WebCapturedAuthorInput {
-            let source = service.webPropertyDefinitionSource(for: r)
-            return service.captureWebAuthorInput(record: r, source: source,
-                inputs: service.webRuntimeCacheManifestInputs(for: r, source: source))!
+            service.captureWebAuthorInput(record: r, inputs: service.webRuntimeCacheManifestInputs(for: r))!
         }
         let long = try fixture("deep")
         try write("<script src='node0.js'></script>", "index.html", long)

@@ -6,25 +6,17 @@ extension SteamWorkshopService {
             return nil
         }
 
-        let source = webPropertyDefinitionSource(for: record)
-        let inputs = webRuntimeCacheManifestInputs(for: record, source: source)
-        if let cached = webProjectDescriptorCache[record.id], cached.matches(inputs) {
-            return cached.product
+        let inputs = webRuntimeCacheManifestInputs(for: record)
+        guard let read = readWebAuthorProduct(for: record, inputs: inputs,
+            memo: webProjectDescriptorCache[record.id], recheckCancellationAfterParse: false) else { return nil }
+        if read.origin != .memo, read.author.isReusable {
+            webProjectDescriptorCache[record.id] = read.author
+            if read.origin == .parsed {
+                let publication = SteamWorkshopWebRuntimeCachePublication.shared.begin(key: inputs.analysisFileURL.path)
+                Self.saveWebAnalysisCache(read.author, inputs: inputs, publication: publication)
+            }
         }
-        if let cached = Self.loadCachedAnalysisDescriptor(inputs: inputs) {
-            webProjectDescriptorCache[record.id] = cached
-            return cached.product
-        }
-        let reader = WebAuthorFileReader()
-        guard let captured = captureWebAuthorInput(record: record, source: source, inputs: inputs, reader: reader),
-              let product = parseWebProjectDescriptorCore(record: record, captured: captured) else { return nil }
-        let cached = reader.cachedProduct(product, inputs: inputs)
-        if cached.isReusable {
-            webProjectDescriptorCache[record.id] = cached
-            let publication = SteamWorkshopWebRuntimeCachePublication.shared.begin(key: inputs.analysisFileURL.path)
-            Self.saveWebAnalysisCache(cached, inputs: inputs, publication: publication)
-        }
-        return product
+        return read.author.product
     }
 
     /// The real parser consumes captured bytes/names/signals only. No author

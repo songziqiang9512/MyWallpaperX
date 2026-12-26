@@ -203,10 +203,10 @@ extension SteamWorkshopService {
     }
 
     nonisolated func captureWebAuthorInput(record: SteamWorkshopDownloadRecord,
-        source: SteamWorkshopWebPropertyDefinitionSource?, inputs: WebRuntimeCacheManifestInputs,
-        reader: WebAuthorFileReader = WebAuthorFileReader()) -> WebCapturedAuthorInput? {
+        inputs: WebRuntimeCacheManifestInputs, reader: WebAuthorFileReader = WebAuthorFileReader()) -> WebCapturedAuthorInput? {
         guard !Task.isCancelled, inputs.authorSourceAvailable,
               let entry = inputs.entryURL, let root = inputs.rootURL else { return nil }
+        let source = inputs.propertySource
         let ownData = reader.project(inputs.ownProjectURL)
         let sourceData = reader.project(source?.projectFileURL)
         if !record.isDependencyBackedWeb {

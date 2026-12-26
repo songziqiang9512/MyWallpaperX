@@ -142,10 +142,9 @@ CHECKS = r'''
         try write("navigator.serviceWorker.register('worker'); fetch('https://CDN.Example.test./config.json');", "a.js", own)
         let record = SteamWorkshopDownloadRecord(id: "r", folderURL: own, projectFileURL: own.appendingPathComponent("project.json"), entryURL: own.appendingPathComponent("index.html"))
         let service = SteamWorkshopService(); service.steamDownloadLibraryRootURL = root.appendingPathComponent("library")
-        let source = service.webPropertyDefinitionSource(for: record)
-        let inputs = service.webRuntimeCacheManifestInputs(for: record, source: source)
+        let inputs = service.webRuntimeCacheManifestInputs(for: record)
         trace.reset()
-        let captured = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        let captured = service.captureWebAuthorInput(record: record, inputs: inputs)!
         check(trace.rows.count == 3 && trace.rows.filter { $0.0 == "project.json" }.count == 1, "cold capture reads own/source project once plus each actual dependency once")
         try write(json.replacingOccurrences(of: "\"speed\":7", with: "\"speed\":8"), "project.json", own)
         let old = service.parseWebProjectDescriptorCore(record: record, captured: captured)!
@@ -259,7 +258,7 @@ CHECKS = r'''
             dependencyEntryURL: inputs.dependencyEntryURL, dependencyFolderURL: inputs.dependencyFolderURL, candidateRoots: inputs.candidateRoots,
             dependencyRole: inputs.dependencyRole, dependencyItemID: inputs.dependencyItemID, entryURL: inputs.entryURL, rootURL: inputs.rootURL,
             analysisFileURL: inputs.analysisFileURL, authorSourceAvailable: inputs.authorSourceAvailable)
-        let frInput = service.captureWebAuthorInput(record: record, source: source, inputs: fr)!
+        let frInput = service.captureWebAuthorInput(record: record, inputs: fr)!
         check(service.parseWebProjectDescriptorCore(record: record, captured: frInput)!.propertyDefinitions[0].title == "First", "actual ordered language parser")
         check(fr.cacheIdentity != inputs.cacheIdentity, "secondary language changes cache identity")
 
@@ -287,7 +286,7 @@ CHECKS = r'''
         trace.reset(); let mutationGate = Gate(); trace.readGate = mutationGate
         let mutating = Task.detached {
             let reader = WebAuthorFileReader()
-            let captured = service.captureWebAuthorInput(record: record, source: source, inputs: inputs, reader: reader)
+            let captured = service.captureWebAuthorInput(record: record, inputs: inputs, reader: reader)
             return (captured, reader.unstable)
         }
         await mutationGate.wait(); try write(json.replacingOccurrences(of: "\"speed\":7", with: "\"speed\":8"), "project.json", own); mutationGate.release.signal()
@@ -297,7 +296,7 @@ CHECKS = r'''
         // A FIFO dependency must be rejected before a blocking read.
         trace.reset(); try write("<script src='pipe.js'></script>", "index.html", own)
         check(mkfifo(own.appendingPathComponent("pipe.js").path, 0o600) == 0, "FIFO fixture")
-        let fifo = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
+        let fifo = service.captureWebAuthorInput(record: record, inputs: inputs)!
         check(fifo.summary.hasUncertainUserPropertyUsage, "FIFO never blocks preparation and stays optional")
 
         // The actual registry retains the sole version token through a canceled

@@ -33,9 +33,9 @@ CACHE_CHECKS = r'''
         check(cold.descriptor.defaultValueMap["speed"] == .number(7) && trace.parseCount == 1, "real cold parser and final projection")
         check(trace.rows.count == 3, "cold capture plus parse plus save performs one actual read per author file")
         let analysisURL = service.webAnalysisCacheFileURL(for: record)
-        func waitForAnalysis(expectedSpeed: Double = 7) async throws -> Data {
+        func waitForAnalysis(expectedSpeed: Double = 7, at url: URL? = nil) async throws -> Data {
             for _ in 0..<200 {
-                if let data = try? Data(contentsOf: analysisURL),
+                if let data = try? Data(contentsOf: url ?? analysisURL),
                    let manifest = try? JSONDecoder().decode(SteamWorkshopWebAnalysisCacheManifest.self, from: data),
                    manifest.version == SteamWorkshopWebAnalysisCacheManifest.currentVersion,
                    manifest.author.product.defaultValueMap["speed"] == .number(expectedSpeed) { return data }
@@ -44,6 +44,32 @@ CACHE_CHECKS = r'''
             fatalError("analysis writer did not finish")
         }
         let analysisOriginal = try await waitForAnalysis()
+        // A real first editor read parses and memoizes before optional disk
+        // publication, then playback reuses that author product with live edits.
+        let uiRecord = SteamWorkshopDownloadRecord(id: "ui-first", folderURL: folder,
+            projectFileURL: record.projectFileURL, entryURL: record.entryURL)
+        let uiURL = service.webAnalysisCacheFileURL(for: uiRecord)
+        let uiOwner = SteamWorkshopWebRuntimeCachePublication.shared
+        let previousUIWrite = uiOwner.begin(key: uiURL.path)
+        let uiStaging = Gate(); cacheStaging.gate = uiStaging; trace.reset()
+        let uiCold = service.resolvedWebProjectDescriptor(for: uiRecord)!
+        await uiStaging.wait()
+        check(uiCold == cold.descriptor && trace.parseCount == 1 && trace.rows.count == 3
+            && service.webProjectDescriptorCache[uiRecord.id]?.product == uiCold
+            && !uiOwner.isCurrent(previousUIWrite) && !fm.fileExists(atPath: uiURL.path),
+            "fresh editor retains the author memo and supersedes only its own optional publication")
+        cacheStaging.gate = nil; uiStaging.release.signal()
+        _ = try await waitForAnalysis(at: uiURL)
+        service.overrides["speed"] = .number(13)
+        trace.reset()
+        let uiPlayback = await service.prepareWebPlaybackContext(for: uiRecord)!
+        let uiPayload = try JSONSerialization.jsonObject(with: Data(uiPlayback.context.propertyPayloadJSON!.utf8))
+            as! [String: [String: Any]]
+        check(uiPlayback.descriptor == uiCold && uiPayload["speed"]?["value"] as? Double == 13
+            && trace.rows.isEmpty && trace.parseCount == 0,
+            "playback reuses the editor author product but assembles the current payload")
+        service.overrides = [:]
+
         var legacyManifest = try JSONSerialization.jsonObject(with: analysisOriginal) as! [String: Any]
         var legacyAuthor = legacyManifest["author"] as! [String: Any]
         var legacyProduct = legacyAuthor["product"] as! [String: Any]
@@ -68,9 +94,19 @@ CACHE_CHECKS = r'''
         let legacyData = try JSONSerialization.data(withJSONObject: legacyManifest)
         try legacyData.write(to: analysisURL)
         service.webProjectDescriptorCache = [:]; trace.reset()
+        let retainedTicket = uiOwner.begin(key: analysisURL.path)
+        let legacyUI = service.resolvedWebProjectDescriptor(for: record)
+        check(legacyUI == cold.descriptor && service.webProjectDescriptorCache[record.id]?.product == legacyUI
+            && uiOwner.isCurrent(retainedTicket) && trace.rows.isEmpty && trace.parseCount == 0,
+            "an editor disk hit is memoized without acquiring a write ticket or reading author bytes")
+        check(service.resolvedWebProjectDescriptor(for: record) == legacyUI && uiOwner.isCurrent(retainedTicket)
+            && trace.rows.isEmpty && trace.parseCount == 0,
+            "an editor memo hit also leaves the existing write ticket alone")
+        service.webProjectDescriptorCache = [:]; trace.reset()
         let legacyWarm = await service.prepareWebPlaybackContext(for: record)
         check(legacyWarm.map { $0 == cold } == true && trace.rows.isEmpty && trace.parseCount == 0,
             "old v23 diagnostics are ignored without decoding author files or changing the prepared payload")
+        check(!uiOwner.isCurrent(retainedTicket), "playback still acquires its own publication ticket before reading disk")
         try analysisOriginal.write(to: analysisURL)
         trace.reset(); ProjectionWork.reset()
         let warmMemo = await service.prepareWebPlaybackContext(for: record)!
@@ -124,7 +160,7 @@ CACHE_CHECKS = r'''
         let resetJSON = try JSONSerialization.jsonObject(with: Data(reset.context.propertyPayloadJSON!.utf8)) as! [String: [String: Any]]
         check(resetJSON["speed"]?["value"] as? Double == 7 && trace.rows.isEmpty && trace.parseCount == 0
             && !reset.context.resourceGrants.contains { $0.url == external }, "actual reset clears current override/bookmark while author remains warm")
-        let inputs = service.webRuntimeCacheManifestInputs(for: record, source: service.webPropertyDefinitionSource(for: record))
+        let inputs = service.webRuntimeCacheManifestInputs(for: record)
         for missing in [false, true] {
             if missing { try fm.removeItem(at: analysisURL) } else { try Data("corrupt".utf8).write(to: analysisURL) }
             check(SteamWorkshopService.loadCachedAnalysisDescriptor(inputs: inputs) == nil, "missing/corrupt analysis is a cache miss, not a playback refusal")

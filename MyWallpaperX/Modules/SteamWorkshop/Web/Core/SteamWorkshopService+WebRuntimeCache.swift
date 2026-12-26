@@ -109,8 +109,8 @@ nonisolated final class SteamWorkshopWebRuntimeCachePublication: @unchecked Send
 
 
 extension SteamWorkshopService {
-    func webRuntimeCacheManifestInputs(for record: SteamWorkshopDownloadRecord,
-        source: SteamWorkshopWebPropertyDefinitionSource?) -> WebRuntimeCacheManifestInputs {
+    func webRuntimeCacheManifestInputs(for record: SteamWorkshopDownloadRecord) -> WebRuntimeCacheManifestInputs {
+        let source = webPropertyDefinitionSource(for: record)
         let entry = record.webEntryURL?.resolvingSymlinksInPath().standardizedFileURL
         let hostEntry = record.webDependencyHostEntryURL?.resolvingSymlinksInPath().standardizedFileURL
         let consumesDependency = (entry != nil && entry == hostEntry) || source.map { $0.id != record.id } == true

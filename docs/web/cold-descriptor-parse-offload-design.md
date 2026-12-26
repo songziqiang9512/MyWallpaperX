@@ -9,7 +9,7 @@
 
 ## 目标与取舍
 
-用户点击播放后，主 actor 只捕获记录、当前属性/书签和原请求身份；项目解析及首次必要的 HTML/JS/CSS 风险摘要在原后台准备任务执行。解析核与 analysis memo/磁盘缓存保持唯一 owner；不保留没有播放消费者的完整 runtime model、execution payload 清单、baseline 面板投影、全库预加载或并发解析 flight。
+用户点击播放后，主 actor 只捕获记录、当前属性/书签和原请求身份；项目解析及首次必要的 HTML/JS/CSS 风险摘要在原后台准备任务执行。面板和播放共用作者读取决策：依次复核内存 memo、v23 磁盘记录，均未命中才读取和解析作者文件。面板同步命中不换写票，仅可复用的新解析发起可选保存；播放仍先获原租约和写票，在后台读完并于 join 后复核当期请求。不保留没有播放消费者的完整 runtime model、execution payload 清单、baseline 面板投影、全库预加载或并发解析 flight。
 
 ## 职责与数据流
 

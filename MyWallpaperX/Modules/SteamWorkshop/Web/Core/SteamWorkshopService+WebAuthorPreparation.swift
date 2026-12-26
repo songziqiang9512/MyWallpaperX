@@ -8,13 +8,12 @@ extension SteamWorkshopService {
 
     func admitWebAuthorPreparation(for record: SteamWorkshopDownloadRecord) -> WebAuthorPreparationAdmission? {
         guard !Task.isCancelled, record.contentType == .web else { return nil }
-        let source = webPropertyDefinitionSource(for: record)
-        let inputs = webRuntimeCacheManifestInputs(for: record, source: source)
+        let inputs = webRuntimeCacheManifestInputs(for: record)
         guard inputs.authorSourceAvailable, !removingDownloadIDs.contains(record.id),
               inputs.dependencyItemID.map(removingDownloadIDs.contains) != true else { return nil }
         // Each consumed tree is protected once. Entry/project paths inside these
         // roots do not need to reopen and decode the same version marker again.
-        let roots = Set([inputs.ownFolderURL, source?.folderURL, inputs.rootURL].compactMap { $0 })
+        let roots = Set([inputs.ownFolderURL, inputs.propertySource?.folderURL, inputs.rootURL].compactMap { $0 })
         let distinctTrees = roots.filter { candidate in
             !roots.contains { other in other != candidate && candidate.path.hasPrefix(other.path + "/") }
         }
@@ -31,23 +30,35 @@ extension SteamWorkshopService {
             && inputs.language == Self.resolvedWebWallpaperLanguage()
     }
 
+    nonisolated enum WebAuthorReadOrigin { case memo, disk, parsed }
+
+    // One author-only read order for synchronous inspection and playback.
+    // The caller still owns memo publication and the optional write ticket.
+    nonisolated func readWebAuthorProduct(for record: SteamWorkshopDownloadRecord,
+        inputs: WebRuntimeCacheManifestInputs, memo: CachedWebProjectDescriptor?,
+        recheckCancellationAfterParse: Bool) -> (author: CachedWebProjectDescriptor, origin: WebAuthorReadOrigin)? {
+        if let memo, memo.matches(inputs) { return (memo, .memo) }
+        if let disk = Self.loadCachedAnalysisDescriptor(inputs: inputs) { return (disk, .disk) }
+        let reader = WebAuthorFileReader()
+        guard let captured = captureWebAuthorInput(record: record, inputs: inputs, reader: reader),
+              let product = parseWebProjectDescriptorCore(record: record, captured: captured),
+              !recheckCancellationAfterParse || !Task.isCancelled else { return nil }
+        return (reader.cachedProduct(product, inputs: inputs), .parsed)
+    }
+
     func resolvedWebAuthorProduct(for record: SteamWorkshopDownloadRecord,
         admission: WebAuthorPreparationAdmission) async -> ResolvedWebProjectDescriptor? {
         let inputs = admission.inputs
         let memo = webProjectDescriptorCache[record.id]
         let publication = SteamWorkshopWebRuntimeCachePublication.shared.begin(key: inputs.analysisFileURL.path)
         let work = Task.detached(priority: .userInitiated) { [weak self] () -> CachedWebProjectDescriptor? in
-            guard let self, !Task.isCancelled else { return nil }
-            if let memo, memo.matches(inputs) { return memo }
-            if let cached = Self.loadCachedAnalysisDescriptor(inputs: inputs) { return cached }
-            let reader = WebAuthorFileReader()
-            guard let captured = self.captureWebAuthorInput(record: record, source: inputs.propertySource,
-                    inputs: inputs, reader: reader),
-                  let product = self.parseWebProjectDescriptorCore(record: record, captured: captured),
-                  !Task.isCancelled else { return nil }
-            let author = reader.cachedProduct(product, inputs: inputs)
-            Self.saveWebAnalysisCache(author, inputs: inputs, publication: publication)
-            return author
+            guard let self, !Task.isCancelled,
+                  let read = self.readWebAuthorProduct(for: record, inputs: inputs, memo: memo,
+                      recheckCancellationAfterParse: true) else { return nil }
+            if read.origin == .parsed {
+                Self.saveWebAnalysisCache(read.author, inputs: inputs, publication: publication)
+            }
+            return read.author
         }
         // Even cancellation waits for the actual reader to finish before the
         // caller's single version lifetime can be released.
