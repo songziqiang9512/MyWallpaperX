@@ -1,144 +1,137 @@
 import AppKit
 
-/// Recovery commands for unavailable relationships. The original source
-/// services still own authentication, download admission and external pages.
+/// The menu and Return share a fixed recovery command, not the rendered row.
 @MainActor enum WallpaperLibraryDownloadRecovery {
-    /// Return on a non-playable row may retry an original source task or
-    /// recover a deleted download. It never becomes a playback request.
     static func makePrimaryAction(for item: WallpaperContentItem, workspace: WallpaperLibraryWorkspace,
                                   steam: SteamWorkshopService, pixabay: PixabayService) -> (() -> Void)? {
-        let reference = item.reference
-        guard !item.capabilities.contains(.play), matchesSourceIdentity(item, in: workspace),
-              workspace.presentation.canEditCollections, workspace.collections?.isResetting == false else { return nil }
-        let epoch = workspace.relationships.resetEpoch, page = workspace.presentation.page
-        switch reference.provider {
-        case .steamWorkshop:
-            guard steam.recoveryWorkshopDetailURL(itemID: reference.sourceID) != nil,
-                  downloadable(item) || (eligible(reference, in: workspace) != nil && steam.latestDownloadRecord(for: reference.sourceID) == nil) else { return nil }
-            let account = steam.steamServiceClient.accountEpoch
-            return { [weak workspace, weak steam] in
-                guard let workspace, let steam, workspace.relationships.resetEpoch == epoch,
-                      workspace.presentation.page == page, workspace.presentation.canEditCollections,
-                      workspace.collections?.isResetting == false, steam.steamServiceClient.accountEpoch == account,
-                      let current = try? workspace.content(for: reference), current.reference == reference,
-                      matchesSourceIdentity(current, in: workspace), !current.capabilities.contains(.play),
-                      steam.recoveryWorkshopDetailURL(itemID: reference.sourceID) != nil,
-                      downloadable(current) || (eligible(reference, in: workspace) != nil && steam.latestDownloadRecord(for: reference.sourceID) == nil) else { return }
-                steam.downloadWorkshopItem(id: reference.sourceID, pageTitle: current.title)
-            }
-        case .pixabay:
-            guard let id = Int(reference.sourceID), id > 0, String(id).utf8.elementsEqual(reference.sourceID.utf8),
-                  downloadable(item) || eligible(reference, in: workspace) != nil else { return nil }
-            return { [weak workspace, weak pixabay] in
-                guard let workspace, let pixabay, workspace.relationships.resetEpoch == epoch,
-                      workspace.presentation.page == page, workspace.presentation.canEditCollections,
-                      workspace.collections?.isResetting == false,
-                      let current = try? workspace.content(for: reference), current.reference == reference,
-                      matchesSourceIdentity(current, in: workspace), !current.capabilities.contains(.play),
-                      downloadable(current) || eligible(reference, in: workspace) != nil else { return }
-                pixabay.retryDownload(id: id)
-            }
-        case .wallhaven, .pixiv:
-            let library = OnlineImageLibrary.shared
-            guard library.record(for: reference)?.isLocalOnly == false,
-                  downloadable(item) || eligible(reference, in: workspace) != nil else { return nil }
-            return { [weak workspace, weak library] in
-                guard let workspace, let library, workspace.relationships.resetEpoch == epoch,
-                      workspace.presentation.page == page, workspace.presentation.canEditCollections,
-                      workspace.collections?.isResetting == false,
-                      let current = try? workspace.content(for: reference), current.reference == reference, !current.capabilities.contains(.play),
-                      matchesSourceIdentity(current, in: workspace),
-                      library.record(for: reference)?.isLocalOnly == false else { return }
-                library.retry(reference)
-            }
-        default: return nil
-        }
+        guard let command = capture(for: item, in: workspace, steam: steam, pixabay: pixabay, menu: false) else { return nil }
+        return { command.perform(.retry) }
     }
 
     static func makeMenu(for item: WallpaperContentItem, workspace: WallpaperLibraryWorkspace,
                          steam: SteamWorkshopService, pixabay: PixabayService,
                          includeSourcePage: Bool = true) -> NSMenu? {
-        let reference = item.reference
-        guard eligible(reference, in: workspace) != nil else { return nil }
-        let epoch = workspace.relationships.resetEpoch
-        let page = workspace.presentation.page
+        guard let command = capture(for: item, in: workspace, steam: steam, pixabay: pixabay, menu: true) else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
-        switch reference.provider {
-        case .steamWorkshop:
-            // The original service validates real Workshop IDs. Independent
-            // video:<stem> records have no remote work to recover.
-            guard steam.recoveryWorkshopDetailURL(itemID: reference.sourceID) != nil,
-                  steam.latestDownloadRecord(for: reference.sourceID) == nil else { return nil }
-            let account = steam.steamServiceClient.accountEpoch
-            if let download = makePrimaryAction(for: item, workspace: workspace, steam: steam, pixabay: pixabay) {
-                menu.addItem(ActionMenuItem(title: String(localized: "Redownload"), symbol: "arrow.down.circle", handler: download))
-            }
-            if includeSourcePage {
-                menu.addItem(ActionMenuItem(title: String(localized: "View Workshop Page"), symbol: "safari") { [weak workspace, weak steam] in
-                    guard let workspace, let steam, workspace.relationships.resetEpoch == epoch,
-                          workspace.presentation.page == page, steam.steamServiceClient.accountEpoch == account,
-                          eligible(reference, in: workspace) != nil else { return }
-                    steam.openWorkshopDetailPage(itemID: reference.sourceID)
-                })
-            }
-        case .pixabay:
-            guard let id = Int(reference.sourceID), id > 0,
-                  String(id).utf8.elementsEqual(reference.sourceID.utf8) else { return nil }
-            // The source resolves a fresh asset by stable ID; recovery does not
-            // depend on the current browse page or persist a temporary CDN URL.
-            if let download = makePrimaryAction(for: item, workspace: workspace, steam: steam, pixabay: pixabay) {
-                menu.addItem(ActionMenuItem(title: String(localized: "Redownload"), symbol: "arrow.down.circle", handler: download))
-            }
-            if includeSourcePage {
-                menu.addItem(ActionMenuItem(title: String(localized: "View Original Page on Pixabay"), symbol: "safari") { [weak workspace, weak pixabay] in
-                    guard let workspace, let pixabay, workspace.relationships.resetEpoch == epoch,
-                          workspace.presentation.page == page, eligible(reference, in: workspace) != nil else { return }
-                    pixabay.openVideoSourcePage(id: id)
-                })
-            }
-        case .wallhaven, .pixiv:
-            let library = OnlineImageLibrary.shared
-            if let download = makePrimaryAction(for: item, workspace: workspace, steam: steam, pixabay: pixabay) {
-                menu.addItem(ActionMenuItem(title: String(localized: "Redownload"), symbol: "arrow.down.circle", handler: download))
-            }
-            if includeSourcePage {
-                menu.addItem(ActionMenuItem(title: String(localized: "View Original Page"), symbol: "safari") { [weak workspace, weak library] in
-                    guard let workspace, let library, workspace.relationships.resetEpoch == epoch,
-                          workspace.presentation.page == page, eligible(reference, in: workspace) != nil,
-                          let record = library.record(for: reference) else { return }
-                    NSWorkspace.shared.open(record.sourceURL)
-                })
-            }
-        default: return nil
+        if command.canRetry {
+            menu.addItem(ActionMenuItem(title: String(localized: "Redownload"), symbol: "arrow.down.circle") { command.perform(.retry) })
+        }
+        if includeSourcePage {
+            menu.addItem(ActionMenuItem(title: command.target.sourceTitle, symbol: "safari") { command.perform(.sourcePage) })
         }
         return menu
+    }
+
+    private enum Action { case retry, sourcePage }
+    private enum Target {
+        case steam(account: Int)
+        case pixabay(id: Int)
+        case onlineImage
+
+        var sourceTitle: String {
+            switch self {
+            case .steam: String(localized: "View Workshop Page")
+            case .pixabay: String(localized: "View Original Page on Pixabay")
+            case .onlineImage: String(localized: "View Original Page")
+            }
+        }
+    }
+
+    private struct Command {
+        let target: Target
+        let canRetry: Bool
+        let perform: (Action) -> Void
+    }
+
+    private static func capture(for item: WallpaperContentItem, in workspace: WallpaperLibraryWorkspace,
+                                steam: SteamWorkshopService, pixabay: PixabayService, menu: Bool) -> Command? {
+        guard workspace.presentation.canEditCollections, workspace.collections?.isResetting == false else { return nil }
+        let reference = item.reference, epoch = workspace.relationships.resetEpoch, page = workspace.presentation.page
+        let canRetry = !item.capabilities.contains(.play) && matchesSourceIdentity(item, in: workspace)
+        guard menu || canRetry else { return nil }
+        let target: Target
+        switch reference.provider {
+        case .steamWorkshop:
+            // Independent video:<stem> records have no remote work to recover.
+            guard steam.recoveryWorkshopDetailURL(itemID: reference.sourceID) != nil else { return nil }
+            target = .steam(account: steam.steamServiceClient.accountEpoch)
+        case .pixabay:
+            // Bind the stable ID, never a temporary CDN URL.
+            guard let id = Int(reference.sourceID), id > 0, String(id).utf8.elementsEqual(reference.sourceID.utf8) else { return nil }
+            target = .pixabay(id: id)
+        case .wallhaven, .pixiv:
+            target = .onlineImage
+        default:
+            return nil
+        }
+        // A recovery menu requires missing content. Return may instead use
+        // the original source's live retry capability without a relationship.
+        if menu || !downloadable(item) {
+            guard let current = currentRow(reference, in: workspace), missing(current, in: workspace) else { return nil }
+            if case .steam = target, steam.latestDownloadRecord(for: reference.sourceID) != nil { return nil }
+        } else if case .onlineImage = target, remoteRecord(reference) == nil {
+            return nil
+        }
+
+        return .init(target: target, canRetry: canRetry) { [weak workspace, weak steam, weak pixabay] action in
+            guard let workspace, workspace.relationships.resetEpoch == epoch, workspace.presentation.page == page,
+                  workspace.presentation.canEditCollections, workspace.collections?.isResetting == false else { return }
+            if case let .steam(account) = target, steam?.steamServiceClient.accountEpoch != account { return }
+            guard let current = currentRow(reference, in: workspace) else { return }
+            if action == .retry, current.capabilities.contains(.play) { return }
+            switch (target, action) {
+            case (.steam, .retry):
+                guard let steam, downloadable(current)
+                    || (missing(current, in: workspace) && steam.latestDownloadRecord(for: reference.sourceID) == nil) else { return }
+                steam.downloadWorkshopItem(id: reference.sourceID, pageTitle: current.title)
+            case (.steam, .sourcePage):
+                guard missing(current, in: workspace) else { return }
+                steam?.openWorkshopDetailPage(itemID: reference.sourceID)
+            case let (.pixabay(id), .retry):
+                guard downloadable(current) || missing(current, in: workspace) else { return }
+                pixabay?.retryDownload(id: id)
+            case let (.pixabay(id), .sourcePage):
+                guard missing(current, in: workspace) else { return }
+                pixabay?.openVideoSourcePage(id: id)
+            case (.onlineImage, .retry):
+                guard remoteRecord(reference) != nil else { return }
+                OnlineImageLibrary.shared.retry(reference)
+            case (.onlineImage, .sourcePage):
+                guard current.publishedAvailability == .unavailable, let record = remoteRecord(reference) else { return }
+                NSWorkspace.shared.open(record.sourceURL)
+            }
+        }
     }
 
     private static func downloadable(_ item: WallpaperContentItem) -> Bool {
         !item.capabilities.intersection([.download, .retryDownload, .retryUpdate]).isEmpty
     }
 
+    private static func currentRow(_ reference: WallpaperReference, in workspace: WallpaperLibraryWorkspace) -> WallpaperContentItem? {
+        guard let current = try? workspace.content(for: reference), current.reference == reference,
+              matchesSourceIdentity(current, in: workspace) else { return nil }
+        return current
+    }
+
     private static func matchesSourceIdentity(_ item: WallpaperContentItem, in workspace: WallpaperLibraryWorkspace) -> Bool {
         if item.providerReference == item.reference { return true }
-        // Deleted downloaded videos may retain their original local backing
-        // row. Only the relationship store's proven alias may bridge it.
+        // Only a proven alias may reconnect a missing, retained Video backing.
         guard item.providerReference.provider == .videoLibrary,
               let canonical = try? WallpaperLibraryQuery.canonicalReferences([item.providerReference], relationships: workspace.relationships) else { return false }
         return canonical[item.providerReference] == item.reference
     }
 
-    private static func eligible(_ reference: WallpaperReference, in workspace: WallpaperLibraryWorkspace) -> WallpaperContentItem? {
-        guard workspace.presentation.canEditCollections,
-              workspace.collections?.isResetting == false,
-              [.steamWorkshop, .pixabay, .wallhaven, .pixiv].contains(reference.provider),
-              let current = try? workspace.content(for: reference),
-              current.reference == reference, matchesSourceIdentity(current, in: workspace),
-              current.publishedAvailability == .unavailable else { return nil }
-        if reference.provider == .wallhaven || reference.provider == .pixiv {
-            return OnlineImageLibrary.shared.record(for: reference)?.isLocalOnly == false ? current : nil
+    private static func remoteRecord(_ reference: WallpaperReference) -> OnlineImageLocalRecord? {
+        guard let record = OnlineImageLibrary.shared.record(for: reference), !record.isLocalOnly else { return nil }
+        return record
+    }
+
+    private static func missing(_ current: WallpaperContentItem, in workspace: WallpaperLibraryWorkspace) -> Bool {
+        guard current.publishedAvailability == .unavailable else { return false }
+        if current.reference.provider == .wallhaven || current.reference.provider == .pixiv {
+            return remoteRecord(current.reference) != nil
         }
-        guard (try? WallpaperLibraryQuery.hasRetainedRelationship(reference, in: workspace.relationships)) == true else { return nil }
-        return current
+        return (try? WallpaperLibraryQuery.hasRetainedRelationship(current.reference, in: workspace.relationships)) == true
     }
 }

@@ -52,7 +52,7 @@ import Foundation
     }
     // ACTUAL_PRIMARY_FACTORY
 }
-@MainActor final class RecoverySteamClient { var accountEpoch: UInt64 = 1 }
+@MainActor final class RecoverySteamClient { var accountEpoch = 1 }
 @MainActor final class SteamWorkshopService {
     let steamServiceClient = RecoverySteamClient()
     var existingRecords = Set<String>()
@@ -371,6 +371,57 @@ struct PixabayVideoItem: Equatable { let id: Int; let metadataVersion: Int }
                 !item.capabilities.contains(.retryDownload) && !item.capabilities.contains(.openSource)
                 && primary.makePrimaryAction(for: item) == nil && missingMenu == nil
                 && localWorkspace.relationships.favorites.map(\.reference) == [discovered.id.reference]
+        }
+        do {
+            // A stale render can say "play" while the current resource is missing.
+            // Source-page and retry admission are deliberately not interchangeable.
+            for reference in [steamRef, pixabayRef] {
+                let (workspace, steam, pixabay) = setup(reference)
+                let stale = available(reference)
+                let sourceOnly = WallpaperLibraryDownloadRecovery.makeMenu(for: stale, workspace: workspace,
+                    steam: steam, pixabay: pixabay)!
+                let hiddenSource = WallpaperLibraryDownloadRecovery.makeMenu(for: stale, workspace: workspace,
+                    steam: steam, pixabay: pixabay, includeSourcePage: false)!
+                let sourceTitle = reference == steamRef ? "查看创意工坊页面" : "查看 Pixabay 原网页"
+                checks["stale-playable-render-still-has-source-only-menu-" + reference.provider.rawValue] =
+                    sourceOnly.items.map(\.title) == [sourceTitle] && hiddenSource.items.isEmpty
+                invoke(sourceOnly, sourceTitle)
+                checks["source-only-command-keeps-the-original-intent-" + reference.provider.rawValue] =
+                    (reference == steamRef ? steam.pages.count == 1 : pixabay.pages.count == 1)
+                    && steam.downloads.isEmpty && pixabay.retriedIDs.isEmpty && workspace.plays.isEmpty
+            }
+        }
+        do {
+            let (workspace, steam, pixabay) = setup()
+            let current = try workspace.content(for: steamRef)
+            let original = try menu(workspace, steam, pixabay)!
+            let primary = WallpaperLibraryDownloadRecovery.makePrimaryAction(for: current, workspace: workspace, steam: steam, pixabay: pixabay)!
+            steam.existingRecords.insert(steamRef.sourceID)
+            // Recording a row removes a new recovery menu. A previously held
+            // source page can still open that same ID, but may not redownload it.
+            primary(); invoke(original, "重新下载"); invoke(original, "查看创意工坊页面")
+            checks["new-steam-record-keeps-held-source-page-but-not-missing-record-retry"] = try steam.downloads.isEmpty
+                && steam.pages.map(\.query) == ["id=" + steamRef.sourceID]
+                && (try menu(workspace, steam, pixabay)) == nil
+            let liveRetry = WallpaperContentItem(reference: steamRef, providerReference: steamRef,
+                locator: current.locator, title: "Current source update", kind: current.kind,
+                publishedAvailability: .unavailable, capabilities: [.inspect, .retryUpdate],
+                metadata: current.metadata, acquisition: .idle, update: .idle, aliases: [])
+            workspace.catalog = .init(downloads: [liveRetry])
+            let currentAction = WallpaperLibraryDownloadRecovery.makePrimaryAction(for: liveRetry, workspace: workspace, steam: steam, pixabay: pixabay)
+            currentAction?()
+            checks["live-steam-retry-with-existing-record-is-still-a-distinct-permission"] =
+                currentAction != nil && steam.downloads == [steamRef.sourceID] && workspace.plays.isEmpty
+        }
+        do {
+            for id in ["00125", "+125", "１２５", "125\u{0}", "-125", "0"] {
+                let reference = WallpaperReference(provider: .pixabay, sourceID: id)
+                let (workspace, steam, pixabay) = setup(reference)
+                let content = try workspace.content(for: reference)
+                checks["noncanonical-pixabay-id-rejected-" + Data(id.utf8).base64EncodedString()] =
+                    WallpaperLibraryDownloadRecovery.makePrimaryAction(for: content, workspace: workspace, steam: steam, pixabay: pixabay) == nil
+                    && WallpaperLibraryDownloadRecovery.makeMenu(for: content, workspace: workspace, steam: steam, pixabay: pixabay) == nil
+            }
         }
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
