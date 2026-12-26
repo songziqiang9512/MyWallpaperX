@@ -167,4 +167,21 @@ assert.deepEqual(demand(), []);
 deliveryToken = 'lease-3';
 window.__myWallpaperReportMediaDemand();
 assert.deepEqual(messages.map(({token,active,needsMedia}) => [token,active,needsMedia]), [['lease-3', true, false]]);
+
+// A late listener is called, not its author-visible .call member.
+notifications.length = 0;
+const replay = function (value) { notifications.push([this, 'own-call', value]); };
+replay.call = () => notifications.push(['unexpected call trap']);
+const ownCall = { updateMediaProperties: replay };
+window.wallpaperPropertyListener = ownCall;
+const callable = new Proxy(function (value) { notifications.push([this, 'proxy', value]); }, {
+  get(fn, key, receiver) {
+    if (key === 'call') throw new Error('call must not be read');
+    return Reflect.get(fn, key, receiver);
+  }
+});
+const proxyCall = { updateMediaProperties: callable };
+window.wallpaperPropertyListener = proxyCall;
+assert.deepEqual(notifications, [[ownCall, 'own-call', 'song'], [proxyCall, 'proxy', 'song']]);
+
 console.log('legacy-media-demand-equivalence-pass');

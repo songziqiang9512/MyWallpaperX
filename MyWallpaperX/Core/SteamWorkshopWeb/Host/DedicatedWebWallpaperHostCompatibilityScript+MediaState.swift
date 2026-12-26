@@ -8,7 +8,6 @@ let webCompatibilityScriptMediaState = #"""
   // audio/video events still control page playback, but cannot publish metadata.
   let wallpaperSystemMediaCursor = null;
   let wallpaperPendingSystemMediaState = null;
-  const wallpaperInvokeMediaCallback = Reflect.apply;
   const wallpaperCompareMediaCounter = (first, second) => {
     if (first === second) return 0;
     let a = String(first), b = String(second);
