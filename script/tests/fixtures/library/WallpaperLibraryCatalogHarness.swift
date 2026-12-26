@@ -500,7 +500,7 @@
             modificationDate: Date(timeIntervalSince1970: 901))
         steam.downloads = [record(id: "42", video: sharedFile)]
         _ = await wait { controller.catalog.downloads.first?.reference.sourceID == "42" }
-        pixabay.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
+        pixabay.downloadedContent.update(entries: [pixabayEntry], completedScan: true, status: nil)
         checks["fourth-source-keeps-same-number-provider-identities-and-local-facts"] = await wait {
             controller.catalog.downloads.count == 2
                 && Set([controller.catalog.videos[0].reference, controller.catalog.images[0].reference]
@@ -518,7 +518,7 @@
         checks["pixabay-progress-and-browser-results-never-scan-or-enter-local-catalog"] = controller.revisions[.pixabay] == pixabayRevision
             && controller.catalog.downloads.count == 2
         var unavailable = pixabayEntry; unavailable.isAvailable = false
-        pixabay.downloadedContent = .init(revision: 2, entries: [unavailable], status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
+        pixabay.downloadedContent.update(entries: [unavailable], completedScan: true, status: nil)
         checks["pixabay-unavailable-source-fact-retains-target-without-fake-play-or-organization"] = controller.catalog.downloads.last?.publishedAvailability == .unavailable
             && controller.catalog.downloads.last?.capabilities.contains(.delete) == true
             && controller.catalog.downloads.last?.capabilities.contains(.play) == false
@@ -528,7 +528,7 @@
             controller.catalog.downloads.count == 2 && controller.catalog.downloads.first?.reference.sourceID == "fresh-steam"
                 && controller.catalog.downloads.last?.reference.provider == .pixabay
         }
-        pixabay.downloadedContent = .init(revision: 3, entries: [], status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
+        pixabay.downloadedContent.update(entries: [], completedScan: true, status: nil)
         checks["pixabay-removal-does-not-overwrite-steam-publications"] = controller.catalog.downloads.count == 1
             && controller.catalog.downloads[0].reference.provider == .steamWorkshop
         var adultRecord = record(id: "adult", video: sharedFile)
@@ -660,6 +660,7 @@
         checks["two-image-provider-replacements-publish-once-in-the-original-source-order"] = imagePublications.count == 1
             && imagePublications.first?.downloads.map(\.reference) == otherProviders.map(\.reference) + [wallhaven.id.reference, pixiv.id.reference]
             && imagePublications.first?.downloads == controller.catalog.downloads
+        let readyWarnings = WallpaperSourceScanStatus(phase: .ready(warnings: ["Duplicate local filename"]), hasSuccessfulScan: true)
         let imageDownloads = controller.catalog.downloads, extraPage = onlineRecord(.pixiv, page: 3)
         imagePublications.removeAll()
         OnlineImageLibrary.shared.snapshot = .init(records: [extraPage, wallhaven, pixiv, extraPage],
@@ -704,6 +705,7 @@
             }
         let retained = controller.catalog
         imageSnapshot.revision += 1
+        let warmLoading = WallpaperSourceScanStatus(phase: .loading, hasSuccessfulScan: true)
         OnlineImageLibrary.shared.snapshot = .init(sourceStatuses: [.pixiv: warmLoading], revision: imageSnapshot.revision)
         checks["empty-pixiv-scan-publishes-loading-and-keeps-existing-wallhaven"] = imagePublications.count == 1
             && imagePublications.first?.downloads == retained.downloads && controller.catalog.revision == retained.revision &+ 1

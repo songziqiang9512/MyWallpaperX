@@ -354,7 +354,8 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             '// ACTUAL_TASK_MODELS': '\n'.join(declaration(models.read_text(), signature) for signature in [
                 'enum SteamDownloadJobState:', 'struct SteamDownloadJob:',
                 'enum SteamDownloadHistoryOutcome:', 'struct SteamDownloadHistoryEntry:']),
-            '// ACTUAL_HISTORY_OWNER': history_owner.strip(),
+            '// ACTUAL_HISTORY_OWNER': history_owner.strip().replace('private var history:', 'fileprivate var history:').replace(
+                'private var historyError:', 'fileprivate var historyError:'),
             '// ACTUAL_TASK_COMMANDS': '\n'.join(method(tasks.read_text(), signature) for signature in [
                 '    func makePopoverController(', '    private func snapshot(', '    private func perform(',
                 '    private func clearHistory(', '    private func updateSteamHistory(', '    private func prepareHistorySources(',

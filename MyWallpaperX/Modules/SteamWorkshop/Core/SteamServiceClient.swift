@@ -409,8 +409,8 @@ final class SteamServiceClient {
                 }
                 idleRetirement?.readers[id] = waiter
             }
-        }, onCancel: { [weak self] in
-            Task { @MainActor in
+        }, onCancel: {
+            Task { @MainActor [weak self] in
                 self?.idleRetirement?.readers.removeValue(forKey: id)?.resume(throwing: CancellationError())
             }
         })

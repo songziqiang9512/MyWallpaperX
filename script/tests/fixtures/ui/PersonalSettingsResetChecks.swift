@@ -26,7 +26,11 @@ nonisolated final class ResetProfileReadGate: Sendable {
         precondition(gate.release.wait(timeout: .now() + .seconds(15)) == .success)
     }
     func waitUntilEntered() async -> Bool {
-        await Task.detached { self.arrived.wait(timeout: .now() + .seconds(3)) == .success }.value
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: self.arrived.wait(timeout: .now() + .seconds(3)) == .success)
+            }
+        }
     }
     func finish() { release.signal() }
 }

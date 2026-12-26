@@ -27,7 +27,7 @@ for (const name of order) {
   context['media' + name + 'Listeners'] = [];
 }
 vm.createContext(context);
-vm.runInContext("const wallpaperPropertyListenerRevision = 0;\n" + PRODUCTION
+vm.runInContext("const scheduleWallpaperPropertyListenerReplay = () => {};\n" + PRODUCTION
   + "\nwindow.__compareMediaCountersForFixture = wallpaperCompareMediaCounter;", context);
 const wallpaperCompareProbe = context.__compareMediaCountersForFixture;
 function receipt(e, r, s, title, position, thumbnail, enabled = true) {
@@ -252,7 +252,7 @@ class WebSystemMediaStateJSTests(unittest.TestCase):
         node = shutil.which('node')
         if node is None:
             self.skipTest('Node is unavailable')
-        actual = SOURCE.read_text().split('#"""', 1)[1].rsplit('"""#', 1)[0]
+        actual = existing_listener_bootstrap() + SOURCE.read_text().split('#"""', 1)[1].rsplit('"""#', 1)[0]
         result = subprocess.run([node, '-e', CHECKS.replace('PRODUCTION', json.dumps(actual))],
                                 text=True, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
