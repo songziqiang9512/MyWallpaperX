@@ -586,7 +586,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     }
 }
 
-private extension WallpaperPlaybackSequence.Snapshot {
+extension WallpaperPlaybackSequence.Snapshot {
     nonisolated static func playbackQuery(_ input: WallpaperLibraryQueryState?) -> WallpaperLibraryQueryState? {
         guard var input else { return nil }
         input.preferredColumns = 5
@@ -596,7 +596,7 @@ private extension WallpaperPlaybackSequence.Snapshot {
         return input
     }
 
-    nonisolated init(source: WallpaperPlaybackSequence.Source, revision: UInt64, sourceQuery: WallpaperLibraryQueryState?, validatedEntries: [WallpaperPlaybackSequence.Entry]) {
+    fileprivate nonisolated init(source: WallpaperPlaybackSequence.Source, revision: UInt64, sourceQuery: WallpaperLibraryQueryState?, validatedEntries: [WallpaperPlaybackSequence.Entry]) {
         self.source = source
         self.revision = revision
         self.entries = validatedEntries

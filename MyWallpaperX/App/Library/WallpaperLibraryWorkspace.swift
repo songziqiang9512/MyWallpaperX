@@ -23,15 +23,11 @@ import Foundation
     var onCommittedArtwork: ((WallpaperContentItem?) -> Void)?
 
     private(set) lazy var restoration = WallpaperLibraryPlaybackRestoration(manager: manager, defaults: defaults,
-        snapshotProvider: { [weak self] source, query in try self?.restorationSnapshot(source: source, query: query) },
+        snapshotProvider: { [weak self] source in try self?.restorationSnapshot(for: source) },
         contentResolver: { [weak self] reference in try self?.playbackContent(for: reference) },
-        dependencyProvider: { [weak self] source, query in
+        pageProviders: { [weak self] page, query in
             guard let self else { return [] }
-            switch source {
-            case .page(let page): return try WallpaperLibraryQuery.requiredProviders(page: page, state: query ?? .init(), relationships: self.relationships)
-            case .single(let reference): return [(try self.content(for: reference)).providerReference.provider]
-            case .global: return Set(WallpaperProvider.allCases)
-            }
+            return try WallpaperLibraryQuery.requiredProviders(page: page, state: query, relationships: self.relationships)
         }, prepareProviders: { [weak self] in self?.prepareSources($0) },
         report: { [weak self] in self?.presentation.report($0) })
     private var personalSettingsReady = true
@@ -376,27 +372,24 @@ import Foundation
                 else if let session = manager.libraryPlaybackSequence.committed, session.snapshot.source == source,
                         let captured = session.snapshot.sourceQuery { query = captured }
                 else { return nil }
-                let result = try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog.catalog,
-                    relationships: relationships)
-                return try makeSnapshot(source: source, items: result.items, query: query)
+                return try pagePlaybackSnapshot(page, query: query)
             }
         } catch { presentation.report(error); return nil }
     }
 
-    private func restorationSnapshot(source: WallpaperPlaybackSequence.Source,
-                                     query: WallpaperLibraryQueryState?) throws -> WallpaperPlaybackSequence.Snapshot? {
+    private func restorationSnapshot(for source: WallpaperLibraryPlaybackRestoration.ProjectedSource) throws
+        -> WallpaperPlaybackSequence.Snapshot? {
         switch source {
-        case .single(let reference):
-            let item = try playbackContent(for: reference)
-            return try makeSnapshot(source: .single(item.reference), items: [item], query: nil)
-        case .page(let page):
-            guard let query else { return nil }
-            let values = try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog.catalog,
-                                                          relationships: relationships).items
-            return try makeSnapshot(source: source, items: values, query: query)
-        case .global:
-            return playbackSnapshot(reference: nil, source: .global, cause: .restore)
+        case let .page(page, query): return try pagePlaybackSnapshot(page, query: query)
+        case .global: return playbackSnapshot(reference: nil, source: .global, cause: .restore)
         }
+    }
+
+    private func pagePlaybackSnapshot(_ page: WallpaperLibraryPage, query: WallpaperLibraryQueryState) throws
+        -> WallpaperPlaybackSequence.Snapshot {
+        let values = try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog.catalog,
+                                                       relationships: relationships).items
+        return try makeSnapshot(source: .page(page), items: values, query: query)
     }
 
     private static func playbackEntry(for item: WallpaperContentItem, as reference: WallpaperReference) -> WallpaperPlaybackSequence.Entry {

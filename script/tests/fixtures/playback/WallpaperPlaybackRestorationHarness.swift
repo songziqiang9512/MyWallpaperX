@@ -44,11 +44,25 @@ private struct SavedPlayback: Codable {
             capabilities:available ? [.inspect,.play,.organize] : [.inspect],metadata:.init(),acquisition:.idle,update:.idle,aliases:[])
     }
     func start(){
-        restoration = .init(manager:manager,defaults:defaults,snapshotProvider:{[unowned self] source,query in
-            snapshotQueries.append(query);return source == .page(.recent) ? recentSnapshot : snapshot
+        restoration = .init(manager:manager,defaults:defaults,snapshotProvider:{[unowned self] source in
+            switch source {
+            case .global: snapshotQueries.append(nil); return snapshot
+            case let .page(page, query):
+                snapshotQueries.append(query)
+                return page == .recent ? recentSnapshot : snapshot
+            }
         },contentResolver:{[unowned self] ref in
             let action=resolverAction;resolverAction=nil;action?();return items[ref]
-        },dependencyProvider:{[unowned self] _,_ in dependencies},prepareProviders:{[unowned self] in preparedProviders.append($0);preparationAction?()},report:{[unowned self] error in errors.append(error.localizedDescription)})
+        },pageProviders:{[unowned self] page, query in
+            let providers: Set<WallpaperProvider>
+            switch page {
+            case .videos: providers = [.videoLibrary]
+            case .images: providers = [.staticImageLibrary]
+            case .downloads: providers = [.steamWorkshop,.pixabay,.wallhaven,.pixiv]
+            default: providers = dependencies
+            }
+            return query.providers.isEmpty ? providers : providers.intersection(query.providers)
+        },prepareProviders:{[unowned self] in preparedProviders.append($0);preparationAction?()},report:{[unowned self] error in errors.append(error.localizedDescription)})
         manager.libraryPlaybackDispatcher={[unowned self] pending in
             requests.append(pending)
             if rejects{return false}

@@ -140,10 +140,11 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
 }
 struct WorkspacePause { let isUserPaused: Bool }
 @MainActor final class WallpaperLibraryPlaybackRestoration {
+    enum ProjectedSource { case page(WallpaperLibraryPage, WallpaperLibraryQueryState), global }
     init(manager: WallpaperManager, defaults: UserDefaults,
-         snapshotProvider: @escaping (WallpaperPlaybackSequence.Source, WallpaperLibraryQueryState?) throws -> WallpaperPlaybackSequence.Snapshot?,
+         snapshotProvider: @escaping (ProjectedSource) throws -> WallpaperPlaybackSequence.Snapshot?,
          contentResolver: @escaping (WallpaperReference) throws -> WallpaperContentItem?,
-         dependencyProvider: @escaping (WallpaperPlaybackSequence.Source, WallpaperLibraryQueryState?) throws -> Set<WallpaperProvider>,
+         pageProviders: @escaping (WallpaperLibraryPage, WallpaperLibraryQueryState) throws -> Set<WallpaperProvider>,
          prepareProviders: @escaping (Set<WallpaperProvider>) -> Void,
          report: @escaping (Error) -> Void) {}
     func onUserPauseChanged(_ value: Bool) {}

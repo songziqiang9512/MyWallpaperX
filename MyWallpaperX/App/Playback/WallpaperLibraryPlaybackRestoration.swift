@@ -58,9 +58,13 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     }
     private let manager: WallpaperManager
     private let defaults: UserDefaults
-    private let snapshotProvider: (Source, WallpaperLibraryQueryState?) throws -> Snapshot?
+    enum ProjectedSource {
+        case page(WallpaperLibraryPage, WallpaperLibraryQueryState)
+        case global
+    }
+    private let snapshotProvider: (ProjectedSource) throws -> Snapshot?
     private let contentResolver: (WallpaperReference) throws -> WallpaperContentItem?
-    private let dependencyProvider: (Source, WallpaperLibraryQueryState?) throws -> Set<WallpaperProvider>
+    private let pageProviders: (WallpaperLibraryPage, WallpaperLibraryQueryState) throws -> Set<WallpaperProvider>
     private let prepareProviders: (Set<WallpaperProvider>) -> Void
     private let report: (Error) -> Void
     private var envelope: WallpaperPlaybackRestorationEnvelope?
@@ -84,16 +88,16 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     }
 
     init(manager: WallpaperManager, defaults: UserDefaults,
-         snapshotProvider: @escaping (Source, WallpaperLibraryQueryState?) throws -> Snapshot?,
+         snapshotProvider: @escaping (ProjectedSource) throws -> Snapshot?,
          contentResolver: @escaping (WallpaperReference) throws -> WallpaperContentItem?,
-         dependencyProvider: @escaping (Source, WallpaperLibraryQueryState?) throws -> Set<WallpaperProvider> = { _, _ in Set(WallpaperProvider.allCases) },
+         pageProviders: @escaping (WallpaperLibraryPage, WallpaperLibraryQueryState) throws -> Set<WallpaperProvider> = { _, _ in Set(WallpaperProvider.allCases) },
          prepareProviders: @escaping (Set<WallpaperProvider>) -> Void = { _ in },
          report: @escaping (Error) -> Void = { _ in }) {
         self.manager = manager
         self.defaults = defaults
         self.snapshotProvider = snapshotProvider
         self.contentResolver = contentResolver
-        self.dependencyProvider = dependencyProvider
+        self.pageProviders = pageProviders
         self.prepareProviders = prepareProviders
         self.report = report
         waitingIntentEpoch = manager.playbackIntentEpoch
@@ -245,13 +249,9 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
         case .single: return targetIsReady ? [] : [owner]
         case .global: providers = Set(WallpaperProvider.allCases)
         case .page(let page):
-            switch page {
-            case .videos: providers = [.videoLibrary]
-            case .images: providers = [.staticImageLibrary]
-            case .downloads: providers = [.steamWorkshop, .pixabay, .wallhaven, .pixiv]
-            default: providers = try dependencyProvider(source, saved.sourceQuery)
-            }
-            if let filtered = saved.sourceQuery?.providers, !filtered.isEmpty { providers.formIntersection(filtered) }
+            // The decoded page envelope always has a query. Preserve the
+            // original default for readiness if stored state is absent here.
+            providers = try pageProviders(page, saved.sourceQuery ?? .init())
         }
         if !targetIsReady { providers.insert(owner) }
         return providers
@@ -286,14 +286,17 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
                 return false
             }
             let target = content.reference
+            let projected: ProjectedSource?
+            switch source {
+            case .single: projected = nil
+            case .global: projected = .global
+            case .page(let page):
+                projected = sourceWasDeleted(source) ? nil : saved.sourceQuery.map { .page(page, $0) }
+            }
             let snapshot: Snapshot
-            if sourceWasDeleted(source) {
-                snapshot = try single(content)
-            } else if case .single = source {
-                snapshot = try single(content)
-            } else if let resolved = try snapshotProvider(source, saved.sourceQuery),
-                      resolved.source == source, resolved.sourceQuery == normalizedQuery(saved.sourceQuery),
-                      resolved.entries.contains(where: { $0.reference == target && $0.isPlayable }) {
+            if let projected, let resolved = try snapshotProvider(projected),
+               resolved.source == source, resolved.sourceQuery == Snapshot.playbackQuery(saved.sourceQuery),
+               resolved.entries.contains(where: { $0.reference == target && $0.isPlayable }) {
                 snapshot = resolved
             } else {
                 // Removed membership is not authority to choose another member.
@@ -338,15 +341,6 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     private func sourceWasDeleted(_ source: Source) -> Bool {
         if case .page(.playlist(let id)) = source { return !existingPlaylists.contains { $0.id == id } }
         return false
-    }
-
-    private func normalizedQuery(_ query: WallpaperLibraryQueryState?) -> WallpaperLibraryQueryState? {
-        guard var query else { return nil }
-        query.preferredColumns = 5
-        query.scrollAnchor = nil
-        query.scrollOffset = nil
-        query.scrollAtTop = nil
-        return query
     }
 
     private func applyUserPause(_ paused: Bool) {
