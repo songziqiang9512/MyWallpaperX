@@ -1163,7 +1163,10 @@ class NativeScenePropertyListTests(unittest.TestCase):
         service = SERVICE.read_text()
         normalization = NORMALIZATION.read_text()
         web = (MODULE / 'Web/Core/SteamWorkshopService+WebProperties.swift').read_text()
+        controls = (MODULE / 'Web/Core/SteamWorkshopService+WebPropertyControlSupport.swift').read_text()
         methods = [
+            *[method_body(controls, f"    func {name}(") for name in (
+                "isMeaningfulWebPropertyStaticText", "shouldSuppressNoisyWebPropertyControl", "isMeaningfulWebPropertyGroupTitle")],
             method_body(service, "    private enum ScenePropertyOverrideStore {"),
             *[method_body(service, f"    func {name}(") for name in ("scenePresentation", "updateScenePresentation")],
             method_body(service, '    func shouldDisplaySceneProperty('),
@@ -1205,7 +1208,6 @@ class NativeScenePropertyListTests(unittest.TestCase):
                        ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserProperty.swift',
                        ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyDefinitionParser.swift',
                        MODULE / 'Web/Core/SteamWorkshopWebPropertyModels.swift',
-                       MODULE / 'Web/Core/SteamWorkshopService+WebPropertyControlSupport.swift',
                        MODULE / 'Web/Core/SteamWorkshopService+WebDisplayConditionSupport.swift',
                        MODULE / 'Web/Core/SteamWorkshopService+WebDisplayConditionParsing.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/Inspector/InspectorFadingScrollView.swift',

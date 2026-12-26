@@ -2390,6 +2390,15 @@
       ]
     },
     {
+      "id": "particle-life-ramp",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleUnaryOperatorPlans.swift"
+      ],
+      "modules": [
+        "test_scene_particle_simulator"
+      ]
+    },
+    {
       "id": "particle-position-around-count",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePositionAroundControlPoint.swift",
@@ -5121,6 +5130,15 @@
       ]
     },
     {
+      "id": "timeline-evaluator",
+      "patterns": [
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Timeline/SceneTimelineEvaluator.swift"
+      ],
+      "modules": [
+        "test_scene_timeline_evaluator"
+      ]
+    },
+    {
       "id": "timeline-fixture-inputs",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneTimelineAnimation.swift",
@@ -5619,6 +5637,7 @@
         "script/tests/fixtures/library/VideoThumbnailPrefetchChecks.swift",
         "script/tests/fixtures/library/VideoCardProbeFields.swift",
         "script/tests/fixtures/library/VideoVisibleRepairDeliveryChecks.swift",
+        "script/tests/fixtures/library/VideoNilThumbnailChecks.swift",
         "script/tests/fixtures/library/VideoGeneratedThumbnailDeliveryChecks.swift",
         "script/tests/ui/test_sil_thumbnail_demand.py",
         "script/tests/fixtures/library/SILThumbnailDemandHarness.swift",
