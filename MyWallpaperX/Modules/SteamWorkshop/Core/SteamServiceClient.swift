@@ -723,15 +723,10 @@ final class SteamServiceClient {
 
     private func frameData(_ data: Data?) -> Data { data ?? Data() }
 
-    /// 轮询等待（仅测试/关停窗口用；产品请求路径走 continuation）。
-    private func waitBriefly(forTerminationOf target: (any SteamServiceTransporting)? = nil, limit: TimeInterval) async {
-        let deadline = Date().addingTimeInterval(limit)
-        while Date() < deadline {
-            if let target {
-                if !target.isRunning { return }
-            } else if case .ready = state {
-                return
-            }
+    // Use the force-stop scheduler's uptime domain, not the calendar clock.
+    private func waitBriefly(forTerminationOf target: any SteamServiceTransporting, limit: TimeInterval) async {
+        let deadline = DispatchTime.now() + limit
+        while DispatchTime.now() < deadline, target.isRunning {
             await Task.yield()
             try? await Task.sleep(nanoseconds: 10_000_000)
         }

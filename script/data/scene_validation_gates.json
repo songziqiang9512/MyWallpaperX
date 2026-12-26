@@ -757,6 +757,7 @@
         "script/tests/fixtures/steam/SteamDownloadExecutionHarness.swift",
         "script/tests/fixtures/steam/SteamReadyUpdateDeletionFixture.swift",
         "script/tests/fixtures/steam/SteamServiceClientLifecycleHarness.swift",
+        "script/tests/fixtures/steam/SteamIdleRetirementDeadlineChecks.swift",
         "script/tests/fixtures/steam/SteamDownloadLateCleanupFixture.swift",
         "script/tests/fixtures/steam/SteamBrowseVisibilityHarness.swift",
         "script/tests/fixtures/steam/SteamOpaqueDeletionFixture.swift"

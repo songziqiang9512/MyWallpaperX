@@ -42,6 +42,21 @@ class SteamClientLifecycleTests(unittest.TestCase):
             for name, passed in checks.items():
                 with self.subTest(name=name): self.assertIs(passed, True, result.stdout + result.stderr)
 
+    def test_idle_retirement_releases_waiters_only_after_exit_or_deadline(self):
+        directory = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core"
+        sources = [
+            ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift",
+            ROOT / "MyWallpaperX/Core/DaemonKit/DaemonProcessTransport.swift",
+            directory / "SteamServiceProtocol.swift",
+            directory / "SteamServiceClient.swift",
+            ROOT / "script/tests/fixtures/steam/SteamIdleRetirementDeadlineChecks.swift",
+        ]
+        with tempfile.TemporaryDirectory(prefix="mwx-steam-stop-deadline-") as work:
+            executable = pathlib.Path(work) / "steam-stop-deadline"
+            subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, sources),
+                            "-o", str(executable)], check=True, timeout=120)
+            subprocess.run([str(executable)], check=True, timeout=15)
+
     def test_real_client_with_fake_transport(self):
         sources = [
             "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift",
