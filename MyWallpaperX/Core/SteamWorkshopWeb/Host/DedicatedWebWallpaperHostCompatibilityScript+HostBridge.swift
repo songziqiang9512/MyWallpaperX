@@ -289,7 +289,7 @@ let webCompatibilityScriptHostBridge = #"""
       }
     } catch (_) {}
     try {
-      callback.call(listener, properties);
+      wallpaperInvokeListener(callback, listener, [properties]);
       return { completed: true, scheduledAsyncWork };
     } catch (error) {
       return { completed: false, error, scheduledAsyncWork };
@@ -334,7 +334,7 @@ let webCompatibilityScriptHostBridge = #"""
       singleProperty[key] = value;
       if (!canDeliver()) break;
       try {
-        callback.call(listener, singleProperty);
+        wallpaperInvokeListener(callback, listener, [singleProperty]);
         \#(webPropertyAppliedDiagnostic)
       } catch (error) {
         const compatibleValue = myWallpaperIsColorArrayCompatibilityError(error)
@@ -343,7 +343,7 @@ let webCompatibilityScriptHostBridge = #"""
         if (compatibleValue) {
           if (!canDeliver()) break;
           try {
-            callback.call(listener, { [key]: compatibleValue });
+            wallpaperInvokeListener(callback, listener, [{ [key]: compatibleValue }]);
             \#(webPropertyAppliedDiagnostic)
             hostLogger?.post('properties.compat.color-array', key);
             continue;
@@ -525,7 +525,7 @@ let webCompatibilityScriptHostBridge = #"""
       const receipt = { properties, listener, callback };
       lastGeneralPropertiesDelivery = receipt;
       if (typeof callback === 'function') {
-        callback.call(listener, authorProperties);
+        wallpaperInvokeListener(callback, listener, [authorProperties]);
       }
       // A synchronous author callback may already have published a newer delivery.
       if (lastGeneralPropertiesDelivery === receipt) {

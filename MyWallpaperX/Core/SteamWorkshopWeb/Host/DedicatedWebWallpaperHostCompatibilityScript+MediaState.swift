@@ -52,7 +52,7 @@ let webCompatibilityScriptMediaState = #"""
           if (legacy && typeof legacy[callback] === 'function') {
             // Keep both accessor reads and the original callback receiver.
             const handler = legacy[callback];
-            if (legacyRevision === wallpaperPropertyListenerRevision) wallpaperInvokeMediaCallback(handler, legacy, [next[key]]);
+            if (legacyRevision === wallpaperPropertyListenerRevision) wallpaperInvokeListener(handler, legacy, [next[key]]);
           }
         } catch (error) {
           hostLogger?.post('media.' + key + '.error', error && error.message ? error.message : error);

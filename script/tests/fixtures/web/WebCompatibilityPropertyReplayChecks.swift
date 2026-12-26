@@ -541,5 +541,68 @@ extension Scenarios {
         """#) as? String
         expect(nested == #"{"calls":[["outer",true],["inner",true]],"events":["inner"]}"#,
                "a newer applied receipt owns the baseline and publication: " + (nested ?? "nil"))
+        try await propertiesUseSelectedCallable()
     }
+
+    private static func propertiesUseSelectedCallable() async throws {
+        for style in ["ordinary", "own", "proxy"] {
+            let host = PageHost(html: """
+            <!doctype html><canvas width="1" height="1"></canvas>
+            <script>\(propertyCallableAuthorProbe)(\(WebWallpaperHostSupport.javaScriptQuotedString(style)));</script>
+            """, initialGeneralPropertiesJSON: #"{"fps":24}"#)
+            defer { host.close() }
+            try await host.open()
+            try await host.waitUntil("window.__myWallpaperHostFrameEndpointAck === true",
+                                     label: "callable property endpoint ready")
+            host.adapter.propertyFixtureView = host.view
+            host.adapter.applyProperties(#"{"mwxTone":{"value":15}}"#)
+            try await host.waitUntil("callableFacts.events.includes(15) && callableFacts.paintedAt === 15 && callableFacts.fps[0] === 24",
+                                     label: "first author property reached the canvas")
+            _ = try await host.script("__myWallpaperReceiveGeneralProperties({fps: 48}, false); true")
+            host.adapter.applyProperties(#"{"mwxTone":{"value":35}}"#)
+            try await host.waitUntil("callableFacts.events.includes(35) && callableFacts.paintedAt === 35",
+                                     label: "updated author property reached a later frame")
+            let receipt = try await host.script(#"""
+              (() => {
+                const picture = document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1).data;
+                return callableFacts.fps.join(',') === '24,48'
+                  && callableFacts.tone.join(',') === '15,35'
+                  && callableFacts.callReads === 0 && callableFacts.wrongReceiver === 0
+                  && picture.join(',') === '48,35,0,255';
+              })()
+              """#) as? Bool
+            expect(receipt == true, "\(style) property callable, receiver, later drawing and DOM receipts")
+        }
+    }
+
+    static let propertyCallableAuthorProbe = #"""
+    ((style) => {
+      const facts = window.callableFacts = { fps: [], tone: [], events: [], callReads: 0, wrongReceiver: 0 };
+      const context = document.querySelector('canvas').getContext('2d');
+      function paint() {
+        context.fillStyle = `rgb(${facts.fps.at(-1) || 0}, ${facts.tone.at(-1) || 0}, 0)`;
+        context.fillRect(0, 0, 1, 1);
+        facts.paintedAt = facts.tone.at(-1);
+      }
+      function accept(properties) {
+        if (this !== listener) ++facts.wrongReceiver;
+        if (properties.fps) facts.fps.push(properties.fps);
+        if (properties.mwxTone) facts.tone.push(properties.mwxTone.value);
+        requestAnimationFrame(paint);
+      }
+      function unneededCall() { ++facts.callReads; throw Error('author call property'); }
+      if (style === 'own') Object.defineProperty(accept, 'call', { get: unneededCall });
+      const callback = style === 'proxy' ? new Proxy(accept, {
+        get(target, key, receiver) {
+          if (key === 'call') unneededCall();
+          return Reflect.get(target, key, receiver);
+        }
+      }) : accept;
+      const listener = { applyUserProperties: callback, applyGeneralProperties: callback };
+      addEventListener('wallpaper-properties-applied', ({ detail }) => {
+        if (detail.mwxTone) facts.events.push(detail.mwxTone.value);
+      });
+      wallpaperRegisterPropertyListener(listener);
+    })
+    """#
 }

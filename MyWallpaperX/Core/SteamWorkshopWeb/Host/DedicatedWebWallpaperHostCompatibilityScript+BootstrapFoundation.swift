@@ -526,7 +526,8 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   };
   let wallpaperLastMediaDemand = '';
   let wallpaperForcedMediaDemandRevision;
-  const wallpaperInvokeMediaCallback = Reflect.apply;
+  // Invoke the selected callable without reading author-owned function properties.
+  const wallpaperInvokeListener = Reflect.apply;
   const wallpaperLegacyMediaChannels = {
     updateMediaStatus: 'status', updateMediaProperties: 'properties',
     updateMediaThumbnail: 'thumbnail', updateMediaTimeline: 'timeline', updateMediaPlayback: 'playback'
@@ -627,7 +628,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     // author code: a callback can synchronously remove or replace its own object.
     for (const [name, callback] of newlyRegistered) {
       if (revision !== wallpaperPropertyListenerRevision) break;
-      try { wallpaperInvokeMediaCallback(callback, legacy, [window.__myWallpaperMediaState[wallpaperLegacyMediaChannels[name]]]); } catch (_) {}
+      try { wallpaperInvokeListener(callback, legacy, [window.__myWallpaperMediaState[wallpaperLegacyMediaChannels[name]]]); } catch (_) {}
     }
   };
   let wallpaperMediaDemandRefreshQueued = false;
