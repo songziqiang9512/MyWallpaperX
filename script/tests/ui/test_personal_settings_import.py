@@ -32,6 +32,9 @@ class PersonalSettingsImportTests(unittest.TestCase):
     def test_only_declared_source_owners_write_and_equal_patches_still_acknowledge(self):
         self.run_profile_harness("source-persistence")
 
+    def test_portable_quality_import_recovers_with_independent_before_and_target_receipts(self):
+        self.run_profile_harness("quality-recovery")
+
     def test_explicit_reset_can_finish_before_superseded_profile_read(self):
         self.run_profile_harness("pre-journal-reset")
 
@@ -62,12 +65,13 @@ class PersonalSettingsImportTests(unittest.TestCase):
         video_index_path = index_path.with_name('VideoLibraryIndex.swift')
         sources.append(ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift')
         fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsImportHarness.swift'
+        quality_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsQualityChecks.swift'
         sort_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsVideoSortHarness.swift'
         screen_saver_fixture_path = ROOT / 'script/tests/fixtures/playback/ScreenSaverPreferencesChecks.swift'
         source_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsSourcePersistenceChecks.swift'
         playlist_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsPlaylistMetadataChecks.swift'
         inputs = sources + [coordinator_path, persistence_path, images_path, index_path, video_index_path, fixture_path,
-                            sort_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
+                            sort_fixture_path, quality_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
         app_entry = ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift'
         reset_fixture_path = ROOT / 'script/tests/fixtures/ui/PersonalSettingsResetChecks.swift'
         inputs.extend((app_entry, reset_fixture_path))
@@ -125,7 +129,7 @@ extension WallpaperIndexStore {
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *map(str, sources), str(observed), str(store), str(actual), str(sort_fixture_path), str(screen_saver_fixture_path),
-                str(source_fixture_path), str(playlist_fixture_path), str(reset_scope_path),
+                str(source_fixture_path), str(playlist_fixture_path), str(reset_scope_path), str(quality_fixture_path),
                 '-module-cache-path', str(work / 'modules'),
                 '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
@@ -140,6 +144,9 @@ extension WallpaperIndexStore {
                 self.assertGreaterEqual(len(checks), 10)
             elif arguments == ("source-persistence",):
                 self.assertGreaterEqual(len(checks), 12)
+            elif arguments == ("quality-recovery",):
+                self.assertIn("MixedBeforeAndTargetReplayDrainsWithoutRetakingCompletedWeb", checks)
+                self.assertIn("LaterIndependentQualityEditKeepsTrueJournalBytes", checks)
             elif arguments == ("pre-journal-reset",):
                 self.assertEqual(len(checks), 16)
             else:

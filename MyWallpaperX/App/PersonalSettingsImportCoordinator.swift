@@ -52,7 +52,7 @@ import ImageIO
         guard recoveryMessage == nil else { throw PersonalSettingsError.recoveryRequired(recoveryMessage ?? "") }
         guard manager.videoLibrary.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
         let sources = manager.personalSettingsSources + images.personalSettingsSources
-        var preferences = currentPreferences()
+        var preferences = capturedPreferences().value
         preferences.videoLibrarySort = try readVideoSort()
         let state = collections.snapshot
         let covers = try await collections.playlistCoverAssets(ids: Set(state.playlists.compactMap(\.customCoverAssetID)),
@@ -84,7 +84,7 @@ import ImageIO
         }
         let epoch = generation, state = collections.snapshot
         let sources = manager.personalSettingsSources + images.personalSettingsSources
-        let preferences = currentPreferences()
+        let (preferences, quality) = capturedPreferences()
         let videoSortBefore = try readVideoSort()
         preparingResetEpoch = state.resetEpoch
         let worker = Task.detached(priority: .utility) {
@@ -106,25 +106,8 @@ import ImageIO
         try requireGeneration(epoch, resetEpoch: state.resetEpoch)
         let target = payload.preferences.applying(to: manager.settings)
         var targetPreferences = PersonalSettingsPreferences(from: target)
-        let importedPostProcessing = payload.preferences.compatibleScenePostProcessing ?? preferences.compatibleScenePostProcessing
-        targetPreferences.scenePostProcessingMode = importedPostProcessing?.rawValue
-        targetPreferences.sceneShadowQuality =
-            (payload.preferences.compatibleSceneShadows ?? preferences.compatibleSceneShadows)?.rawValue
-        targetPreferences.scenePointVolumeQuality =
-            (payload.preferences.compatibleSceneVolumeLighting ?? preferences.compatibleSceneVolumeLighting)?.rawValue
-        targetPreferences.sceneReflectionQuality =
-            (payload.preferences.compatibleSceneReflections ?? preferences.compatibleSceneReflections)?.rawValue
-        targetPreferences.sceneTextureQuality =
-            (payload.preferences.compatibleSceneTextures ?? preferences.compatibleSceneTextures)?.rawValue
-        targetPreferences.sceneAntiAliasingMode =
-            (payload.preferences.compatibleSceneAntiAliasing ?? preferences.compatibleSceneAntiAliasing)?.rawValue
-        targetPreferences.sceneHDRDisplayEnabled = importedPostProcessing?.requestsDisplayHDR
+        targetPreferences.writePlaybackQuality(payload.preferences.applyingPlaybackQuality(to: quality))
         targetPreferences.sceneMediaInfoEnabled = payload.preferences.sceneMediaInfoEnabled ?? preferences.sceneMediaInfoEnabled
-        let importedFrameRate = payload.preferences.compatibleAnimationFrameRate
-        targetPreferences.animationFramesPerSecond = importedFrameRate?.rawValue ?? preferences.animationFramesPerSecond
-        targetPreferences.playbackPerformanceProfile = AnimationFrameRate.legacyValue(targetPreferences.animationFramesPerSecond)
-        targetPreferences.webFrameRateMode = payload.preferences.webFrameRateMode
-            .flatMap(WebFrameRateMode.init(rawValue:))?.rawValue ?? preferences.webFrameRateMode
         let plan = try LibraryPersonalSettings.plan(payload, sources: sources, beforePreferences: preferences,
             targetPreferences: targetPreferences, state: state, normalizedPaths: paths, missingPathCount: missing)
         let videoSortPatch = payload.preferences.videoSortPatch(before: videoSortBefore)
@@ -132,7 +115,7 @@ import ImageIO
         // Parse/mapping/preconditions complete before the first persistent edit.
         guard collections.snapshot.organizationState == state.organizationState else { throw UserCollectionsError.organizationConflict }
         try validateSources(plan)
-        guard currentPreferences() == preferences else { throw PersonalSettingsError.preferencesChanged }
+        guard capturedPreferences().value == preferences else { throw PersonalSettingsError.preferencesChanged }
         var recovery = Recovery(schemaVersion: 5, stage: .prepared, importedAt: Date(), plan: plan, videoSortPatch: videoSortPatch)
         try writeRecovery(recovery)
         recoveryMessage = PersonalSettingsError.recoveryRequired("prepared").localizedDescription
@@ -225,19 +208,9 @@ import ImageIO
             let current = PersonalSettingsPreferences(from: manager.settings)
             let externalBefore = recovery.plan.beforePreferences
             let externalTarget = recovery.plan.targetPreferences
-            var before = externalBefore, target = externalTarget
-            // Only the WallpaperSettings fields cross into its original owner.
-            before.sceneHDRDisplayEnabled = nil; target.sceneHDRDisplayEnabled = nil
-            before.scenePostProcessingMode = nil; target.scenePostProcessingMode = nil
-            before.sceneShadowQuality = nil; target.sceneShadowQuality = nil
-            before.scenePointVolumeQuality = nil; target.scenePointVolumeQuality = nil
-            before.sceneReflectionQuality = nil; target.sceneReflectionQuality = nil
-            before.sceneTextureQuality = nil; target.sceneTextureQuality = nil
-            before.sceneAntiAliasingMode = nil; target.sceneAntiAliasingMode = nil
-            before.sceneMediaInfoEnabled = nil; target.sceneMediaInfoEnabled = nil
-            before.playbackPerformanceProfile = nil; target.playbackPerformanceProfile = nil
-            before.animationFramesPerSecond = nil; target.animationFramesPerSecond = nil
-            before.webFrameRateMode = nil; target.webFrameRateMode = nil
+            // WallpaperSettings and the external playback owners validate independently.
+            var before = externalBefore.withoutExternalPlayback()
+            var target = externalTarget.withoutExternalPlayback()
             if recovery.schemaVersion == 3 {
                 before.upgradeRecoverySettingsV3()
                 target.upgradeRecoverySettingsV3()
@@ -303,21 +276,12 @@ import ImageIO
         }
     }
 
-    private func currentPreferences() -> PersonalSettingsPreferences {
+    private func capturedPreferences() -> (value: PersonalSettingsPreferences, quality: PlaybackQualityPreference) {
         var value = PersonalSettingsPreferences(from: manager.settings)
         value.sceneMediaInfoEnabled = SceneMediaSourcePreference.isEnabled
         let quality = PlaybackQualityPreference.current
-        value.scenePostProcessingMode = quality.scene.postProcessing.rawValue
-        value.sceneShadowQuality = quality.scene.shadows.rawValue
-        value.scenePointVolumeQuality = quality.scene.volumeLighting.rawValue
-        value.sceneReflectionQuality = quality.scene.reflections.rawValue
-        value.sceneTextureQuality = quality.scene.textures.rawValue
-        value.sceneAntiAliasingMode = quality.scene.antiAliasing.rawValue
-        value.sceneHDRDisplayEnabled = quality.scene.postProcessing.requestsDisplayHDR
-        value.animationFramesPerSecond = quality.animationFrameRate.rawValue
-        value.playbackPerformanceProfile = AnimationFrameRate.legacyValue(quality.animationFrameRate.rawValue)
-        value.webFrameRateMode = quality.webFrameRateMode.rawValue
-        return value
+        value.writePlaybackQuality(quality)
+        return (value, quality)
     }
 
     private func validateExternalPreferences(before: PersonalSettingsPreferences, target: PersonalSettingsPreferences) throws {
@@ -345,19 +309,7 @@ import ImageIO
             SceneMediaSourcePreference.setEnabled(enabled)
         }
         let current = PlaybackQualityPreference.current
-        let next = PlaybackQualityPreference(
-            animationFrameRate: preferences.compatibleAnimationFrameRate ?? current.animationFrameRate,
-            webFrameRateMode: preferences.webFrameRateMode.flatMap(WebFrameRateMode.init(rawValue:)) ?? current.webFrameRateMode,
-            scene: .init(
-                postProcessing: preferences.compatibleScenePostProcessing ?? current.scene.postProcessing,
-                shadows: preferences.compatibleSceneShadows ?? current.scene.shadows,
-                volumeLighting: preferences.compatibleSceneVolumeLighting ?? current.scene.volumeLighting,
-                reflections: preferences.compatibleSceneReflections ?? current.scene.reflections,
-                textures: preferences.compatibleSceneTextures ?? current.scene.textures,
-                antiAliasing: preferences.compatibleSceneAntiAliasing ?? current.scene.antiAliasing
-            ),
-            keepsLegacySceneDecodeLimit: current.keepsLegacySceneDecodeLimit
-        )
+        let next = preferences.applyingPlaybackQuality(to: current)
         if current != next {
             if current.scene.preparationQuality != next.scene.preparationQuality {
                 manager.discardDeferredSceneQualityEdit()
@@ -404,6 +356,44 @@ import ImageIO
 }
 
 private extension PersonalSettingsPreferences {
+    // The portable fields can be absent or use old spellings. Both import
+    // planning and final application overlay them on the appropriate live value.
+    func applyingPlaybackQuality(to current: PlaybackQualityPreference) -> PlaybackQualityPreference {
+        PlaybackQualityPreference(
+            animationFrameRate: compatibleAnimationFrameRate ?? current.animationFrameRate,
+            webFrameRateMode: webFrameRateMode.flatMap(WebFrameRateMode.init(rawValue:)) ?? current.webFrameRateMode,
+            scene: .init(
+                postProcessing: compatibleScenePostProcessing ?? current.scene.postProcessing,
+                shadows: compatibleSceneShadows ?? current.scene.shadows,
+                volumeLighting: compatibleSceneVolumeLighting ?? current.scene.volumeLighting,
+                reflections: compatibleSceneReflections ?? current.scene.reflections,
+                textures: compatibleSceneTextures ?? current.scene.textures,
+                antiAliasing: compatibleSceneAntiAliasing ?? current.scene.antiAliasing
+            ),
+            keepsLegacySceneDecodeLimit: current.keepsLegacySceneDecodeLimit
+        )
+    }
+
+    func withoutExternalPlayback() -> Self {
+        var value = self
+        value.sceneMediaInfoEnabled = nil
+        value.writePlaybackQuality(nil)
+        return value
+    }
+
+    mutating func writePlaybackQuality(_ quality: PlaybackQualityPreference?) {
+        scenePostProcessingMode = quality?.scene.postProcessing.rawValue
+        sceneShadowQuality = quality?.scene.shadows.rawValue
+        scenePointVolumeQuality = quality?.scene.volumeLighting.rawValue
+        sceneReflectionQuality = quality?.scene.reflections.rawValue
+        sceneTextureQuality = quality?.scene.textures.rawValue
+        sceneAntiAliasingMode = quality?.scene.antiAliasing.rawValue
+        sceneHDRDisplayEnabled = quality?.scene.postProcessing.requestsDisplayHDR
+        animationFramesPerSecond = quality?.animationFrameRate.rawValue
+        playbackPerformanceProfile = AnimationFrameRate.legacyValue(quality?.animationFrameRate.rawValue)
+        webFrameRateMode = quality?.webFrameRateMode.rawValue
+    }
+
     var compatibleScenePostProcessing: ScenePostProcessingMode? {
         if let scenePostProcessingMode { return ScenePostProcessingMode(rawValue: scenePostProcessingMode) }
         return sceneHDRDisplayEnabled.map { $0 ? .ultraDisplayHDR : .ultra }

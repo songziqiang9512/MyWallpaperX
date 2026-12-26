@@ -270,6 +270,12 @@ extension Notification.Name {
                 validateVideoSort: { try presentation.validateVideoSortPatch($0, resetEpoch: $1) },
                 applyVideoSort: { try presentation.applyVideoSortPatch($0, resetEpoch: $1) })
         }
+        if CommandLine.arguments.dropFirst(2).contains("quality-recovery") {
+            try await checkQualityRecovery(root: root, manager: manager, controller: controller, store: store, date: originalDate,
+                                           makeCoordinator: makeCoordinator, checks: &checks)
+            print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
+            return
+        }
         if CommandLine.arguments.dropFirst(2).contains("pre-journal-reset") {
             let receipt = try await checkResetBeforeProfileJournal(root: root, storeURL: storeURL, controller: controller,
                 manager: manager, presentation: presentation, makeCoordinator: makeCoordinator)
@@ -486,124 +492,8 @@ extension Notification.Name {
                 && !FileManager.default.fileExists(atPath: unwritableRecoveryParent.appendingPathComponent("prepared.json").path)
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: unwritableRecoveryParent.path)
-        let modeBefore = PlaybackQualityPreference.current.scene.postProcessing
-        let importedShadows: SceneShadowQuality = .high
-        let importedPointVolume: SceneVolumeLightingQuality = .ultra
-        let importedReflections: SceneReflectionQuality = .disabled
-        let importedMode: ScenePostProcessingMode = modeBefore.requestsDisplayHDR ? .ultra : .ultraDisplayHDR
-        let mediaBefore = SceneMediaSourcePreference.isEnabled
-        let frameRateBefore = PlaybackQualityPreference.current.animationFrameRate
-        let keepsLegacyCache = PlaybackQualityPreference.current.keepsLegacySceneDecodeLimit
-        let customFPS = AnimationFrameRate(rawValue: 25)!
-        let sceneQuality = QualityCommandProbe(.scene), webQuality = QualityCommandProbe(.web)
-        PlaybackCommandMultiplexer.shared.register(sceneQuality)
-        PlaybackCommandMultiplexer.shared.register(webQuality)
-        var completePreferences = prefs
-        completePreferences.sceneHDRDisplayEnabled = importedMode.requestsDisplayHDR
-        completePreferences.sceneShadowQuality = importedShadows.rawValue
-        completePreferences.scenePointVolumeQuality = importedPointVolume.rawValue
-        completePreferences.sceneReflectionQuality = importedReflections.rawValue
-        let importedTextureQuality = SceneTextureQuality.automatic
-        completePreferences.sceneTextureQuality = importedTextureQuality.rawValue
-        let importedAntiAliasing = SceneAntiAliasingMode.msaa4
-        completePreferences.sceneAntiAliasingMode = importedAntiAliasing.rawValue
-        completePreferences.sceneMediaInfoEnabled = !mediaBefore
-        completePreferences.playbackPerformanceProfile = frameRateBefore == .standard ? 30 : 60
-        completePreferences.webFrameRateMode = WebFrameRateMode.followAnimationFrameRate.rawValue
-        let completeProfile = root.appendingPathComponent("all-portable-preferences.json")
-        let discardsBefore = manager.deferredQualityDiscards
-        try write(.init(exportedAt: originalDate, preferences: completePreferences, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        checks["ExternalPortablePreferencesApplyThroughTheirOriginalOwnersWithoutPlayback"] = PlaybackQualityPreference.current.scene.postProcessing == importedMode
-            && PlaybackQualityPreference.current.scene.shadows == importedShadows
-            && PlaybackQualityPreference.current.scene.volumeLighting == importedPointVolume
-            && PlaybackQualityPreference.current.scene.reflections == importedReflections
-            && PlaybackQualityPreference.current.scene.textures == importedTextureQuality
-            && PlaybackQualityPreference.current.scene.antiAliasing == importedAntiAliasing
-            && SceneMediaSourcePreference.isEnabled == !mediaBefore
-            && PlaybackQualityPreference.current.animationFrameRate.rawValue == completePreferences.playbackPerformanceProfile
-            && Array(sceneQuality.commands.suffix(2)) == [.setAnimationFrameRate(PlaybackQualityPreference.current.animationFrameRate), .setSceneRenderQuality(.init(postProcessing: importedMode, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing))]
-            && webQuality.commands.last == .setWebFrameRateSuggestion(PlaybackQualityPreference.current.animationFrameRate.rawValue)
-            && manager.recentWrites == 0 && manager.deferredQualityDiscards == discardsBefore + 1
-        let portableBackup = root.appendingPathComponent("all-portable-backup.json")
-        _ = try await coordinator.exportPersonalSettings(to: portableBackup)
-        let portableExport = try LibraryPersonalSettings.decode(Data(contentsOf: portableBackup)).preferences
-        checks["ExternalPortablePreferencesAreIncludedInTheOriginalProfileExport"] = portableExport.sceneHDRDisplayEnabled == importedMode.requestsDisplayHDR
-            && portableExport.scenePostProcessingMode == importedMode.rawValue && portableExport.sceneShadowQuality == importedShadows.rawValue
-            && portableExport.scenePointVolumeQuality == importedPointVolume.rawValue
-            && portableExport.sceneReflectionQuality == importedReflections.rawValue
-            && portableExport.sceneTextureQuality == importedTextureQuality.rawValue
-            && portableExport.sceneAntiAliasingMode == importedAntiAliasing.rawValue
-            && portableExport.sceneMediaInfoEnabled == !mediaBefore && portableExport.playbackPerformanceProfile == PlaybackQualityPreference.current.animationFrameRate.rawValue
-            && portableExport.animationFramesPerSecond == PlaybackQualityPreference.current.animationFrameRate.rawValue
-            && portableExport.webFrameRateMode == WebFrameRateMode.followAnimationFrameRate.rawValue
-        var precedence = prefs
-        precedence.animationFramesPerSecond = customFPS.rawValue
-        precedence.playbackPerformanceProfile = completePreferences.playbackPerformanceProfile
-        precedence.scenePostProcessingMode = modeBefore.rawValue
-        precedence.sceneHDRDisplayEnabled = importedMode.requestsDisplayHDR
-        try write(.init(exportedAt: originalDate, preferences: precedence, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        checks["NewFrameRateWinsLegacyAndAnOmittedWebModeIsPreserved"] = PlaybackQualityPreference.current
-            == .init(animationFrameRate: customFPS, webFrameRateMode: .followAnimationFrameRate, scene: .init(postProcessing: modeBefore, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing), keepsLegacySceneDecodeLimit: keepsLegacyCache)
-            && Array(sceneQuality.commands.suffix(2)) == [.setAnimationFrameRate(customFPS), .setSceneRenderQuality(.init(postProcessing: modeBefore, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing))]
-            && webQuality.commands.last == .setWebFrameRateSuggestion(customFPS.rawValue)
-        checks["NewFrameRateWinsLegacyAndAnOmittedWebModeIsPreserved"] =
-            checks["NewFrameRateWinsLegacyAndAnOmittedWebModeIsPreserved"] == true
-                && manager.deferredQualityDiscards == discardsBefore + 1
-        let sceneCount = sceneQuality.commands.count, webCount = webQuality.commands.count
-        precedence.animationFramesPerSecond = 9
-        precedence.webFrameRateMode = "futureMode"
-        precedence.scenePostProcessingMode = "futureDisplayMode"
-        precedence.sceneShadowQuality = "futureShadowMode"
-        precedence.scenePointVolumeQuality = "futureVolumeMode"
-        precedence.sceneReflectionQuality = "futureReflectionsMode"
-        precedence.sceneTextureQuality = "futureTextureMode"
-        precedence.sceneAntiAliasingMode = "futureAntialiasing"
-        try write(.init(exportedAt: originalDate, preferences: precedence, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        checks["UnsupportedExplicitFrameRateDoesNotFallBackToLegacy"] = PlaybackQualityPreference.current
-            == .init(animationFrameRate: customFPS, webFrameRateMode: .followAnimationFrameRate, scene: .init(postProcessing: modeBefore, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing), keepsLegacySceneDecodeLimit: keepsLegacyCache)
-            && sceneQuality.commands.count == sceneCount && webQuality.commands.count == webCount
-        let result = try await coordinator.importPersonalSettings(from: profile)
-        checks["CurrentPartialProfilesLeaveUnselectedExternalPreferencesWithTheirOwners"] = PlaybackQualityPreference.current.scene.postProcessing == modeBefore
-            && PlaybackQualityPreference.current.scene.shadows == importedShadows
-            && PlaybackQualityPreference.current.scene.volumeLighting == importedPointVolume
-            && PlaybackQualityPreference.current.scene.reflections == importedReflections
-            && PlaybackQualityPreference.current.scene.textures == importedTextureQuality
-            && PlaybackQualityPreference.current.scene.antiAliasing == importedAntiAliasing
-            && SceneMediaSourcePreference.isEnabled == !mediaBefore && PlaybackQualityPreference.current.animationFrameRate == customFPS
-            && PlaybackQualityPreference.current.webFrameRateMode == .followAnimationFrameRate
-        var legacyVolumePreferences = PersonalSettingsPreferences(from: manager.settings)
-        legacyVolumePreferences.scenePointVolumeQuality = "enabled"
-        var expectedLegacyVolume = PlaybackQualityPreference.current
-        expectedLegacyVolume.scene.volumeLighting = .enabled
-        let sceneCountBeforeLegacyVolume = sceneQuality.commands.count
-        let webCountBeforeLegacyVolume = webQuality.commands.count
-        try write(.init(exportedAt: originalDate, preferences: legacyVolumePreferences, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        checks["LegacyPortableVolumeValueSelectsHighThroughItsOriginalOwner"] = PlaybackQualityPreference.current == expectedLegacyVolume
-            && sceneQuality.commands.count == sceneCountBeforeLegacyVolume + 1
-            && sceneQuality.commands.last == .setSceneRenderQuality(expectedLegacyVolume.scene)
-            && webQuality.commands.count == webCountBeforeLegacyVolume
-        let sceneCountBeforeFixedWeb = sceneQuality.commands.count
-        let webCountBeforeFixedWeb = webQuality.commands.count
-        var fixedWeb = PersonalSettingsPreferences(from: manager.settings)
-        fixedWeb.webFrameRateMode = "fixed:17"
-        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        _ = try await coordinator.exportPersonalSettings(to: portableBackup)
-        let fixedWebExport = try LibraryPersonalSettings.decode(Data(contentsOf: portableBackup)).preferences
-        checks["FixedWebFPSRoundTripsThroughTheOriginalPortableOwner"] = fixedWebExport.webFrameRateMode == "fixed:17"
-            && PlaybackQualityPreference.current.webFrameRateSuggestion == 17
-            && PlaybackQualityPreference.current.animationFrameRate == customFPS
-            && sceneQuality.commands.count == sceneCountBeforeFixedWeb
-            && Array(webQuality.commands.dropFirst(webCountBeforeFixedWeb)) == [.setWebFrameRateSuggestion(17)]
-        fixedWeb.webFrameRateMode = "fixed:121"
-        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
-        _ = try await coordinator.importPersonalSettings(from: completeProfile)
-        checks["AnOutOfRangeImportedWebFPSKeepsTheCurrentValue"] = PlaybackQualityPreference.current.webFrameRateSuggestion == 17
-            && webQuality.commands.count == webCountBeforeFixedWeb + 1
+        let result = try await checkQualityRoundTrip(root: root, manager: manager, coordinator: coordinator,
+                                                     sourceProfile: profile, preferences: prefs, date: originalDate, checks: &checks)
         checks["SameNameDifferentUUIDAndMixedOfflineMembersSurvive"] = controller.snapshot.playlists.count == 2
             && controller.snapshot.members.filter { $0.playlistID == second.id }.map(\.reference) == [ref("video:offline-scene", .steamWorkshop), ref("77", .pixabay)]
         checks["ExplicitFalseOnlyClearsItsCanonicalFavorite"] = !controller.snapshot.favorites.contains { $0.reference == ref("A") }

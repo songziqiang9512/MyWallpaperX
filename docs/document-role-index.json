@@ -190,12 +190,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-21",
+      "lastReviewed": "2026-12-26",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "58d8fff44764789f699c97b430018f55cff1e466f4b76e7a674270f0c4dbf387",
+        "sourceSHA256": "6096e104aa69589f909a9a39fad87e46672f302227d2635d8a1605a5b42243d2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对共享离屏纹理分组的实现与测试夹具链接。",
+        "scope": "核对质量请求与便携导出、导入计划、恢复字段及实际提交的职责。",
         "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
       }
     },
