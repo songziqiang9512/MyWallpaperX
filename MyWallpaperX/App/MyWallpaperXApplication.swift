@@ -197,14 +197,6 @@ enum MyWallpaperXApplication {
         SteamWorkshopService.shared.prepareSceneDownloadRemoval = { recordID, completion in
             WallpaperManager.shared.prepareSceneDownloadRemoval(recordID: recordID, completion: completion)
         }
-        SteamWorkshopService.shared.prepareScenePlaybackIntent = { recordID, newSelection, pending in
-            let manager = WallpaperManager.shared
-            guard let ticket = manager.claimScenePlaybackIntent(recordID: recordID, newSelection: newSelection, libraryPending: pending) else { return nil }
-            return (intentEpoch: ticket.epoch,
-                isCurrent: { manager.playbackSwitch.pending?.selection.ticket == ticket
-                    || (!newSelection && manager.playbackSwitch.committed?.ticket == ticket && manager.playbackSwitch.pending == nil) },
-                cancel: { manager.switchFailed(ticket, reason: String(localized: "Scene Resource Preparation Failed")) })
-        }
         // 工坊 web 记录删除/退订后回收其持久化 WKWebsiteDataStore：装配层把
         // downloads 投影与模块自身的删除意图一同翻译成 Host 事实（Host 不直呼
         // Modules 单例），派生算法、删除判定、宽限期复核与孤儿退役都留在 Host 层。
@@ -266,6 +258,18 @@ enum MyWallpaperXApplication {
             }
             SteamWorkshopService.shared.submitImportedVideo = videoImport(from: .steamWorkshop)
             PixabayService.shared.submitImportedVideo = videoImport(from: .pixabay)
+            SteamWorkshopService.shared.prepareScenePlaybackIntent = { recordID, newSelection, pending in
+                guard let ticket = manager.claimScenePlaybackIntent(recordID: recordID, newSelection: newSelection,
+                                                                     libraryPending: pending) else { return nil }
+                return ScenePlaybackPreparation(
+                    isCurrent: { manager.playbackSwitch.pending?.selection.ticket == ticket
+                        || (!newSelection && manager.playbackSwitch.committed?.ticket == ticket && manager.playbackSwitch.pending == nil) },
+                    cancel: { manager.switchFailed(ticket, reason: String(localized: "Scene Resource Preparation Failed")) },
+                    submit: { request, lifetime in
+                        SteamWorkshopService.shared.markLaunchPending(recordID: recordID)
+                        manager.setSceneWallpaper(request, resourceLifetime: lifetime, intentEpoch: ticket.epoch, libraryPending: pending)
+                    })
+            }
             MainWindowCoordinator.configure(with: manager)
         }
 #if DEBUG

@@ -6,18 +6,6 @@ extension MainWindowCoordinator {
     static func configure(with manager: WallpaperManager) {
         wallpaperManager = manager
         guard observerTokens.isEmpty else { return }
-        observe(.steamWorkshopSceneReadyToRender) { notification in
-            guard let request = notification.userInfo?["request"] as? SteamWorkshopScenePlaybackRequest else { return }
-            SteamWorkshopService.shared.markLaunchPending(recordID: request.recordID)
-            var load = ScenePlaybackLoadRequest(rootURL: request.rootURL,
-                propertyOverrides: request.propertyOverrides, userPropertyTextures: request.userPropertyTextures,
-                recordID: request.recordID)
-            load.source = request.source
-            load.userShortcuts = request.userShortcuts
-            load.presentation = request.presentation
-            manager.setSceneWallpaper(load, resourceLifetime: request.resourceLifetime, intentEpoch: request.intentEpoch,
-                                      libraryPending: request.libraryPending)
-        }
         observe(.sceneWallpaperLaunchStateDidChange) { notification in
             guard let state = notification.object as? SceneWallpaperLaunchState else { return }
             // Progress only: a Scene launched event is not a product commit.

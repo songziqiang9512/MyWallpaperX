@@ -40,25 +40,24 @@ class SceneSourceAdmissionTests(unittest.TestCase):
         reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
         manager = (ROOT / 'MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift').read_text()
         app = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
+        debug = (ROOT / 'MyWallpaperX/App/Debug/Web/DebugWebProcessIsolationRunner.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
         command = (ROOT / 'MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift').read_text()
         text = r'''
 import Foundation
-import QuartzCore
-''' + method(command, 'nonisolated struct ScenePlaybackPresentation:') + r'''
+''' + method(command, 'nonisolated struct ScenePlaybackPresentation:') + '\n' + method(command, 'nonisolated struct ScenePlaybackLoadRequest:') + r'''
 protocol PlaybackResourceLifetime:AnyObject {}
 final class Lease:PlaybackResourceLifetime {}
 struct SteamWorkshopScenePreset {
     init(record: SteamWorkshopDownloadRecord) {}
-    let values: [String:SceneUserPropertyValue] = [:]
-    let textures: [String:ScenePlaybackTextureReference] = [:]
+    let values: [String:SceneUserPropertyValue] = ["shared": .init(value: 2), "preset": .init(value: 3)]
+    let textures: [String:ScenePlaybackTextureReference] = ["shared": .init(path: "preset"), "preset": .init(path: "preset-only")]
 }
-struct SceneUserPropertyValue {}
-struct ScenePlaybackTextureReference {}
-struct ScenePlaybackShortcutConfiguration {static let empty=Self()}
+nonisolated struct SceneUserPropertyValue: Equatable, Sendable { let value: Int }
+nonisolated struct ScenePlaybackTextureReference: Equatable, Sendable { let path: String }
+nonisolated struct ScenePlaybackShortcutConfiguration: Equatable, Sendable {var bindings = 0; static let empty=Self()}
 enum ContentType {case scene}
 struct SteamWorkshopDownloadRecord {let id:String;let title:String;let contentType:ContentType}
-extension Notification.Name {static let steamWorkshopSceneReadyToRender=Self("scene-ready")}
 struct WallpaperReference { enum Provider {case steamWorkshop}; let provider:Provider;let sourceID:String }
 enum Runtime {case scene}
 struct PlaybackSwitchTicket:Equatable {let id:Int;let epoch:UInt64;let runtime:Runtime}
@@ -71,6 +70,20 @@ struct Selection {let ticket:PlaybackSwitchTicket}
 struct Pending {let selection:Selection}
 struct Switch {var pending:Pending?;var committed:Selection?}
 enum StoredSelection {case scene(String?)}
+func CACurrentMediaTime() -> Double { 0 }
+@MainActor final class SceneDaemonClient {
+    static let shared = SceneDaemonClient()
+    struct Receipt {
+        let request: ScenePlaybackLoadRequest
+        let ticket: PlaybackSwitchTicket
+        let lifetime: PlaybackResourceLifetime?
+    }
+    var receipts: [Receipt] = []
+    func prepareSwitch(_ request: ScenePlaybackLoadRequest, ticket: PlaybackSwitchTicket,
+                       resourceLifetime: PlaybackResourceLifetime?) {
+        receipts.append(.init(request: request, ticket: ticket, lifetime: resourceLifetime))
+    }
+}
 @MainActor final class WallpaperManager {
     static var current:WallpaperManager!
     static var shared:WallpaperManager {get {current!} set {current=newValue}}
@@ -85,21 +98,31 @@ enum StoredSelection {case scene(String?)}
         let ticket=PlaybackSwitchTicket(id:beginCount,epoch:UInt64(beginCount),runtime:runtime)
         playbackSwitch.pending=Pending(selection:Selection(ticket:ticket));return ticket
     }
+    func requestDiagnosticPlayback(reference: WallpaperReference, runtime: Runtime,
+                                   prepare: (WallpaperPlaybackSequence.Pending) -> Bool) -> PlaybackSwitchTicket? {
+        let ticket = beginPlaybackIntent(runtime: runtime)
+        let pending = WallpaperPlaybackSequence.Pending(ticket: ticket)
+        libraryPlaybackSequence.pending = pending
+        return prepare(pending) ? ticket : nil
+    }
     func switchFailed(_ ticket:PlaybackSwitchTicket,reason:String) {
         cancelCount += 1
         if playbackSwitch.pending?.selection.ticket == ticket {playbackSwitch.pending=nil}
     }
-''' + method(manager, '    func acceptsLibraryPlayback(') + '\n' + method(manager, '    func claimScenePlaybackIntent(') + r'''
+''' + method(manager, '    func acceptsLibraryPlayback(') + '\n' + method(manager, '    func claimScenePlaybackIntent(') + '\n' + method(manager, '    func setSceneWallpaper(') + r'''
 }
 @MainActor final class SteamWorkshopService {
     static var current:SteamWorkshopService!
     static var shared:SteamWorkshopService {get {current!} set {current=newValue}}
     var requestLibraryPlayback:((WallpaperReference)->Void)?
-    var prepareScenePlaybackIntent:((String,Bool,WallpaperPlaybackSequence.Pending?)->(intentEpoch:UInt64,isCurrent:()->Bool,cancel:()->Void)?)?
+    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> ScenePlaybackPreparation?)?
     var webLaunchIntentGeneration:UInt64=7
     var statusMessage="",downloadError:String?,cleared:[String]=[]
     var admissionCalls=0,rejectAdmission=false
     var beforeReferences:(()->Void)?
+    var duringMark:(()->Void)?
+    var marked:[String]=[]
+    func markLaunchPending(recordID: String) { marked.append(recordID); duringMark?() }
     weak var lastLease:Lease?
 ''' + method(reclamation, '    struct SceneSourceAdmission {') + r'''
     func sceneSourceAdmission(for record:SteamWorkshopDownloadRecord) throws -> SceneSourceAdmission {
@@ -108,14 +131,13 @@ enum StoredSelection {case scene(String?)}
         let lease=Lease();lastLease=lease
         return .init(source:.init(rootURL:URL(fileURLWithPath:"/approved/"+record.id)),resourceLifetime:lease)
     }
-    func scenePropertyOverrides(for record:SteamWorkshopDownloadRecord)->[String:SceneUserPropertyValue]{[:]}
-    func sceneShortcutConfiguration(for record:SteamWorkshopDownloadRecord)->ScenePlaybackShortcutConfiguration{.empty}
-    func scenePresentation(for record:SteamWorkshopDownloadRecord)->ScenePlaybackPresentation{.init()}
+    func scenePropertyOverrides(for record:SteamWorkshopDownloadRecord)->[String:SceneUserPropertyValue]{["shared": .init(value: 11)]}
+    func sceneShortcutConfiguration(for record:SteamWorkshopDownloadRecord)->ScenePlaybackShortcutConfiguration{.init(bindings: 2)}
+    func scenePresentation(for record:SteamWorkshopDownloadRecord)->ScenePlaybackPresentation{.init(zoom: 130)}
     func withResolvedSceneTexturePropertyReferences(for record:SteamWorkshopDownloadRecord,
-        perform:([String:ScenePlaybackTextureReference])->Void) {beforeReferences?();perform([:])}
+        perform:([String:ScenePlaybackTextureReference])->Void) {beforeReferences?();perform(["shared": .init(path: "user")])}
     func clearLaunchPending(matching id:String){cleared.append(id)}
 }
-@MainActor final class Observed {var requests:[SteamWorkshopScenePlaybackRequest]=[]}
 @main enum Probe {
     @MainActor static func main() throws {
         func connect(_ service:SteamWorkshopService,_ manager:WallpaperManager) {
@@ -129,58 +151,96 @@ enum StoredSelection {case scene(String?)}
             }
         }
         let record=SteamWorkshopDownloadRecord(id:"123",title:"authored",contentType:.scene)
-        let service=SteamWorkshopService(),manager=WallpaperManager(),observed=Observed()
+        let service=SteamWorkshopService(),manager=WallpaperManager()
         connect(service,manager)
-        let observer=NotificationCenter.default.addObserver(forName:.steamWorkshopSceneReadyToRender,
-            object:nil,queue:nil) {note in MainActor.assumeIsolated {
-                if let request=note.userInfo?["request"] as? SteamWorkshopScenePlaybackRequest {
-                    observed.requests.append(request)
-                }
-            }}
-        defer {NotificationCenter.default.removeObserver(observer)}
+        let daemon=SceneDaemonClient.shared
         service.requestSceneRender(record)
         let ticket=manager.playbackSwitch.pending!.selection.ticket
         var checks:[String:Bool]=[:]
-        checks["sourceAdmissionPublishesWithoutMigrationTask"]=service.admissionCalls == 1 && observed.requests.count == 1
-        checks["publishedSourceAndLifetimeAreCurrent"]=observed.requests.first?.source?.rootURL.path == "/approved/123"
-            && observed.requests.first?.rootURL == observed.requests.first?.source?.rootURL
-            && observed.requests.first?.resourceLifetime != nil && service.lastLease != nil && service.downloadError == nil
+        checks["sourceAdmissionPublishesWithoutMigrationTask"]=service.admissionCalls == 1 && daemon.receipts.count == 1
+        checks["publishedSourceAndLifetimeAreCurrent"]=daemon.receipts.first?.request.source?.rootURL.path == "/approved/123"
+            && daemon.receipts.first?.request.rootURL == daemon.receipts.first?.request.source?.rootURL
+            && daemon.receipts.first?.lifetime != nil && service.lastLease != nil && service.downloadError == nil
+        let first = daemon.receipts.first?.request
+        checks["completeAuthoredPayloadAndExistingLaunchMarker"] = first?.propertyOverrides["shared"]?.value == 11
+            && first?.propertyOverrides["preset"]?.value == 3 && first?.userPropertyTextures["shared"]?.path == "user"
+            && first?.userPropertyTextures["preset"]?.path == "preset-only" && first?.userShortcuts.bindings == 2
+            && first?.presentation.zoom == 130 && first?.requiredUserTextureKeys == [] && service.marked == ["123"]
         service.requestSceneRender(record,newSelection:false)
         checks["sameTicketReprepareKeepsIntent"]=manager.beginCount == 1 && manager.cancelCount == 0
-            && manager.playbackSwitch.pending?.selection.ticket == ticket && observed.requests.count == 2
-            && observed.requests.allSatisfy {$0.intentEpoch == ticket.epoch}
+            && manager.playbackSwitch.pending?.selection.ticket == ticket && daemon.receipts.count == 2
+            && daemon.receipts.allSatisfy {$0.ticket == ticket}
         let oldPending=manager.libraryPlaybackSequence.pending!
-        let beforeUIReentry=observed.requests.count
+        let beforeUIReentry=daemon.receipts.count
         service.beforeReferences={
             service.beforeReferences=nil
             service.requestLibraryPlayback?(.init(provider:.steamWorkshop,sourceID:"456"))
         }
         service.requestSceneRender(record,newSelection:false)
-        checks["UIReentryPublishesOnlyNewSource"]=observed.requests.count == beforeUIReentry + 1
-            && observed.requests.last?.recordID == "456" && observed.requests.last?.rootURL.path == "/approved/456"
-            && observed.requests.last?.source?.rootURL == observed.requests.last?.rootURL
-            && observed.requests.last?.intentEpoch == manager.libraryPlaybackSequence.pending?.ticket.epoch
+        checks["UIReentryPublishesOnlyNewSource"]=daemon.receipts.count == beforeUIReentry + 1
+            && daemon.receipts.last?.request.recordID == "456" && daemon.receipts.last?.request.rootURL.path == "/approved/456"
+            && daemon.receipts.last?.request.source?.rootURL == daemon.receipts.last?.request.rootURL
+            && daemon.receipts.last?.ticket == manager.libraryPlaybackSequence.pending?.ticket
         let admissionsBeforeStale=service.admissionCalls
-        let publicationsBeforeStale=observed.requests.count
+        let publicationsBeforeStale=daemon.receipts.count
         checks["staleLibraryPendingCannotReadOrPublishSource"] = !service.requestSceneRender(record,libraryPending:oldPending)
-            && service.admissionCalls == admissionsBeforeStale && observed.requests.count == publicationsBeforeStale
-        let publishedBeforeChange=observed.requests.count
+            && service.admissionCalls == admissionsBeforeStale && daemon.receipts.count == publicationsBeforeStale
+        let publishedBeforeChange=daemon.receipts.count
         let changed=SteamWorkshopService(),changedManager=WallpaperManager()
         connect(changed,changedManager)
         changed.beforeReferences={_ = changedManager.beginPlaybackIntent(runtime:.scene)}
         changed.requestSceneRender(record)
-        checks["synchronousIntentChangeCannotPublishStaleSource"]=observed.requests.count == publishedBeforeChange
+        checks["synchronousIntentChangeCannotPublishStaleSource"]=daemon.receipts.count == publishedBeforeChange
             && changedManager.cancelCount == 0 && changed.lastLease == nil
         let rejected=SteamWorkshopService(),rejectedManager=WallpaperManager()
         connect(rejected,rejectedManager);rejected.rejectAdmission=true
         rejected.requestSceneRender(record)
-        checks["sourceAdmissionFailureClearsOnlyPendingIntent"]=observed.requests.count == publishedBeforeChange
+        checks["sourceAdmissionFailureClearsOnlyPendingIntent"]=daemon.receipts.count == publishedBeforeChange
             && rejected.downloadError != nil && rejected.cleared == [record.id] && rejectedManager.cancelCount == 1
+        let reentered = SteamWorkshopService(), reenteredManager = WallpaperManager()
+        connect(reentered, reenteredManager)
+        reentered.duringMark = {
+            reentered.duringMark = nil
+            reentered.requestLibraryPlayback?(.init(provider: .steamWorkshop, sourceID: record.id))
+        }
+        let beforeSameRecord = daemon.receipts.count
+        reentered.requestSceneRender(record)
+        checks["launchMarkerSynchronousSameRecordSelectionRechecksOriginalTicket"] =
+            reenteredManager.beginCount == 2 && reentered.marked == [record.id, record.id]
+            && daemon.receipts.count == beforeSameRecord + 1
+            && daemon.receipts.last?.ticket == reenteredManager.libraryPlaybackSequence.pending?.ticket
+        let committed = daemon.receipts.last!.ticket
+        reenteredManager.playbackSwitch.committed = .init(ticket: committed)
+        reenteredManager.playbackSwitch.pending = nil
+        reenteredManager.libraryPlaybackSequence.pending = nil
+        let beforeCommittedReload = daemon.receipts.count
+        reentered.requestSceneRender(record, newSelection: false)
+        checks["committedReloadDoesNotClaimNewPlaybackIntent"] = reenteredManager.beginCount == 2
+            && daemon.receipts.count == beforeCommittedReload + 1 && daemon.receipts.last?.ticket == committed
+        reentered.prepareScenePlaybackIntent = nil
+        let beforeUnconnected = reentered.admissionCalls
+        checks["withoutConnectedProductNoAdmission"] = !reentered.requestSceneRender(record, newSelection: false)
+            && reentered.admissionCalls == beforeUnconnected && daemon.receipts.count == beforeCommittedReload + 1
+        let diagnostic = SteamWorkshopService(), diagnosticManager = WallpaperManager()
+        connect(diagnostic, diagnosticManager)
+        let sceneRoot = URL(fileURLWithPath: "/chosen-diagnostic-sample")
+''' + method(debug, '            func postScene()') + r'''
+        let beforeDiagnostic = daemon.receipts.count
+        postScene()
+        checks["diagnosticSceneUsesOneOriginalTicketWithTheExplicitSampleRoot"] =
+            diagnosticManager.beginCount == 1 && daemon.receipts.count == beforeDiagnostic + 1
+            && daemon.receipts.last?.ticket == diagnosticManager.libraryPlaybackSequence.pending?.ticket
+            && daemon.receipts.last?.request.rootURL == sceneRoot
+            && daemon.receipts.last?.request.recordID == "debug-isolation-scene"
+        diagnostic.prepareScenePlaybackIntent = nil
+        postScene()
+        checks["unconfiguredDiagnosticDoesNotStartAnIntent"] = diagnosticManager.beginCount == 1
+            && daemon.receipts.count == beforeDiagnostic + 1
         print(String(decoding:try JSONSerialization.data(withJSONObject:checks),as:UTF8.self))
     }
 }
 '''
-        self.assertEqual(len(compile_run(self, text, [SOURCE, scene])), 7)
+        self.assertEqual(len(compile_run(self, text, [SOURCE, scene])), 13)
 
     def test_real_metadata_marker_and_same_actor_lease(self):
         reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()

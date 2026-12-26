@@ -15,6 +15,7 @@ class SteamPlaybackLifetimeTests(unittest.TestCase):
         storage = (ipc / 'SceneDaemonClient+ScriptStorage.swift').read_text()
         reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopService+ScenePlayback.swift'
+        command = (ROOT / 'MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift').read_text()
         harness = r'''
 import AppKit
 struct SteamWorkshopScenePreset {
@@ -22,20 +23,16 @@ struct SteamWorkshopScenePreset {
     let values: [String:SceneUserPropertyValue] = [:]
     let textures: [String:ScenePlaybackTextureReference] = [:]
 }
-struct SceneUserPropertyValue {}
+nonisolated struct SceneUserPropertyValue: Equatable, Sendable {}
 enum WallpaperPlaybackSequence { struct Pending {} }
 enum WallpaperProvider { case steamWorkshop }
 struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
-struct ScenePlaybackTextureReference {}
-struct ScenePlaybackPresentation { init() {} }
+nonisolated struct ScenePlaybackTextureReference: Equatable, Sendable {}
+nonisolated struct ScenePlaybackPresentation: Equatable, Sendable {}
 // 真实形状见 WallpaperEngineCommand.swift；抽取的 stop/shutdown 路径会构造
 // .failed(String) 等分支，stub 枚举必须承接这些调用点。
 enum ScenePlaybackTextureUpdateOutcome { case applied, failed(String), superseded, unavailable }
-struct ScenePlaybackLoadRequest {
-    let rootURL: URL
-    let recordID: String?
-    var source: ScenePlaybackSource? = nil
-}
+''' + method(command, 'nonisolated struct ScenePlaybackLoadRequest:') + r'''
 struct ScenePreparedCallbackPropertyReachability: Decodable {
     struct Source: Decodable { let rootPath: String }
     let source: Source
@@ -55,7 +52,6 @@ struct Backoff { mutating func reset() {} }
 extension Notification.Name {
     static let sceneWallpaperLaunchStateDidChange = Notification.Name("launch")
     static let sceneWallpaperFirstFrameDidPresent = Notification.Name("first-frame")
-    static let steamWorkshopSceneReadyToRender = Notification.Name("render")
 }
 @MainActor final class SceneDaemonClient {
     var warmSessionPending = false
@@ -186,9 +182,7 @@ struct SteamWorkshopDownloadMetadataSnapshot: Codable {
 }
 @MainActor final class SteamWorkshopService {
     var requestLibraryPlayback:((WallpaperReference)->Void)?
-    var prepareScenePlaybackIntent:((String,Bool,WallpaperPlaybackSequence.Pending?)->(intentEpoch:UInt64,isCurrent:()->Bool,cancel:()->Void)?)? = { _,_,_ in
-        (intentEpoch:1,isCurrent:{true},cancel:{})
-    }
+    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> ScenePlaybackPreparation?)?
     var webLaunchIntentGeneration: UInt64 = 0
     var removingDownloadIDs: Set<String> = []
     let steamLibraryVersionLeaseRegistry = SteamWorkshopLibraryVersionLeaseRegistry()
@@ -232,16 +226,13 @@ struct SteamWorkshopDownloadMetadataSnapshot: Codable {
         let record = SteamWorkshopDownloadRecord(id: "123456", title: "fixture", folderURL: folder)
         let daemon = SceneDaemonClient()
         var loads = 0
-        let observer = NotificationCenter.default.addObserver(forName: .steamWorkshopSceneReadyToRender,
-            object: nil, queue: nil) { note in
-            MainActor.assumeIsolated {
-                let request = note.userInfo!["request"] as! SteamWorkshopScenePlaybackRequest
-                daemon.retainResourceLifetime(request.resourceLifetime, rootURL: request.rootURL, recordID: request.recordID, source: request.source)
-                daemon.pendingIntent = ScenePlaybackLoadRequest(rootURL: request.rootURL, recordID: request.recordID, source: request.source)
+        service.prepareScenePlaybackIntent = { _, _, _ in
+            ScenePlaybackPreparation(isCurrent: { true }, cancel: {}, submit: { request, lifetime in
+                daemon.retainResourceLifetime(lifetime, rootURL: request.rootURL, recordID: request.recordID, source: request.source)
+                daemon.pendingIntent = request
                 loads += 1
-            }
+            })
         }
-        defer { NotificationCenter.default.removeObserver(observer) }
         try daemon.startProcess()
         service.requestSceneRender(record, libraryPending:.init())
         precondition(leases.protectedStorageIdentities() == [identity])

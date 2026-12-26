@@ -103,10 +103,10 @@ final class SteamWorkshopService: ObservableObject {
     var cancelWebProcessPreparation: (() -> Void)?
     var webLaunchPreparationTask: Task<Void, Never>?
     var submitImportedVideo: ImportedVideoPlaybackSubmission?
-    /// Claims the product selection before asynchronous Scene resource lookup.
     /// Waits for exact product tickets to release Scene download resources.
     var prepareSceneDownloadRemoval: ((String, @escaping (Bool) -> Void) -> Void)?
-    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> (intentEpoch: UInt64, isCurrent: () -> Bool, cancel: () -> Void)?)?
+    /// Claims the product selection before reading Scene resources.
+    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> ScenePlaybackPreparation?)?
 
     @discardableResult
     func advanceWebLaunchIntentGeneration() -> UInt64 {

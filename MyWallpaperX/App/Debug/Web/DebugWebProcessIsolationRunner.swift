@@ -542,9 +542,16 @@ enum DebugWebProcessIsolationRunner {
             expectedChecks = 33
             let sceneRoot = URL(fileURLWithPath: args[index + 1])
             func postScene() {
-                NotificationCenter.default.post(name: .steamWorkshopSceneReadyToRender, object: nil,
-                    userInfo: ["request": SteamWorkshopScenePlaybackRequest(rootURL: sceneRoot,
-                        propertyOverrides: [:], userPropertyTextures: [:], recordID: "debug-isolation-scene", resourceLifetime: nil)])
+                guard let prepare = SteamWorkshopService.shared.prepareScenePlaybackIntent else { return }
+                let recordID = "debug-isolation-scene"
+                _ = WallpaperManager.shared.requestDiagnosticPlayback(reference: .init(provider: .steamWorkshop, sourceID: recordID),
+                                                                     runtime: .scene) { pending in
+                    guard let preparation = prepare(recordID, true, pending),
+                          preparation.isCurrent() else { return false }
+                    preparation.submit(.init(rootURL: sceneRoot, propertyOverrides: [:], userPropertyTextures: [:],
+                                             recordID: recordID), nil)
+                    return true
+                }
             }
             func sceneCommitted() -> Bool {
                 WallpaperManager.shared.activeWallpaperRuntime == .scene

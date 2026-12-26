@@ -124,7 +124,6 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
 
     def test_product_request_uses_single_transaction_and_native_presentation(self) -> None:
         configure = function_body(self.coordinator, "static func configure(")
-        self.assertIn("manager.setSceneWallpaper(", configure)
         self.assertNotIn("SceneDesktopWallpaperHost.shared", configure)
         self.assertNotIn("sceneHandoff", self.coordinator)
         self.assertNotIn("postWallpaperRuntimeWillSwitch", self.coordinator)

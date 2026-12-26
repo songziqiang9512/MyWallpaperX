@@ -53,9 +53,6 @@ struct PlaybackResourceLifetime {}
 enum WallpaperPlaybackSequence { struct Pending {} }
 enum WallpaperProvider { case steamWorkshop }
 struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
-extension Notification.Name {
-    static let steamWorkshopSceneReadyToRender = Self("own-selection-probe-request")
-}
 @MainActor final class SteamWorkshopService {
     nonisolated static func loadWebProjectRootStatic(for record: SteamWorkshopDownloadRecord) -> [String:Any]? {
         loadWebProjectRootStatic(projectFileURL:record.folderURL.appendingPathComponent("project.json"))
@@ -73,10 +70,7 @@ extension Notification.Name {
     var scenePropertyRenderTask: Task<Void, Never>?
     var webLaunchIntentGeneration: UInt64 = 0
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
-    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) ->
-        (intentEpoch: UInt64, isCurrent: () -> Bool, cancel: () -> Void)?)? = { _,_,_ in
-            (intentEpoch:1,isCurrent:{true},cancel:{})
-        }
+    var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> ScenePlaybackPreparation?)?
     init() { defaults = UserDefaults(suiteName: suiteName)! }
     func cleanup() { defaults.removePersistentDomain(forName: suiteName); defaults.synchronize() }
     // Controlled source admission; playback runs its real synchronous method.
@@ -132,7 +126,7 @@ extension Notification.Name {
     func preparedCallbackPropertyKeys(for recordID: String, source: ScenePreparedCallbackPropertyReachability.Source?) -> Set<String> { [] }
 }
 @MainActor final class RequestSpy {
-    var requests: [SteamWorkshopScenePlaybackRequest] = []
+    var requests: [ScenePlaybackLoadRequest] = []
 }
 @main enum SelectionProbe {
     @MainActor static func main() async throws {
@@ -162,13 +156,11 @@ extension Notification.Name {
             == preset.values["cover"])
         let bookmarkKey = "SteamWorkshop.scenePropertyBookmarks.own.cover"
         let spy = RequestSpy()
-        let observer = NotificationCenter.default.addObserver(
-            forName: .steamWorkshopSceneReadyToRender, object: nil, queue: nil
-        ) { note in
-            guard let request = note.userInfo?["request"] as? SteamWorkshopScenePlaybackRequest else { return }
-            MainActor.assumeIsolated { spy.requests.append(request) }
+        service.prepareScenePlaybackIntent = { _, _, _ in
+            ScenePlaybackPreparation(isCurrent: { true }, cancel: {}, submit: { request, _ in
+                spy.requests.append(request)
+            })
         }
-        defer { NotificationCenter.default.removeObserver(observer) }
         func outcomeLabel(_ outcome: ScenePlaybackTextureUpdateOutcome?) -> String {
             guard let outcome else { return "pending" }
             switch outcome {
@@ -803,6 +795,7 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
             "nonisolated struct ScenePlaybackTextureUpdate:",
             "nonisolated enum ScenePlaybackTextureUpdateOutcome:",
             "nonisolated struct ScenePlaybackPresentation:",
+            "nonisolated struct ScenePlaybackLoadRequest:",
         ])
         runtime = (SCENE_ROOT / "Runtime/IPC/SceneDaemonRuntime.swift").read_text()
         resolve = method_body(runtime, "private static func resolveTextureURLs(")

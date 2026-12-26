@@ -6,8 +6,6 @@ extension Notification.Name {
     static let appOpenSettingsRequested = Notification.Name("AppOpenSettingsRequested")
     /// 当前播放视频路径变化（在线已下载项播放态同步）
     static let pixabayDownloadsPlaybackPathDidChange = Notification.Name("PixabayDownloadsPlaybackPathDidChange")
-    /// Steam 工坊 Scene 播放请求携带已接纳的选择和资源使用期。
-    static let steamWorkshopSceneReadyToRender = Notification.Name("SteamWorkshopSceneReadyToRender")
     /// Steam 创意工坊 Scene 下载入库完成，由装配层触发 daemon 预热（best-effort）
     static let steamWorkshopSceneDownloadCompleted = Notification.Name("SteamWorkshopSceneDownloadCompleted")
     /// 图片库请求将某张图片设为系统壁纸，由 MainWindowCoordinator 统一执行运行时切换和停播收尾
