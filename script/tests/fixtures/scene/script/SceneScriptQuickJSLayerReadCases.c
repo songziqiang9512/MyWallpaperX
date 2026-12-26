@@ -165,6 +165,10 @@ static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
         fixture->failures++; return;
     }
     fixture->failures += mwx_fixture_configure_layers(domain);
+    const char *initial = "{\"marker\":71}";
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_initial_configuration(
+        domain, 1, initial, strlen(initial), fixture->diagnostic, sizeof(fixture->diagnostic)) == MWX_SCENE_QUICKJS_OK,
+        "retirement initial seed", fixture->diagnostic);
     const char *source =
         "let first,moved;export function update(phase){"
         "const index=(x)=>thisScene.getLayerIndex(x);let success=true;"
@@ -181,7 +185,11 @@ static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
         "}else if(phase===2){"
         "success=index('C1')===0&&index('anchor')===1&&index(moved)===0;"
         "thisScene.destroyLayer(moved);if(index(moved)!==0)throw Error('destroy must remain deferred');"
-        "}else success=index('C1')===-1&&index(moved)===-1&&index(1)===-1&&index('anchor')===0;"
+        "if(thisScene.getInitialLayerConfig(0)?.marker!==71||thisScene.getInitialLayerConfig('C1')?.marker!==71)"
+        "throw Error('initial catalog changed before retirement');"
+        "}else success=index('C1')===-1&&index(moved)===-1&&index(1)===-1&&index('anchor')===0&&"
+        "thisScene.getInitialLayerConfig('C1')===null&&thisScene.getInitialLayerConfig(moved)===null&&"
+        "thisScene.getInitialLayerConfig(0)===null;"
         "return success?phase:-phase;};";
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
         domain, source, strlen(source), 231, fixture->diagnostic, sizeof(fixture->diagnostic));
@@ -212,7 +220,10 @@ static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
         const char *foreign = "export function update(v){const s=shared.indexNamespace;"
             "if(s.getLayerIndex('anchor')!==-1||s.getLayerIndex(0)!==-1||"
             "s.getLayerIndex(thisLayer)!==-1||thisScene.getLayerIndex(shared.indexForeignLayer)!==-1)"
-            "throw Error('borrowed owner or handle gained authority');return v;}";
+            "throw Error('borrowed owner or handle gained authority');"
+            "if(thisScene.getInitialLayerConfig(shared.indexForeignLayer)!==null)throw Error('foreign initial handle');"
+            "try{s.getInitialLayerConfig(0);}catch(e){if(e instanceof TypeError)return v;throw e;}"
+            "throw Error('foreign initial namespace');}";
         MWXSceneQuickJSOwner *peer = mwx_scene_quickjs_owner_create(
             domain, foreign, strlen(foreign), 232, fixture->diagnostic, sizeof(fixture->diagnostic));
         fixture->failures += mwx_fixture_check(peer != NULL, "index operand peer", fixture->diagnostic);
@@ -240,12 +251,24 @@ static void check_layer_index_exact_names(MWXSceneScriptQuickJSFixture *fixture)
         fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_descriptor(domain, slot,
             100 + slot, 0, 0, names[slot], strlen(names[slot]), origin, size, d, n) == MWX_SCENE_QUICKJS_OK,
             "exact-name layer", d);
+        char initial[96];
+        int bytes = snprintf(initial, sizeof(initial), "{\"rank\":%u,\"nested\":{\"marker\":93}}", slot);
+        fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_initial_configuration(
+            domain, slot, initial, (size_t)bytes, d, n) == MWX_SCENE_QUICKJS_OK, "exact-name seed", d);
     }
     const char *source =
         "export function update(){const s=thisScene; const one=s.getLayer(0);const duplicate=s.getLayer(2);"
         "s.sortLayer(duplicate,0);if(s.getLayer('é').id!==one.id||s.getLayer(0).id!==duplicate.id)"
         "throw Error('name and render order lost original selection');"
         "const names=s.getLayerIndex('é')===1&&s.getLayerIndex('e\\u0301')===2&&s.getLayerIndex('')===3;"
+        "const c=s.getInitialLayerConfig('é');c.nested.marker=7;"
+        "const copy=s.getInitialLayerConfig('é');"
+        "if(c===copy||copy.nested.marker!==93||copy.rank!==0||s.getInitialLayerConfig(0).rank!==2||"
+        "s.getInitialLayerConfig('e\\u0301').rank!==1||s.getInitialLayerConfig('').rank!==3||"
+        "s.getInitialLayerConfig(one).rank!==0)throw Error('initial catalog read');"
+        "for(const bad of ['É','é\\0tail',100,-1,NaN,Infinity,.5,2**31,17n,Symbol(),null,new Number(0),"
+        "{get id(){throw Error('no id access');}},new Proxy(one,{})])"
+        "if(s.getInitialLayerConfig(bad)!==null)throw Error('invalid initial selector');"
         "return Number(names&&s.getLayerIndex(one)===1&&s.getLayerIndex(0)===0&&s.getLayerIndex(100)===-1);}";
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(domain, source, strlen(source), 233, d, n);
     fixture->failures += mwx_fixture_check(owner != NULL, "exact-name author", d);

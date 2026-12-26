@@ -64,24 +64,18 @@ static JSValue get_initial_layer_config(
     JSContext *context, JSValueConst this_value, int argc,
     JSValueConst *argv, int magic, void *opaque
 ) {
+    (void)this_value; (void)magic;
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_bound_handle_owner(context, opaque, false);
     if (!mwx_scene_quickjs_layer_callback_owns(owner) || argc != 1)
         return JS_ThrowTypeError(context, "getInitialLayerConfig expects one layer");
-    JSValue layer = JS_UNDEFINED;
+    MWXSceneQuickJSLayerRecord *record;
     if (JS_IsString(argv[0]) || JS_IsNumber(argv[0])) {
-        if (JS_IsNumber(argv[0])) {
-            double index = 0;
-            if (JS_ToFloat64(context, &index, argv[0]) < 0) return JS_EXCEPTION;
-            if (!isfinite(index) || floor(index) != index || index < 0 || index > INT32_MAX)
-                return JS_NULL;
-        }
-        layer = get_layer(context, this_value, argc, argv, magic, opaque);
-        if (JS_IsException(layer)) return layer;
+        const int32_t storage = layer_storage_for_selector(context, owner->domain, argv[0]);
+        if (storage == LAYER_LOOKUP_EXCEPTION) return JS_EXCEPTION;
+        record = storage < 0 ? NULL : &owner->domain->layers[storage];
     } else {
-        layer = JS_DupValue(context, argv[0]);
+        record = mwx_scene_quickjs_layer_resolve_layer_argument(context, owner, argv[0]);
     }
-    MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_resolve_layer_argument(context, owner, layer);
-    JS_FreeValue(context, layer);
     if (record == NULL) return JS_NULL;
     if (record->initial_configuration == NULL) {
         if (record->dynamic)
