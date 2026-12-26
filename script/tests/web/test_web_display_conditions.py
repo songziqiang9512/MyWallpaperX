@@ -125,6 +125,53 @@ enum Harness {
         }
         let renamedDefinition = combo("configuration")
         let service = SteamWorkshopService()
+        func textConditions(_ url: String, _ path: String) -> SteamWorkshopService.WebDisplayConditionInputs {
+            var values = values
+            values["customurl"] = .string(url)
+            values["path"] = .string(path)
+            return .init(values: values, comboTextValues: [:])
+        }
+        let legal = textConditions("https://author.test", "Cafe\u{301}😀")
+        let plain = textConditions("not a URL", "Café😀")
+        func textDefinition(_ condition: String?, _ options: [SteamWorkshopWebPropertyOption] = [])
+            -> SteamWorkshopWebPropertyDefinition {
+            .init(key: "dependent", title: "Test", kind: .combo, runtimeType: "combo", order: 0,
+                minimumValue: nil, maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
+                displayCondition: condition, directoryMode: nil, fileType: nil, defaultValue: .string("basic"), options: options)
+        }
+        func shown(_ condition: String, _ input: SteamWorkshopService.WebDisplayConditionInputs) -> Bool {
+            service.shouldDisplayWebProperty(textDefinition(condition), inputs: input)
+        }
+        let official = #"customurl.value.startsWith("https://")"#
+        result["webStandaloneTextPredicateControls"] = shown(official, legal) && !shown(official, plain)
+            && !shown(#"!customurl.value.startsWith("https://")"#, legal)
+            && shown(#"!customurl.value.startsWith("https://")"#, plain)
+            && !shown(#"path.value.includes("Café")"#, legal) && shown(#"path.value.includes("Café")"#, plain)
+            && shown(#"path.value.endsWith("😀")"#, legal) && !shown(#"path.value.endsWith("☀")"#, legal)
+            && shown(#"path.value.includes("")"#, plain)
+            && !shown(#"path.value.includes("fé")"#, legal)
+            && !shown(#"path.value.startsWith("Café")"#, legal)
+            && shown(#"path.value.endsWith("")"#, legal)
+        let textMethods = [
+            #"customurl.value.startsWith("x", 1)"#, #"customurl.value.indexOf("x")"#,
+            #"window.value.constructor("x")"#, #"missing.value.startsWith("x")"#,
+            #"amount.value.startsWith("10")"#, #"false && customurl.value.startsWith("https://")"#,
+            #"path.value.includes("Caf\u00e9")"#, #"path.value.text.includes("x")"#,
+            #"path.value.includes("not?")"#, #"path.value.includes("letter=1")"#,
+        ]
+        result["webStandaloneUnsupportedRemainsVisible"] = textMethods.allSatisfy { shown($0, plain) }
+            && !shown("false && enabled.value == true", plain)
+            && SteamWorkshopService.evaluateWebDisplayCondition(official, inputs: plain)
+            && SteamWorkshopService.WebDisplayConditionProgram(official).referencedPropertyKeys.isEmpty
+        let item = textDefinition(nil, [.init(label: "Basic", value: .string("basic"), displayCondition: nil),
+                                        .init(label: "URL", value: .string("url"), displayCondition: official)])
+        result["webStandalonePreservesOptionsAndRefresh"] =
+            service.visibleWebPropertyOptions(for: item, inputs: plain).map(\.label) == ["Basic", "URL"]
+            && service.visibleWebPropertyOptions(for: item, inputs: legal).map(\.label) == ["Basic", "URL"]
+            && !service.shouldRefreshFullWebPropertyPayload(afterUpdating: "customurl",
+                projectRoot: ["general": ["properties": ["dependent": ["condition": official]]]])
+            && !service.shouldRefreshFullWebPropertyPayload(afterUpdating: "customurl",
+                projectRoot: ["general": ["properties": ["dependent": ["options": [["value": "url", "condition": official]]]]]])
         result["suppressionUsesNormalizedKeysOnly"] = [" FPS ", "userID", "supportsAudioProcessing", "internal", "showDebugStats"]
             .allSatisfy { service.shouldSuppressNoisyWebPropertyControl(combo($0)) }
             && ["fpsCounter", "userID2", "internal2", "showHUD", "帧率"].allSatisfy { !service.shouldSuppressNoisyWebPropertyControl(combo($0)) }
@@ -552,6 +599,15 @@ class WebDisplayConditionTests(unittest.TestCase):
         ]:
             with self.subTest(name=name):
                 self.assertTrue(result[name])
+
+    def test_web_standalone_text_predicates_hide_panel_rows_only(self) -> None:
+        completed = subprocess.run(
+            [str(self.binary)], check=True, capture_output=True, text=True,
+        )
+        result = json.loads(completed.stdout)
+        self.assertTrue(result["webStandaloneUnsupportedRemainsVisible"])
+        self.assertTrue(result["webStandaloneTextPredicateControls"])
+        self.assertTrue(result["webStandalonePreservesOptionsAndRefresh"])
 
 
 class SceneDisplayConditionProjectionTests(unittest.TestCase):

@@ -216,6 +216,6 @@ extension SteamWorkshopService {
         inputs: @autoclosure () -> WebDisplayConditionInputs
     ) -> Bool {
         guard let condition = definition.displayCondition else { return true }
-        return Self.evaluateWebDisplayCondition(condition, inputs: inputs())
+        return Self.evaluateWebPanelDisplayCondition(condition, inputs: inputs())
     }
 }

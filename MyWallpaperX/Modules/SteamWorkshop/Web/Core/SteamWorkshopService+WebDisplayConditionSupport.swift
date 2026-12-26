@@ -81,6 +81,52 @@ extension SteamWorkshopService {
         return evaluateWebDisplayCondition(tokens: tokens, inputs: inputs())
     }
 
+    nonisolated static func evaluateWebPanelDisplayCondition(
+        _ condition: String,
+        inputs: @autoclosure () -> WebDisplayConditionInputs
+    ) -> Bool {
+        guard let tokens = webDisplayConditionTokens(condition) else { return true }
+        if tokens.last == .rightParen,
+           let predicate = WebDisplayTextPredicate(tokens: tokens) { return predicate.evaluate(inputs()) }
+        return evaluateWebDisplayCondition(tokens: tokens, inputs: inputs())
+    }
+
+    /// One standalone Web author text predicate. Keep the shared Scene
+    /// grammar and normal comparison path unchanged.
+    private nonisolated struct WebDisplayTextPredicate {
+        private enum Method: String { case startsWith, endsWith, includes }
+        let propertyKey: String
+        private let method: Method
+        private let argument: String
+        private let negated: Bool
+
+        init?(tokens: [WebDisplayConditionToken]) {
+            let start = tokens.first == .not ? 1 : 0
+            guard tokens.count == start + 4, case let .identifier(reference) = tokens[start],
+                  tokens[start + 1] == .leftParen, case let .string(argument) = tokens[start + 2],
+                  tokens[start + 3] == .rightParen, let dot = reference.lastIndex(of: "."),
+                  let method = Method(rawValue: String(reference[reference.index(after: dot)...])),
+                  !argument.contains("\\"), !argument.contains(where: { $0.isNewline }) else { return nil }
+            let receiver = reference[..<dot]
+            guard receiver.hasSuffix(".value"), receiver.utf8.count > ".value".utf8.count else { return nil }
+            self.propertyKey = String(receiver.dropLast(".value".count))
+            self.method = method
+            self.argument = argument
+            self.negated = start != 0
+        }
+
+        func evaluate(_ values: WebDisplayConditionInputs) -> Bool {
+            guard case let .string(text)? = values.values[propertyKey] else { return true }
+            let matches: Bool
+            switch method {
+            case .startsWith: matches = text.utf16.starts(with: argument.utf16)
+            case .endsWith: matches = text.utf16.suffix(argument.utf16.count).elementsEqual(argument.utf16)
+            case .includes: matches = argument.isEmpty || (text as NSString).range(of: argument, options: .literal).location != NSNotFound
+            }
+            return matches != negated
+        }
+    }
+
     private nonisolated static func webDisplayConditionTokens(
         _ condition: String
     ) -> [WebDisplayConditionToken]? {
