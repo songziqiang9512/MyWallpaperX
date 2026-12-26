@@ -12,20 +12,14 @@ nonisolated struct SceneParticlePositionOscillation: Sendable {
 }
 
 nonisolated struct SceneParticleOperatorBlendPlan: Sendable {
-    let hasBlendIn: Bool
-    let blendInStart: Double
-    let blendInEnd: Double
-    let hasBlendOut: Bool
-    let blendOutStart: Double
-    let blendOutEnd: Double
+    let blendIn: SceneParticleLifeRamp?
+    let blendOut: SceneParticleLifeRamp?
 
     nonisolated init(_ value: SceneParticleOperator) {
-        hasBlendIn = value.blendInStart != nil || value.blendInEnd != nil
-        blendInStart = value.blendInStart ?? 0
-        blendInEnd = value.blendInEnd ?? 0
-        hasBlendOut = value.blendOutStart != nil || value.blendOutEnd != nil
-        blendOutStart = value.blendOutStart ?? 1
-        blendOutEnd = value.blendOutEnd ?? 1
+        blendIn = value.blendInStart != nil || value.blendInEnd != nil
+            ? .init(start: value.blendInStart ?? 0, end: value.blendInEnd ?? 0) : nil
+        blendOut = value.blendOutStart != nil || value.blendOutEnd != nil
+            ? .init(start: value.blendOutStart ?? 1, end: value.blendOutEnd ?? 1) : nil
     }
 }
 
@@ -302,19 +296,11 @@ nonisolated extension SceneParticleSimulator {
         _ life: Double
     ) -> Double {
         var result = 1.0
-        if plan.hasBlendIn {
-            result *= SceneParticleSimulationMath.changeAmount(
-                life,
-                plan.blendInStart,
-                plan.blendInEnd
-            )
+        if let blendIn = plan.blendIn {
+            result *= blendIn.amount(at: life)
         }
-        if plan.hasBlendOut {
-            result *= 1 - SceneParticleSimulationMath.changeAmount(
-                life,
-                plan.blendOutStart,
-                plan.blendOutEnd
-            )
+        if let blendOut = plan.blendOut {
+            result *= 1 - blendOut.amount(at: life)
         }
         return result
     }

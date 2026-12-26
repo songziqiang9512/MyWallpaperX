@@ -95,6 +95,8 @@ enum Harness {
             try printJSON(rotationSourceTypeResults())
         } else if CommandLine.arguments.dropFirst().first == "birth-scalar-safety" {
             try printJSON(birthScalarSafetyResults())
+        } else if CommandLine.arguments.dropFirst().first == "life-ramp-boundaries" {
+            try printJSON(lifeRampBoundaryResults())
         } else if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "simulation-rate" {
             try printJSON(simulationRateResults())
         } else if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "signed-drag" {
@@ -115,6 +117,75 @@ enum Harness {
         } else {
             try printJSON(syntheticResults())
         }
+    }
+
+    private static func lifeRampBoundaryResults() throws -> [String: Any] {
+        let windows: [(Double?, Double?, Double?, Double?, Double?, Double?)] = [
+            (nil, nil, nil, nil, nil, nil),
+            (0.25, 0.75, 0.25, 0.5, 0.5, 0.75),
+            (0.5, 0.5, 0.5, nil, nil, 0.75),
+            (0.75, 0.25, 0.75, 0.25, 0.625, 0.625),
+            (nil, 0.5, nil, 0.25, 0.75, nil),
+            (0.5, nil, 0, 0.5, nil, nil),
+        ]
+        func amount(_ life: Double, _ start: Double, _ end: Double) -> Double {
+            guard end > start else { return life > end ? 1 : 0 }
+            return min(max((life - start) / (end - start), 0), 1)
+        }
+        var rows: [[String: Any]] = []
+        for (index, window) in windows.enumerated() {
+            let (start, end, blendInStart, blendInEnd, blendOutStart, blendOutEnd) = window
+            func change(_ name: String, from: Any, to: Any) -> [String: Any] {
+                var result: [String: Any] = ["name": name, "startvalue": from, "endvalue": to]
+                if let start { result["starttime"] = start }
+                if let end { result["endtime"] = end }
+                return result
+            }
+            var oscillate: [String: Any] = ["name": "oscillatealpha",
+                "frequencymin": 0, "frequencymax": 0, "scalemin": 0.5, "scalemax": 0.5,
+                "phasemin": 0, "phasemax": 0]
+            if let blendInStart { oscillate["blendinstart"] = blendInStart }
+            if let blendInEnd { oscillate["blendinend"] = blendInEnd }
+            if let blendOutStart { oscillate["blendoutstart"] = blendOutStart }
+            if let blendOutEnd { oscillate["blendoutend"] = blendOutEnd }
+            let root: [String: Any] = [
+                "material": "p.json", "maxcount": 1,
+                "emitter": [["name": "boxrandom", "instantaneous": 1, "rate": 0,
+                    "distancemin": 0, "distancemax": 0]],
+                "initializer": [["name": "lifetimerandom", "min": 4, "max": 4],
+                    ["name": "alpharandom", "min": 1, "max": 1],
+                    ["name": "sizerandom", "min": 2, "max": 2],
+                    ["name": "colorrandom", "min": "255 255 255", "max": "255 255 255"]],
+                "operator": [change("alphachange", from: 1.0, to: 0.5),
+                    change("sizechange", from: 1.0, to: 2.0),
+                    change("colorchange", from: "1 1 1", to: "0 0.5 1"), oscillate],
+                "renderer": [["name": "sprite"]],
+            ]
+            let definition = try SceneParticleDefinitionParser().parse(root: root)
+            let simulator = SceneParticleSimulator(definition: definition, seed: 10, fixedTimeStep: 0.25)
+            for _ in 0..<15 {
+                simulator.advance(by: 0.25)
+                precondition(simulator.particles.count == 1)
+                let particle = simulator.particles[0]
+                let life = min(max(particle.age / particle.lifetime, 0), 1)
+                let fraction = amount(life, start ?? 0, end ?? 1)
+                var blend = 1.0
+                if blendInStart != nil || blendInEnd != nil {
+                    blend *= amount(life, blendInStart ?? 0, blendInEnd ?? 0)
+                }
+                if blendOutStart != nil || blendOutEnd != nil {
+                    blend *= 1 - amount(life, blendOutStart ?? 1, blendOutEnd ?? 1)
+                }
+                let alpha = particle.initialAlpha * (1 + (0.5 - 1) * fraction) * (1 + (0.5 - 1) * blend)
+                let size = particle.initialSize * (1 + (2 - 1) * fraction)
+                let color = particle.initialColor
+                    * (SIMD3<Double>(repeating: 1) + (SIMD3<Double>(0, 0.5, 1) - SIMD3(repeating: 1)) * fraction)
+                rows.append(["profile": index, "life": life,
+                    "actual": [particle.alpha, particle.size, particle.color.x, particle.color.y, particle.color.z],
+                    "expected": [alpha, size, color.x, color.y, color.z]])
+            }
+        }
+        return ["rows": rows]
     }
 
     private static func forceSafetyResults() throws -> [String: Any] {
@@ -4173,6 +4244,19 @@ class SceneParticleSimulatorTests(unittest.TestCase):
         self.assertAlmostEqual(doubled[1], 4.1)
         self.assertAlmostEqual(stacked[1], 8.2)
         self.assertEqual(self.results["inheritedBirthSizes"], [1, 3])
+
+    def test_life_ramp_defaults_steps_and_operator_blends(self) -> None:
+        rows = self.run_harness("life-ramp-boundaries")["rows"]
+        self.assertEqual(len(rows), 90)
+        for profile in range(6):
+            group = [row for row in rows if row["profile"] == profile]
+            self.assertEqual(len(group), 15)
+            for endpoint in (0.25, 0.5, 0.75):
+                self.assertTrue(any(abs(row["life"] - endpoint) < 1e-12 for row in group))
+            for row in group:
+                with self.subTest(profile=profile, life=row["life"]):
+                    for actual, expected in zip(row["actual"], row["expected"], strict=True):
+                        self.assertAlmostEqual(actual, expected, places=12)
 
     def test_change_angular_and_oscillation_operators_execute(self) -> None:
         self.assertEqual(self.results["operatorBirthAppearance"], [0.5, 4, 1, 1, 1])

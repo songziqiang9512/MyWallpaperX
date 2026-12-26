@@ -440,14 +440,4 @@ nonisolated enum SceneParticleSimulationMath {
         )
     }
 
-    static func changeAmount(
-        _ life: Double,
-        _ rawStart: Double?,
-        _ rawEnd: Double?
-    ) -> Double {
-        let start = rawStart ?? 0
-        let end = rawEnd ?? 1
-        guard end > start else { return life > end ? 1 : 0 }
-        return min(max((life - start) / (end - start), 0), 1)
-    }
 }

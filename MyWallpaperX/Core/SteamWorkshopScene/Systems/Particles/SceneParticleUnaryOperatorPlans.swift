@@ -12,25 +12,39 @@ nonisolated struct SceneParticleAlphaFadePlan: Sendable {
     }
 }
 
+/// A prepared lifetime window, preserving the authored threshold when the
+/// interval is reversed or degenerate. Keep the original division and clamp.
+nonisolated enum SceneParticleLifeRamp: Sendable {
+    case linear(start: Double, span: Double)
+    case step(end: Double)
+
+    init(start: Double, end: Double) {
+        self = end > start ? .linear(start: start, span: end - start) : .step(end: end)
+    }
+
+    func amount(at life: Double) -> Double {
+        switch self {
+        case let .linear(start, span): min(max((life - start) / span, 0), 1)
+        case let .step(end): life > end ? 1 : 0
+        }
+    }
+}
+
 /// Launch-stable scalar endpoints for Alpha Change and Size Change. The
 /// lifetime-normalized amount remains particle-local and is evaluated live.
 nonisolated struct SceneParticleScalarChangePlan: Sendable {
     let start: Double
     let end: Double
-    let startTime: Double?
-    let endTime: Double?
+    private let ramp: SceneParticleLifeRamp
 
     nonisolated init(_ value: SceneParticleOperator) {
         start = SceneParticleSimulationMath.scalar(value.startValue, fallback: 1)
         end = SceneParticleSimulationMath.scalar(value.endValue, fallback: 0)
-        startTime = value.startTime
-        endTime = value.endTime
+        ramp = .init(start: value.startTime ?? 0, end: value.endTime ?? 1)
     }
 
     nonisolated func value(at life: Double) -> Double {
-        start + (end - start) * SceneParticleSimulationMath.changeAmount(
-            life, startTime, endTime
-        )
+        start + (end - start) * ramp.amount(at: life)
     }
 }
 
@@ -39,8 +53,7 @@ nonisolated struct SceneParticleScalarChangePlan: Sendable {
 nonisolated struct SceneParticleColorChangePlan: Sendable {
     var start: SIMD3<Double>
     var end: SIMD3<Double>
-    let startTime: Double?
-    let endTime: Double?
+    private let ramp: SceneParticleLifeRamp
 
     nonisolated init(_ value: SceneParticleOperator) {
         start = SceneParticleSimulationMath.vector(
@@ -49,14 +62,11 @@ nonisolated struct SceneParticleColorChangePlan: Sendable {
         end = SceneParticleSimulationMath.vector(
             value.endValue, fallback: .zero
         )
-        startTime = value.startTime
-        endTime = value.endTime
+        ramp = .init(start: value.startTime ?? 0, end: value.endTime ?? 1)
     }
 
     nonisolated func value(at life: Double) -> SIMD3<Double> {
-        let amount = SceneParticleSimulationMath.changeAmount(
-            life, startTime, endTime
-        )
+        let amount = ramp.amount(at: life)
         return start + (end - start) * amount
     }
 }
