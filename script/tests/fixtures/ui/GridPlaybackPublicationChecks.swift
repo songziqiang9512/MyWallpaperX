@@ -53,7 +53,6 @@ extension WallpaperManager { func isLocalSourceFileInUse(_ path: String) -> Bool
                           cause: WallpaperPlaybackCause) -> WallpaperPlaybackSequence.Snapshot? { nil }
     func playbackContent(for reference: WallpaperReference) throws -> WallpaperContentItem { try content(for: reference) }
     func content(for reference: WallpaperReference) throws -> WallpaperContentItem { items.first { $0.reference == reference }! }
-    func requestSingle(_ reference: WallpaperReference) {}
     func refreshPlaybackAvailability() {}
     func acceptBacking(_ publication: WallpaperContentBackingPublication) {}
     // WORKSPACE_BINDINGS

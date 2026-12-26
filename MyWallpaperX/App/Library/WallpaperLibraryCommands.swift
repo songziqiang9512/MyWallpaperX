@@ -312,7 +312,7 @@ import Combine
         let page = workspace.presentation.page, epoch = collections.snapshot.resetEpoch
         // This synchronous admission already resolved the hide. Completion still
         // rechecks the live alias, revision and reset epoch before changing it.
-        let restore = Self.libraryRestoration(for: content.reference, in: workspace, collections: collections,
+        let restore = workspace.libraryRestoration(for: content.reference, collections: collections,
             downloads: isDownload, expected: revision, epoch: epoch)
         let session = workspace.presentation.selectionState.sessionID
         return { [weak self] in
@@ -323,45 +323,6 @@ import Combine
                   let latest = try? self.workspace.libraryHideRevisions(for: [content.reference], downloads: isDownload),
                   latest[content.reference] == revision else { return }
             restore()
-        }
-    }
-
-    /// Runtime download retries may outlive any main window. The Catalog owns
-    /// their session hides; local source-page hides remain in the Store.
-    static func makeExplicitLibraryRestorationReceipt(for reference: WallpaperReference,
-                                                       in workspace: WallpaperLibraryWorkspace, downloads: Bool? = nil) -> (() -> Void)? {
-        let isDownload = downloads ?? (reference.provider != .videoLibrary && reference.provider != .staticImageLibrary)
-        guard workspace.presentation.canEditCollections, let collections = workspace.collections,
-              let revisions = try? workspace.libraryHideRevisions(for: [reference], downloads: isDownload) else { return nil }
-        return libraryRestoration(for: reference, in: workspace, collections: collections, downloads: isDownload,
-            expected: revisions[reference], epoch: collections.snapshot.resetEpoch)
-    }
-
-    private static func libraryRestoration(for reference: WallpaperReference, in workspace: WallpaperLibraryWorkspace,
-                                           collections: UserCollectionsController, downloads: Bool, expected: Int64?,
-                                           epoch: UUID) -> () -> Void {
-        return { [weak workspace, collections] in
-            guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-            if downloads {
-                guard let workspace else { return }
-                do {
-                    let canonical = try WallpaperLibraryQuery.canonicalReferences(workspace.catalog.catalog.sessionHiddenDownloadReferences.union([reference]), relationships: collections.snapshot)
-                    workspace.catalog.restoreDownload(reference, expectedRevision: expected, canonical: canonical)
-                }
-                catch { workspace.presentation.report(error) }
-                return
-            }
-            Task { @MainActor [weak workspace, collections] in
-                guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-                do {
-                    try await collections.perform(.clearLibraryExclusion(reference, expectedRevision: expected), expectedEpoch: epoch)
-                    guard collections.snapshot.resetEpoch == epoch else { return }
-                    workspace?.didEditMembers(of: reference.provider == .videoLibrary ? .videos : .images)
-                } catch {
-                    guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-                    workspace?.presentation.report(error)
-                }
-            }
         }
     }
 

@@ -102,12 +102,16 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
 @MainActor final class SILService {}
 @MainActor final class SteamWorkshopService {
     var immediate: WallpaperContentItem?
+    var requestLibraryPlayback: ((WallpaperReference) -> Void)?
+    var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
     func libraryContentItemForExplicitPlayback(id: String) -> WallpaperContentItem? {
         immediate.flatMap { $0.providerReference.sourceID == id ? $0 : nil }
     }
 }
 @MainActor final class PixabayService {
     var immediate: WallpaperContentItem?
+    var requestLibraryPlayback: ((WallpaperReference) -> Void)?
+    var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
     func libraryContentItemForExplicitPlayback(id: Int) -> WallpaperContentItem? {
         immediate.flatMap { $0.providerReference.sourceID == String(id) ? $0 : nil }
     }
@@ -117,11 +121,7 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
     init(videoLibrary: VideoLibraryIndex, images: SILService, steam: SteamWorkshopService, pixabay: PixabayService) {}
     func publish(_ value: WallpaperLibraryCatalog) { catalog = value }
     func downloadHideRevisions(for references: Set<WallpaperReference>, canonical: [WallpaperReference: WallpaperReference]) -> [WallpaperReference: Int64] { [:] }
-
-}
-@MainActor enum WallpaperLibraryCommands {
-    static func makeExplicitLibraryRestorationReceipt(for reference: WallpaperReference,
-        in workspace: WallpaperLibraryWorkspace) -> (() -> Void)? { nil }
+    func restoreDownload(_ reference: WallpaperReference, expectedRevision: Int64?, canonical: [WallpaperReference: WallpaperReference]) {}
 }
 @MainActor enum WallpaperLibraryPlaybackRouting {
     static var dispatched: [(WallpaperPlaybackSequence.Pending, WallpaperContentItem)] = []
@@ -334,6 +334,22 @@ struct WorkspacePause { let isUserPaused: Bool }
         workspace.play(download)
         checks["downloaded-item-played-from-browser-is-a-single-item-source"] = manager.libraryPlaybackSequence.pending?.proposal.snapshot.source == .single(download)
             && manager.libraryPlaybackSequence.pending?.proposal.snapshot.entries.map(\.reference) == [download]
+        // Provider hooks are invoked without constructing window Commands.
+        let onlineReference = WallpaperReference(provider: .wallhaven, sourceID: "bound-online")
+        var withOnline = catalog
+        withOnline.revision += 1
+        withOnline.downloads.append(content(onlineReference, "Bound online image", .image))
+        workspace.catalog.publish(withOnline)
+        for (reference, play, restore) in [(download, steam.requestLibraryPlayback, steam.prepareExplicitLibraryRestoration),
+                                           (pixabayReference, pixabay.requestLibraryPlayback, pixabay.prepareExplicitLibraryRestoration),
+                                           (onlineReference, online.requestLibraryPlayback, online.prepareExplicitLibraryRestoration)] {
+            let before = WallpaperLibraryPlaybackRouting.dispatched.count
+            let receipt = restore?(reference)
+            play?(reference)
+            checks["source-playback-and-restoration-bind-without-a-window-" + reference.provider.rawValue] = receipt != nil
+                && WallpaperLibraryPlaybackRouting.dispatched.count == before + 1
+                && manager.libraryPlaybackSequence.pending?.proposal.snapshot.source == .single(reference)
+        }
         let readOnlyManager = WallpaperManager()
         let readOnly = WallpaperLibraryWorkspace(startup: .recoveryRequired("keep source bytes"), manager: readOnlyManager,
             images: images, steam: steam, pixabay: pixabay, defaults: defaults)
@@ -342,6 +358,10 @@ struct WorkspacePause { let isUserPaused: Bool }
         checks["database-read-failure-can-browse-without-a-second-relationship-writer"] = readOnly.collections == nil
             && !readOnly.presentation.canEditCollections && readOnly.recoveryMessage == "keep source bytes"
         checks["read-only-workspace-flush-has-no-write-back"] = await readOnly.flush() == nil
+        checks["read-only-source-restoration-admits-no-edit-but-can-play"] = steam.prepareExplicitLibraryRestoration?(download) == nil
+            && pixabay.prepareExplicitLibraryRestoration?(pixabayReference) == nil && online.prepareExplicitLibraryRestoration?(onlineReference) == nil
+        steam.requestLibraryPlayback?(download)
+        checks["read-only-source-playback-reaches-the-original-single-ticket"] = readOnlyManager.libraryPlaybackSequence.pending?.proposal.snapshot.source == .single(download)
         do {
             let store = UserCollectionsStore(url: database.deletingLastPathComponent().appendingPathComponent("backing.sqlite3"))
             let seed = try await store.snapshot()

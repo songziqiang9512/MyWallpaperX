@@ -94,29 +94,29 @@
     workspace.presentation.switchPage(.favorites); oldPage?(); await settle()
     checks["restore-menu-cannot-borrow-another-page-or-selection-session"] = hidden()
     workspace.presentation.switchPage(.downloads)
-    let receipt = RemovalCommands.makeExplicitLibraryRestorationReceipt(for: ref, in: workspace)
+    let receipt = workspace.makeExplicitLibraryRestorationReceipt(for: ref)
     weak var released: RemovalCommands? = nil
     released = commands
     commands = nil; receipt?(); await settle()
     checks["accepted-download-success-restores-after-the-originating-window-commands-are-released"] = released == nil && !hidden()
     workspace.catalog.hideDownloads([ref])
-    let withoutWindowCommands = RemovalCommands.makeExplicitLibraryRestorationReceipt(for: ref, in: workspace)
+    let withoutWindowCommands = workspace.makeExplicitLibraryRestorationReceipt(for: ref)
     withoutWindowCommands?(); await settle()
     checks["runtime-factory-admits-restoration-with-no-window-commands-instance"] = commands == nil
         && released == nil && withoutWindowCommands != nil && !hidden()
     commands = RemovalCommands(workspace)
-    let notHiddenAtAdmission = RemovalCommands.makeExplicitLibraryRestorationReceipt(for: ref, in: workspace)
+    let notHiddenAtAdmission = workspace.makeExplicitLibraryRestorationReceipt(for: ref)
     workspace.catalog.hideDownloads([ref])
     let lateHide = workspace.catalog.catalog.sessionHiddenDownloadReferences
     notHiddenAtAdmission?(); await settle()
     checks["download-admitted-before-a-hide-does-not-resurrect-its-later-completion"] = workspace.catalog.catalog.sessionHiddenDownloadReferences == lateHide
-    let beforeReset = RemovalCommands.makeExplicitLibraryRestorationReceipt(for: ref, in: workspace)
+    let beforeReset = workspace.makeExplicitLibraryRestorationReceipt(for: ref)
     try await collections.reset()
     workspace.catalog.hideDownloads([ref])
     let resetHide = workspace.catalog.catalog.sessionHiddenDownloadReferences
     beforeReset?(); await settle()
     checks["download-success-from-the-previous-reset-epoch-cannot-restore-new-library-state"] = workspace.catalog.catalog.sessionHiddenDownloadReferences == resetHide
-    RemovalCommands.makeExplicitLibraryRestorationReceipt(for: ref, in: workspace)?()
+    workspace.makeExplicitLibraryRestorationReceipt(for: ref)?()
     workspace.didEditMembers(of: .downloads)
     var sourceBindingIsCurrent = true
     let menu = commands!.makePlaylistMenu([ref], permitsAction: { sourceBindingIsCurrent })
@@ -135,7 +135,7 @@
     } == true
     let alias = WallpaperReference(provider: .videoLibrary, sourceID: "download-alias")
     workspace.catalog.hideDownloads([alias])
-    let aliasReceipt = RemovalCommands.makeExplicitLibraryRestorationReceipt(for: alias, in: workspace, downloads: true)
+    let aliasReceipt = workspace.makeExplicitLibraryRestorationReceipt(for: alias, downloads: true)
     _ = try await collections.perform(.linkAlias(.init(alias: alias, canonical: ref, proof: .publishedDownload), Date()))
     aliasReceipt?()
     checks["admitted-session-restore-follows-the-original-query-alias-authority"] = workspace.catalog.catalog.sessionHiddenDownloadReferences.isEmpty

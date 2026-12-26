@@ -73,11 +73,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '        let epoch = collections.snapshot.resetEpoch',
             '        admittedWrites += 1\n        let epoch = collections.snapshot.resetEpoch', 1)
         fixture = fixture.replace('// ACTUAL_REMOVAL_COMMANDS', removal_methods + '\n' + perform)
-        restoration = '\n'.join(declaration(commands, signature) for signature in (
-            '    func makeRestoreLibraryAction(',
-            '    static func makeExplicitLibraryRestorationReceipt(', '    private static func libraryRestoration('))
-        fixture = fixture.replace('// ACTUAL_RESTORATION_COMMANDS', restoration.replace(
-            'in workspace: WallpaperLibraryWorkspace', 'in workspace: RemovalWorkspace'))
+        fixture = fixture.replace('// ACTUAL_RESTORATION_COMMANDS',
+            declaration(commands, '    func makeRestoreLibraryAction('))
         catalog_path = ROOT / 'MyWallpaperX/App/Library/WallpaperLibraryCatalogController.swift'
         catalog = catalog_path.read_text()
         hides = '\n'.join(next(line for line in catalog.splitlines() if line.startswith(signature)) for signature in (
@@ -90,7 +87,8 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         image_removal_fixture = ROOT / 'script/tests/fixtures/library/OnlineImageCommandRemovalChecks.swift'
         fixture += '\n' + restoration_fixture.read_text() + '\n' + image_removal_fixture.read_text()
         fixture = fixture.replace('// ACTUAL_DOWNLOAD_HIDES', hides)
-        fixture = fixture.replace('// ACTUAL_HIDE_REVISIONS', declaration(workspace_path.read_text(), '    func libraryHideRevisions('))
+        fixture = fixture.replace('// ACTUAL_HIDE_REVISIONS', '\n'.join(declaration(workspace_path.read_text(), signature) for signature in (
+            '    func libraryHideRevisions(', '    func makeExplicitLibraryRestorationReceipt(', '    func libraryRestoration(')))
         organization_path = ROOT / 'MyWallpaperX/Shell/PlaylistOrganizationActions.swift'
         completion_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryOrganizationCompletionChecks.swift'
         recent_sidebar_fixture = ROOT / 'script/tests/fixtures/ui/WallpaperLibraryRecentMenuChecks.swift'

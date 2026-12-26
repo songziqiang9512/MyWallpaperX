@@ -21,7 +21,6 @@ class GridPlaybackPublicationTests(unittest.TestCase):
         source = product_harness()
         workspace_fixture = (ROOT / 'script/tests/fixtures/ui/WallpaperLibraryWorkspaceHarness.swift').read_text()
         source += '\n' + declaration(workspace_fixture, '@MainActor final class ScreenSaverCoordinator')
-        source += '\n' + declaration(workspace_fixture, '@MainActor enum WallpaperLibraryCommands')
         source = source.replace('var libraryPlaybackStopped:(()->Void)?', 'var libraryPlaybackStopped:(()->Void)?\n    var libraryPlaybackResetRequested:(()->Void)?\n    var libraryBackingPublished:((WallpaperContentBackingPublication)->Void)?')
         routing = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         source += '\nextension WallpaperManager {\n' + '\n'.join(declaration(routing, signature) for signature in (

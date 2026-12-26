@@ -183,17 +183,6 @@ enum MyWallpaperXApplication {
         // Terminal history remains active when the main library window is
         // closed. Sources publish facts; this one App-owned consumer saves them.
         downloadTasks = DownloadTasksController(steam: .shared, pixabay: .shared, images: .shared)
-        let requestLibraryPlayback: (WallpaperReference) -> Void = { reference in
-            libraryWorkspace?.requestSingle(reference)
-        }
-        SteamWorkshopService.shared.requestLibraryPlayback = requestLibraryPlayback
-        PixabayService.shared.requestLibraryPlayback = requestLibraryPlayback
-        let prepareLibraryRestoration: (WallpaperReference) -> (() -> Void)? = { reference in
-            guard let workspace = libraryWorkspace else { return nil }
-            return WallpaperLibraryCommands.makeExplicitLibraryRestorationReceipt(for: reference, in: workspace)
-        }
-        SteamWorkshopService.shared.prepareExplicitLibraryRestoration = prepareLibraryRestoration
-        PixabayService.shared.prepareExplicitLibraryRestoration = prepareLibraryRestoration
         SteamWorkshopService.shared.prepareSceneDownloadRemoval = { recordID, completion in
             WallpaperManager.shared.prepareSceneDownloadRemoval(recordID: recordID, completion: completion)
         }

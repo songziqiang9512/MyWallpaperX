@@ -43,6 +43,43 @@ import Foundation
         return try WallpaperLibraryQuery.libraryExclusionRevisions(for: references, relationships: relationships)
     }
 
+    /// Runtime download retries may outlive any main window. The Catalog owns
+    /// their session hides; local source-page hides remain in the Store.
+    func makeExplicitLibraryRestorationReceipt(for reference: WallpaperReference, downloads: Bool? = nil) -> (() -> Void)? {
+        let isDownload = downloads ?? (reference.provider != .videoLibrary && reference.provider != .staticImageLibrary)
+        guard presentation.canEditCollections, let collections,
+              let revisions = try? libraryHideRevisions(for: [reference], downloads: isDownload) else { return nil }
+        return libraryRestoration(for: reference, collections: collections, downloads: isDownload,
+            expected: revisions[reference], epoch: collections.snapshot.resetEpoch)
+    }
+
+    func libraryRestoration(for reference: WallpaperReference, collections: UserCollectionsController,
+                            downloads: Bool, expected: Int64?, epoch: UUID) -> () -> Void {
+        return { [weak workspace = self, collections] in
+            guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
+            if downloads {
+                guard let workspace else { return }
+                do {
+                    let canonical = try WallpaperLibraryQuery.canonicalReferences(workspace.catalog.catalog.sessionHiddenDownloadReferences.union([reference]), relationships: collections.snapshot)
+                    workspace.catalog.restoreDownload(reference, expectedRevision: expected, canonical: canonical)
+                }
+                catch { workspace.presentation.report(error) }
+                return
+            }
+            Task { @MainActor [weak workspace, collections] in
+                guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
+                do {
+                    try await collections.perform(.clearLibraryExclusion(reference, expectedRevision: expected), expectedEpoch: epoch)
+                    guard collections.snapshot.resetEpoch == epoch else { return }
+                    workspace?.didEditMembers(of: reference.provider == .videoLibrary ? .videos : .images)
+                } catch {
+                    guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
+                    workspace?.presentation.report(error)
+                }
+            }
+        }
+    }
+
     func prepareSources(for page: WallpaperLibraryPage, query: WallpaperLibraryQueryState) {
         let images = OnlineImageLibrary.shared
         let hasWallhaven = images.snapshot.sourceStatuses[.wallhaven] != nil
@@ -105,6 +142,7 @@ import Foundation
         // Capture the launch intent before any delayed source publication or
         // first user action can arrive; a lazy first use would capture too late.
         _ = restoration
+        installSourcePlaybackBindings()
         installPlaybackBindings()
         PlaybackCommandMultiplexer.shared.pauseSnapshots.map(\.isUserPaused).removeDuplicates()
             .sink { [weak self] in self?.restoration.onUserPauseChanged($0) }.store(in: &subscriptions)
@@ -138,14 +176,16 @@ import Foundation
             relationshipsReady: collections != nil && ready, catalogRevision: catalog.catalog.revision)
     }
 
-    private func installPlaybackBindings() {
-        manager.libraryPlaybackPendingChanged = { [weak self] in self?.playbackChanges.send() }
+    private func installSourcePlaybackBindings() {
         let onlineImages = OnlineImageLibrary.shared
-        onlineImages.prepareExplicitLibraryRestoration = { [weak self] reference in
-            guard let self else { return nil }
-            return WallpaperLibraryCommands.makeExplicitLibraryRestorationReceipt(for: reference, in: self)
-        }
-        onlineImages.requestLibraryPlayback = { [weak self] reference in self?.requestSingle(reference) }
+        let requestPlayback: (WallpaperReference) -> Void = { [weak self] in self?.requestSingle($0) }
+        let prepareRestoration: (WallpaperReference) -> (() -> Void)? = { [weak self] in self?.makeExplicitLibraryRestorationReceipt(for: $0) }
+        steam.requestLibraryPlayback = requestPlayback
+        pixabay.requestLibraryPlayback = requestPlayback
+        onlineImages.requestLibraryPlayback = requestPlayback
+        steam.prepareExplicitLibraryRestoration = prepareRestoration
+        pixabay.prepareExplicitLibraryRestoration = prepareRestoration
+        onlineImages.prepareExplicitLibraryRestoration = prepareRestoration
         onlineImages.captureApplyIntent = { [weak self] in
             guard let self else { return { false } }
             let token = ImportedVideoAutoplayGate.shared.claim()
@@ -166,6 +206,10 @@ import Foundation
                 return current.standardizedFileURL.resolvingSymlinksInPath() == target
             }
         }
+    }
+
+    private func installPlaybackBindings() {
+        manager.libraryPlaybackPendingChanged = { [weak self] in self?.playbackChanges.send() }
         manager.libraryPlaybackSnapshotProvider = { [weak self] reference, source, cause in
             self?.playbackSnapshot(reference: reference, source: source, cause: cause)
         }
