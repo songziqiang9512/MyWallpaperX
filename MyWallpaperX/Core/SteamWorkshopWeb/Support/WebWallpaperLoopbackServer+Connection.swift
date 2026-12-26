@@ -227,46 +227,22 @@ extension WebWallpaperLoopbackServer {
                 }
             }
         }
-        if (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL))
-            || (!isHeadRequest && (ifNoneMatch != nil || ifModifiedSince != nil)) {
-            if let current = schemeHandler.revalidatedResource(resolved) {
-                resolved = current
+        if let metadata = try schemeHandler.prepareMetadataResponse(from: &resolved, request: request,
+            requestURL: requestURL, isHeadRequest: isHeadRequest,
+            ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince) {
+            if let head = metadata.head {
+                sendHTTPResponse(statusCode: head.range == nil ? 200 : 206, mimeType: head.mimeType,
+                    totalSize: head.totalSize, range: head.range, body: Data(), contentLength: head.contentLength,
+                    acceptsRanges: true, validators: metadata.validators, keepAlive: keepAlive, sessionCookie: nil,
+                    on: context) { [weak self] in
+                        self?.continueAfterResponse(on: context, leftover: leftover, keepAlive: keepAlive)
+                    }
             } else {
-                let refreshed = schemeHandler.resolveResource(for: requestURL,
-                    refreshCachedResolution: true)
-                guard let current = refreshed.resource else {
-                    throw refreshed.denial ?? WebWallpaperLocalSchemeHandler.AccessDenied(reason: .invalidURL,
-                        requestURL: requestURL, candidateURL: nil, resolvedURL: nil)
-                }
-                resolved = current
-            }
-            let resource = resolved
-            guard let stat = WebWallpaperLocalSchemeHandler.fileStat(for: resource.fileURL) else {
-                throw WebWallpaperLocalSchemeHandler.LocalSchemeError.unreadableFileSize
-            }
-            let validators = WebWallpaperLocalSchemeHandler.responseValidators(for: stat)
-            if !isHeadRequest, WebWallpaperLocalSchemeHandler.isNotModified(
-                ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince, validators: validators) {
-                sendNotModifiedResponse(validators: validators, keepAlive: keepAlive, on: context) { [weak self] in
+                sendNotModifiedResponse(validators: metadata.validators, keepAlive: keepAlive, on: context) { [weak self] in
                     self?.continueAfterResponse(on: context, leftover: leftover, keepAlive: keepAlive)
                 }
-                return
             }
-            if isHeadRequest {
-                let pathExtension = resource.fileURL.pathExtension
-                if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
-                    let range = try WebWallpaperLocalSchemeHandler.byteRange(for: request, fileStat: stat)
-                    sendHTTPResponse(statusCode: range == nil ? 200 : 206,
-                        mimeType: WebWallpaperLocalSchemeHandler.mimeType(pathExtension: pathExtension),
-                        totalSize: stat.fileSize, range: range, body: Data(),
-                        contentLength: range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize,
-                        acceptsRanges: true, validators: validators, keepAlive: keepAlive, sessionCookie: nil,
-                        on: context) { [weak self] in
-                            self?.continueAfterResponse(on: context, leftover: leftover, keepAlive: keepAlive)
-                        }
-                    return
-                }
-            }
+            return
         }
         let opened = try schemeHandler.openResponseStream(from: resolved, request: request)
         var transferredHandle = false

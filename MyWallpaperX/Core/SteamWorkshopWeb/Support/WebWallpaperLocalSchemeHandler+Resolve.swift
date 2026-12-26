@@ -340,14 +340,6 @@ extension WebWallpaperLocalSchemeHandler {
     }
 
     /// `If-None-Match` 优先于 `If-Modified-Since`（RFC 9110 §13.1.3）。
-    static func isNotModified(request: URLRequest, validators: ResponseValidators) -> Bool {
-        isNotModified(
-            ifNoneMatch: request.value(forHTTPHeaderField: "If-None-Match"),
-            ifModifiedSince: request.value(forHTTPHeaderField: "If-Modified-Since"),
-            validators: validators
-        )
-    }
-
     static func isNotModified(
         ifNoneMatch: String?,
         ifModifiedSince: String?,

@@ -57,12 +57,14 @@ final class SchemeTask: NSObject, WKURLSchemeTask {
     var failures = 0
     var onResponse: (() -> Void)?
     var onChunk: (() -> Void)?
-    init(_ url: URL, method: String = "GET", range: String? = nil, etag: String? = nil, resumeTag: String? = nil) {
+    init(_ url: URL, method: String = "GET", range: String? = nil, etag: String? = nil, resumeTag: String? = nil,
+         since: String? = nil) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         if let range { request.setValue(range, forHTTPHeaderField: "Range") }
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         if let resumeTag { request.setValue(resumeTag, forHTTPHeaderField: "If-Range") }
+        if let since { request.setValue(since, forHTTPHeaderField: "If-Modified-Since") }
         self.request = request
     }
     func didReceive(_ response: URLResponse) { self.response = response as? HTTPURLResponse; onResponse?() }
@@ -192,6 +194,21 @@ final class TCP {
             handler.webView(view, start: task)
             spin { task.done }
             return task
+        }
+        func stageLateConditional(_ transport: String) throws -> (URL, String) {
+            let file = root.appendingPathComponent("\(transport)-fd-conditional.bin")
+            let replacement = root.appendingPathComponent("\(transport)-fd-replacement.bin")
+            try Data("newer metadata".utf8).write(to: file)
+            try Data("older opened body".utf8).write(to: replacement)
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_800_000_000)], ofItemAtPath: file.path)
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_500_000_000)], ofItemAtPath: replacement.path)
+            let since = WebWallpaperLocalSchemeHandler.httpDateString(from: Date(timeIntervalSince1970: 1_700_000_000))
+            resourceIOTrace.reset()
+            resourceIOTrace.arm("before", at: file) {
+                try! fm.removeItem(at: file)
+                try! fm.moveItem(at: replacement, to: file)
+            }
+            return (file, since)
         }
         // A stopped request that has not reached the IO executor must not
         // prepare anything or call WebKit, including response/error callbacks.
@@ -328,6 +345,21 @@ final class TCP {
             && changed.response?.value(forHTTPHeaderField: "Last-Modified") == ranged.response?.value(forHTTPHeaderField: "Last-Modified"),
             "scheme conditional miss retains current validators and exact Range body")
         requestCosts["scheme-conditional-miss-date"] = resourceIOTrace.count("httpDate")
+        // A prechecked path can miss the date condition, then the actual opened
+        // file may satisfy it. This 304 still uses the FD version and closes it.
+        let (fdConditional, since) = try stageLateConditional("scheme")
+        let fdConditionalURL = URL(string: "mwx-local://wallpaper/" + fdConditional.lastPathComponent)!
+        let fdConditionalTask = SchemeTask(fdConditionalURL, range: "bytes=0-2", since: since)
+        fdConditionalTask.onResponse = {
+            check(resourceIOTrace.count("preparedClose") == 1, "late scheme 304 closes the FD before headers")
+        }
+        let fd304 = deliver(fdConditionalTask)
+        let deliveredPathStats = resourceIOTrace.count("pathStat")
+        check(fd304.response?.statusCode == 304 && fd304.bytes.isEmpty && fd304.finishes == 1
+            && fd304.response?.value(forHTTPHeaderField: "ETag")
+                == WebWallpaperLocalSchemeHandler.fileStat(for: fdConditional)?.entityTag
+            && deliveredPathStats == 1 && resourceIOTrace.count("open") == 1 && resourceIOTrace.count("fstat") == 1,
+            "scheme validator miss keeps descriptor-based validation")
         check(deliver(SchemeTask(absolute(peer), range: "bytes=0-2")).failure != nil, "Range cannot grant sibling")
         let insideLink = root.appendingPathComponent("escape.bin")
         try fm.createSymbolicLink(at: insideLink, withDestinationURL: peer)
@@ -655,6 +687,14 @@ final class TCP {
                 "TCP conditional miss preserves validators and If-None-Match priority over future date")
             requestCosts["tcp-conditional-miss-header-splits"] = resourceIOTrace.count("headerSplit")
             requestCosts["tcp-conditional-miss-date"] = resourceIOTrace.count("httpDate")
+            let (fdConditional, since) = try! stageLateConditional("tcp")
+            client.request(prefix + fdConditional.lastPathComponent, range: "bytes=0-2", extra: "If-Modified-Since: \(since)\r\n")
+            let fd304 = client.response()
+            let deliveredPathStats = resourceIOTrace.count("pathStat")
+            check(fd304.status == 304 && fd304.body.isEmpty && fd304.headers["etag"]
+                == WebWallpaperLocalSchemeHandler.fileStat(for: fdConditional)?.entityTag
+                && deliveredPathStats == 1 && resourceIOTrace.count("open") == 1 && resourceIOTrace.count("fstat") == 1,
+                "TCP late 304 uses the actual FD validator, not the path stat")
             for (date, status) in [("Thu, 01 Jan 1970 00:00:00 GMT", 206), ("Fri, 01 Jan 2100 00:00:00 GMT", 304)] {
                 client.request(selectedPath, range: "bytes=0-3", extra: "If-Modified-Since: \(date)\r\n")
                 let dated = client.response()

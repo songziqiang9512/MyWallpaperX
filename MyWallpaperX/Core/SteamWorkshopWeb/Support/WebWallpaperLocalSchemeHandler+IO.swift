@@ -116,43 +116,21 @@ self.recordDeny(denied)
                 reason: .invalidURL, requestURL: requestURL, candidateURL: nil, resolvedURL: nil))
         }
         do {
-            let hasCondition = request.value(forHTTPHeaderField: "If-None-Match") != nil
-                || request.value(forHTTPHeaderField: "If-Modified-Since") != nil
-            if (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resolved.fileURL))
-                || (!isHeadRequest && hasCondition) {
-                // HEAD and an immediately reusable 304 need no open FD.
-                if let current = revalidatedResource(resolved) {
-                    resolved = current
+            let ifNoneMatch = request.value(forHTTPHeaderField: "If-None-Match")
+            let ifModifiedSince = request.value(forHTTPHeaderField: "If-Modified-Since")
+            if let metadata = try prepareMetadataResponse(from: &resolved, request: request,
+                requestURL: requestURL, isHeadRequest: isHeadRequest,
+                ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince) {
+                let response: HTTPURLResponse
+                if let head = metadata.head {
+                    response = try Self.makeResponse(for: requestURL, mimeType: head.mimeType,
+                        totalSize: head.totalSize, range: head.range, deliveredLength: Int(head.contentLength),
+                        validators: metadata.validators)
                 } else {
-                    let refreshed = resolveResource(for: requestURL,
-                        refreshCachedResolution: true)
-                    guard let current = refreshed.resource else {
-                        throw refreshed.denial ?? AccessDenied(reason: .invalidURL, requestURL: requestURL,
-                            candidateURL: nil, resolvedURL: nil)
-                    }
-                    resolved = current
+                    response = try Self.makeNotModifiedResponse(for: requestURL, validators: metadata.validators)
                 }
-                let resource = resolved
-                guard let stat = Self.fileStat(for: resource.fileURL) else {
-                    throw LocalSchemeError.unreadableFileSize
-                }
-                let validators = Self.responseValidators(for: stat)
-                if !isHeadRequest, Self.isNotModified(request: request, validators: validators) {
-                    return .ready(PreparedResponse(
-                        response: try Self.makeNotModifiedResponse(for: requestURL, validators: validators),
-                        resource: resource, body: .empty, cssServedDiagnostic: nil))
-                }
-                if isHeadRequest {
-                    let pathExtension = resource.fileURL.pathExtension
-                    if WebWallpaperResponseTransformer.Kind(pathExtension: pathExtension) == .passthrough {
-                        let range = try Self.byteRange(for: request, fileStat: stat)
-                        let length = range.map { $0.upperBound - $0.lowerBound + 1 } ?? stat.fileSize
-                        return .ready(PreparedResponse(response: try Self.makeResponse(for: requestURL,
-                            mimeType: Self.mimeType(pathExtension: pathExtension), totalSize: stat.fileSize,
-                            range: range, deliveredLength: Int(length), validators: validators),
-                            resource: resource, body: .empty, cssServedDiagnostic: nil))
-                    }
-                }
+                return .ready(PreparedResponse(
+                    response: response, resource: resolved, body: .empty, cssServedDiagnostic: nil))
             }
             let opened = try openResponseStream(from: resolved, request: request)
             var transferredHandle = false
@@ -163,7 +141,8 @@ self.recordDeny(denied)
             let transformsOpenedResponse = opened.transform != .passthrough
             let mimeType = Self.mimeType(pathExtension: opened.pathExtension)
             let validators = Self.responseValidators(for: stat)
-            if !isHeadRequest, Self.isNotModified(request: request, validators: validators) {
+            if !isHeadRequest, Self.isNotModified(
+                ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince, validators: validators) {
                 return .ready(PreparedResponse(
                     response: try Self.makeNotModifiedResponse(for: requestURL, validators: validators),
                     resource: resource, body: .empty, cssServedDiagnostic: nil))
@@ -375,6 +354,51 @@ recordDeny(denied)
         // didReceive 可同步触发 WebKit stop；末块也不能再回调 didFinish。
         finishRequest(urlSchemeTask)
         if !cancellation.isCancelled { urlSchemeTask.didFinish() }
+    }
+
+    struct MetadataResponse {
+        struct Head {
+            let mimeType: String
+            let totalSize: Int64
+            let range: ClosedRange<Int64>?
+            var contentLength: Int64 { range.map { $0.upperBound - $0.lowerBound + 1 } ?? totalSize }
+        }
+
+        let validators: ResponseValidators
+        let head: Head? // nil for a reusable 304
+    }
+
+    /// HEAD and a reusable 304 can be answered without opening the file.
+    /// On a miss, the body owner receives the same rechecked path and still validates its own FD.
+    func prepareMetadataResponse(
+        from resource: inout ResolvedResource, request: URLRequest, requestURL: URL,
+        isHeadRequest: Bool, ifNoneMatch: String?, ifModifiedSince: String?
+    ) throws -> MetadataResponse? {
+        guard (isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL))
+            || (!isHeadRequest && (ifNoneMatch != nil || ifModifiedSince != nil)) else { return nil }
+
+        if let current = revalidatedResource(resource) {
+            resource = current
+        } else {
+            let refreshed = resolveResource(for: requestURL, refreshCachedResolution: true)
+            guard let current = refreshed.resource else {
+                throw refreshed.denial ?? AccessDenied(reason: .invalidURL, requestURL: requestURL,
+                    candidateURL: nil, resolvedURL: nil)
+            }
+            resource = current
+        }
+        guard let stat = Self.fileStat(for: resource.fileURL) else { throw LocalSchemeError.unreadableFileSize }
+        let validators = Self.responseValidators(for: stat)
+        if !isHeadRequest {
+            guard Self.isNotModified(ifNoneMatch: ifNoneMatch, ifModifiedSince: ifModifiedSince,
+                validators: validators) else { return nil }
+            return MetadataResponse(validators: validators, head: nil)
+        }
+        let extensionName = resource.fileURL.pathExtension
+        guard WebWallpaperResponseTransformer.Kind(pathExtension: extensionName) == .passthrough else { return nil }
+        let range = try Self.byteRange(for: request, fileStat: stat)
+        return MetadataResponse(validators: validators,
+            head: .init(mimeType: Self.mimeType(pathExtension: extensionName), totalSize: stat.fileSize, range: range))
     }
 
     struct OpenedResource {
