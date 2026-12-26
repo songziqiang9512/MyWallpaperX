@@ -222,8 +222,8 @@ let webCompatibilityScriptMediaObservers = #"""
         if (!node.paused) prepareWallpaperMediaPlayback(node);
       } catch (_) {}
       try {
-        const hostPlaybackRate = Number(window.__myWallpaperLastHostPlaybackRate);
-        if (Number.isFinite(hostPlaybackRate)) applyWallpaperMediaRate(node, hostPlaybackRate);
+        const record = node.__mwxMediaVolume;
+        if (record) refreshWallpaperMediaRate(node, record);
       } catch (_) {}
       \#(webCompatibilityScriptMediaDiagnosticListeners)
     };

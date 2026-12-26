@@ -305,6 +305,32 @@ extension Scenarios {
             const child = frame.contentWindow, childAudio = new child.Audio(); childAudio.volume = 0.4; child.document.body.appendChild(childAudio);
             setVolume(0.5); await sleep(30); child.__myWallpaperSetGlobalVolume(0.5); await sleep(30);
             check('parent-child-repeated-apply-keeps-one-author-coefficient', childAudio.volume === 0.4 && nativeVolume(childAudio) === 0.2);
+            window.__myWallpaperSetPlaybackRate(0.5);
+            child.__myWallpaperSetPlaybackRate(0.75);
+            const mount = (doc, rate, defaultRate = 1) => {
+              const node = doc.createElement('audio');
+              node.defaultPlaybackRate = defaultRate; node.playbackRate = rate;
+              doc.body.appendChild(node);
+              return node;
+            };
+            const authorRate = mount(document, 1.5);
+            const authorDefault = mount(document, 1.125, 1.125);
+            const ordinary = mount(document, 1);
+            const childRate = mount(child.document, 1.25);
+            const detachedTarget = mount(document, 1);
+            const nodes = [authorRate, authorDefault, ordinary, childRate, detachedTarget];
+            check('first-media-attach-uses-owner-rate-without-clobbering-author', await wait(() =>
+              nodes.every(node => node.__mwxMediaVolume)) && authorRate.playbackRate === 1.5
+              && authorDefault.playbackRate === 1.125 && authorDefault.defaultPlaybackRate === 1.125
+              && ordinary.playbackRate === 0.5 && childRate.playbackRate === 1.25);
+            detachedTarget.playbackRate = 1.4;
+            child.document.body.append(ordinary, detachedTarget);
+            check('media-adoption-only-transfers-host-controlled-rate', await wait(() =>
+              ordinary.playbackRate === 0.75) && detachedTarget.playbackRate === 1.4);
+            child.__myWallpaperSetPlaybackRate(0.85, true);
+            check('explicit-child-speed-still-updates-attached-media', ordinary.playbackRate === 0.85
+              && detachedTarget.playbackRate === 0.85 && childRate.playbackRate === 0.85);
+            nodes.forEach(node => node.remove());
             setVolume(0); child.__myWallpaperSetGlobalVolume(0);
             frame.srcdoc = '<html><body><script>window.lateAudio = new Audio();<\/script></body></html>';
             check('child-navigation-restores-current-muted-seed', await wait(() => !!frame.contentWindow.lateAudio)
