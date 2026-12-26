@@ -12,6 +12,13 @@ nonisolated enum LeaseClock {
     }
 }
 
+nonisolated enum TrimLeaseClock {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var fixed: ContinuousClock.Instant?
+    static var now: ContinuousClock.Instant { lock.lock(); defer { lock.unlock() }; return fixed ?? ContinuousClock.now }
+    static func set(_ value: ContinuousClock.Instant?) { lock.lock(); fixed = value; lock.unlock() }
+}
+
 final class LeaseURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var pending: [String: LeaseURLProtocol] = [:]
@@ -120,20 +127,20 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
         try fileManager.createDirectory(at: nested, withIntermediateDirectories: false)
         try fileManager.setAttributes([.modificationDate: expired], ofItemAtPath: nested.path)
         checks["trimExpiryPrecedesLRUAndPreservesFreshRegularFile"] = ThumbnailCache.trimDiskCache(
-            directory: expiry, sizeLimit: 8, interval: 0, expireBefore: cutoff)
+            directory: expiry, sizeLimit: 8, interval: .zero, expireBefore: cutoff)
             && !fileManager.fileExists(atPath: old.path) && fileManager.fileExists(atPath: fresh.path)
             && fileManager.fileExists(atPath: nested.path)
 
         let defaults = try directory("default")
         let unexpiredByPolicy = try file(defaults, "old", bytes: 8, modified: expired, used: expired)
         checks["trimDefaultDoesNotApplyExpiry"] = ThumbnailCache.trimDiskCache(
-            directory: defaults, sizeLimit: 8, interval: 0)
+            directory: defaults, sizeLimit: 8, interval: .zero)
             && fileManager.fileExists(atPath: unexpiredByPolicy.path)
         let lru = try directory("lru")
         let leastUsed = try file(lru, "least-used", bytes: 8, modified: now, used: expired)
         let recent = try file(lru, "recent", bytes: 8, modified: now, used: now)
         checks["trimRetainsOriginalRemainingByteLRU"] = ThumbnailCache.trimDiskCache(
-            directory: lru, sizeLimit: 8, interval: 0, expireBefore: cutoff)
+            directory: lru, sizeLimit: 8, interval: .zero, expireBefore: cutoff)
             && !fileManager.fileExists(atPath: leastUsed.path) && fileManager.fileExists(atPath: recent.path)
 
         // Equal dates use the actual enumerator order even on the short
@@ -159,7 +166,7 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
                 expected.insert(url.path)
                 removedBytes += bytes
             }
-            let trimmed = ThumbnailCache.trimDiskCache(directory: bulk, sizeLimit: UInt64(total - 8), interval: 0)
+            let trimmed = ThumbnailCache.trimDiskCache(directory: bulk, sizeLimit: UInt64(total - 8), interval: .zero)
             let removed = Set(entries.compactMap { fileManager.fileExists(atPath: $0.0.path) ? nil : $0.0.path })
             checks[emptyPrefix ? "trimBulkZeroBytePrefixContinuesStableOrder" : "trimBulkNearCapPreservesEnumerationTies"] =
                 trimmed && removed == expected
@@ -167,14 +174,62 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
 
         let throttled = try directory("throttled")
         checks["trimInitialDirectoryScanRuns"] = ThumbnailCache.trimDiskCache(
-            directory: throttled, sizeLimit: 8, interval: 86400, expireBefore: cutoff)
+            directory: throttled, sizeLimit: 8, interval: .seconds(86_400), expireBefore: cutoff)
         let delayed = try file(throttled, "late-expired", bytes: 8, modified: expired, used: expired)
         checks["trimExpirySharesOriginalThrottle"] = !ThumbnailCache.trimDiskCache(
-            directory: throttled, sizeLimit: 8, interval: 86400, expireBefore: cutoff)
+            directory: throttled, sizeLimit: 8, interval: .seconds(86_400), expireBefore: cutoff)
             && fileManager.fileExists(atPath: delayed.path)
         checks["trimNextEligibleScanDeletesExpiredFile"] = ThumbnailCache.trimDiskCache(
-            directory: throttled, sizeLimit: 8, interval: 0, expireBefore: cutoff)
+            directory: throttled, sizeLimit: 8, interval: .zero, expireBefore: cutoff)
             && !fileManager.fileExists(atPath: delayed.path)
+
+        let started = ContinuousClock.now
+        TrimLeaseClock.set(started)
+        LeaseClock.set(now)
+        defer { TrimLeaseClock.set(nil); LeaseClock.set(nil) }
+        let backward = try directory("trim-clock-backward")
+        let forward = try directory("trim-clock-forward")
+        let recreated = try directory("trim-clock-recreated")
+        let capacity = 128 * 1024 * 1024
+        for path in [backward, forward, recreated] {
+            let scanned = ThumbnailCache.trimDiskCache(directory: path, sizeLimit: UInt64(capacity))
+            checks["trimClockFirstScan-\(path.lastPathComponent)"] = scanned
+        }
+        let oldBytes = try file(backward, "old-bytes", bytes: 16, modified: expired, used: expired)
+        let retainedBytes = try file(backward, "retained-bytes", bytes: 0, modified: now, used: now)
+        let sparse = try FileHandle(forWritingTo: retainedBytes)
+        try sparse.truncate(atOffset: UInt64(capacity))
+        try sparse.close()
+        let delayedExpiry = try file(forward, "late-expired", bytes: 8, modified: expired, used: expired)
+
+        LeaseClock.advance(86_400)
+        TrimLeaseClock.set(started.advanced(by: .seconds(1)))
+        checks["trimForwardWallJumpDoesNotRunBeforeElapsedDeadline"] = !ThumbnailCache.trimDiskCache(
+            directory: forward, sizeLimit: 8, expireBefore: cutoff)
+            && fileManager.fileExists(atPath: delayedExpiry.path)
+        LeaseClock.set(now.addingTimeInterval(1))
+        try fileManager.removeItem(at: recreated)
+        _ = try directory(recreated.lastPathComponent)
+        checks["trimSamePathRecreationKeepsThrottleWindow"] = !ThumbnailCache.trimDiskCache(
+            directory: recreated, sizeLimit: UInt64(capacity))
+
+        LeaseClock.set(now.addingTimeInterval(-86_400))
+        TrimLeaseClock.set(started.advanced(by: .milliseconds(59_999)))
+        checks["trimKeepsOriginalSubIntervalOvershoot"] = !ThumbnailCache.trimDiskCache(
+            directory: backward, sizeLimit: UInt64(capacity))
+            && fileManager.fileExists(atPath: oldBytes.path)
+        TrimLeaseClock.set(started.advanced(by: .seconds(60)))
+        checks["trimBackwardWallJumpStillEnforcesDiskBudgetAtElapsedDeadline"] = ThumbnailCache.trimDiskCache(
+            directory: backward, sizeLimit: UInt64(capacity))
+            && !fileManager.fileExists(atPath: oldBytes.path) && fileManager.fileExists(atPath: retainedBytes.path)
+        checks["trimElapsedDeadlineStillUsesFileTimeForExpiry"] = ThumbnailCache.trimDiskCache(
+            directory: forward, sizeLimit: 8, expireBefore: cutoff)
+            && !fileManager.fileExists(atPath: delayedExpiry.path)
+        LeaseClock.set(now.addingTimeInterval(60))
+        checks["trimRecreatedPathReopensAtOriginalElapsedDeadline"] = ThumbnailCache.trimDiskCache(
+            directory: recreated, sizeLimit: UInt64(capacity))
+        checks["trimZeroIntervalAllowsImmediateRescan"] = ThumbnailCache.trimDiskCache(
+            directory: backward, sizeLimit: UInt64(capacity), interval: .zero)
 
         if geteuid() != 0 {
             let failures = try directory("failure")
@@ -185,7 +240,7 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
             try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: protected.path)
             defer { try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: protected.path) }
             checks["trimFailedExpiryStillCountsBytesAndContinuesLRU"] = ThumbnailCache.trimDiskCache(
-                directory: failures, sizeLimit: 6, interval: 0, expireBefore: cutoff)
+                directory: failures, sizeLimit: 6, interval: .zero, expireBefore: cutoff)
                 && fileManager.fileExists(atPath: retained.path) && !fileManager.fileExists(atPath: removable.path)
         } else {
             FileHandle.standardError.write(Data("trim permission-failure case skipped: UID 0 bypasses directory permissions\n".utf8))
@@ -385,7 +440,7 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
         prefetchCache.loadRawDataAsync(forKey: "prefetch-key", loader: { nil }) { prefetchDisk = $0 }
         checks["oldRawPrefetchCannotOverwriteRefreshedDisk"] = pump { prefetchDisk != nil } && prefetchDisk == blue
         checks.merge(try diskMaintenanceChecks(), uniquingKeysWith: { _, current in current })
-        // Existing lease/disk checks use real time; only failure-window cases freeze it.
+        // Scope the coordinator clock to the failure-window cases below.
         let failureBase = Date(timeIntervalSince1970: 1_700_000_000)
         LeaseClock.set(failureBase)
         defer { LeaseClock.set(nil) }

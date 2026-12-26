@@ -1,4 +1,4 @@
-"""Real-time leases/disk maintenance, then the actual coordinator with a fixture-only controlled failure clock."""
+"""Real cache leases and maintenance, with fixture-only clocks for disk trim and coordinator failures."""
 import json
 import os
 import pathlib
@@ -20,6 +20,12 @@ class ThumbnailCacheLeaseTests(unittest.TestCase):
                 core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift", core / "Preview/SteamWorkshopPreviewImageSupport.swift", core / "Preview/SteamWorkshopPreviewSource.swift", core / "SteamWorkshopModels.swift",
                 ROOT / "script/tests/fixtures/steam/SteamThumbnailLeaseChecks.swift"]
             sources.append(ROOT / "MyWallpaperX/Core/Thumbnails/ThumbnailRequest.swift")
+            cache = sources[2]
+            source = cache.read_text()
+            self.assertEqual(source.count("ContinuousClock.now"), 1)
+            observed_cache = work / cache.name
+            observed_cache.write_text(source.replace("ContinuousClock.now", "TrimLeaseClock.now"))
+            sources[2] = observed_cache
             coordinator = core / "Preview/SteamWorkshopPreviewRequestCoordinator.swift"
             source = coordinator.read_text()
             self.assertEqual(source.count("Date()"), 3)

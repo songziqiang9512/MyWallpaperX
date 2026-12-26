@@ -56,7 +56,7 @@
 - [沉浸式 UI 设计规范](development/immersive-ui-design.md)：Folia 参考研究、二维壁纸墙、胶囊导航、统一交互与全功能迁移；[执行计划](development/immersive-ui-execution-plan.md)管理分阶段实施、旧 UI 退役和验收。此前[主界面与混合播放列表方案](development/main-window-playlists-redesign.md)仅供现役实现与关系/播放语义核对。
 - [UI正确性与交互链审查](development/ui-quality-audit.md)：本轮审查、修复与验证入口；[前轮结算](history/cross-topic/ui-quality-audit-completed-2026-10-27.md)，稳定职责归AppKit合同。
 - [代码精简专项](development/code-slimming-program.md)：先读当前范围、最近验证和未解决项；已结批次沿页内历史指针按需回查。
-- [全模块缩略图交付与复用](development/thumbnail-delivery-design.md#overview)：网格、详情、picker、列表小图的统一请求与代码复用；本地/在线获取分界、旧链退出及呈现验收。
+- [全模块缩略图交付与复用](development/thumbnail-delivery-design.md#overview)：网格、详情、picker、列表小图的统一请求与代码复用；本地/在线获取分界、共享磁盘缓存限频、旧链退出及呈现验收。
 - [语言适配（本地化）标准](development/localization-contract.md)：英文源语言与系统语言选择、String Catalog、禁译边界、术语与字符长度布局、源码文案变更的译文同步检查；[迁移计划](development/localization-plan.md)管理分批实施、验收与退出。
 - [Web 专题入口](web/README.md)：Web 当前状态、稳定合同和历史导航。
 - [Web 现役状态](web/current-state.md)：当前 Web runtime 事实和待验收项。

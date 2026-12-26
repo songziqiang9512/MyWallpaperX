@@ -159,10 +159,10 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     /// 磁盘缓存总大小上限：超过后按最后使用时间惰性淘汰最旧文件
     private static let diskCacheSizeLimit: UInt64 = 512 * 1024 * 1024
     /// 惰性淘汰的目录扫描限频间隔，避免每次写盘都全量遍历
-    private static let diskTrimInterval: TimeInterval = 60
-    /// 限频钟按目录区分：多个目录接入同一 trim 机制时互不挤占扫描窗口
+    private static let diskTrimInterval: Duration = .seconds(60)
+    /// 仅目录限频使用单调时钟；过期和 LRU 仍比较文件时间。
     private static let diskTrimStateLock = NSLock()
-    private static var lastDiskTrimDates: [String: Date] = [:]
+    private static var lastDiskTrimInstants: [String: ContinuousClock.Instant] = [:]
 
     /// - Parameters:
     ///   - label: decode queue 标识，建议用模块前缀区分
@@ -883,17 +883,17 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     static func trimDiskCache(
         directory: URL,
         sizeLimit: UInt64,
-        interval: TimeInterval = ThumbnailCache.diskTrimInterval,
+        interval: Duration = ThumbnailCache.diskTrimInterval,
         expireBefore: Date? = nil
     ) -> Bool {
-        let now = Date()
+        let now = ContinuousClock.now
+        let path = directory.path
         diskTrimStateLock.lock()
-        let lastTrimDate = lastDiskTrimDates[directory.path] ?? .distantPast
-        guard now.timeIntervalSince(lastTrimDate) >= interval else {
+        if let last = lastDiskTrimInstants[path], last.duration(to: now) < interval {
             diskTrimStateLock.unlock()
             return false
         }
-        lastDiskTrimDates[directory.path] = now
+        lastDiskTrimInstants[path] = now
         diskTrimStateLock.unlock()
 
         let fileManager = FileManager.default
