@@ -54,8 +54,8 @@ final class SystemMediaService {
     private var systemArtworkData: Data?
     private var systemArtworkPalette: SystemMediaArtworkPalette?
     private var usesMusicFallback = false
-    private var systemRetryDelay: TimeInterval = 2
-    private var systemRestartDeadline: Date?
+    private var systemRetryDelay = Duration.seconds(2)
+    private var systemRestartDeadline: ContinuousClock.Instant?
 
     private var musicSelection: MusicSelection? {
         if usesMusicFallback { return .fallback }
@@ -144,7 +144,7 @@ final class SystemMediaService {
         systemArtworkPalette = nil
         usesMusicFallback = false
         resetWebArtworkPreparation()
-        systemRetryDelay = 2
+        systemRetryDelay = .seconds(2)
         systemRestartDeadline = nil
         activeSource = .none
         clearPublishedSession()
@@ -163,8 +163,10 @@ final class SystemMediaService {
         // helperUnavailable is a live observer's temporary unknown selection;
         // missingResource cannot recover mid-run. Only retired transports retry.
         guard failure != .helperUnavailable, failure != .missingResource else { return }
-        systemRestartDeadline = Date().addingTimeInterval(systemRetryDelay)
-        systemRetryDelay = min(30, systemRetryDelay * 2)
+        // Count elapsed time including sleep, without letting a clock correction
+        // make the next existing poll retry early or wait indefinitely.
+        systemRestartDeadline = ContinuousClock.now + systemRetryDelay
+        systemRetryDelay = min(.seconds(30), systemRetryDelay * 2)
     }
 
     private func clearPublishedSession() {
@@ -182,7 +184,7 @@ final class SystemMediaService {
 
     private func poll() {
         guard hasMediaDemand, SceneMediaSourcePreference.isEnabled else { return }
-        if let deadline = systemRestartDeadline, Date() >= deadline {
+        if let deadline = systemRestartDeadline, ContinuousClock.now >= deadline {
             systemRestartDeadline = nil
             startSystemSource()
         }
@@ -387,7 +389,7 @@ final class SystemMediaService {
             systemArtworkPalette = value.artworkChanged ? value.artworkPalette : (sameTrack ? systemArtworkPalette : nil)
             systemSession = value
             usesMusicFallback = false
-            systemRetryDelay = 2
+            systemRetryDelay = .seconds(2)
             publishSystemSession(value)
         case .noSession, .unavailable:
             let resultEpoch = epoch
@@ -411,7 +413,7 @@ final class SystemMediaService {
 #endif
                 scheduleSystemRestart(after: failure)
             } else {
-                systemRetryDelay = 2
+                systemRetryDelay = .seconds(2)
 #if DEBUG
                 report("no-session")
 #endif

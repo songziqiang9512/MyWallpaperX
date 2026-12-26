@@ -636,12 +636,23 @@ nonisolated final class WebArtworkProbe: @unchecked Sendable {
             let paletteGeneration = inbox.latest().generation
             source.deliver(.snapshot(.init(source: "Player B", identity: "one", title: "Second", artworkChanged: false, artworkData: nil)))
             precondition(inbox.latest().generation == paletteGeneration, "metadata-only poll retriggered cover")
+            let failureStarted = ContinuousClock.now
             source.deliver(.unavailable(.heartbeatTimeout))
+            let failureDelivered = ContinuousClock.now
             precondition(inbox.latest().current == nil && inbox.latest().properties?.title == "")
             precondition(inbox.latest().primaryColor == .zero && inbox.latest().textColor == .zero)
-            // The restart deadline is consumed by the 2s poll cadence, so the
-            // retry lands on the second poll tick at the earliest.
+            // Inspect the clock without setting the test machine's system date.
+            let state = Mirror(reflecting: provider).children
+            guard let deadline = state.first(where: { $0.label == "systemRestartDeadline" })?.value as? ContinuousClock.Instant else {
+                FileHandle.standardError.write(Data("missing elapsed retry deadline\n".utf8))
+                preconditionFailure("a retired helper needs an elapsed-time deadline")
+            }
+            precondition(deadline >= failureStarted + .seconds(2) && deadline <= failureDelivered + .seconds(2))
+            let timer = state.first(where: { $0.label == "timer" })!.value as! Timer
+            timer.fire()
+            precondition(SystemMediaSource.starts == 1, "poll before elapsed deadline restarted the helper")
             wait(6) { SystemMediaSource.starts == 2 }
+            precondition(Mirror(reflecting: provider).children.first { $0.label == "timer" }?.value as? Timer === timer)
             oldCallback(.snapshot(.init(source: "Player A", identity: "one", title: "Stale retry", artworkChanged: true, artworkData: red)))
             precondition(inbox.latest().properties?.title == "", "retired transport published after retry")
             source.deliver(.snapshot(.init(source: "Player B", identity: "one", title: "Recovered", artworkChanged: true, artworkData: blue)))
