@@ -1,7 +1,7 @@
 """Real browse session and source queries with controlled response delivery.
 
 No App, windows, network, credentials or user media. Inputs are frozen before
-compilation. A same-file fixture extension ages checkedAt in the frozen Session
+compilation. A same-file fixture extension advances the age of checkedAt in the frozen Session
 copy; every product method remains unchanged. This permits a stale-cache case
 without a five-minute wait or a product-only test seam.
 Both sources use the actual typed author identity and return through loaded or
@@ -93,7 +93,7 @@ class OnlineImageBrowseTests(unittest.TestCase):
                     with target.open("a") as stream:
                         stream.write("\n// Fixture input only; product methods above are unchanged.\n"
                                      "extension OnlineImageBrowserSession {\n"
-                                     "    func fixtureExpireCache() { state.checkedAt = .distantPast }\n"
+                                     "    func fixtureExpireCache() { state.checkedAt = ContinuousClock.now.advanced(by: .seconds(-300)) }\n"
                                      "}\n")
                 if target.name == "OnlineImageBrowseHarness.swift":
                     fixture = data.decode()

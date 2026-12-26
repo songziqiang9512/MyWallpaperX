@@ -321,13 +321,14 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await respond(library, index: second, result: .success(.init(items: [artwork(source, "72")], next: third)))
     try await waitFor("author loaded continuation") { !session.state.isLoading }
     let token = session.state.refreshToken, beforeReset = resets
-    session.fixtureExpireCache(); session.enter()
+    session.fixtureExpireCache(); let checkedBeforeFailure = session.state.checkedAt
+    session.enter()
     let stale = try await request(library, count: 3)
     try await respond(library, index: stale, result: .failure(OnlineImageError.rateLimited))
     try await waitFor("author background failure") { !session.state.isLoading }
     checks[source.rawValue + ":stale-author-failure-keeps-rows-and-old-continuation"] =
         session.state.hasFirstPageFailure && session.state.next == third
-        && session.state.items.map(\.artworkID) == ["71", "72"]
+        && session.state.items.map(\.artworkID) == ["71", "72"] && session.state.checkedAt == checkedBeforeFailure
     session.retryFirstPage()
     let retry = try await request(library, count: 4)
     checks[source.rawValue + ":retry-revalidates-home-without-replacing-author-snapshot"] =
@@ -337,7 +338,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("author background retry") { !session.state.isLoading }
     checks[source.rawValue + ":home-retry-keeps-old-pagination-and-anchor"] =
         !session.state.hasFirstPageFailure && session.state.items.map(\.title) == ["updated", "72"]
-        && session.state.next == third && resets == beforeReset
+        && session.state.next == third && resets == beforeReset && session.state.checkedAt != checkedBeforeFailure
     session.refresh()
     let refresh = try await request(library, count: 5)
     try await respond(library, index: refresh, result: .failure(OnlineImageError.rateLimited))

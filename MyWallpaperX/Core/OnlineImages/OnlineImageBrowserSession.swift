@@ -29,7 +29,7 @@ import Foundation
         var hasFirstPageFailure: Bool { failure?.firstPage != nil }
         var isLoading = false
         var hasLoaded = false
-        var checkedAt: Date?
+        var checkedAt: ContinuousClock.Instant?
         var refreshToken = UUID()
         var author: OnlineImageAuthor? = nil
     }
@@ -54,7 +54,7 @@ import Foundation
     func enter() {
         if scope != library.requestScope(source) { resetScope() }
         if !state.hasLoaded, !state.isLoading { fetch(request: .init(), firstPage: .initial) }
-        else if let checked = state.checkedAt, Date().timeIntervalSince(checked) >= 300 { fetch(request: .init(), firstPage: .revalidate) }
+        else if let checked = state.checkedAt, checked.duration(to: ContinuousClock.now) >= .seconds(300) { fetch(request: .init(), firstPage: .revalidate) }
     }
 
     func leave() {
@@ -215,7 +215,7 @@ import Foundation
                     }
                 }
                 scope = currentScope
-                completed.total = page.total; completed.checkedAt = Date(); completed.hasLoaded = true
+                completed.total = page.total; completed.checkedAt = ContinuousClock.now; completed.hasLoaded = true
                 completed.isLoading = false
                 state = completed; task = nil
             } catch {
