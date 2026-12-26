@@ -130,7 +130,6 @@ class SceneWallpaperAsyncLaunchTests(unittest.TestCase):
         owner = (ROOT / "MyWallpaperX/App/Playback/WallpaperManager+RuntimeSwitching.swift").read_text()
         self.assertIn("SceneDaemonClient.shared.prepareSwitch(", owner)
         self.assertIn("playbackSwitch.visible(ticket, executionID:", owner)
-        self.assertIn("postWallpaperRuntimeWillSwitch", function_body(owner, "private func commitSwitch("))
 
     def test_main_window_projects_central_launch_state(self) -> None:
         configure = function_body(self.coordinator, "static func configure(")

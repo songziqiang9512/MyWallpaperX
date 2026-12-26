@@ -14,7 +14,6 @@ extension PlaybackCommandMultiplexer {
     func dispatch(_ command: Command) {}
 }
 extension Notification.Name {
-    static let pixabayDownloadsPlaybackPathDidChange = Self("AdmissionOnlinePath")
 }
 
 struct PixabayVideoItem { let id: Int }

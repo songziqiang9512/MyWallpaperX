@@ -132,8 +132,8 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "378d7b79de0097e878de0a55a7b7e800041a4b20f7f4597680ea1e0d22f5b77b",
-        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。 核对物理 Video 会话的单一收件身份、解码与分片错帧后续回执。 核对工坊／Pixabay 导入入口改为直接提交原票据与工坊租约。 核对 Scene 作者纹理与版本租约直接交给原票据，撤除 Shell ready 通知。",
+        "sourceSHA256": "2ba4c1f6a430246198ea55ce360dcc966634b7b7ea02c5b80f842c9389a712e0",
+        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。 核对物理 Video 会话的单一收件身份、解码与分片错帧后续回执。 核对工坊／Pixabay 导入入口改为直接提交原票据与工坊租约。 核对 Scene 作者纹理与版本租约直接交给原票据，撤除 Shell ready 通知。 核对非恢复的 Workshop 提交回执由 App 直连原加载投影，并退出两条无消费／无发送方的旧通知。",
         "limitations": "Linux 双屏协议回放使用进程与媒体平台替身，未验证原生 AVFoundation、WindowServer 和物理双屏。导入交接以 Linux 实际本地文件、调度及工坊版本租约测试和原生源装配为证，未运行 Mac 窗口或实际壁纸播放。 Scene 正式三引擎出画与书签仍需 M4 签名 Debug 回验。"
       }
     },

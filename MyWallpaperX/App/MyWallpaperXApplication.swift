@@ -241,6 +241,9 @@ enum MyWallpaperXApplication {
                 workshop.clearLaunchPending()
             }
         }
+        WallpaperManager.shared.workshopPlaybackCommitted = { recordID in
+            SteamWorkshopService.shared.clearLaunchPending(matching: recordID)
+        }
         let connectsProductPlayback: Bool
 #if DEBUG
         connectsProductPlayback = (!runsIsolatedWebWorkshopSample || DebugWebPlaybackRunner.requiresProductCoordinator)

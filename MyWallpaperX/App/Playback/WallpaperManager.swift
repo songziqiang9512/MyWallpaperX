@@ -68,6 +68,7 @@ class WallpaperManager: ObservableObject {
     // App assembly connects request-local preparation cancellation. The product
     // transaction remains the sole epoch and output authority.
     var playbackIntentDidAdvance: ((WallpaperRuntimeKind?) -> Void)?
+    var workshopPlaybackCommitted: ((String) -> Void)?
     var playbackIntentEpoch: UInt64 { playbackSwitch.epoch }
     var libraryPlaybackSequence = WallpaperPlaybackSequence()
     var libraryRotationDeadline = WallpaperRotationDeadline()

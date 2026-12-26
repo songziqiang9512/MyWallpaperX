@@ -83,6 +83,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     static let shared=WallpaperManager()
     let objectWillChange=ObservableObjectPublisher()
     var playbackIntentDidAdvance:((WallpaperRuntimeKind?)->Void)?
+    // WORKSHOP_COMMIT_PROPERTY
     init() { wireVideoEnd(WallpaperEngine.shared) }
     // SELECTION
     struct Settings {
@@ -229,7 +230,9 @@ def product_harness():
     engine = (REPO_ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift").read_text()
     timer_storage = next(line for line in manager.splitlines() if 'var autoSwitchTimerArm:' in line)
     timer_storage += '\n' + method(manager, 'var autoSwitchTimer: Timer?').replace(': Timer?', ':Timer?')
-    return SUPPORT.replace("// ROTATION_TIMER_STORAGE", timer_storage) \
+    commit_property = next(line for line in manager.splitlines() if 'var workshopPlaybackCommitted:' in line)
+    return SUPPORT.replace("// WORKSHOP_COMMIT_PROPERTY", commit_property) \
+        .replace("// ROTATION_TIMER_STORAGE", timer_storage) \
         .replace("// SELECTION", method(routing, "enum RuntimeSwitchSelection")) \
         .replace("// MANAGER_METHODS", "\n".join(methods)) \
         .replace("// ENGINE_METHOD", method(engine, "func replayDeferredVideoEndIfNeeded()"))
@@ -653,6 +656,97 @@ final class PreferenceWrites: UserDefaults {
 }
 ''',"video-ready-timer-pass")
 
+    def test_workshop_commit_settles_only_its_loading_projection(self):
+        manager = (REPO_ROOT / "MyWallpaperX/App/MyWallpaperXApplication.swift").read_text()
+        service = (REPO_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift").read_text()
+        assembly = method(manager, 'WallpaperManager.shared.workshopPlaybackCommitted =')
+        projection = "\n".join(method(service, signature) for signature in (
+            "func markLaunchPending(", "func clearLaunchPending("))
+        program = r'''
+@MainActor final class SteamWorkshopService {
+    static let shared = SteamWorkshopService()
+    @Published var launchPendingRecordID: String?
+    // PROJECTION
+}
+@main enum WorkshopCommitChecks {
+    @MainActor static func main() {
+        let manager = WallpaperManager.shared
+        let workshop = SteamWorkshopService.shared
+        // ASSEMBLY
+        var recordTransitions: [String?] = []
+        var acceptDuringClear: (() -> Void)?
+        let observer = workshop.$launchPendingRecordID.dropFirst().sink { value in
+            recordTransitions.append(value)
+            if value == nil { acceptDuringClear?() }
+        }
+        let video = candidate(manager, .video, path: "/old-video")
+        workshop.markLaunchPending(recordID: "web")
+        let unrelatedImport = ImportedVideoAutoplayGate.shared.claim()
+        video.show(manager)
+        precondition(workshop.launchPendingRecordID == "web"
+            && ImportedVideoAutoplayGate.shared.isCurrent(unrelatedImport))
+        let web = candidate(manager, .web)
+        let token = ImportedVideoAutoplayGate.shared.claim()
+        precondition(workshop.launchPendingRecordID == "web" && web.finalizations == 0)
+        var settledBeforeFinalize = false
+        web.onFinalize = {
+            settledBeforeFinalize = workshop.launchPendingRecordID == nil
+                && manager.lastWorkshopPlaybackRecordID == "web"
+        }
+        web.show(manager)
+        precondition(settledBeforeFinalize && web.finalizations == 1
+            && recordTransitions == ["web", nil] && ImportedVideoAutoplayGate.shared.isCurrent(token))
+        web.show(manager)
+        precondition(recordTransitions.count == 2 && web.finalizations == 1)
+
+        workshop.markLaunchPending(recordID: "web")
+        let recovery = NativeEndpoint(web.ticket)
+        manager.switchPrepared(web.ticket, endpoint: recovery.endpoint)
+        recovery.show(manager)
+        precondition(workshop.launchPendingRecordID == "web" && recordTransitions.count == 3
+            && recovery.finalizations == 1 && manager.playbackSwitch.committed?.executionID == recovery.id)
+
+        let scene = candidate(manager, .scene, path: "not-current-workshop-mark")
+        scene.show(manager)
+        precondition(workshop.launchPendingRecordID == "web" && recordTransitions.count == 3)
+        let failure = candidate(manager, .web)
+        manager.switchFailed(failure.ticket, reason: "fixture")
+        failure.show(manager)
+        precondition(workshop.launchPendingRecordID == "web" && recordTransitions.count == 3
+            && failure.finalizations == 0)
+
+        let still = candidate(manager, .systemStill)
+        manager.switchSelections[still.ticket.id] = .systemStill(URL(fileURLWithPath: "/not-read"))
+        still.show(manager)
+        precondition(workshop.launchPendingRecordID == "web" && recordTransitions.count == 3)
+
+        let next = candidate(manager, .web, path: "/reentrant")
+        var reentry: NativeEndpoint?
+        acceptDuringClear = {
+            acceptDuringClear = nil
+            precondition(manager.lastWorkshopPlaybackRecordID == "web"
+                && manager.playbackSwitch.committed?.ticket == next.ticket && next.finalizations == 0)
+            reentry = candidate(manager, .scene, path: "/new-during-presentation")
+        }
+        next.show(manager)
+        guard let reentry else { fatalError("Original loading projection must deliver before finalize") }
+        precondition(workshop.launchPendingRecordID == nil
+            && manager.playbackSwitch.pending?.selection.ticket == reentry.ticket)
+        workshop.markLaunchPending(recordID: "scene")
+        next.show(manager)
+        precondition(workshop.launchPendingRecordID == "scene")
+        reentry.show(manager)
+        precondition(workshop.launchPendingRecordID == nil
+            && manager.playbackSwitch.committed?.ticket == reentry.ticket
+            && recordTransitions == ["web", nil, "web", nil, "scene", nil])
+        withExtendedLifetime(observer) {}
+        print("workshop-commit-projection-pass")
+    }
+}
+'''
+        self.run_product_harness(program.replace("// ASSEMBLY", assembly).replace("// PROJECTION", projection),
+                                 "workshop-commit-projection-pass")
+
     def test_latest_runtime_intent_controls_autoplay(self) -> None:
         program = """
         import Foundation
@@ -671,11 +765,6 @@ final class PreferenceWrites: UserDefaults {
         let staleAfterNewIntent = gate.claim()
         gate.invalidate() // Accepted product intent revokes before preparation.
         precondition(!gate.isCurrent(staleAfterNewIntent))
-        // A previous output can finish its handoff after a newer import was
-        // selected. Visible-output retirement must not revoke that new ticket.
-        let pendingAfterEarlierHandoff = gate.claim()
-        postWallpaperRuntimeWillSwitch(to: .web)
-        precondition(gate.isCurrent(pendingAfterEarlierHandoff))
 
         let replacedSameItem = gate.claim()
         let currentSameItem = gate.claim()

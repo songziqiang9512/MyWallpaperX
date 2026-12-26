@@ -4,12 +4,8 @@ extension Notification.Name {
     static let appKitRequestScrollToTopForCurrentSelection = Notification.Name("AppKitRequestScrollToTopForCurrentSelection")
     static let appKitSelectItemRequested = Notification.Name("AppKitSelectItemRequested")
     static let appOpenSettingsRequested = Notification.Name("AppOpenSettingsRequested")
-    /// 当前播放视频路径变化（在线已下载项播放态同步）
-    static let pixabayDownloadsPlaybackPathDidChange = Notification.Name("PixabayDownloadsPlaybackPathDidChange")
     /// Steam 创意工坊 Scene 下载入库完成，由装配层触发 daemon 预热（best-effort）
     static let steamWorkshopSceneDownloadCompleted = Notification.Name("SteamWorkshopSceneDownloadCompleted")
-    /// 图片库请求将某张图片设为系统壁纸，由 MainWindowCoordinator 统一执行运行时切换和停播收尾
-    static let staticImageWallpaperReadyToApply = Notification.Name("StaticImageWallpaperReadyToApply")
     /// Steam 创意工坊浏览上下文变化通知，用于同步作者工坊返回态与筛选控件状态
     static let steamWorkshopBrowseContextDidChange = Notification.Name("SteamWorkshopBrowseContextDidChange")
 }

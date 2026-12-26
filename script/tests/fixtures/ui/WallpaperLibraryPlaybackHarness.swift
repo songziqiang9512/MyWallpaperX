@@ -27,7 +27,6 @@ extension PlaybackCommandMultiplexer {
     enum Command {case setVolume(Float)}
     func dispatch(_ value:Command){}
 }
-extension Notification.Name {static let pixabayDownloadsPlaybackPathDidChange=Self("library-path")}
 @MainActor final class DeliveryTimer {
     let timeInterval:TimeInterval
     let action:(DeliveryTimer)->Void

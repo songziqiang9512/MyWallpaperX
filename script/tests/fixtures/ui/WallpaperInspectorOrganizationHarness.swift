@@ -171,7 +171,6 @@ nonisolated final class DownloadedInspectorCacheProbe: @unchecked Sendable {
     }
     func complete(_ index: Int, _ image: NSImage?) { pending.removeValue(forKey: index)!.resume(returning: image) }
 }
-extension Notification.Name { static let staticImageWallpaperReadyToApply = Notification.Name("staticImageWallpaperReadyToApply") }
 
 @main struct WallpaperInspectorOrganizationHarness {
     @MainActor static func views(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(views) }
@@ -210,7 +209,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         pixabay.downloadedContent.entries = [.init(id: 7, localURL: file)]
         var primary = 0, member = 0, favorites = 0
         var legacyApplyNotifications = 0
-        let legacyApplyObserver = NotificationCenter.default.addObserver(forName: .staticImageWallpaperReadyToApply, object: nil, queue: .main) { _ in
+        let legacyApplyObserver = NotificationCenter.default.addObserver(forName: Notification.Name("StaticImageWallpaperReadyToApply"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { legacyApplyNotifications += 1 }
         }
         defer { NotificationCenter.default.removeObserver(legacyApplyObserver) }

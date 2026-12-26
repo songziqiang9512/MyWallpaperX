@@ -105,16 +105,6 @@ extension SteamWorkshopService {
                 }
             }
         }
-        NotificationCenter.default.addObserver(
-            forName: .wallpaperRuntimeWillSwitch, object: nil, queue: .main
-        ) { [weak self] notification in
-            MainActor.assumeIsolated {
-                guard let self,
-                      let recordID = notification.userInfo?["recordID"]
-                        as? String else { return }
-                self.clearLaunchPending(matching: recordID)
-            }
-        }
     }
 
 }

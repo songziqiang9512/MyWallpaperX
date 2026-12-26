@@ -366,7 +366,7 @@ extension WallpaperManager {
                 currentWallpaper = nil; activeWallpaperRuntime = .systemStill; lastWorkshopPlaybackRecordID = nil
             }
 
-            postWallpaperRuntimeWillSwitch(to: selection.ticket.runtime, recordID: lastWorkshopPlaybackRecordID)
+            if let recordID = lastWorkshopPlaybackRecordID { workshopPlaybackCommitted?(recordID) }
         }
         isPlaying = selection.ticket.runtime != .systemStill && !PlaybackCommandMultiplexer.shared.isPlaybackPaused
         if let libraryCommit {

@@ -20,12 +20,6 @@ extension MainWindowCoordinator {
         observe(.wallpaperSwitchDidFail) { notification in
             SteamWorkshopService.shared.statusMessage = notification.userInfo?["message"] as? String ?? String(localized: "Wallpaper Switch Failed")
         }
-        observe(.staticImageWallpaperReadyToApply) { notification in
-            guard let url = notification.userInfo?["imageURL"] as? URL else { return }
-            guard let image = SILService.shared.wallpapers.first(where: { $0.path.utf8.elementsEqual(url.path.utf8) }) else { return }
-            _ = manager.requestLibraryPlayback(reference: .init(provider: .staticImageLibrary, sourceID: image.id))
-        }
-
     }
 
     private static func observe(_ name: Notification.Name, handler: @escaping @MainActor (Notification) -> Void) {
