@@ -59,7 +59,8 @@ enum WebWallpaperHTMLTransformer {
         let source = html as NSString
         var rewritten: String?
         var copiedThrough = 0
-        forEachLinkTag(in: source, lastLinkByteOffset: lastLinkByteOffset) { range in
+        forEachLinkTag(in: source, lastLinkByteOffset: lastLinkByteOffset,
+                       lastBangCloseByteOffset: { lastBangCloseByteOffset(in: html, before: lastLinkByteOffset) }) { range in
             guard let link = rewriteLinkTag(source.substring(with: range)) else { return }
             if rewritten == nil { rewritten = "" }
             rewritten?.append(source.substring(with: NSRange(location: copiedThrough, length: range.location - copiedThrough)))
@@ -72,8 +73,11 @@ enum WebWallpaperHTMLTransformer {
     }
 
     private static func forEachLinkTag(
-        in source: NSString, lastLinkByteOffset: Int, _ visit: (NSRange) -> Void
+        in source: NSString, lastLinkByteOffset: Int, lastBangCloseByteOffset: () -> Int, _ visit: (NSRange) -> Void
     ) {
+        // Like the link offset, this byte position bounds the UTF-16 position.
+        lazy var bangCloseLimit = lastBangCloseByteOffset()
+        var nextBangClose = NSRange(location: -1, length: 0)
         var cursor = 0
         var rawTextElementName: RawTextTag?
 
@@ -116,7 +120,18 @@ enum WebWallpaperHTMLTransformer {
                     continue
                 }
                 let searchRange = NSRange(location: start, length: source.length - start)
-                let commentEnd = source.range(of: "-->", options: [], range: searchRange)
+                var commentEnd = source.range(of: "-->", options: [], range: searchRange)
+                if start < searchEnd, start <= bangCloseLimit {
+                    // Advance this search only when the parser passes the previous
+                    // match. A match in a script or attribute must not close a comment.
+                    if nextBangClose.location < start {
+                        nextBangClose = source.range(of: "--!>", options: .literal,
+                            range: NSRange(location: start, length: searchEnd - start))
+                    }
+                    if nextBangClose.location < commentEnd.location {
+                        commentEnd = nextBangClose
+                    }
+                }
                 guard commentEnd.location != NSNotFound else { break }
                 cursor = NSMaxRange(commentEnd)
                 continue
@@ -130,6 +145,22 @@ enum WebWallpaperHTMLTransformer {
             if tag.isLink { visit(tag.range) }
             rawTextElementName = tag.rawText
         }
+    }
+
+    private static func lastBangCloseByteOffset(in html: String, before byteOffset: Int) -> Int {
+        html.utf8.withContiguousStorageIfAvailable { bytes -> Int in
+            let count = min(bytes.count, byteOffset)
+            guard count >= 4, let base = bytes.baseAddress else { return -1 }
+            var last = -1
+            var cursor = base + 2
+            let end = base + count - 1
+            while cursor < end, let found = memchr(cursor, 33, end - cursor) {
+                let bang = found.assumingMemoryBound(to: UInt8.self)
+                if bang[-2] == 45, bang[-1] == 45, bang[1] == 62 { last = base.distance(to: UnsafePointer(bang)) - 2 }
+                cursor = UnsafePointer(bang) + 1
+            }
+            return last
+        } ?? Int.max
     }
 
     private static func consumeTag(

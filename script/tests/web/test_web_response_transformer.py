@@ -303,6 +303,36 @@ class WebResponseTransformerTests(unittest.TestCase):
                        "a nonempty open comment remains opaque through EOF")
             }
 
+            let embedded = #"<script type="application/json">{"separator":"-->", "copy":""#
+                + fixtureFont + #""}</script>"#
+            for prefix in [Data(), signature] {
+                for ending in ["--!>", "----!>", "--->"] {
+                    let before = "<!-- notice 雪 " + fixtureFont + ending + embedded
+                    expect(WebWallpaperResponseTransformer.transform(prefix + Data((before + fixtureFont).utf8), kind: .html)
+                           == prefix + Data((before + fixtureResult).utf8),
+                           "a real comment end protects embedded payloads and still exposes the actual next link")
+                }
+                for retained in [
+                    "<!-- note --! " + fixtureFont,
+                    "<!-- note --!＞ " + fixtureFont,
+                    "<!-- note --！> " + fixtureFont,
+                    "<!---!>" + fixtureFont,
+                    "<!-- late false " + fixtureFont + "--!>"
+                ] {
+                    let bytes = prefix + Data(retained.utf8)
+                    expect(WebWallpaperResponseTransformer.transform(bytes, kind: .html) == bytes,
+                           "a false or later comment end cannot expose a tag")
+                }
+                let mixedEndings = stopComment + fixtureFont + "<!-- later --!>" + fixtureFont
+                expect(WebWallpaperResponseTransformer.transform(prefix + Data(mixedEndings.utf8), kind: .html)
+                       == prefix + Data((stopComment + fixtureResult + "<!-- later --!>" + fixtureResult).utf8),
+                       "both spellings end at the first valid terminator, not a later comment")
+                let immediatelyBefore = "<!--🦋--!>"
+                expect(WebWallpaperResponseTransformer.transform(prefix + Data((immediatelyBefore + fixtureFont).utf8), kind: .html)
+                       == prefix + Data((immediatelyBefore + fixtureResult).utf8),
+                       "the close immediately before the final link stays in bounds")
+            }
+
             let marker = #" as="style" data-mwx-deferred-stylesheet="stylesheet""#
             let unquotedEnds = [
                 (#"<link rel='stylesheet' href=http://fonts.googleapis.com/font/>"#,
