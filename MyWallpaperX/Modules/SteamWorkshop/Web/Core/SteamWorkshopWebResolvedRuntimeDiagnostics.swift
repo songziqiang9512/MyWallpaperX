@@ -78,7 +78,7 @@ extension SteamWorkshopService {
             if !usesIframeCrossFrameAccess, Self.webContentUsesIframeCrossFrameAccess(lowered: &literals) {
                 usesIframeCrossFrameAccess = true
             }
-            if !referencesSchemeColorUserProperty, Self.webContentReferencesSchemeColorUserProperty(lowered: lowered) {
+            if !referencesSchemeColorUserProperty, Self.webContentReferencesSchemeColorUserProperty(lowered: &literals) {
                 referencesSchemeColorUserProperty = true
             }
             if !hasUncertainUserPropertyUsage, Self.webContentHasUncertainUserPropertyUsage(lowered: &literals) {

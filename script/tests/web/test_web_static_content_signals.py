@@ -110,8 +110,10 @@ import Foundation
             for _ in 0..<8 { group.addTask {
                 for (input,expectedColor,expectedUncertain) in supplied {
                     let lowered = input.lowercased()
-                    precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: lowered) == expectedColor, input)
                     var literals = SteamWorkshopService.WebSourceLiterals(lowered)
+                    precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: &literals) == expectedColor, input)
+                    _ = literals.contains("existing flag probe")
+                    precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: &literals) == expectedColor, input)
                     precondition(SteamWorkshopService.webContentHasUncertainUserPropertyUsage(lowered: &literals) == expectedUncertain, input)
                 }
             } }
@@ -135,6 +137,26 @@ import Foundation
                     exists: { _ in false }, observeReference: { _, _, _ in })
                 precondition(summary.usesCustomSchemeSensitiveWebGL == expectedGL
                     && summary.usesIframeCrossFrameAccess == expectedFrame, authoredPadding.suffix(8) + suffix)
+            }
+        }
+        // Compare both exact original regexes with the current same-file proof.
+        // Foundation case-insensitivity matches a Unicode long "s"; the
+        // byte-literal rejection is deliberately unavailable in that arm.
+        let schemeColor = [#"\.\s*schemecolor\b"#, #"\[\s*['"]schemecolor['"]\s*\]"#]
+            .map { try! NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+        for length in [503, 504, 510, 511, 512, 513, 1024, 4096] {
+            for before in ["", "\r\n", "\u{0000}", "图", "\u{0301}"] {
+                for tail in ["none", ".schemeColor", ".ſchemecolor", ".schemecolors", ".schemecoloré",
+                    #"["schemecolor"]"#, "[\t'schemecolor'\r\n]", "\u{FEFF}.schemecoLor"] {
+                    let text = (String(repeating: "#", count: length) + before + tail).lowercased()
+                    let original = schemeColor.contains {
+                        $0.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)) != nil
+                    }
+                    var literals = SteamWorkshopService.WebSourceLiterals(text)
+                    _ = literals.contains("existing flag probe")
+                    precondition(SteamWorkshopService.webContentReferencesSchemeColorUserProperty(lowered: &literals)
+                        == original, tail)
+                }
             }
         }
         for target in ["applyuserproperties", "APPLYUSERPROPERTIES", "applyuserpropertie\u{017F}", "applyuserpropertie"] {

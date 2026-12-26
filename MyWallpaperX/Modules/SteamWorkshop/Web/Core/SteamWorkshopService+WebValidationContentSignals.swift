@@ -44,6 +44,12 @@ extension SteamWorkshopService {
             return text.contains(marker)
         }
 
+        // A Unicode case-folded regex can match more than a byte literal.
+        // Reuse only an already-established plain ASCII proof here.
+        mutating func provesNoLiteral(_ marker: String) -> Bool {
+            isPlainASCII == true && !contains(marker)
+        }
+
         private static func containsASCII(_ base: UnsafePointer<UInt8>, count: Int,
             needle: UnsafePointer<UInt8>, length: Int) -> Bool {
             guard length > 0, length <= count else { return false }
@@ -92,8 +98,11 @@ extension SteamWorkshopService {
         }
     }
 
-    nonisolated static func webContentReferencesSchemeColorUserProperty(lowered: String) -> Bool {
-        anyWebPropertyMatch(in: lowered, patterns: schemeColorPropertyPatterns)
+    nonisolated static func webContentReferencesSchemeColorUserProperty(lowered: inout WebSourceLiterals) -> Bool {
+        if lowered.provesNoLiteral("schemecolor"), !schemeColorPropertyPatterns.contains(where: { $0 == nil }) {
+            return false
+        }
+        return anyWebPropertyMatch(in: lowered.text, patterns: schemeColorPropertyPatterns)
     }
 
     nonisolated static func webContentHasUncertainUserPropertyUsage(lowered: inout WebSourceLiterals) -> Bool {
