@@ -1,6 +1,50 @@
 import Foundation
 
 extension Scenarios {
+    static func preserveInlineDocumentSize() async throws {
+        let host = PageHost(html: #"""
+        <!doctype html>
+        <html style="width: 300px; height: 200px !important">
+        <head><meta charset="utf-8"></head>
+        <body style="margin: 0; width: 50%">
+          <div id="probe" style="width: 100%; height: 100%"></div>
+          <iframe id="ordinary" width="200" height="130"></iframe>
+          <iframe id="sized" width="200" height="130"></iframe>
+          <script>
+            document.body.style.setProperty('height', '120px', 'important');
+            document.getElementById('ordinary').srcdoc = '<!doctype html><body>Ordinary frame</body>';
+            document.getElementById('sized').srcdoc =
+              '<!doctype html><html style="width: 110px"><body style="height: fit-content">Sized frame</body></html>';
+          </script>
+        </body></html>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        try await host.waitUntil("""
+          [...document.querySelectorAll('iframe')].every(frame =>
+            frame.contentDocument?.URL === 'about:srcdoc' && frame.contentDocument.readyState === 'complete')
+          """, label: "both authored iframe documents finished")
+        let preserved = try await host.script("""
+        (() => {
+          const root = document.documentElement;
+          const body = document.body;
+          const probe = document.getElementById('probe').getBoundingClientRect();
+          const defaults = document.getElementById('ordinary').contentDocument;
+          const sized = document.getElementById('sized').contentDocument;
+          return root.style.width === '300px' && root.style.height === '200px'
+            && root.style.getPropertyPriority('height') === 'important'
+            && body.style.width === '50%' && body.style.height === '120px'
+            && body.style.getPropertyPriority('height') === 'important'
+            && probe.width === 150 && probe.height === 120
+            && [defaults.documentElement, defaults.body].every(node =>
+              node.style.width === '100%' && node.style.height === '100%')
+            && sized.documentElement.style.width === '110px' && sized.documentElement.style.height === '100%'
+            && sized.body.style.width === '100%' && sized.body.style.height === 'fit-content';
+        })()
+        """)
+        expect((preserved as? Bool) == true, "an authored dimension and priority survive the default size of its own document")
+    }
+
     static func rgbPlaceholderKeepsCanvasAnimating() async throws {
         for authorOwnsLED in [false, true] {
             let prefix = authorOwnsLED ? #"""

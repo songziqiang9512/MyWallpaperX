@@ -390,6 +390,7 @@ enum Scenarios {
         case "rgb-placeholder": try await rgbPlaceholderKeepsCanvasAnimating()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "dynamic-wrapper": try await dynamicWrapperScaffold()
+        case "inline-document-size": try await preserveInlineDocumentSize()
         case "audio-output": try await audioOutputVolume()
         case "f19": try await networkBridgeBinaryRestore()
         case "native-abort-matrix": try await nativeAbortMatrix()

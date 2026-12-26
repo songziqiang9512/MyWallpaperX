@@ -183,10 +183,13 @@ let webCompatibilityScriptMediaObservers = #"""
       hostLogger?.post('dom.ready', document.location.href);
     }
     try {
-      document.documentElement.style.width = '100%';
-      document.documentElement.style.height = '100%';
-      document.body && (document.body.style.width = '100%');
-      document.body && (document.body.style.height = '100%');
+      // Complete the host defaults without replacing dimensions chosen by the author.
+      const fillDefaultSize = (style) => {
+        if (!style.width) style.width = '100%';
+        if (!style.height) style.height = '100%';
+      };
+      fillDefaultSize(document.documentElement.style);
+      if (document.body) fillDefaultSize(document.body.style);
     } catch (_) {}
     const registeredMediaNodes = new WeakSet();
     \#(webCompatibilityScriptMediaDiagnosticState)
