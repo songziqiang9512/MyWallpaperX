@@ -46,6 +46,10 @@ def source(read):
                      if "private var preparedCardSourceRevision:" in projection else "")
             .replace("// PRODUCTION_NAVIGATE", declaration(projection, "    private func navigatePage("))
             .replace("// PRODUCTION_CARD_STATE", declaration(projection, "    private func prepareCardState("))
+            .replace("// PRODUCTION_MENU_SOURCE", declaration(projection, "    private func currentGridMenuSource()")
+                     .replace("workspace.catalog.catalog", "workspace.catalog")
+                     if "private func currentGridMenuSource()" in projection else
+                     "func currentGridMenuSource() -> WallpaperPlaybackSequence.Snapshot? { nil }")
             .replace("// PRODUCTION_ENTRIES", "\n".join(declaration(workspace, marker) for marker in (
                 "    func playbackEntries(", "    private static func playbackEntry("))),
     ])
@@ -79,7 +83,9 @@ class GridSwitchProjectionTests(unittest.TestCase):
                         report = json.loads(run.stdout)
                         self.assertTrue(all(report["checks"].values()), report["checks"])
                         self.assertEqual(len(report["checks"]), 9)
+                        self.assertEqual(len(report["menuSource"]), 5)
                         if label == "current":
+                            self.assertTrue(all(report["menuSource"].values()), report["menuSource"])
                             self.assertEqual(report["work"], {"warmDownloadWrites": 0, "warmLabelWrites": 0,
                                                               "warmResolverEntries": 12})
                         if mode in results:

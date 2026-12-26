@@ -52,6 +52,9 @@ final class NavigationProjection {
     init(_ workspace: ProjectionWork) { self.workspace = workspace }
     // PRODUCTION_NAVIGATE
     // PRODUCTION_CARD_STATE
+    // PRODUCTION_MENU_SOURCE
+    func menuSource() -> WallpaperPlaybackSequence.Snapshot? { currentGridMenuSource() }
+    var lastRenderSignature: WallpaperLibraryRenderSignature? { lastSignature }
     func click(_ page: WallpaperLibraryPage) { navigatePage(to: page, reselectedFromSidebar: true); render() }
     func render() {
         let state = workspace.presentation.state
@@ -155,7 +158,40 @@ final class NavigationProjection {
         app.click(.downloads); app.click(.workshop)
         checks["source loss retires old downloads and leaves Workshop navigable"] = empty
             && app.downloadedContent.isEmpty && work.presentation.page == .workshop && app.sourceSnapshot == nil
-        let result = try JSONSerialization.data(withJSONObject: ["checks": checks, "work": counters], options: [.sortedKeys])
+        // Exercise the same current source receipt selected by the native menu closure.
+        app.click(.playlist(playlist.id))
+        let warmMenuSource = app.menuSource()
+        let currentRows = work.presentation.queryResult.items
+        let picksCurrentRows = warmMenuSource != nil && warmMenuSource == app.sourceSnapshot
+            && warmMenuSource?.entries.map(\.reference) == currentRows.map(\.reference)
+        var query = work.presentation.queryState
+        query.preferredColumns = 6
+        query.scrollAnchor = currentRows.last?.reference
+        query.scrollOffset = -7
+        query.scrollAtTop = false
+        let changedDensity = work.presentation.setQueryState(query)
+        let densityMenuSource = app.menuSource()
+        query.search = "video-4"
+        let changedSearch = work.presentation.setQueryState(query)
+        let undeliveredSearch = app.menuSource()
+        app.render()
+        let newSearch = app.menuSource()
+        work.catalog.revision += 1
+        let undeliveredCatalog = app.menuSource()
+        _ = app.reload()
+        let undeliveredProjection = app.menuSource()
+        app.render()
+        let freshCatalog = app.menuSource()
+        work.relationships = facts(revision: 3, reset: UUID())
+        let staleEpoch = app.menuSource()
+        let sourceReceipt = [
+            "warm-reuses-borrowed-order": picksCurrentRows,
+            "view-only-query-does-not-invalidate-borrow": changedDensity && densityMenuSource != nil && densityMenuSource == warmMenuSource,
+            "search-ahead-of-render-rejects-borrow": changedSearch && undeliveredSearch == nil && newSearch?.sourceQuery?.search == "video-4",
+            "catalog-or-workspace-ahead-of-render-rejects-borrow": undeliveredCatalog == nil && undeliveredProjection == nil && freshCatalog != nil,
+            "reset-epoch-mismatch-rejects-borrow": staleEpoch == nil,
+        ]
+        let result = try JSONSerialization.data(withJSONObject: ["checks": checks, "work": counters, "menuSource": sourceReceipt], options: [.sortedKeys])
         print(String(decoding: result, as: UTF8.self))
     }
 }

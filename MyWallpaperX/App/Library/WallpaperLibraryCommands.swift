@@ -610,7 +610,7 @@ import Combine
     }
 
     func contextMenu(for items: [WallpaperContentItem], includeRecoverySourcePage: Bool = true, includeFavorite: Bool = true,
-                     tracksSelection: Bool = true) -> NSMenu? {
+                     tracksSelection: Bool = true, preparedSource: (@MainActor () -> WallpaperPlaybackSequence.Snapshot?)? = nil) -> NSMenu? {
         guard !items.isEmpty else { return nil }
         let menu = NSMenu(); menu.autoenablesItems = false
         let epoch = workspace.relationships.resetEpoch
@@ -630,7 +630,7 @@ import Combine
             if workspace.isPlaying(item.reference), let ticket = manager.playbackSwitch.committed?.ticket {
                 add(String(localized: "Stop Playback"), "stop.fill") { [weak self] in self?.stop(item.reference, expectedTicket: ticket) }
             } else {
-                let source = try? workspace.capturePlaybackSnapshot(for: item.reference)
+                let source = preparedSource?() ?? (try? workspace.capturePlaybackSnapshot(for: item.reference))
                 add(String(localized: "Set as Wallpaper"), "play.fill", enabled: item.capabilities.contains(.play)) { [weak self] in
                     self?.workspace.play(item.reference, from: source)
                 }

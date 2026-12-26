@@ -399,7 +399,8 @@ import Combine
             self?.workspace.presentation.setScrollAnchor(reference, offset: offset, atTop: atTop, page: page)
         }
         grid.menuProvider = { [weak self] items in
-            guard let self, self.permitsInput, let menu = self.commands.contextMenu(for: items) else { return nil }
+            guard let self, self.permitsInput,
+                  let menu = self.commands.contextMenu(for: items, preparedSource: self.currentGridMenuSource) else { return nil }
             menu.requireAppActionPermission { [weak self] in self?.permitsInput == true }
             return menu
         }
@@ -737,6 +738,22 @@ import Combine
             cardState = nil; sourceSnapshot = nil; downloadedContent = [:]; playlistNames = [:]
             workspace.presentation.report(error)
         }
+    }
+
+    private func currentGridMenuSource() -> WallpaperPlaybackSequence.Snapshot? {
+        let state = workspace.presentation.state
+        let relationships = workspace.relationships
+        let live = WallpaperLibraryRenderSignature.SourceRevision(catalog: workspace.catalog.catalog.revision,
+            projection: workspace.projectionRevision, relationships: relationships.revision, resetEpoch: relationships.resetEpoch)
+        guard let sourceSnapshot, let signature = lastRenderSignature,
+              sourceSnapshot.source == .page(state.page), sourceSnapshot.revision == live.projection,
+              signature.page == state.page, signature.sourceRevision == live, preparedCardSourceRevision == live,
+              signature.items.span.isIdentical(to: state.queryResult.items.span) else { return nil }
+        var query = state.query
+        query.preferredColumns = 5; query.scrollAnchor = nil; query.scrollOffset = nil; query.scrollAtTop = nil
+        guard sourceSnapshot.sourceQuery == query,
+              sourceSnapshot.sourceQuery?.search.utf8.elementsEqual(query.search.utf8) == true else { return nil }
+        return sourceSnapshot
     }
 
     private func makeCardPrimaryAction(_ content: WallpaperContentItem) -> (() -> Void)? {

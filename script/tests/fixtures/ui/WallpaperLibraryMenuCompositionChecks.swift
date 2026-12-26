@@ -3,6 +3,7 @@ import AppKit
 // The production library context menu and favorite-action factory run beside
 // the real source menu. Controlled business leaves record the chosen targets;
 // invoking the shared reveal never opens Finder or touches user media.
+private enum WallpaperPlaybackSequence { typealias Snapshot = UUID }
 private enum WallpaperProvider: Hashable { case steamWorkshop, videoLibrary }
 private struct WallpaperReference: Hashable { let provider: WallpaperProvider; let sourceID: String }
 private enum WallpaperMediaKind { case image, video, web, scene }
@@ -222,6 +223,28 @@ private extension SteamWorkshopService {
     commands.workspace.renderedSnapshot = UUID()
     invoke(apply)
     precondition(commands.workspace.plays.last?.0 == local && commands.workspace.plays.last?.1 == snapshot)
+
+    let acceptedPage = UUID()
+    let countBeforePrepared = commands.workspace.snapshotCaptures.count
+    let prepared = commands.contextMenu(for: [video], preparedSource: { acceptedPage })!.items.first {
+        $0.title == String(localized: "Set as Wallpaper")
+    }!
+    precondition(commands.workspace.snapshotCaptures.count == countBeforePrepared, "the current grid receipt needs no second capture")
+    commands.workspace.renderedSnapshot = UUID()
+    invoke(prepared)
+    precondition(commands.workspace.plays.last?.1 == acceptedPage, "the menu keeps the borrowed receipt fixed until the click")
+    let fallback = commands.contextMenu(for: [video], preparedSource: { nil })!
+    precondition(commands.workspace.snapshotCaptures.count == countBeforePrepared + 1
+        && fallback.items.contains { $0.title == String(localized: "Set as Wallpaper") && $0.isEnabled },
+        "a denied grid receipt uses the original fresh capture")
+    commands.workspace.playingReference = local
+    commands.manager.playbackSwitch.committed = .init(ticket: ticket)
+    var askedForSource = false
+    _ = commands.contextMenu(for: [video], preparedSource: { askedForSource = true; return acceptedPage })
+    _ = commands.contextMenu(for: [video, downloaded], preparedSource: { askedForSource = true; return acceptedPage })
+    precondition(!askedForSource, "Stop and multiple targets never ask for a candidate grid receipt")
+    commands.workspace.playingReference = nil
+    commands.manager.playbackSwitch.committed = nil
 
     commands.canOrganize = false
     let readOnly = commands.contextMenu(for: [downloaded])!
