@@ -297,12 +297,16 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func resetInteractionState(for screenID: CGDirectDisplayID) {
         cancelAdmittedDesktopGestures(for: screenID)
         interactiveRegionsByScreen.removeValue(forKey: screenID)
+        if lastHoveredScreenID == screenID {
+            lastHoveredScreenID = nil
+        }
+        retireTransientMouseCapture(for: screenID)
+    }
+
+    func retireTransientMouseCapture(for screenID: CGDirectDisplayID) {
         transientCaptureReleaseWorkItems.removeValue(forKey: screenID)?.cancel()
         if transientCaptureActiveScreenID == screenID {
             transientCaptureActiveScreenID = nil
-        }
-        if lastHoveredScreenID == screenID {
-            lastHoveredScreenID = nil
         }
         if let surface = surfaces[screenID] {
             setTransientMouseCaptureEnabled(false, for: surface)

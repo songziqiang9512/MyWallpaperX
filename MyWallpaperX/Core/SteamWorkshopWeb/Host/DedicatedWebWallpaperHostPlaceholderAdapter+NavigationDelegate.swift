@@ -187,6 +187,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
         // The replacement document did not receive these downs. Do not send it cancellation either.
         admittedDesktopGestureScreenByButton = admittedDesktopGestureScreenByButton.filter { $0.value != screenID }
+        // Region geometry belongs to the replaced document, not the WebView.
+        interactiveRegionsByScreen.removeValue(forKey: screenID)
+        if transientCaptureActiveScreenID == screenID || transientCaptureReleaseWorkItems[screenID] != nil {
+            retireTransientMouseCapture(for: screenID)
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

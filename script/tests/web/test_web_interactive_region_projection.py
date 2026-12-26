@@ -95,6 +95,15 @@ assert.equal(main.messages.length, 5, 'click permission is part of the shared co
 assert.equal(main.messages[4].regions[0].allowsClick, true);
 main.project();
 assert.equal(main.messages.length, 5);
+
+const fresh = fixture(true);
+const freshControl = fresh.context.document.querySelectorAll()[0];
+fresh.context.document.querySelectorAll = () => [];
+fresh.project();
+assert.equal(fresh.messages.length, 0, 'a new control-free document does not send an empty initial registration');
+fresh.context.document.querySelectorAll = () => [freshControl];
+fresh.project();
+assert.equal(fresh.messages.length, 1, 'a control added later registers normally');
 const capped = fixture(true);
 const sample = capped.context.document.querySelectorAll()[0];
 let reads = 0, snapshotSize = 0;

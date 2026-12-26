@@ -49,7 +49,7 @@ final class WKWebView {
     init(_ name: String) { self.name = name }
 }
 final class Host {
-    struct HostSurface { let id = UUID(); let webView: WKWebView }
+    // HOST SURFACE
     struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation }
     var navigationOwnershipByScreen: [UInt32: NavigationOwnership] = [:]
     var admittedDesktopGestureScreenByButton: [Int: UInt32] = [:]
@@ -100,7 +100,7 @@ final class Host {
         readyScreenIDs.removeAll()
         currentRequest = nil
     }
-    func enqueue(_ work: DispatchWorkItem) { queue.append(work) }
+    func enqueue(_ work: DispatchWorkItem, delay _: TimeInterval = 0.15) { queue.append(work) }
     func performOne() { if !queue.isEmpty { queue.removeFirst().perform() } }
     func snapshot() -> String {
         let stages = [UInt32(1), 2].map(stage)
@@ -198,7 +198,7 @@ final class Host {
 }
 """
 
-def recovery_program(navigation: str, types: str, previous: bool) -> str:
+def recovery_program(navigation: str, types: str, previous: bool, *, input_capture: bool = False) -> str:
     methods = "\n".join(source_block(navigation, fragment) for fragment in RECOVERY_METHODS)
     methods = methods.replace("ProcessInfo.processInfo.systemUptime", "now")
     methods = methods.replace("DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: workItem)",
@@ -225,8 +225,30 @@ def recovery_program(navigation: str, types: str, previous: bool) -> str:
             return recovery.isActive ? (recovery.pendingReload == nil ? "reloading" : "waiting") : "cooldown"
         }
         """
-    return (RECOVERY_SUPPORT.replace("// FIELDS", fields.replace("CGDirectDisplayID", "UInt32"))
+    host_surface = (RECOVERY_INPUT_CAPTURE if input_capture else
+                    "struct HostSurface { let id = UUID(); let webView: WKWebView }")
+    return (RECOVERY_SUPPORT.replace("// HOST SURFACE", host_surface)
+            .replace("// FIELDS", fields.replace("CGDirectDisplayID", "UInt32"))
             .replace("// METHODS", methods.replace("CGDirectDisplayID", "UInt32")))
+
+RECOVERY_INPUT_CAPTURE = r"""
+    struct HostSurface {
+        let id = UUID()
+        let webView: WKWebView
+        let screenID: UInt32
+        let window = InputWindow()
+        let contentView = InputContentView()
+        init(webView: WKWebView, screenID: UInt32 = 1) { self.webView = webView; self.screenID = screenID }
+    }
+    final class InputWindow { var ignoresMouseEvents = true }
+    final class InputContentView { var blocksUnderlyingMouseInput = false }
+    static let transientCaptureDuration = 0.03
+    var interactiveRegionsByScreen: [UInt32: [InteractiveRegion]] = [:]
+    var transientCaptureActiveScreenID: UInt32?
+    var transientCaptureReleaseWorkItems: [UInt32: DispatchWorkItem] = [:]
+    let outputActivityAllowed = true
+    let defersPresentation = false
+"""
 
 RECOVERY_NAVIGATION_CHECKS = r"""
     static let ignoredNavigationFailureDomains: Set<String> = []
@@ -242,10 +264,20 @@ RECOVERY_NAVIGATION_CHECKS = r"""
         }
         do {
             let h = Host(), first = WKWebView("first"), second = WKWebView("second")
-            h.surfaces = [1: .init(webView: first), 2: .init(webView: second)]
+            h.surfaces = [1: .init(webView: first), 2: .init(webView: second, screenID: 2)]
             let retired = WKNavigation(), current = WKNavigation(), request = h.currentRequest!.id
             h.navigationOwnershipByScreen[1] = .init(requestID: request, navigation: current)
             h.admittedDesktopGestureScreenByButton = [0: 1, 1: 2, 2: 1]
+            let a = h.surfaces[1]!, b = h.surfaces[2]!
+            let rect = CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.2)
+            let region = Host.InteractiveRegion(normalizedRect: rect, preheatRect: rect, allowsClick: true, allowsDrag: true)
+            h.interactiveRegionsByScreen = [1: [region], 2: [region]]
+            h.beginTransientMouseCapture(for: a)
+            h.scheduleTransientMouseCaptureRelease(for: 1, delay: 0.12)
+            let retiredCapture = h.queue.last!
+            h.beginTransientMouseCapture(for: b)
+            h.scheduleTransientMouseCaptureRelease(for: 2)
+            let liveCapture = h.queue.last!
             let point = CGPoint(x: 0.25, y: 0.25)
             let firstSurfaceID = h.surfaces[1]!.id, secondSurfaceID = h.surfaces[2]!.id
             h.lastPassivePointerLocation = (firstSurfaceID, point)
@@ -256,8 +288,24 @@ RECOVERY_NAVIGATION_CHECKS = r"""
             expect(h.lastPassivePointerLocation?.surfaceID == firstSurfaceID
                    && h.lastPassivePointerLocation?.normalizedPoint == point,
                    "obsolete or foreign commit must not reopen stationary input")
+            expect(!retiredCapture.isCancelled && !a.window.ignoresMouseEvents && h.interactiveRegionsByScreen[1]?.count == 1,
+                   "obsolete or provisional navigation cannot retire the visible document's capture")
             h.webView(first, didCommit: current)
             expect(h.lastPassivePointerLocation == nil, "new document must not inherit the old hover position")
+            h.updateHoverPreheat(for: a, normalizedPoint: point)
+            expect(h.interactiveRegionsByScreen[1] == nil && a.window.ignoresMouseEvents
+                   && !a.contentView.blocksUnderlyingMouseInput && retiredCapture.isCancelled,
+                   "committed replacement cannot keep or re-preheat the previous document's hit regions")
+            expect(h.interactiveRegionsByScreen[2]?.count == 1 && !b.window.ignoresMouseEvents
+                   && h.transientCaptureActiveScreenID == 2 && !liveCapture.isCancelled,
+                   "retiring one document preserves the peer window and timer")
+            h.interactiveRegionsByScreen[1] = [region]
+            h.updateHoverPreheat(for: a, normalizedPoint: point)
+            retiredCapture.perform()
+            expect(!a.window.ignoresMouseEvents && a.contentView.blocksUnderlyingMouseInput
+                   && h.queue.last! !== retiredCapture && h.transientCaptureActiveScreenID == 1,
+                   "a new region can acquire capture and the retired release cannot disable it")
+            h.queue.last!.perform()
             expect(h.admittedDesktopGestureScreenByButton == [1: 2] && h.receipts.isEmpty,
                    "replacement inherited old buttons or changed a peer/retirement path")
             h.lastPassivePointerLocation = (secondSurfaceID, point)
@@ -345,8 +393,24 @@ class WebNavigationPolicyTests(unittest.TestCase):
             "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationIdentity.swift"
         ).read_text()
         source = NAVIGATION_SOURCE.read_text()
-        program = (recovery_program(source, host_types, False).split("@main struct Harness", 1)[0]
+        surface = NAVIGATION_SOURCE.with_name("DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text()
+        interaction = NAVIGATION_SOURCE.with_name(
+            "DedicatedWebWallpaperHostPlaceholderAdapter+InputForwarding.swift"
+        ).read_text()
+        regions = NAVIGATION_SOURCE.with_name(
+            "DedicatedWebWallpaperHostPlaceholderAdapter+InteractiveRegions.swift"
+        ).read_text()
+        capture = source_block(surface, "func scheduleTransientMouseCaptureRelease(").replace(
+            "DispatchQueue.main.asyncAfter(deadline: .now() + effectiveDelay, execute: workItem)",
+            "enqueue(workItem, delay: effectiveDelay)")
+        capture_program = "\n".join([source_block(host_types, "struct InteractiveRegion {"), capture, *(
+            source_block(surface, marker) for marker in ("func retireTransientMouseCapture(",
+                "func beginTransientMouseCapture(", "func setTransientMouseCaptureEnabled(")),
+            source_block(regions, "func interactiveRegionPreheatHit("),
+            source_block(interaction, "func updateHoverPreheat(")])
+        program = (recovery_program(source, host_types, False, input_capture=True).split("@main struct Harness", 1)[0]
                    + "\nextension Host {\n" + source_block(identity, "func screenIDForCurrentNavigation(")
+                   + "\n" + capture_program
                    + "\n" + source_block(source, "func webView(_ webView: WKWebView, didCommit")
                    + "\n" + source_block(source, "func webView(_ webView: WKWebView, didFinish")
                    + "\n" + source_block(source, "func handleNavigationFailure(")
@@ -414,6 +478,10 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 var navigationOwnershipByScreen: [CGDirectDisplayID: NavigationOwnership] = [:]
                 var admittedDesktopGestureScreenByButton: [Int: CGDirectDisplayID] = [:]
                 var lastPassivePointerLocation: (surfaceID: UUID, normalizedPoint: CGPoint)?
+                var interactiveRegionsByScreen: [CGDirectDisplayID: [CGRect]] = [:]
+                var transientCaptureActiveScreenID: CGDirectDisplayID?
+                var transientCaptureReleaseWorkItems: [CGDirectDisplayID: DispatchWorkItem] = [:]
+                func retireTransientMouseCapture(for screenID: CGDirectDisplayID) {}
                 var readyScreenIDs = Set<CGDirectDisplayID>()
                 var launchFailureMessages: [String] = []
 
