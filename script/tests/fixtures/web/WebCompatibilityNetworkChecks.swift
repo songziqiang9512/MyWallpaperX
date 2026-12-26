@@ -261,6 +261,18 @@ extension Scenarios {
         })()
         """#) as? Bool
         expect(passed == true, "an accepted drag must end without clicking its link; vetoed/retired starts keep ordinary input")
+        let chord = try await host.script(#"""
+        (() => {
+          const left = document.querySelector('a');
+          const right = document.createElement('button'); right.style.cssText = 'position:fixed;left:175px;top:8px;width:70px;height:80px'; document.body.append(right);
+          const events = []; for (const [node, label] of [[left, 'drag'], [right, 'outside']]) for (const type of ['dragstart', 'drag', 'dragend', 'drop', 'click', 'contextmenu']) node.addEventListener(type, () => events.push(label + ':' + type));
+          const send = (type, x, button, buttons, id) => window.__myWallpaperDispatchMouseEvent(type, x / innerWidth, 25 / innerHeight, button, buttons, id);
+          send('pointerdown', 25, 0, 1, 1); send('pointermove', 55, 0, 1, 1); send('pointerdown', 55, 2, 3, 2); send('pointermove', 65, 2, 3, 2);
+          send('pointerup', 190, 2, 1, 2); send('pointermove', 190, 0, 1, 1); send('pointerup', 190, 0, 0, 1);
+          return events.join(' ') === 'drag:dragstart drag:drag drag:drag drag:contextmenu drag:drag drag:dragend drag:drop' && window.__myWallpaperState.captureTarget === null;
+        })()
+        """#) as? Bool
+        expect(chord == true, "another physical button must not replace an accepted drag or activate a different target")
     }
 
     static func retiredPointerTargetsDoNotActivate() async throws {
@@ -309,7 +321,7 @@ extension Scenarios {
             send('pointerup', 25, button, 0);
             const activated = ['click', 'auxclick', 'contextmenu'][button];
             const expected = ['pointerdown', 'pointerup', 'mouseup'];
-            if (phase === 'live' || phase.startsWith('drag')) expected.push(activated);
+            if (phase === 'live') expected.push(activated);
             if (phase.startsWith('drag')) expected.push('dragend');
             if (phase === 'dragLive') expected.push('drop');
             if (seen.join(' ') !== expected.join(' ') || replacementActivations.length !== 0 ||

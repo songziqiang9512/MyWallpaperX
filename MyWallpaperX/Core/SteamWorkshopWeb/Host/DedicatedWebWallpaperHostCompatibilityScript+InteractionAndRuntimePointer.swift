@@ -339,6 +339,7 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       return null;
     }
   };
+  let activeDrag, armedPointerID;
   window.__myWallpaperDispatchMouseEvent = function(type, normalizedX, normalizedY, button, buttons, pointerId) {
     try {
       const width = Math.max(window.innerWidth || 0, 1);
@@ -352,16 +353,20 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
       const pointerIdValue = Math.max(1, Number(pointerId || 1));
       const mouseType = String(type);
       const wallpaperState = window.__myWallpaperState || (window.__myWallpaperState = { captureTarget: null, captureButtons: 0 });
-      // Only a first physical button establishes the mouse compatibility round.
-      const firstDown = mouseType === 'pointerdown' && buttonsValue !== 0 &&
+      const heldDrag = activeDrag;
+      const isAnotherPointer = heldDrag !== undefined && heldDrag.pointerID !== pointerIdValue;
+      // A buttonless passive move reports the common mouse, not a physical edge.
+      const canCloseHeldDrag = !isAnotherPointer || (mouseType === 'pointermove' && buttonsValue === 0);
+      // Do not start a new round from a newer polled mask during an accepted drag.
+      const firstDown = mouseType === 'pointerdown' && !isAnotherPointer && buttonsValue !== 0 &&
           (buttonsValue & (buttonsValue - 1)) === 0;
       let suppressCompatibilityMouse = wallpaperState.suppressCompatibilityMouse === true;
-      if (firstDown || mouseType === 'pointercancel' || buttonsValue === 0) {
+      if (canCloseHeldDrag && (firstDown || mouseType === 'pointercancel' || buttonsValue === 0)) {
         if (suppressCompatibilityMouse) wallpaperState.suppressCompatibilityMouse = false;
         if (wallpaperState.pendingCompatibilityPress) wallpaperState.pendingCompatibilityPress = null;
         if (firstDown) suppressCompatibilityMouse = false;
       }
-      const releasingDrag = mouseType === 'pointerup' && wallpaperState.dragging === true;
+      const releasingDrag = mouseType === 'pointerup' && heldDrag !== undefined && !isAnotherPointer;
       let target = wallpaperState.captureTarget || document.elementFromPoint(clientX, clientY) || document.body || document.documentElement;
       if (!target) return;
       const mouseEventInit = mouseEventInitBase(clientX, clientY, buttonValue, buttonsValue);
@@ -371,12 +376,12 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         window.__myWallpaperUpdateHoverTarget(target, mouseEventInit);
         if (shouldDeferButtonedPointerEvent(mouseType, target)) {
           hostLogger?.post('pointer.defer', `${mouseType} target=${target.tagName || 'unknown'} id=${target.id || ''}`.trim());
-          if (mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) {
+          if ((mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) &&
+              canCloseHeldDrag && activeDrag === heldDrag) {
             wallpaperState.captureTarget = null;
             wallpaperState.captureButtons = 0;
             wallpaperState.dragArmed = false;
-            wallpaperState.dragging = false;
-            wallpaperState.dragDataTransfer = null;
+            activeDrag = undefined;
           }
           return;
         }
@@ -409,27 +414,37 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         }
       }
       if (mouseType === 'pointerdown' && buttonsValue !== 0) {
-        wallpaperState.captureTarget = target;
-        wallpaperState.captureButtons = buttonsValue;
+        const modifiesCapture = !isAnotherPointer && activeDrag === heldDrag;
+        if (modifiesCapture) {
+          wallpaperState.captureTarget = target;
+          wallpaperState.captureButtons = buttonsValue;
+        }
         if (target && typeof target.setPointerCapture === 'function' && pointerEvent && typeof pointerEvent.pointerId === 'number') {
           try { target.setPointerCapture(pointerEvent.pointerId); } catch (_) {}
         }
-        // 拖拽候选先武装、不立即派发：位移超过阈值才把候选变成真实拖拽。
-        wallpaperState.dragging = false;
-        wallpaperState.dragArmed = typeof DragEvent === 'function' && wallpaperIsDragCapableTarget(target);
-        wallpaperState.dragStartX = clientX;
-        wallpaperState.dragStartY = clientY;
-        wallpaperState.dragDataTransfer = null;
+        if (modifiesCapture && activeDrag === heldDrag) {
+          // 拖拽候选先武装、不立即派发：位移超过阈值才把候选变成真实拖拽。
+          activeDrag = undefined;
+          const armed = typeof DragEvent === 'function' && wallpaperIsDragCapableTarget(target);
+          wallpaperState.dragArmed = armed;
+          if (armed) {
+            armedPointerID = pointerIdValue;
+            wallpaperState.dragStartX = clientX;
+            wallpaperState.dragStartY = clientY;
+          }
+        }
       }
       const mouseTypeName = pointerToMouseType[mouseType];
-      if (mouseType === 'pointermove' && wallpaperState.captureTarget && typeof DragEvent === 'function') {
+      // AppKit may report the same mouse position in another button's dragged event.
+      if (mouseType === 'pointermove' && wallpaperState.captureTarget && typeof DragEvent === 'function' &&
+          activeDrag === heldDrag) {
         let stillOwnsDragMove = true;
-        if (wallpaperState.dragArmed === true && wallpaperState.dragging !== true) {
+        if (buttonsValue !== 0 && wallpaperState.dragArmed === true && activeDrag === undefined) {
           const deltaX = clientX - Number(wallpaperState.dragStartX || 0);
           const deltaY = clientY - Number(wallpaperState.dragStartY || 0);
           if (Math.sqrt(deltaX * deltaX + deltaY * deltaY) > wallpaperDragPixelThreshold) {
             // Consume this start once. Author code may cancel or replace its pointer round.
-            const attempt = {};
+            const attempt = { pointerID: armedPointerID, dataTransfer: null };
             wallpaperState.dragArmed = attempt;
             const dragTarget = wallpaperState.captureTarget;
             const dataTransfer = wallpaperDragEventDataTransfer();
@@ -447,25 +462,28 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
             if (wallpaperState.dragArmed === attempt) {
               wallpaperState.dragArmed = false;
               if (accepted && stillOwnsDragMove) {
-                wallpaperState.dragDataTransfer = dataTransfer;
-                wallpaperState.dragging = true;
+                attempt.dataTransfer = dataTransfer;
+                activeDrag = attempt;
               }
             }
           }
         }
-        if (stillOwnsDragMove && wallpaperState.dragging === true) {
+        if (stillOwnsDragMove && activeDrag !== undefined) {
           try {
             // 同一次拖拽共用同一个 dataTransfer：dragstart 里 setData 的数据
             // 在 dragover/drag/drop 监听器中可读。
-            const dragDataTransfer = wallpaperState.dragDataTransfer;
-            wallpaperState.captureTarget.dispatchEvent(new DragEvent(
+            const drag = activeDrag;
+            const dragTarget = wallpaperState.captureTarget;
+            dragTarget.dispatchEvent(new DragEvent(
               'dragover',
-              wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
+              wallpaperDragEventInit(clientX, clientY, drag.dataTransfer)
             ));
-            wallpaperState.captureTarget.dispatchEvent(new DragEvent(
-              'drag',
-              wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
-            ));
+            if (activeDrag === drag && wallpaperState.captureTarget === dragTarget) {
+              dragTarget.dispatchEvent(new DragEvent(
+                'drag',
+                wallpaperDragEventInit(clientX, clientY, drag.dataTransfer)
+              ));
+            }
           } catch (_) {}
         }
       }
@@ -481,16 +499,17 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         target.dispatchEvent(clickEvent);
       }
       if ((mouseType === 'pointerup' || mouseType === 'pointercancel' || buttonsValue === 0) &&
-          wallpaperState.captureTarget && wallpaperState.dragging === true && typeof DragEvent === 'function') {
+          canCloseHeldDrag && activeDrag === heldDrag &&
+          wallpaperState.captureTarget && activeDrag !== undefined && typeof DragEvent === 'function') {
         try {
-          const dragDataTransfer = wallpaperState.dragDataTransfer;
+          const dragDataTransfer = heldDrag.dataTransfer;
           const dragTarget = wallpaperState.captureTarget;
           dragTarget.dispatchEvent(new DragEvent(
             'dragend',
             wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
           ));
           if (mouseType === 'pointerup' && wallpaperState.captureTarget === dragTarget &&
-              pointerTargetIsInDocument(dragTarget)) {
+              activeDrag === heldDrag && pointerTargetIsInDocument(dragTarget)) {
             dragTarget.dispatchEvent(new DragEvent(
               'drop',
               wallpaperDragEventInit(clientX, clientY, dragDataTransfer)
@@ -502,11 +521,13 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         if (target && typeof target.releasePointerCapture === 'function' && pointerEvent && typeof pointerEvent.pointerId === 'number') {
           try { target.releasePointerCapture(pointerEvent.pointerId); } catch (_) {}
         }
-        wallpaperState.captureTarget = null;
-        wallpaperState.captureButtons = 0;
-        wallpaperState.dragArmed = false;
-        wallpaperState.dragging = false;
-        wallpaperState.dragDataTransfer = null;
+        // Author handlers can finish this drag and start another on the same target.
+        if (canCloseHeldDrag && activeDrag === heldDrag) {
+          wallpaperState.captureTarget = null;
+          wallpaperState.captureButtons = 0;
+          wallpaperState.dragArmed = false;
+          activeDrag = undefined;
+        }
       }
       if (mouseType === 'pointerup' && buttonValue === 1 && typeof MouseEvent === 'function' &&
           pointerTargetIsInDocument(target)) {
