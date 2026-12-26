@@ -61,7 +61,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
                     self.send_header('Content-Length', '0')
                     self.end_headers()
                     return
-                self.send_response(404 if self.path == '/error' else 200)
+                self.send_response(404 if self.path in ('/error', '/late-error') else 200)
                 self.send_header('Content-Type', 'video/mp4')
                 body = quality_payloads.get(self.path, PAYLOAD * 8 if self.path == '/cancel' else PAYLOAD)
                 if self.path != '/unknown':
@@ -114,6 +114,10 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             '    private func fetchAndMove(', '    private func downloadFile(',
             '    private func existingDownloadedURL(', '    static var downloadDirectory:',
         ])
+        completion = '                    continuation.resume(with: result)'
+        self.assertEqual(methods.count(completion), 1)
+        methods = methods.replace(completion, '                    TransferProbe.shared.deliver(result, from: url) {\n'
+            + completion + '\n                    }')
         state = '\n'.join(declaration(service, signature) for signature in (
             '    struct DownloadActivity {', '    private struct DownloadSlot {', '    private enum DownloadReplacement {'))
         state = state.replace('private enum DownloadReplacement', 'enum DownloadReplacement')
@@ -164,6 +168,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
                 saved = Path(proof); saved.mkdir(parents=True, exist_ok=True)
                 (saved / 'inputs.json').write_text(json.dumps({'inputs': identities, 'command': command,
                     'boundary': __doc__, 'transforms': ['observe inode around the actual delegate move',
+                        'hold one real 404 response after transport settlement and before continuation delivery',
                         'one final adoption temporarily removes owned-parent write permission around actual Darwin.rename']}, indent=2))
                 (saved / 'compile.log').write_text(compiled.stdout + compiled.stderr)
                 (saved / 'runtime.log').write_text(completed.stdout + completed.stderr)
@@ -181,6 +186,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
                 self.assertGreater(counts['GET', path], 0, (path, requests))
             for path in quality_payloads:
                 self.assertEqual(counts['GET', path], 4 if path == '/quality-small-refreshed' else 1, (path, requests))
+            self.assertEqual(counts['GET', '/late-error'], 2, requests)
             self.assertEqual(counts['GET', '/quality-missing-fallback'], 0, requests)
             self.assertTrue(any(path == '/cancel' and 0 < sent < total for path, sent, total in transfers),
                 ('Task.cancel must stop the actual GET before its complete body', transfers))

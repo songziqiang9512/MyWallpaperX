@@ -15,6 +15,28 @@ nonisolated final class TransferProbe: @unchecked Sendable {
     private let lock = NSLock()
     private var moves: [Move] = []
     private var rejectedAdoptions = 0
+    private var heldHTTPFailure: (@Sendable () -> Void)?
+    func deliver(_ result: Result<URL, Error>, from url: URL, resume: @escaping @Sendable () -> Void) {
+        guard url.path == "/late-error" else { resume(); return }
+        guard case let .failure(error) = result, (error as? URLError)?.code == .badServerResponse else {
+            preconditionFailure("loopback 404 must settle as a genuine HTTP error before cancellation")
+        }
+        lock.lock()
+        precondition(heldHTTPFailure == nil)
+        heldHTTPFailure = resume
+        lock.unlock()
+    }
+    var hasHeldHTTPFailure: Bool {
+        lock.lock(); defer { lock.unlock() }; return heldHTTPFailure != nil
+    }
+    func releaseHTTPFailure() {
+        lock.lock()
+        let resume = heldHTTPFailure
+        heldHTTPFailure = nil
+        lock.unlock()
+        guard let resume else { preconditionFailure("missing settled HTTP failure") }
+        resume()
+    }
     static func identity(_ url: URL) -> (UInt64, UInt64)? {
         var value = stat()
         guard stat(url.path, &value) == 0 else { return nil }
@@ -112,7 +134,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
     var downloadedIDs = Set<Int>()
     var lastDownloadedItemID: Int?
     var downloadSuccessMessage: String?
-    var downloadError: String?
+    @Published var downloadError: String?
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
     var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)? = { _, _ in .init() }
@@ -397,6 +419,63 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
                      && FixedIDProtocol.requestedIDs == ["40"], "history retry must resolve the fixed ID and ignore an old cancel action")
         precondition(terminals.filter { $0.id.reference.sourceID == "40" }.map(\.outcome) == [.cancelled, .completed])
 
+        var notices: [String] = []
+        let noticeObservation = service.$downloadError.sink { if let message = $0 { notices.append(message) } }
+        defer { noticeObservation.cancel() }
+        for (id, shouldCancel) in [(56, false), (57, true)] {
+            let noticesBefore = notices.count
+            service.downloadError = nil
+            let attemptItem = item(id, path: "/late-error", size: 524_288)
+            service.download(item: attemptItem, tier: .large)
+            let attempt = service.downloadActivity(for: id)!.attemptID
+            try await until { TransferProbe.shared.hasHeldHTTPFailure }
+            precondition(service.downloadActivity(for: id)?.phase == .transferring &&
+                !terminals.contains { $0.id.reference.sourceID == String(id) },
+                "HTTP has settled but its owning attempt must still be active")
+            // Cancellation after WallpaperFileTransfer.finish detached its task
+            // cannot change the pending URLError or release another attempt.
+            if shouldCancel { service.cancelDownload(id: id, attemptID: attempt) }
+            else { service.cancelDownload(id: id, attemptID: UUID()) }
+            service.download(item: item(id, path: "/known", size: 524_288))
+            precondition(service.downloadActivity(for: id)?.attemptID == attempt)
+            TransferProbe.shared.releaseHTTPFailure()
+            try await until { service.downloadActivity(for: id) == nil }
+            let receipts = terminals.filter { $0.id.reference.sourceID == String(id) }
+            precondition(receipts.count == 1 && receipts[0].id.attemptID == attempt.uuidString && receipts[0].pixabayTier == "large")
+            if shouldCancel {
+                precondition(receipts[0].outcome == .cancelled && receipts[0].failureMessage == nil &&
+                    service.downloadError == nil && notices.count == noticesBefore,
+                    "an explicitly cancelled attempt cannot surface a queued HTTP failure")
+            } else {
+                precondition(receipts[0].outcome == .failed && receipts[0].failureMessage == service.downloadError &&
+                    receipts[0].failureMessage != nil && notices.count == noticesBefore + 1,
+                    "the same HTTP error and notice survive without an exact cancellation")
+            }
+            precondition(!service.downloadedIDs.contains(id))
+        }
+        let prior = terminals.last!
+        service.download(item: item(57, path: "/known", size: 524_288), tier: .large)
+        let retry = service.downloadActivity(for: 57)!.attemptID
+        service.cancelDownload(id: 57, attemptID: UUID(uuidString: prior.id.attemptID)!)
+        try await until { service.downloadActivity(for: 57) == nil }
+        precondition(retry.uuidString != prior.id.attemptID && service.downloadedIDs.contains(57) &&
+            terminals.last?.id.attemptID == retry.uuidString && terminals.last?.outcome == .completed)
+
+        service.prepareExplicitLibraryRestoration = { reference in
+            precondition(reference.sourceID == "58")
+            return {
+                let active = service.downloadActivity(for: 58)!
+                precondition(FileManager.default.fileExists(atPath: destination.appendingPathComponent("online_58.mp4").path))
+                service.cancelDownload(id: 58, attemptID: active.attemptID)
+            }
+        }
+        service.download(item: item(58, path: "/known", size: 524_288))
+        try await until { service.downloadActivity(for: 58) == nil }
+        service.prepareExplicitLibraryRestoration = nil
+        precondition(terminals.last?.id.reference.sourceID == "58" && terminals.last?.outcome == .completed
+            && service.downloadedIDs.contains(58) && service.downloadSuccessMessage != nil,
+            "a cancellation from a callback after rename cannot revoke published bytes")
+
         let large = PixabayVideoFile(url: base + "/quality-large", width: 320, height: 180,
             size: largeBytes.count, thumbnail: "")
         let small = PixabayVideoFile(url: base + "/quality-small", width: 160, height: 90,
@@ -439,8 +518,21 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
 
         let smallRevision = PixabayDownloadedFileIdentity.key(for: selectedURL)
         let largeReplacement = item(51, path: "/quality-replace-large", size: largeBytes.count)
+        var cancelledAfterReplacement = false
+        service.prepareExplicitLibraryRestoration = { reference in
+            precondition(reference.sourceID == "51")
+            return {
+                let active = service.downloadActivity(for: 51)!
+                let installed = try? Data(contentsOf: selectedURL)
+                precondition(installed == largeBytes, "the replacement must have been atomically installed")
+                service.cancelDownload(id: 51, attemptID: active.attemptID)
+                cancelledAfterReplacement = true
+            }
+        }
         service.download(item: largeReplacement, tier: .large, replacingLocal: true)
         try await until { service.downloadActivity(for: 51) == nil }
+        service.prepareExplicitLibraryRestoration = nil
+        precondition(cancelledAfterReplacement, "the original restoration callback can only cancel after rename")
         let replacedLarge = try Data(contentsOf: selectedURL)
         let publication = service.downloadedContent.entries.first { $0.id == 51 }
         precondition(replacedLarge == largeBytes && terminals.last?.outcome == .completed

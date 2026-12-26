@@ -426,9 +426,13 @@ final class PixabayService: ObservableObject {
             } catch let error as URLError where error.code == .cancelled {
                 terminal = .cancelled
             } catch {
+                // Transport may have detached its failure callback before the
+                // user cancelled, but not yet handed it back to this task.
+                guard !Task.isCancelled else { terminal = .cancelled; return }
+                let message = error.localizedDescription
                 terminal = .failed
-                failure = error.localizedDescription
-                downloadError = error.localizedDescription
+                failure = message
+                downloadError = message
             }
         }
         downloadSlots[id] = DownloadSlot(attemptID: attempt, task: task, title: title,
