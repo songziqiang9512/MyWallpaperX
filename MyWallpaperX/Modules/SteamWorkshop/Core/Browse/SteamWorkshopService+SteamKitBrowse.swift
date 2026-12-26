@@ -802,8 +802,11 @@ final class SteamKitBrowseStore {
             var items: [SteamWorkshopQueryItem] = []
             var errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []
             for chunkStart in stride(from: 0, to: ids.count, by: 30) {
+                // A retired page can never consume another details batch.
+                guard generation == self.generation, key == currentKey else {
+                    return (items, total, hasMore, [])
+                }
                 let chunk = Array(ids[chunkStart..<min(chunkStart + 30, ids.count)])
-                if chunk.isEmpty { continue }
                 let details = try await queryClient.details(ids: chunk)
                 items.append(contentsOf: details.items)
                 errors.append(contentsOf: details.partialErrors)
