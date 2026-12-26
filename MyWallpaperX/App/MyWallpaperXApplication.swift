@@ -240,11 +240,19 @@ enum MyWallpaperXApplication {
                 }
             }
         WallpaperManager.shared.playbackIntentDidAdvance = { runtime in
+            let epoch = WallpaperManager.shared.playbackIntentEpoch
             if runtime != .web {
                 (WallpaperEngine.shared.dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.cancelIdlePreparation()
             }
             SceneDaemonClient.shared.invalidateRetainedTransport(for: runtime)
             SteamWorkshopService.shared.advanceWebLaunchIntentGeneration()
+            // Retire the superseded loading state before the next source can
+            // publish its own. A synchronous callback may have accepted it.
+            let workshop = SteamWorkshopService.shared
+            if WallpaperManager.shared.playbackIntentEpoch == epoch,
+               workshop.launchPendingRecordID != nil {
+                workshop.clearLaunchPending()
+            }
         }
 #if DEBUG
         if (!runsIsolatedWebWorkshopSample || DebugWebPlaybackRunner.requiresProductCoordinator)

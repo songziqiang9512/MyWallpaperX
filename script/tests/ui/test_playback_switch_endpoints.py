@@ -253,6 +253,7 @@ class PlaybackSwitchEndpointTests(unittest.TestCase):
         harness_source = r'''
 import Foundation
 import QuartzCore
+import Combine
 protocol PlaybackResourceLifetime: AnyObject {}
 @MainActor final class WallpaperManager {
     static let shared = WallpaperManager()
@@ -283,12 +284,20 @@ protocol PlaybackResourceLifetime: AnyObject {}
     static let shared = SceneDaemonClient()
     var hasRetainedOrRetiringTransport = false
     var intents: [WallpaperRuntimeKind?] = []
-    func invalidateRetainedTransport(for runtime: WallpaperRuntimeKind?) { intents.append(runtime) }
+    var onInvalidate: (() -> Void)?
+    func invalidateRetainedTransport(for runtime: WallpaperRuntimeKind?) {
+        intents.append(runtime)
+        let callback = onInvalidate
+        onInvalidate = nil
+        callback?()
+    }
 }
 @MainActor final class SteamWorkshopService {
     static let shared = SteamWorkshopService()
+    @Published var launchPendingRecordID: String?
     var cancelledEpochs: [UInt64] = []
     var cancelledRuntimes: [WallpaperRuntimeKind?] = []
+    // REAL_PENDING_PROJECTION
     @discardableResult func advanceWebLaunchIntentGeneration() -> UInt64 {
         cancelledEpochs.append(WallpaperManager.shared.playbackIntentEpoch)
         cancelledRuntimes.append(WallpaperManager.shared.playbackSwitch.requestedRuntime)
@@ -323,10 +332,25 @@ protocol PlaybackResourceLifetime: AnyObject {}
             precondition(manager.pendingWallpaper == (runtime == .video ? 1 : nil))
             precondition(!ImportedVideoAutoplayGate.shared.isCurrent(autoplay))
         }
+        // Exercise the real record projection and its native publisher. A
+        // new local intent/Stop does not have a future Workshop commit receipt.
+        var loading: [String?] = []
+        let subscription = service.$launchPendingRecordID.sink { loading.append($0) }
+        service.markLaunchPending(recordID: "123456")
         let stopped = manager.beginPlaybackIntent()
         precondition(service.cancelledEpochs == [2, 3, 4, 5, 6])
         precondition(service.cancelledRuntimes.last! == nil && stopped == 6)
+
+        precondition(service.launchPendingRecordID == nil && loading.suffix(2) == ["123456", nil],
+            "Stop must retire the old spinner synchronously without a renderer receipt")
         precondition(manager.playbackSwitch.pending == nil && manager.playbackSwitch.committed == nil)
+        let cleared = loading.count
+        _ = manager.beginPlaybackIntent(runtime: .video)
+        precondition(loading.count == cleared, "do not republish a nil spinner")
+        service.markLaunchPending(recordID: "123456")
+        _ = manager.beginPlaybackIntent(runtime: .systemStill)
+        precondition(service.launchPendingRecordID == nil && loading.suffix(2) == ["123456", nil],
+            "local image acceptance has no Workshop record to clear later")
         let notifications = service.cancelledEpochs.count
         manager.onEffects = {
             manager.onEffects = nil
@@ -338,10 +362,24 @@ protocol PlaybackResourceLifetime: AnyObject {}
             && service.cancelledEpochs.last == superseded + 1
             && scene.intents.last! == .scene,
             "outer stale notification must not revoke the reentrant Scene intent")
+        service.markLaunchPending(recordID: "123456")
+        scene.onInvalidate = {
+            _ = manager.beginPlaybackIntent(runtime: .web)
+            service.markLaunchPending(recordID: "123456")
+        }
+        let older = manager.beginPlaybackIntent(runtime: .video)
+        precondition(manager.playbackIntentEpoch == older + 1
+            && service.launchPendingRecordID == "123456" && loading.last! == "123456",
+            "the stale hook must not unpublish the newer same-record spinner")
+        withExtendedLifetime(subscription) {}
         print("product-intent-preparation-cancellation-pass")
     }
 }
 '''
+        workshop = (ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift").read_text()
+        harness_source = harness_source.replace("// REAL_PENDING_PROJECTION", "\n".join(
+            source_block(workshop, signature) for signature in (
+                "func markLaunchPending(", "func clearLaunchPending(")))
         harness_source = harness_source.replace("// REAL_BEGIN", source_block(manager, "func beginPlaybackIntent("))
         harness_source = harness_source.replace("// REAL_ASSEMBLY", source_block(assembly,
             "WallpaperManager.shared.playbackIntentDidAdvance ="))
