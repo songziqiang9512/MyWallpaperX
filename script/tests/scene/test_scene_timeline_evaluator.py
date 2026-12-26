@@ -230,6 +230,17 @@ CASES["renamed_vector_halfspan"] = {
     },
 }
 
+# Equal endpoints need not have a flat curve: both adjacent handles matter.
+CASES["zero_endpoints"] = {
+    "value": "0 0 0",
+    "animation": {
+        "c0": [keyframe(0, 0), keyframe(2, 0)],
+        "c1": [keyframe(0, 0, front=(1, 2)), keyframe(2, 0)],
+        "c2": [keyframe(0, 0), keyframe(2, 0, back=(-1, -2))],
+        "options": {"fps": 2, "length": 2, "mode": "single"},
+    },
+}
+
 # 采样点单位是秒。
 SAMPLES = [0.0, 0.25, 0.48, 0.5, 0.52, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0]
 
@@ -323,6 +334,11 @@ class SceneTimelineEvaluatorTests(unittest.TestCase):
         self.assertAlmostEqual(values[0], 0.0)
         self.assertAlmostEqual(values[1], 0.0)
         self.assertGreater(values[2], 0.0)
+
+    def test_zero_endpoints_preserve_each_components_handles(self) -> None:
+        self.assertEqual(self.at("zero_endpoints", 0.5)[1], [0.0, 0.75, -0.75])
+        for t in (0.0, 1.0):
+            self.assertEqual(self.at("zero_endpoints", t)[1], [0.0, 0.0, 0.0])
 
     def test_mirror_reverses_at_the_end_and_repeats(self) -> None:
         # fps=10、length=10 → 单程 1s，周期 2s

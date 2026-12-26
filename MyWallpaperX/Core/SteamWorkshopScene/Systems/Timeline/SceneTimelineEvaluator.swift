@@ -167,6 +167,12 @@ nonisolated enum SceneTimelineEvaluator {
         let y1 = start.value + (front?.y ?? 0)
         let y2 = end.value + (back?.y ?? 0)
 
+        // All four positive zero ordinates produce +0 at every parameter.
+        // Nonzero and negative-zero ordinates keep the ordinary cubic path.
+        if (start.value.bitPattern | y1.bitPattern | y2.bitPattern | end.value.bitPattern) == 0 {
+            return 0
+        }
+
         // Parser 把 enabled X 限在当前 segment 内，因此 x(t) 单调且可二分。固定轮数让
         // realtime/offline 与不同 surface 对同一 frame 得到完全相同的求值路径。
         var lower = 0.0

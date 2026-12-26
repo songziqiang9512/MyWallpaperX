@@ -122,11 +122,11 @@ nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
                 switch ownerTarget {
                 case .camera, .scene: options.events = []
                 default:
-                    options.events = options.mode == .single ? options.events.enumerated()
-                        .filter { $0.element.frame > 0 && $0.element.frame <= options.length }
-                        .sorted { $0.element.frame == $1.element.frame
-                            ? $0.offset < $1.offset : $0.element.frame < $1.element.frame }
-                        .map(\.element) : []
+                    if options.mode == .single {
+                        options.events = options.events.filter { $0.frame > 0 && $0.frame <= options.length }
+                        // Swift's stable sort retains authored order for equal frames.
+                        options.events.sort { $0.frame < $1.frame }
+                    } else { options.events = [] }
                 }
                 animations.append(.init(lanes: owner.animation.lanes, options: options,
                     isRelative: owner.animation.isRelative, previewValue: owner.animation.previewValue))
