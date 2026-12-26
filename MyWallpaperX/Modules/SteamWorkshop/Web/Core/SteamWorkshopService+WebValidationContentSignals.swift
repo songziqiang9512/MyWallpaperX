@@ -115,17 +115,6 @@ extension SteamWorkshopService {
         return anyWebPropertyMatch(in: lowered.text, patterns: uncertainPropertyPatterns)
     }
 
-    nonisolated static func webDisplayConditionRequiresFallback(_ condition: String?) -> Bool {
-        guard let condition,
-              condition.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
-            return false
-        }
-        let trimmed = condition.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.contains("?")
-            || Self.webDisplayConditionUsesOnlySupportedOperators(trimmed) == false
-            || Self.canTokenizeWebDisplayCondition(trimmed) == false
-    }
-
     nonisolated static func webContentUsesPluginBridge(lowered: inout WebSourceLiterals) -> Bool {
         return lowered.contains("wallpaperpluginlistener")
             || lowered.contains("onpluginloaded")

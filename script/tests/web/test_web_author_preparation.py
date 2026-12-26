@@ -194,35 +194,38 @@ CHECKS = r'''
         try fm.removeItem(at: link); try fm.createSymbolicLink(at: link, withDestinationURL: own.appendingPathComponent("target.js"))
         let secondLink = await service.prepareWebPlaybackContext(for: record)!
         check(secondLink.descriptor.staticContentSummary.usesServiceWorkerRegistration, "retargeted dependency resolver outcome invalidates old profile")
-        try fm.createDirectory(at: own.appendingPathComponent("shaders"), withIntermediateDirectories: true)
+        let addedFolder = own.appendingPathComponent("shaders")
+        try fm.createDirectory(at: addedFolder, withIntermediateDirectories: true)
+        trace.reset()
         let changedDirectory = await service.prepareWebPlaybackContext(for: record)!
-        check(changedDirectory.descriptor.runtimeRiskFlags.contains(.highLoadStructure), "top-level directory changes refresh structure")
+        check(trace.parseCount == 1 && changedDirectory.descriptor.runtimeRiskFlags == [.serviceWorkerRegistration],
+            "top-level revisions still invalidate the derived cache without introducing a playback profile signal")
+        try fm.removeItem(at: addedFolder)
+        trace.reset()
+        let changedAgain = await service.prepareWebPlaybackContext(for: record)!
+        check(trace.parseCount == 1 && changedAgain.descriptor.propertyDefinitions == changedDirectory.descriptor.propertyDefinitions,
+            "ordinary directory deletion invalidates the descriptor without changing authored values")
 
-        // Only the existing top-level names determine this cold classification.
-        let media = own.appendingPathComponent("video")
-        let spine = own.appendingPathComponent("spine-player4.1.js")
-        try fm.createDirectory(at: media, withIntermediateDirectories: true)
-        let shadersFirst = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
-        try write("", spine.lastPathComponent, own)
-        let spineFirst = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
-        check(shadersFirst.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .shaderOrCanvasWeb
-            && spineFirst.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .spineWebCharacter,
-            "captured marker precedence is stable across directory edits")
-        check(spineFirst.folderMarkers.sampleStructure(usesDependencyHost: true, propertyCount: 151) == .dependencyBackedShell,
-            "dependency shell overrides unrelated captured markers")
-        try fm.removeItem(at: spine)
-        try fm.removeItem(at: own.appendingPathComponent("shaders"))
-        let mediaOnly = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
-        check(mediaOnly.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 150) == .multimediaDashboardWeb
-            && mediaOnly.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 151) == .megaConfigDashboardWeb,
-            "raw property count preserves its exact boundary against media names")
-        try fm.removeItem(at: media)
-        try write("", "Spine-player.js", own)
-        try write("", "vid\u{034f}eo", own)
-        let ordinaryNames = service.captureWebAuthorInput(record: record, source: source, inputs: inputs)!
-        check(ordinaryNames.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 0) == .basicHTMLWeb
-            && ordinaryNames.folderMarkers.sampleStructure(usesDependencyHost: false, propertyCount: 1) == .propertyDrivenHTMLWeb,
-            "nonexact directory names never select a structural class")
+        // The v23 wire field is still authoritative for an existing cache.
+        // Pre-existing summaries allow these additive booleans to be absent.
+        let stored = CachedWebProjectDescriptor(identity: inputs.cacheIdentity, fileRevisions: [], dependencyReferences: [],
+            product: changedAgain.descriptor, isReusable: true)
+        let manifest = SteamWorkshopWebAnalysisCacheManifest(version: 23, author: stored)
+        var legacyManifest = try JSONSerialization.jsonObject(with: JSONEncoder().encode(manifest)) as! [String: Any]
+        var author = legacyManifest["author"] as! [String: Any]
+        var product = author["product"] as! [String: Any]
+        var summary = product["staticContentSummary"] as! [String: Any]
+        summary["usesIframeCrossFrameAccess"] = nil
+        product["staticContentSummary"] = summary
+        product["runtimeRiskFlags"] = ["highLoadStructure", "iframeCrossFrameAccess", "wasmUsage"]
+        author["product"] = product
+        legacyManifest["author"] = author
+        let decoded = try JSONDecoder().decode(SteamWorkshopWebAnalysisCacheManifest.self,
+            from: JSONSerialization.data(withJSONObject: legacyManifest))
+        check(decoded.version == SteamWorkshopWebAnalysisCacheManifest.currentVersion
+            && !decoded.author.product.staticContentSummary.usesIframeCrossFrameAccess
+            && decoded.author.product.runtimeRiskFlags == [.highLoadStructure, .iframeCrossFrameAccess, .wasmUsage],
+            "already valid v23 profile facts are not inferred anew from absent optional summary data")
 
         // Dependency-host definitions and shell presets remain distinct.
         try write(#"{"file":"index.html","general":{"properties":{"hostValue":{"type":"textinput","value":"host"}}}}"#, "project.json", host)
@@ -518,7 +521,6 @@ def harness_source() -> str:
     api = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
     props = (WEB / 'SteamWorkshopService+WebProperties.swift').read_text()
     risk = (WEB / 'SteamWorkshopWebResolvedRuntimeRiskFlags.swift').read_text()
-    validation = (WEB / 'SteamWorkshopWebValidationModels.swift').read_text()
     grant = (ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift').read_text()
     bridge = (ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift').read_text()
     pieces = [SUPPORT, (ROOT / 'MyWallpaperX/Core/WorkshopProperties/WorkshopPropertyColor.swift').read_text(),
@@ -527,7 +529,7 @@ def harness_source() -> str:
     query = (CORE / 'Browse/SteamWorkshopQueryClient.swift').read_text()
     pieces += [source_block(query, 'nonisolated struct ' + name + ':') for name in ('SteamWorkshopStagingLeaseIdentity', 'SteamWorkshopStagedReceipt')]
     pieces += [source_block(api, 'nonisolated struct ' + name + ':') for name in ('SteamWorkshopProjectGeneral', 'SteamWorkshopProject')]
-    pieces += [source_block(validation, 'nonisolated enum SteamWorkshopWebSampleStructure'), source_block(grant, 'nonisolated struct WebWallpaperResourceGrant')]
+    pieces.append(source_block(grant, 'nonisolated struct WebWallpaperResourceGrant'))
     reclamation = (CORE / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
     front = (WEB / 'SteamWorkshopService+WebValidation.swift').read_text()
     record = (WEB / 'SteamWorkshopDownloadRecord+Web.swift').read_text()
@@ -539,7 +541,7 @@ def harness_source() -> str:
     assert visible_options.count('        definition.options.filter') == 1
     visible_options = visible_options.replace('        definition.options.filter',
         '        trace.options(definition.key)\n        return definition.options.filter', 1)
-    pieces += ['extension SteamWorkshopService {\n' + method(reclamation, 'func libraryVersionLifetime(recordID:') + '\n' + visible_options + '\n' + method(props, 'nonisolated func shouldDisplayWebProperty(') + '\n' + '\n'.join(method(risk, name) for name in ('nonisolated static func resolvedWebStructuralRiskFlags(', 'nonisolated static func webHasKnownSafariIncompatibility(', 'nonisolated func resolvedWebStaticContentRiskFlags(')) + '\n}']
+    pieces += ['extension SteamWorkshopService {\n' + method(reclamation, 'func libraryVersionLifetime(recordID:') + '\n' + visible_options + '\n' + method(props, 'nonisolated func shouldDisplayWebProperty(') + '\n' + method(risk, 'nonisolated static func webOriginRiskFlags(') + '\n}']
     for name in FILES:
         text = (WEB / name).read_text()
         if name == 'SteamWorkshopService+WebAuthorInput.swift':

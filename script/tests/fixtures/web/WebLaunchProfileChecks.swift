@@ -3,21 +3,6 @@ import Foundation
 enum WallpaperEngine {
     enum WebRuntimeProfile { case standard, highCompatibility }
 }
-struct SteamWorkshopDownloadRecord {}
-enum SteamWorkshopWebSampleStructure {
-    case basicHTMLWeb, shaderOrCanvasWeb, spineWebCharacter
-    case megaConfigDashboardWeb, multimediaDashboardWeb
-}
-struct SteamWorkshopWebPropertyDefinition {
-    enum Kind { case slider }
-    struct Option { let label: String }
-    var displayCondition: String? = nil
-    var title = ""
-    var options: [Option] = []
-    var kind = Kind.slider
-    var allowsFractionalValues = false
-    var fractionalPrecision: Int? = nil
-}
 enum ResolvedWebRuntimeRiskFlag: CaseIterable {
     case highLoadStructure, unsupportedDisplayConditionFallback, incompleteLocalizationTokens
     case implicitFractionalSliderPrecision, knownSafariBaselineIncompatibility
@@ -44,39 +29,28 @@ struct ResolvedWebStaticContentSummary {
     var externalDependencyHosts: [String] = []
 }
 struct ResolvedWebProjectDescriptor { var runtimeRiskFlags: [ResolvedWebRuntimeRiskFlag] }
-final class SteamWorkshopService {
-    var descriptor: ResolvedWebProjectDescriptor?
-    // Intentionally no resolvedWebRuntimeModel: a launch profile must compile
-    // and work without property, bookmark or inspector-model implementations.
-    func resolvedWebProjectDescriptor(for _: SteamWorkshopDownloadRecord) -> ResolvedWebProjectDescriptor? { descriptor }
-    static func webDisplayConditionRequiresFallback(_: String?) -> Bool { false }
-}
+final class SteamWorkshopService {}
 
 @main enum Check {
     static func main() {
         let service = SteamWorkshopService()
-        let record = SteamWorkshopDownloadRecord()
         let compatibility: Set<ResolvedWebRuntimeRiskFlag> = [
             .serviceWorkerRegistration, .esModuleDependency, .wasmStreamingUsage,
             .customSchemeSensitiveWebGL, .iframeCrossFrameAccess, .truncatedStaticAnalysis
         ]
-        precondition(service.recommendedWebRuntimeProfile(for: record) == .standard)
-        service.descriptor = .init(runtimeRiskFlags: [])
-        precondition(service.recommendedWebRuntimeProfile(for: record) == .standard)
-        for flag in ResolvedWebRuntimeRiskFlag.allCases {
-            service.descriptor = .init(runtimeRiskFlags: [flag])
-            let expected: WallpaperEngine.WebRuntimeProfile = compatibility.contains(flag)
-                ? .highCompatibility : .standard
-            precondition(service.recommendedWebRuntimeProfile(for: record) == expected)
+        let flags = Array(compatibility)
+        for mask in 0..<(1 << flags.count) {
+            let available = flags.enumerated().filter { mask & (1 << $0.offset) != 0 }.map { $0.element }
+            for extras in [[], ResolvedWebRuntimeRiskFlag.allCases.filter { !compatibility.contains($0) }] {
+                let descriptor = ResolvedWebProjectDescriptor(runtimeRiskFlags: available + extras)
+                precondition(service.recommendedWebRuntimeProfile(for: descriptor) == (mask == 0 ? .standard : .highCompatibility))
+            }
         }
-        service.descriptor = .init(runtimeRiskFlags: [
-            .missingAccessibleFileBinding, .missingAccessibleDirectoryBinding, .dynamicImportUsage
-        ])
-        precondition(service.recommendedWebRuntimeProfile(for: record) == .standard)
-        service.descriptor?.runtimeRiskFlags.append(.esModuleDependency)
-        precondition(service.recommendedWebRuntimeProfile(for: record) == .highCompatibility)
-        service.descriptor = .init(runtimeRiskFlags: Array(compatibility))
-        precondition(service.recommendedWebRuntimeProfile(for: record) == .highCompatibility)
+        for flag in ResolvedWebRuntimeRiskFlag.allCases {
+            let descriptor = ResolvedWebProjectDescriptor(runtimeRiskFlags: [flag])
+            precondition(service.recommendedWebRuntimeProfile(for: descriptor) ==
+                (compatibility.contains(flag) ? .highCompatibility : .standard))
+        }
         print("web-launch-profile-pass")
     }
 }

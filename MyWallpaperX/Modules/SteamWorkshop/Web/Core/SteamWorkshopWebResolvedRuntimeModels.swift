@@ -38,14 +38,10 @@ extension SteamWorkshopService {
         let presets = Self.webPresetValues(projectRoot: ownRoot)
         var baseline = Dictionary(uniqueKeysWithValues: definitions.map { ($0.key, $0.defaultValue) })
         baseline.merge(presets) { _, preset in preset }
-        let count = ((sourceRoot?["general"] as? [String: Any])?["properties"] as? [String: Any])?.count ?? 0
-        let structure = captured.folderMarkers.sampleStructure(usesDependencyHost: record.isDependencyBackedWeb, propertyCount: count)
         let summary = captured.summary.withDirectoryModes(definitions: definitions)
-        let flags = Array(Set(Self.resolvedWebStructuralRiskFlags(record: record, sampleStructure: structure,
-            propertyDefinitions: definitions)).union(resolvedWebStaticContentRiskFlags(from: summary))).sorted { $0.rawValue < $1.rawValue }
         return ResolvedWebProjectDescriptor(resolvedEntryURL: entry, effectiveRootURL: root,
             propertyDefinitions: definitions, defaultValueMap: baseline, staticContentSummary: summary,
-            runtimeRiskFlags: flags, bindingContext: .make(record: record, presets: presets, roots: captured.candidateRoots))
+            runtimeRiskFlags: Self.webOriginRiskFlags(from: summary), bindingContext: .make(record: record, presets: presets, roots: captured.candidateRoots))
     }
 
     /// Compatibility surface for callers that need only the playback payload.

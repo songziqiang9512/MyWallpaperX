@@ -176,36 +176,6 @@ extension SteamWorkshopService {
             projectFileURL: hasProject ? project : nil)
     }
 
-    nonisolated struct WebAuthorFolderMarkers: Sendable {
-        private var hasSpine = false
-        private var hasShaders = false
-        private var hasMedia = false
-
-        init(_ topLevelNames: [String]) {
-            // Folder order is not authority: a later Spine marker still wins.
-            for name in topLevelNames {
-                switch name {
-                case "spine-player.js", "spine-player4.1.js":
-                    hasSpine = true
-                    return
-                case "shaders": hasShaders = true
-                case "audio", "video": hasMedia = true
-                default: break
-                }
-            }
-        }
-
-        func sampleStructure(usesDependencyHost: Bool, propertyCount: Int) -> SteamWorkshopWebSampleStructure {
-            if usesDependencyHost { return .dependencyBackedShell }
-            if hasSpine { return .spineWebCharacter }
-            if hasShaders { return .shaderOrCanvasWeb }
-            if propertyCount > 150 { return .megaConfigDashboardWeb }
-            if hasMedia { return .multimediaDashboardWeb }
-            if propertyCount > 0 { return .propertyDrivenHTMLWeb }
-            return .basicHTMLWeb
-        }
-    }
-
     func webPresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] {
         Self.webPresetValues(for: record)
     }

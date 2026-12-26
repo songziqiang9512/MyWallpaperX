@@ -175,53 +175,6 @@ enum ResolvedWebRuntimeRiskFlag: String, Codable, Equatable, Hashable {
     case customSchemeSensitiveWebGL
     case iframeCrossFrameAccess
     case truncatedStaticAnalysis
-
-    var displayName: String {
-        switch self {
-        case .highLoadStructure:
-            return String(localized: "High-Load Structure")
-        case .externalServiceDependency:
-            return String(localized: "External Service Dependencies")
-        case .localhostDependency:
-            return String(localized: "Local Service Dependency")
-        case .webMHeavyMedia:
-            return String(localized: "WebM Media Risk")
-        case .hoverOnlyInteraction:
-            return String(localized: "Hover Interaction Risk")
-        case .persistentBrowserStorageUsage:
-            return String(localized: "Persistent Storage Dependency")
-        case .pluginBridgeApproximation:
-            return String(localized: "Plugin/RGB Placeholder Compatibility")
-        case .unsupportedDisplayConditionFallback:
-            return String(localized: "Display Condition Fallback")
-        case .incompleteLocalizationTokens:
-            return String(localized: "Incomplete Localization")
-        case .implicitFractionalSliderPrecision:
-            return String(localized: "Fractional Slider Default Precision")
-        case .knownSafariBaselineIncompatibility:
-            return String(localized: "Suspicious Safari Baseline")
-        case .missingAccessibleFileBinding:
-            return String(localized: "No accessible file")
-        case .missingAccessibleDirectoryBinding:
-            return String(localized: "No accessible folder")
-        case .serviceWorkerRegistration:
-            return String(localized: "Service Worker Dependency")
-        case .esModuleDependency:
-            return String(localized: "ES Module Dependency")
-        case .dynamicImportUsage:
-            return String(localized: "Dynamic Import Dependency")
-        case .wasmUsage:
-            return String(localized: "WASM Dependency")
-        case .wasmStreamingUsage:
-            return String(localized: "WASM Streaming Dependency")
-        case .customSchemeSensitiveWebGL:
-            return String(localized: "WebGL/Texture Origin Sensitivity")
-        case .iframeCrossFrameAccess:
-            return String(localized: "Cross-Frame DOM Access via iframe")
-        case .truncatedStaticAnalysis:
-            return String(localized: "Large Script Static Analysis Truncated")
-        }
-    }
 }
 
 /// 纯数据值：由运行时缓存的后台解析段构造并跨执行器返回，不随

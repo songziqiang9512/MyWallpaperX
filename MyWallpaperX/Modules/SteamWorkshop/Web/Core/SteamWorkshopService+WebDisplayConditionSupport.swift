@@ -159,10 +159,6 @@ extension SteamWorkshopService {
         containsOnlySupportedConditionOperators(condition)
     }
 
-    nonisolated static func canTokenizeWebDisplayCondition(_ condition: String) -> Bool {
-        tokenizeWebDisplayCondition(condition) != nil
-    }
-
     struct WebDisplayConditionRefreshKey {
         private let value: String
         private let valueMember: String

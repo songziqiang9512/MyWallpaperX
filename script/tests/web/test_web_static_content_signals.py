@@ -36,7 +36,6 @@ def graph_source() -> str:
         + "\n" + source_block(helpers, "enum WebResourceReference")
         + "\n" + helpers[helpers.index("    private nonisolated static let localResourceReferencePattern"):]
         + "\n" + signals.replace("import Foundation\n", "", 1)
-             .replace(source_block(signals, "nonisolated static func webDisplayConditionRequiresFallback("), "")
     )
 
 GRAPH_HARNESS = r'''

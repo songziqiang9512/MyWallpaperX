@@ -152,13 +152,8 @@ nonisolated final class WebAuthorFileReader {
         return data
     }
 
-    func directoryNames(_ supplied: URL) -> [String]? {
-        let url = key(supplied)
-        let revision = observe(url)
-        guard !Task.isCancelled,
-              let result = try? FileManager.default.contentsOfDirectory(atPath: url.path) else { return nil }
-        if !revision.isCurrent { unstable = true }
-        return result
+    func recordDirectoryRevision(_ supplied: URL) {
+        _ = observe(key(supplied))
     }
 
     private func sortedRevisions() -> [WebAuthorFileRevision] {
@@ -202,7 +197,6 @@ extension SteamWorkshopService {
     nonisolated struct WebCapturedAuthorInput: Sendable {
         let ownProjectData: Data?
         let sourceProjectData: Data?
-        let folderMarkers: WebAuthorFolderMarkers
         let summary: ResolvedWebStaticContentSummary
         let candidateRoots: [WebAuthorBindingContext.Root]
         let inputs: WebRuntimeCacheManifestInputs
@@ -215,8 +209,9 @@ extension SteamWorkshopService {
               let entry = inputs.entryURL, let root = inputs.rootURL else { return nil }
         let ownData = reader.project(inputs.ownProjectURL)
         let sourceData = reader.project(source?.projectFileURL)
-        let folderMarkers = WebAuthorFolderMarkers(record.isDependencyBackedWeb ? [] :
-            (reader.directoryNames(source?.folderURL ?? inputs.ownFolderURL) ?? []))
+        if !record.isDependencyBackedWeb {
+            reader.recordDirectoryRevision(source?.folderURL ?? inputs.ownFolderURL)
+        }
         let summary = resolvedWebStaticContentSummary(entryURL: entry, rootURL: root,
             read: reader.summary, exists: reader.summaryDependencyExists,
             observeReference: { path, sourceURL, resolved in
@@ -226,7 +221,6 @@ extension SteamWorkshopService {
         // A changing optional script/directory only makes this result unsuitable
         // for caching. It does not revoke an otherwise playable HTML entry.
         return WebCapturedAuthorInput(ownProjectData: ownData, sourceProjectData: sourceData,
-            folderMarkers: folderMarkers,
             summary: summary, candidateRoots: inputs.candidateRoots, inputs: inputs)
     }
 }
