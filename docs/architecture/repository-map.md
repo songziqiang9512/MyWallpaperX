@@ -50,7 +50,7 @@ Scene 渲染器的计时、报告和执行采证见 [Diagnostics](../../MyWallpa
 
 [设置窗口](../../MyWallpaperX/App/SettingsWindowController.swift)装配[面板动作](../../MyWallpaperX/Shell/Settings/AppSettingsPanelDependency.swift)和实时画质查询。[原生表单](../../MyWallpaperX/Shell/Settings/AppKitSettingsView.swift)按需获取当次准备、帧率和各屏结果，交给[画质读数](../../MyWallpaperX/Shell/Settings/AppKitSettingsView%2BSceneRenderReadouts.swift)展示。系统媒体[共享偏好](../../MyWallpaperX/Core/Playback/SystemMedia/SceneMediaSourcePreference.swift)沿用原有键和通知。
 
-跨来源的 [网络会话](../../MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift)和[文件传输](../../MyWallpaperX/Core/Networking/WallpaperFileTransfer.swift)只处理传输与取消。来源保留账号、发布和文件使用资格。视频与静态图库共用[批量删除](../../MyWallpaperX/Core/System/WallpaperSourceFileDeletion.swift)，在同一次主线程调用内核对来源并解除文件链接，目录同步随后在后台完成。下载记录仍由各来源结算。
+跨来源的[网络会话](../../MyWallpaperX/Core/Networking/WallpaperNetworkSession.swift)处理数据请求；[文件传输](../../MyWallpaperX/Core/Networking/WallpaperFileTransfer.swift)接收已经组好的请求，直接把 Swift 任务的取消与 URLSession 下载绑定，单次返回暂存文件或错误。来源保留账号、请求准入、发布和文件使用资格。视频与静态图库共用[批量删除](../../MyWallpaperX/Core/System/WallpaperSourceFileDeletion.swift)，在同一次主线程调用内核对来源并解除文件链接，目录同步随后在后台完成。下载记录仍由各来源结算。
 
 [缩略图缓存](../../MyWallpaperX/Core/Thumbnails/ThumbnailCache.swift)与解码按请求共享。[在线图片管线](../../MyWallpaperX/Core/OnlineImages/OnlineImageThumbnailPipeline.swift)保留来源请求及重定向策略。视口和预取需求由界面提供。
 

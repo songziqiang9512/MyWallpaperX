@@ -74,10 +74,13 @@ nonisolated final class WallpaperFileTransfer: @unchecked Sendable {
          allowedHosts: Set<String>? = nil, progressHandler: @escaping @MainActor (Double) -> Void) {
         staging = stagingURL
     }
-    func start(request: URLRequest, completion: @escaping (Result<URL, Error>) -> Void) {
-        TransferProbe.shared.begin(token, request: request, staging: staging, completion: completion)
+    @MainActor func download(_ request: URLRequest) async throws -> URL {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                TransferProbe.shared.begin(token, request: request, staging: staging) { continuation.resume(with: $0) }
+            }
+        } onCancel: { TransferProbe.shared.cancel(token) }
     }
-    func cancel() { TransferProbe.shared.cancel(token) }
 }
 
 extension OnlineImageLibraryHarness {

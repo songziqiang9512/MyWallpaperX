@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-26",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "67fedb376ca46e25448cd9f7a9814da3346b315e5032e818d73765b4cbe24d9e",
+        "sourceSHA256": "c6fb46c6386af51922ff821a5858518e4a1ff86b49109c3f2427a7c72b1033dd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "源码归属与文档路由的目录迁移核查；工坊／Pixabay 视频导入入口与实际验证归属",
+        "scope": "源码归属与文档路由的目录迁移核查；工坊／Pixabay 视频导入入口与实际验证归属；在线图片和 Pixabay 统一由暂存传输接收任务取消，不迁移来源权限或发布。",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

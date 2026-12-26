@@ -477,8 +477,15 @@ final class PixabayService: ObservableObject {
         )
         let staging = directory.appendingPathComponent(".online-\(UUID().uuidString).pending.mp4")
         defer { try? FileManager.default.removeItem(at: staging) }
-        let tmp = try await downloadFile(from: url, itemID: itemID, attemptID: attemptID,
-                                         expectedBytes: expectedBytes, stagingURL: staging)
+        let tmp = try await WallpaperFileTransfer(
+            expectedBytes: expectedBytes ?? 0,
+            stagingURL: staging,
+            progressHandler: { [weak self] progress in
+                guard let self, self.downloadSlots[itemID]?.attemptID == attemptID,
+                      self.downloadProgressByID[itemID] != progress else { return }
+                self.downloadProgressByID[itemID] = progress
+            }
+        ).download(URLRequest(url: url))
         let replacement: PixabayDownloadedEntry?
         if replacedRevision != nil {
             let asset = AVURLAsset(url: tmp)
@@ -509,25 +516,6 @@ final class PixabayService: ObservableObject {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         return replacement
-    }
-
-    private func downloadFile(from url: URL, itemID: Int, attemptID: UUID, expectedBytes: Int64?, stagingURL: URL) async throws -> URL {
-        let delegate = WallpaperFileTransfer(
-            expectedBytes: expectedBytes ?? 0,
-            stagingURL: stagingURL,
-            progressHandler: { [weak self] progress in
-                guard let self, self.downloadSlots[itemID]?.attemptID == attemptID,
-                      self.downloadProgressByID[itemID] != progress else { return }
-                self.downloadProgressByID[itemID] = progress
-            }
-        )
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                delegate.start(from: url) { result in
-                    continuation.resume(with: result)
-                }
-            }
-        } onCancel: { delegate.cancel() }
     }
 
     func refresh() { search(params: currentParams) }

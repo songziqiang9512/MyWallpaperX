@@ -626,11 +626,7 @@ import Foundation
         guard request.url?.scheme == "https", let host = request.url?.host else { throw OnlineImageError.invalidResponse }
         let transfer = WallpaperFileTransfer(expectedBytes: asset.expectedBytes ?? 0, stagingURL: staging,
             configuration: configuration, allowedHosts: [host], progressHandler: { progress?($0) })
-        _ = try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                transfer.start(request: request) { continuation.resume(with: $0) }
-            }
-        } onCancel: { transfer.cancel() }
+        _ = try await transfer.download(request)
     }
 
     func retry(_ reference: WallpaperReference) {

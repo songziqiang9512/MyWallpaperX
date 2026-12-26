@@ -106,18 +106,24 @@ class PixabayDownloadTransferTests(unittest.TestCase):
         delegate = delegate.replace(move,
             '            let identity = TransferProbe.identity(location)\n' + move
             + '\n            TransferProbe.shared.moved(from: location, to: stagingURL, identity: identity)')
+        # Observe the request only in the fixture, while the finished task is
+        # still installed under its existing lock. No URL is retained in production.
+        clear = '        downloadTask = nil'
+        self.assertEqual(delegate.count(clear), 1)
+        delegate = delegate.replace(clear, '        let url = downloadTask?.originalRequest?.url\n' + clear)
+        completion = '        continuation?.resume(with: result)'
+        self.assertEqual(delegate.count(completion), 1)
+        delegate = delegate.replace(completion, '        if let url {\n'
+            + '            TransferProbe.shared.deliver(result, from: url) { continuation?.resume(with: result) }\n'
+            + '        } else {\n' + '    ' + completion + '\n        }')
         methods = '\n'.join(method(service, signature) for signature in [
             '    func download(item:', '    func downloadAndSet(item:',
             '    private func postReadyToPlay(',
             '    private func startDownload(id:', '    func retryDownload(', '    func cancelDownload(',
             '    private func resolveDownloadItem(', '    private func downloadFailure(', '    private func replacementSourceChanged(',
-            '    private func fetchAndMove(', '    private func downloadFile(',
+            '    private func fetchAndMove(',
             '    private func existingDownloadedURL(', '    static var downloadDirectory:',
         ])
-        completion = '                    continuation.resume(with: result)'
-        self.assertEqual(methods.count(completion), 1)
-        methods = methods.replace(completion, '                    TransferProbe.shared.deliver(result, from: url) {\n'
-            + completion + '\n                    }')
         state = '\n'.join(declaration(service, signature) for signature in (
             '    struct DownloadActivity {', '    private struct DownloadSlot {', '    private enum DownloadReplacement {'))
         state = state.replace('private enum DownloadReplacement', 'enum DownloadReplacement')

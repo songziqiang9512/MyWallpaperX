@@ -7,7 +7,7 @@ nonisolated final class WallpaperFileTransfer: NSObject, URLSessionDownloadDeleg
     private let stagingURL: URL
     private let configuration: URLSessionConfiguration?
     private let allowedHosts: Set<String>?
-    private var completion: ((Result<URL, Error>) -> Void)?
+    private var completion: CheckedContinuation<URL, Error>?
     private let cancellationLock = NSLock()
     private var downloadTask: URLSessionDownloadTask?
     private var cancellationRequested = false
@@ -33,25 +33,25 @@ nonisolated final class WallpaperFileTransfer: NSObject, URLSessionDownloadDeleg
         self.progressHandler = progressHandler
     }
 
-    func start(from url: URL, completion: @escaping (Result<URL, Error>) -> Void) {
-        start(request: URLRequest(url: url), completion: completion)
+    @MainActor func download(_ request: URLRequest) async throws -> URL {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                self.completion = continuation
+                let configuration = self.configuration ?? URLSessionConfiguration.default
+                configuration.timeoutIntervalForRequest = 60
+                let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+                let task = session.downloadTask(with: request)
+                cancellationLock.lock()
+                downloadTask = task
+                let cancelled = cancellationRequested
+                cancellationLock.unlock()
+                if cancelled { task.cancel() }
+                task.resume()
+            }
+        } onCancel: { cancel() }
     }
 
-    func start(request: URLRequest, completion: @escaping (Result<URL, Error>) -> Void) {
-        self.completion = completion
-        let configuration = self.configuration ?? URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 60
-        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-        let task = session.downloadTask(with: request)
-        cancellationLock.lock()
-        downloadTask = task
-        let cancelled = cancellationRequested
-        cancellationLock.unlock()
-        if cancelled { task.cancel() }
-        task.resume()
-    }
-
-    func cancel() {
+    private func cancel() {
         cancellationLock.lock()
         cancellationRequested = true
         let task = downloadTask
@@ -130,8 +130,8 @@ nonisolated final class WallpaperFileTransfer: NSObject, URLSessionDownloadDeleg
         downloadTask = nil
         cancellationLock.unlock()
         session.finishTasksAndInvalidate()
-        let callback = completion
+        let continuation = completion
         completion = nil
-        callback?(result)
+        continuation?.resume(with: result)
     }
 }
