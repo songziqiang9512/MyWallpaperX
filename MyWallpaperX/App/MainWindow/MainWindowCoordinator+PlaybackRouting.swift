@@ -6,10 +6,6 @@ extension MainWindowCoordinator {
     static func configure(with manager: WallpaperManager) {
         wallpaperManager = manager
         guard observerTokens.isEmpty else { return }
-        observerTokens.append(ImportedVideoPlaybackObserver.make(
-            name: .pixabayVideoReadyToPlay, source: .pixabay, wallpaperManager: manager))
-        observerTokens.append(ImportedVideoPlaybackObserver.make(
-            name: .steamWorkshopVideoReadyToPlay, source: .steamWorkshop, wallpaperManager: manager))
         observe(.steamWorkshopSceneReadyToRender) { notification in
             guard let request = notification.userInfo?["request"] as? SteamWorkshopScenePlaybackRequest else { return }
             SteamWorkshopService.shared.markLaunchPending(recordID: request.recordID)

@@ -34,6 +34,14 @@ extension WallpaperManager {
         let failures: [String: String]
     }
 
+    func submitImportedVideo(_ reference: WallpaperReference, from source: WallpaperProvider,
+                             localURL: URL, pending: WallpaperPlaybackSequence.Pending,
+                             lifetime: PlaybackResourceLifetime?) -> Bool {
+        guard let admission = admitImportedVideoPlayback(reference: reference, libraryPending: pending) else { return false }
+        processImportedVideos(.playback(.init(localURL: localURL, admission: admission, resourceLifetime: lifetime), source: source))
+        return true
+    }
+
     func processImportedVideos(_ command: VideoImport) {
         let urls: [URL]
         let recordsResults: Bool

@@ -894,7 +894,7 @@ class ProductTestMappingTests(unittest.TestCase):
 
     def test_exact_producers_and_consumers_select_nearest_existing_contracts(self) -> None:
         cases = {
-            "MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift": "test_imported_video_autoplay_gate",
+            "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift": "test_imported_video_autoplay_gate",

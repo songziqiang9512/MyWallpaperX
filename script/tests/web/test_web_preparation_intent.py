@@ -15,9 +15,6 @@ func makeAppAlert(title: String, message: String, style: AlertStyle, buttons: [S
 func presentAppAlert(_ value: Int, in window: Int, completion: (AlertResponse) -> Void) {}
 func appModalHostWindow() -> Int { 0 }
 nonisolated enum WallpaperEngine { enum WebRuntimeProfile { case standard, highCompatibility } }
-extension Notification.Name {
-    static let steamWorkshopVideoReadyToPlay = Notification.Name("isolated-video-ready")
-}
 @main enum IntentHarness {
     @MainActor static func main() async throws {
         let fm = FileManager.default
@@ -200,7 +197,7 @@ class WebPreparationIntentTests(unittest.TestCase):
     var cancelWebProcessPreparation: (() -> Void)?
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> WebPlaybackProcessPreparation?)?
-    var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)?
+    var submitImportedVideo: ImportedVideoPlaybackSubmission?
     var statusMessage = ""
     var downloadError: String?
     func markLaunchPending(recordID: String) {}

@@ -180,11 +180,6 @@ enum MyWallpaperXApplication {
                 )
             }
         }
-        let prepareImportedVideo: (WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission? = { reference, pending in
-            WallpaperManager.shared.admitImportedVideoPlayback(reference: reference, libraryPending: pending)
-        }
-        SteamWorkshopService.shared.prepareVideoPlaybackIntent = prepareImportedVideo
-        PixabayService.shared.prepareVideoPlaybackIntent = prepareImportedVideo
         // Terminal history remains active when the main library window is
         // closed. Sources publish facts; this one App-owned consumer saves them.
         downloadTasks = DownloadTasksController(steam: .shared, pixabay: .shared, images: .shared)
@@ -254,15 +249,25 @@ enum MyWallpaperXApplication {
                 workshop.clearLaunchPending()
             }
         }
+        let connectsProductPlayback: Bool
 #if DEBUG
-        if (!runsIsolatedWebWorkshopSample || DebugWebPlaybackRunner.requiresProductCoordinator)
+        connectsProductPlayback = (!runsIsolatedWebWorkshopSample || DebugWebPlaybackRunner.requiresProductCoordinator)
             && (!DebugScenePlaybackRunner.runsIsolatedSceneSample
-                || DebugSceneDaemonClientRunner.requiresProductCoordinator) {
-            MainWindowCoordinator.configure(with: WallpaperManager.shared)
-        }
+                || DebugSceneDaemonClientRunner.requiresProductCoordinator)
 #else
-        MainWindowCoordinator.configure(with: WallpaperManager.shared)
+        connectsProductPlayback = true
 #endif
+        if connectsProductPlayback {
+            let manager = WallpaperManager.shared
+            func videoImport(from source: WallpaperProvider) -> ImportedVideoPlaybackSubmission {
+                { reference, url, pending, lifetime in
+                    manager.submitImportedVideo(reference, from: source, localURL: url, pending: pending, lifetime: lifetime)
+                }
+            }
+            SteamWorkshopService.shared.submitImportedVideo = videoImport(from: .steamWorkshop)
+            PixabayService.shared.submitImportedVideo = videoImport(from: .pixabay)
+            MainWindowCoordinator.configure(with: manager)
+        }
 #if DEBUG
         if DebugWebPlaybackRunner.isStartupMeasurementRequested
             || DebugSceneProductEntryPolicy.isStartupMeasurementRequested(

@@ -128,13 +128,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "三引擎退出、可见交接与唯一产品事务实施且有界验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-16",
+      "lastReviewed": "2026-12-26",
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "025848927f0069a02b7eb786f36c7578d71cd73fbe64963ad863de38a8688af7",
-        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。 核对物理 Video 会话的单一收件身份、解码与分片错帧后续回执。",
-        "limitations": "Linux 双屏协议回放使用进程与媒体平台替身，未验证原生 AVFoundation、WindowServer 和物理双屏。"
+        "sourceSHA256": "3b07ca7dceaffe797afa6d879c48f1ef7bf66aec6c52899bd23c47117b20058c",
+        "scope": "核对多屏回滚、活动授权，以及 Video 未激活撤单对已提交旧槽的影响。核对 Video 播毕去重与同票据重建的执行身份。核对有序显示几何、执行策略和恢复请求。核对同屏设置编码、逐屏请求身份及超时退出与迟到回执边界。 核对物理 Video 会话的单一收件身份、解码与分片错帧后续回执。 核对工坊／Pixabay 导入入口改为直接提交原票据与工坊租约。",
+        "limitations": "Linux 双屏协议回放使用进程与媒体平台替身，未验证原生 AVFoundation、WindowServer 和物理双屏。导入交接以 Linux 实际本地文件、调度及工坊版本租约测试和原生源装配为证，未运行 Mac 窗口或实际壁纸播放。"
       }
     },
     {
@@ -142,12 +142,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-21",
+      "lastReviewed": "2026-12-26",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9d3ed254609ba696787eaf01663ddbde10143d33728f178392f58010022cd693",
+        "sourceSHA256": "67fedb376ca46e25448cd9f7a9814da3346b315e5032e818d73765b4cbe24d9e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "源码归属与文档路由的目录迁移核查",
+        "scope": "源码归属与文档路由的目录迁移核查；工坊／Pixabay 视频导入入口与实际验证归属",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

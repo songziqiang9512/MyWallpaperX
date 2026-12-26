@@ -102,8 +102,7 @@ final class SteamWorkshopService: ObservableObject {
     var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> WebPlaybackProcessPreparation?)?
     var cancelWebProcessPreparation: (() -> Void)?
     var webLaunchPreparationTask: Task<Void, Never>?
-    /// App injects the existing product Video ticket before import preparation.
-    var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)?
+    var submitImportedVideo: ImportedVideoPlaybackSubmission?
     /// Claims the product selection before asynchronous Scene resource lookup.
     /// Waits for exact product tickets to release Scene download resources.
     var prepareSceneDownloadRemoval: ((String, @escaping (Bool) -> Void) -> Void)?

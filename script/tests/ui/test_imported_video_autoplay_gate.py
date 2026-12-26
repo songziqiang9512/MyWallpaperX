@@ -682,26 +682,19 @@ final class PreferenceWrites: UserDefaults {
         precondition(!gate.isCurrent(replacedSameItem))
         precondition(gate.isCurrent(currentSameItem))
 
-        var decodedRequest: ImportedVideoPlaybackRequest?
-        let observer = NotificationCenter.default.addObserver(
-            forName: Notification.Name("AutoplayGateTest"), object: nil, queue: nil
-        ) { notification in
-            decodedRequest = ImportedVideoPlaybackRequest(notification: notification)
-        }
         let lifetime = TestLifetime()
         let admission = ImportedVideoPlaybackAdmission(
             ticket: PlaybackSwitchTicket(epoch: 1, id: UUID(), runtime: .video),
             autoplayToken: currentSameItem, reference: WallpaperReference(provider: .pixabay, sourceID: "42"))
-        ImportedVideoPlaybackRequest(
+        let request = ImportedVideoPlaybackRequest(
             localURL: URL(fileURLWithPath: "/tmp/latest.mp4"),
             admission: admission,
             resourceLifetime: lifetime
-        ).post(name: Notification.Name("AutoplayGateTest"))
-        NotificationCenter.default.removeObserver(observer)
-        precondition(decodedRequest?.localURL.path == "/tmp/latest.mp4")
-        precondition(decodedRequest?.admission == admission)
-        precondition(decodedRequest?.admission.autoplayToken == currentSameItem)
-        precondition(decodedRequest?.resourceLifetime === lifetime)
+        )
+        precondition(request.localURL.path == "/tmp/latest.mp4")
+        precondition(request.admission == admission)
+        precondition(request.admission.autoplayToken == currentSameItem)
+        precondition(request.resourceLifetime === lifetime)
 
         print("imported-video-autoplay-gate-pass")
         """

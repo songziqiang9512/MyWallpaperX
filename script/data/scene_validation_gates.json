@@ -4027,7 +4027,6 @@
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
         "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
         "MyWallpaperX/Core/PlaybackControl/PlaybackResourceLifetime.swift",
-        "MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",

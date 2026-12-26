@@ -27,7 +27,7 @@ final class PixabayService: ObservableObject {
     /// App owns product intent admission; downloading alone never calls this.
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
-    var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)?
+    var submitImportedVideo: ImportedVideoPlaybackSubmission?
     private enum Constants {
         static let visibleThumbnailPrefetchLimit = 18
     }
@@ -286,8 +286,7 @@ final class PixabayService: ObservableObject {
 
     /// 设为壁纸：文件已在本地时立即播放（OL-05 直接用户意图）；未下载时
     /// 仅下载——用户裁决（2026-09-26）：下载完成后不自动切换播放，
-    /// 下载只是下载，用户稍后再点一次即播放。通知名
-    /// pixabayVideoReadyToPlay 定义在 Shell/ContentViewSupport.swift。
+    /// 下载只是下载，用户稍后再点一次即播放。
     func downloadAndSet(item: PixabayVideoItem, libraryPending: WallpaperPlaybackSequence.Pending? = nil,
                         downloadIfNeeded: (() -> Void)? = nil) {
         if downloadedIDs.contains(item.id) || existingDownloadedURL(id: item.id) != nil {
@@ -298,7 +297,7 @@ final class PixabayService: ObservableObject {
         else { download(item: item) }
     }
 
-    /// OL-05：已下载文件直接设为壁纸（从本地路径发通知，无需重新下载）
+    /// OL-05：已下载文件直接提交播放，无需重新下载。
     @discardableResult
     private func postReadyToPlay(id: Int, libraryPending: WallpaperPlaybackSequence.Pending? = nil) -> Bool {
         guard let libraryPending else {
@@ -312,13 +311,10 @@ final class PixabayService: ObservableObject {
             refreshDownloadedContent()
             return false
         }
-        guard let admission = prepareVideoPlaybackIntent?(
-            WallpaperReference(provider: .pixabay, sourceID: String(id)), libraryPending) else {
+        guard submitImportedVideo?(.init(provider: .pixabay, sourceID: String(id)), local, libraryPending, nil) == true else {
             downloadError = String(localized: "The video playback entry point isn’t ready yet.")
             return false
         }
-        ImportedVideoPlaybackRequest(localURL: local, admission: admission)
-            .post(name: .pixabayVideoReadyToPlay)
         return true
     }
 

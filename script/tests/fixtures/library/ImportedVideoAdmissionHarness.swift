@@ -14,7 +14,7 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
         let preferencesDomain = ProcessInfo.processInfo.environment["MWX_IMPORT_ADMISSION_DOMAIN"]!
         defer { UserDefaults(suiteName: preferencesDomain)!.removePersistentDomain(forName: preferencesDomain) }
 
-        func setup() -> (WallpaperManager, PixabayService, NSObjectProtocol) {
+        func setup() -> (WallpaperManager, PixabayService) {
             let manager = WallpaperManager()
             let old = VideoWallpaper(id: "old", title: "Old", path: oldURL.path)
             manager.wallpapers = [old]
@@ -23,7 +23,9 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
             manager.libraryBackingPublished = { [weak manager] in manager?.backingPublications.append($0) }
             let service = PixabayService()
             service.downloadedIDs = [1, 2]
-            service.prepareVideoPlaybackIntent = { manager.admitImportedVideoPlayback(reference: $0, libraryPending: $1) }
+            service.submitImportedVideo = { reference, url, pending, lifetime in
+                manager.submitImportedVideo(reference, from: .pixabay, localURL: url, pending: pending, lifetime: lifetime)
+            }
             service.requestLibraryPlayback = { reference in
                 let snapshot = try! WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 1,
                     entries: [.init(reference: reference, runtime: .video, isPlayable: true)])
@@ -32,9 +34,7 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 }
                 _ = manager.requestLibraryPlayback(reference: reference, from: snapshot)
             }
-            let observer = ImportedVideoPlaybackObserver.make(name: .pixabayVideoReadyToPlay,
-                source: .pixabay, wallpaperManager: manager)
-            return (manager, service, observer)
+            return (manager, service)
         }
         func hold(_ manager: WallpaperManager) -> DispatchSemaphore {
             let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
@@ -51,8 +51,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
         }
 
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let epoch = manager.playbackIntentEpoch
             for directory in [manager.thumbnailCacheDirectory, manager.staticFrameCacheDirectory] {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -81,7 +81,7 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.backingPublications.isEmpty
             release.signal()
             await wait { WallpaperEngine.shared.videoPreparations == preparations + 1 }
-            checks["readyObserverImportAndPrepareKeepSameTicket"] = WallpaperEngine.shared.lastPreparedVideoTicket == ticket
+            checks["typedSubmissionImportAndPrepareKeepSameTicket"] = WallpaperEngine.shared.lastPreparedVideoTicket == ticket
                 && manager.playbackIntentEpoch == ticket.epoch && manager.playbackSwitch.pending?.selection.ticket == ticket
                 && manager.wallpapers.contains(where: { $0.path == firstURL.path })
             checks["successfulImportPublishesExactBackingReceipt"] = manager.backingPublications == [
@@ -94,8 +94,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.pendingWallpaper?.staticFramePath == frame.path && WallpaperEngine.shared.lastPreparedVideoTicket == ticket
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             service.setLocalFileAsWallpaper(id: 1)
@@ -110,8 +110,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.backingPublications[0].backingVideoID == manager.wallpapers.first(where: { $0.path == firstURL.path })?.id
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             service.setLocalFileAsWallpaper(id: 1)
@@ -124,8 +124,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.currentWallpaper?.path == oldURL.path
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             service.setLocalFileAsWallpaper(id: 1)
@@ -138,8 +138,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
             try Data([1,2,3]).write(to: firstURL)
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let existing = VideoWallpaper(id: "canonical-backing", title: "Original title", path: firstURL.path,
                                            isFavorite: true, lastUsed: .distantPast, tags: ["Original tag"])
             manager.wallpapers.append(existing)
@@ -152,8 +152,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.playbackIntentEpoch == ticket.epoch
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             service.setLocalFileAsWallpaper(id: 1)
@@ -167,8 +167,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.pendingWallpaper?.staticFramePath == nil
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let oldCandidate = candidate(manager, .scene)
             var newer: ImportedVideoPlaybackAdmission?
             var newerDeadline: DispatchWorkItem?
@@ -185,8 +185,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.pendingWallpaper?.path == secondURL.path
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let oldCandidate = candidate(manager, .scene)
             var newer: ImportedVideoPlaybackAdmission?
             var newerDeadline: DispatchWorkItem?
@@ -203,8 +203,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.pendingWallpaper?.path == secondURL.path
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let oldCandidate = candidate(manager, .scene)
             var newer: ImportedVideoPlaybackAdmission?
             var newerDeadline: DispatchWorkItem?
@@ -221,8 +221,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.switchDeadline === newerDeadline && manager.switchDeadline?.isCancelled == false
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let oldCandidate = candidate(manager, .scene)
             var newer: ImportedVideoPlaybackAdmission?
             oldCandidate.onCancel = {
@@ -243,8 +243,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let failing = manager.admitImportedVideoPlayback(reference: WallpaperReference(provider: .steamWorkshop, sourceID: "fails"))!
             var newer: ImportedVideoPlaybackAdmission?
             var newerDeadline: DispatchWorkItem?
@@ -266,8 +266,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && ImportedVideoAutoplayGate.shared.isCurrent(newer!.autoplayToken)
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let committedTicket = manager.playbackSwitch.committed!.ticket
             let newerSelection = candidate(manager, .scene)
             manager.switchFailed(newerSelection.ticket, reason: "New Scene could not prepare")
@@ -284,8 +284,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.currentWallpaper?.path == oldURL.path
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let failing = manager.admitImportedVideoPlayback(reference: WallpaperReference(provider: .steamWorkshop, sourceID: "notifies"))!
             var newer: ImportedVideoPlaybackAdmission?
             var refreshesAfterCallback = -1
@@ -301,8 +301,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.switchDeadline?.isCancelled == false
         }
         for admitted in [false, true] {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             if admitted { service.setLocalFileAsWallpaper(id: 1) }
@@ -324,8 +324,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && WallpaperEngine.shared.videoPreparations == preparations && manager.playbackSwitch.pending == nil
         }
         do {
-            let (manager, service, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, service) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let preparations = WallpaperEngine.shared.videoPreparations
             manager.libraryBackingPublished = { [weak manager] publication in
                 guard let manager else { return }
@@ -341,8 +341,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             var receipt: WallpaperSourceImportResult?
             let preparations = WallpaperEngine.shared.videoPreparations
             let missing = root.appendingPathComponent("missing-import.mp4")
@@ -356,8 +356,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             var a: WallpaperSourceImportResult?, b: WallpaperSourceImportResult?
             manager.processImportedVideos(.library([firstURL], completion: { a = $0 }))
@@ -369,8 +369,8 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
                 && manager.backingPublications.isEmpty
         }
         do {
-            let (manager, _, observer) = setup()
-            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let (manager, _) = setup()
+            defer { manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             manager.processImportedVideos(.library([firstURL]))
             manager.processImportedVideos(.library([secondURL]))
@@ -382,6 +382,66 @@ private func organizationItems(_ receipt: WallpaperSourceImportResult?) -> [Wall
             checks["libraryImportsWithoutReceiptsDoNotCancelEachOther"] =
                 manager.wallpapers.map(\.path) == [oldURL.path, firstURL.path, secondURL.path]
                 && manager.importedAssetRequests == [firstURL, secondURL]
+        }
+        do {
+            let manager = WallpaperManager()
+            let source = SteamWorkshopServiceForImport(root: root.appendingPathComponent("SteamLibrary", isDirectory: true))
+            let fixture = try source.makeRecord()
+            let record = fixture.record, lifetime = fixture.identity
+            let reference = WallpaperReference(provider: .steamWorkshop, sourceID: record.id)
+            let snapshot = try WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 1,
+                entries: [.init(reference: reference, runtime: .video, isPlayable: true)])
+            manager.libraryPlaybackDispatcher = { pending in source.setAsWallpaper(record, libraryPending: pending) }
+            let existingPaths = manager.wallpapers.map(\.path)
+            let existingPreparations = WallpaperEngine.shared.videoPreparations
+            let notWired = manager.requestLibraryPlayback(reference: reference, from: snapshot)
+            await withCheckedContinuation { continuation in
+                manager.importPreparationQueue.async { continuation.resume() }
+            }
+            await drainMainQueue()
+            checks["unwiredSteamCannotEnqueueOrRetainAFile"] = notWired == nil && source.downloadError != nil
+                && source.leases.protectedStorageIdentities().isEmpty && manager.wallpapers.map(\.path) == existingPaths
+                && WallpaperEngine.shared.videoPreparations == existingPreparations && manager.backingPublications.isEmpty
+            source.downloadError = nil
+            let connect = source.connect(manager)
+            defer { connect(); manager.stopAutoSwitchTimer() }
+            let release = hold(manager)
+            manager.libraryBackingPublished = { [weak manager] in
+                manager?.backingPublications.append($0)
+                source.leaseDuringIndexCommit = source.leases.protectedStorageIdentities().contains(lifetime)
+            }
+            let attempts = WallpaperEngine.shared.videoPreparations
+            let ticket = manager.requestLibraryPlayback(reference: reference, from: snapshot)
+            checks["steamOwnsExactVersionWithoutStartingSecondIntent"] = ticket != nil
+                && manager.playbackSwitch.pending?.selection.ticket == ticket
+                && WallpaperEngine.shared.videoPreparations == attempts
+                && source.leases.protectedStorageIdentities() == [lifetime]
+                && !source.leases.beginReclamation(lifetime)
+                && source.lastPendingID == record.id
+            manager.stopCurrentPlayback()
+            let stopEpoch = manager.playbackIntentEpoch
+            checks["steamVersionIsStillPinnedAfterStopWhileImportWorkerWaits"] =
+                source.leases.protectedStorageIdentities() == [lifetime]
+            release.signal()
+            await wait { manager.wallpapers.contains(where: { $0.path == fixture.file.path }) }
+            await wait { source.leases.protectedStorageIdentities().isEmpty }
+            checks["steamStopKeepsBackingAndReleasesVersionAfterIndexAdopts"] =
+                source.leaseDuringIndexCommit && source.leases.beginReclamation(lifetime)
+                && manager.backingPublications.count == 1
+                && manager.backingPublications.first?.publishedReference == reference
+                && WallpaperEngine.shared.videoPreparations == attempts
+                && manager.playbackIntentEpoch == stopEpoch && manager.playbackSwitch.pending == nil
+            let refused = manager.requestLibraryPlayback(reference: reference, from: snapshot)
+            checks["steamRetiredVersionCannotGrantNewImport"] = refused == nil && source.downloadError != nil
+                && source.lastPendingID == nil && source.leases.protectedStorageIdentities().isEmpty
+            source.leases.reclamationFailed(lifetime)
+            source.downloadError = nil
+            let warmed = manager.requestLibraryPlayback(reference: reference, from: snapshot)
+            await wait { WallpaperEngine.shared.videoPreparations == attempts + 1 }
+            await wait { source.leases.protectedStorageIdentities().isEmpty }
+            checks["healthySteamRetryReusesCapturedTicketAndOriginalLocalFile"] = warmed != nil
+                && WallpaperEngine.shared.lastPreparedVideoTicket == warmed
+                && manager.pendingWallpaper?.path == fixture.file.path && source.downloadError == nil
         }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }

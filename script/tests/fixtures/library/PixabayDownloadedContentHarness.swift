@@ -62,14 +62,8 @@ extension PixabayVideoItem {
                           medium: nil, small: nil, tiny: nil))
     }
 }
-struct ImportedVideoPlaybackAdmission { let reference: WallpaperReference }
 enum WallpaperPlaybackSequence { struct Pending {} }
-@MainActor struct ImportedVideoPlaybackRequest {
-    let localURL: URL; let admission: ImportedVideoPlaybackAdmission
-    static var posted: [Self] = []
-    func post(name: Notification.Name) { Self.posted.append(self) }
-}
-extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-ready") }
+typealias ImportedVideoPlaybackSubmission = @MainActor (WallpaperReference, URL, WallpaperPlaybackSequence.Pending, AnyObject?) -> Bool
 
 @MainActor final class PixabayService {
     static var instance: PixabayService!
@@ -78,7 +72,8 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
     static var downloadRoots: [URL] { [downloadDirectory] }
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
-    var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)?
+    static var importedVideoURLs: [URL] = []
+    var submitImportedVideo: ImportedVideoPlaybackSubmission?
     var networkStarts = 0
     var completesFetch = false
     func resolveDownloadItem(id: Int) async throws -> PixabayVideoItem { throw CocoaError(.fileReadUnknown) }
@@ -123,7 +118,11 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
             lhs.revision == rhs.revision && lhs.entries == rhs.entries
         }
         var references: [String] = []
-        service.prepareVideoPlaybackIntent = { reference, _ in references.append(reference.sourceID); return .init(reference: reference) }
+        service.submitImportedVideo = { reference, url, _, _ in
+            references.append(reference.sourceID)
+            PixabayService.importedVideoURLs.append(url)
+            return true
+        }
         // Playback admission is a controlled boundary here; the separate real
         // admission gate verifies the original Manager ticket and async import.
         service.requestLibraryPlayback = { reference in
@@ -139,7 +138,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
             && service.networkStarts == 0 && service.downloadedContent.entries.isEmpty
         service.downloadAndSet(item: .init(id: 1))
         checks["first-click-during-initial-scan-plays-existing-file-without-downloading"] = service.networkStarts == 0
-            && service.downloadedIDs.isEmpty && ImportedVideoPlaybackRequest.posted.last?.localURL == one && references == ["1"]
+            && service.downloadedIDs.isEmpty && PixabayService.importedVideoURLs.last == one && references == ["1"]
         await service.downloadedContentTask?.value
         checks["single-source-publishes-real-files-ids-dates-and-shared-identity"] = service.downloadedContent.entries.count == 3 && service.downloadedIDs == [1, 2, 3]
             && service.downloadedContent.entries.allSatisfy {
@@ -260,7 +259,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
         checks["initial-scan-failure-is-explicit-rather-than-a-successful-empty-publication"] = initiallyFailed.downloadedContent.revision == 0
             && failed(initiallyFailed.downloadedContent) && initiallyFailed.downloadedIDs.isEmpty
             && !initiallyFailed.downloadedContent.status.hasSuccessfulScan
-        let postsBeforeFailureDownload = ImportedVideoPlaybackRequest.posted.count
+        let postsBeforeFailureDownload = PixabayService.importedVideoURLs.count
         initiallyFailed.download(item: .init(id: 999))
         let failureDownloadDeadline = Date().addingTimeInterval(3)
         while (initiallyFailed.networkStarts == 0 || !initiallyFailed.downloadingIDs.isEmpty), Date() < failureDownloadDeadline {
@@ -270,7 +269,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
             initiallyFailed.networkStarts == 1 && initiallyFailed.downloadingIDs.isEmpty
             && initiallyFailed.downloadedIDs.isEmpty && failed(initiallyFailed.downloadedContent)
             && !initiallyFailed.downloadedContent.status.hasSuccessfulScan
-            && ImportedVideoPlaybackRequest.posted.count == postsBeforeFailureDownload
+            && PixabayService.importedVideoURLs.count == postsBeforeFailureDownload
         PixabayService.downloadDirectory = root
         let unavailableDirectory = root.appendingPathExtension("offline")
         try FileManager.default.moveItem(at: root, to: unavailableDirectory)
@@ -420,13 +419,13 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
         try FileManager.default.removeItem(at: disappeared)
         service.downloadAndSet(item: .init(id: 0))
         checks["a-stale-play-button-for-an-externally-deleted-file-never-starts-a-download-or-admits-playback"] = service.networkStarts == 0
-            && ImportedVideoPlaybackRequest.posted.count == 1 && references == ["1"] && !service.downloadedIDs.contains(0)
+            && PixabayService.importedVideoURLs.count == 1 && references == ["1"] && !service.downloadedIDs.contains(0)
         await service.downloadedContentTask?.value
         let remote = PixabayVideoItem(id: 101)
         service.downloadAndSet(item: remote)
         try? await Task.sleep(for: .milliseconds(10))
         checks["first-click-for-unpublished-file-only-downloads-and-does-not-claim-playback"] = service.networkStarts == 1
-            && ImportedVideoPlaybackRequest.posted.count == 1 && references == ["1"]
+            && PixabayService.importedVideoURLs.count == 1 && references == ["1"]
         let initialAlternative = root.appendingPathComponent("initial-alternative", isDirectory: true)
         try FileManager.default.createDirectory(at: initialAlternative, withIntermediateDirectories: true)
         let canonical = initialAlternative.appendingPathComponent("online_7.mp4")
@@ -434,7 +433,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
         PixabayService.downloadDirectory = initialAlternative
         let alternativeService = PixabayService()
         checks["explicit-current-file-does-not-wait-for-the-initial-scan"] = alternativeService.libraryContentItemForExplicitPlayback(id: 7)?.locator.path == canonical.path
-        alternativeService.prepareVideoPlaybackIntent = { _, _ in preconditionFailure("download-only initial lookup must not claim playback") }
+        alternativeService.submitImportedVideo = { _, _, _, _ in preconditionFailure("download-only initial lookup must not claim playback") }
         alternativeService.download(item: .init(id: 7))
         alternativeService.refreshDownloadedContent()
         await alternativeService.downloadedContentTask?.value

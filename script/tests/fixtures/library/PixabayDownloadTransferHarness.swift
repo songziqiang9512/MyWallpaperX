@@ -107,13 +107,7 @@ nonisolated final class FixedIDProtocol: URLProtocol, @unchecked Sendable {
 
 // Recording leaves for the current library playback/publication boundary.
 @MainActor enum WallpaperPlaybackSequence { struct Pending {} }
-@MainActor struct ImportedVideoPlaybackAdmission {}
-@MainActor struct ImportedVideoPlaybackRequest {
-    let localURL: URL
-    let admission: ImportedVideoPlaybackAdmission
-    func post(name: Notification.Name) { PixabayService.playRequests.append(localURL) }
-}
-extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.Name("owned-online-play") }
+typealias ImportedVideoPlaybackSubmission = @MainActor (WallpaperReference, URL, WallpaperPlaybackSequence.Pending, AnyObject?) -> Bool
 
 @MainActor final class PixabayService {
     struct DownloadedContent { var entries: [PixabayDownloadedEntry] = [] }
@@ -137,7 +131,10 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
     @Published var downloadError: String?
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
-    var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)? = { _, _ in .init() }
+    var submitImportedVideo: ImportedVideoPlaybackSubmission? = { _, url, _, _ in
+        PixabayService.playRequests.append(url)
+        return true
+    }
     var downloadedContent = DownloadedContent()
 
     init() {

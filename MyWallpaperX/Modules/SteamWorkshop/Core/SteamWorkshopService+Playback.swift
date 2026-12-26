@@ -20,7 +20,7 @@ extension SteamWorkshopService {
             return false
         }
         // New selection revokes stale import autoplay before async preparation,
-        // independently of the later visible-output handoff notification.
+        // independently of the later visible-output handoff.
         ImportedVideoAutoplayGate.shared.invalidate()
         advanceWebLaunchIntentGeneration()
         markLaunchPending(recordID: record.id)
@@ -65,18 +65,12 @@ extension SteamWorkshopService {
             return false
         }
 
-        guard let admission = prepareVideoPlaybackIntent?(
-            WallpaperReference(provider: .steamWorkshop, sourceID: record.id), libraryPending) else {
+        guard submitImportedVideo?(.init(provider: .steamWorkshop, sourceID: record.id),
+                                   videoURL, libraryPending, resourceLifetime) == true else {
             clearLaunchPending(matching: record.id)
             downloadError = String(localized: "The video playback entry point isn’t ready yet.")
             return false
         }
-        ImportedVideoPlaybackRequest(
-            localURL: videoURL,
-            admission: admission,
-            resourceLifetime: resourceLifetime
-        )
-            .post(name: .steamWorkshopVideoReadyToPlay)
         statusMessage = String(localized: "Sent \(record.title) to the video library and prepared it for playback")
         scheduleLaunchPendingFallbackClear(recordID: record.id)
         return true

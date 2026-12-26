@@ -11,7 +11,6 @@ final class ImportedVideoAutoplayGate: @unchecked Sendable {
     }
 
     static let shared = ImportedVideoAutoplayGate()
-    static let resourceLifetimeUserInfoKey = "importedVideoResourceLifetime"
 
     private let lock = NSLock()
     private var generation: UInt64 = 0
@@ -49,29 +48,5 @@ struct ImportedVideoPlaybackRequest {
         self.localURL = localURL
         self.admission = admission
         self.resourceLifetime = resourceLifetime
-    }
-
-    init?(notification: Notification) {
-        guard let localURL = notification.userInfo?["localURL"] as? URL,
-              let admission = notification.userInfo?[ImportedVideoPlaybackAdmission.notificationUserInfoKey]
-                as? ImportedVideoPlaybackAdmission else { return nil }
-        self.init(
-            localURL: localURL,
-            admission: admission,
-            resourceLifetime: notification.userInfo?[ImportedVideoAutoplayGate.resourceLifetimeUserInfoKey]
-                as? PlaybackResourceLifetime
-        )
-    }
-
-    func post(name: Notification.Name) {
-        NotificationCenter.default.post(
-            name: name,
-            object: nil,
-            userInfo: [
-                "localURL": localURL,
-                ImportedVideoPlaybackAdmission.notificationUserInfoKey: admission,
-                ImportedVideoAutoplayGate.resourceLifetimeUserInfoKey: resourceLifetime as Any
-            ]
-        )
     }
 }

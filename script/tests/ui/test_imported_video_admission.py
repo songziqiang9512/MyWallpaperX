@@ -1,4 +1,4 @@
-"""Actual download-click admission -> notification -> async import -> original Video ticket."""
+"""Actual download click -> typed submission -> async import -> original Video ticket."""
 import json
 import os
 from pathlib import Path
@@ -11,6 +11,7 @@ from script.tests.ui.test_imported_video_autoplay_gate import GATE_SOURCES, MANA
 from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS, thumbnail_cache_key
 from script.tests.ui.test_wallpaper_library_import import video_import_cache_methods
+from script.tests.steam.test_steam_library_transaction import SOURCES as STEAM_TRANSACTION_SOURCES
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -45,7 +46,7 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         methods = '\n'.join(declaration(imports, sig) for sig in [
             '    enum VideoImport', '    private enum ImportSourceValidationResult',
             '    private struct PreparedImportEntry', '    private struct ImportPreparationResult',
-            '    func processImportedVideos(', '    private func prepareImportEntries(',
+            '    func submitImportedVideo(', '    func processImportedVideos(', '    private func prepareImportEntries(',
             '    private func applyPreparedImportResult(',
             '    private func makePreparedWallpaper(',
             '    private func validateImportSourceURL(',
@@ -64,19 +65,37 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         support = (ROOT / 'script/tests/fixtures/library/ImportedVideoAdmissionSupport.swift').read_text()
         support = support.replace('// IMPORT_AND_APPLY_METHODS', methods).replace('// ONLINE_METHODS', online_methods)
         support = support.replace('// IMPORT_CACHE_METHODS', video_import_cache_methods(ROOT))
+        steam = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core'
+        records = (steam / 'SteamWorkshopModels.swift').read_text()
+        models = '\n'.join(declaration(records, signature) for signature in (
+            'nonisolated enum SteamWorkshopDownloadContentType:', 'nonisolated enum SteamWorkshopPreviewAssetKind:',
+            'nonisolated struct SteamWorkshopDetailField:', 'nonisolated struct SteamWorkshopBrowserItem:',
+            'nonisolated struct SteamWorkshopDownloadRecord:',
+        ))
+        dependency_status = steam.parent / 'Web/Core/SteamWorkshopWebValidationModels.swift'
+        models += '\n' + declaration(dependency_status.read_text(), 'nonisolated enum SteamWorkshopWebDependencyStatus:')
+        source += '\n' + models
+        steam_playback = (steam / 'SteamWorkshopService+Playback.swift').read_text()
+        reclamation = (steam / 'Library/SteamWorkshopService+LibraryReclamation.swift').read_text()
+        steam_methods = '\n'.join([declaration(steam_playback, '    func setAsWallpaper('),
+                                    declaration(reclamation, '    func libraryVersionLifetime(')])
+        support = support.replace('// WORKSHOP_METHODS', steam_methods)
+        app = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
+        submit = declaration(app, '            func videoImport(from source:')
+        support = support.replace('// WORKSHOP_SUBMISSION', submit + '\n        submitImportedVideo = videoImport(from: .steamWorkshop)')
         program = (ROOT / 'script/tests/fixtures/library/ImportedVideoAdmissionHarness.swift').read_text()
         program += '\n' + thumbnail_cache_key(ROOT)
         with tempfile.TemporaryDirectory(prefix='mwx-import-admission-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             harness = work / 'Checks.swift'
             harness.write_text(source + '\n' + support + '\n' + program)
-            originals = [*GATE_SOURCES, MANAGER / 'VideoLibraryPathLookup.swift',
+            originals = [*dict.fromkeys([*GATE_SOURCES, *STEAM_TRANSACTION_SOURCES]),
+                         MANAGER / 'VideoLibraryPathLookup.swift',
                          ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift',
                          ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift',
                          ROOT / 'MyWallpaperX/Shared/VideoStillFrame.swift',
                          ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift', ROOT / 'MyWallpaperX/Models/WallpaperSourceImportResult.swift',
-                         ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift',
-                         ROOT / 'MyWallpaperX/App/Playback/ImportedVideoPlaybackObserver.swift']
+                         ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStartupChanges.swift']
             copied = []
             for original in originals:
                 target = work / original.name
@@ -98,6 +117,12 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
             self.assertTrue({
                 'actualCacheLookupReachesImportedAndPreparedWallpaper',
                 'uncachedLatestSourceDoesNotBorrowPreviousAssetPaths',
+                'unwiredSteamCannotEnqueueOrRetainAFile',
+                'steamOwnsExactVersionWithoutStartingSecondIntent',
+                'steamVersionIsStillPinnedAfterStopWhileImportWorkerWaits',
+                'steamStopKeepsBackingAndReleasesVersionAfterIndexAdopts',
+                'steamRetiredVersionCannotGrantNewImport',
+                'healthySteamRetryReusesCapturedTicketAndOriginalLocalFile',
             }.issubset(checks), checks)
             for name, passed in checks.items():
                 with self.subTest(name=name):
