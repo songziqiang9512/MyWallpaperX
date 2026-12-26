@@ -185,6 +185,10 @@ let webCompatibilityScriptBootstrapPlugins = #"""
     version: '0',
     isAvailable: () => false
   };
+  const wallpaperLedPluginStub = {
+    ...wallpaperPluginStub,
+    setAllDevicesByImageData(encodedImageData, width, height) { return false; }
+  };
   const wallpaperCueStub = {
     supported: false,
     version: '0',
@@ -228,7 +232,7 @@ let webCompatibilityScriptBootstrapPlugins = #"""
     {},
     window.wpPlugins || {},
     {
-      led: Object.assign({}, wallpaperPluginStub, window.wpPlugins && window.wpPlugins.led ? window.wpPlugins.led : {}),
+      led: Object.assign({}, wallpaperLedPluginStub, window.wpPlugins && window.wpPlugins.led ? window.wpPlugins.led : {}),
       rgb: Object.assign({}, wallpaperPluginStub, window.wpPlugins && window.wpPlugins.rgb ? window.wpPlugins.rgb : {}),
       cue: Object.assign({}, wallpaperPluginStub, window.wpPlugins && window.wpPlugins.cue ? window.wpPlugins.cue : {})
     }
@@ -254,7 +258,8 @@ let webCompatibilityScriptBootstrapPlugins = #"""
     for (const loadedName of notifyNames) {
       loadedPluginNames.add(loadedName);
       if (loadedName === 'cue' || loadedName === 'led' || loadedName === 'rgb') {
-        window.wpPlugins[loadedName] = Object.assign({}, wallpaperPluginStub, window.wpPlugins[loadedName] || {}, {
+        window.wpPlugins[loadedName] = Object.assign({}, loadedName === 'led' ? wallpaperLedPluginStub : wallpaperPluginStub,
+          window.wpPlugins[loadedName] || {}, {
           supported: true,
           version: '1',
           isAvailable: () => true

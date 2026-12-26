@@ -560,6 +560,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+MediaObservers.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+DOMLifecycleScaffold.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+BootstrapPlugins.swift",
         "script/tests/web/test_web_compat_parity.py",
         "script/tests/web/test_web_early_shadow_media.py",
         "script/tests/fixtures/web/WebCompatibilityParityHarness.swift",

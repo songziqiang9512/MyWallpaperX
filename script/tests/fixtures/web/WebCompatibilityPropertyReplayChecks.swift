@@ -1,6 +1,65 @@
 import Foundation
 
 extension Scenarios {
+    static func rgbPlaceholderKeepsCanvasAnimating() async throws {
+        for authorOwnsLED in [false, true] {
+            let prefix = authorOwnsLED ? #"""
+            window.authorCalls = 0;
+            window.authorLED = function(value, width, height) {
+              if (this !== window.wpPlugins.led || value.length !== width * height * 3) throw Error('bad LED call');
+              ++window.authorCalls;
+              return 'author';
+            };
+            window.wpPlugins = { led: { setAllDevicesByImageData: window.authorLED } };
+            """# : nil
+            let host = PageHost(html: #"""
+            <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+            <canvas width="1" height="1"></canvas>
+            <script>
+              window.rgbOutcome = { names: [], results: [], draws: 0, errors: [] };
+              window.addEventListener('error', event => rgbOutcome.errors.push(event.error?.name || 'unknown'));
+              const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+              let ready = false;
+              window.wallpaperPluginListener = { onPluginLoaded(name) {
+                rgbOutcome.names.push(name);
+                if (name === 'led') ready = true;
+              } };
+              function paint() {
+                if (!ready) return;
+                const pixel = ctx.getImageData(0, 0, 1, 1).data;
+                rgbOutcome.results.push(wpPlugins.led.setAllDevicesByImageData(
+                    String.fromCharCode(pixel[0], pixel[1], pixel[2]), 1, 1));
+                ctx.fillStyle = ++rgbOutcome.draws === 3 ? 'rgb(20,40,60)' : 'rgb(1,2,3)';
+                ctx.fillRect(0, 0, 1, 1);
+                if (rgbOutcome.draws < 3) requestAnimationFrame(paint);
+              }
+              window.advanceLED = () => {
+                __myWallpaperNotifyPluginLoaded('led'); __myWallpaperNotifyPluginLoaded('rgb');
+                requestAnimationFrame(paint);
+              };
+            </script>
+            """#, beforeCompatibilityScript: prefix)
+            defer { host.close() }
+            try await host.open()
+            let expected = authorOwnsLED ? "'author'" : "false"
+            _ = try await host.script("window.advanceLED(); true")
+            try await host.waitUntil("rgbOutcome.draws === 3 || rgbOutcome.errors.length > 0", label: "author animation reached third frame or received native JS error")
+            let accepted = try await host.script("""
+            (() => {
+              const pixel = document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1).data;
+              return rgbOutcome.names.join(',') === 'led,cue,rgb,cue'
+                && !rgbOutcome.errors.length && rgbOutcome.draws === 3
+                && rgbOutcome.results.every(value => value === \(expected))
+                && pixel.join(',') === '20,40,60,255'
+                && typeof wpPlugins.rgb.setAllDevicesByImageData === 'undefined'
+                && typeof wpPlugins.cue.setAllDevicesByImageData === 'undefined'
+                && \(authorOwnsLED ? "wpPlugins.led.setAllDevicesByImageData === authorLED && authorCalls === 3" : "true");
+            })()
+            """)
+            expect((accepted as? Bool) == true, "LED placeholder cannot stop the actual author animation or replace the author's implementation")
+        }
+    }
+
     static let desktopUtilitiesAuthorProbe = #"""
     (() => {
       const current = window.wallpaperGetUtilities();

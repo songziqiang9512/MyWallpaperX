@@ -273,6 +273,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_dom_content_loaded_preserves_native_event_type_conversion(self) -> None:
         self.scenario("dcl-event-type")
 
+    def test_led_placeholder_does_not_stop_later_author_frames(self) -> None:
+        self.scenario("rgb-placeholder")
+
     def test_canvas_filters_affect_pixels_and_restore_state(self) -> None:
         self.scenario("canvas-filters")
 

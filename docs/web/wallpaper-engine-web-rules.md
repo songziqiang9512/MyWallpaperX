@@ -175,7 +175,7 @@ Web 壁纸应按“目录级项目”处理：
 
 合同应统一表述为：
 
-- 未接入真实设备时只允许 placeholder 级兼容
+- 未接入真实设备时只允许 placeholder 级兼容；已知的 LED 画布调用 `wpPlugins.led.setAllDevicesByImageData` 在占位态返回 false、不发送硬件指令，避免它抛异常而中断作者后续帧。已有作者实现保持原样。
 - plugin loaded 初始化顺序与状态回放必须保持一致
 - 仍不能宣称真实硬件 RGB 能力完整实现
 

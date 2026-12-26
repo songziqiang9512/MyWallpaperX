@@ -387,6 +387,7 @@ enum Scenarios {
         case "retired-pointer-target": try await retiredPointerTargetsDoNotActivate()
         case "drag-start-cancellation": try await dragStartCancellationEndsOnlyTheDrag()
         case "canvas-filters": try await canvasFilterPixels()
+        case "rgb-placeholder": try await rgbPlaceholderKeepsCanvasAnimating()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "dynamic-wrapper": try await dynamicWrapperScaffold()
         case "audio-output": try await audioOutputVolume()

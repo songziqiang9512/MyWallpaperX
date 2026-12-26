@@ -1216,7 +1216,7 @@
       "lastReviewed": "2026-12-22",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0246a2f382fb20e88391242e749e868104b08fe2992e65e5902fa340399680b3",
+        "sourceSHA256": "3e723d3147ad4443e31b8dd74599c8be9cfffdeca7ccf8ee53bd6ed5c4c511a4",
         "method": "document_registry --audit + document_health --check",
         "scope": "复核 Web 文档入口、原始项目及依赖身份、静态 descriptor、会话属性和最小播放 context，再对照目录两模式、显示条件回退、每文档注入、音频与暂停的现役职责。核对正在执行的 interval 在同步暂停/恢复、取消和作者异常时只由原回调续排，以及同步恢复通知中新计时器只安排一次。",
         "limitations": "仅为导航与源码职责复核；未运行 macOS AppKit/WKWebView、真实作品、跨屏或安装包，不宣兼容覆盖扩大。"
