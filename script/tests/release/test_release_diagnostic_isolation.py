@@ -468,7 +468,6 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 precondition(!interaction.contains("media.event"))
                 precondition(media.contains("__mwxOriginalMediaPause"))
                 precondition(media.contains("applyWallpaperMediaVolume(node, wallpaperHostVolume())"))
-                precondition(media.contains("applyWallpaperMediaRate(node, hostPlaybackRate)"))
                 precondition(media.contains("attachWallpaperMediaNodesFromRoot"))
                 precondition(interaction.contains("originalPlay.apply(this, args)"))
                 precondition(properties.contains("callback.call(listener, singleProperty)"))
@@ -529,11 +528,13 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                     properties[properties.index("  window.__myWallpaperSetPlaybackRate ="):
                                properties.index("  const wallpaperShouldResumeMediaAfterHostPause =")],
                 ]) + r"""
-                const node = new HTMLMediaElement();
+                const node = new HTMLMediaElement(), author = new HTMLMediaElement();
+                author.playbackRate = 1.25;
                 window.__myWallpaperSetPlaybackRate(1.5);
-                attached.push(node);
+                attached.push(node, author);
                 attachWallpaperMediaNodesFromRoot(document);
                 assert.equal(node.playbackRate, 1.5, 'late media adopts the current host rate');
+                assert.equal(author.playbackRate, 1.25, 'automatic attachment preserves the authored rate');
                 node.paused = false;
                 node.dispatchEvent(new Event('playing'));
                 attached.length = 0;

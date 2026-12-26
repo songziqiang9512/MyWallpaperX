@@ -18,6 +18,9 @@ def source(load):
     def script(name, assignment):
         return load(name).split(assignment + ' = #"""', 1)[1].rsplit('"""#', 1)[0]
 
+    foundation = script("BootstrapFoundation", "let webCompatibilityScriptBootstrapFoundation")
+    rates = foundation[foundation.index("  const applyWallpaperMediaRate =") :
+                       foundation.index("  const wallpaperMediaVolumeRecord =")]
     observers = script("MediaObservers", "let webCompatibilityScriptMediaObservers")
     observers = observers.replace(r"\#(webCompatibilityScriptMediaDiagnosticState)", "")
     observers = observers.replace(r"\#(webCompatibilityScriptMediaDiagnosticListeners)", "attached.push(node.name);")
@@ -25,7 +28,7 @@ def source(load):
     deferred = "    const wallpaperScheduleDeferredDOMBootstrap ="
     scaffold = scaffold[scaffold.index(deferred):]
     mutation = script("DOMLifecycleMutation", "let webCompatibilityScriptDOMLifecycleMutation")
-    return "\n".join((observers, scaffold, mutation, "});"))
+    return "\n".join((rates, observers, scaffold, mutation, "});"))
 
 
 DOM_CHECK = r'''
@@ -54,12 +57,12 @@ function query(root, selector) {
 }
 class Observer { constructor(callback){this.callback=callback;} observe(root,opts){observed.set(root,this);} }
 const observed=new Map();
-const body=new Element('BODY');const document={nodeType:9,children:[body],documentElement:body,body,
+const body=new Element('BODY');const document={nodeType:9,children:[body],documentElement:body,body,defaultView:null,
   addEventListener(type,callback){lifecycle.set(type,callback);},querySelectorAll(selector){return query(this,selector);}
 };
 const context={Element, EventTarget, wallpaperImmediateMediaNodes:()=>document.querySelectorAll('audio,video'), MutationObserver:Observer,document,attached,Node:{ELEMENT_NODE:1,DOCUMENT_NODE:9,DOCUMENT_FRAGMENT_NODE:11},
   wallpaperIsTopFrame:false,wallpaperHostVolume:()=>0.25,hostLogger:null,
-  applyWallpaperMediaVolume:(node,value)=>{node.volume=value;},applyWallpaperMediaRate:(node,value)=>{node.playbackRate=value;},
+  applyWallpaperMediaVolume:(node,value)=>{node.volume=value;node.__mwxMediaVolume ??= {};},
   wallpaperRefreshMediaDemand(){},
   wallpaperEnsureHostScaffold:{install(){}}, wallpaperEnsureOptionalSliderControls:{install(){}},
   requestIdleCallback(callback, options) { assert.equal(options.timeout, 1500); work.push(callback); }
@@ -73,8 +76,11 @@ class ControlledWeakReference {
 }
 context.WeakRef = ControlledWeakReference;
 context.window=context;
+document.defaultView=context;
 context.makeMedia=(name)=>{
-  const node=new Element('AUDIO');node.name=name;node.paused=true;return node;
+  const node=new Element('AUDIO');node.name=name;node.paused=true;
+  node.ownerDocument=document;node.playbackRate=node.defaultPlaybackRate=1;
+  return node;
 };
 vm.createContext(context);
 vm.runInContext(PRODUCTION,context);
