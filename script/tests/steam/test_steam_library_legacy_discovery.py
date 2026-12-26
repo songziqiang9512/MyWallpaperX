@@ -68,6 +68,7 @@ SCAN_CHECKS = {
     'typeFile-Scene', 'unreadableRootThrowsPermission',
     'scannerRetainsBothKindsOfTombstone', 'legacyReadRequiresCallerOptIn', 'selectedMetadataIgnoresBadNeighbors',
     'wholeStrictMetadataChecksDescriptorBeforeDTO', 'strictMetadataKeepsIdentityErrorWhenNoDecodeFailure',
+    'alternateUsesFirstFullyValidSidecar', 'directSidecarStillOutranksAlternates', 'renamedSidecarSuppliesInstalledRecord',
 }
 CHECKS = {
     'projectPreferredHTMLAndPreviewSurvive', 'projectSceneKeepsLooseEntry', 'projectSceneKeepsExplicitNestedLooseEntry',

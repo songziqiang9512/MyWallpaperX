@@ -536,11 +536,25 @@ extension SteamWorkshopService {
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
         )) ?? []
+        struct CandidateID: Decodable {
+            struct Item: Decodable { let id: String }
+            let item: Item
+        }
+        // Keep the first readable alternate on the single-decode path. Later
+        // candidates can rule out other items without decoding their full details.
+        var fallbackDecoder: JSONDecoder?
         for url in metadataFiles where url.pathExtension == "json" && url != directURL {
-            guard let data = try? Data(contentsOf: url),
-                  let snapshot = try? JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data),
+            guard let data = try? Data(contentsOf: url) else { continue }
+            if let fallbackDecoder, (try? fallbackDecoder.decode(CandidateID.self, from: data))?.item.id != itemID {
+                continue
+            }
+            let decoder = fallbackDecoder ?? JSONDecoder()
+            guard let snapshot = try? decoder.decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data),
                   snapshot.item.id == itemID,
-                  snapshot.commit == nil || snapshot.commit?.version == 3 else { continue }
+                  snapshot.commit == nil || snapshot.commit?.version == 3 else {
+                fallbackDecoder = decoder
+                continue
+            }
             return (url, snapshot)
         }
         return nil

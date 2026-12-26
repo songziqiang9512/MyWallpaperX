@@ -230,6 +230,54 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             let ordered = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [:], context: sparse)
             scanChecks["localVideosNewestFirst"] = ordered.map(\.id) == ["video:fresh", "video:owned", "video:old"]
             scanChecks.merge(try managedMetadataScanChecks(in: root)) { _, value in value }
+
+            let sidecars = scanContext(root.appendingPathComponent("alternate-sidecars"))
+            let target = "781011"
+            let host = sidecars.webRoot.appendingPathComponent(target, isDirectory: true)
+            try fm.createDirectory(at: host, withIntermediateDirectories: true)
+            let html = host.appendingPathComponent("index.html")
+            try Data("<html>owned alternate fixture</html>".utf8).write(to: html)
+            try fm.createDirectory(at: sidecars.metadataIndexDirectory, withIntermediateDirectories: true)
+            for name in 0..<5 {
+                try Data().write(to: sidecars.metadataIndexDirectory.appendingPathComponent("sidecar-\(name).json"))
+            }
+            // Derive the order from the same directory enumeration used by the scanner.
+            let paths = try fm.contentsOfDirectory(at: sidecars.metadataIndexDirectory,
+                includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            precondition(paths.count == 5)
+            func writeSidecar(_ path: URL, id: String, title: String, version: Int? = nil) throws {
+                let item = SteamWorkshopBrowserItem.placeholder(id: id, title: title, detailURL: host,
+                    categoryText: "Wallpaper", description: "Recovered legacy details", tags: ["legacy"])
+                let commit = version.map { SteamWorkshopLibraryCommit(version: $0, workshopId: id, jobId: "sidecar-fixture",
+                    attempt: 1, directoryName: id, manifestId: "1", contentDigest: String(repeating: "a", count: 64),
+                    contentType: "web", entryPath: "index.html", committedAt: fixedDate) }
+                let value = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: fixedDate, item: item,
+                    sourceVideoRelativePath: nil, previewRelativePath: nil, exportedVideoURL: nil,
+                    legacyFolderURL: host, commit: commit, firstDownloadedAt: fixedDate)
+                try JSONEncoder().encode(value).write(to: path)
+            }
+            try writeSidecar(paths[0], id: "781012", title: "Not this item")
+            try Data(#"{"item":{"id":"781011","title":"Incomplete"}}"#.utf8).write(to: paths[1])
+            try writeSidecar(paths[2], id: target, title: "Wrong commit version", version: 2)
+            try writeSidecar(paths[3], id: target, title: "First usable alternate", version: 3)
+            try writeSidecar(paths[4], id: target, title: "Renamed legacy sidecar")
+            func sidecarEntry() -> (url: URL, snapshot: SteamWorkshopDownloadMetadataSnapshot)? {
+                SteamWorkshopService.scanLoadDownloadMetadataEntry(forItemID: target,
+                    metadataIndexDirectory: sidecars.metadataIndexDirectory)
+            }
+            let first = sidecarEntry()
+            scanChecks["alternateUsesFirstFullyValidSidecar"] = first?.url == paths[3]
+                && first?.snapshot.item.title == "First usable alternate" && first?.snapshot.commit?.version == 3
+            let direct = sidecars.metadataIndexDirectory.appendingPathComponent(target + ".json")
+            try writeSidecar(direct, id: target, title: "Direct index entry")
+            let exact = sidecarEntry()
+            scanChecks["directSidecarStillOutranksAlternates"] = exact?.url == direct && exact?.snapshot.item.title == "Direct index entry"
+            try fm.removeItem(at: direct)
+            try fm.removeItem(at: paths[3])
+            let record = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [:], context: sidecars).first
+            scanChecks["renamedSidecarSuppliesInstalledRecord"] = record?.id == target && record?.title == "Renamed legacy sidecar"
+                && record?.description == "Recovered legacy details" && record?.tags == ["legacy"]
+                && record?.createdAt == fixedDate && record?.entryHTMLURL?.standardizedFileURL == html.standardizedFileURL
             let fileRoot = scanContext(root.appendingPathComponent("file-library"))
             try Data("file, not directory".utf8).write(to: fileRoot.libraryRoot)
             do {
