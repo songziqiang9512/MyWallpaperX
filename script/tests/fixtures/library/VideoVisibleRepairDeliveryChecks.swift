@@ -6,6 +6,10 @@ nonisolated final class VisibleRepairDecodeControl: @unchecked Sendable {
     static let shared = VisibleRepairDecodeControl()
     private let lock = NSLock()
     private var failedPath: String?
+    private var controlledTime: ContinuousClock.Instant?
+
+    static var now: ContinuousClock.Instant { shared.lock.withLock { shared.controlledTime ?? .now } }
+    func setTime(_ time: ContinuousClock.Instant?) { lock.withLock { controlledTime = time } }
 
     func setFailure(_ path: String?) { lock.withLock { failedPath = path } }
     func blocks(_ generator: AVAssetImageGenerator) -> Bool {
@@ -59,8 +63,10 @@ nonisolated final class VisibleRepairDecodeControl: @unchecked Sendable {
     let recipient = VisibleRepairRecipient(provider)
     owner.wallpapers = [row]
     let control = VisibleRepairDecodeControl.shared
+    let started = ContinuousClock.now
+    control.setTime(started)
     control.setFailure(row.path)
-    defer { control.setFailure(nil) }
+    defer { control.setFailure(nil); control.setTime(nil) }
 
     func pump(_ predicate: () -> Bool) -> Bool {
         let until = Date().addingTimeInterval(4)
@@ -95,13 +101,14 @@ nonisolated final class VisibleRepairDecodeControl: @unchecked Sendable {
     destroyed = nil
     var published: [String] = []
     let ready = owner.thumbnailReadyPublisher.sink { published.append($0) }
-    provider.updateVisiblePreviewDemand(with: [row], sourceRevisions: [Data(row.id.utf8): version])
-    let expiration = Date().addingTimeInterval(15)
-    while owner.hasRecentThumbnailGenerationFailure(for: row.path), Date() < expiration {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.025))
-    }
-    let expired = !owner.hasRecentThumbnailGenerationFailure(for: row.path)
     control.setFailure(nil)
+    control.setTime(started.advanced(by: .milliseconds(11_999)))
+    provider.updateVisiblePreviewDemand(with: [row], sourceRevisions: [Data(row.id.utf8): version])
+    let heldBeforeDeadline = pump { provider.fixtureVisibleRepairSettled(for: row) }
+        && owner.hasRecentThumbnailGenerationFailure(for: row.path) && observing.count(url) == originalAttempts
+        && first.thumbnailImageView.image == nil && second.thumbnailImageView.image == nil && published.isEmpty
+    control.setTime(started.advanced(by: .seconds(12)))
+    let expired = !owner.hasRecentThumbnailGenerationFailure(for: row.path)
     let repairHold = observing.holdNext(url)
     recipient.repairVisiblePreviews()
     let held = pump { repairHold.didEnter }
@@ -141,6 +148,7 @@ nonisolated final class VisibleRepairDecodeControl: @unchecked Sendable {
     let missingDidNotRegenerate = missingSettled && missing.thumbnailImageView.image == nil
         && observing.count(url) == calls
     let controls = ["initial-visible-requests-settled-on-original-failure": settled && validCooldown && originalAttempts == 5,
+        "visible-repair-waits-until-twelve-elapsed-seconds": heldBeforeDeadline,
         "real-cooldown-ended-without-replacing-source": expired && VideoStillFrame.sourceRevision(at: row.path) == version,
         "same-visible-repair-cadence-does-not-enqueue-duplicate-consumers": noDuplicate,
         "normal-repair-wrote-one-file-and-left-the-library-untouched": writes && owner.wallpapers == [row] && published == [row.path] && calls == originalAttempts + 1]

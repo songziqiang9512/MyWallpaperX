@@ -214,7 +214,9 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     pipeline_text = pipeline.read_text()
     entry = declaration(pipeline_text, '    func generateThumbnail(for url: URL,')
     instrumented = entry.replace('{\n', '{\n        importStages.record("requested-" + url.path, nil)\n', 1)
-    pipeline.write_text(replace_once(pipeline_text, entry, instrumented))
+    pipeline_text = replace_once(pipeline_text, entry, instrumented)
+    assert pipeline_text.count('ContinuousClock.now') == 2  # failure and cooldown, not playback time
+    pipeline.write_text(pipeline_text.replace('ContinuousClock.now', 'VisibleRepairDecodeControl.now'))
     provider = provider_file.read_text()
     provider = replace_once(provider, '    private let decodeQueue = DispatchQueue(', '    let decodeQueue = DispatchQueue(')
     card = card_file.read_text()
@@ -224,7 +226,14 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
         '            VideoReadyDeliveryTrace.cardFinal(self.observationName, image: image != nil)\n'
         '            self.thumbnailRequestIsPending = false')
     actual_provider = work / 'ActualProviderAndCard.swift'
-    actual_provider.write_text(provider + '\n@MainActor final class VideoCardProbe {\n'
+    repair_settlement = """
+extension AppKitThumbnailProvider {
+    func fixtureVisibleRepairSettled(for row: VideoWallpaper) -> Bool {
+        visiblePreviews[Data(row.id.utf8)]?.isChecking == false
+    }
+}
+"""
+    actual_provider.write_text(provider + repair_settlement + '\n@MainActor final class VideoCardProbe {\n'
         + fields_file.read_text() + '\n    var observationName = ""\n' + card_methods + '\n}\n')
     sources.extend([actual_provider, reference_file])
     adapter = adapter_file.read_text()

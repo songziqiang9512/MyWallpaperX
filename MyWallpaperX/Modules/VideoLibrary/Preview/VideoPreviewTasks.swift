@@ -48,7 +48,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
     private let lock = NSLock()
     private var cacheGeneration: UInt64 = 0
     private var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
-    private var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
+    private var thumbnailGenerationFailures: [String: (revision: String, failedAt: ContinuousClock.Instant)] = [:]
     private var scheduledFrames = Set<String>()
     private var framesInFlight: [URL: DispatchGroup] = [:]
 
@@ -164,7 +164,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
     private func thumbnailFailureIsRecent(for normalizedPath: String, sourceRevision: String?) -> Bool {
         guard let failure = thumbnailGenerationFailures[normalizedPath],
               sourceRevision == nil || failure.revision == sourceRevision else { return false }
-        return Date().timeIntervalSince(failure.date) < 12
+        return failure.failedAt.duration(to: ContinuousClock.now) < .seconds(12)
     }
 
     private func observeThumbnailRevision(at normalizedPath: String) -> String? {
@@ -360,7 +360,7 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
                 }
             }
         } else {
-            thumbnailGenerationFailures[source.path] = (source.revision, Date())
+            thumbnailGenerationFailures[source.path] = (source.revision, ContinuousClock.now)
             completed = source.consumers
         }
         source.consumers = remaining
