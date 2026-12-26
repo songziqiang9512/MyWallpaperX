@@ -34,6 +34,14 @@ enum ScenePlaybackTextureUpdateOutcome: Equatable {
 @MainActor final class SceneDaemonClient {
     static let shared = SceneDaemonClient()
     var active = false
+    var available = true
+    var requests: [ScenePlaybackShortcutUpdate] = []
+    var replies: [@MainActor (ScenePlaybackShortcutUpdateOutcome) -> Void] = []
+    func applyUserShortcutUpdate(_ update: ScenePlaybackShortcutUpdate,
+        completion: @escaping @MainActor (ScenePlaybackShortcutUpdateOutcome) -> Void) -> Bool {
+        guard available else { return false }
+        requests.append(update); replies.append(completion); return true
+    }
     var storageResetRecords: [String] = []
     var storageResetReplies: [(Result<Bool, Error>) -> Void] = []
     func hasIntent(for record: String) -> Bool { active }
@@ -44,14 +52,6 @@ enum ScenePlaybackTextureUpdateOutcome: Equatable {
 }
 @MainActor final class PlaybackCommandMultiplexer {
     static let shared = PlaybackCommandMultiplexer()
-    var available = true
-    var requests: [ScenePlaybackShortcutUpdate] = []
-    var replies: [@MainActor (ScenePlaybackShortcutUpdateOutcome) -> Void] = []
-    func applyUserShortcutUpdate(_ update: ScenePlaybackShortcutUpdate,
-        completion: @escaping @MainActor (ScenePlaybackShortcutUpdateOutcome) -> Void) -> Bool {
-        guard available else { return false }
-        requests.append(update); replies.append(completion); return true
-    }
     func dispatch(_ command: WallpaperEngineCommand, to: EngineKind) -> Bool { true }
 }
 @MainActor final class SteamWorkshopService {
@@ -123,31 +123,31 @@ STORE_HARNESS = r'''
             }
         }
         facts["badSelectionsPreserve"] = service.storedSceneShortcutConfiguration(for: record) == accepted
-        SceneDaemonClient.shared.active = true
-        let mux = PlaybackCommandMultiplexer.shared
+        let daemon = SceneDaemonClient.shared
+        daemon.active = true
         service.updateSceneShortcutPropertyURL(nil, definition: a, record: record) { outcomes.append($0) }
-        let oldReply = mux.replies.removeFirst()
+        let oldReply = daemon.replies.removeFirst()
         service.updateSceneShortcutPropertyURL(https, definition: b, record: record) { outcomes.append($0) }
-        facts["crossKeyPendingMerge"] = mux.requests.last!.configuration.references[a.key] == nil
-            && mux.requests.last!.configuration.references[b.key]?.kind == .webURL && outcomes.last == .superseded
-        let newReply = mux.replies.removeFirst()
+        facts["crossKeyPendingMerge"] = daemon.requests.last!.configuration.references[a.key] == nil
+            && daemon.requests.last!.configuration.references[b.key]?.kind == .webURL && outcomes.last == .superseded
+        let newReply = daemon.replies.removeFirst()
         newReply(.applied); let latest = service.storedSceneShortcutConfiguration(for: record)
         oldReply(.applied)
         facts["lateAckCannotRestore"] = service.storedSceneShortcutConfiguration(for: record) == latest
             && latest.references[a.key] == nil
         service.updateSceneShortcutPropertyURL(https, definition: a, record: record) { outcomes.append($0) }
-        mux.replies.removeFirst()(.failed("own native admission failure"))
+        daemon.replies.removeFirst()(.failed("own native admission failure"))
         facts["runtimeFailurePreserves"] = service.storedSceneShortcutConfiguration(for: record) == latest
-        mux.available = false
+        daemon.available = false
         service.updateSceneShortcutPropertyURL(https, definition: a, record: record) { outcomes.append($0) }
         facts["unavailableNoReload"] = outcomes.last == .unavailable
             && service.storedSceneShortcutConfiguration(for: record) == latest && service.reloads == 0
-        mux.available = true
+        daemon.available = true
         service.updateSceneShortcutPropertyURL(https, definition: a, record: record) { outcomes.append($0) }
-        let beforeReset = mux.replies.removeFirst()
+        let beforeReset = daemon.replies.removeFirst()
         service.resetSceneShortcutProperties(for: record) { outcomes.append($0) }
-        let resetRevision = mux.requests.last!.configuration.revision
-        mux.replies.removeFirst()(.applied); beforeReset(.applied)
+        let resetRevision = daemon.requests.last!.configuration.revision
+        daemon.replies.removeFirst()(.applied); beforeReset(.applied)
         facts["resetRevokesLateSelection"] = service.storedSceneShortcutConfiguration(for: record).references.isEmpty
             && service.storedSceneShortcutConfiguration(for: record).revision == resetRevision
         let invalid = ScenePlaybackShortcutConfiguration(revision: resetRevision + 7,
@@ -157,24 +157,23 @@ STORE_HARNESS = r'''
         facts["invalidBookmarkIntentHeld"] = service.sceneShortcutReference(forKey: a.key, record: record) != nil
             && projected.references.isEmpty && projected.revision == invalid.revision
         var resetOutcomes: [ScenePlaybackTextureUpdateOutcome] = []
-        let daemon = SceneDaemonClient.shared
         service.scalarValues = ["scalar": .number(2)]
         service.resetScenePropertyValues(for: record, defaultValues: ["scalar": .number(1)]) { resetOutcomes.append($0) }
-        mux.replies.removeFirst()(.applied)
+        daemon.replies.removeFirst()(.applied)
         facts["allResetWaitsForBoth"] = resetOutcomes.isEmpty && daemon.storageResetRecords.isEmpty
         service.textureResets.removeFirst()([], .applied)
         facts["propertyResetWaitsForItsStorageReceipt"] = resetOutcomes.isEmpty && daemon.storageResetRecords == [record.id]
         daemon.storageResetReplies.removeFirst()(.success(false))
         facts["allResetIncludesShortcut"] = resetOutcomes == [.applied]
             && service.storedSceneShortcutConfiguration(for: record).references.isEmpty && service.scalarValues.isEmpty
-        let noOpRequestCount = mux.requests.count
-        mux.available = false
+        let noOpRequestCount = daemon.requests.count
+        daemon.available = false
         service.resetScenePropertyValues(for: record, defaultValues: [:]) { resetOutcomes.append($0) }
         service.textureResets.removeFirst()([], .applied)
         daemon.storageResetReplies.removeFirst()(.success(false))
-        facts["emptyShortcutResetSucceedsWithoutTransport"] = mux.requests.count == noOpRequestCount
+        facts["emptyShortcutResetSucceedsWithoutTransport"] = daemon.requests.count == noOpRequestCount
             && resetOutcomes == [.applied, .applied] && service.reloads == 0
-        mux.available = true
+        daemon.available = true
         // Superseding completion re-enters before the displaced send: only
         // the final request may be sent and its configuration retains both keys.
         var reentered = false
@@ -184,10 +183,10 @@ STORE_HARNESS = r'''
                 service.resetSceneShortcutProperties(for: record) { _ in }
             }
         }
-        let requestCount = mux.requests.count
+        let requestCount = daemon.requests.count
         service.updateSceneShortcutPropertyURL(https, definition: b, record: record) { _ in }
-        facts["reentrantNewestOnly"] = reentered && mux.requests.count == requestCount + 1
-            && mux.requests.last!.configuration.references.isEmpty
+        facts["reentrantNewestOnly"] = reentered && daemon.requests.count == requestCount + 1
+            && daemon.requests.last!.configuration.references.isEmpty
         print(String(decoding: try JSONSerialization.data(withJSONObject: facts), as: UTF8.self))
     }
 }

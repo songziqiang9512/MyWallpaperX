@@ -91,7 +91,6 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
     static let shared = PlaybackCommandMultiplexer()
     enum Command { case setProperty([String: SceneUserPropertyValue], revision: UInt64, recordID: String) }
     enum Destination { case scene }
-    var pending: [(ScenePlaybackTextureUpdate, @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void)] = []
     var scalarDispatches = 0
     var lastScalarValues: [String: SceneUserPropertyValue] = [:]
     func dispatch(_ command: Command, to destination: Destination) -> Bool {
@@ -99,17 +98,21 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
         if case let .setProperty(values, _, _) = command { lastScalarValues = values }
         return true
     }
+}
+@MainActor final class SceneDaemonClient {
+    static let shared = SceneDaemonClient()
+    var active = false
+    var pending: [(ScenePlaybackTextureUpdate, @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void)] = []
+    var reload: (ScenePlaybackTextureUpdate, @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void)?
     func applyUserTextureUpdate(_ update: ScenePlaybackTextureUpdate,
         completion: @escaping @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void) -> Bool {
         pending.append((update, completion)); return true
     }
     func reloadUserTextureUpdate(_ update: ScenePlaybackTextureUpdate,
-        completion: @escaping @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void) -> Bool { false }
+        completion: @escaping @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void) -> Bool {
+        reload = (update, completion); return true
+    }
     func finish(_ outcome: ScenePlaybackTextureUpdateOutcome) { pending.removeFirst().1(outcome) }
-}
-@MainActor final class SceneDaemonClient {
-    static let shared = SceneDaemonClient()
-    var active = false
     var presentations: [(String, ScenePlaybackPresentation)] = []
     var storageResetRecords: [String] = []
     var defersStorageReset = false
@@ -263,10 +266,11 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             "updateScope": updates.map(\.0) == [record.id, other.id, record.id]
                 && updates.map(\.1) == [ownPresentation, otherPresentation, .init()]])
         let mux = PlaybackCommandMultiplexer.shared
-        SceneDaemonClient.shared.active = true
+        let daemon = SceneDaemonClient.shared
+        daemon.active = true
         func waitForPending(_ count: Int = 1) async throws {
             for _ in 0..<500 {
-                if mux.pending.count >= count { return }
+                if daemon.pending.count >= count { return }
                 try await Task.sleep(nanoseconds: 2_000_000)
             }
             throw CocoaError(.coderReadCorrupt)
@@ -274,20 +278,32 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
         let pendingFailure = Task { @MainActor in await select(png) }
         try await waitForPending()
         let beforeAckEmpty = service.defaults.data(forKey: bookmarkKey) == nil && service.scenePropertyOverrides(for: record).isEmpty
-        mux.finish(.failed("own-runtime-decode-failure"))
+        daemon.finish(.failed("own-runtime-decode-failure"))
         let failed = await pendingFailure.value
         rows.append(["case": "live-failure", "beforeAckEmpty": beforeAckEmpty,
             "outcome": outcomeLabel(failed), "bookmarkExists": service.defaults.data(forKey: bookmarkKey) != nil,
             "overrides": service.scenePropertyOverrides(for: record).count, "error": service.downloadError != nil,
             "reasonPreserved": failed == .failed("own-runtime-decode-failure")])
+        let fallback = Task { @MainActor in await select(png) }
+        try await waitForPending()
+        let sent = daemon.pending.first!.0
+        daemon.finish(.unavailable)
+        let received = daemon.reload
+        let waitsForReload = service.defaults.data(forKey: bookmarkKey) == nil
+            && service.scenePropertyOverrides(for: record).isEmpty
+        daemon.reload = nil
+        received?.1(.failed("own-reload-rejection"))
+        if received == nil { throw CocoaError(.coderReadCorrupt) }
+        rows.append(["case": "live-fallback", "sameUpdate": received?.0 == sent, "waitsForReload": waitsForReload,
+            "failurePreserved": await fallback.value == .failed("own-reload-rejection")])
         let older = Task { @MainActor in await select(png) }
         try await waitForPending()
         let newer = Task { @MainActor in await select(jpeg) }
         try await waitForPending(2)
         let olderAccepted = await older.value
-        mux.finish(.applied)
+        daemon.finish(.applied)
         let oldAckDidNotSave = service.defaults.data(forKey: bookmarkKey) == nil
-        mux.finish(.applied)
+        daemon.finish(.applied)
         let newerAccepted = await newer.value
         rows.append(["case": "live-latest", "olderOutcome": outcomeLabel(olderAccepted),
             "olderAckDidNotSave": oldAckDidNotSave, "newerOutcome": outcomeLabel(newerAccepted),
@@ -297,7 +313,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
         let clearing = Task { @MainActor in await select(nil) }
         try await waitForPending(2)
         let oldSelectionAccepted = await oldSelection.value
-        mux.finish(.applied); mux.finish(.applied)
+        daemon.finish(.applied); daemon.finish(.applied)
         let resetAccepted = await clearing.value
         rows.append(["case": "live-reset", "olderOutcome": outcomeLabel(oldSelectionAccepted),
             "outcome": outcomeLabel(resetAccepted), "bookmarkExists": service.defaults.data(forKey: bookmarkKey) != nil,
@@ -307,7 +323,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             try? FileManager.default.removeItem(at: lost)
             try FileManager.default.copyItem(at: png, to: lost)
             let selection = Task { @MainActor in await select(lost) }
-            try await waitForPending(); mux.finish(.applied); _ = await selection.value
+            try await waitForPending(); daemon.finish(.applied); _ = await selection.value
             if failure == "missing-file" { try FileManager.default.removeItem(at: lost) }
             else { service.defaults.set(Data([0, 1, 2]), forKey: bookmarkKey) }
             let displayedURL = service.resolvedSceneTexturePropertyURL(forKey: "cover", record: record)
@@ -319,13 +335,13 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             service.resetScenePropertyValues(for: record, defaultValues: ["cover": .string("")]) {
                 completed = true; resetOutcome = $0
             }
-            let typedReset = mux.pending.count == 1
-                && mux.pending.first?.0.resetKeys == ["cover"]
-                && mux.pending.first?.0.references.isEmpty == true
+            let typedReset = daemon.pending.count == 1
+                && daemon.pending.first?.0.resetKeys == ["cover"]
+                && daemon.pending.first?.0.references.isEmpty == true
             let waitsForAck = !completed && service.scenePropertyOverrides(for: record)["cover"] != nil
             var failurePreserved = false; var failureOutcome: ScenePlaybackTextureUpdateOutcome?
-            if !mux.pending.isEmpty {
-                mux.finish(.failed("own-reset-rejected"))
+            if !daemon.pending.isEmpty {
+                daemon.finish(.failed("own-reset-rejected"))
                 failureOutcome = resetOutcome
                 failurePreserved = completed && service.defaults.data(forKey: bookmarkKey) == retainedBookmark
                     && service.scenePropertyOverrides(for: record) == retainedOverrides
@@ -334,7 +350,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
                 service.resetScenePropertyValues(for: record, defaultValues: ["cover": .string("")]) {
                     completed = true; resetOutcome = $0
                 }
-                if !mux.pending.isEmpty { mux.finish(.applied) }
+                if !daemon.pending.isEmpty { daemon.finish(.applied) }
             }
             rows.append(["case": failure, "unavailable": displayedURL == nil && referencesEmpty,
                 "failurePreserved": failurePreserved, "failureOutcome": outcomeLabel(failureOutcome),
@@ -351,7 +367,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             defaultValue: .string(""), options: [])
         for selected in [definition, second] {
             let task = Task { @MainActor in await select(png, definition: selected) }
-            try await waitForPending(); mux.finish(.applied); _ = await task.value
+            try await waitForPending(); daemon.finish(.applied); _ = await task.value
         }
         var scalarOverrides = service.scenePropertyOverrides(for: record)
         scalarOverrides["rate"] = .number(2)
@@ -366,15 +382,15 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             }
         }
         try await waitForPending()
-        let firstResetKey = mux.pending.first!.0.keys.first!
-        let scalarWaited = mux.scalarDispatches == 0 && mux.pending.count == 1
+        let firstResetKey = daemon.pending.first!.0.keys.first!
+        let scalarWaited = mux.scalarDispatches == 0 && daemon.pending.count == 1
         // A newer choice supersedes its queued reset while the other key prepares.
         let overrideQueued = Task { @MainActor in await select(jpeg, definition: definition) }
         try await waitForPending(2)
-        mux.finish(.applied)
+        daemon.finish(.applied)
         let panelResetOutcome = await panelReset.value
-        let resetDidNotEnqueueOldChoice = mux.pending.count == 1 && mux.pending.first!.0.references["cover"] != nil
-        mux.finish(.applied)
+        let resetDidNotEnqueueOldChoice = daemon.pending.count == 1 && daemon.pending.first!.0.references["cover"] != nil
+        daemon.finish(.applied)
         let overrideAccepted = await overrideQueued.value
         rows.append(["case": "panel-reset", "firstKey": firstResetKey,
             "scalarWaited": scalarWaited, "scalarDispatches": mux.scalarDispatches,
@@ -384,7 +400,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             "backgroundBookmark": service.defaults.data(forKey: "SteamWorkshop.scenePropertyBookmarks.own.background") != nil,
             "rateOverride": service.scenePropertyOverrides(for: record)["rate"] != nil])
         let restoreBackground = Task { @MainActor in await select(png, definition: second) }
-        try await waitForPending(); mux.finish(.applied); _ = await restoreBackground.value
+        try await waitForPending(); daemon.finish(.applied); _ = await restoreBackground.value
         let coverBookmark = service.defaults.data(forKey: bookmarkKey)
         let partialReset = Task { @MainActor in
             await withCheckedContinuation { continuation in
@@ -393,8 +409,8 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
                 }
             }
         }
-        try await waitForPending(); mux.finish(.applied)
-        try await waitForPending(); mux.finish(.failed("own-partial-reset-failure"))
+        try await waitForPending(); daemon.finish(.applied)
+        try await waitForPending(); daemon.finish(.failed("own-partial-reset-failure"))
         rows.append(["case": "partial-reset", "outcome": outcomeLabel(await partialReset.value),
             "coverBookmarkUnchanged": service.defaults.data(forKey: bookmarkKey) == coverBookmark,
             "coverValue": service.scenePropertyOverrides(for: record)["cover"]?.stringValue ?? "none",
@@ -409,11 +425,10 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
         }
         let slider = scalarDefinition("rate", kind: .slider, defaultValue: .number(1))
         let tint = scalarDefinition("tint", kind: .color, defaultValue: .string("1 1 1"))
-        let daemon = SceneDaemonClient.shared
         daemon.defersStorageReset = true
         for editedValue in [3.0, 2.0, 1.0] {
             let selected = Task { @MainActor in await select(png) }
-            try await waitForPending(); mux.finish(.applied); _ = await selected.value
+            try await waitForPending(); daemon.finish(.applied); _ = await selected.value
             var initial = service.scenePropertyOverrides(for: record)
             initial["rate"] = .number(2); initial["other"] = .number(2)
             initial["tint"] = .string("1 0 0")
@@ -428,7 +443,7 @@ struct WallpaperReference { let provider:WallpaperProvider;let sourceID:String }
             }
             try await waitForPending()
             service.updateScenePropertyValue(.number(editedValue), definition: slider, record: record)
-            mux.finish(.applied)
+            daemon.finish(.applied)
             // Textures are settled. The author can still edit a scalar while
             // the daemon owns the outstanding storage reset.
             service.updateScenePropertyValue(.string("0.25 0 0"), definition: tint, record: record)
@@ -917,6 +932,10 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
         self.assertFalse(row["error"])
         self.assertFalse(row["bookmarkExists"])
         self.assertEqual(row["overrides"], 0)
+
+    def test_live_unavailable_waits_for_the_same_update_to_reload(self) -> None:
+        row = self.rows["live-fallback"]
+        self.assertTrue(row["sameUpdate"] and row["waitsForReload"] and row["failurePreserved"])
 
     def test_live_latest_choice_and_reset_ignore_late_success(self) -> None:
         latest = self.rows["live-latest"]

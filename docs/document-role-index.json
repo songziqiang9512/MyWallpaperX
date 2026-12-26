@@ -974,10 +974,10 @@
       "lastReviewed": "2026-12-16",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "28ec3f62fbc2f517400da78d6f1080d2eecdbfd37d265efccd2fb2268ac8a920",
+        "sourceSHA256": "016504d7ffe748c3bcd7a2a622730f5408e7334f20afaa844df147b9de7d7178",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置；独立候选的撤权回执等待可由实际旧进程退出结清。",
-        "limitations": "Linux 受控 Scene 父端与真实事务，含独立 Linux 子进程的终止交付；未验证 macOS 原生窗口、实际出画或多屏。"
+        "scope": "核活动请求逐屏实际反射字段与兼容回显；核首帧单调时间先验证后交接；核预热和新选择不抢占待交付退出、候选失败后原票据恢复；重放前投影交接时暂缓的显示配置；独立候选的撤权回执等待可由实际旧进程退出结清。 另核工坊纹理与快捷方式直接向当前 Scene client 提交，保原接纳、回执和重载。",
+        "limitations": "Linux 受控 Scene 父端与真实事务，含独立 Linux 子进程的终止交付；未验证 macOS 原生窗口、实际出画或多屏。 本次编辑改线验证为 Linux Swift 控制面；macOS 选取器、文件书签、原生媒体验证与呈现待验。"
       }
     },
     {

@@ -136,10 +136,11 @@ extension SteamWorkshopService {
             }
             pending.completion(outcome)
         }
-        guard SceneDaemonClient.shared.hasIntent(for: record.id) else { finish(.applied); return }
+        let daemon = SceneDaemonClient.shared
+        guard daemon.hasIntent(for: record.id) else { finish(.applied); return }
         let update = ScenePlaybackShortcutUpdate(
             configuration: resolvedSceneShortcutConfiguration(configuration), recordID: record.id)
-        if !PlaybackCommandMultiplexer.shared.applyUserShortcutUpdate(update, completion: finish) {
+        if !daemon.applyUserShortcutUpdate(update, completion: finish) {
             finish(.unavailable)
         }
     }

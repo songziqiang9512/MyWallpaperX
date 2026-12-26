@@ -78,10 +78,11 @@ extension SteamWorkshopService {
                 self.objectWillChange.send()
                 self.finishSceneTextureProperty(token: token, revision: revision, outcome: .applied)
             }
-            if SceneDaemonClient.shared.hasIntent(for: record.id) {
-                let accepted = PlaybackCommandMultiplexer.shared.applyUserTextureUpdate(update) { outcome in
+            let daemon = SceneDaemonClient.shared
+            if daemon.hasIntent(for: record.id) {
+                let accepted = daemon.applyUserTextureUpdate(update) { outcome in
                     if outcome == .unavailable {
-                        if !PlaybackCommandMultiplexer.shared.reloadUserTextureUpdate(update, completion: commit) {
+                        if !SceneDaemonClient.shared.reloadUserTextureUpdate(update, completion: commit) {
                             commit(.failed("Scene runtime cannot accept this texture update"))
                         }
                     } else { commit(outcome) }
