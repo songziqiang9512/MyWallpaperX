@@ -59,7 +59,7 @@ extension SteamWorkshopService {
                     key: key,
                     title: Self.webPropertyTitle(
                         key: key,
-                        rawTitle: rawTitle.flatMap { Self.normalizedWebDisplayText(authoredResolver.string($0)) }
+                        rawTitle: rawTitle.map { authoredResolver.string($0) }
                     ),
                     kind: kind,
                     runtimeType: runtimeType,

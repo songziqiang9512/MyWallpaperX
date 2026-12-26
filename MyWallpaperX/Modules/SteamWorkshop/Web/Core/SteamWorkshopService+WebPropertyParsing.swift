@@ -35,8 +35,19 @@ extension SteamWorkshopService {
     }
 
     nonisolated static func webPropertyTitle(key: String, rawTitle: String?) -> String {
-        if let rawTitle, !rawTitle.isEmpty {
-            return normalizedWebPropertyTitleText(rawTitle)
+        if let rawTitle {
+            // Plain author text needs just one trim. Rich author titles still
+            // pass through the same two normalization steps.
+            let normalized: String
+            if !rawTitle.unicodeScalars.contains(where: {
+                $0.value == 0x3c || $0.value == 0x26 || CharacterSet.newlines.contains($0)
+            }) {
+                if let title = trimmedNonEmptyString(rawTitle) { return title }
+                normalized = ""
+            } else {
+                normalized = normalizedWebDisplayText(rawTitle)
+            }
+            if !normalized.isEmpty { return normalizedWebPropertyTitleText(normalized) }
         }
         let spaced = key.replacingOccurrences(of: "_", with: " ")
         return spaced.isEmpty ? key : normalizedWebPropertyTitleText(spaced.capitalized)

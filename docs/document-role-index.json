@@ -1244,7 +1244,7 @@
       "lastReviewed": "2026-12-26",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "618919cf65001c68f224b71c41d730a9b2299613e9159fc82a84ac0cc8f86f4c",
+        "sourceSHA256": "93096b4f003c2dd2ce73448c61e8099b535586a6c8a5b1945e0b4d68a26fb8c6",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对目录首次握手补发、增量边界与随机池的授权换代。 核对完整属性直接投影及最小回退。 核对目录差异，以及作者标签和显示回退的本地化所有权。 核对旧色值与无定义资源候选判定。 复核实时编辑时原条件词法依赖。 核对已选作者入口、最小静态产物与旧 v23 分析记录读取。 另核捕获空路径 preset、实时属性的原作者读取时机和显式资源授权。 核对属性面板延后隐藏行的文本处理与只为组合控件求选项。 核对普通编辑在当前作者行与合格选项中的实际词法引用、提交后再读取和完整或资源分支回退。核对有界 ASCII 只排除判断以及原分词回退。另核 Web 面板独立字符串条件不改变选项、交付或 Scene。",
         "limitations": "仅核对合同与链接；不代替 macOS 文件事件、WebKit、AppKit 面板或真实壁纸实跑。"

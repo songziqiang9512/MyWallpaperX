@@ -144,6 +144,30 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             localized.options[0].label == "作者 / 關閉" && localized.options[0].displayLabel == "作者\n關閉" &&
             localized.options[1].label.isEmpty && localized.options[1].displayLabel == "" &&
             localized.options[2].label == unknown && localized.options[2].value == .string("raw")
+        let titleInputs: [(String, String?, String, String)] = [
+            ("plain_caption", "trimmed", "Café e\u{0301}  🦢", "Café e\u{0301} 🦢"),
+            ("cleared_caption", "cleared", "Cleared Caption", ""),
+            ("blank_after_entities", "entities", "", "&nbsp;"),
+            ("curated_caption", "ui_close", "ui_close", WorkshopPropertyDisplayResolver().string("ui_close")),
+            ("fallback_caption", nil, "Fallback Caption", "Fallback Caption")
+        ]
+        let titleRows: [String: [String: Any]] = Dictionary(uniqueKeysWithValues:
+            titleInputs.enumerated().map { index, input in
+                var row: [String: Any] = ["type": "bool", "order": index, "value": true]
+                if let title = input.1 { row["text"] = title }
+                return (input.0, row)
+            })
+        let titles = SteamWorkshopService.webPropertyDefinitions(projectRoot: ["general": [
+            "localization": ["trimmed": " \u{00a0}Café e\u{0301}  🦢 \u{00a0} ", "cleared": "", "entities": "&amp;nbsp;"],
+            "properties": titleRows
+        ]])
+        facts["web-plain-title-and-markup-remain-independent"] = titles.count == titleInputs.count
+            && zip(titles, titleInputs).allSatisfy { definition, inputs in
+                definition.key == inputs.0 && definition.title.utf8.elementsEqual(inputs.2.utf8)
+                    && definition.displayTitle?.utf8.elementsEqual(inputs.3.utf8) == true
+            }
+        facts["web-title-that-becomes-empty-on-the-second-pass-does-not-use-the-key"] =
+            titles.first { $0.key == "blank_after_entities" }?.displayTitleMarkup == "&amp;nbsp;"
         let bridged = NSString(string: "A long literal label still follows the original option protocol.")
         let exactSpellings = SteamWorkshopService.webPropertyOptions(
             from: [
