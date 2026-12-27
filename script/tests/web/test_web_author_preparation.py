@@ -516,6 +516,58 @@ CHECKS = r'''
 '''
 
 
+TEXT_PERSISTENCE_CHECKS = r'''
+@MainActor func checkExactTextPersistence(in directory: URL) throws {
+    let service = SteamWorkshopService(), engine = WallpaperEngine.shared
+    let project = directory.appendingPathComponent("text-project.json")
+    let record = SteamWorkshopDownloadRecord(id: "text-persistence", folderURL: directory,
+        projectFileURL: project, entryURL: directory.appendingPathComponent("index.html"))
+    let baseline = "\u{00E9}", edit = "e\u{0301}"
+    let rows: [String: [String: Any]] = [
+        "caption": ["type": "textinput", "value": baseline], "presetNote": ["type": "textinput", "value": ""],
+        "full": ["type": "textinput", "value": baseline], "choice": ["type": "combo", "value": baseline],
+        "dependent": ["type": "bool", "value": true, "condition": "full.value === 'other'"]
+    ]
+    try JSONSerialization.data(withJSONObject: ["general": ["properties": rows], "preset": ["presetNote": baseline]]).write(to: project)
+    let definitions = Dictionary(uniqueKeysWithValues: service.webPropertyDefinitions(for: record).map { ($0.key, $0) })
+    let suiteKey = "SteamWorkshop.webPropertyOverrides." + record.id
+    service.usesDurableTextOverrides = true
+    engine.targets[record.id] = [.init(rootURL: directory)]
+    defer { engine.targets.removeValue(forKey: record.id); service.defaults.removeObject(forKey: suiteKey) }
+
+    func delivered(_ key: String) throws -> String {
+        let bag = try JSONSerialization.jsonObject(with: Data(engine.payloads.last!.utf8)) as! [String: [String: Any]]
+        return bag[key]!["value"] as! String
+    }
+    service.previewWebPropertyValue(.string(edit), for: definitions["caption"]!, record: record)
+    let preview = try delivered("caption")
+    check(preview.utf8.elementsEqual(edit.utf8) && service.defaults.data(forKey: suiteKey) == nil,
+          "a raw spelling can preview without writing an override")
+    for key in ["caption", "presetNote", "full"] {
+        let before = engine.payloads.count
+        service.updateWebPropertyValue(.string(edit), for: definitions[key]!, record: record)
+        let text = try delivered(key)
+        let disk = try JSONDecoder().decode([String: SteamWorkshopWebPropertyValue].self,
+            from: service.defaults.data(forKey: suiteKey) ?? Data("{}".utf8))
+        let current = service.currentWebPropertyValue(for: definitions[key]!, record: record).stringValue
+        check(disk[key]?.stringValue?.utf8.elementsEqual(edit.utf8) == true
+            && current?.utf8.elementsEqual(edit.utf8) == true && text.utf8.elementsEqual(edit.utf8)
+            && engine.payloads.count == before + 1, "persist and deliver exact raw text for \(key)")
+    }
+    let first = engine.payloads.count
+    service.updateWebPropertyValue(.string(edit), for: definitions["choice"]!, record: record)
+    let choice = try delivered("choice")
+    check(service.webPropertyOverrides(for: record)["choice"] == nil && choice.utf8.elementsEqual(baseline.utf8)
+        && engine.payloads.count == first + 1, "Combo default keeps its existing typed comparison")
+    for key in ["caption", "presetNote", "full"] {
+        service.updateWebPropertyValue(.string(baseline), for: definitions[key]!, record: record)
+        check(service.webPropertyOverrides(for: record)[key] == nil, "the exact default removes just its override")
+    }
+    check(service.defaults.data(forKey: suiteKey) == nil, "the empty override domain is removed")
+}
+'''
+
+
 def harness_source() -> str:
     api = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
     props = (WEB / 'SteamWorkshopService+WebProperties.swift').read_text()

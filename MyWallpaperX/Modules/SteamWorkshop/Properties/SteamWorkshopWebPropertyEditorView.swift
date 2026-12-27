@@ -101,7 +101,8 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         addRow(resetRow)
         addRow(disclosureRow(title: .init(text: String(localized: "Common Adjustments")), key: nil))
         let themeColor = definitions.first {
-            $0.kind == .color && $0.key.caseInsensitiveCompare("schemecolor") == .orderedSame && canRender($0)
+            $0.kind == .color && $0.key.caseInsensitiveCompare("schemecolor") == .orderedSame
+                && $0.runtimeType != "groupend" && $0.runtimeType != "title" && canRender($0)
         }
         if commonExpanded {
             let listen = NSButton(checkboxWithTitle: "", target: self, action: #selector(changeAudioListening))
@@ -115,6 +116,11 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
 
         var showsMembers = true
         for definition in definitions {
+            // The layout marker ends the group even when its heading is hidden.
+            if definition.runtimeType == "groupend" {
+                showsMembers = true
+                continue
+            }
             if definition.key == themeColor?.key { continue }
             if definition.kind == .group {
                 guard canRender(definition) else { showsMembers = true; continue }
@@ -125,7 +131,14 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
                 showsMembers = visible && expandedGroups.contains(definition.key)
             } else if showsMembers, canRender(definition), isVisible(definition) {
                 let title = displayContent(definition)
-                if !title.isEmpty { addProperty(definition, title: title) }
+                guard !title.isEmpty else { continue }
+                if definition.runtimeType == "title" {
+                    let heading = WorkshopPropertyRowView(style: .group)
+                    heading.title.setPresentation(title)
+                    addRow(heading)
+                } else {
+                    addProperty(definition, title: title)
+                }
             }
         }
         layoutSubtreeIfNeeded()
@@ -242,7 +255,7 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         let content = definition.displayTitleMarkup.map { WorkshopPropertyTextContent(markup: $0) }
             ?? definition.displayTitle.map { WorkshopPropertyTextContent(text: $0) }
             ?? WorkshopPropertyTextContent(markup: WorkshopPropertyDisplayResolver().string(definition.title))
-        return content.isEmpty && definition.kind != .label && definition.kind != .group ? .init(text: String(localized: "Unnamed Property")) : content
+        return content.isEmpty && definition.kind != .label && definition.kind != .group && definition.runtimeType != "title" ? .init(text: String(localized: "Unnamed Property")) : content
     }
 
     private func controlView(

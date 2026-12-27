@@ -57,7 +57,15 @@ extension SteamWorkshopService {
         let authoredPresets = Self.webPresetValues(for: record)
         let baselineValue = authoredPresets[definition.key] ?? definition.defaultValue
         var overrides = webPropertyOverrides(for: record)
-        if value == baselineValue {
+        let matchesBaseline: Bool
+        if definition.kind == .text, !record.isDependencyBackedWeb,
+           case let .string(text) = value, case let .string(baseline) = baselineValue {
+            // The page receives the authored string, not Swift's canonical equivalence.
+            matchesBaseline = text.utf8.elementsEqual(baseline.utf8)
+        } else {
+            matchesBaseline = value == baselineValue
+        }
+        if matchesBaseline {
             overrides.removeValue(forKey: definition.key)
         } else {
             overrides[definition.key] = value

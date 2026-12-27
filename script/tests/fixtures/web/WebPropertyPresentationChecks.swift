@@ -3,6 +3,7 @@
         initializeNativeAppHarness()
         let service = SteamWorkshopService.shared
         textLengthControlsPanel(service)
+        authoredLayoutControlsPanel(service)
         var sliderDispatchChecks: [String: Bool] = [:]
         let raw = "<b>First line</b><br/>Second line<br/>作者中文标题<br/>完整的中文说明"
         let text = WorkshopPropertyDisplayResolver.plainText(raw)!
@@ -788,6 +789,88 @@
         commit("😀")
         precondition((control(groupID) as? NSButton)?.state == .on && (control(memberID) as? NSButton)?.state == .on
                      && service.webValues["choice"] == .bool(true), "only panel visibility changes")
+        service.webEvents = []; service.webPreviews = []
+    }
+
+    @MainActor private static func authoredLayoutControlsPanel(_ service: SteamWorkshopService) {
+        func definition(_ key: String, _ kind: SteamWorkshopWebPropertyKind, _ type: String,
+                        _ order: Int, _ value: SteamWorkshopWebPropertyValue, _ condition: String? = nil)
+            -> SteamWorkshopWebPropertyDefinition {
+            .init(key: key, title: key, kind: kind, runtimeType: type, order: order, minimumValue: nil,
+                  maximumValue: nil, allowsFractionalValues: false, fractionalPrecision: nil,
+                  displayCondition: condition, directoryMode: nil, fileType: nil, defaultValue: value, options: [])
+        }
+        var rows = [
+            definition("enabled", .toggle, "bool", 0, .bool(true)),
+            definition("clock", .group, "group", 1, .string(""), "enabled.value"),
+            definition("inside-title", .text, "title", 2, .string("never an input")),
+            definition("24h", .toggle, "bool", 3, .bool(false)),
+            definition("groupend", .text, "textinput", 4, .string("still an ordinary input")),
+            definition("almost-end", .text, "groupending", 5, .string("still grouped")),
+            definition("hidden-end", .text, "groupend", 6, .string(""), "false"),
+            definition("volume", .slider, "slider", 7, .number(0.5)),
+            definition("notes", .group, "group", 8, .string("")),
+            definition("caption", .text, "textinput", 9, .string("member")),
+            definition("schemecolor", .color, "groupend", 10, .string("")),
+            definition("after-scheme", .toggle, "bool", 11, .bool(true)),
+            definition("last-end", .text, "groupend", 12, .string("")),
+            definition("after-notes", .color, "color", 13, .string("0 1 0")),
+            definition("outside-title", .text, "title", 14, .string(""), "!enabled.value"),
+            definition("literal-title", .text, "textinput", 15, .string("ordinary text")),
+            definition("always-title", .text, "title", 16, .string("")),
+            definition("title-follower", .toggle, "bool", 17, .bool(true)),
+        ]
+        var blank = definition("blank-title", .text, "title", 18, .string(""))
+        blank.displayTitleMarkup = ""
+        rows.append(blank)
+        // An already serialized descriptor keeps the original kind; layout is from runtimeType.
+        let cached = try! JSONDecoder().decode([SteamWorkshopWebPropertyDefinition].self,
+            from: JSONEncoder().encode(rows))
+        service.webDescriptor = .init(propertyDefinitions: cached)
+        service.webValues = Dictionary(uniqueKeysWithValues: rows.map { ($0.key, $0.defaultValue) })
+        service.webEvents = []; service.webPreviews = []
+        let editor = SteamWorkshopWebPropertyEditorView(record: .init(id: "web-layout-panel", title: "Author Layout"))
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        func control(_ id: String) -> NSControl? {
+            descendants(editor).first { ($0 as? NSControl)?.identifier?.rawValue == id } as? NSControl
+        }
+        func showsTitle(_ name: String) -> Bool {
+            descendants(editor).contains { ($0 as? WorkshopPropertyRowView)?.style == .group
+                && ($0 as? WorkshopPropertyRowView)?.title.stringValue == name }
+        }
+        func verifyIndependentControls() {
+            precondition(control("web-value:volume") is WorkshopPropertySlider && control("web-value:after-scheme") is NSButton
+                && control("web-value:after-notes") is NSColorWell,
+                "an authored Group End makes subsequent controls independent of the preceding group")
+            precondition(!showsTitle("blank-title") && showsTitle("always-title") && control("web-value:literal-title") is NSTextField
+                && control("web-value:title-follower") is NSButton, "a static heading is not a group boundary")
+            for key in ["hidden-end", "schemecolor", "last-end", "inside-title", "outside-title", "always-title", "blank-title"] {
+                precondition(control("web-value:" + key) == nil, "a layout element is not a setting")
+            }
+        }
+        let clock = "web-author-group:clock"
+        verifyIndependentControls()
+        precondition((control(clock) as? NSButton)?.state == .off
+            && control("web-value:24h") == nil && control("web-value:caption") == nil && !showsTitle("inside-title")
+            && !showsTitle("outside-title"))
+        (control("web-common-adjustments") as? NSButton)?.performClick(nil)
+        verifyIndependentControls()
+        (control(clock) as? NSButton)?.performClick(nil)
+        verifyIndependentControls()
+        precondition(control("web-value:24h") is NSButton && control("web-value:groupend") is NSTextField
+            && control("web-value:almost-end") is NSTextField && control("web-value:caption") == nil
+            && showsTitle("inside-title") && !showsTitle("outside-title"))
+        precondition(service.webEvents.isEmpty && service.webPreviews.isEmpty, "disclosure alone writes no author values")
+        for show in [false, true] {
+            (control("web-value:enabled") as? NSButton)?.performClick(nil)
+            for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.008)); editor.layoutSubtreeIfNeeded() }
+            verifyIndependentControls()
+            precondition((control(clock) as? NSButton)?.state == (show ? .on : nil)
+                && (control("web-value:24h") != nil) == show && showsTitle("inside-title") == show
+                && showsTitle("outside-title") == !show)
+        }
+        precondition(service.webEvents.map { $0.0 } == ["enabled", "enabled"]
+            && service.webValues["volume"] == .number(0.5) && service.webValues["caption"] == .string("member"))
         service.webEvents = []; service.webPreviews = []
     }
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import unittest
 from script.tests.steam.test_steam_library_interactions import method
-from script.tests.web.test_web_author_preparation import CHECKS, WEB, harness_source as author_source, run_harness
+from script.tests.web.test_web_author_preparation import CHECKS, TEXT_PERSISTENCE_CHECKS, WEB, harness_source as author_source, run_harness
 
 CACHE_CHECKS = r'''
 @main enum CacheHarness {
@@ -458,6 +458,7 @@ CACHE_CHECKS = r'''
         check(engine.payloads.count == beforeInactive && service.overrides["mode"] == .number(0),
             "inactive property update persists without preparing or publishing a live payload")
 
+        try checkExactTextPersistence(in: root)
         // Same actual files, persisted overrides, and publication route, no remote bytes.
         let isolatedFolder = root.appendingPathComponent("edit-projection")
         try fm.createDirectory(at: isolatedFolder, withIntermediateDirectories: true)
@@ -814,13 +815,21 @@ def harness_source() -> str:
     source = source.replace('@MainActor final class SteamWorkshopService {', r'''@MainActor final class SteamWorkshopService {
     let objectWillChange = ObservableObjectPublisher()
     var savesWebPropertyOverrides = true
+    var usesDurableTextOverrides = false
     func saveWebPropertyOverrides(_ values: [String: SteamWorkshopWebPropertyValue], for record: SteamWorkshopDownloadRecord) {
-        if savesWebPropertyOverrides { overrides = values }
+        if usesDurableTextOverrides { durableSaveWebPropertyOverrides(values, for: record) }
+        else if savesWebPropertyOverrides { overrides = values }
     }
     func updateWebPropertyBookmark(for definition: SteamWorkshopWebPropertyDefinition,
         value: SteamWorkshopWebPropertyValue, record: SteamWorkshopDownloadRecord) {}
     func clearWebPropertyBookmarks(for record: SteamWorkshopDownloadRecord) { bookmarks.removeAll() }
 ''', 1)
+    overrides = (WEB / 'SteamWorkshopService+WebPropertyOverridePersistence.swift').read_text()
+    source = source.replace('{ overrides }', '{ usesDurableTextOverrides ? durableWebPropertyOverrides(for: record) : overrides }', 1)
+    source += '\nextension SteamWorkshopService {\n' + method(overrides, '    private enum WebPropertyOverrideStore {') + '\n' + '\n'.join(
+        method(overrides, '    func ' + name + '(').replace('func ' + name + '(', 'func durable' + name[0].upper() + name[1:] + '(', 1)
+        for name in ('webPropertyOverrides', 'saveWebPropertyOverrides')
+    ) + '\n}\n'
     properties = (WEB / 'SteamWorkshopService+WebProperties.swift').read_text()
     controls = (WEB / 'SteamWorkshopService+WebPropertyControlSupport.swift').read_text()
     source += '\nextension SteamWorkshopService {\n' + '\n'.join(method(properties, signature) for signature in (
@@ -934,7 +943,7 @@ nonisolated let optionReads = OptionProjectReads()
     fallback = method(source, "    static func webRuntimePropertyPayloadJSON(")
     source = source.replace(fallback, fallback.replace(
         ") -> String? {", ") -> String? {\n        ProjectionWork.fallbacks += 1", 1), 1)
-    return source + BINDING_CHECKS + CACHE_CHECKS
+    return source + TEXT_PERSISTENCE_CHECKS + BINDING_CHECKS + CACHE_CHECKS
 
 
 class WebRuntimeCacheTests(unittest.TestCase):
