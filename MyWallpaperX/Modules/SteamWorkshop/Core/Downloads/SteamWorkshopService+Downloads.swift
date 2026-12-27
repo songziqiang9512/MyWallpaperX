@@ -152,7 +152,7 @@ extension SteamWorkshopService {
               let job = downloadJobStore.activeJob(forWorkshopItemId: request.id), job.state == .running,
               downloadJobStore.lastSaveSucceeded else { return }
         let epoch = steamServiceClient.accountEpoch
-        let key = "\(job.id)-\(job.attempt)"
+        let key = job.attemptKey
         downloadProgressStore.begin(itemID: request.id, jobKey: key, attempt: job.attempt)
         activeDownloadItemIDs.insert(request.id)
         activeDownloadJobKeysByItemID[request.id] = key
@@ -534,7 +534,7 @@ extension SteamWorkshopService {
                 ($0.state == .completed || $0.state == .cancelled)
                     && ($0.stagingPath != nil || $0.preparedCommit != nil)
                     && !attempted.contains($0.id)
-                    && self.activeDownloadJobKeysByItemID[$0.workshopItemId] != "\($0.id)-\($0.attempt)"
+                    && self.activeDownloadJobKeysByItemID[$0.workshopItemId] != $0.attemptKey
             }) {
                 attempted.insert(job.id)
                 await self.cleanupTerminalDownload(job.id)
@@ -559,7 +559,7 @@ extension SteamWorkshopService {
                 scheduleTerminalDownloadCleanup()
                 return false
             }
-            downloadProgressStore.clear(itemID: failure.workshopItemId, jobKey: "\(failure.id)-\(failure.attempt)")
+            downloadProgressStore.clear(itemID: failure.workshopItemId, jobKey: failure.attemptKey)
         }
         removeTransientRecord(id: job.workshopItemId)
         scheduleTerminalDownloadCleanup()
@@ -597,7 +597,7 @@ extension SteamWorkshopService {
     /// 字节保留，任务回 queued。恢复走 resumeDownload → 既有出队路径。
     func pauseDownload(itemID: String) {
         guard let job = currentAccountDownloadJob(for: itemID), job.state == .running else { return }
-        let key = "\(job.id)-\(job.attempt)"
+        let key = job.attemptKey
         if activeDownloadJobKeysByItemID[itemID] == nil {
             // A failed pause write leaves a stopped, still-running record. Retry the write only.
             guard let request = steamJobItemPayloads[itemID], request.unsavedPauseKey == key else { return }
@@ -623,7 +623,7 @@ extension SteamWorkshopService {
             default: return false
             }
         }
-        let key = "\(job.id)-\(job.attempt)"
+        let key = job.attemptKey
         var pending = request
         pending.unsavedPauseKey = saved ? nil : key
         steamJobItemPayloads[request.id] = pending
@@ -667,7 +667,7 @@ extension SteamWorkshopService {
         let keys: [String]
         if let itemID {
             // Terminal cleanup can still occupy the previous worker slot.
-            let expectedKey = expectedJob.map { "\($0.id)-\($0.attempt)" }
+            let expectedKey = expectedJob?.attemptKey
             if let key = activeDownloadJobKeysByItemID[itemID], expectedKey == nil || key == expectedKey {
                 keys = [key]
             } else {
@@ -716,7 +716,7 @@ extension SteamWorkshopService {
             statusMessage = String(localized: "\(title) is already in the download queue.")
             return
         }
-        downloadProgressStore.clear(itemID: id, jobKey: "\(job.id)-\(job.attempt)")
+        downloadProgressStore.clear(itemID: id, jobKey: job.attemptKey)
         // The existing request payload lifetime also carries the admitted
         // restoration receipt. Nothing is reconstructed by scans or restart.
         steamJobItemPayloads[id] = request

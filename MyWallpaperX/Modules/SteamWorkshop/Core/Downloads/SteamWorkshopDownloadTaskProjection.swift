@@ -19,7 +19,7 @@ enum SteamWorkshopDownloadTaskProjection {
 
     static func jobKey(for job: SteamDownloadJob) -> String? {
         guard job.attempt > 0 else { return nil }
-        return "\(job.id)-\(job.attempt)"
+        return job.attemptKey
     }
 
     static func isCancellable(_ job: SteamDownloadJob) -> Bool {

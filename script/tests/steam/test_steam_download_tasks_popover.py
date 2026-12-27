@@ -75,6 +75,21 @@ struct SteamWorkshopDownloadRecord: Equatable {
                      "local reading keeps all account provenance and excludes terminal jobs shown in history")
         precondition(SteamWorkshopDownloadTaskProjection.jobKey(for: visible[1]) == "saving-1")
         precondition(SteamWorkshopDownloadTaskProjection.jobKey(for: visible[6]) == nil)
+        // The durable job ID stays unchanged. Only its current attempt forms
+        // the helper/row key; the progress projection independently refuses <= 0.
+        let first = make("opaque-é-01", .running, 0, attempt: 1)
+        let next = make(first.id, .running, 0, attempt: 2)
+        precondition(first.attemptKey.utf8.elementsEqual("opaque-é-01-1".utf8))
+        precondition(next.attemptKey.utf8.elementsEqual("opaque-é-01-2".utf8))
+        let noProgress = make(first.id, .queued, 0, attempt: -1)
+        precondition(noProgress.attemptKey == "opaque-é-01--1" && SteamWorkshopDownloadTaskProjection.jobKey(for: noProgress) == nil)
+        let terminal = history(first.id, first.attempt, .failed, 100)
+        precondition(terminal.id == first.attemptKey && terminal.id != next.attemptKey)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        let encoded = try! encoder.encode(first)
+        let fields = try! JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        precondition(fields["attemptKey"] == nil && fields["attempt"] as? Int == 1 && fields["id"] as? String == first.id)
+        precondition(try! JSONDecoder().decode(SteamDownloadJob.self, from: encoded).attemptKey == first.attemptKey)
         precondition(!SteamWorkshopDownloadTaskProjection.isCancellable(visible[1]))
         precondition(SteamWorkshopDownloadTaskProjection.isCancellable(visible[0]))
         precondition(SteamWorkshopDownloadTaskProjection.isCancellable(visible[6]))

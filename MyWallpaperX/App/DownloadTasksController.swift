@@ -180,7 +180,7 @@ import Combine
             }
             if isReady { actions.insert(.revealFile) }
             return .init(id: .init(reference: reference,
-                attemptID: "\(entry.jobID)-\(entry.attempt)"), title: entry.title, phase: phase,
+                attemptID: entry.id), title: entry.title, phase: phase,
                 statusText: entry.failureMessage, recordedAt: entry.terminalAt,
                 thumbnailKey: steamPreview(for: reference)
                     .map { $0.absoluteString + ":\(steam.previewReloadToken)" }, actions: actions)
@@ -219,7 +219,7 @@ import Combine
                 // The latest rendered row can lag the source's next attempt.
                 guard let job = steam.downloadJobStore.activeJob(forWorkshopItemId: reference.sourceID),
                       job.accountSteamId == steam.steamAuth.steamId,
-                      "\(job.id)-\(job.attempt)" == row.id.attemptID else { return false }
+                      job.attemptKey == row.id.attemptID else { return false }
                 switch action {
                 case .cancel:
                     if SteamWorkshopDownloadTaskProjection.isCancellable(job) {
@@ -233,7 +233,7 @@ import Combine
             case .revealFile:
                 if let record = steam.downloadRecord(for: reference.sourceID) { steam.revealItem(record) }
             case .retry, .removeHistory:
-                let job = steam.downloadJobStore.jobs.first { "\($0.id)-\($0.attempt)" == row.id.attemptID }
+                let job = steam.downloadJobStore.jobs.first { $0.attemptKey == row.id.attemptID }
                 let terminal = steam.downloadJobStore.history.first { $0.id == row.id.attemptID }
                 if action == .removeHistory, let terminal {
                     if let job, job.state == .failed, job.accountSteamId == steam.steamAuth.steamId,

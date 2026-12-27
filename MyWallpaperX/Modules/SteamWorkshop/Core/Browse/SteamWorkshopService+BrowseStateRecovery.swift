@@ -101,7 +101,7 @@ extension SteamWorkshopService {
         for job in downloadJobStore.jobs where job.accountSteamId == account {
             let itemID = job.workshopItemId
             guard !removingDownloadIDs.contains(itemID), let key = activeDownloadJobKeysByItemID[itemID],
-                  let worker = activeDownloadTasks[key], key == "\(job.id)-\(job.attempt)" else { continue }
+                  let worker = activeDownloadTasks[key], key == job.attemptKey else { continue }
             switch job.state {
             case .running, .staged, .committing:
                 if !worker.isCancelled { keys[itemID] = key }

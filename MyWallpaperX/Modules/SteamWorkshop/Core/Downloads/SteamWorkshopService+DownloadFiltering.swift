@@ -58,7 +58,7 @@ extension SteamWorkshopService {
             guard $0.accountSteamId == account, $0.state != .cancelled else { return false }
             if $0.state != .completed { return true }
             let progress = self.downloadProgressStore.snapshot(for: $0.workshopItemId)
-            return progress?.jobKey == "\($0.id)-\($0.attempt)" && progress?.phase == .saving
+            return progress?.jobKey == $0.attemptKey && progress?.phase == .saving
         }.map(\.workshopItemId))
         // 只跟踪待补任务；首次遇到过期意图前复用原数组，避免每次刷新复制全部已下载卡片。
         var pending = admittedItemIDs

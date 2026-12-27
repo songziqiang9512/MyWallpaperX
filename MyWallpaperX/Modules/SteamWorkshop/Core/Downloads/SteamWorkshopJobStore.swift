@@ -48,6 +48,14 @@ struct SteamDownloadJob: Codable, Identifiable, Equatable {
     let createdAt: Date
     var updatedAt: Date
 
+    // Derived identity of this attempt; `id` still identifies the durable job.
+    var attemptKey: String { Self.attemptKey(jobID: id, attempt: attempt) }
+
+    // The existing helper, progress and terminal rows share the same spelling.
+    nonisolated fileprivate static func attemptKey(jobID: String, attempt: Int) -> String {
+        "\(jobID)-\(attempt)"
+    }
+
     var isActive: Bool { !isTerminal }
     var isTerminal: Bool { state.isTerminal }
 }
@@ -71,7 +79,7 @@ struct SteamDownloadHistoryEntry: Codable, Identifiable, Equatable {
     let recordID: String?
     let terminalAt: Date
 
-    var id: String { "\(jobID)-\(attempt)" }
+    var id: String { SteamDownloadJob.attemptKey(jobID: jobID, attempt: attempt) }
 }
 
 enum SteamDownloadJobEvent: Equatable {
@@ -171,7 +179,7 @@ enum SteamDownloadJobReducer {
             next.stagingManifestId = nil
             next.stagingLeaseIdentity = nil
         case .staged(let receipt):
-            guard job.state == .running, receipt.jobId == "\(job.id)-\(job.attempt)",
+            guard job.state == .running, receipt.jobId == job.attemptKey,
                   receipt.workshopId == job.workshopItemId, receipt.accountSteamId == job.accountSteamId,
                   receipt.stagingLeaseIdentity?.isComplete == true,
                   job.stagingManifestId == nil || job.stagingManifestId == receipt.manifestId,

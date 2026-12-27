@@ -42,6 +42,7 @@ enum SteamDownloadJobState { case failed, queued, running, staged, committing, c
 struct SteamDownloadJob {
     var id = "job"
     var attempt = 1
+    // DOWNLOAD_ATTEMPT_IDENTITY
     let accountSteamId: String
     let workshopItemId: String
     var state: SteamDownloadJobState
@@ -287,6 +288,11 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
         saving.downloadProgressStore.begin(itemID: "retry", jobKey: "job-1", attempt: 1)
         saving.downloadProgressStore.markSaving(itemID: "retry", jobKey: "job-1")
         checks["publishedRetryRetainsItsCardWhileSaving"] = saving.downloadsWithFailedIntents(from: [savingRecord]) == [savingRecord]
+        saving.downloadProgressStore.begin(itemID: "retry", jobKey: "job-2", attempt: 2)
+        saving.downloadProgressStore.markSaving(itemID: "retry", jobKey: "job-2")
+        checks["publishedRetryRejectsSavingFromAnotherAttempt"] = saving.downloadsWithFailedIntents(from: [savingRecord]).isEmpty
+        saving.downloadProgressStore.begin(itemID: "retry", jobKey: "job-1", attempt: 1)
+        saving.downloadProgressStore.markSaving(itemID: "retry", jobKey: "job-1")
         saving.downloadProgressStore.clear(itemID: "retry", jobKey: "job-1")
         checks["publishedRetryRetiresItsTransientCardAfterSaving"] = saving.downloadsWithFailedIntents(from: [savingRecord]).isEmpty
 

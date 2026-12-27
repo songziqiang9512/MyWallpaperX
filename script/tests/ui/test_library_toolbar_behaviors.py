@@ -32,7 +32,8 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
                    ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                    ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
                    core / 'Browse/SteamWorkshopBrowseFilters.swift', core / 'Browse/SteamWorkshopAgeRatingSupport.swift',
-                   core / 'Downloads/SteamWorkshopDownloadProgress.swift']
+                   core / 'Downloads/SteamWorkshopDownloadProgress.swift',
+                   core / 'Downloads/SteamWorkshopJobStore.swift']
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in watched}
         service = (core / 'SteamWorkshopService.swift').read_text()
         filtering = (core / 'Downloads/SteamWorkshopService+DownloadFiltering.swift').read_text()
@@ -61,6 +62,12 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
             ['    static func transientIntent(', '    mutating func updateTransientIntent('])
         template = template.replace('// TRANSIENT_MODEL', factories.replace('SteamWorkshopBrowserItem?', 'BrowserMetadata?'))
         template = template.replace('// DOWNLOADS_PROPERTY', method(service, '    @Published var downloads:'))
+        # This harness uses smaller job values for synthetic order/history facts.
+        # Its attempt identity must still come from the production Job model.
+        job_store = (core / 'Downloads/SteamWorkshopJobStore.swift').read_text()
+        template = template.replace('// DOWNLOAD_ATTEMPT_IDENTITY', '\n'.join(
+            method(job_store, signature) for signature in (
+                '    var attemptKey: String {', '    nonisolated fileprivate static func attemptKey(')))
         for marker, fragment in {
             '// STEAM_METHODS': steam_methods,
         }.items():
