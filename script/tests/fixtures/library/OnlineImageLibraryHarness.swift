@@ -309,13 +309,24 @@ struct PlaybackResourceLifetime {}
 
         let lastItem = artwork(.wallhaven, "detail-last"), last = Task { try await value.detail(lastItem) }
         try await eventually("last detail started") { source.starts[lastItem.id] == 1 }
+        // A real transport can return after cancellation. The retired
+        // consumer's deferred release must not retire this key's replacement.
+        source.ignoreCancellation.insert(lastItem.id)
+        defer { source.ignoreCancellation.remove(lastItem.id) }
         last.cancel()
         try await eventually("inner detail cancelled") { source.cancellations[lastItem.id, default: 0] == 1 }
-        check("last-detail-consumer-cancels-inner-request", await resultWasCancelled(last))
         let replacement = Task { try await value.detail(lastItem) }
         try await eventually("replacement detail") { source.starts[lastItem.id] == 2 }
+        source.resolve(lastItem.id, title: "retired-result")
+        check("last-detail-consumer-cancels-inner-request", await resultWasCancelled(last))
+        let shareReplacement = Task { try await value.detail(lastItem) }
+        try await settle()
+        check("retired-detail-final-release-keeps-replacement",
+              source.starts[lastItem.id] == 2 && source.cancellations[lastItem.id, default: 0] == 1)
         source.resolve(lastItem.id, title: "new-request")
+        source.resolve(lastItem.id, title: "unexpected-duplicate")
         check("cancelled-detail-is-not-reused", try await replacement.value.title == "new-request")
+        check("late-joining-detail-consumer-receives-replacement", try await shareReplacement.value.title == "new-request")
     }
 
     static func concurrentDownloads() async throws {

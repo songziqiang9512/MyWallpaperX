@@ -276,11 +276,14 @@ import Foundation
         let key = artwork.id + ":" + scope
         if let cached = details[key], Date().timeIntervalSince(cached.0) < 1800 { return cached.1 }
         let consumer = UUID()
-        let request: DetailRequest
-        if var existing = detailTasks[key] {
-            existing.consumers.insert(consumer); detailTasks[key] = existing; request = existing
+        let requestID: UUID
+        let task: Task<OnlineImageArtwork, Error>
+        if let current = detailTasks[key].map({ ($0.id, $0.task) }) {
+            (requestID, task) = current
+            detailTasks[key]?.consumers.insert(consumer)
         } else {
-            let task = Task {
+            requestID = UUID()
+            task = Task {
                 if artwork.source == .wallhaven {
                     let client = await prepareWallhaven()
                     return try await client.detail(id: artwork.artworkID)
@@ -288,12 +291,11 @@ import Foundation
                 let client = await preparePixiv()
                 return try await client.detail(id: artwork.artworkID)
             }
-            request = .init(id: UUID(), task: task, consumers: [consumer])
-            detailTasks[key] = request
+            detailTasks[key] = .init(id: requestID, task: task, consumers: [consumer])
         }
         return try await withTaskCancellationHandler {
-            defer { releaseDetailConsumer(consumer, key: key, requestID: request.id) }
-            let value = try await request.task.value
+            defer { releaseDetailConsumer(consumer, key: key, requestID: requestID) }
+            let value = try await task.value
             try Task.checkCancellation()
             let currentScope = artwork.source == .pixiv ? pixivScope : "wallhaven-\(wallhavenCredentialRevision)"
             guard scope == currentScope, artwork.source != .pixiv || logoutEpoch == pixivLogoutEpoch else { throw CancellationError() }
@@ -302,14 +304,14 @@ import Foundation
             }
             details[key] = (Date(), value)
             return value
-        } onCancel: { Task { @MainActor [weak self] in self?.releaseDetailConsumer(consumer, key: key, requestID: request.id) } }
+        } onCancel: { Task { @MainActor [weak self] in self?.releaseDetailConsumer(consumer, key: key, requestID: requestID) } }
     }
 
     private func releaseDetailConsumer(_ consumer: UUID, key: String, requestID: UUID) {
-        guard var request = detailTasks[key], request.id == requestID else { return }
-        request.consumers.remove(consumer)
-        if request.consumers.isEmpty { detailTasks.removeValue(forKey: key); request.task.cancel() }
-        else { detailTasks[key] = request }
+        guard detailTasks[key]?.id == requestID,
+              detailTasks[key]?.consumers.remove(consumer) != nil,
+              detailTasks[key]?.consumers.isEmpty == true else { return }
+        detailTasks.removeValue(forKey: key)?.task.cancel()
     }
 
     func assets(for artwork: OnlineImageArtwork) async throws -> [OnlineImageAsset] {
