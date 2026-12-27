@@ -23,45 +23,64 @@ nonisolated private struct PreparedImport: Sendable {
         self.workspace = workspace; self.manager = manager; self.images = images; self.hostWindow = hostWindow
     }
 
-    static func permitsImport(to page: WallpaperLibraryPage) -> Bool {
-        switch page {
-        case .videos, .images, .recent, .favorites, .playlist: return true
-        default: return false
+    nonisolated private enum ImportSources {
+        case videos, images, mixed
+
+        init?(_ page: WallpaperLibraryPage) {
+            switch page {
+            case .videos, .recent: self = .videos
+            case .images: self = .images
+            case .favorites, .playlist: self = .mixed
+            case .downloads, .workshop, .pixabay, .wallhaven, .pixiv, .playlists: return nil
+            }
         }
     }
 
+    static func permitsImport(to page: WallpaperLibraryPage) -> Bool { ImportSources(page) != nil }
+
     func chooseFiles(to page: WallpaperLibraryPage) {
-        guard Self.permitsImport(to: page), workspace.presentation.canEditCollections else { return }
+        guard let sources = ImportSources(page), workspace.presentation.canEditCollections else { return }
         let epoch = workspace.relationships.resetEpoch
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
-        panel.allowedContentTypes = page == .images ? SILService.allowedUTTypes
-            : page == .videos || page == .recent ? [.movie, .video, .mpeg4Movie, .quickTimeMovie]
-            : [.movie, .video, .image]
-        panel.message = page == .videos || page == .recent ? String(localized: "Choose a video or a folder; videos inside the folder will be imported.")
-            : page == .images ? String(localized: "Choose an image or a folder; images inside the folder will be imported.")
-            : String(localized: "Only images are imported from folders; select videos as individual files.")
-        panel.title = page == .images ? String(localized: "Import Images") : page == .videos || page == .recent ? String(localized: "Import Videos") : String(localized: "Import Wallpapers")
+        switch sources {
+        case .videos:
+            panel.allowedContentTypes = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
+            panel.message = String(localized: "Choose a video or a folder; videos inside the folder will be imported.")
+            panel.title = String(localized: "Import Videos")
+        case .images:
+            panel.allowedContentTypes = SILService.allowedUTTypes
+            panel.message = String(localized: "Choose an image or a folder; images inside the folder will be imported.")
+            panel.title = String(localized: "Import Images")
+        case .mixed:
+            panel.allowedContentTypes = [.movie, .video, .image]
+            panel.message = String(localized: "Only images are imported from folders; select videos as individual files.")
+            panel.title = String(localized: "Import Wallpapers")
+        }
         let accept: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self, response == .OK, self.workspace.relationships.resetEpoch == epoch else { return }
-            self.importFiles(panel.urls, to: page)
+            self.importFiles(panel.urls, to: page, sources: sources)
         }
         if let window = hostWindow() { panel.beginSheetModal(for: window, completionHandler: accept) }
         else { accept(panel.runModal()) }
     }
 
     func importFiles(_ urls: [URL], to page: WallpaperLibraryPage) {
-        guard Self.permitsImport(to: page), workspace.presentation.canEditCollections,
-              let collections = workspace.collections, !urls.isEmpty else { return }
+        guard let sources = ImportSources(page) else { return }
+        importFiles(urls, to: page, sources: sources)
+    }
+
+    // The chooser and direct URLs carry the same admitted source route. The
+    // page separately keeps its original organization destination.
+    private func importFiles(_ urls: [URL], to page: WallpaperLibraryPage, sources: ImportSources) {
+        guard workspace.presentation.canEditCollections, let collections = workspace.collections, !urls.isEmpty else { return }
         let epoch = collections.snapshot.resetEpoch
         let admitted = collections.snapshot
-        let acceptsImages = page != .videos && page != .recent
-        let acceptsVideo = page != .images
         Task { @MainActor [weak self] in
             let prepared = await Task.detached(priority: .userInitiated) {
-                Self.prepare(urls, acceptsImages: acceptsImages, acceptsVideo: acceptsVideo)
+                Self.prepare(urls, sources: sources)
             }.value
             guard let self else { return }
             self.beginImport(prepared, page: page, collections: collections, epoch: epoch, admitted: admitted)
@@ -101,8 +120,8 @@ nonisolated private struct PreparedImport: Sendable {
         }
     }
 
-    nonisolated private static func prepare(_ urls: [URL], acceptsImages: Bool,
-                                            acceptsVideo: Bool) -> PreparedImport {
+    nonisolated private static func prepare(_ urls: [URL], sources: ImportSources) -> PreparedImport {
+        let acceptsImages = sources != .videos, acceptsVideo = sources != .images
         var imageURLs: [URL] = [], videoURLs: [URL] = [], rejectedURLs: [URL] = []
         var fileRanks: [String: Int] = [:], directoryRanks: [String: Int] = [:]
         imageURLs.reserveCapacity(urls.count); videoURLs.reserveCapacity(urls.count)

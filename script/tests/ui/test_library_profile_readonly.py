@@ -34,8 +34,10 @@ class LibraryProfileReadOnlyTests(unittest.TestCase):
         choice = declaration(coordinator, "    func chooseFiles(")
         self.assertEqual(choice.count("NSOpenPanel()"), 1)
         choice = choice.replace("NSOpenPanel()", "RecordingImportPanel()")
-        fixture = fixture.replace("// ACTUAL_COORDINATOR_METHODS",
-            declaration(coordinator, "    static func permitsImport(") + "\n" + choice)
+        fixture = fixture.replace("// ACTUAL_COORDINATOR_METHODS", "\n".join([
+            declaration(coordinator, "    nonisolated private enum ImportSources"),
+            declaration(coordinator, "    static func permitsImport("), choice,
+            declaration(coordinator, "    func importFiles(")]))
         with tempfile.TemporaryDirectory(prefix="mwx-profile-readonly-", dir="/private/tmp") as folder:
             work = Path(folder)
             source = work / "Checks.swift"

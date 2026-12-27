@@ -29,6 +29,7 @@ import UniformTypeIdentifiers
 
 @MainActor final class RecordingImportPanel {
     static var created = 0
+    static var configuration: (types: [UTType], title: String, message: String, flags: Bool)?
     static var response: NSApplication.ModalResponse = .cancel
     static var selection: [URL] = []
     static var duringModal: (() -> Void)?
@@ -40,7 +41,11 @@ import UniformTypeIdentifiers
     var urls: [URL] { Self.selection }
     init() { Self.created += 1 }
     static func reset() { created = 0; response = .cancel; selection = []; duringModal = nil }
-    func runModal() -> NSApplication.ModalResponse { Self.duringModal?(); return Self.response }
+    func runModal() -> NSApplication.ModalResponse {
+        Self.configuration = (allowedContentTypes, title, message, allowsMultipleSelection && canChooseFiles && canChooseDirectories)
+        Self.duringModal?()
+        return Self.response
+    }
     func beginSheetModal(for window: NSWindow, completionHandler: (NSApplication.ModalResponse) -> Void) {
         completionHandler(runModal())
     }
@@ -53,7 +58,9 @@ import UniformTypeIdentifiers
     var hostReads = 0
     init(_ workspace: WallpaperLibraryWorkspace) { self.workspace = workspace }
     func hostWindow() -> NSWindow? { hostReads += 1; return nil }
-    func importFiles(_ urls: [URL], to page: WallpaperLibraryPage) { requests.append(.init(urls: urls, page: page)) }
+    private func importFiles(_ urls: [URL], to page: WallpaperLibraryPage, sources: ImportSources) {
+        requests.append(.init(urls: urls, page: page))
+    }
     // ACTUAL_COORDINATOR_METHODS
 }
 
@@ -147,6 +154,37 @@ import UniformTypeIdentifiers
         undo.undoManager.isApplyingTransaction = false
         checks["ending-undo-restores-original-command-admission"] = commands.canImport
 
+        let expected: [(WallpaperLibraryPage, [UTType], String, String)] = [
+            (.videos, [.movie, .video, .mpeg4Movie, .quickTimeMovie], "Import Videos",
+             "Choose a video or a folder; videos inside the folder will be imported."),
+            (.recent, [.movie, .video, .mpeg4Movie, .quickTimeMovie], "Import Videos",
+             "Choose a video or a folder; videos inside the folder will be imported."),
+            (.images, SILService.allowedUTTypes, "Import Images",
+             "Choose an image or a folder; images inside the folder will be imported."),
+            (.favorites, [.movie, .video, .image], "Import Wallpapers",
+             "Only images are imported from folders; select videos as individual files."),
+            (.playlist(UUID()), [.movie, .video, .image], "Import Wallpapers",
+             "Only images are imported from folders; select videos as individual files.")
+        ]
+        let policyWorkspace = WallpaperLibraryWorkspace(ImportCollectionsLeaf())
+        let policyCommands = WallpaperLibraryCommands(policyWorkspace)
+        for (offset, (page, types, title, message)) in expected.enumerated() {
+            policyWorkspace.presentation.page = page
+            RecordingImportPanel.reset()
+            RecordingImportPanel.response = .OK
+            RecordingImportPanel.selection = [selected]
+            RecordingImportPanel.duringModal = { policyWorkspace.presentation.page = .downloads }
+            let menuAdmitted = policyCommands.canImport
+            policyCommands.importFiles()
+            let panel = RecordingImportPanel.configuration
+            let delivery = policyCommands.imports.requests.last
+            checks["route-\(offset)-uses-exact-native-inputs-and-fixed-destination"] = menuAdmitted
+                && RecordingImportPanel.created == 1 && panel?.types == types
+                && panel?.title == title && panel?.message == message && panel?.flags == true
+                && delivery?.page == page && delivery?.urls == [selected]
+                && policyCommands.imports.requests.count == offset + 1 && !policyCommands.canImport
+        }
+        RecordingImportPanel.reset()
         let unsupported: [WallpaperLibraryPage] = [.downloads, .workshop, .pixabay, .wallhaven, .pixiv, .playlists]
         var refused = true
         for page in unsupported {
