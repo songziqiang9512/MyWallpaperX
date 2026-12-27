@@ -53,7 +53,30 @@ import Foundation
             let displayed = Dictionary(grouping: snapshot.history, by: \.recordedAt)
             if delivered.mapValues({ $0.map(\.id) }) != displayed.mapValues({ $0.map(\.id) }) { unstableTies += 1 }
         }
+        let attempt = UUID(uuidString: "2A4D7C3A-25C5-4123-B911-4C5CC0ADC111")!
+        let now = Date(timeIntervalSince1970: 148)
+        let remoteURL = URL(string: "https://assets.example.invalid/preview")!
+        let video = OnlineDownloadActivity(itemID: 123, attemptID: attempt, title: "Video",
+            phase: .preparing, previewURL: remoteURL, createdAt: now)
+        let image = OnlineDownloadActivity(itemID: "sample:p4", attemptID: attempt, title: "Image",
+            phase: .saving, previewURL: nil, createdAt: now)
+        let videoRef = WallpaperReference(provider: .pixabay, sourceID: "123")
+        let imageRef = WallpaperReference(provider: .pixiv, sourceID: image.itemID)
+        let videoRow = DownloadTaskProjection.activeOnlineRow(video, reference: videoRef, fraction: nil,
+            thumbnailKey: video.previewURL?.absoluteString)
+        let imageRow = DownloadTaskProjection.activeOnlineRow(image, reference: imageRef, fraction: 1,
+            thumbnailKey: "scoped-key-from-provider")
+        let online = DownloadTaskProjection.snapshot(current: [videoRow, imageRow], history: [])
         let checks = [
+            "onlineDisplayProjectionKeepsTypedSourceAndSameAttemptSeparated": online.active.map(\.id) == [
+                .init(reference: videoRef, attemptID: attempt.uuidString), .init(reference: imageRef, attemptID: attempt.uuidString)
+            ] && online.history.isEmpty,
+            "onlineDisplayProjectionKeepsActualLabelsAndProgress": videoRow.title == "Video" && imageRow.title == "Image"
+                && videoRow.recordedAt == now && imageRow.recordedAt == now && videoRow.phase == .preparing && imageRow.phase == .saving
+                && videoRow.progress?.phase == .preparing && videoRow.progress?.fraction == nil
+                && imageRow.progress?.phase == .saving && imageRow.progress?.fraction == 1,
+            "onlineDisplayProjectionUsesCallerThumbnailKeysAndOriginalActions": videoRow.thumbnailKey == remoteURL.absoluteString
+                && imageRow.thumbnailKey == "scoped-key-from-provider" && videoRow.actions == [.cancel] && imageRow.actions == [.cancel],
             "downloadProjectionKeepsOneRowPerIdentity": duplicateIDs == 0,
             "downloadProjectionKeepsEveryInputIdentity": missingIDs == 0,
             "downloadProjectionSplitsByTerminalPhase": wrongSection == 0,

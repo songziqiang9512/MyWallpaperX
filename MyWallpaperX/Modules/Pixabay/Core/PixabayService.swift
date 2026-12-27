@@ -239,14 +239,6 @@ final class PixabayService: ObservableObject {
     @Published var downloadProgressByID: [Int: Double] = [:]
     let downloadTasksDidChange = PassthroughSubject<Void, Never>()
     let downloadTerminals = PassthroughSubject<DownloadTerminalReceipt, Never>()
-    struct DownloadActivity {
-        let itemID: Int
-        let attemptID: UUID
-        let title: String
-        let phase: DownloadTaskPhase
-        let previewURL: URL?
-        let createdAt: Date
-    }
     private struct DownloadSlot {
         let attemptID: UUID
         let task: Task<Void, Never>
@@ -254,6 +246,11 @@ final class PixabayService: ObservableObject {
         var phase: DownloadTaskPhase
         var previewURL: URL?
         let createdAt: Date
+
+        func activity(for id: Int) -> OnlineDownloadActivity<Int> {
+            .init(itemID: id, attemptID: attemptID, title: title,
+                phase: phase, previewURL: previewURL, createdAt: createdAt)
+        }
     }
     private enum DownloadReplacement {
         case selected
@@ -261,16 +258,11 @@ final class PixabayService: ObservableObject {
     }
     private var downloadSlots: [Int: DownloadSlot] = [:]
     var activeDownloadCount: Int { downloadSlots.count }
-    var downloadActivities: [DownloadActivity] {
-        downloadSlots.map { id, slot in
-            DownloadActivity(itemID: id, attemptID: slot.attemptID, title: slot.title,
-                             phase: slot.phase, previewURL: slot.previewURL, createdAt: slot.createdAt)
-        }.sorted { $0.createdAt < $1.createdAt }
+    var downloadActivities: [OnlineDownloadActivity<Int>] {
+        downloadSlots.map { id, slot in slot.activity(for: id) }.sorted { $0.createdAt < $1.createdAt }
     }
-    func downloadActivity(for id: Int) -> DownloadActivity? {
-        guard let slot = downloadSlots[id] else { return nil }
-        return DownloadActivity(itemID: id, attemptID: slot.attemptID, title: slot.title,
-            phase: slot.phase, previewURL: slot.previewURL, createdAt: slot.createdAt)
+    func downloadActivity(for id: Int) -> OnlineDownloadActivity<Int>? {
+        downloadSlots[id]?.activity(for: id)
     }
     @Published private(set) var downloadedIDs: Set<Int> = []
     @Published var downloadError:  String?  = nil

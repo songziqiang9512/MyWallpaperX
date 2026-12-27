@@ -127,6 +127,37 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
                 && service.latestDownloadRecordCalls == 2
 
             let pixabay = taskCommands.pixabay
+            let imageService = taskCommands.images
+            let originalActivities = pixabay.downloadActivities, originalImageActivities = imageService.downloadActivities
+            let originalProgress = pixabay.downloadProgressByID, originalImageProgress = imageService.progress
+            do {
+                defer {
+                    pixabay.downloadActivities = originalActivities; imageService.downloadActivities = originalImageActivities
+                    pixabay.downloadProgressByID = originalProgress; imageService.progress = originalImageProgress
+                }
+                let attemptID = UUID(), nextAttempt = UUID(), date = Date(timeIntervalSince1970: 142)
+                let pixiv = OnlineImageAssetID(source: .pixiv, artworkID: "42", pageIndex: 1)
+                let wallhaven = OnlineImageAssetID(source: .wallhaven, artworkID: "42")
+                pixabay.downloadActivities = [.init(itemID: 42, attemptID: attemptID,
+                    title: "Video", phase: .preparing, previewURL: browserURL, createdAt: date)]
+                imageService.downloadActivities = [
+                    .init(itemID: pixiv, attemptID: attemptID, title: "Art", phase: .transferring, previewURL: browserURL, createdAt: date),
+                    .init(itemID: wallhaven, attemptID: nextAttempt, title: "Still", phase: .queued, previewURL: nil, createdAt: date)]
+                pixabay.downloadProgressByID = [42: 0.25]; imageService.progress = [pixiv: 0.75]
+                let current = taskCommands.snapshot().active
+                let online = Array(current.suffix(3))
+                let expected = [
+                    DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: attemptID.uuidString),
+                    .init(reference: pixiv.reference, attemptID: attemptID.uuidString),
+                    .init(reference: wallhaven.reference, attemptID: nextAttempt.uuidString)]
+                checks["online-task-rows-keep-source-order-and-namespace-even-with-same-attempt"] =
+                    online.map(\.id) == expected && online.map(\.title) == ["Video", "Art", "Still"]
+                    && online.map(\.recordedAt) == [date, date, date] && online.allSatisfy { $0.actions == [.cancel] }
+                checks["online-task-rows-use-provider-progress-and-preview-key"] =
+                    online.map { $0.progress?.fraction } == [0.25, 0.75, nil]
+                    && online.map { $0.progress?.phase } == [.preparing, .transferring, .queued]
+                    && online.map(\.thumbnailKey) == [browserURL.absoluteString, browserURL.absoluteString + "fixture", nil]
+            }
             let original = pixabay.downloadedContent
             let receiptID = DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: "frozen")
             defer { pixabay.downloadedContent = original; service.onBrowserPreview = nil }

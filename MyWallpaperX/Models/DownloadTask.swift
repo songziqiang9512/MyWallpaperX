@@ -32,6 +32,16 @@ nonisolated enum DownloadTaskPhase: String, Sendable {
     }
 }
 
+/// Read-only display facts from a running online source, not a task or lease.
+nonisolated struct OnlineDownloadActivity<ItemID: Sendable>: Sendable {
+    let itemID: ItemID
+    let attemptID: UUID
+    let title: String
+    let phase: DownloadTaskPhase
+    let previewURL: URL?
+    let createdAt: Date
+}
+
 nonisolated enum DownloadTerminalOutcome: String, Codable, Equatable, Sendable {
     case completed, failed, cancelled
     /// A real existing publication with no claimed transfer attempt/time.

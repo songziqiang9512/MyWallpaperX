@@ -39,6 +39,14 @@ nonisolated struct DownloadTaskSnapshot: Sendable {
 /// A read projection only. The caller supplies native queue order; current
 /// facts win over the same attempt's history during a terminal publication.
 nonisolated enum DownloadTaskProjection {
+    static func activeOnlineRow<ItemID>(_ activity: OnlineDownloadActivity<ItemID>,
+                                        reference: WallpaperReference, fraction: Double?,
+                                        thumbnailKey: String?) -> DownloadTaskRow {
+        .init(id: .init(reference: reference, attemptID: activity.attemptID.uuidString),
+            title: activity.title, phase: activity.phase, recordedAt: activity.createdAt,
+            progress: .init(phase: activity.phase, fraction: fraction), thumbnailKey: thumbnailKey, actions: [.cancel])
+    }
+
     static func snapshot(current: [DownloadTaskRow], history: [DownloadTaskRow]) -> DownloadTaskSnapshot {
         var seen = Set<DownloadTaskIdentity>(minimumCapacity: current.count + history.count)
         var active: [DownloadTaskRow] = []

@@ -92,15 +92,6 @@ struct ToolbarPreviewItem { var previewImageURL: URL? = nil }
     func downloadWorkshopItem(id: String, pageTitle: String) { retryRequests.append(id) }
     func discardFailedDownload(jobID: String) -> Bool { discardedJobs.append(jobID); return true }
 }
-struct ToolbarActivity {
-    let itemID: Int
-    let assetID: OnlineImageAssetID
-    let attemptID: UUID
-    let title: String
-    let phase: DownloadTaskPhase
-    let createdAt: Date
-    let previewURL: URL?
-}
 @MainActor final class PixabayService: ObservableObject {
     static let shared = PixabayService()
     @Published var toolbarCategory = PixabayCategory.all
@@ -118,7 +109,7 @@ struct ToolbarActivity {
     }
     }
     var downloadedContent = Content()
-    var downloadActivities: [ToolbarActivity] = []
+    var downloadActivities: [OnlineDownloadActivity<Int>] = []
     var downloadProgressByID: [Int: Double] = [:]
     func retryDownload(id: Int, tierCode: String? = nil, replacedRevision: String? = nil) {}
     func cancelDownload(id: Int, attemptID: UUID) {}
@@ -134,7 +125,7 @@ struct ToolbarActivity {
 @MainActor final class ToolbarImages {
     func prepareLocal(_ sources: Set<OnlineImageSource>) {}
     var snapshot = OnlineImageLocalSnapshot()
-    var downloadActivities: [ToolbarActivity] = []
+    var downloadActivities: [OnlineDownloadActivity<OnlineImageAssetID>] = []
     var progress: [OnlineImageAssetID: Double] = [:]
     func requestScope(_ source: OnlineImageSource) -> String { "fixture" }
     func retryDownload(_ reference: WallpaperReference, title: String) {}

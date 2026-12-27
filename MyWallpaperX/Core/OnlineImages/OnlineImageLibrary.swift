@@ -41,23 +41,17 @@ import Foundation
         var previewURL: URL?
         var cachedOriginalDirectory: URL?
         let createdAt: Date
-    }
-    struct DownloadActivity {
-        let assetID: OnlineImageAssetID
-        let attemptID: UUID
-        let title: String
-        let phase: DownloadTaskPhase
-        let previewURL: URL?
-        let createdAt: Date
+
+        func activity(for assetID: OnlineImageAssetID) -> OnlineDownloadActivity<OnlineImageAssetID> {
+            .init(itemID: assetID, attemptID: id, title: title,
+                phase: phase, previewURL: previewURL, createdAt: createdAt)
+        }
     }
     private var transfers: [OnlineImageAssetID: Transfer] = [:]
     var activeDownloadCount: Int { transfers.count }
-    var downloadActivities: [DownloadActivity] {
+    var downloadActivities: [OnlineDownloadActivity<OnlineImageAssetID>] {
         let waitingOrder = Dictionary(uniqueKeysWithValues: waitingDownloads.enumerated().map { ($0.element.0, $0.offset) })
-        return transfers.map { id, transfer in
-            DownloadActivity(assetID: id, attemptID: transfer.id, title: transfer.title,
-                             phase: transfer.phase, previewURL: transfer.previewURL, createdAt: transfer.createdAt)
-        }.sorted {
+        return transfers.map { id, transfer in transfer.activity(for: id) }.sorted {
             if ($0.phase == .queued) != ($1.phase == .queued) { return $0.phase != .queued }
             if $0.phase == .queued {
                 let left = waitingOrder[$0.attemptID] ?? Int.max, right = waitingOrder[$1.attemptID] ?? Int.max
@@ -66,10 +60,8 @@ import Foundation
             return $0.createdAt < $1.createdAt
         }
     }
-    func downloadActivity(for id: OnlineImageAssetID) -> DownloadActivity? {
-        guard let transfer = transfers[id] else { return nil }
-        return DownloadActivity(assetID: id, attemptID: transfer.id, title: transfer.title,
-            phase: transfer.phase, previewURL: transfer.previewURL, createdAt: transfer.createdAt)
+    func downloadActivity(for id: OnlineImageAssetID) -> OnlineDownloadActivity<OnlineImageAssetID>? {
+        transfers[id]?.activity(for: id)
     }
     private var details: [String: (Date, OnlineImageArtwork)] = [:]
     private struct DetailRequest {

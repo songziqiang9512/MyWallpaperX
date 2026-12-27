@@ -157,16 +157,12 @@ import Combine
                 thumbnailKey: url.map { $0.absoluteString + ":\(steam.previewReloadToken)" }, actions: actions)
         }
         current += pixabayTasks.map { task in
-            .init(id: .init(reference: .init(provider: .pixabay, sourceID: String(task.itemID)), attemptID: task.attemptID.uuidString),
-                title: task.title, phase: task.phase, recordedAt: task.createdAt,
-                progress: .init(phase: task.phase, fraction: pixabay.downloadProgressByID[task.itemID]),
-                thumbnailKey: task.previewURL?.absoluteString, actions: [.cancel])
+            DownloadTaskProjection.activeOnlineRow(task, reference: .init(provider: .pixabay, sourceID: String(task.itemID)),
+                fraction: pixabay.downloadProgressByID[task.itemID], thumbnailKey: task.previewURL?.absoluteString)
         }
         current += imageTasks.map { task in
-            .init(id: .init(reference: task.assetID.reference, attemptID: task.attemptID.uuidString), title: task.title,
-                phase: task.phase, recordedAt: task.createdAt,
-                progress: .init(phase: task.phase, fraction: images.progress[task.assetID]),
-                thumbnailKey: task.previewURL.map { $0.absoluteString + images.requestScope(task.assetID.source) }, actions: [.cancel])
+            DownloadTaskProjection.activeOnlineRow(task, reference: task.itemID.reference, fraction: images.progress[task.itemID],
+                thumbnailKey: task.previewURL.map { $0.absoluteString + images.requestScope(task.itemID.source) })
         }
         let activeReferences = Set(current.map { $0.id.reference })
         var terminal = SteamWorkshopDownloadHistoryProjection.latestEntries(from: steam.downloadJobStore.history).map { entry -> DownloadTaskRow in

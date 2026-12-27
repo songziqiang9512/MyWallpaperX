@@ -125,7 +125,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             '    private func existingDownloadedURL(', '    static var downloadDirectory:',
         ])
         state = '\n'.join(declaration(service, signature) for signature in (
-            '    struct DownloadActivity {', '    private struct DownloadSlot {', '    private enum DownloadReplacement {'))
+            '    private struct DownloadSlot {', '    private enum DownloadReplacement {'))
         state = state.replace('private enum DownloadReplacement', 'enum DownloadReplacement')
         state += '\n' + method(service, '    var downloadActivities:') + '\n' + method(service, '    func downloadActivity(')
         responses = service[service.index("private struct PixabayResponse:"):service.index("// MARK: - 服务")]
