@@ -294,7 +294,7 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
             }
             let snapshot: Snapshot
             if let projected, let resolved = try snapshotProvider(projected),
-               resolved.source == source, resolved.sourceQuery == Snapshot.playbackQuery(saved.sourceQuery),
+               resolved.source == source, resolved.sourceQuery == saved.sourceQuery?.sourceOnly,
                resolved.entries.contains(where: { $0.reference == target && $0.isPlayable }) {
                 snapshot = resolved
             } else {

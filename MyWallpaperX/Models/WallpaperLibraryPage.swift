@@ -109,6 +109,22 @@ nonisolated struct WallpaperLibraryQueryState: Codable, Equatable, Sendable {
     var scrollOffset: Double? = nil
     var scrollAtTop: Bool? = nil
 
+    /// Native scroll receipts record position, not a change to the grid/toolbar inputs.
+    var withoutScrollReceipt: Self {
+        var query = self
+        query.scrollAnchor = nil
+        query.scrollOffset = nil
+        query.scrollAtTop = nil
+        return query
+    }
+
+    /// A playback source (and a data-only refresh) is independent of grid geometry.
+    var sourceOnly: Self {
+        var query = withoutScrollReceipt
+        query.preferredColumns = 5
+        return query
+    }
+
     var hasFacets: Bool { !providers.isEmpty || !kinds.isEmpty || !ratings.isEmpty || !resolutions.isEmpty }
 
     func hasSameFacets(as other: Self) -> Bool {

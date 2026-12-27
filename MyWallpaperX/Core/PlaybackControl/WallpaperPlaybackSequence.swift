@@ -96,7 +96,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             self.source = source
             self.revision = revision
             self.entries = result
-            self.sourceQuery = Self.playbackQuery(sourceQuery)
+            self.sourceQuery = sourceQuery?.sourceOnly
         }
     }
     struct Proposal: Equatable, Sendable {
@@ -603,15 +603,6 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
 }
 
 extension WallpaperPlaybackSequence.Snapshot {
-    nonisolated static func playbackQuery(_ input: WallpaperLibraryQueryState?) -> WallpaperLibraryQueryState? {
-        guard var input else { return nil }
-        input.preferredColumns = 5
-        input.scrollAnchor = nil
-        input.scrollOffset = nil
-        input.scrollAtTop = nil
-        return input
-    }
-
     fileprivate nonisolated init(source: WallpaperPlaybackSequence.Source, revision: UInt64, sourceQuery: WallpaperLibraryQueryState?, validatedEntries: [WallpaperPlaybackSequence.Entry]) {
         self.source = source
         self.revision = revision

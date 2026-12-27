@@ -630,6 +630,25 @@ typealias Sequence = WallpaperPlaybackSequence
             && filteredOriginal.snapshot.sourceQuery?.sort == .name
             && filteredOriginal.snapshot.sourceQuery?.preferredColumns == 5 && filteredOriginal.snapshot.sourceQuery?.scrollAnchor == nil
             && filteredOriginal.snapshot.sourceQuery?.scrollOffset == nil && filteredOriginal.snapshot.sourceQuery?.scrollAtTop == nil
+        var viewportOnly = filteredQuery
+        viewportOnly.preferredColumns = 6
+        viewportOnly.scrollOffset = 63
+        viewportOnly.scrollAtTop = true
+        let viewportOnlySnapshot = try Sequence.Snapshot(source: source, revision: 1, entries: [a, c], sourceQuery: viewportOnly)
+        checks["queryRolesPreserveDensityForViewButNotForPlayback"] =
+            filteredQuery.withoutScrollReceipt.preferredColumns == 3 && viewportOnly.withoutScrollReceipt.preferredColumns == 6
+            && filteredQuery.withoutScrollReceipt.scrollAnchor == nil && filteredQuery.withoutScrollReceipt.scrollOffset == nil
+            && filteredQuery.withoutScrollReceipt.scrollAtTop == nil && filteredQuery.scrollAnchor == a.reference
+            && filteredQuery.scrollOffset == -17.5 && filteredQuery.scrollAtTop == false
+            && viewportOnlySnapshot.sourceQuery == filteredOriginal.snapshot.sourceQuery
+        var byteSensitiveQuery = filteredQuery
+        byteSensitiveQuery.search = "cafe\u{301}"
+        byteSensitiveQuery.ascending = false
+        let byteSensitiveSnapshot = try Sequence.Snapshot(source: source, revision: 1, entries: [a, c], sourceQuery: byteSensitiveQuery)
+        checks["geometryProjectionKeepsAuthoredSearchBytesAndDirection"] =
+            byteSensitiveQuery.withoutScrollReceipt.search.utf8.elementsEqual(byteSensitiveQuery.search.utf8)
+            && byteSensitiveSnapshot.sourceQuery?.search.utf8.elementsEqual(byteSensitiveQuery.search.utf8) == true
+            && byteSensitiveQuery.withoutScrollReceipt.ascending == false && byteSensitiveSnapshot.sourceQuery?.ascending == false
         filteredSession.updateSource(all, reason: .explicitMembers)
         checks["unfilteredMemberEditCannotExpandFilteredPlaybackSource"] = filteredSession.committed == filteredOriginal
         filteredSession.updateSource(try Sequence.Snapshot(source: source, revision: 2, entries: [c, d], sourceQuery: filteredQuery),

@@ -100,8 +100,7 @@ import Combine
             let catalogRevision: UInt64?
         }
         subscription = workspace.presentation.$state.map { [weak workspace] (state: WallpaperLibraryPresentationState) -> RefreshInput in
-            var query = state.query
-            query.scrollAnchor = nil; query.scrollOffset = nil; query.scrollAtTop = nil
+            let query = state.query.withoutScrollReceipt
             let revision: Int64? = workspace?.relationships.revision
             let epoch: UUID? = workspace?.relationships.resetEpoch
             let catalogRevision: UInt64? = workspace?.catalog.catalog.revision

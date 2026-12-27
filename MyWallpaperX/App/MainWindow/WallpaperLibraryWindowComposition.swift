@@ -503,10 +503,7 @@ import Combine
             return
         }
         let relationships = workspace.relationships, catalog = workspace.catalog.catalog
-        var query = state.query
-        query.scrollAnchor = nil
-        query.scrollOffset = nil
-        query.scrollAtTop = nil
+        let query = state.query.withoutScrollReceipt
         let committed = manager.libraryPlaybackSequence.committed
         let pending = manager.libraryPlaybackSequence.pending
         let signature = WallpaperLibraryRenderSignature(page: state.page, query: query, selection: state.selectionState,
@@ -749,8 +746,7 @@ import Combine
               sourceSnapshot.source == .page(state.page), sourceSnapshot.revision == live.projection,
               signature.page == state.page, signature.sourceRevision == live, preparedCardSourceRevision == live,
               signature.items.span.isIdentical(to: state.queryResult.items.span) else { return nil }
-        var query = state.query
-        query.preferredColumns = 5; query.scrollAnchor = nil; query.scrollOffset = nil; query.scrollAtTop = nil
+        let query = state.query.sourceOnly
         guard sourceSnapshot.sourceQuery == query,
               sourceSnapshot.sourceQuery?.search.utf8.elementsEqual(query.search.utf8) == true else { return nil }
         return sourceSnapshot
