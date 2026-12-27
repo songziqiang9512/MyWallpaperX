@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 nonisolated enum QueueObservation {
     nonisolated(unsafe) static var owners = 0

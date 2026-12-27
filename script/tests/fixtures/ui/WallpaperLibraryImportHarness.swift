@@ -18,7 +18,6 @@ private func importFixtureIsMainThread() -> Bool { Thread.isMainThread }
 
 // PRODUCTION_IMAGE_MODEL
 
-nonisolated enum WallpaperPlaybackSequence { struct Pending: Equatable, Sendable {} }
 nonisolated final class ImageWorkProbe: @unchecked Sendable {
     static let shared = ImageWorkProbe()
     private let lock = NSLock()
