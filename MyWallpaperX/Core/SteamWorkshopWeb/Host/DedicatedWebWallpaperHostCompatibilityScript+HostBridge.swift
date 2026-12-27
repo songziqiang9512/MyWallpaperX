@@ -275,16 +275,16 @@ let webCompatibilityScriptHostBridge = #"""
     try {
       window.setTimeout = function(...args) {
         scheduledAsyncWork = true;
-        return originalSetTimeout.apply(this, args);
+        return wallpaperInvokeListener(originalSetTimeout, this, args);
       };
       window.setInterval = function(...args) {
         scheduledAsyncWork = true;
-        return originalSetInterval.apply(this, args);
+        return wallpaperInvokeListener(originalSetInterval, this, args);
       };
       if (typeof originalRequestAnimationFrame === 'function') {
         window.requestAnimationFrame = function(...args) {
           scheduledAsyncWork = true;
-          return originalRequestAnimationFrame.apply(this, args);
+          return wallpaperInvokeListener(originalRequestAnimationFrame, this, args);
         };
       }
     } catch (_) {}

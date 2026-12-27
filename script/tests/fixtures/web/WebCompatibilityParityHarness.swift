@@ -373,6 +373,7 @@ enum Scenarios {
     static func run(_ name: String) async throws {
         switch name {
         case "property-listener-handoff": try await livePropertyListenerHandoff()
+        case "property-scheduler-forwarding": try await propertyReplayForwardsAuthorSchedulerCalls()
         case "general-properties-receipt": try await synchronousGeneralPropertiesReceipt()
         case "host-pause-receipt": try await reentrantHostPauseKeepsLatestReceipt()
         case "directory-notification-isolation": try await directoryNotificationFailureIsolation()

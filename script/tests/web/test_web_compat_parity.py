@@ -231,6 +231,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_property_listener_replacement_during_live_dispatch(self) -> None:
         self.scenario("property-listener-handoff")
 
+    def test_property_replay_forwards_author_scheduler_calls(self) -> None:
+        self.scenario("property-scheduler-forwarding")
+
     def test_nested_general_properties_publish_current_delivery_only(self) -> None:
         self.scenario("general-properties-receipt")
 

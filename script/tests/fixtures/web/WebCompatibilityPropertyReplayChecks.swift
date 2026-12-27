@@ -1,6 +1,70 @@
 import Foundation
 
 extension Scenarios {
+    static func propertyReplayForwardsAuthorSchedulerCalls() async throws {
+        let host = PageHost(html: #"""
+        <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+        <canvas width="3" height="2"></canvas>
+        <script>
+          window.schedulerFacts = { render: [], body: [], inspected: 0, attempts: {} };
+          const canvas = document.querySelector('canvas'), context = canvas.getContext('2d');
+          const schedulerKinds = ['setTimeout', 'setInterval', 'requestAnimationFrame'];
+          const previous = Object.fromEntries(schedulerKinds.map(key => [key, window[key]]));
+          const explicitReceiver = { authorScheduler: true };
+          const install = mode => {
+            for (const key of schedulerKinds) {
+              const scheduler = function(callback, ...args) {
+                if (this === explicitReceiver) schedulerFacts.body.push(key);
+                return Reflect.apply(previous[key], window, [callback, ...args]);
+              };
+              if (mode === 'getter') Object.defineProperty(scheduler, 'apply', {get() {
+                ++schedulerFacts.inspected; throw Error('authored scheduler is directly callable');
+              }});
+              if (mode === 'method') Object.defineProperty(scheduler, 'apply', { value() {
+                ++schedulerFacts.inspected; return 'a different method';
+              }});
+              window[key] = scheduler;
+            }
+          };
+          window.wallpaperPropertyListener = { applyUserProperties(properties) {
+            const value = properties.model?.value;
+            if (!value) return;
+            const [mode, slot, key] = value.split(':');
+            schedulerFacts.attempts[value] = (schedulerFacts.attempts[value] || 0) + 1;
+            const render = function() {
+              if (key === 'setInterval') window.clearInterval(id);
+              context.fillStyle = 'rgb(42,84,126)'; context.fillRect(+slot, schedulerKinds.indexOf(key)%2, 1, 1);
+              schedulerFacts.render.push([value, context.getImageData(+slot, schedulerKinds.indexOf(key)%2, 1, 1).data[0]]);
+            };
+            const args = key === 'requestAnimationFrame' ? [render] : [render, 0];
+            const id = Reflect.apply(window[key], explicitReceiver, args);
+            if (typeof id !== 'number') throw Error('incorrect schedule result');
+            if (mode !== 'plain') throw Error('cannot read properties of undefined (reading resize)');
+          }};
+          window.exercisePropertyWithScheduler = (mode, slot, key) => {
+            install(mode);
+            window.__myWallpaperApplyProperties({model:{type:'textinput',value:[mode,slot,key].join(':')}});
+            return true;
+          };
+        </script>
+        """#)
+        defer { host.close() }
+        try await host.open()
+        for (mode, slot) in [("plain", 0), ("getter", 1), ("method", 2)] {
+            for scheduler in ["setTimeout", "setInterval", "requestAnimationFrame"] {
+                _ = try await host.script("exercisePropertyWithScheduler('\(mode)', \(slot), '\(scheduler)')")
+                try await host.waitUntil("schedulerFacts.render.some(([key,pixel])=>key==='\(mode):\(slot):\(scheduler)' && pixel===42)",
+                                         label: "\(mode) \(scheduler) renders after property delivery")
+            }
+        }
+        try await host.wait(0.3)
+        let passed = try await host.script("""
+          schedulerFacts.inspected === 0 && schedulerFacts.body.length === 9
+          && schedulerFacts.render.length === 9 && Object.values(schedulerFacts.attempts).every(count => count === 1)
+          """)
+        expect((passed as? Bool) == true, "the selected scheduler gets the original receiver and schedules once without inspecting .apply")
+    }
+
     static func preserveInlineDocumentSize() async throws {
         let host = PageHost(html: #"""
         <!doctype html>
