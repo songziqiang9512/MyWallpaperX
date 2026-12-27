@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 @main struct SteamQueryFirstPageOwnershipChecks {
@@ -85,6 +86,7 @@ import Foundation
         }
         try await checkFavoriteDetailOwnership()
         try await checkSavedPageValue()
+        await checkSubscriptionPageReceiptOrder()
     }
 
     private enum FavoritePage: CaseIterable {
@@ -259,4 +261,36 @@ import Foundation
         await client.stop(shutdownTimeout: 0)
         print("SAVED PAGE OWNER old same-key receipt retired; current overlap and freshness, saved rows and clear verified")
     }
+    // A confirmed negative is the only state that needs an item watermark.
+    @MainActor private static func checkSubscriptionPageReceiptOrder() async {
+        let membership = SteamWorkshopSubscriptionStore(identity: { 1 }, read: { _ in false }, write: { _, _ in })
+        let early = membership.beginMembershipObservation()
+        membership.observeSubscribedIDs(["101", "101", "102"], observation: early)
+        let seeded = membership.beginMembershipObservation()
+        precondition(seeded.revision == early.revision + 3 && membership.states.count == 2,
+                     "Duplicate positive wire receipts must keep their original revision order")
+        membership.refresh("101")
+        for _ in 0..<30_000 where membership.state(for: "101") != .known(false) { await Task.yield() }
+        let accepted = membership.beginMembershipObservation()
+        precondition(accepted.revision == seeded.revision + 1)
+        membership.observeSubscribedIDs(["101"], observation: early)
+        precondition(membership.state(for: "101") == .known(false),
+                     "The older personal response must not hide the new negative")
+        var echoCount = 0
+        var sawPreviousState = false
+        let echo = membership.$states.dropFirst().sink { value in
+            echoCount += 1
+            if echoCount == 1 {
+                sawPreviousState = membership.states["101"] == .known(false) && value["101"] == .known(true)
+                membership.observeSubscribedIDs(["101"], observation: accepted)
+            }
+        }
+        membership.observeSubscribedIDs(["101", "101"], observation: accepted)
+        echo.cancel()
+        precondition(sawPreviousState && echoCount == 1 && membership.state(for: "101") == .known(true)
+                     && membership.beginMembershipObservation().revision == accepted.revision + 1,
+                     "Promoting the negative advances its watermark before delivering the new positive")
+        print("MEMBERSHIP RECEIPT ORDER duplicate positives, current negative and same-stack earlier page")
+    }
+
 }

@@ -12,7 +12,8 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
     private var tasks: [String: Task<Void, Never>] = [:]
     struct MembershipObservation { let epoch: Int?; let revision: Int }
     private var membershipRevision = 0
-    private var knownRevisions: [String: Int] = [:]
+    // Only negative membership can be superseded by a subscribed-page receipt.
+    private var negativeRevisions: [String: Int] = [:]
     var didReconcileWrite: ((String, Bool) -> Void)?
     private let identity: () -> Int?
     private let read: (String) async throws -> Bool
@@ -32,7 +33,7 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
         tasks.removeAll()
         states.removeAll()
         membershipRevision = 0
-        knownRevisions.removeAll()
+        negativeRevisions.removeAll()
         epoch = current
     }
 
@@ -59,12 +60,14 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
         var changed = false
         for id in ids where tasks[id] == nil {
             let canUpdateNegative = states[id] == .known(false) && observation.map {
-                $0.revision >= knownRevisions[id, default: 0]
+                $0.revision >= negativeRevisions[id, default: 0]
             } == true
             guard states[id] == nil || canUpdateNegative else { continue }
             merged[id] = .known(true)
             membershipRevision += 1
-            knownRevisions[id] = membershipRevision
+            // A synchronously delivered observer can still see the negative
+            // row until publication commits. Keep its newer watermark first.
+            if canUpdateNegative { negativeRevisions[id] = membershipRevision }
             changed = true
         }
         if changed {
@@ -81,9 +84,7 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
             do {
                 let value = try await self.read(id)
                 guard self.isCurrent(epoch) else { return }
-                self.membershipRevision += 1
-                self.knownRevisions[id] = self.membershipRevision
-                self.states[id] = .known(value)
+                self.publishKnown(value, for: id)
             } catch {
                 guard self.isCurrent(epoch) else { return }
                 self.states[id] = .unconfirmed(String(localized: "Subscription status can’t be confirmed right now. Click to check again."))
@@ -107,9 +108,7 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
             do {
                 let actual = try await self.read(id)
                 guard self.isCurrent(epoch) else { return }
-                self.membershipRevision += 1
-                self.knownRevisions[id] = self.membershipRevision
-                self.states[id] = .known(actual)
+                self.publishKnown(actual, for: id)
                 self.didReconcileWrite?(id, actual)
             } catch {
                 guard self.isCurrent(epoch) else { return }
@@ -117,6 +116,12 @@ final class SteamWorkshopSubscriptionStore: ObservableObject {
             }
             self.tasks[id] = nil
         }
+    }
+
+    private func publishKnown(_ subscribed: Bool, for id: String) {
+        membershipRevision += 1
+        if !subscribed { negativeRevisions[id] = membershipRevision }
+        states[id] = .known(subscribed)
     }
 
     private func isCurrent(_ captured: Int) -> Bool {
