@@ -20,7 +20,8 @@ class WallpaperLibraryPresentationTests(unittest.TestCase):
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsController.swift",
                  "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
                  "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
-                 "script/tests/fixtures/ui/WallpaperLibraryPresentationHarness.swift"]
+                 "script/tests/fixtures/ui/WallpaperLibraryPresentationHarness.swift",
+                 "script/tests/fixtures/ui/WallpaperLibrarySelectionCompletionChecks.swift"]
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-library-presentation-", dir="/private/tmp") as directory:
             work = Path(directory)

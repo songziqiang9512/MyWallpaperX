@@ -147,6 +147,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     // Releasing unreachable rows must not extend the eight-insertion window.
     private var projectionInsertions = 0
     private struct PendingSelectionOperation {
+        let receipt: WallpaperLibrarySelectionReceipt
         let page: WallpaperLibraryPage
         let resetEpoch: UUID
         let displayed: [WallpaperReference]
@@ -210,7 +211,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     var relationshipsRevision: Int64? { relationships?.revision }
     private var relationships: UserCollectionsSnapshot?
     private var relationshipsKnown = true
-    private var pendingRemovals: [UUID: PendingSelectionOperation] = [:]
+    private var pendingSelection: PendingSelectionOperation?
 
     init(collections: UserCollectionsController?, defaults: UserDefaults) {
         self.collections = collections
@@ -253,8 +254,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             let previousSessionID = session.selection.sessionID
             try reconcile(&session, page: nextPage, items: result.items, relationships: relationships)
             if nextPage != page { session.selection = WallpaperLibrarySelectionState() }
-            if didReset || nextPage != page { pendingRemovals.removeAll() }
-            else { advanceRemovalSessions(page: nextPage, from: previousSessionID, to: session.selection.sessionID) }
+            if didReset || nextPage != page { pendingSelection = nil }
+            else { advancePendingSelection(page: nextPage, from: previousSessionID, to: session.selection.sessionID) }
             try settleRemovals(in: &session, page: nextPage, items: result.items, catalog: catalog, relationships: relationships)
             // Every accepted input replaces the count scope, even at the same revision.
             unrestrictedCounts = nil
@@ -440,7 +441,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         }
         guard next != session.selection else { return true }
         next.sessionID = UUID()
-        pendingRemovals.removeAll()
+        pendingSelection = nil
         session.selection = next
         sessions[page] = session
         var snapshot = state
@@ -474,9 +475,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
               let relationships else { return nil }
         // A newer explicit removal is another user intent. Do not retain a
         // backlog of old selection adjustments while a same-ID row reappears.
-        pendingRemovals.removeAll()
         let receipt = WallpaperLibrarySelectionReceipt()
-        pendingRemovals[receipt.id] = PendingSelectionOperation(page: page, resetEpoch: relationships.resetEpoch,
+        pendingSelection = PendingSelectionOperation(receipt: receipt, page: page, resetEpoch: relationships.resetEpoch,
             displayed: queryResult.items.map(\.reference), targets: references, selection: selectionState,
             waitsForRemoval: true, expectedSessionID: selectionState.sessionID)
         return receipt
@@ -488,17 +488,17 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     func beginOrganizationOperation(_ references: Set<WallpaperReference>) -> WallpaperLibrarySelectionReceipt? {
         guard selectionState.isSelecting, !references.isEmpty, references == selectionState.references,
               let relationships else { return nil }
-        pendingRemovals.removeAll()
         let receipt = WallpaperLibrarySelectionReceipt()
-        pendingRemovals[receipt.id] = PendingSelectionOperation(page: page, resetEpoch: relationships.resetEpoch,
+        pendingSelection = PendingSelectionOperation(receipt: receipt, page: page, resetEpoch: relationships.resetEpoch,
             displayed: [], targets: references, selection: selectionState, waitsForRemoval: false,
             expectedSessionID: selectionState.sessionID)
         return receipt
     }
 
     func completeOrganizationOperation(_ receipt: WallpaperLibrarySelectionReceipt?, succeeded: Bool) {
-        guard let receipt, let pending = pendingRemovals.removeValue(forKey: receipt.id),
-              !pending.waitsForRemoval, succeeded, pending.page == page,
+        guard let receipt, let pending = pendingSelection, pending.receipt.id == receipt.id else { return }
+        pendingSelection = nil
+        guard !pending.waitsForRemoval, succeeded, pending.page == page,
               pending.resetEpoch == relationships?.resetEpoch,
               pending.expectedSessionID == selectionState.sessionID else { return }
         let selection = selectionState
@@ -511,18 +511,18 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     /// Services/Store report actual successes. Selection waits for their real
     /// projection to omit those references; this does not hide or edit a row.
     func completeRemoval(_ receipt: WallpaperLibrarySelectionReceipt?, succeeded: Set<WallpaperReference>) {
-        guard let receipt, var pending = pendingRemovals[receipt.id] else { return }
+        guard let receipt, var pending = pendingSelection, pending.receipt.id == receipt.id else { return }
         guard pending.page == page, pending.resetEpoch == relationships?.resetEpoch,
               pending.expectedSessionID == selectionState.sessionID else {
-            pendingRemovals.removeValue(forKey: receipt.id)
+            pendingSelection = nil
             return
         }
         pending.succeeded = succeeded.intersection(pending.targets)
         guard pending.succeeded?.isEmpty == false else {
-            pendingRemovals.removeValue(forKey: receipt.id)
+            pendingSelection = nil
             return
         }
-        pendingRemovals[receipt.id] = pending
+        pendingSelection = pending
         guard let catalog, let relationships else { return }
         do {
             var session = sessions[page] ?? Session()
@@ -535,18 +535,16 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         } catch { report(error) }
     }
 
-    private func advanceRemovalSessions(page: WallpaperLibraryPage, from previous: UUID, to current: UUID) {
-        for id in Array(pendingRemovals.keys) where pendingRemovals[id]?.page == page
-            && pendingRemovals[id]?.expectedSessionID == previous {
-            pendingRemovals[id]?.expectedSessionID = current
-        }
+    private func advancePendingSelection(page: WallpaperLibraryPage, from previous: UUID, to current: UUID) {
+        guard pendingSelection?.page == page, pendingSelection?.expectedSessionID == previous else { return }
+        pendingSelection?.expectedSessionID = current
     }
 
     private func settleRemovals(in session: inout Session, page: WallpaperLibraryPage, items: [WallpaperContentItem],
                                 catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot) throws {
-        let eligible = pendingRemovals.filter { $0.value.waitsForRemoval && $0.value.page == page && $0.value.resetEpoch == relationships.resetEpoch
-            && $0.value.expectedSessionID == session.selection.sessionID && $0.value.succeeded != nil }
-        guard !eligible.isEmpty else { return }
+        guard let pending = pendingSelection, pending.waitsForRemoval, pending.page == page,
+              pending.resetEpoch == relationships.resetEpoch, pending.expectedSessionID == session.selection.sessionID,
+              let confirmed = pending.succeeded else { return }
         // Filters are not deletion evidence. Check the unfiltered page using
         // the same query owner and normalize any aliases learned while waiting.
         // Download date/title order is only for presentation. Here only
@@ -557,10 +555,9 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         let aliases: [WallpaperReference: WallpaperReference]?
         if relationships.aliases.isEmpty { aliases = nil }
         else {
-            let all = eligible.values.reduce(into: Set<WallpaperReference>()) {
-                $0.formUnion($1.displayed); $0.formUnion($1.targets); $0.formUnion($1.selection.references)
-                if let focus = $1.selection.focusedReference { $0.insert(focus) }
-            }
+            var all = Set(pending.displayed)
+            all.formUnion(pending.targets); all.formUnion(pending.selection.references)
+            if let focus = pending.selection.focusedReference { all.insert(focus) }
             aliases = try WallpaperLibraryQuery.canonicalReferences(all, relationships: relationships)
         }
         func canonical(_ reference: WallpaperReference) -> WallpaperReference? {
@@ -570,40 +567,32 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         func canonicalSet(_ references: Set<WallpaperReference>) -> Set<WallpaperReference> {
             aliases == nil ? references : Set(references.compactMap(canonical))
         }
-        var visibleReferences: Set<WallpaperReference>?
-        for (id, pending) in eligible {
-            let succeeded = canonicalSet(pending.succeeded!)
-            guard succeeded.isDisjoint(with: present) else { continue }
-            let visible = visibleReferences ?? Set(items.map(\.reference))
-            visibleReferences = visible
-            let original = pending.selection
-            let selected = canonicalSet(original.references)
-            let ordered = aliases == nil ? pending.displayed : pending.displayed.compactMap(canonical)
-            var next = session.selection
-            next.references = selected.subtracting(succeeded).intersection(visible)
-            let originalFocus = original.focusedReference.flatMap(canonical)
-            next.focusedReference = originalFocus.flatMap { next.references.contains($0) ? $0 : nil }
-                ?? ordered.first(where: { next.references.contains($0) })
-            let targets = canonicalSet(pending.targets)
-            next.isSelecting = original.isSelecting && (succeeded != targets || targets != selected)
-            if !original.isSelecting, pending.targets.count == 1, selected.count == 1,
-               let target = pending.targets.first.flatMap(canonical), selected.contains(target),
-               succeeded.contains(target), let index = ordered.firstIndex(of: target) {
-                let following = ordered.dropFirst(index + 1).first { visible.contains($0) && !succeeded.contains($0) }
-                let preceding = ordered.prefix(index).last { visible.contains($0) && !succeeded.contains($0) }
-                let adjacent = following ?? preceding
-                next.references = adjacent.map { [$0] } ?? []
-                next.focusedReference = adjacent
-            }
-            pendingRemovals.removeValue(forKey: id)
-            if next != session.selection {
-                next.sessionID = UUID()
-                session.selection = next
-                // Another in-flight operation cannot take over this completed
-                // action's new selection, even if it shared the old token.
-                pendingRemovals.removeAll()
-                break
-            }
+        let succeeded = canonicalSet(confirmed)
+        guard succeeded.isDisjoint(with: present) else { return }
+        let visible = Set(items.map(\.reference))
+        let original = pending.selection
+        let selected = canonicalSet(original.references)
+        let ordered = aliases == nil ? pending.displayed : pending.displayed.compactMap(canonical)
+        var next = session.selection
+        next.references = selected.subtracting(succeeded).intersection(visible)
+        let originalFocus = original.focusedReference.flatMap(canonical)
+        next.focusedReference = originalFocus.flatMap { next.references.contains($0) ? $0 : nil }
+            ?? ordered.first(where: { next.references.contains($0) })
+        let targets = canonicalSet(pending.targets)
+        next.isSelecting = original.isSelecting && (succeeded != targets || targets != selected)
+        if !original.isSelecting, pending.targets.count == 1, selected.count == 1,
+           let target = pending.targets.first.flatMap(canonical), selected.contains(target),
+           succeeded.contains(target), let index = ordered.firstIndex(of: target) {
+            let following = ordered.dropFirst(index + 1).first { visible.contains($0) && !succeeded.contains($0) }
+            let preceding = ordered.prefix(index).last { visible.contains($0) && !succeeded.contains($0) }
+            let adjacent = following ?? preceding
+            next.references = adjacent.map { [$0] } ?? []
+            next.focusedReference = adjacent
+        }
+        pendingSelection = nil
+        if next != session.selection {
+            next.sessionID = UUID()
+            session.selection = next
         }
     }
 
@@ -631,7 +620,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 let previousSessionID = session.selection.sessionID
                 try reconcile(&session, page: requestedPage, items: result.items, relationships: relationships)
                 if !clearsSelection {
-                    advanceRemovalSessions(page: requestedPage, from: previousSessionID, to: session.selection.sessionID)
+                    advancePendingSelection(page: requestedPage, from: previousSessionID, to: session.selection.sessionID)
                     try settleRemovals(in: &session, page: requestedPage, items: result.items, catalog: catalog, relationships: relationships)
                 }
             } else {
@@ -655,7 +644,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                     session.selection.references = [reference]
                     session.selection.focusedReference = reference
                 }
-                pendingRemovals.removeAll()
+                pendingSelection = nil
             }
             sessions[requestedPage] = session
             state = WallpaperLibraryPresentationState(unfilteredDirectoryRevision: directory?.unfilteredRevision,
@@ -888,7 +877,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         sessions.removeAll()
         unrestrictedCounts = nil
         clearProjections()
-        pendingRemovals.removeAll()
+        pendingSelection = nil
         mayWriteSettings = true
         settingsError = nil
         lastSavedData = nil
