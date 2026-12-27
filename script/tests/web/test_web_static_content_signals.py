@@ -29,7 +29,7 @@ def graph_source() -> str:
     # Reuse real summary, resolver and regex helpers; stub only the unrelated
     # record and authored definition carriers.
     return ("import Foundation\n"
-        "nonisolated struct SteamWorkshopWebPropertyDefinition { nonisolated enum Kind { case directory }; let kind: Kind; let directoryMode: String? }\n"
+        "nonisolated struct SteamWorkshopWebPropertyDefinition { nonisolated enum Kind { case directory, file }; let kind: Kind; let directoryMode: String? }\n"
         "enum WebAuthorFileReader { struct Observation { let content: String; let isTruncated: Bool; let containsServiceWorker: Bool } }\n"
         + source_block(facts, "struct ResolvedWebStaticContentSummary")
         + "\nstruct SteamWorkshopService {\n" + source_block(graph, "nonisolated func resolvedWebStaticContentSummary(")
@@ -83,6 +83,22 @@ import Foundation
         precondition(typed.hasFetchAllDirectoryProperty && typed.hasOnDemandDirectoryProperty
             && typed.externalDependencyHosts == summary.externalDependencyHosts,
             "project definitions add directory modes without changing author-file observations")
+        let oneMode = typed.withDirectoryModes(definitions: [
+            .init(kind: .file, directoryMode: "FETCHALL"), .init(kind: .directory, directoryMode: nil),
+            .init(kind: .directory, directoryMode: "fetchall "), .init(kind: .directory, directoryMode: "OnDeMaNd"),
+        ])
+        precondition(!oneMode.hasFetchAllDirectoryProperty && oneMode.hasOnDemandDirectoryProperty
+            && oneMode.remoteScriptDependencyHosts == summary.remoteScriptDependencyHosts
+            && oneMode.referencesSchemeColorUserProperty && oneMode.hasTruncatedStaticAnalysis,
+            "replace directory declaration facts without changing any file observations")
+        precondition(oneMode.withDirectoryModes(definitions: []) == summary,
+            "a new empty property table clears prior directory modes without replacing other metadata")
+        let canonical = JSONEncoder()
+        canonical.outputFormatting = [.sortedKeys]
+        let encoded = try canonical.encode(typed)
+        let decoded = try JSONDecoder().decode(ResolvedWebStaticContentSummary.self, from: encoded)
+        let reencoded = try canonical.encode(decoded)
+        precondition(reencoded == encoded, "preserve the analysis cache model")
         precondition(summary.externalDependencyHosts == ["127.0.0.1", "cdn.example.test"]
             && summary.localhostDependencyHosts == ["127.0.0.1"]
             && summary.remoteScriptDependencyHosts == ["cdn.example.test"])

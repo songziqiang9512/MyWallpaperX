@@ -15,34 +15,25 @@ nonisolated struct ResolvedWebStaticContentSummary: Codable, Equatable {
     let referencesSchemeColorUserProperty: Bool
     let hasUncertainUserPropertyUsage: Bool
     let hasTruncatedStaticAnalysis: Bool
-    let hasFetchAllDirectoryProperty: Bool
-    let hasOnDemandDirectoryProperty: Bool
+    private(set) var hasFetchAllDirectoryProperty: Bool
+    private(set) var hasOnDemandDirectoryProperty: Bool
     let externalDependencyHosts: [String]
     let localhostDependencyHosts: [String]
     let remoteScriptDependencyHosts: [String]
 
     func withDirectoryModes(definitions: [SteamWorkshopWebPropertyDefinition]) -> Self {
-        Self(
-            usesPluginBridge: usesPluginBridge,
-            usesPersistentBrowserStorage: usesPersistentBrowserStorage,
-            usesServiceWorkerRegistration: usesServiceWorkerRegistration,
-            usesESModuleDependency: usesESModuleDependency,
-            usesDynamicImport: usesDynamicImport,
-            usesWASMResource: usesWASMResource,
-            usesWASMStreaming: usesWASMStreaming,
-            usesCustomSchemeSensitiveWebGL: usesCustomSchemeSensitiveWebGL,
-            usesIframeCrossFrameAccess: usesIframeCrossFrameAccess,
-            usesWebMResource: usesWebMResource,
-            usesHoverOnlyInteraction: usesHoverOnlyInteraction,
-            referencesSchemeColorUserProperty: referencesSchemeColorUserProperty,
-            hasUncertainUserPropertyUsage: hasUncertainUserPropertyUsage,
-            hasTruncatedStaticAnalysis: hasTruncatedStaticAnalysis,
-            hasFetchAllDirectoryProperty: definitions.contains { $0.kind == .directory && $0.directoryMode?.lowercased() == "fetchall" },
-            hasOnDemandDirectoryProperty: definitions.contains { $0.kind == .directory && $0.directoryMode?.lowercased() == "ondemand" },
-            externalDependencyHosts: externalDependencyHosts,
-            localhostDependencyHosts: localhostDependencyHosts,
-            remoteScriptDependencyHosts: remoteScriptDependencyHosts
-        )
+        var result = self
+        result.hasFetchAllDirectoryProperty = false
+        result.hasOnDemandDirectoryProperty = false
+        for definition in definitions where definition.kind == .directory {
+            switch definition.directoryMode?.lowercased() {
+            case "fetchall": result.hasFetchAllDirectoryProperty = true
+            case "ondemand": result.hasOnDemandDirectoryProperty = true
+            default: continue
+            }
+            if result.hasFetchAllDirectoryProperty && result.hasOnDemandDirectoryProperty { break }
+        }
+        return result
     }
 
     enum CodingKeys: String, CodingKey {
