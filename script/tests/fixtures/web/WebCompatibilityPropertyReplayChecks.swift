@@ -167,34 +167,94 @@ extension Scenarios {
     }
 
     static func lateDirectoryReplayFailureIsolation() async throws {
-        let host = PageHost(html: "<p>Existing directories before the listener registers</p>")
-        defer { host.close() }
-        try await host.open()
-        _ = try await host.script(#"""
-        (() => {
-          const seen = window.lateDirectoryReplaySeen = [];
-          const names = ['brokenAlbum', 'healthyAlbum'];
-          window.__myWallpaperNotifyDirectoryFilesChanged(names[0], ['/first.png'], []);
-          window.__myWallpaperNotifyDirectoryFilesChanged(names[1], ['/second 🌊.webm'], []);
-          const listener = {
-            userDirectoryFilesAddedOrChanged(name, paths) {
-              seen.push([name, paths[0], this === listener]);
-              paths[0] = 'author edited its copy';
-              if (name === names[0]) throw Error('unavailable first album');
-            }
-          };
-          window.wallpaperRegisterPropertyListener(listener);
-        })()
-        """#)
-        try await host.waitUntil("window.lateDirectoryReplaySeen.length === 2",
-                                 label: "a failed registration replay does not swallow the second directory")
-        let passed = try await host.script(#"""
-          JSON.stringify(window.lateDirectoryReplaySeen) ===
-            JSON.stringify([['brokenAlbum', '/first.png', true], ['healthyAlbum', '/second 🌊.webm', true]])
-            && window.__myWallpaperDirectoryState.brokenAlbum[0] === '/first.png'
-        """#) as? Bool
-        expect(passed == true, "late listener keeps the committed directory order and isolated copies")
+        for mode in ["ordinary", "throw", "replace", "replace-and-throw", "away-and-back", "getter-replaces", "earlier-general-replaces", "same-owner-method"] {
+            let host = PageHost(html: #"""
+            <!doctype html>
+            <p>Photo album with two independently selected directories</p>
+            <ul id="seen"></ul>
+            """#)
+            defer { host.close() }
+            try await host.open()
+            _ = try await host.script("""
+            window.directoryReplayMode = '\(mode)';
+            \(directoryReplayOwnershipProbe)
+            """)
+            // Wait for the real registration queue to drain; a first correct
+            // count is not sufficient when the old batch may duplicate later.
+            try await host.waitUntil("""
+                window.directoryReplayReady === true && window.__myWallpaperPropertyReplayQueued === false
+                """, label: "the last album listener receives its queued replay: \(mode)")
+            let passed = try await host.script("window.verifyDirectoryReplay()") as? Bool
+            expect(passed == true, "each complete album replay belongs to its registered listener: \(mode)")
+        }
     }
+
+    static let directoryReplayOwnershipProbe = #"""
+    (() => {
+      const mode = window.directoryReplayMode;
+      const names = ['openingAlbum', 'selectedAlbum'];
+      const files = ['/Opening.png', '/Second 🌊.webm'];
+      const seen = [];
+      let replaced = false, getterReads = 0;
+      let receiverHonored = true;
+      window.directoryReplayReady = false;
+      window.__myWallpaperNotifyDirectoryFilesChanged(names[0], [files[0]], []);
+      window.__myWallpaperNotifyDirectoryFilesChanged(names[1], [files[1]], []);
+      const draw = (owner, name, paths, receiverIsCorrect) => {
+        seen.push([owner, name, paths[0]]);
+        receiverHonored &&= receiverIsCorrect;
+        const thumbnail = document.createElement('li');
+        thumbnail.textContent = owner + ':' + paths[0];
+        document.getElementById('seen').appendChild(thumbnail);
+        paths[0] = 'author edited the copy';
+        if (name === names[1]) window.directoryReplayReady = true;
+      };
+      const alternate = { userDirectoryFilesAddedOrChanged(name, paths) {
+        draw('B', name, paths, this === alternate);
+      }};
+      const listener = { userDirectoryFilesAddedOrChanged(name, paths) {
+        draw('A', name, paths, this === listener);
+        if (name !== names[0] || replaced) return;
+        replaced = true;
+        if (mode === 'replace' || mode === 'replace-and-throw' || mode === 'away-and-back') {
+          window.wallpaperRegisterPropertyListener(alternate);
+          if (mode === 'away-and-back') window.wallpaperRegisterPropertyListener(listener);
+        } else if (mode === 'same-owner-method') {
+          listener.userDirectoryFilesAddedOrChanged = function(nextName, nextPaths) {
+            draw('A2', nextName, nextPaths, this === listener);
+          };
+        }
+        if (mode === 'throw' || mode === 'replace-and-throw') throw Error('author first album');
+      }};
+      if (mode === 'getter-replaces') {
+        const original = listener.userDirectoryFilesAddedOrChanged;
+        Object.defineProperty(listener, 'userDirectoryFilesAddedOrChanged', {
+          get() {
+            if (++getterReads === 2) window.wallpaperRegisterPropertyListener(alternate);
+            return original;
+          }
+        });
+      }
+      if (mode === 'earlier-general-replaces') {
+        listener.applyGeneralProperties = () => window.wallpaperRegisterPropertyListener(alternate);
+      }
+      window.verifyDirectoryReplay = () => {
+        const first = [names[0], files[0]], second = [names[1], files[1]];
+        const A = ['A', ...first], B = ['B', ...first], B2 = ['B', ...second];
+        const expected = (mode === 'getter-replaces' || mode === 'earlier-general-replaces') ? [B, B2]
+          : mode === 'replace' || mode === 'replace-and-throw' ? [A, B, B2]
+          : mode === 'away-and-back' ? [A, A, ['A', ...second]]
+          : [A, [mode === 'same-owner-method' ? 'A2' : 'A', ...second]];
+        const state = window.__myWallpaperDirectoryState;
+        return receiverHonored
+          && JSON.stringify(seen) === JSON.stringify(expected)
+          && JSON.stringify([...document.getElementById('seen').children].map(node => node.textContent))
+             === JSON.stringify(expected.map(row => row[0] + ':' + row[2]))
+          && state[names[0]][0] === files[0] && state[names[1]][0] === files[1];
+      };
+      window.wallpaperRegisterPropertyListener(listener);
+    })()
+    """#
 
     static let directoryNotificationIsolationProbe = #"""
     (() => {

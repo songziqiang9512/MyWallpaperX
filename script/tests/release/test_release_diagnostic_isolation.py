@@ -470,7 +470,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 precondition(media.contains("applyWallpaperMediaVolume(node, wallpaperHostVolume())"))
                 precondition(media.contains("attachWallpaperMediaNodesFromRoot"))
                 precondition(interaction.contains("originalPlay.apply(this, args)"))
-                precondition(properties.contains("callback.call(listener, singleProperty)"))
+                precondition(properties.contains("wallpaperInvokeListener(callback, listener, [singleProperty])"))
                 precondition(properties.contains("myWallpaperSchedulePendingPropertyApply(80)"))
                 precondition(properties.contains("myWallpaperColorArrayCompatibleProperty(value)"))
                 let scripts = ["foundation": foundation, "logging": logging, "properties": properties,
@@ -553,6 +553,9 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                     "let firstDeliveredAudioSpectrum;")))
                 properties = properties[properties.index("  window.__myWallpaperStablePropertySignature ="):
                                         properties.index("  window.__myWallpaperApplyGeneralProperties =")]
+                invocation = next(line for line in foundation.splitlines()
+                                  if line.startswith("  const wallpaperInvokeListener ="))
+                properties = invocation + "\n" + properties
                 no_media_refresh = "const wallpaperRefreshMediaDemand = () => {}; const wallpaperScheduleMediaDemandRefresh = () => {};"
                 registration = no_media_refresh + foundation[
                     foundation.index("  let wallpaperPropertyListenerValue ="):

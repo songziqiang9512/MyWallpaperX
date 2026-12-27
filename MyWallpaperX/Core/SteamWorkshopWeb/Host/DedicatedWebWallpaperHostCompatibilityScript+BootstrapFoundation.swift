@@ -696,6 +696,7 @@ let webCompatibilityScriptBootstrapFoundation = #"""
   };
   const replayWallpaperPropertyListenerState = function(options) {
     const replayOptions = options || {};
+    const directoryReplayRevision = wallpaperPropertyListenerRevision;
     wallpaperRefreshMediaDemand();
     try {
       // user 属性应用门是 DOMContentLoaded（interactive），不是 window.load：
@@ -775,19 +776,20 @@ let webCompatibilityScriptBootstrapFoundation = #"""
       }
     } catch (_) {}
     try {
+      // A replacement already owns a replay of the complete directory state.
+      if (directoryReplayRevision !== wallpaperPropertyListenerRevision) return;
       const directoryState = window.__myWallpaperDirectoryState || {};
       if (typeof window.wallpaperPropertyListener.userDirectoryFilesAddedOrChanged === 'function') {
         for (const [propertyName, files] of Object.entries(directoryState)) {
+          if (directoryReplayRevision !== wallpaperPropertyListenerRevision) return;
           const safeFiles = Array.isArray(files) ? files.map((value) => String(value || '')) : [];
           if (safeFiles.length > 0) {
-            const revision = wallpaperPropertyListenerRevision;
             try {
-              window.wallpaperPropertyListener.userDirectoryFilesAddedOrChanged(propertyName, safeFiles);
-            } catch (_) {
-              // A new listener owns its own replay. A rejected directory
-              // otherwise must not swallow the remaining committed snapshots.
-              if (revision !== wallpaperPropertyListenerRevision) return;
-            }
+              const listener = window.wallpaperPropertyListener;
+              const callback = listener.userDirectoryFilesAddedOrChanged;
+              if (directoryReplayRevision !== wallpaperPropertyListenerRevision) return;
+              if (typeof callback === 'function') wallpaperInvokeListener(callback, listener, [propertyName, safeFiles]);
+            } catch (_) {}
           }
         }
       }
