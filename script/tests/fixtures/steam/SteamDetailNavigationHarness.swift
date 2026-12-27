@@ -1,4 +1,3 @@
-extension Notification.Name { static let appKitSelectItemRequested = Notification.Name("select") }
 import AppKit
 import Foundation
 import Combine
@@ -13,6 +12,7 @@ import Combine
 // Only external leaves (disk publication, Shell and preview networking) are
 // inert. Tests compile the production query, conversion, refresh and routing.
 @MainActor final class SteamWorkshopService {
+    // ACTUAL_WINDOW_NAVIGATION_CHANNEL
     enum Constants { static let detailBase = "https://steamcommunity.com/sharedfiles/filedetails/" }
     let steamWorkshopQueryClient: SteamWorkshopQueryClient
     let steamKitBrowseStore: SteamKitBrowseStore
@@ -559,14 +559,14 @@ import Combine
         downloadOrigin.source = .mySubscriptions
         downloadOrigin.selectedDownloadInspectorItem = detailed
         downloadOrigin.browserState = .loading
-        var selectedRoute: String?
-        let observer = NotificationCenter.default.addObserver(forName: .appKitSelectItemRequested,
-            object: nil, queue: nil) { note in
-                MainActor.assumeIsolated { selectedRoute = note.userInfo?["selectedItem"] as? String }
-            }
+        var selectedRoute: SteamWorkshopWindowDestination?
+        func recordRoutes(from owner: SteamWorkshopService) -> AnyCancellable {
+            owner.windowNavigationRequests.sink { selectedRoute = $0 }
+        }
+        let observer = recordRoutes(from: downloadOrigin)
         downloadOrigin.showAuthorWorkshop(for: detailed)
         guard case .downloads? = downloadOrigin.authorReturnContext?.destination else { preconditionFailure("Downloads origin lost") }
-        precondition(selectedRoute == "steamWorkshop", "Downloads entered after Subscriptions still hosts author pages in Workshop")
+        precondition(selectedRoute == .workshop, "Downloads entered after Subscriptions still hosts author pages in Workshop")
         downloadOrigin.browserState = .loaded
         downloadOrigin.showAuthorWorkshop(for: detailed)
         guard case .downloads? = downloadOrigin.authorReturnContext?.destination else { preconditionFailure("same-author reentry must preserve initial Downloads origin") }
@@ -575,7 +575,7 @@ import Combine
         downloadOrigin.isRefreshingBrowserFeed = true
         downloadOrigin.returnToDiscoveryBrowse()
         precondition(!downloadOrigin.isLoadingMoreBrowserItems && !downloadOrigin.isRefreshingBrowserFeed)
-        precondition(selectedRoute == "steamDownloads")
+        precondition(selectedRoute == .downloads)
         precondition(downloadOrigin.fetches == authorFetches && downloadOrigin.browserState == .idle,
             "returning to Downloads does not load an interrupted invisible browser page")
         downloadOrigin.selectedDownloadInspectorItem = detailed
@@ -587,25 +587,26 @@ import Combine
         downloadOrigin.source = .mySubscriptions
         downloadOrigin.showAuthorWorkshop(for: detailed)
         guard case .personal? = downloadOrigin.authorReturnContext?.destination else { preconditionFailure("Subscription origin lost") }
-        precondition(selectedRoute == "steamWorkshop", "a direct subscription author entry uses Workshop but remembers subscription origin")
+        precondition(selectedRoute == .workshop, "a direct subscription author entry uses Workshop but remembers subscription origin")
         downloadOrigin.returnToDiscoveryBrowse()
-        precondition(selectedRoute == "steamWorkshop" && downloadOrigin.source.isPersonal,
+        precondition(selectedRoute == .workshop && downloadOrigin.source.isPersonal,
             "Back restores personal content within the same Workshop host")
         downloadOrigin.selectedDownloadInspectorItem = detailed
         downloadOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: detailed, returningTo: .personal)
         guard case .personal? = downloadOrigin.authorReturnContext?.destination else { preconditionFailure("Workshop detail lost personal origin") }
         downloadOrigin.returnFromBrowseSubpage()
-        precondition(selectedRoute == "steamWorkshop" && downloadOrigin.source.isPersonal,
+        precondition(selectedRoute == .workshop && downloadOrigin.source.isPersonal,
             "a generic local inspector does not replace the explicit personal Workshop source")
         downloadOrigin.source = .featured
         downloadOrigin.selectedDownloadInspectorItem = detailed
         downloadOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: detailed, returningTo: .discovery)
         guard case .discovery? = downloadOrigin.authorReturnContext?.destination else { preconditionFailure("Workshop detail lost public origin") }
         downloadOrigin.returnFromBrowseSubpage()
-        precondition(selectedRoute == "steamWorkshop" && !downloadOrigin.source.isPersonal,
+        precondition(selectedRoute == .workshop && !downloadOrigin.source.isPersonal,
             "a generic local inspector does not replace the explicit public Workshop source")
 
         let externalOrigin = SteamWorkshopService(query)
+        let externalRoutes = recordRoutes(from: externalOrigin)
         let anonymous = SteamWorkshopService.unresolvedDownloadItem(id: brief.id, title: brief.title)
         precondition(anonymous.author.isEmpty && anonymous.categoryText == nil && anonymous.detailLoaded == nil
             && anonymous.authorProfileURL == nil && anonymous.authorWorkshopURL == nil && anonymous.previewAssetKind == .unknown)
@@ -693,6 +694,7 @@ import Combine
         // Public and personal sections reuse the real store snapshots. Author
         // navigation adds one bounded level, not another Shell page owner.
         let nested = SteamWorkshopService(query)
+        let nestedRoutes = recordRoutes(from: nested)
         nested.browserContentMode = .all
         nested.source = .recent
         nested.browserQuery = "public query"
@@ -705,7 +707,7 @@ import Combine
         nested.browserItems = [brief]; nested.browserState = .loaded; nested.hasMoreBrowserItems = true
         nested.currentBrowserScrollOffsetY = 312
         nested.showMySubscriptions()
-        precondition(nested.source == .mySubscriptions && selectedRoute == "steamWorkshop" && nested.canReturnFromBrowse)
+        precondition(nested.source == .mySubscriptions && selectedRoute == .workshop && nested.canReturnFromBrowse)
         precondition(nested.pendingBrowserScrollRestoreOffset == 0, "new personal entry requests the real top")
         nested.updateBrowserScrollMetrics(offsetY: 0, contentHeight: 2000, viewportHeight: 600)
         nested.consumePendingBrowserScrollRestoreOffset()
@@ -745,13 +747,13 @@ import Combine
             "query=\(nested.browserQuery)", "sort=\(nested.personalSort)", "filtersMatch=\(nested.facetFilters == filters)",
             "keyMatches=\(nested.steamKitBrowseStore.currentKey == personalKey)",
             "pending=\(String(describing: nested.pendingBrowserScrollRestoreOffset))", "current=\(nested.currentBrowserScrollOffsetY)",
-            "items=\(nested.browserItems.map(\.id))", "hasMore=\(nested.hasMoreBrowserItems)", "route=\(selectedRoute ?? "nil")"
+            "items=\(nested.browserItems.map(\.id))", "hasMore=\(nested.hasMoreBrowserItems)", "route=\(String(describing: selectedRoute))"
         ]
         FileHandle.standardError.write(Data(("NestedPersonalReturn " + returnFacts.joined(separator: " ") + "\n").utf8))
         precondition(nested.source == .myFavorites && !nested.browseContext.isAuthorWorkshop && nested.canReturnFromBrowse
             && nested.browserQuery == "personal query" && nested.personalSort == .fileSize && nested.facetFilters == filters
             && nested.steamKitBrowseStore.currentKey == personalKey && nested.pendingBrowserScrollRestoreOffset == 624
-            && nested.browserItems == [brief] && nested.hasMoreBrowserItems && selectedRoute == "steamWorkshop")
+            && nested.browserItems == [brief] && nested.hasMoreBrowserItems && selectedRoute == .workshop)
         nested.returnFromBrowseSubpage()
         precondition(nested.source == .recent && !nested.canReturnFromBrowse && nested.browserQuery == "public query"
             && nested.facetFilters == .none && nested.steamKitBrowseStore.currentKey == publicKey
@@ -785,7 +787,7 @@ import Combine
             && nested.retainedBrowseSections[.personal] == nil && nested.authorReturnContext == nil
             && nested.steamKitBrowseStore.currentKey == publicKey && nested.browserQuery == "public query",
             "real account publisher discards private snapshots and restores the original public feed on logout")
-        NotificationCenter.default.removeObserver(observer)
+        observer.cancel(); externalRoutes.cancel(); nestedRoutes.cancel()
         print("detail/navigation PASS: full metadata repair, optional fields, sharing, filter isolation, idempotency and restoration")
         await client.stop(shutdownTimeout: 0.1)
     }

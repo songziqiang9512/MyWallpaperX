@@ -20,6 +20,13 @@ class SteamLibraryInteractionTests(unittest.TestCase):
         ui = (ROOT / 'MyWallpaperX/App/DownloadTasksController.swift').read_text()
         navigation = (CORE / 'Browse/SteamWorkshopService+BrowseNavigation.swift').read_text()
         shell = (ROOT / 'MyWallpaperX/App/MainWindow/WallpaperLibraryWindowComposition.swift').read_text()
+        service = (CORE / 'SteamWorkshopService.swift').read_text()
+        channel = next(line.strip() for line in service.splitlines() if 'let windowNavigationRequests =' in line)
+        # This owner test is synchronous. Borrow the exact Shell receiver and
+        # omit only its queue hop; the native Shell still delivers on main.
+        route_start = shell.index('        steam.windowNavigationRequests.receive(on: DispatchQueue.main)')
+        route_end = shell.index('}.store(in: &subscriptions)', route_start) + len('}.store(in: &subscriptions)')
+        route = shell[route_start:route_end].replace('.receive(on: DispatchQueue.main)', '', 1)
         pages = (ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift').read_text()
         models = (CORE / 'SteamWorkshopModels.swift').read_text()
         records = (CORE / 'Library/SteamWorkshopService+LibraryRecords.swift').read_text()
@@ -29,7 +36,7 @@ class SteamLibraryInteractionTests(unittest.TestCase):
         harness = r'''
 import AppKit
 import Combine
-''' + method(models, 'nonisolated enum SteamWorkshopDownloadContentType:') + '\n' + method(support, 'enum SteamWorkshopDownloadStop {') + r'''
+''' + method(navigation, 'nonisolated enum SteamWorkshopWindowDestination:') + '\n' + method(models, 'nonisolated enum SteamWorkshopDownloadContentType:') + '\n' + method(support, 'enum SteamWorkshopDownloadStop {') + r'''
 nonisolated enum SceneProjectLoader {
 ''' + method(scene_project, '    static func scenePackageURL(') + r'''
 }
@@ -37,8 +44,8 @@ nonisolated enum SceneProjectLoader {
 enum Source { case featured, mySubscriptions; var isPersonal: Bool { self == .mySubscriptions } }
 enum Choice { case all, none }
 enum SteamWorkshopBrowseSection { case personal, discovery }
-extension Notification.Name { static let appKitSelectItemRequested = Notification.Name("select"); static let appKitRequestScrollToTopForCurrentSelection = Notification.Name("top") }
 @MainActor final class SteamWorkshopService {
+    // ACTUAL_WINDOW_NAVIGATION_CHANNEL
     static var current: SteamWorkshopService!
     static var shared: SteamWorkshopService { current! }
     let steamAuth = Auth()
@@ -143,7 +150,11 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
 ''' + method(pages, 'nonisolated enum WallpaperLibraryPage:') + r'''
 @MainActor final class WallpaperLibraryWindowComposition {
     let workspace = Workspace()
+    var subscriptions = Set<AnyCancellable>()
     let grid = Grid(), directory = Grid(), steamBrowserContent = Grid(), pixabayBrowserContent = Grid()
+    func wireWorkshopSelection() {
+        // ACTUAL_WORKSHOP_SELECTION_RECEIVER
+    }
     let onlineImages = OnlineGrid()
     struct OnlineGrid { func browser(for page: WallpaperLibraryPage) -> Grid? { nil } }
     var steam: SteamWorkshopService { .shared }
@@ -307,14 +318,12 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         shell.establishDirectoryReturnContext()
         var contextChanges = 0
         shell.onNavigationContextChanged = { contextChanges += 1 }
-        let observer = NotificationCenter.default.addObserver(forName: .appKitSelectItemRequested,
-            object: nil, queue: nil) { note in
-                MainActor.assumeIsolated {
-                    if let page = WallpaperLibraryPage(navigationSelectionKey: note.userInfo?["selectedItem"] as? String) {
-                        shell.navigate(to: page)
-                    }
-                }
-            }
+        shell.wireWorkshopSelection()
+        let foreign = SteamWorkshopService(root.appendingPathComponent("independent-workshop"))
+        let priorSelection = shell.selected
+        foreign.requestSteamWorkshopBrowserSelection()
+        precondition(shell.selected == priorSelection && shell.hasDirectoryReturnContext && contextChanges == 0,
+            "a second Workshop owner cannot navigate this Shell")
         service.requestSteamWorkshopBrowserSelection()
         precondition(shell.selected == .workshop && service.isBrowsingAuthorWorkshop)
         precondition(!shell.hasDirectoryReturnContext && contextChanges == 1,
@@ -353,7 +362,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         precondition(shell.selected == .workshop && service.source.isPersonal
             && service.browserSectionEntries == entriesBeforeSignedOut && shell.workspace.presentation.switchTargets == switchesBeforeSignedOut,
             "signed-out personal entry does not navigate, start authentication or mutate its source leaf")
-        NotificationCenter.default.removeObserver(observer)
+        shell.subscriptions.removeAll()
 
         shell.navigate(to: .downloads)
         let switchesBeforeReselect = shell.workspace.presentation.switchTargets.count
@@ -398,6 +407,8 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     }
 }
 '''
+        harness = harness.replace('// ACTUAL_WINDOW_NAVIGATION_CHANNEL', channel)
+        harness = harness.replace('// ACTUAL_WORKSHOP_SELECTION_RECEIVER', route)
         with tempfile.TemporaryDirectory(prefix='mwx-library-actions-', dir='/private/tmp') as folder:
             root = pathlib.Path(folder)
             source = root / 'Harness.swift'

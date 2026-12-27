@@ -1,5 +1,11 @@
 import Foundation
 
+/// Steam requests a shell destination, not a sidebar selection or a page
+/// lifecycle change. The shell still owns delivery and navigation.
+nonisolated enum SteamWorkshopWindowDestination: Equatable, Sendable {
+    case workshop, downloads
+}
+
 extension SteamWorkshopService {
     var canReturnFromBrowse: Bool { isBrowsingAuthorWorkshop || source.isPersonal }
 
@@ -158,7 +164,7 @@ extension SteamWorkshopService {
         switch destination {
         case .library(_, let restore): restore()
         case .downloads:
-            NotificationCenter.default.post(name: .appKitSelectItemRequested, object: nil, userInfo: ["selectedItem": "steamDownloads"])
+            windowNavigationRequests.send(.downloads)
         case .discovery, .personal:
             prepareForBrowserEntry()
             requestSteamWorkshopBrowserSelection()
@@ -372,12 +378,7 @@ extension SteamWorkshopService {
     }
 
     func requestSteamWorkshopBrowserSelection() {
-        NotificationCenter.default.post(
-            name: .appKitSelectItemRequested,
-            object: nil,
-            // Personal and author results share Workshop. The bounded return
-            // snapshots retain their source state without a second Shell page.
-            userInfo: ["selectedItem": "steamWorkshop"]
-        )
+        // Personal and author results share the Workshop host.
+        windowNavigationRequests.send(.workshop)
     }
 }

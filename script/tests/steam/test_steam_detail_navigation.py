@@ -166,7 +166,10 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                                     '    private func contentState() -> ContentState')
         with tempfile.TemporaryDirectory(prefix='mwx-detail-navigation-', dir='/private/tmp') as temporary:
             work = Path(temporary)
-            fragments = ['import AppKit\nimport Combine\nimport Foundation']
+            service = (CORE / 'SteamWorkshopService.swift').read_text()
+            channel = next(line.strip() for line in service.splitlines() if 'let windowNavigationRequests =' in line)
+            fragments = ['import AppKit\nimport Combine\nimport Foundation',
+                         method(nav, 'nonisolated enum SteamWorkshopWindowDestination:')]
             fragments += [method(models, start) for start in [
                 'nonisolated enum SteamWorkshopPreviewAssetKind',
                 'nonisolated struct SteamWorkshopDetailField', 'nonisolated struct SteamWorkshopBrowserItem']]
@@ -223,6 +226,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             actual.write_text('\n'.join(fragments))
             fixture = work/'SteamDetailNavigationHarness.swift'
             fixture.write_text((ROOT/'script/tests/fixtures/steam/SteamDetailNavigationHarness.swift').read_text()
+                .replace('// ACTUAL_WINDOW_NAVIGATION_CHANNEL', channel)
                 .replace('// ACTUAL_BROWSE_FEEDBACK', feedback)
                 .replace('// ACTUAL_GRID_STATE', method(controls, '    static func gridState(')))
             sources = [ROOT/'MyWallpaperX/Models/WallpaperReference.swift', ROOT/'MyWallpaperX/Models/WallpaperContent.swift',

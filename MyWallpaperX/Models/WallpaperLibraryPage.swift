@@ -29,18 +29,6 @@ nonisolated enum WallpaperLibraryPage: Hashable, Codable, Sendable {
     case playlists, favorites
     case playlist(UUID)
 
-    init?(navigationSelectionKey: String?) {
-        switch navigationSelectionKey {
-        case "steamWorkshop": self = .workshop
-        case "steamDownloads", "onlineDownloads": self = .downloads
-        case "onlineLibrary": self = .pixabay
-        case "wallhaven": self = .wallhaven
-        case "pixiv": self = .pixiv
-        case "staticImageLibrary": self = .images
-        default: return nil
-        }
-    }
-
     func title(playlistName: String? = nil) -> String {
         switch self {
         case .videos: return String(localized: "My Videos")

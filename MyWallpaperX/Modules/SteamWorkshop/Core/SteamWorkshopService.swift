@@ -10,6 +10,9 @@ import Combine
 final class SteamWorkshopService: ObservableObject {
     static let shared = SteamWorkshopService()
 
+    // Non-replaying requests stay scoped to this source instance.
+    let windowNavigationRequests = PassthroughSubject<SteamWorkshopWindowDestination, Never>()
+
     // MARK: - Browser feed state
 
     @Published var browserItems: [SteamWorkshopBrowserItem] = [] {

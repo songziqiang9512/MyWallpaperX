@@ -281,11 +281,12 @@ import Combine
                 guard let self, self.workspace.presentation.page == .workshop else { return }
                 self.steamBrowserContent.refreshLibraryActions()
             }.store(in: &subscriptions)
-        NotificationCenter.default.publisher(for: .appKitSelectItemRequested).receive(on: DispatchQueue.main)
-            .compactMap { WallpaperLibraryPage(navigationSelectionKey: $0.userInfo?["selectedItem"] as? String) }
-            .sink { [weak self] in self?.navigate(to: $0) }.store(in: &subscriptions)
-        NotificationCenter.default.publisher(for: .appOpenSettingsRequested).receive(on: DispatchQueue.main)
-            .sink { _ in SettingsWindowController.shared.showWindow() }.store(in: &subscriptions)
+        steam.windowNavigationRequests.receive(on: DispatchQueue.main).sink { [weak self] destination in
+            switch destination {
+            case .workshop: self?.navigate(to: .workshop)
+            case .downloads: self?.navigate(to: .downloads)
+            }
+        }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .wallpaperManagerDidResetToFreshInstallState).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.sidebar.resetSidebarState() }.store(in: &subscriptions)
         render()

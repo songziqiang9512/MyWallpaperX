@@ -62,9 +62,10 @@ class SteamQueryTests(unittest.TestCase):
         service = (CORE / 'SteamWorkshopService.swift').read_text()
         start = service.index('        store.didReconcileWrite =')
         hook = service[start:service.index('        return store', start)]
-        fixture = '''import Foundation
-extension Notification.Name { static let appKitSelectItemRequested = Notification.Name("select") }
+        channel = next(line.strip() for line in service.splitlines() if 'let windowNavigationRequests =' in line)
+        fixture = "import Combine\n" + method(navigation, 'nonisolated enum SteamWorkshopWindowDestination:') + "\n" + '''import Foundation
 @MainActor final class Projection {
+ // ACTUAL_WINDOW_NAVIGATION_CHANNEL
  let steamKitBrowseStore: SteamKitBrowseStore
  var personalSort = SteamWorkshopPersonalSort.fileSize
  var discoverySearchOrder = SteamWorkshopSearchOrder()
@@ -129,7 +130,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
  init(_ store: SteamKitBrowseStore) { steamKitBrowseStore = store }
 ''' + projection.replace('private func steamKitPostProcess', 'func steamKitPostProcess')\
     .replace('private func steamKitPersonalPostProcess', 'func steamKitPersonalPostProcess') + '\n' + reconcile + '\n' + display + '\n' + restoration + '\n}\n' + snapshot + '\ntypealias SteamWorkshopBrowserItem = Projection.MembershipItem\n' + store
-        fixture = fixture.replace('// MEMBERSHIP_HOOK', hook).replace('// SOURCE_ID_SEARCH_PARSER', search_parser + '\n' + creator_parser)
+        fixture = fixture.replace('// ACTUAL_WINDOW_NAVIGATION_CHANNEL', channel).replace('// MEMBERSHIP_HOOK', hook).replace('// SOURCE_ID_SEARCH_PARSER', search_parser + '\n' + creator_parser)
         fixture = fixture.replace('// ACTUAL_CONTINUATION', continuation).replace('// OBSERVED_COOLDOWN', cooldown)
         with tempfile.TemporaryDirectory(prefix='mwx-steam-queries-') as folder:
             folder = pathlib.Path(folder)
