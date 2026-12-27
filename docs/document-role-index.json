@@ -286,13 +286,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "Video原生动态锁屏与屏保的单组件、唯一发布、App接线及分阶段真实宿主验收完成后由稳定合同接管；Scene/Web屏保继续退役。",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-27",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b0e699efe5bc8dc6bbb9c75be1a761a4690ceb70d6c79035a04ed8bbef71a95e",
+        "sourceSHA256": "9666fc1cfed502fa4469c91017efd8428e221c7b232ac1baa82c3d8e26c32259",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核设置和资料库的屏保窗口呈现与当前源读取。",
-        "limitations": "源码与导航复核，验收范围沿屏保运行记录。"
+        "scope": "复核设置和资料库的屏保窗口呈现、当前源读取与共享发布回执的取消边界。",
+        "limitations": "源码与导航复核；Linux 的文件/租约/发布回执不等于原生 Apple 媒体、系统屏保或锁屏验证。"
       }
     },
     {

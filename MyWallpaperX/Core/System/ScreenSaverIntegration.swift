@@ -66,32 +66,23 @@ final class ScreenSaverIntegration: NSObject, ObservableObject {
     /// synchronously; a copy already inside FileManager may finish privately.
     func publish(_ input: PublicationInput, fillMode: String, playsOnBattery: Bool,
                  completion: @escaping @MainActor (Result<ScreenSaverConfiguration, Error>) -> Void) {
-        let request = begin(.publishing)
-        queue.async { [self] in
-            let result = Result {
-                try publish(input, fillMode: fillMode, playsOnBattery: playsOnBattery, request: request)
-            }
-            complete(request, result: result, configuration: try? result.get(), completion: completion)
+        enqueuePublication(.publishing, completion: completion) {
+            try $0.publish(input, fillMode: fillMode, playsOnBattery: playsOnBattery, request: $1)
         }
     }
 
     /// Fill/battery edits retain the existing immutable generation and lease.
     func updateOptions(fillMode: String, playsOnBattery: Bool,
                        completion: @escaping @MainActor (Result<ScreenSaverConfiguration, Error>) -> Void) {
-        let request = begin(.publishing)
-        queue.async { [self] in
-            let result = Result {
-                let root = try rootURL()
-                guard let current = try readConfiguration(in: root), let content = current.content else {
-                    throw Failure.message(String(localized: "No usable video is saved yet. Choose a video first."))
-                }
-                try requireReadableMedia(content, in: root)
-                let value = ScreenSaverConfiguration(content: content, fillMode: fillMode,
-                                                      playsOnBattery: playsOnBattery)
-                try commit(value, in: root, request: request)
-                return value
+        enqueuePublication(.publishing, completion: completion) { owner, request in
+            let root = try owner.rootURL()
+            guard let current = try owner.readConfiguration(in: root), let content = current.content else {
+                throw Failure.message(String(localized: "No usable video is saved yet. Choose a video first."))
             }
-            complete(request, result: result, configuration: try? result.get(), completion: completion)
+            try owner.requireReadableMedia(content, in: root)
+            let value = ScreenSaverConfiguration(content: content, fillMode: fillMode, playsOnBattery: playsOnBattery)
+            try owner.commit(value, in: root, request: request)
+            return value
         }
     }
 
@@ -107,9 +98,16 @@ final class ScreenSaverIntegration: NSObject, ObservableObject {
     }
 
     func clear(completion: @escaping @MainActor (Result<ScreenSaverConfiguration, Error>) -> Void = { _ in }) {
-        let request = begin(.clearing)
+        enqueuePublication(.clearing, completion: completion) { try $0.clear(request: $1) }
+    }
+
+    private func enqueuePublication(_ activity: Activity,
+        completion: @escaping @MainActor (Result<ScreenSaverConfiguration, Error>) -> Void,
+        operation: @escaping @Sendable (ScreenSaverIntegration, UInt64) throws -> ScreenSaverConfiguration
+    ) {
+        let request = begin(activity)
         queue.async { [self] in
-            let result = Result { try clear(request: request) }
+            let result = Result { try operation(self, request) }
             complete(request, result: result, configuration: try? result.get(), completion: completion)
         }
     }

@@ -268,6 +268,27 @@ private nonisolated final class CopyController: @unchecked Sendable {
         checks["OptionsRetainGenerationWithoutReadingDeletedSource"] = edited.content?.mediaGeneration == first.content?.mediaGeneration
             && edited.publicationID != first.publicationID && edited.fillMode == "aspectFit" && edited.playsOnBattery
 
+        phase = "cancel after committed configuration but before its callback"
+        let observation = Receipt<Bool>()
+        let afterCommit = NotificationCenter.default.addObserver(forName: ScreenSaverConfiguration.changedNotification,
+            object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated {
+                guard let bytes = try? currentData(root),
+                      let committed = try? JSONDecoder().decode(ScreenSaverConfiguration.self, from: bytes),
+                      committed.content?.title == "committed before cancel", observation.count == 0 else { return }
+                observation.receive(.success(owner.configuration == edited))
+                owner.cancel()
+            }
+        }
+        let retained = begin(owner, .init(videoURL: second, title: "committed before cancel"))
+        let retainedResult = await retained.value()
+        NotificationCenter.default.removeObserver(afterCommit)
+        let retainedValue = try JSONDecoder().decode(ScreenSaverConfiguration.self, from: currentData(root))
+        let observedOldConfiguration = observation.count == 1 ? try? await observation.value().get() : nil
+        checks["CommittedConfigurationSurvivesCancellationBeforeItsCallback"] = observedOldConfiguration == true
+            && wasCancelled(retainedResult) && retained.count == 1 && owner.configuration == retainedValue
+            && retainedValue.content?.title == "committed before cancel" && owner.activity == .idle
+
         let beforeCancel = try currentData(root)
         phase = "cancel already-started copy"
         do {

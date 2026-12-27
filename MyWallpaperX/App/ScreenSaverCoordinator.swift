@@ -53,14 +53,18 @@ public final class ScreenSaverCoordinator: ObservableObject {
         preparation = Task { [weak self] in
             guard let self else { completion(.failure(CocoaError(.userCancelled))); return }
             do {
-                if prepareSharedStorage { try await self.prepareStorage(request: request) }
-                else { try self.check(request) }
+                if prepareSharedStorage {
+                    try await self.awaitPublication(request: request, self.integration.prepareSharedStorage)
+                }
+                try self.check(request)
                 // Explicit preparation delivers earlier disk facts before reuse.
                 let reuseMedia = optionsOnly && previous.mode == accepted.mode && previous.reference == accepted.reference
                     && accepted.reference != nil
                     && self.integration.configuration?.content?.sourceIdentity == accepted.reference?.storageKey
                 if reuseMedia {
-                    _ = try await self.updateOptions(accepted, request: request)
+                    _ = try await self.awaitPublication(request: request) {
+                        self.integration.updateOptions(fillMode: accepted.fillMode, playsOnBattery: accepted.playsOnBattery, completion: $0)
+                    }
                 } else {
                     guard let reference = accepted.reference else {
                         throw Failure.message(accepted.mode == .followDesktop
@@ -70,7 +74,9 @@ public final class ScreenSaverCoordinator: ObservableObject {
                     let resolved = try self.resolveInput(reference)
                     defer { withExtendedLifetime(resolved) {} }
                     try self.check(request)
-                    _ = try await self.publish(resolved.input, preferences: accepted, request: request)
+                    _ = try await self.awaitPublication(request: request) {
+                        self.integration.publish(resolved.input, fillMode: accepted.fillMode, playsOnBattery: accepted.playsOnBattery, completion: $0)
+                    }
                 }
                 try self.check(request)
                 self.isPreparing = false
@@ -149,30 +155,12 @@ public final class ScreenSaverCoordinator: ObservableObject {
               workspace?.presentation.canEditCollections == true else { throw CocoaError(.userCancelled) }
     }
 
-    private func prepareStorage(request: UInt64) async throws {
-        try check(request)
-        try await withCheckedThrowingContinuation { continuation in
-            integration.prepareSharedStorage { continuation.resume(with: $0) }
-        }
-        try check(request)
-    }
-
-    private func publish(_ input: ScreenSaverIntegration.PublicationInput, preferences: ScreenSaverPreferences,
-                         request: UInt64) async throws -> ScreenSaverConfiguration {
+    private func awaitPublication<Value: Sendable>(request: UInt64,
+        _ begin: (@escaping @MainActor (Result<Value, Error>) -> Void) -> Void
+    ) async throws -> Value {
         try check(request)
         return try await withCheckedThrowingContinuation { continuation in
-            integration.publish(input, fillMode: preferences.fillMode, playsOnBattery: preferences.playsOnBattery) {
-                continuation.resume(with: $0)
-            }
-        }
-    }
-
-    private func updateOptions(_ preferences: ScreenSaverPreferences, request: UInt64) async throws -> ScreenSaverConfiguration {
-        try check(request)
-        return try await withCheckedThrowingContinuation { continuation in
-            integration.updateOptions(fillMode: preferences.fillMode, playsOnBattery: preferences.playsOnBattery) {
-                continuation.resume(with: $0)
-            }
+            begin { continuation.resume(with: $0) }
         }
     }
 
