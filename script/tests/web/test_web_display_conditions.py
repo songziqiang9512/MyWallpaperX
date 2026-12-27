@@ -352,6 +352,24 @@ enum Harness {
             && SteamWorkshopService.evaluateWebDisplayCondition("false && enabled.value === true", inputs: prepared) == false
             && SteamWorkshopService.evaluateWebDisplayCondition("false && mode.value ==== 1", inputs: prepared)
             && tokenize("false && mode.value ==== 1") == nil
+        let unicodeToken = "\u{0D4E}"
+        let unicodeSupplementaryToken = "\u{111C2}"
+        let unicodeInputs = SteamWorkshopService.WebDisplayConditionInputs(values: [
+            unicodeToken: .bool(true), unicodeSupplementaryToken: .bool(true), "showclock": .bool(true),
+            "clockstyle": .string("digital"), "clockopacity": .number(0.6),
+        ], comboTextValues: [:])
+        result["ordinaryAndUnicodeIdentifierLookup"] = shown(
+            "showclock.value && clockstyle.value != 'analog' && clockopacity.value > 0", unicodeInputs
+        ) && [unicodeToken, unicodeSupplementaryToken].allSatisfy { key in
+            [" ", "\u{00A0}", "\u{202F}"].allSatisfy { space in
+                // These are accepted as a single Swift Character with apparent
+                // whitespace. Keep original trimming and dependency identity.
+                let condition = key + space + "== true"
+                let program = SteamWorkshopService.WebDisplayConditionProgram(condition)
+                return shown(condition, unicodeInputs) && program.evaluate(inputs: unicodeInputs)
+                    && program.referencedPropertyKeys == [key]
+            }
+        }
         result["largeNumberComparisonDoesNotTrap"] = SteamWorkshopService.WebDisplayConditionProgram(
             "large.value != 'ordinary'"
         ).evaluate(inputs: large) && SteamWorkshopService.WebDisplayConditionProgram(
@@ -629,6 +647,7 @@ class WebDisplayConditionTests(unittest.TestCase):
             "strictEqualityKeepsTypeAndOriginalString",
             "malformedAndJoinedOperatorsStayUnsupported", "operatorFilterStillChecksQuotedText",
             "operatorAdmissionPreservesASCIIAndFallbackBoundaries",
+            "ordinaryAndUnicodeIdentifierLookup",
         ]:
             with self.subTest(name=name):
                 self.assertTrue(result[name])

@@ -173,11 +173,11 @@ extension SteamWorkshopService {
         }
 
         private func resolveIdentifier(_ identifier: String) -> WebDisplayConditionValue {
-            let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = Self.trimmedIdentifier(identifier)
             if trimmed == "true" { return .bool(true) }
             if trimmed == "false" { return .bool(false) }
 
-            let reference = Self.propertyReference(trimmed)
+            let reference = Self.reference(fromTrimmedIdentifier: trimmed)
             guard let value = values[reference.key] else {
                 return .undefined
             }
@@ -197,7 +197,20 @@ extension SteamWorkshopService {
         }
 
         static func propertyReference(_ identifier: String) -> (key: String, isText: Bool) {
-            let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+            reference(fromTrimmedIdentifier: trimmedIdentifier(identifier))
+        }
+
+        private static func trimmedIdentifier(_ identifier: String) -> String {
+            // The common ASCII token has no surrounding whitespace. A
+            // Unicode letter plus a space can be one Character; its ICU
+            // trimming must still use the original path.
+            let plain = identifier.utf8.withContiguousStorageIfAvailable { bytes in
+                bytes.allSatisfy { $0 > 32 && $0 < 127 }
+            } == true
+            return plain ? identifier : identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        private static func reference(fromTrimmedIdentifier trimmed: String) -> (key: String, isText: Bool) {
             if trimmed.hasSuffix(".value") {
                 return (String(trimmed.dropLast(".value".count)), false)
             } else if trimmed.hasSuffix(".text") {
