@@ -641,7 +641,7 @@ extension AppKitSettingsContainerView {
                   let preset = SceneQualityPreset(rawValue: rawValue) else { return }
             sceneFPSField.abortEditing()
             preset.apply(to: &quality)
-            saveEditedQuality(quality, previousPreparation: previousPreparation)
+            saveEditedQuality(quality, previousPreparation: previousPreparation, reapplySavedRequest: true)
             refreshQualityControls()
             return
         }
@@ -677,14 +677,19 @@ extension AppKitSettingsContainerView {
     @objc private func restoreDefaultQuality() {
         sceneFPSField.abortEditing()
         webFPSField.abortEditing()
-        saveEditedQuality(.defaults, previousPreparation: PlaybackQualityPreference.current.scene.preparationQuality)
+        saveEditedQuality(.defaults, previousPreparation: PlaybackQualityPreference.current.scene.preparationQuality,
+                          reapplySavedRequest: true)
         refreshQualityControls()
     }
 
-    private func saveEditedQuality(_ quality: PlaybackQualityPreference, previousPreparation: SceneRenderQuality) {
+    private func saveEditedQuality(_ quality: PlaybackQualityPreference, previousPreparation: SceneRenderQuality,
+                                   reapplySavedRequest: Bool = false) {
         qualityControls.apply(quality)
         if previousPreparation != quality.scene.preparationQuality {
             dependency.actions.reapplyEditedSceneQuality()
+        } else if reapplySavedRequest, qualityControls.preparation()?.satisfies(quality.scene) == false {
+            // An explicit full request can also apply a previously saved but still pending quality.
+            dependency.actions.reapplySceneQuality()
         }
     }
 

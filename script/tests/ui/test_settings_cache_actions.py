@@ -56,6 +56,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
         for marker, signature in (
             ("// ACTUAL_SCENE_POST_PROCESSING_MENU", "    func refreshScenePostProcessingMenu("),
             ("// ACTUAL_SCENE_REAPPLY_TITLE", "    func refreshSceneQualityReapplyTitle("),
+            ("// ACTUAL_SCENE_DISPLAY_READOUT_NAMES", "    static func sceneDisplayReadoutNames("),
             ("// ACTUAL_RENDER_READOUTS", "    func refreshSceneRenderReadouts("),
             ("// ACTUAL_RASTER_SAMPLE_READOUT", "    private func refreshSceneRasterSampleReadout("),
             ("// ACTUAL_RENDER_READOUT_TITLE", "    private func sceneRenderReadoutTitle("),

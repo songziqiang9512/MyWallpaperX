@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-26",
+      "lastReviewed": "2026-12-27",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6096e104aa69589f909a9a39fad87e46672f302227d2635d8a1605a5b42243d2",
+        "sourceSHA256": "70bfedfd4d8f8df2227a3f767067983fdd281e56b30feba573d397555d6481f0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对质量请求与便携导出、导入计划、恢复字段及实际提交的职责。",
-        "limitations": "仅核对变更涉及的路径和职责，不证明运行性能。"
+        "scope": "核对显式完整质量预设及复位的同源重试边界、同名显示的逐屏回执区分和原导航。",
+        "limitations": "仅核对变更涉及的设置及回执路径与职责，不证明 macOS 实际播放或性能。"
       }
     },
     {

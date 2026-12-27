@@ -17,6 +17,26 @@ extension AppKitSettingsContainerView {
         return label
     }
 
+    static func sceneDisplayReadoutNames(_ rows: [(displayID: UInt32, name: String?)]) -> [String] {
+        func displayIdentity(_ id: UInt32) -> String {
+            String(localized: "Display \(id.formatted())", table: "SceneQuality")
+        }
+        let names = rows.map { $0.name ?? displayIdentity($0.displayID) }
+        guard names.count > 1 else { return names }
+        var seen = Set<String>()
+        var repeated = Set<String>()
+        for name in names where !seen.insert(name).inserted {
+            repeated.insert(name)
+        }
+        guard !repeated.isEmpty else { return names }
+        let qualified = zip(rows, names).map { row, name in
+            row.name != nil && repeated.contains(name)
+                ? "\(name) · \(displayIdentity(row.displayID))" : name
+        }
+        // A display name may itself resemble a qualified label. IDs remain distinct.
+        return Set(qualified).count == qualified.count ? qualified : rows.map { displayIdentity($0.displayID) }
+    }
+
     func refreshSceneRenderReadouts(_ requested: SceneRenderQuality = PlaybackQualityPreference.current.scene) {
         let displays = qualityControls.displays()
         let preparation = qualityControls.preparation()
@@ -27,9 +47,9 @@ extension AppKitSettingsContainerView {
                 ($0.deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] as? NSNumber)?.uint32Value == display.displayID
             }
         }
-        let names = zip(displays, displayScreens).map { display, screen in
-            screen?.localizedName ?? String(localized: "Display \(display.displayID.formatted())", table: "SceneQuality")
-        }
+        let names = Self.sceneDisplayReadoutNames(zip(displays, displayScreens).map { display, screen in
+            (display.displayID, screen?.localizedName)
+        })
         let waiting = String(localized: "Awaiting render result", table: "SceneQuality")
         refreshSceneRasterSampleReadout(displays, names: names, waiting: waiting,
             pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false,

@@ -170,6 +170,7 @@ extension Notification.Name {
     // ACTUAL_SETTINGS_OBSERVER
     // ACTUAL_SCENE_POST_PROCESSING_MENU
     // ACTUAL_SCENE_REAPPLY_TITLE
+    // ACTUAL_SCENE_DISPLAY_READOUT_NAMES
     // ACTUAL_RENDER_READOUTS
     // ACTUAL_RASTER_SAMPLE_READOUT
     // ACTUAL_RENDER_READOUT_TITLE
@@ -212,9 +213,11 @@ extension Notification.Name {
         settings.loopPlayback = false; settings.sequentialPlayback = true; settings.autoSwitchEnabled = true
         var timerRefreshes = 0
         var coldEdits: [SceneRenderQuality] = []
+        var reappliedRequests: [PlaybackQualityPreference] = []
         var actions = AppSettingsActions()
         actions.refreshAutoSwitchTimerIfNeeded = { timerRefreshes += 1 }
         actions.reapplyEditedSceneQuality = { coldEdits.append(PlaybackQualityPreference.current.scene.preparationQuality) }
+        actions.reapplySceneQuality = { reappliedRequests.append(PlaybackQualityPreference.current) }
         let dependency = AppSettingsPanelDependency(settings: settings, actions: actions)
         let view = AppKitSettingsContainerView(dependency)
         let window = NSWindow(contentRect: .init(x: 14000, y: 14000, width: 360, height: 160),
@@ -472,6 +475,7 @@ extension Notification.Name {
         let standardTitle = button.title
         let daemon = SceneDaemonClient.shared
         let editsBeforeHotControls = coldEdits.count
+        let reappliesBeforeHotControls = reappliedRequests.count
         daemon.activePreparedRenderQuality = PlaybackQualityPreference.current.scene.preparationQuality
         NSScreen.screens.append(.init(maximumPotentialExtendedDynamicRangeColorComponentValue: 3))
         view.refreshQualityControls()
@@ -490,6 +494,7 @@ extension Notification.Name {
             && coldEdits.count == editsBeforeHotControls + 1 && coldEdits.last?.shadows == .low
         _ = shadows.sendAction(shadows.action, to: view)
         checks["native-unchanged-cold-selection-does-not-apply-again"] = coldEdits.count == editsBeforeHotControls + 1
+            && reappliedRequests.count == reappliesBeforeHotControls
         daemon.activePreparedRenderQuality = PlaybackQualityPreference.current.scene.preparationQuality
         NotificationCenter.default.post(name: .sceneDaemonPreparedQualityDidChange, object: daemon)
         pump()
@@ -503,6 +508,28 @@ extension Notification.Name {
             ($0.deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] as? NSNumber)?.uint32Value
         })
         let testDisplays = Array((101...200).lazy.map(UInt32.init).filter { !realDisplays.contains($0) }.prefix(3))
+        let displayIdentity = testDisplays.map {
+            String(localized: "Display \($0.formatted())", table: "SceneQuality")
+        }
+        let namesForDisplays = AppKitSettingsContainerView.sceneDisplayReadoutNames
+        let identicalNames: [(displayID: UInt32, name: String?)] = [
+            (testDisplays[0], "Twin monitor"), (testDisplays[1], "Twin monitor"), (testDisplays[2], "Other monitor"),
+        ]
+        let qualifiedNames = namesForDisplays(identicalNames)
+        checks["native-quality-readout-same-screen-names-retain-distinct-display-identities"] =
+            qualifiedNames == ["Twin monitor · \(displayIdentity[0])", "Twin monitor · \(displayIdentity[1])", "Other monitor"]
+            && namesForDisplays(Array(identicalNames.reversed())) == Array(qualifiedNames.reversed())
+        checks["native-quality-readout-known-and-unknown-distinct-names-unchanged"] =
+            namesForDisplays([(testDisplays[0], "Built-in"), (testDisplays[1], "External"), (testDisplays[2], nil)])
+                == ["Built-in", "External", displayIdentity[2]]
+            && namesForDisplays([(testDisplays[0], "Built-in")]) == ["Built-in"]
+            && namesForDisplays([]).isEmpty
+        checks["native-quality-readout-known-name-colliding-with-unknown-display-distinguished"] =
+            namesForDisplays([(testDisplays[0], displayIdentity[1]), (testDisplays[1], nil)])
+                == ["\(displayIdentity[1]) · \(displayIdentity[0])", displayIdentity[1]]
+        checks["native-quality-readout-qualified-name-collision-keeps-distinct-ids"] =
+            namesForDisplays([(testDisplays[0], "Twin"), (testDisplays[1], "Twin"),
+                              (testDisplays[2], "Twin · \(displayIdentity[0])")]) == displayIdentity
         daemon.activeRasterDisplayStatuses = [
             .init(displayID: testDisplays[0], samples: 1, fallback: .compatiblePathUnavailable),
             .init(displayID: testDisplays[1], samples: 4),
@@ -879,6 +906,52 @@ extension Notification.Name {
         }
         checks["native-four-preset-actions-save-once-each"] =
             Array(requests.requests.dropFirst(previousPresetSaves)) == [25, 30, 30, 60]
+
+        let savedUltra = PlaybackQualityPreference.current
+        let priorColdEdits = coldEdits.count
+        let priorReapplied = reappliedRequests.count
+        let priorFullRequests = requests.requests.count
+        daemon.activePreparedRenderQuality = .init(shadows: .low)
+        view.refreshQualityControls()
+        _ = presets.sendAction(presets.action, to: view)
+        checks["native-explicit-unchanged-preset-reapplies-unadopted-saved-quality"] =
+            PlaybackQualityPreference.current == savedUltra && reappliedRequests.count == priorReapplied + 1
+            && reappliedRequests.last == savedUltra && coldEdits.count == priorColdEdits
+        daemon.activePreparedRenderQuality = savedUltra.scene
+        view.refreshQualityControls()
+        _ = presets.sendAction(presets.action, to: view)
+        daemon.activePreparedRenderQuality = nil
+        view.refreshQualityControls()
+        _ = presets.sendAction(presets.action, to: view)
+        checks["native-explicit-unchanged-preset-does-not-restart-matched-or-unconfirmed-preparation"] =
+            PlaybackQualityPreference.current == savedUltra && reappliedRequests.count == priorReapplied + 1
+            && coldEdits.count == priorColdEdits && requests.requests.count == priorFullRequests + 3
+
+        PlaybackQualityPreference.defaults.write(to: .standard)
+        daemon.activePreparedRenderQuality = .init(shadows: .low)
+        view.refreshQualityControls()
+        _ = NSApp.sendAction(NSSelectorFromString("restoreDefaultQuality"), to: view, from: nil)
+        checks["native-explicit-default-reset-reapplies-unadopted-saved-defaults"] =
+            PlaybackQualityPreference.current == .defaults && reappliedRequests.count == priorReapplied + 2
+            && reappliedRequests.last == .defaults && coldEdits.count == priorColdEdits
+        var compatible = PlaybackQualityPreference.defaults.scene
+        compatible.shadows = .low
+        daemon.activeRenderPreparation = .init(quality: compatible, inPlaceShadowSupport: .enabledTiers)
+        view.refreshQualityControls()
+        _ = NSApp.sendAction(NSSelectorFromString("restoreDefaultQuality"), to: view, from: nil)
+        checks["native-explicit-default-reset-keeps-compatible-in-place-preparation"] =
+            PlaybackQualityPreference.current == .defaults && reappliedRequests.count == priorReapplied + 2
+            && coldEdits.count == priorColdEdits && requests.requests.count == priorFullRequests + 5
+
+        daemon.activePreparedRenderQuality = PlaybackQualityPreference.defaults.scene
+        view.refreshQualityControls()
+        presets.selectItem(at: presets.indexOfItem(withRepresentedObject: "low"))
+        _ = presets.sendAction(presets.action, to: view)
+        checks["native-changed-preset-keeps-the-existing-edited-quality-route"] =
+            SceneQualityPreset.matching(PlaybackQualityPreference.current) == .low
+            && coldEdits.count == priorColdEdits + 1
+            && coldEdits.last == PlaybackQualityPreference.current.scene.preparationQuality
+            && reappliedRequests.count == priorReapplied + 2
 
         let locale = UserDefaults.standard.string(forKey: "AppleLocale")
         let separator = locale == "de_DE" ? "," : "."
