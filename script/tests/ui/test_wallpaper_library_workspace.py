@@ -108,6 +108,13 @@ class WallpaperLibraryWorkspaceTests(unittest.TestCase):
                 if line.startswith('AVAILABILITY PREPARATIONS ')
                 for name, count in [line.removeprefix('AVAILABILITY PREPARATIONS ').split()]}
             self.assertEqual(refresh_costs, {'shared': 1, 'distinct': 2, 'reentered': 2, 'readiness': 1, 'alias': 1, 'bad-alias': 2}, run.stderr)
+            edit_costs = {name: int(count) for line in run.stderr.splitlines()
+                if line.startswith('MEMBER EDIT PREPARATIONS ')
+                for name, count in [line.removeprefix('MEMBER EDIT PREPARATIONS ').split()]}
+            self.assertEqual(edit_costs, {'single': 1, 'shared': 1, 'different-query': 2,
+                'different-page': 1, 'search': 2, 'locale-name': 2, 'changed-catalog': 2,
+                'alias': 1, 'bad-alias': 2, 'deleted': 0}, run.stderr)
+            print(json.dumps({'memberEditPreparations': edit_costs}, sort_keys=True))
             print(json.dumps({'catalogPreparations': preparations}, sort_keys=True))
             for scope, pages, count in preparations:
                 with self.subTest(scope=scope, pages=pages):

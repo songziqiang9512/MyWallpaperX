@@ -533,6 +533,8 @@ struct WorkspacePause { let isUserPaused: Bool }
                 && receipt?.0.entries == [.init(reference: video, runtime: .video, isPlayable: true, resourceRevision: "v1"),
                                            .init(reference: other, runtime: .video, isPlayable: false)]
         }
+        checks.merge(try runWorkspaceMemberEditPairChecks(store: store, epoch: initial.resetEpoch, defaults: defaults),
+            uniquingKeysWith: { _, newer in newer })
         checks.merge(try runWorkspaceAvailabilityReuseChecks(store: store, epoch: initial.resetEpoch, defaults: defaults),
             uniquingKeysWith: { _, newer in newer })
         checks.merge(try await runWorkspaceRotationSourceChecks(root: database.deletingLastPathComponent()), uniquingKeysWith: { _, newer in newer })
@@ -862,6 +864,119 @@ struct WorkspacePause { let isUserPaused: Bool }
             && updates.first?.0.entries.last == entries[2] && updates.last?.0.entries.last == expectedAbsent
             && updates.first?.0.entries.first?.resourceRevision == "current"
             && updates.last?.0.entries.first(where: { $0.reference == workshop }) == expectedPending
+    }
+    return checks
+}
+
+@MainActor private func runWorkspaceMemberEditPairChecks(store: UserCollectionsStore, epoch: UUID,
+                                                        defaults: UserDefaults) throws -> [String: Bool] {
+    let video = WallpaperReference(provider: .videoLibrary, sourceID: "paired-edits-video")
+    let web = WallpaperReference(provider: .steamWorkshop, sourceID: "paired-edits-web")
+    let backing = WallpaperReference(provider: .pixabay, sourceID: "paired-edits-backing")
+    let unknown = WallpaperReference(provider: .wallhaven, sourceID: "paired-edits-unknown")
+    func item(_ id: WallpaperReference, _ kind: WallpaperMediaKind, _ revision: String) -> WallpaperContentItem {
+        .init(reference: id, providerReference: id, locator: .init(mediaKind: kind),
+              title: revision, kind: kind, publishedAvailability: .available, capabilities: [.inspect, .play],
+              metadata: .init(resourceRevision: revision), acquisition: .idle, update: .idle, aliases: [])
+    }
+
+    var checks: [String: Bool] = [:]
+    for name in ["single", "shared", "different-query", "different-page", "search", "locale-name", "changed-catalog", "alias", "bad-alias", "deleted"] {
+        let manager = WallpaperManager()
+        let playlist = WallpaperPlaylist(name: "Membership edit", sidebarRank: 0)
+        let another = WallpaperPlaylist(name: "Other source", sidebarRank: 1)
+        let page = WallpaperLibraryPage.playlist(playlist.id)
+        let source = WallpaperPlaybackSequence.Source.page(page)
+        let when = Date(timeIntervalSinceReferenceDate: 50)
+        let references = [video, name == "alias" || name == "bad-alias" ? backing : web, unknown]
+        let aliases: [WallpaperReferenceAlias]
+        switch name {
+        case "alias": aliases = [.init(alias: backing, canonical: web, proof: .publishedDownload)]
+        case "bad-alias": aliases = [.init(alias: backing, canonical: web, proof: .publishedDownload),
+                                     .init(alias: backing, canonical: video, proof: .publishedDownload)]
+        default: aliases = []
+        }
+        let active = UserCollectionsSnapshot(revision: 1, resetEpoch: epoch, playlists: [playlist, another],
+            members: references.enumerated().map { .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: when) },
+            favorites: [], recent: [], aliases: aliases, locators: [])
+        let workspace = WallpaperLibraryWorkspace(startup: .ready(store: store, snapshot: active), manager: manager,
+            images: SILService(), steam: SteamWorkshopService(), pixabay: PixabayService(), defaults: defaults)
+        let committedEntries: [WallpaperPlaybackSequence.Entry] = [
+            .init(reference: video, runtime: .video, isPlayable: true),
+            .init(reference: references[1], runtime: .web, isPlayable: true),
+            .init(reference: unknown, runtime: .systemStill, isPlayable: true, resourceRevision: "previous-committed"),
+        ]
+        let pendingEntries: [WallpaperPlaybackSequence.Entry] = [
+            committedEntries[0], .init(reference: web, runtime: .web, isPlayable: true),
+            .init(reference: unknown, runtime: .systemStill, isPlayable: true, resourceRevision: "previous-pending"),
+        ]
+        let query = WallpaperLibraryQueryState(search: name == "search" ? "current" : "",
+                                               sort: name == "locale-name" ? .name : .sourceOrder)
+        var pendingQuery = query
+        if name == "different-query" { pendingQuery.providers = [.steamWorkshop] }
+        let first = try WallpaperPlaybackSequence.Snapshot(source: source, revision: 0, entries: committedEntries, sourceQuery: query)
+        let second = try WallpaperPlaybackSequence.Snapshot(source: name == "different-page" ? .page(.playlist(another.id)) : source,
+            revision: 0, entries: pendingEntries, sourceQuery: pendingQuery)
+        // Only feed the malformed relationships into the edit under test;
+        // the two captured owners represent already accepted playback.
+        if name == "bad-alias" { manager.libraryPlaybackDispatcher = { _ in true } }
+        let committedTicket = manager.requestLibraryPlayback(reference: name == "alias" ? backing : video, from: first, cause: .restore)!
+        // Use the real transaction for committing and staging, but leave the
+        // next acknowledgement held while the real Workspace edits membership.
+        manager.presentPreparedTarget()
+        let pendingTicket = name == "single" ? nil : manager.requestLibraryPlayback(reference: web, from: second, cause: .manualNavigation)!
+        let before = manager.sourceSnapshots.count
+        let current = WallpaperLibraryCatalog(videos: [item(video, .video, "current-video")],
+            downloads: [item(web, .web, "current-web")], revision: 1, loadedProviders: [.videoLibrary, .steamWorkshop])
+        workspace.catalog.publish(current)
+        if name == "changed-catalog" {
+            manager.onSourceUpdated = { [weak workspace] in
+                var next = current
+                next.revision += 1
+                next.downloads = [item(web, .web, "next-web")]
+                workspace?.catalog.publish(next)
+            }
+        }
+        let resolverCount = WorkspaceIdentityQueryProbe.catalogInitializations
+        let priorReports = workspace.presentation.state.lastErrorEvent
+        var notices = 0
+        let observe = workspace.playbackChanges.sink { notices += 1 }
+        workspace.didEditMembers(of: page, deleted: name == "deleted")
+        observe.cancel()
+        FileHandle.standardError.write(Data("MEMBER EDIT PREPARATIONS \(name) \(WorkspaceIdentityQueryProbe.catalogInitializations - resolverCount)\n".utf8))
+        let updates = manager.sourceSnapshots.dropFirst(before)
+        if name == "bad-alias" {
+            checks["edit-bad-alias-reports-both-errors-with-no-partial-update"] = updates.isEmpty
+                && workspace.presentation.state.lastErrorEvent == priorReports + 2 && notices == 0
+            continue
+        }
+        let single = name == "single" || name == "different-page"
+        let targets = single ? [committedTicket] : [committedTicket, pendingTicket!]
+        checks["edit-\(name)-retains-original-targets-and-publication-count"] = Array(updates.map(\.1)) == targets.map(Optional.some)
+            && manager.libraryPlaybackSequence.committed?.ticket == committedTicket
+            && manager.libraryPlaybackSequence.pending?.ticket == pendingTicket
+            && notices == (name == "deleted" ? 0 : 1)
+        if name == "deleted" {
+            checks["edit-delete-retains-accepted-source-and-detaches"] = updates.first?.0.entries == first.entries
+                && updates.last?.0.entries == second.entries && manager.libraryPlaybackSequence.committed?.isDetached == true
+            continue
+        }
+        if name == "alias" {
+            checks["edit-shared-projection-still-respects-each-literal-choice"] = updates.first?.0.entries.contains { $0.reference == backing && $0.isPlayable } == true
+                && updates.last?.0.entries.contains { $0.reference == web && $0.isPlayable } == true
+        }
+        if name == "shared" {
+            checks["edit-shared-projection-does-not-lend-another-tickets-unloaded-receipt"] = updates.first?.0.entries.last?.resourceRevision == "previous-committed"
+                && updates.last?.0.entries.last?.resourceRevision == "previous-pending"
+        }
+        if name == "changed-catalog" {
+            checks["edit-reentrant-catalog-publication-requires-a-fresh-projection"] = updates.first?.0.entries.first { $0.reference == web }?.resourceRevision == "current-web"
+                && updates.last?.0.entries.first { $0.reference == web }?.resourceRevision == "next-web"
+        }
+        if name == "different-query" {
+            checks["edit-same-page-different-captured-filter-stays-independent"] = updates.first?.0.entries.map(\.reference) == [video, web, unknown]
+                && updates.last?.0.entries.map(\.reference) == [web]
+        }
     }
     return checks
 }

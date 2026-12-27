@@ -549,7 +549,9 @@ import Foundation
     func didEditMembers(of page: WallpaperLibraryPage, deleted: Bool = false) {
         let generation = manager.libraryPlaybackSequence.rotationGeneration
         let source = WallpaperPlaybackSequence.Source.page(page)
-        for captured in capturedPlaybackSources where captured.snapshot.source == source {
+        let sources = capturedPlaybackSources
+        var projected: (catalogRevision: UInt64, relationshipsRevision: Int64, epoch: UUID, items: [WallpaperContentItem])?
+        for (index, captured) in sources.enumerated() where captured.snapshot.source == source {
             let original = captured.snapshot
             if deleted {
                 manager.updateLibraryPlaybackSource(original.atRevision(projectionRevision), reason: .sourceDeleted, targetTicket: captured.ticket)
@@ -557,9 +559,22 @@ import Foundation
             }
             do {
                 guard let query = original.sourceQuery else { continue }
-                let result = try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog.catalog,
-                    relationships: relationships)
-                let updated = try makeSnapshot(source: source, items: result.items, query: query, preserving: original, preferredReference: captured.reference)
+                let live = catalog.catalog, relations = relationships
+                let items: [WallpaperContentItem]
+                if let projected, projected.catalogRevision == live.revision,
+                   projected.relationshipsRevision == relations.revision, projected.epoch == relations.resetEpoch {
+                    items = projected.items
+                } else {
+                    items = try WallpaperLibraryQuery.project(page: page, state: query, catalog: live, relationships: relations).items
+                }
+                let updated = try makeSnapshot(source: source, items: items, query: query, preserving: original, preferredReference: captured.reference)
+                // Share only the successful catalog projection between matching
+                // tickets. Keep locale-dependent queries and per-ticket entries separate.
+                if index == 0, sources.count == 2, sources[1].snapshot.source == source,
+                   query.search.isEmpty, WallpaperLibraryQuery.resolvedSort(page: page, state: query).sort != .name,
+                   sources[1].snapshot.sourceQuery == query {
+                    projected = (live.revision, relations.revision, relations.resetEpoch, items)
+                }
                 manager.updateLibraryPlaybackSource(updated, reason: .explicitMembers, targetTicket: captured.ticket)
             } catch { presentation.report(error) }
         }
