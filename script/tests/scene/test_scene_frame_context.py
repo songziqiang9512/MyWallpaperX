@@ -93,8 +93,8 @@ COMPOSITOR_SOURCE = (
 PIPELINE_REPOSITORY_SOURCE = (
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneImageEffectPipelineRepository.swift"
 )
-COORDINATOR_SOURCE = (
-    REPOSITORY_ROOT / "MyWallpaperX/App/MainWindow/MainWindowCoordinator+PlaybackRouting.swift"
+WORKSHOP_PLAYBACK_SOURCE = (
+    REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+ScenePlayback.swift"
 )
 DEBUG_RUNNER_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/App/Debug/Scene/DebugScenePlaybackRunner.swift"
 DEBUG_ARGUMENTS_RUNNER_SOURCE = (
@@ -831,7 +831,7 @@ class SceneFrameContextTests(unittest.TestCase):
     def test_launch_callers_forward_raw_root_and_host_owns_runtime_input(self) -> None:
         host = HOST_LAUNCH_SOURCE.read_text(encoding="utf-8")
         live_consumers = LIVE_CONSUMERS_SOURCE.read_text(encoding="utf-8")
-        coordinator = COORDINATOR_SOURCE.read_text(encoding="utf-8")
+        workshop = WORKSHOP_PLAYBACK_SOURCE.read_text(encoding="utf-8")
         debug_runner = DEBUG_RUNNER_SOURCE.read_text(encoding="utf-8")
         self.assertIn("runtimeInput = runtimeInput.applyingPreparedImageGeometry(preparedImageGeometry)", host)
         self.assertIn("shaderContracts: runtimeInput.shaderContracts", host)
@@ -842,9 +842,9 @@ class SceneFrameContextTests(unittest.TestCase):
             "effectiveValues: runtimeInput.effectivePropertyValues", live_consumers
         )
         self.assertIn("liveState: Self.makeLivePropertyState(", host)
-        self.assertIn("rootURL: request.rootURL", coordinator)
+        self.assertIn("rootURL: admission.source.rootURL", workshop)
         self.assertIn("rootURL: rootURL", debug_runner)
-        self.assertNotIn("interpretationFileURL", coordinator)
+        self.assertNotIn("interpretationFileURL", workshop)
 
     def test_live_property_state_merges_scalar_and_string_event_consumers(self) -> None:
         live_consumers = LIVE_CONSUMERS_SOURCE.read_text(encoding="utf-8")
