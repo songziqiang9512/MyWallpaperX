@@ -11,7 +11,7 @@ nonisolated struct SteamWorkshopScenePropertyContext {
     let definitions: [SceneUserPropertyDefinition]
     let schemeColorIndex: Int?
     let conditionPrograms: [String: SteamWorkshopService.WebDisplayConditionProgram]
-    let textInputValueKeys: Set<String>
+    private let textInputValueKeys: Set<String>
     let canvasAspect: CGFloat?
     let freeBackdropBase: [Float]?
     let supportsAudioProcessing: Bool
@@ -79,6 +79,28 @@ nonisolated struct SteamWorkshopScenePropertyContext {
             && canvasAspect == other.canvasAspect && supportsAudioProcessing == other.supportsAudioProcessing
             && freeBackdropBase == other.freeBackdropBase
             && hasSound == other.hasSound && supportsMouseParallax == other.supportsMouseParallax
+    }
+
+    func hasSameValue(
+        _ lhs: SceneUserPropertyValue?, _ rhs: SceneUserPropertyValue?, forKey key: String
+    ) -> Bool {
+        SceneUserPropertyValue.samePropertyValue(lhs, rhs, textInput: textInputValueKeys.contains(key))
+    }
+
+    func hasSameValues(
+        _ lhs: [String: SceneUserPropertyValue], _ rhs: [String: SceneUserPropertyValue]
+    ) -> Bool {
+        SceneUserPropertyValue.samePropertyValues(lhs, rhs, textInputKeys: textInputValueKeys)
+    }
+
+    func changedValueKeys(
+        from previous: [String: SceneUserPropertyValue], to accepted: [String: SceneUserPropertyValue]
+    ) -> [String] {
+        var keys = previous.compactMap { key, value in
+            hasSameValue(accepted[key], value, forKey: key) ? nil : key
+        }
+        for key in accepted.keys where previous[key] == nil { keys.append(key) }
+        return keys
     }
 
     func conditionInputs(

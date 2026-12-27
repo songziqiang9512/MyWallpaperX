@@ -257,29 +257,20 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         if shortcuts != shortcutConfiguration {
             changedRows.formUnion(context.definitions.indices.filter { context.definitions[$0].kind == .userShortcut })
         }
-        guard !SceneUserPropertyValue.samePropertyValues(
-            current, overrides, textInputKeys: context.textInputValueKeys
-        ) || !changedRows.isEmpty else { return }
+        guard !context.hasSameValues(current, overrides) || !changedRows.isEmpty else { return }
         overrides = current
         shortcutConfiguration = shortcuts
         let accepted = context.catalog.effectiveValues(overrides: current)
         for (row, index) in visibleRows.enumerated() {
             let key = context.definitions[index].key
-            guard !SceneUserPropertyValue.samePropertyValue(
-                values[key], accepted[key], textInput: context.textInputValueKeys.contains(key)
-            ) else { continue }
+            guard !context.hasSameValue(values[key], accepted[key], forKey: key) else { continue }
             ((list.item(at: IndexPath(item: row, section: 0)) as? PropertyItem)?.cell)?.cancelEditing()
         }
         updateValues(accepted, forceRows: changedRows)
     }
 
     private func updateValues(_ accepted: [String: SceneUserPropertyValue], forceRows: Set<Int> = []) {
-        var keys = values.compactMap { key, value in
-            SceneUserPropertyValue.samePropertyValue(
-                accepted[key], value, textInput: context.textInputValueKeys.contains(key)
-            ) ? nil : key
-        }
-        for key in accepted.keys where values[key] == nil { keys.append(key) }
+        let keys = context.changedValueKeys(from: values, to: accepted)
         values = accepted
         var affected = forceRows
         for key in keys {
@@ -891,11 +882,9 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         }
         @objc private func textChanged(_ sender: NSTextField) {
             guard let index = active(textSession), let editor else { return }
-            let definition = editor.context.definitions[index]
+            let key = editor.context.definitions[index].key
             let value = SceneUserPropertyValue.string(sender.stringValue)
-            guard !SceneUserPropertyValue.samePropertyValue(
-                editor.values[definition.key], value, textInput: editor.context.textInputValueKeys.contains(definition.key)
-            ) else { return }
+            guard !editor.context.hasSameValue(editor.values[key], value, forKey: key) else { return }
             editor.commit(value, index: index)
         }
         func finishNumericEdit(_ field: NSTextField, cancelled: Bool = false) {
