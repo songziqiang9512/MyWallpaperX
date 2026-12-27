@@ -72,6 +72,18 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             && WorkshopPropertyDisplayResolver(languageKeys: ["en"], vocabulary: partial).string(token) == "Short English"
             && WorkshopPropertyDisplayResolver(languageKeys: ["en-us"], vocabulary: partial).string("different") == "different"
             && WorkshopPropertyDisplayResolver(languageKeys: ["bad-lang"], vocabulary: partial).string("extra") == "English only"
+        let equivalentTokens = WorkshopPropertyDisplayResolver.Vocabulary(schemaVersion: 1, languages: [
+            "en-us": ["Caf\u{00e9}": "English", "english-only": "Untouched", "empty": ""],
+            "fr-fr": ["Cafe\u{0301}": "Fran\u{00e7}ais", "selected-only": "Choisi"]
+        ])
+        let regional = WorkshopPropertyDisplayResolver(languageKeys: ["fr-ca", "fr", "en-us"], vocabulary: equivalentTokens)
+        let authorEmpty = WorkshopPropertyDisplayResolver(localization: .init(flat: ["Cafe\u{0301}": ""]),
+            languageKeys: ["fr-ca", "fr", "en-us"], vocabulary: equivalentTokens)
+        facts["standard-tables-keep-selected-values-for-canonical-matches-and-fallback-only-for-missing"] =
+            regional.string("Caf\u{00e9}").utf8.elementsEqual("Fran\u{00e7}ais".utf8)
+            && regional.string("english-only") == "Untouched" && regional.string("empty").isEmpty
+            && regional.string("selected-only") == "Choisi" && regional.string("missing") == "missing"
+            && authorEmpty.string("Caf\u{00e9}").isEmpty
         let sparse = WorkshopPropertyDisplayResolver.Vocabulary(schemaVersion: 1, languages: [
             "fr-fr": [token: "French"], "en": [:]
         ])
@@ -85,6 +97,10 @@ struct SteamWorkshopService { __WEB_METHODS__ }
         let keys = WorkshopPropertyDisplayResolver.preferredLanguageKeys(preferredLanguages: ["zh_Hant_TW", "en-US"],
             currentIdentifier: "zh_Hant_TW", autoupdatingIdentifier: "en_US")
         facts["ordered-language-candidates-preserved"] = keys == ["zh-hant-tw", "zh", "en-us", "en"]
+        facts["static-language-codes-preserve-region-and-locale-fallback"] =
+            ["pt-PT", "pt-AO", "nb-NO", "no_NO", "ZH_mo", "  EU-ES ", "vi", "xx", "ja"].map {
+                WorkshopPropertyDisplayResolver.languageCode(for: $0)
+            } == ["pt-pt", "pt-pt", "nb-no", "nb-no", "zh-cht", "eu-es", "vi-vn", "en-us", "ja-jp"]
         facts["web-language-interface-delegates"] = SteamWorkshopService.wallpaperEngineLanguageCode(for: "zh-Hant-TW") == "zh-cht"
             && SteamWorkshopService.wallpaperEngineLanguageCode(for: "zh-Hans-CN") == "zh-chs"
             && SteamWorkshopService.wallpaperEngineLanguageCode(for: "pt_BR") == "pt-br"

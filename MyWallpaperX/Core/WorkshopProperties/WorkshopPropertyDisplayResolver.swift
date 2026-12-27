@@ -143,7 +143,8 @@ nonisolated struct WorkshopPropertyDisplayResolver {
     }
 
     let authorStrings: [String: String]
-    let standardStrings: [String: String]
+    private let standardStrings: [String: String]
+    private let englishFallback: [String: String]?
 
     init(
         localization: WorkshopPropertyLocalization = .empty,
@@ -154,16 +155,18 @@ nonisolated struct WorkshopPropertyDisplayResolver {
         let selected = WorkshopPropertyLocalization(flat: nil, tables: vocabulary.languages)
             .selectedTable(languageKeys: languageKeys)
         let english = vocabulary.languages["en-us"] ?? [:]
-        // Per-token English fallback is only for our curated vocabulary.
+        // Prefer the selected table without copying the full vocabulary.
         if let selected, selected.key != "en-us" {
-            standardStrings = english.merging(selected.strings) { _, preferred in preferred }
+            standardStrings = selected.strings
+            englishFallback = english
         } else {
             standardStrings = english
+            englishFallback = nil
         }
     }
 
     func string(_ raw: String) -> String {
-        authorStrings[raw] ?? standardStrings[raw] ?? raw
+        authorStrings[raw] ?? standardStrings[raw] ?? englishFallback?[raw] ?? raw
     }
 
     /// Plain native presentation only: preserve every authored paragraph and
@@ -283,29 +286,31 @@ nonisolated struct WorkshopPropertyDisplayResolver {
             return "zh-cht"
         }
 
-        let supportedLanguages: Set<String> = [
-            "ar-sa", "be-by", "bg-bg", "cs-cz", "da-dk", "de-de", "el-gr", "en-us",
-            "es-es", "eu-es", "fa-ir", "fi-fi", "fr-fr", "he-il", "hu-hu", "id-id",
-            "it-it", "ja-jp", "ko-kr", "lt-lt", "nb-no", "nl-nl", "pl-pl", "pt-br",
-            "pt-pt", "ro-ro", "ru-ru", "sk-sk", "sl-si", "sv-se", "th-th", "tr-tr",
-            "uk-ua", "vi-vn"
-        ]
-        if supportedLanguages.contains(normalized) {
+        if Self.supportedLanguages.contains(normalized) {
             return normalized
         }
 
         let language = normalized.split(separator: "-").first.map(String.init) ?? ""
-        let fallbackLanguages = [
-            "ar": "ar-sa", "be": "be-by", "bg": "bg-bg", "cs": "cs-cz", "da": "da-dk",
-            "de": "de-de", "el": "el-gr", "en": "en-us", "es": "es-es", "eu": "eu-es",
-            "fa": "fa-ir", "fi": "fi-fi", "fr": "fr-fr", "he": "he-il", "hu": "hu-hu",
-            "id": "id-id", "it": "it-it", "ja": "ja-jp", "ko": "ko-kr", "lt": "lt-lt",
-            "nb": "nb-no", "nl": "nl-nl", "no": "nb-no", "pl": "pl-pl", "pt": "pt-pt",
-            "ro": "ro-ro", "ru": "ru-ru", "sk": "sk-sk", "sl": "sl-si", "sv": "sv-se",
-            "th": "th-th", "tr": "tr-tr", "uk": "uk-ua", "vi": "vi-vn"
-        ]
-        return fallbackLanguages[language] ?? "en-us"
+        return Self.fallbackLanguages[language] ?? "en-us"
     }
+
+    private static let supportedLanguages: Set<String> = [
+        "ar-sa", "be-by", "bg-bg", "cs-cz", "da-dk", "de-de", "el-gr", "en-us",
+        "es-es", "eu-es", "fa-ir", "fi-fi", "fr-fr", "he-il", "hu-hu", "id-id",
+        "it-it", "ja-jp", "ko-kr", "lt-lt", "nb-no", "nl-nl", "pl-pl", "pt-br",
+        "pt-pt", "ro-ro", "ru-ru", "sk-sk", "sl-si", "sv-se", "th-th", "tr-tr",
+        "uk-ua", "vi-vn"
+    ]
+
+    private static let fallbackLanguages = [
+        "ar": "ar-sa", "be": "be-by", "bg": "bg-bg", "cs": "cs-cz", "da": "da-dk",
+        "de": "de-de", "el": "el-gr", "en": "en-us", "es": "es-es", "eu": "eu-es",
+        "fa": "fa-ir", "fi": "fi-fi", "fr": "fr-fr", "he": "he-il", "hu": "hu-hu",
+        "id": "id-id", "it": "it-it", "ja": "ja-jp", "ko": "ko-kr", "lt": "lt-lt",
+        "nb": "nb-no", "nl": "nl-nl", "no": "nb-no", "pl": "pl-pl", "pt": "pt-pt",
+        "ro": "ro-ro", "ru": "ru-ru", "sk": "sk-sk", "sl": "sl-si", "sv": "sv-se",
+        "th": "th-th", "tr": "tr-tr", "uk": "uk-ua", "vi": "vi-vn"
+    ]
 
     static let bundledVocabulary: Vocabulary = {
         guard let url = Bundle.main.url(forResource: "WorkshopPropertyDisplayStrings", withExtension: "json"),
