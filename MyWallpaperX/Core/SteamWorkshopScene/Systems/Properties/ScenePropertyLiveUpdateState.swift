@@ -6,6 +6,7 @@ nonisolated struct ScenePropertyLiveUpdateState {
     let scriptUserPropertyConsumerTargetsByKey:
         [String: Set<SceneDynamicTarget>]
     private let unboundBooleanPropertyKeys: Set<String>
+    private let textInputValueKeys: Set<String>
     let preparedConditionalAtlasPropertyKeys: Set<String>
     private(set) var effectiveValues: [String: SceneUserPropertyValue]
     private(set) var userValues: [SceneDynamicTarget: SceneDynamicValue]
@@ -31,6 +32,10 @@ nonisolated struct ScenePropertyLiveUpdateState {
         // type evidence here; effective values alone cannot distinguish a
         // resource key or an unknown/malformed definition.
         let definitionsByKey = Dictionary(grouping: propertyDefinitions, by: \.key)
+        self.textInputValueKeys = Set(definitionsByKey.compactMap { key, definitions -> String? in
+            guard definitions.count == 1, definitions.first?.kind == .textInput else { return nil }
+            return key
+        })
         self.preparedConditionalAtlasPropertyKeys = Set(conditionalAtlasPropertyKeys.filter { key in
             guard let definitions = definitionsByKey[key], definitions.count == 1,
                   let definition = definitions.first, let value = effectiveValues[key] else { return false }
@@ -87,7 +92,9 @@ nonisolated struct ScenePropertyLiveUpdateState {
                    guard unboundBooleanPropertyKeys.contains(key),
                          case .bool = current, case .bool = replacement else { return false }
                }
-               return replacement == current
+               return SceneUserPropertyValue.samePropertyValue(
+                   replacement, current, textInput: textInputValueKeys.contains(key)
+               )
            }) { return true }
 
         guard program.rebuildRequiredKeys.isDisjoint(with: changedPropertyKeys) else {
@@ -142,7 +149,9 @@ nonisolated struct ScenePropertyLiveUpdateState {
         // A UI resend of the current value is a successful no-op.  Keep the
         // typed payload and revision stable so downstream JSON/VM/provider
         // consumers do not observe a false invalidation.
-        guard candidateEffectiveValues != effectiveValues else { return true }
+        guard !SceneUserPropertyValue.samePropertyValues(
+            candidateEffectiveValues, effectiveValues, textInputKeys: textInputValueKeys
+        ) else { return true }
 
         guard let candidateUserValues = program.updatingUserValues(
             userValues, effectiveValues: candidateEffectiveValues, changedPropertyKeys: changedPropertyKeys

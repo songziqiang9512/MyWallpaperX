@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
+
+
+from script.tests.scene.test_scene_property_live_routing import method_body
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -200,6 +205,79 @@ enum Harness {
 '''
 
 
+TEXT_VALUE_PERSISTENCE_HARNESS = r'''
+import Foundation
+
+struct SteamWorkshopDownloadRecord { let id: String }
+@MainActor final class PropertyObservationProbe {
+    var sends = 0
+    func send() { sends += 1 }
+}
+@MainActor final class PlaybackCommandMultiplexer {
+    static let shared = PlaybackCommandMultiplexer()
+    enum Command { case setProperty([String: SceneUserPropertyValue], revision: UInt64, recordID: String?) }
+    enum Engine { case scene }
+    var dispatched: [String: SceneUserPropertyValue] = [:]
+    func dispatch(_ command: Command, to engine: Engine) -> Bool {
+        if case let .setProperty(values, _, _) = command { dispatched = values }
+        return true
+    }
+}
+@MainActor final class SteamWorkshopService {
+    let defaults: UserDefaults
+    var scenePropertyCommandRevision: UInt64 = 0
+    var scenePropertyEditRevisions: [String: UInt64] = [:]
+    let objectWillChange = PropertyObservationProbe()
+    var reloads = 0
+    init(defaults: UserDefaults) { self.defaults = defaults }
+    func scheduleActiveScenePropertyRender(for record: SteamWorkshopDownloadRecord) { reloads += 1 }
+}
+
+@main enum Persistence {
+    @MainActor static func main() throws {
+        let suite = CommandLine.arguments[1], phase = CommandLine.arguments[2]
+        let defaults = UserDefaults(suiteName: suite)!
+        let service = SteamWorkshopService(defaults: defaults)
+        let record = SteamWorkshopDownloadRecord(id: "text-content")
+        let composed = "\u{e9}", decomposed = "e\u{301}"
+        func definition(_ key: String, kind: SceneUserPropertyKind) -> SceneUserPropertyDefinition {
+            .init(key: key, title: key, kind: kind, runtimeType: kind.rawValue, order: 0, index: nil,
+                minimumValue: nil, maximumValue: nil, stepValue: nil, allowsFractionalValues: false,
+                fractionalPrecision: nil, displayCondition: nil, defaultValue: .string(composed),
+                options: kind == .combo ? [.init(label: "Original", value: .string(composed),
+                    displayCondition: nil)] : [])
+        }
+        func bytes(_ value: SceneUserPropertyValue?) -> [Int]? {
+            value?.stringValue.map { $0.utf8.map(Int.init) }
+        }
+        let text = definition("caption", kind: .textInput)
+        let combo = definition("choice", kind: .combo)
+        if phase == "write" {
+            defaults.removePersistentDomain(forName: suite)
+            service.updateScenePropertyValue(.string(decomposed), definition: text, record: record)
+            // The same author choice comparer must retain its existing default behavior.
+            service.updateScenePropertyValue(.string(decomposed), definition: combo, record: record)
+            precondition(defaults.synchronize())
+        } else if phase == "restore" {
+            service.updateScenePropertyValue(.string(composed), definition: text, record: record)
+            precondition(defaults.synchronize())
+        }
+        let saved = service.scenePropertyOverrides(for: record)
+        let effective = SceneUserPropertyCatalog(definitions: [text, combo]).effectiveValues(overrides: saved)
+        let result: [String: Any] = [
+            "saved": bytes(saved["caption"]) as Any? ?? NSNull(),
+            "effective": bytes(effective["caption"])!,
+            "comboUsesOriginalDefaultRule": saved["choice"] == nil,
+            "sends": service.objectWillChange.sends,
+            "reloads": service.reloads,
+        ]
+        print(String(decoding: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), as: UTF8.self))
+        if phase == "final" { defaults.removePersistentDomain(forName: suite); precondition(defaults.synchronize()) }
+    }
+}
+'''
+
+
 class SceneDynamicTextBindingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -224,6 +302,46 @@ class SceneDynamicTextBindingTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_exact_text_input_override_survives_reopen_until_exact_default(self) -> None:
+        service = (REPOSITORY_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift").read_text()
+        # Compile the actual ordinary persistence methods with only the dispatch
+        # and notification leaves isolated; no wallpaper paths or resources.
+        methods = [method_body(service, "    private enum ScenePropertyOverrideStore {")]
+        methods.extend(method_body(service, "    func " + name + "(") for name in (
+            "scenePropertyOverrides", "updateScenePropertyValue", "saveScenePropertyOverrides",
+        ))
+        with tempfile.TemporaryDirectory(prefix="mwx-scene-text-value-") as directory:
+            work = Path(directory)
+            harness = work / "Probe.swift"
+            harness.write_text(TEXT_VALUE_PERSISTENCE_HARNESS + "\nextension SteamWorkshopService {\n" +
+                               "\n".join(methods) + "\n}\n")
+            binary = work / "text-value"
+            compiled = subprocess.run(["swiftc", str(SOURCE_ROOT / "Systems/Properties/SceneUserProperty.swift"),
+                str(harness), "-o", str(binary)], capture_output=True, text=True)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            home = work / "home"; prefs = home / "prefs"
+            prefs.mkdir(parents=True)
+            env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(prefs), CFFIXED_USER_HOME=str(home))
+            suite = "com.songziqiang.MyWallpaperX.Debug.TextIdentity." + str(uuid.uuid4())
+            def run(phase):
+                result = subprocess.run([str(binary), suite, phase], env=env, check=True,
+                    capture_output=True, text=True)
+                return json.loads(result.stdout)
+            written = run("write")
+            reopened = run("read")
+            restored = run("restore")
+            final = run("final")
+            for result in [written, reopened]:
+                self.assertEqual(result["saved"], [101, 204, 129])
+                self.assertEqual(result["effective"], [101, 204, 129])
+                self.assertTrue(result["comboUsesOriginalDefaultRule"])
+            for result in [restored, final]:
+                self.assertIsNone(result["saved"])
+                self.assertEqual(result["effective"], [195, 169])
+            self.assertEqual(written["sends"], 2)
+            self.assertEqual(restored["sends"], 1)
+            self.assertTrue(all(row["reloads"] == 0 for row in [written, reopened, restored, final]))
 
     def test_direct_text_fields_compile_and_evaluate_without_rebuild(self) -> None:
         self.assertEqual(self.result["types"], ["vector3", "string", "scalar"])

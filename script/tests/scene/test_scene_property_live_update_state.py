@@ -775,9 +775,53 @@ enum Harness {
             "unavailableScriptEventWasAtomic": unavailableScriptEventWasAtomic,
         ]
         payload.merge(repeatFacts) { _, new in new }
+        payload.merge(textInputIdentityFacts()) { _, new in new }
         payload.merge(SceneRetiredCallbackLiveUpdateChecks.run()) { _, new in new }
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    static func textInputIdentityFacts() -> [String: Bool] {
+        let composed = "\u{e9}"
+        let decomposed = "e\u{301}"
+        let target = SceneDynamicTarget.text(layerID: 42, field: .content)
+        func definition(_ kind: SceneUserPropertyKind) -> SceneUserPropertyDefinition {
+            .init(key: "caption", title: "Caption", kind: kind, runtimeType: kind.rawValue,
+                order: 0, index: nil, minimumValue: nil, maximumValue: nil, stepValue: nil,
+                allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil,
+                defaultValue: .string(composed), options: kind == .combo
+                    ? [.init(label: "Original", value: .string(composed), displayCondition: nil)] : [])
+        }
+        func hasBytes(_ state: ScenePropertyLiveUpdateState, _ expected: String, revision: UInt64) -> Bool {
+            guard state.revision == revision,
+                  case let .string(effective)? = state.effectiveValues["caption"],
+                  case let .string(typed)? = state.userValues[target] else { return false }
+            return effective.utf8.elementsEqual(expected.utf8)
+                && typed.utf8.elementsEqual(expected.utf8)
+        }
+        let input = program(bindings: [("caption", target, .string, .string(composed))])
+        var state = ScenePropertyLiveUpdateState(program: input, effectiveValues: ["caption": .string(composed)],
+            activeConsumerTargets: [target], propertyDefinitions: [definition(.textInput)])
+        let edit = state.apply(.string(decomposed), forPropertyKey: "caption")
+            && hasBytes(state, decomposed, revision: 1)
+        let resend = state.apply(.string(decomposed), forPropertyKey: "caption", unavailableConsumerTargets: [target])
+            && hasBytes(state, decomposed, revision: 1)
+        let unavailable = !state.apply(.string(composed), forPropertyKey: "caption", unavailableConsumerTargets: [target])
+            && hasBytes(state, decomposed, revision: 1)
+        let restore = state.apply(.string(composed), forPropertyKey: "caption")
+            && hasBytes(state, composed, revision: 2)
+        // A Combo string used by a known script callback retains its original
+        // equivalence; this is a separate author value kind.
+        var combo = ScenePropertyLiveUpdateState(program: program(bindings: []),
+            effectiveValues: ["caption": .string(composed)], activeConsumerTargets: [target],
+            scriptUserPropertyConsumerTargetsByKey: ["caption": [target]],
+            propertyDefinitions: [definition(.combo)])
+        let comboSame = combo.apply(.string(decomposed), forPropertyKey: "caption")
+            && combo.revision == 0
+            && combo.effectiveValues["caption"]?.stringValue?.utf8.elementsEqual(composed.utf8) == true
+        return ["textInputExactEdit": edit, "textInputExactResend": resend,
+                "textInputUnavailableStillRejects": unavailable, "textInputExactRestore": restore,
+                "comboCanonicalComparisonUnchanged": comboSame]
     }
 
     static func program(
@@ -916,6 +960,11 @@ class ScenePropertyLiveUpdateStateTests(unittest.TestCase):
         for key in ["value", "renamed_level"]:
             for case in ["same", "inactive", "orphan", "missing", "absentRemoval", "deletion", "type", "mixed", "resourceCheck"]:
                 self.assertTrue(self.result[key + "-" + case], key + "-" + case)
+
+    def test_text_input_unicode_identity_preserves_exact_edit_and_existing_consumer_guards(self) -> None:
+        for key in ["textInputExactEdit", "textInputExactResend", "textInputUnavailableStillRejects",
+                    "textInputExactRestore", "comboCanonicalComparisonUnchanged"]:
+            self.assertTrue(self.result[key], key)
 
     def test_shared_key_requires_every_consumer_to_be_active(self) -> None:
         self.assertTrue(self.result["partialConsumerRejected"])

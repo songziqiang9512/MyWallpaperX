@@ -597,6 +597,44 @@ extension NSCollectionView {
             precondition(table.itemCount == 2, "adjacent unrelated definition must stay visible")
             owner.contentView = nil; owner.close()
         }
+        do {
+            let composed = "\u{e9}", decomposed = "e\u{301}"
+            let defs = [definition("unicodeInput", .textInput, .string("baseline")),
+                definition("unicodeDependent", .textInput, .string("detail"),
+                    condition: "unicodeInput.value === 'e\u{301}'"),
+                definition("unicodeNeighbor", .textInput, .string("keep"))]
+            let catalog = SceneUserPropertyCatalog(definitions: defs)
+            service.overrides = ["unicodeInput": .string(composed)]
+            let context = SteamWorkshopScenePropertyContext(catalog: catalog, actionableKeys: Set(defs.map(\.key)),
+                effectiveValues: catalog.effectiveValues(overrides: service.overrides))
+            let view = SteamWorkshopScenePropertyEditorView(record: record, context: context)
+            let owner = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 324, height: 240),
+                styleMask: [.titled], backing: .buffered, defer: false)
+            owner.contentView = view; owner.makeKeyAndOrderFront(nil); view.layoutSubtreeIfNeeded()
+            let table = descendants(view, NSCollectionView.self).first!
+            precondition(table.itemCount == 2)
+            let field = descendants(table.realizedCell(0), NSTextField.self).first { $0.isEditable }!
+            let delegate = field.delegate!
+            delegate.controlTextDidBeginEditing?(Notification(name: NSControl.textDidBeginEditingNotification, object: field))
+            let before = service.events.count
+            field.stringValue = decomposed
+            delegate.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+            precondition(service.events.count == before + 1
+                && service.events.last?.0 == "unicodeInput"
+                && service.events.last?.1.stringValue?.utf8.elementsEqual(decomposed.utf8) == true
+                && table.itemCount == 3, "exact authored text edit must reach the strict conditional row")
+            delegate.controlTextDidBeginEditing?(Notification(name: NSControl.textDidBeginEditingNotification, object: field))
+            delegate.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+            precondition(service.events.count == before + 1, "exact resend must remain a no-op")
+            service.overrides["unicodeInput"] = .string(composed)
+            service.objectWillChange.send()
+            for _ in 0..<5 { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.001)) }
+            precondition(table.itemCount == 2, "accepted external Unicode content must refresh the dependent row")
+            let refreshed = descendants(table.realizedCell(0), NSTextField.self).first { $0.isEditable }!
+            precondition(refreshed.stringValue.utf8.elementsEqual(composed.utf8)
+                && service.events.count == before + 1, "accepted refresh must not resend")
+            owner.contentView = nil; owner.close()
+        }
         service.overrides = [:]; service.textureReplies = []
         let pickerDefs = [definition("pickerGate", .bool, .bool(true)),
             definition("pickerCover", .sceneTexture, .string(""), condition: "pickerGate.value"),

@@ -23,6 +23,26 @@ nonisolated enum SceneUserPropertyValue: Codable, Equatable, Hashable {
     case number(Double)
     case bool(Bool)
 
+    /// Ordinary text-input content is observed by authored code as exact
+    /// Unicode scalars. Leave the existing equality of other property kinds,
+    /// including Combo choices, unchanged.
+    nonisolated static func samePropertyValue(
+        _ lhs: Self?, _ rhs: Self?, textInput: @autoclosure () -> Bool
+    ) -> Bool {
+        if case let .string(a)? = lhs, case let .string(b)? = rhs, textInput() {
+            return a.utf8.elementsEqual(b.utf8)
+        }
+        return lhs == rhs
+    }
+
+    nonisolated static func samePropertyValues(
+        _ lhs: [String: Self], _ rhs: [String: Self], textInputKeys: Set<String>
+    ) -> Bool {
+        lhs == rhs && textInputKeys.allSatisfy {
+            samePropertyValue(lhs[$0], rhs[$0], textInput: true)
+        }
+    }
+
     nonisolated var stringValue: String? {
         guard case let .string(value) = self else { return nil }
         return value

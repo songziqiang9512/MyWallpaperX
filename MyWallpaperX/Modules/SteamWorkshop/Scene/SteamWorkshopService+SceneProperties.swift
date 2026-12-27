@@ -11,6 +11,7 @@ nonisolated struct SteamWorkshopScenePropertyContext {
     let definitions: [SceneUserPropertyDefinition]
     let schemeColorIndex: Int?
     let conditionPrograms: [String: SteamWorkshopService.WebDisplayConditionProgram]
+    let textInputValueKeys: Set<String>
     let canvasAspect: CGFloat?
     let freeBackdropBase: [Float]?
     let supportsAudioProcessing: Bool
@@ -54,6 +55,7 @@ nonisolated struct SteamWorkshopScenePropertyContext {
         schemeColorIndex = self.actionableKeys.contains("schemecolor")
             ? prepared.definitions.firstIndex { $0.key == "schemecolor" && $0.kind == .color } : nil
         conditionPrograms = prepared.programs
+        textInputValueKeys = prepared.textInputValueKeys
     }
 
     func withCallbackKeys(_ keys: Set<String>) -> Self {
@@ -101,7 +103,8 @@ nonisolated struct SteamWorkshopScenePropertyContext {
         languageVersion: [String]
     ) -> (
         definitions: [SceneUserPropertyDefinition],
-        programs: [String: SteamWorkshopService.WebDisplayConditionProgram]
+        programs: [String: SteamWorkshopService.WebDisplayConditionProgram],
+        textInputValueKeys: Set<String>
     ) {
         var indicesByKey: [String: [Int]] = [:]
         var groups: [Int: Int] = [:]
@@ -161,9 +164,13 @@ nonisolated struct SteamWorkshopScenePropertyContext {
             includeDependencies(of: definition.displayCondition)
             for option in definition.options { includeDependencies(of: option.displayCondition) }
         }
+        let textInputValueKeys = Set(indicesByKey.compactMap { key, indices -> String? in
+            guard indices.count == 1, definitions[indices[0]].kind == .textInput else { return nil }
+            return key
+        })
         return (definitions.enumerated().compactMap {
             selected.contains($0.offset) ? $0.element : nil
-        }, programs)
+        }, programs, textInputValueKeys)
     }
 
     var actionableDefinitions: [SceneUserPropertyDefinition] {
@@ -443,7 +450,9 @@ extension SteamWorkshopService {
         scenePropertyCommandRevision &+= 1
         scenePropertyEditRevisions[record.id + "\u{0}" + definition.key] = scenePropertyCommandRevision
         var overrides = scenePropertyOverrides(for: record)
-        if definition.defaultValue == value {
+        if SceneUserPropertyValue.samePropertyValue(
+            definition.defaultValue, value, textInput: definition.kind == .textInput
+        ) {
             overrides.removeValue(forKey: definition.key)
         } else {
             overrides[definition.key] = value

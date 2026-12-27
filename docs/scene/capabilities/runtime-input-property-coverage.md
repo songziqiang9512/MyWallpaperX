@@ -53,6 +53,8 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 
 [编辑器](../../../MyWallpaperX/Modules/SteamWorkshop/Properties/SteamWorkshopScenePropertyEditorView.swift) 核对已有键的变化和删除，再补新增键。[属性上下文](../../../MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopService+SceneProperties.swift)在构建编辑器时只展开一次相同条件的依赖，保留作者顺序。刷新时按需建立一份当前输入，从完整 Scene 目录（含隐藏行）直接取首个匹配选项的原始标签，不再复制整套 Web 属性定义。找不到当前值时可用默认值匹配标签，但不补写当前值。条件结果不跨刷新复用。行和选项共用 Web 的严格比较：`===`／`!==` 不折叠布尔、数字和字符串类型，也不归一化原始字符串；保留原宽松比较和不支持表达式的回退。可见行及顺序相同时省去增删差分，仍按当前可见行核对纹理与快捷操作选择、清理失效反馈并刷新受影响控件。见[条件回归](../../../script/tests/web/test_web_display_conditions.py)与[原生列表回归](../../../script/tests/scene/test_scene_native_property_list.py)。
 
+普通作者 `textinput` 的已接纳字符串按原 UTF-8 字节判定同值：输入提交、保存覆盖、面板接受值／条件刷新和实时属性的既有同值短路一致。视觉字形相同但 Unicode 序列不同的文字（如 `é` 的组合与分解形式）仍可能被作者严格字符串条件或脚本区分；只在回到确切默认文本时删除覆盖，确切同值重发不新增实时属性 revision。冷启动继续使用原目录有效值与实际 text 内容绑定，其他属性类型（含 Combo）的比较、已接纳消费者检查、错误回退及共享条件语法保持原合同。检验见[文字绑定及保存](../../../script/tests/scene/test_scene_dynamic_text_binding.py)、[实时更新](../../../script/tests/scene/test_scene_property_live_update_state.py)和上述原生列表回归；Linux 已验证普通保存方法、独立进程复读、typed 热值及条件投影，实际 macOS 文字输入／控件刷新仍须原生验收。
+
 <a id="scripted-transform-slider"></a>
 ### SceneScript 向量变换的项目滑块
 
