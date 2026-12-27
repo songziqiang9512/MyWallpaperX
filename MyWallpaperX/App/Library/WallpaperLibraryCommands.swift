@@ -228,29 +228,27 @@ import Combine
         let epoch = workspace.relationships.resetEpoch
         let page = workspace.presentation.page, session = workspace.presentation.selectionState.sessionID
         menu.autoenablesItems = false
-        for list in workspace.relationships.playlists.sorted(by: { $0.sidebarRank < $1.sidebarRank }) {
-            menu.addItem(ActionMenuItem(title: list.name, symbol: WallpaperLibrarySymbols.playlist) { [weak self] in
-                guard permitsAction?() != false, let self, self.canOrganize, self.workspace.relationships.resetEpoch == epoch,
-                      self.workspace.presentation.page == page, self.workspace.presentation.selectionState.sessionID == session,
-                      let current = self.resolveSelection(items.map(\.reference)) else { return }
-                guard current.count == items.count, current.allSatisfy({ $0.capabilities.contains(.organize) }) else { return }
-                let receipt = tracksSelection ? self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference))) : nil
-                self.playlists?.add(current.map(\.organizationItem), to: list.id) { [weak self] in
-                    self?.workspace.presentation.completeOrganizationOperation(receipt, succeeded: true)
-                }
-            })
-        }
-        if !menu.items.isEmpty { menu.addItem(.separator()) }
-        menu.addItem(ActionMenuItem(title: String(localized: "New Playlist…"), symbol: "plus") { [weak self] in
+        let admittedReferences = items.map(\.reference)
+        let perform: (UUID?) -> Void = { [weak self] destination in
             guard permitsAction?() != false, let self, self.canOrganize, self.workspace.relationships.resetEpoch == epoch,
                   self.workspace.presentation.page == page, self.workspace.presentation.selectionState.sessionID == session,
-                  let current = self.resolveSelection(items.map(\.reference)) else { return }
-            guard current.count == items.count, current.allSatisfy({ $0.capabilities.contains(.organize) }) else { return }
+                  let current = self.resolveSelection(admittedReferences),
+                  current.count == admittedReferences.count, current.allSatisfy({ $0.capabilities.contains(.organize) }) else { return }
             let receipt = tracksSelection ? self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference))) : nil
-            self.playlists?.create(members: current.map(\.organizationItem)) { [weak self] in
+            guard let playlists = self.playlists else { return }
+            let members = current.map(\.organizationItem)
+            let complete: () -> Void = { [weak self] in
                 self?.workspace.presentation.completeOrganizationOperation(receipt, succeeded: true)
             }
-        })
+            if let destination { playlists.add(members, to: destination, completion: complete) }
+            else { playlists.create(members: members, completion: complete) }
+        }
+        for list in workspace.relationships.playlists.sorted(by: { $0.sidebarRank < $1.sidebarRank }) {
+            let id = list.id
+            menu.addItem(ActionMenuItem(title: list.name, symbol: WallpaperLibrarySymbols.playlist) { perform(id) })
+        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(ActionMenuItem(title: String(localized: "New Playlist…"), symbol: "plus") { perform(nil) })
         return menu
     }
 

@@ -163,6 +163,29 @@ import SQLite3
 
     let destination = try await controller.createPlaylist(name: "Destination")
     publish(); select()
+    // Either item in the same native menu may run a source permission
+    // callback. A callback that synchronously changes selection must revoke it
+    // before resolving members, opening the create sheet or enqueueing a write.
+    let beforeMenuCommands = controller.snapshot
+    for shouldCreate in [false, true] {
+        select()
+        var admissions = 0
+        let menu = commands.makePlaylistMenu(permitsAction: {
+            admissions += 1
+            if admissions == 2 { select([refs[2]]) }
+            return true
+        })!
+        let action = shouldCreate ? menu.items.last! : menu.items.first { $0.title == "Destination" }!
+        let beforeResolution = WallpaperLibraryQuery.fullResolverInitializations
+        invoke(action)
+        checks[shouldCreate ? "create-menu-rechecks-selection-after-permission-callback" : "add-menu-rechecks-selection-after-permission-callback"] =
+            admissions == 2 && WallpaperLibraryQuery.fullResolverInitializations == beforeResolution
+            && view.presentation.selectionState.references == [refs[2]]
+            && WallpaperPlaylistEditorController.current == nil
+    }
+    let afterMenuCommands = try await store.snapshot()
+    checks["revoked-menu-actions-never-write-real-relationships"] = afterMenuCommands == beforeMenuCommands
+    select()
     let menu = commands.makePlaylistMenu()!
     let add = menu.items.first { $0.title == "Destination" }!
     let beforeAdd = view.presentation.selectionState
