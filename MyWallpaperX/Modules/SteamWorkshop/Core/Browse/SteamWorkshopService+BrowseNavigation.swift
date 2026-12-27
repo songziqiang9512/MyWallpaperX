@@ -77,9 +77,9 @@ extension SteamWorkshopService {
             if steamKitBrowseStore.currentKey?.route == .personal { steamKitBrowseStore.clear() }
         } else {
             // Membership changes expire content, not the user's search and filters.
-            retainedBrowseSections[.personal]?.steamKitBrowseSnapshot.refreshedAt = nil
+            retainedBrowseSections[.personal]?.steamKitBrowseSnapshot.invalidateFreshness()
             if case var .snapshot(snapshot)? = authorReturnContext?.browse, snapshot.source.isPersonal {
-                snapshot.steamKitBrowseSnapshot.refreshedAt = nil
+                snapshot.steamKitBrowseSnapshot.invalidateFreshness()
                 authorReturnContext?.browse = .snapshot(snapshot)
             }
             if steamKitBrowseStore.currentKey?.route == .personal { steamKitBrowseStore.invalidateFreshness() }

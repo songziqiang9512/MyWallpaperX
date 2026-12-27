@@ -496,28 +496,21 @@ final class SteamKitBrowseStore {
 
     struct Snapshot {
         let key: Key?
-        let nextPage: Int
-        let hasMore: Bool
-        let rawItems: [SteamWorkshopQueryItem]
-        let partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError]
-        var refreshedAt: TimeInterval? = nil
-        var firstPageIDs: [String] = []
-        var remoteTotal: Int = 0
+        fileprivate(set) var nextPage: Int
+        fileprivate(set) var hasMore: Bool
+        private(set) var rawItems: [SteamWorkshopQueryItem]
+        private(set) var partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError]
+        fileprivate(set) var refreshedAt: TimeInterval?
+        fileprivate(set) var firstPageIDs: [String]
+        fileprivate(set) var remoteTotal: Int
         // Retained in-memory pages carry their matching offsets, never
         // independently interpreting older rows with the current index.
-        fileprivate let rawOffsets: [String: Int]
+        private var rawOffsets: [String: Int]
 
-        init(key: Key?, nextPage: Int, hasMore: Bool, rawItems: [SteamWorkshopQueryItem],
-             partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError], refreshedAt: TimeInterval? = nil,
-             firstPageIDs: [String] = [], remoteTotal: Int = 0) {
-            self.init(key: key, nextPage: nextPage, hasMore: hasMore, rawItems: rawItems,
-                      partialErrors: partialErrors, refreshedAt: refreshedAt, firstPageIDs: firstPageIDs,
-                      remoteTotal: remoteTotal, rawOffsets: SteamKitBrowseStore.makeRawOffsets(rawItems))
-        }
-
-        fileprivate init(key: Key?, nextPage: Int, hasMore: Bool, rawItems: [SteamWorkshopQueryItem],
-                         partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError], refreshedAt: TimeInterval?,
-                         firstPageIDs: [String], remoteTotal: Int, rawOffsets: [String: Int]) {
+        init(key: Key? = nil, nextPage: Int = 1, hasMore: Bool = false,
+             rawItems: [SteamWorkshopQueryItem] = [],
+             partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = [],
+             refreshedAt: TimeInterval? = nil, firstPageIDs: [String] = [], remoteTotal: Int = 0) {
             self.key = key
             self.nextPage = nextPage
             self.hasMore = hasMore
@@ -526,23 +519,81 @@ final class SteamKitBrowseStore {
             self.refreshedAt = refreshedAt
             self.firstPageIDs = firstPageIDs
             self.remoteTotal = remoteTotal
-            self.rawOffsets = rawOffsets
+            self.rawOffsets = SteamKitBrowseStore.makeRawOffsets(rawItems)
+        }
+
+        fileprivate mutating func merge(_ items: [SteamWorkshopQueryItem], replacing: Bool,
+                                        errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError]) -> [SteamWorkshopQueryItem] {
+            if replacing { resetRawItems() }
+            for item in items {
+                if let offset = rawOffsets[item.publishedFileId] { rawItems[offset] = item }
+                else { rawOffsets[item.publishedFileId] = rawItems.count; rawItems.append(item) }
+            }
+            partialErrors.append(contentsOf: errors)
+            return rawItems
+        }
+
+        private mutating func resetRawItems() {
+            rawItems = []
+            rawOffsets = [:]
+            partialErrors = []
+        }
+
+        mutating func invalidateFreshness() { refreshedAt = nil }
+
+        fileprivate mutating func removeSubscription(_ id: String) {
+            if let offset = rawOffsets.removeValue(forKey: id) {
+                rawItems.remove(at: offset)
+                for shifted in offset..<rawItems.count { rawOffsets[rawItems[shifted].publishedFileId] = shifted }
+            }
+            firstPageIDs.removeAll { $0 == id }
+            refreshedAt = nil
+            partialErrors.removeAll { $0.publishedFileId == id }
+            nextPage = max(1, nextPage - 1)
+        }
+
+        fileprivate mutating func removeSubscriptions(_ ids: Set<String>) {
+            var first = rawItems.count
+            for id in ids {
+                if let offset = rawOffsets[id], offset < first { first = offset }
+            }
+            if first < rawItems.count {
+                // Keep the untouched prefix and compact the affected suffix;
+                // rebuild the offset for each moved survivor once.
+                var destination = first
+                for source in first..<rawItems.count {
+                    let id = rawItems[source].publishedFileId
+                    if ids.contains(id) {
+                        rawOffsets.removeValue(forKey: id)
+                    } else {
+                        if source != destination {
+                            rawItems[destination] = rawItems[source]
+                        }
+                        rawOffsets[id] = destination
+                        destination += 1
+                    }
+                }
+                rawItems.removeSubrange(destination...)
+            }
+            firstPageIDs.removeAll { ids.contains($0) }
+            partialErrors.removeAll { ids.contains($0.publishedFileId) }
+            refreshedAt = nil
+            nextPage = max(1, nextPage - ids.count)
         }
     }
 
+    // Requests belong to the live store, never to a saved page value.
     private(set) var generation = 0
-    private(set) var currentKey: Key?
-    private(set) var nextPage = 1
-    private(set) var hasMore = false
-    private(set) var rawItems: [SteamWorkshopQueryItem] = []
-    private var rawOffsets: [String: Int] = [:]
-    private(set) var partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []
+    private var pageState = Snapshot()
+
+    var currentKey: Key? { pageState.key }
+    var nextPage: Int { pageState.nextPage }
+    var hasMore: Bool { pageState.hasMore }
+    var rawItems: [SteamWorkshopQueryItem] { pageState.rawItems }
+    var partialErrors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] { pageState.partialErrors }
 
     private let queryClient: SteamWorkshopQueryClient
     private let now: () -> TimeInterval
-    private var refreshedAt: TimeInterval?
-    private var firstPageIDs: [String] = []
-    private var remoteTotal = 0
     private static let freshnessOrigin = ContinuousClock.now
 
     private static func freshnessTime() -> TimeInterval {
@@ -556,12 +607,12 @@ final class SteamKitBrowseStore {
     }
 
     func isFresh(maxAge: TimeInterval) -> Bool {
-        guard let refreshedAt else { return false }
+        guard let refreshedAt = pageState.refreshedAt else { return false }
         let age = now() - refreshedAt
         return age >= 0 && age < maxAge
     }
 
-    func invalidateFreshness() { refreshedAt = nil }
+    func invalidateFreshness() { pageState.invalidateFreshness() }
 
     func makeKey(
         source: SteamWorkshopSource,
@@ -642,13 +693,7 @@ final class SteamKitBrowseStore {
     }
 
     func resetFor(key: Key) {
-        currentKey = key
-        resetRawItems()
-        nextPage = 1
-        hasMore = true
-        refreshedAt = nil
-        firstPageIDs = []
-        remoteTotal = 0
+        pageState = Snapshot(key: key, hasMore: true)
     }
 
     func bumpGeneration() -> Int {
@@ -656,42 +701,16 @@ final class SteamKitBrowseStore {
         return generation
     }
 
-    func snapshot() -> Snapshot {
-        Snapshot(
-            key: currentKey,
-            nextPage: nextPage,
-            hasMore: hasMore,
-            rawItems: rawItems,
-            partialErrors: partialErrors,
-            refreshedAt: refreshedAt,
-            firstPageIDs: firstPageIDs,
-            remoteTotal: remoteTotal,
-            rawOffsets: rawOffsets
-        )
-    }
+    func snapshot() -> Snapshot { pageState }
 
     func restore(_ snapshot: Snapshot) {
         generation += 1
-        currentKey = snapshot.key
-        nextPage = snapshot.nextPage
-        hasMore = snapshot.hasMore
-        rawItems = snapshot.rawItems
-        rawOffsets = snapshot.rawOffsets
-        partialErrors = snapshot.partialErrors
-        refreshedAt = snapshot.refreshedAt
-        firstPageIDs = snapshot.firstPageIDs
-        remoteTotal = snapshot.remoteTotal
+        pageState = snapshot
     }
 
     func clear() {
         generation += 1
-        currentKey = nil
-        nextPage = 1
-        hasMore = false
-        resetRawItems()
-        refreshedAt = nil
-        firstPageIDs = []
-        remoteTotal = 0
+        pageState = Snapshot()
     }
 
     private func acceptPage(_ items: [SteamWorkshopQueryItem], total: Int, more: Bool, page: Int,
@@ -699,29 +718,12 @@ final class SteamKitBrowseStore {
         let ids = page == 1 ? items.map(\.publishedFileId) : []
         // An unchanged first page need not collapse an already loaded feed.
         // Tail pages remain cached, not newly revalidated remote evidence.
-        let keepTail = replacing && page == 1 && nextPage > 2 && more && !ids.isEmpty
-            && firstPageIDs == ids && remoteTotal == total && partialErrors.isEmpty && errors.isEmpty
-        if !keepTail { nextPage = page + 1; hasMore = more }
-        if page == 1 { refreshedAt = now(); firstPageIDs = ids }
-        remoteTotal = total
-        return merge(items, replacing: replacing && !keepTail, errors: errors)
-    }
-
-    private func merge(_ items: [SteamWorkshopQueryItem], replacing: Bool,
-                       errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []) -> [SteamWorkshopQueryItem] {
-        if replacing { resetRawItems() }
-        for item in items {
-            if let offset = rawOffsets[item.publishedFileId] { rawItems[offset] = item }
-            else { rawOffsets[item.publishedFileId] = rawItems.count; rawItems.append(item) }
-        }
-        partialErrors.append(contentsOf: errors)
-        return rawItems
-    }
-
-    private func resetRawItems() {
-        rawItems = []
-        rawOffsets = [:]
-        partialErrors = []
+        let keepTail = replacing && page == 1 && pageState.nextPage > 2 && more && !ids.isEmpty
+            && pageState.firstPageIDs == ids && pageState.remoteTotal == total && pageState.partialErrors.isEmpty && errors.isEmpty
+        if !keepTail { pageState.nextPage = page + 1; pageState.hasMore = more }
+        if page == 1 { pageState.refreshedAt = now(); pageState.firstPageIDs = ids }
+        pageState.remoteTotal = total
+        return pageState.merge(items, replacing: replacing && !keepTail, errors: errors)
     }
 
     nonisolated private static func makeRawOffsets(_ rows: [SteamWorkshopQueryItem]) -> [String: Int] {
@@ -732,7 +734,7 @@ final class SteamKitBrowseStore {
         page: Int,
         generation: Int
     ) async throws -> (items: [SteamWorkshopQueryItem], total: Int, hasMore: Bool) {
-        guard let key = currentKey else {
+        guard let key = pageState.key else {
             throw SteamServiceClient.RequestError.notReady
         }
         let result: SteamWorkshopQueryPage
@@ -767,12 +769,12 @@ final class SteamKitBrowseStore {
         }
         // 迟到/被取代的响应不得提交分页状态：否则旧页回包会把 nextPage
         // 推过头造成跳页缺数据。上层按代际丢弃合并，这里对齐提交语义。
-        guard generation == self.generation, key == currentKey else {
+        guard generation == self.generation, key == pageState.key else {
             return (result.items, result.total, result.hasMore)
         }
         let items = acceptPage(result.items, total: result.total, more: result.hasMore, page: page,
                                replacing: page == 1, errors: result.partialErrors)
-        return (items, result.total, hasMore)
+        return (items, result.total, pageState.hasMore)
     }
 
     /// SK3.3：个人来源取页。已订阅直接结构化分页；收藏为 ID 分页 +
@@ -783,27 +785,27 @@ final class SteamKitBrowseStore {
         generation: Int,
         replacingLoadedItems: Bool = false
     ) async throws -> (items: [SteamWorkshopQueryItem], total: Int, hasMore: Bool, observedSubscribedIDs: [String]) {
-        guard let key = currentKey, key.route == .personal, let source = key.source else {
+        guard let key = pageState.key, key.route == .personal, let source = key.source else {
             throw SteamServiceClient.RequestError.notReady
         }
         switch source {
         case .mySubscriptions:
             let result = try await queryClient.subscriptions(page: page)
-            guard generation == self.generation, key == currentKey else {
+            guard generation == self.generation, key == pageState.key else {
                 return (result.items, result.total, result.hasMore, [])
             }
             // Only this response proves membership. Merged/restored pages are
             // cached content and must never turn a newer negative back positive.
             let items = acceptPage(result.items, total: result.total, more: result.hasMore, page: page,
                                    replacing: replacingLoadedItems, errors: result.partialErrors)
-            return (items, result.total, hasMore, result.items.map(\.publishedFileId))
+            return (items, result.total, pageState.hasMore, result.items.map(\.publishedFileId))
         case .myFavorites:
             let (ids, total, hasMore) = try await queryClient.favoriteIds(page: page)
             var items: [SteamWorkshopQueryItem] = []
             var errors: [SteamWorkshopQueryPage.SteamWorkshopPartialError] = []
             for chunkStart in stride(from: 0, to: ids.count, by: 30) {
                 // A retired page can never consume another details batch.
-                guard generation == self.generation, key == currentKey else {
+                guard generation == self.generation, key == pageState.key else {
                     return (items, total, hasMore, [])
                 }
                 let chunk = Array(ids[chunkStart..<min(chunkStart + 30, ids.count)])
@@ -811,12 +813,12 @@ final class SteamKitBrowseStore {
                 items.append(contentsOf: details.items)
                 errors.append(contentsOf: details.partialErrors)
             }
-            guard generation == self.generation, key == currentKey else {
+            guard generation == self.generation, key == pageState.key else {
                 return (items, total, hasMore, [])
             }
             let merged = acceptPage(items, total: total, more: hasMore, page: page,
                                     replacing: replacingLoadedItems, errors: errors)
-            return (merged, total, self.hasMore, [])
+            return (merged, total, pageState.hasMore, [])
         default:
             throw SteamServiceClient.RequestError.helperError(
                 code: "unsupportedQuery", message: "unsupported personal source")
@@ -825,56 +827,24 @@ final class SteamKitBrowseStore {
 
     @discardableResult
     func removeSubscribedItem(_ id: String) -> Bool {
-        guard currentKey?.route == .personal, currentKey?.source == .mySubscriptions else { return false }
+        guard pageState.key?.route == .personal, pageState.key?.source == .mySubscriptions else { return false }
         generation += 1
-        if let offset = rawOffsets.removeValue(forKey: id) {
-            rawItems.remove(at: offset)
-            for shifted in offset..<rawItems.count { rawOffsets[rawItems[shifted].publishedFileId] = shifted }
-        }
-        firstPageIDs.removeAll { $0 == id }
-        refreshedAt = nil
-        partialErrors.removeAll { $0.publishedFileId == id }
-        nextPage = max(1, nextPage - 1)
+        pageState.removeSubscription(id)
         return true
     }
 
     /// Reconcile confirmed membership only when restoring a personal list.
     /// Small feeds and a few removals keep the existing single-entry owner.
     func removeRestoredSubscriptions(_ ids: Set<String>) {
-        if ids.count < 4 || rawItems.count < 64 {
+        if ids.count < 4 || pageState.rawItems.count < 64 {
             for id in ids { removeSubscribedItem(id) }
             return
         }
-        guard currentKey?.route == .personal, currentKey?.source == .mySubscriptions else { return }
+        guard pageState.key?.route == .personal, pageState.key?.source == .mySubscriptions else { return }
         // Retire as many overlapping pages as the former per-ID replay,
         // including IDs present only in partial errors or display rows.
         generation += ids.count
-        var first = rawItems.count
-        for id in ids {
-            if let offset = rawOffsets[id], offset < first { first = offset }
-        }
-        if first < rawItems.count {
-            // Keep the untouched prefix and compact the affected suffix;
-            // rebuild the offset for each moved survivor once.
-            var destination = first
-            for source in first..<rawItems.count {
-                let id = rawItems[source].publishedFileId
-                if ids.contains(id) {
-                    rawOffsets.removeValue(forKey: id)
-                } else {
-                    if source != destination {
-                        rawItems[destination] = rawItems[source]
-                    }
-                    rawOffsets[id] = destination
-                    destination += 1
-                }
-            }
-            rawItems.removeSubrange(destination...)
-        }
-        firstPageIDs.removeAll { ids.contains($0) }
-        partialErrors.removeAll { ids.contains($0.publishedFileId) }
-        refreshedAt = nil
-        nextPage = max(1, nextPage - ids.count)
+        pageState.removeSubscriptions(ids)
     }
 
     /// 来源 → 统一排序键（SK0.1 实测可用的四个排序）。

@@ -84,6 +84,7 @@ import Foundation
             }
         }
         try await checkFavoriteDetailOwnership()
+        try await checkSavedPageValue()
     }
 
     private enum FavoritePage: CaseIterable {
@@ -187,5 +188,75 @@ import Foundation
             await client.stop(shutdownTimeout: 0)
             print("FAVORITE DETAIL OWNER \(scenario) wire=\(commands)")
         }
+    }
+
+    // Restoring page facts must not restore the identity of the old request.
+    @MainActor private static func checkSavedPageValue() async throws {
+        let wire = QueryTransport()
+        let client = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in wire })
+        var tick: TimeInterval = 50
+        let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: client), now: { tick })
+        let personal = store.makePersonalKey(source: .mySubscriptions, accountSteamID: "a", contentMode: .all,
+            filters: .none, search: "", window: .allTime, personalSort: .fileSize)
+        let author = store.makeAuthorKey(creatorSteamID: "76561198000000000")
+        func row(_ id: String, _ size: Int) -> [String: Any] {
+            ["publishedfileid": id, "title": id, "consumerAppid": 431960, "fileSize": size,
+             "dependencyIds": [] as [String], "tags": [] as [String]]
+        }
+        wire.respond = { request in
+            if request["command"] as? String == "shutdown" { return [:] }
+            let page = ((request["payload"] as? [String: Any])?["page"] as? Int) ?? 1
+            let items = page == 1 ? [row("111", 10), row("112", 20)] : [row("112", 21), row("113", 30)]
+            let partial = page == 1 ? ["publishedfileid": "114", "code": "unsupportedContent"]
+                                    : ["publishedfileid": "115", "code": "unsupportedContent"]
+            return ["page": page, "total": 91, "hasMore": page < 2, "items": items,
+                    "wrongAppDropped": 0, "partial": [partial]]
+        }
+        store.resetFor(key: personal)
+        _ = try await store.fetchPersonal(page: 1, generation: store.bumpGeneration(), replacingLoadedItems: true)
+        let saved = store.snapshot()
+        var expired = saved
+        expired.invalidateFreshness()
+        precondition(store.isFresh(maxAge: 120) && saved.refreshedAt == 50 && expired.refreshedAt == nil)
+
+        wire.holdsResponses = true
+        let old = store.bumpGeneration()
+        let previous = Task { try await store.fetchPersonal(page: 2, generation: old) }
+        for _ in 0..<30_000 where wire.deferredResponses.isEmpty { await Task.yield() }
+        precondition(wire.deferredResponses.count == 1)
+        store.resetFor(key: author)
+        precondition(store.currentKey == author && store.nextPage == 1 && store.hasMore
+            && store.rawItems.isEmpty && store.partialErrors.isEmpty && !store.isFresh(maxAge: 120))
+        store.restore(expired)
+        precondition(store.currentKey == personal && store.generation == old + 1
+            && store.nextPage == 2 && store.hasMore && !store.isFresh(maxAge: 120))
+        wire.holdsResponses = false
+        wire.flushResponses()
+        let stale = try await previous.value
+        precondition(stale.observedSubscribedIDs.isEmpty && store.nextPage == 2
+            && store.rawItems.map(\.publishedFileId) == ["111", "112"]
+            && store.partialErrors.map(\.publishedFileId) == ["114"])
+
+        tick = 90
+        let merged = try await store.fetchPersonal(page: store.nextPage, generation: store.bumpGeneration())
+        precondition(merged.observedSubscribedIDs == ["112", "113"] && !merged.hasMore
+            && merged.items.map(\.publishedFileId) == ["111", "112", "113"] && merged.items[1].fileSize == 21)
+        let current = store.snapshot()
+        precondition(current.firstPageIDs == ["111", "112"] && current.nextPage == 3 && current.remoteTotal == 91
+            && current.partialErrors.map(\.publishedFileId) == ["114", "115"] && current.refreshedAt == nil)
+        precondition(saved.rawItems.map(\.publishedFileId) == ["111", "112"]
+            && saved.rawItems[1].fileSize == 20 && saved.partialErrors.map(\.publishedFileId) == ["114"]
+            && saved.firstPageIDs == ["111", "112"] && saved.nextPage == 2 && saved.hasMore)
+        let generation = store.generation
+        store.clear()
+        let cleared = store.snapshot()
+        precondition(store.generation == generation + 1 && cleared.key == nil && cleared.nextPage == 1
+            && !cleared.hasMore && cleared.rawItems.isEmpty && cleared.partialErrors.isEmpty
+            && cleared.firstPageIDs.isEmpty && cleared.remoteTotal == 0 && cleared.refreshedAt == nil)
+        store.restore(saved)
+        precondition(store.generation == generation + 2 && store.currentKey == personal
+            && store.nextPage == 2 && store.isFresh(maxAge: 120) && store.rawItems[1].fileSize == 20)
+        await client.stop(shutdownTimeout: 0)
+        print("SAVED PAGE OWNER old same-key receipt retired; current overlap and freshness, saved rows and clear verified")
     }
 }
