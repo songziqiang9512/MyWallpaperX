@@ -141,17 +141,32 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         var after: Int?
         var randomRetries: (positions: [Int], chosen: Int)?
     }
+    // A proposal is either awaiting a product ticket or being prepared by
+    // that ticket. Only a preparing attempt can own revised source facts.
+    private enum Attempt: Sendable {
+        case idle
+        case reserved(Proposal)
+        case preparing(Preparation)
+    }
+    private struct Preparation: Sendable {
+        let pending: Pending
+        var revised: Snapshot? = nil
+        var isDetached: Bool
+        var snapshot: Snapshot { revised ?? pending.proposal.snapshot }
+    }
+
     static let historyLimit = 10
     private(set) var committed: Session?
-    private(set) var pending: Pending?
+    var pending: Pending? {
+        if case .preparing(let preparation) = attempt { return preparation.pending }
+        return nil
+    }
     private(set) var rotationGeneration: UInt64 = 0
     private(set) var backHistory: [WallpaperReference] = []
     private(set) var forwardHistory: [WallpaperReference] = []
     private(set) var isExhausted = false
-    private var reserved: Proposal?
+    private var attempt = Attempt.idle
     private var traversal: Traversal?
-    private var pendingSnapshot: Snapshot?
-    private var pendingDetached = false
 
     /// Explicit selection/approved restore supplies the entire bounded source.
     /// An absent/empty source never falls back to a different library here.
@@ -165,7 +180,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         case .timer, .ended, .failureRecovery, .recovery: return nil
         case .settingsReload:
             guard let committed, committed.reference == reference, committed.snapshot.source == snapshot.source,
-                  pending == nil, reserved == nil else { return nil }
+                  case .idle = attempt else { return nil }
             selectedSnapshot = committed.snapshot
             // A playing item can leave its captured list. The source dispatcher
             // still resolves the committed identity and admits the actual file.
@@ -180,15 +195,12 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             target = selectedSnapshot.entries[index]
         }
         rotationGeneration &+= 1
-        pending = nil
-        pendingSnapshot = nil
-        pendingDetached = false
         traversal = nil
         isExhausted = false
         let preserve = cause == .settingsReload
         let proposal = Proposal(entry: target, snapshot: selectedSnapshot, rotationGeneration: rotationGeneration,
                                 cause: cause, history: preserve ? .preserve : .reset, position: position)
-        reserved = proposal
+        attempt = .reserved(proposal)
         return proposal
     }
 
@@ -198,7 +210,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                                  mode: Mode, cause: WallpaperPlaybackCause = .manualNavigation,
                                  expectedGeneration: UInt64? = nil, chooseIndex: (Int) -> Int) -> Proposal? {
         guard expectedGeneration == nil || expectedGeneration == rotationGeneration,
-              let committed, pending == nil, reserved == nil else { return nil }
+              let committed, case .idle = attempt else { return nil }
         let automatic = cause == .timer || cause == .ended || cause == .failureRecovery
         guard cause == .manualNavigation || automatic,
               !automatic || mode != .loop || cause == .failureRecovery,
@@ -209,7 +221,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         traversal = Traversal(snapshot: committed.snapshot, direction: direction, mode: mode, policy: policy,
                               cause: cause, after: committed.cursor)
         let proposal = nextProposal(chooseIndex: chooseIndex)
-        reserved = proposal
+        attempt = proposal.map(Attempt.reserved) ?? .idle
         if proposal == nil { traversal = nil; if automatic { isExhausted = true } }
         return proposal
     }
@@ -218,12 +230,10 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     /// remains admitted. No epoch or product ticket is minted by this value.
     @discardableResult
     mutating func stage(_ proposal: Proposal, ticket: PlaybackSwitchTicket) -> Bool {
-        guard reserved == proposal, proposal.rotationGeneration == rotationGeneration,
+        guard case .reserved(let reserved) = attempt, reserved == proposal, proposal.rotationGeneration == rotationGeneration,
               proposal.entry.runtime == ticket.runtime, ticket != committed?.ticket else { return false }
-        pending = Pending(proposal: proposal, ticket: ticket)
-        pendingSnapshot = nil
-        pendingDetached = proposal.cause == .settingsReload && committed?.isDetached == true
-        reserved = nil
+        attempt = .preparing(.init(pending: .init(proposal: proposal, ticket: ticket),
+            isDetached: proposal.cause == .settingsReload && committed?.isDetached == true))
         return true
     }
 
@@ -235,12 +245,12 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             return Commit(reference: committed.reference, ticket: ticket, source: committed.snapshot.source,
                           cause: .recovery, isRecovery: true)
         }
-        guard let pending, pending.ticket == ticket else { return nil }
-        let proposal = pending.proposal
-        let latest = pendingSnapshot ?? proposal.snapshot
+        guard case .preparing(let preparation) = attempt, preparation.pending.ticket == ticket else { return nil }
+        let proposal = preparation.pending.proposal
+        let latest = preparation.snapshot
         updateHistory(proposal.history, target: proposal.entry.reference, snapshot: latest)
         var session = Session(snapshot: proposal.snapshot, reference: proposal.entry.reference, ticket: ticket,
-                              isDetached: pendingDetached, cursor: proposal.position)
+                              isDetached: preparation.isDetached, cursor: proposal.position)
         if proposal.cause == .settingsReload, let committed {
             session.removedNext = committed.removedNext
             session.removedPrevious = committed.removedPrevious
@@ -280,11 +290,9 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             traversal?.visited.insert(pending.proposal.entry.reference)
         }
         traversal?.after = pending.proposal.position
-        self.pending = nil
-        pendingSnapshot = nil
-        pendingDetached = false
+        attempt = .idle
         let proposal = nextProposal(chooseIndex: chooseIndex)
-        reserved = proposal
+        attempt = proposal.map(Attempt.reserved) ?? .idle
         if proposal == nil {
             self.traversal = nil
             isExhausted = true
@@ -303,21 +311,32 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             return reason != .explicitMembers || previous.sourceQuery == snapshot.sourceQuery
         }
         let affectsCommitted = (targetTicket == nil || committed?.ticket == targetTicket) && matches(committed?.snapshot)
-        let affectsPending = (targetTicket == nil || pending?.ticket == targetTicket) && matches(pendingSnapshot ?? pending?.proposal.snapshot)
-        // A reserved proposal has no accepted product ticket. An obsolete
-        // ticket-specific update may never mutate that newer reservation.
-        let affectsReserved = targetTicket == nil && matches(reserved?.snapshot)
-        guard affectsCommitted || affectsPending || affectsReserved else { return }
-        let oldPending = affectsPending ? (pendingSnapshot ?? pending?.proposal.snapshot) : nil
         let oldCommitted = affectsCommitted ? committed?.snapshot : nil
-        let oldReserved = affectsReserved ? reserved?.snapshot : nil
+        let oldPending: Snapshot?, oldReserved: Snapshot?
+        switch attempt {
+        case .preparing(let preparation) where targetTicket == nil || preparation.pending.ticket == targetTicket:
+            let previous = preparation.snapshot
+            oldPending = matches(previous) ? previous : nil
+            oldReserved = nil
+        case .reserved(let proposal) where targetTicket == nil && matches(proposal.snapshot):
+            // A reservation has no product ticket; old targeted updates cannot claim it.
+            oldPending = nil
+            oldReserved = proposal.snapshot
+        default:
+            oldPending = nil
+            oldReserved = nil
+        }
+        guard affectsCommitted || oldPending != nil || oldReserved != nil else { return }
         let revision = max(oldPending?.revision ?? 0, oldCommitted?.revision ?? 0, oldReserved?.revision ?? 0)
         guard snapshot.revision >= revision else { return }
         if reason == .sourceDeleted {
             if affectsCommitted { committed?.isDetached = true }
-            if affectsPending { pendingDetached = true }
-            if affectsReserved {
-                reserved = nil
+            if oldPending != nil, case .preparing(var prepared) = attempt {
+                prepared.isDetached = true
+                attempt = .preparing(prepared)
+            }
+            if oldReserved != nil {
+                attempt = .idle
                 traversal = nil
                 rotationGeneration &+= 1
             }
@@ -339,20 +358,24 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                 // including any removal boundary already captured by the session.
                 committed?.snapshot = nextCommitted
             }
-            if let oldPending, let nextPending {
+            if let oldPending, let nextPending, case .preparing(var prepared) = attempt {
                 improved = improved || (isExhausted && resourceImproved(from: oldPending, to: nextPending))
-                pendingSnapshot = nextPending
+                prepared.revised = nextPending
+                attempt = .preparing(prepared)
             }
         } else {
             if affectsCommitted, var session = committed, !session.isDetached {
                 replaceSnapshot(&session, with: snapshot)
                 committed = session
             }
-            if affectsPending, !pendingDetached { pendingSnapshot = snapshot }
+            if oldPending != nil, case .preparing(var prepared) = attempt, !prepared.isDetached {
+                prepared.revised = snapshot
+                attempt = .preparing(prepared)
+            }
         }
         // Any old retry/queued tick is revoked, but the original product ticket
         // is not cancelled here. Its success still selects only its fixed ID.
-        reserved = nil
+        if case .reserved = attempt { attempt = .idle }
         traversal = nil
         rotationGeneration &+= 1
         if reason == .explicitMembers || improved { isExhausted = false }
@@ -368,11 +391,8 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     }
 
     private mutating func clearAttempt() {
-        pending = nil
-        reserved = nil
+        attempt = .idle
         traversal = nil
-        pendingSnapshot = nil
-        pendingDetached = false
     }
 
     func upcomingReferences(mode: Mode) -> [WallpaperReference] {

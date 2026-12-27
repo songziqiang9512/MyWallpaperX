@@ -879,6 +879,36 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["invalidClockInputsDoNotCorruptExistingDeadline"] = adjusted == beforeInvalidClock
         adjusted.configure(now: 11, interval: 8, eligible: false)
         checks["loopOrDisabledAutoSwitchDisarmsWithoutInventedEnded"] = adjusted.deadline == nil
+        do {
+            var model = start()
+            let old = model.committed!.ticket
+            let selected = model.proposeSelection(b.reference, from: all)!
+            model.updateSource(try snapshot([a, b, c], 2), reason: .sourceDeleted, targetTicket: ticket(.video))
+            checks["ticket-specific-update-does-not-claim-an-unbound-proposal"] = model.pending == nil
+                && model.rotationGeneration == selected.rotationGeneration && model.committed?.isDetached == false
+            let active = ticket(.video)
+            let staged = model.stage(selected, ticket: active)
+            let accepted = model.pending
+            model.updateSource(try snapshot([a, b, c], 3), reason: .explicitMembers, targetTicket: active)
+            model.updateSource(try snapshot([a, b, c, d], 2), reason: .explicitMembers, targetTicket: active)
+            model.updateSource(try snapshot([], 4), reason: .sourceDeleted, targetTicket: active)
+            model.updateSource(try snapshot([a, d], 5), reason: .explicitMembers, targetTicket: active)
+            let stillAccepted = model.pending == accepted
+            let oldRecovery = model.commit(old, recovery: true)
+            let finished = model.commit(active)
+            checks["ready-prepare-keeps-the-original-pending-receipt-through-edits"] = staged && stillAccepted
+                && oldRecovery?.isRecovery == true && finished?.ticket == active && model.pending == nil
+            checks["detaching-a-preparing-ticket-keeps-its-latest-accepted-members"] = model.committed?.isDetached == true
+                && model.committed?.snapshot.revision == 3 && model.committed?.snapshot.entries == [a, b, c]
+            let reload = model.proposeSelection(b.reference, from: model.committed!.snapshot, cause: .settingsReload)!
+            let next = commit(&model, reload)
+            checks["settings-reload-inherits-only-the-current-detached-selection"] = next.cause == .settingsReload
+                && model.committed?.isDetached == true && model.committed?.snapshot.revision == 3
+            let fresh = model.proposeSelection(c.reference, from: all)!
+            _ = commit(&model, fresh)
+            checks["fresh-selection-does-not-inherit-stale-preparation-facts"] = model.committed?.isDetached == false
+                && model.committed?.snapshot.revision == 1 && model.committed?.snapshot.entries == all.entries
+        }
         print(String(data: try JSONEncoder().encode(checks), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }
     }
