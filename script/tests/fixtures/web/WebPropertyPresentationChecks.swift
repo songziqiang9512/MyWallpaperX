@@ -2,6 +2,7 @@
     @MainActor static func main() {
         initializeNativeAppHarness()
         let service = SteamWorkshopService.shared
+        textLengthControlsPanel(service)
         var sliderDispatchChecks: [String: Bool] = [:]
         let raw = "<b>First line</b><br/>Second line<br/>作者中文标题<br/>完整的中文说明"
         let text = WorkshopPropertyDisplayResolver.plainText(raw)!
@@ -744,4 +745,50 @@
         precondition(sliderDispatchChecks.values.allSatisfy { $0 }, "nontracking Web slider actions must use only the commit service entry")
         print("Web/Scene presentation PASS: scrolling first-row reset, authored rules and bilingual rows, hidden scroller hit/wheel, original option payload and color/reset")
     }
+    @MainActor private static func textLengthControlsPanel(_ service: SteamWorkshopService) {
+        func definition(_ key: String, _ kind: SteamWorkshopWebPropertyKind, _ order: Int,
+                        _ gate: String?, _ value: SteamWorkshopWebPropertyValue) -> SteamWorkshopWebPropertyDefinition {
+            .init(key: key, title: key, kind: kind, runtimeType: kind == .text ? "textinput" : kind.rawValue,
+                  order: order, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+                  fractionalPrecision: nil, displayCondition: gate, directoryMode: nil, fileType: nil,
+                  defaultValue: value, options: [])
+        }
+        let text = definition("caption", .text, 0, nil, .string(""))
+        let note = definition("empty hint", .label, 1, "caption.value.length === 0", .string(""))
+        let group = definition("details", .group, 2, "caption.value.length > 1", .string(""))
+        let member = definition("choice", .toggle, 3, nil, .bool(true))
+        service.webDescriptor = .init(propertyDefinitions: [text, note, group, member])
+        service.webValues = ["caption": .string(""), "choice": .bool(true)]
+        let editor = SteamWorkshopWebPropertyEditorView(record: .init(id: "text-length-panel", title: "Text length"))
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        func control(_ id: String) -> NSControl? {
+            descendants(editor).first { ($0 as? NSControl)?.identifier?.rawValue == id } as? NSControl
+        }
+        func showsHint() -> Bool {
+            descendants(editor).contains { ($0 as? WorkshopPropertyRowView)?.title.stringValue == "empty hint" }
+        }
+        func commit(_ value: String) {
+            let input = control("web-value:caption") as! NSTextField
+            input.stringValue = value
+            input.sendAction(input.action, to: input.target)
+            input.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: input))
+            for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.008)); editor.layoutSubtreeIfNeeded() }
+        }
+        let groupID = "web-author-group:details"
+        let memberID = "web-value:choice"
+        precondition(showsHint() && control(groupID) == nil)
+        commit("a")
+        precondition(!showsHint() && control(groupID) == nil)
+        commit("😀")
+        precondition((control(groupID) as? NSButton)?.state == .off && control(memberID) == nil)
+        (control(groupID) as? NSButton)?.performClick(nil)
+        precondition((control(memberID) as? NSButton)?.state == .on)
+        commit("")
+        precondition(showsHint() && control(groupID) == nil && control(memberID) == nil)
+        commit("😀")
+        precondition((control(groupID) as? NSButton)?.state == .on && (control(memberID) as? NSButton)?.state == .on
+                     && service.webValues["choice"] == .bool(true), "only panel visibility changes")
+        service.webEvents = []; service.webPreviews = []
+    }
+
 }

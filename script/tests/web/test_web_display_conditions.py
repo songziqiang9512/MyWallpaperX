@@ -152,6 +152,39 @@ enum Harness {
             && !shown(#"path.value.includes("fé")"#, legal)
             && !shown(#"path.value.startsWith("Café")"#, legal)
             && shown(#"path.value.endsWith("")"#, legal)
+        let length = "path.value.length"
+        let blank = textConditions("", "")
+        let colon = textConditions("", "a\u{0000}")
+        let zero = "\(length) === 0"
+        let nonempty = "\(length) > 0"
+        result["webTextLengthTracksCommittedText"] = !shown(zero, plain) && shown(zero, blank)
+            && shown(nonempty, plain) && !shown(nonempty, blank)
+        result["webTextLengthUsesExactUTF16"] = shown("\(length) === 6", plain)
+            && shown("\(length) === 7", legal) && shown("\(length) === 2", colon)
+            && shown("\(length) != 7", plain) && shown("\(length) !== 6", legal)
+            && shown("\(length) >= 6", plain) && shown("\(length) < 7", plain)
+            && shown("\(length) <= 7", legal) && shown("\(length) == 6", plain)
+            && shown("\(length) > -0.5", blank) && !shown("\(length) === 0.5", blank)
+
+        var legacyValues = plain.values
+        legacyValues[length] = .number(17)
+        let explicit = SteamWorkshopService.WebDisplayConditionInputs(values: legacyValues, comboTextValues: [:])
+        let unhandledLength = [
+            "missing.value.length > 0", "amount.value.length === 1",
+            "\(length) === '6'", "false && \(length) > 0", "\(length) > 0 && enabled.value",
+            "(\(length)) > 0", "\(length) + 1 > 0", "1 < \(length)",
+            "\(length) > 0 ? true : false", "PATH.value.Length > 0"
+        ]
+        result["webTextLengthKeepsOtherGrammarAndLiteralKeys"] = unhandledLength.allSatisfy {
+            shown($0, plain) == SteamWorkshopService.evaluateWebDisplayCondition($0, inputs: plain)
+        } && shown("\(length) === 17", explicit) && !shown("\(length) === 6", explicit)
+        let option = textDefinition(nil, [.init(label: "Base", value: .string("base"), displayCondition: nil),
+            .init(label: "Has text", value: .string("other"), displayCondition: nonempty)])
+        result["webTextLengthDoesNotChangeOptionsOrPlaybackRefresh"] =
+            service.visibleWebPropertyOptions(for: option, inputs: plain).map(\.label) == ["Base"]
+            && !SteamWorkshopService.WebDisplayConditionProgram(nonempty).evaluate(inputs: plain)
+            && !service.shouldRefreshFullWebPropertyPayload(afterUpdating: "path",
+                projectRoot: ["general": ["properties": ["dependent": ["condition": nonempty]]]])
         let textMethods = [
             #"customurl.value.startsWith("x", 1)"#, #"customurl.value.indexOf("x")"#,
             #"window.value.constructor("x")"#, #"missing.value.startsWith("x")"#,
@@ -608,6 +641,12 @@ class WebDisplayConditionTests(unittest.TestCase):
         self.assertTrue(result["webStandaloneUnsupportedRemainsVisible"])
         self.assertTrue(result["webStandaloneTextPredicateControls"])
         self.assertTrue(result["webStandalonePreservesOptionsAndRefresh"])
+        for key in [
+            "webTextLengthTracksCommittedText", "webTextLengthUsesExactUTF16",
+            "webTextLengthKeepsOtherGrammarAndLiteralKeys", "webTextLengthDoesNotChangeOptionsOrPlaybackRefresh",
+        ]:
+            with self.subTest(key=key):
+                self.assertTrue(result[key], key)
 
 
 class SceneDisplayConditionProjectionTests(unittest.TestCase):

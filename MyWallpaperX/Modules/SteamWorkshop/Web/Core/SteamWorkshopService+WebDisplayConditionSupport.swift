@@ -88,6 +88,24 @@ extension SteamWorkshopService {
         guard let tokens = webDisplayConditionTokens(condition) else { return true }
         if tokens.last == .rightParen,
            let predicate = WebDisplayTextPredicate(tokens: tokens) { return predicate.evaluate(inputs()) }
+        if tokens.count == 3, case let .identifier(reference) = tokens[0],
+           case let .number(threshold) = tokens[2], threshold.isFinite,
+           reference.utf8.last == UInt8(ascii: "h"), reference.hasSuffix(".value.length") {
+            switch tokens[1] {
+            case .equal, .notEqual, .strictEqual, .strictNotEqual,
+                 .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
+                let current = inputs()
+                let key = String(reference.dropLast(".value.length".count))
+                // An existing literal key keeps the shared parser's old meaning.
+                if current.values[reference] == nil, case let .string(text)? = current.values[key] {
+                    var comparison = tokens
+                    comparison[0] = .number(Double(text.utf16.count))
+                    return evaluateWebDisplayCondition(tokens: comparison, inputs: current)
+                }
+                return evaluateWebDisplayCondition(tokens: tokens, inputs: current)
+            default: break
+            }
+        }
         return evaluateWebDisplayCondition(tokens: tokens, inputs: inputs())
     }
 
