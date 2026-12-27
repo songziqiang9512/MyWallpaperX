@@ -365,7 +365,7 @@ import Foundation
     func playbackEntries(for references: ArraySlice<WallpaperReference>,
                          resolver: WallpaperLibraryQuery.Resolver) throws -> [WallpaperPlaybackSequence.Entry] {
         try references.map { reference in
-            try resolver.withResolvedItem(reference) { Self.playbackEntry(for: $0, as: $0.reference) }
+            try resolver.withResolvedItem(reference) { WallpaperPlaybackSequence.Entry.projecting($0, as: $0.reference) }
         }
     }
 
@@ -406,7 +406,7 @@ import Foundation
                     pages: [.videos, .images, .downloads], state: .init(), catalog: catalog.catalog,
                     relationships: relationships) { entries, rows in
                         for index in rows.indices {
-                            entries.append(Self.playbackEntry(for: rows[index], as: rows[index].reference))
+                            entries.append(.projecting(rows[index], as: rows[index].reference))
                         }
                     }
                 return try WallpaperPlaybackSequence.Snapshot(source: .global, revision: projectionRevision, entries: entries)
@@ -436,25 +436,11 @@ import Foundation
         return try makeSnapshot(source: .page(page), items: values, query: query)
     }
 
-    private static func playbackEntry(for item: WallpaperContentItem, as reference: WallpaperReference) -> WallpaperPlaybackSequence.Entry {
-        let runtime: WallpaperRuntimeKind?
-        switch item.kind {
-        case .video: runtime = .video
-        case .image: runtime = .systemStill
-        case .web: runtime = .web
-        case .scene: runtime = .scene
-        case .unknown: runtime = nil
-        }
-        return .init(reference: reference, runtime: runtime,
-            isPlayable: item.capabilities.contains(.play) && runtime != nil,
-            resourceRevision: item.metadata.resourceRevision)
-    }
-
     private func makeSnapshot(source: WallpaperPlaybackSequence.Source, items: [WallpaperContentItem],
                               query: WallpaperLibraryQueryState?, preserving original: WallpaperPlaybackSequence.Snapshot? = nil,
                               preferredReference: WallpaperReference? = nil) throws -> WallpaperPlaybackSequence.Snapshot {
         guard let original else {
-            let entries = items.indices.map { Self.playbackEntry(for: items[$0], as: items[$0].reference) }
+            let entries = items.indices.map { WallpaperPlaybackSequence.Entry.projecting(items[$0], as: items[$0].reference) }
             return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
                 entries: entries, sourceQuery: query)
         }
@@ -490,7 +476,7 @@ import Foundation
                     continue
                 }
             }
-            entries.append(Self.playbackEntry(for: items[index], as: reference))
+            entries.append(.projecting(items[index], as: reference))
         }
         return try WallpaperPlaybackSequence.Snapshot(source: source, revision: projectionRevision,
             entries: entries, sourceQuery: query, previous: original)

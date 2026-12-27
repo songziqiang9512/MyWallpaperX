@@ -241,8 +241,7 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
               let reference = saved.reference, let source = saved.source else { return [] }
         let resolved = try? contentResolver(reference)
         let owner = resolved?.providerReference.provider ?? reference.provider
-        let targetIsReady = resolved?.publishedAvailability.isAvailable == true
-            && resolved?.capabilities.contains(.play) == true && resolved.flatMap({ runtime($0.kind) }) != nil
+        let targetIsReady = resolved.flatMap(readyEntry) != nil
         if sourceWasDeleted(source) { return targetIsReady ? [] : [owner] }
         var providers: Set<WallpaperProvider>
         switch source {
@@ -281,11 +280,11 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
         guard let reference = saved.reference, let source = saved.source else { return false }
         let intentEpoch = manager.playbackIntentEpoch
         do {
-            guard let content = try playableContent(reference) else {
+            guard let content = try contentResolver(reference), let entry = readyEntry(content) else {
                 report(Failure.message(String(localized: "The wallpaper that last played successfully is unavailable; the system picture is kept.")))
                 return false
             }
-            let target = content.reference
+            let target = entry.reference
             let projected: ProjectedSource?
             switch source {
             case .single: projected = nil
@@ -300,7 +299,7 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
                 snapshot = resolved
             } else {
                 // Removed membership is not authority to choose another member.
-                snapshot = try single(content)
+                snapshot = try Snapshot(source: .single(target), revision: latestCatalogRevision, entries: [entry])
             }
             guard manager.playbackIntentEpoch == intentEpoch else { return false }
             applyUserPause(userPaused ?? saved.userPaused)
@@ -313,29 +312,10 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
         } catch { report(error); return false }
     }
 
-    private func playableContent(_ reference: WallpaperReference) throws -> WallpaperContentItem? {
-        guard let content = try contentResolver(reference), content.publishedAvailability.isAvailable,
-              content.capabilities.contains(.play), runtime(content.kind) != nil else { return nil }
-        return content
-    }
-
-    private func single(_ content: WallpaperContentItem) throws -> Snapshot {
-        try Snapshot(source: .single(content.reference), revision: latestCatalogRevision, entries: [entry(content)])
-    }
-
-    private func entry(_ content: WallpaperContentItem) -> WallpaperPlaybackSequence.Entry {
-        .init(reference: content.reference, runtime: runtime(content.kind), isPlayable: true,
-              resourceRevision: content.metadata.resourceRevision)
-    }
-
-    private func runtime(_ kind: WallpaperMediaKind) -> WallpaperRuntimeKind? {
-        switch kind {
-        case .image: return .systemStill
-        case .video: return .video
-        case .web: return .web
-        case .scene: return .scene
-        case .unknown: return nil
-        }
+    private func readyEntry(_ content: WallpaperContentItem) -> WallpaperPlaybackSequence.Entry? {
+        guard content.publishedAvailability.isAvailable else { return nil }
+        let entry = WallpaperPlaybackSequence.Entry.projecting(content, as: content.reference)
+        return entry.isPlayable ? entry : nil
     }
 
     private func sourceWasDeleted(_ source: Source) -> Bool {

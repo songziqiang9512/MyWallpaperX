@@ -26,6 +26,22 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let isPlayable: Bool
         let resourceRevision: String?
 
+        /// Converts a content fact without resolving it or deciding readiness.
+        /// The caller owns the literal reference carried by its source.
+        static func projecting(_ item: WallpaperContentItem, as reference: WallpaperReference) -> Self {
+            let runtime: WallpaperRuntimeKind?
+            switch item.kind {
+            case .video: runtime = .video
+            case .image: runtime = .systemStill
+            case .web: runtime = .web
+            case .scene: runtime = .scene
+            case .unknown: runtime = nil
+            }
+            return .init(reference: reference, runtime: runtime,
+                isPlayable: item.capabilities.contains(.play) && runtime != nil,
+                resourceRevision: item.metadata.resourceRevision)
+        }
+
         init(reference: WallpaperReference, runtime: WallpaperRuntimeKind?, isPlayable: Bool, resourceRevision: String? = nil) {
             self.reference = reference
             self.runtime = runtime

@@ -459,6 +459,24 @@ private struct SavedPlayback: Codable {
             checks["successful-empty-local-image-scan-unblocks-original-download-restoration"] = p.requests.count == 1
                 && p.requests[0].proposal.entry.reference == p.web
         }
+        for (index, sample) in [(WallpaperMediaKind.video, WallpaperPublishedAvailability.remote, true),
+                               (.video, .unavailable, true), (.unknown, .available, true), (.video, .available, false),
+                               (.video, .available, true), (.image, .available, true), (.web, .available, true),
+                               (.scene, .available, true)].enumerated() {
+            let (kind, availability, permitsPlay) = sample
+            let p = RestorationProbe(); defer { p.close() }
+            p.items[p.a] = .init(reference: p.a, providerReference: p.b, locator: .init(mediaKind: kind),
+                title: "Source", kind: kind, publishedAvailability: availability,
+                capabilities: permitsPlay ? [.play] : [.inspect], metadata: .init(resourceRevision: "receipt-2026"),
+                acquisition: .idle, update: .idle, aliases: [])
+            p.save(source: .single(p.a), ref: p.a)
+            p.start(); p.ready(revision: 19)
+            let entry = p.requests.first?.proposal.entry
+            checks["restored-single-entry-keeps-original-readiness-and-source-\(index)"] =
+                index < 4 ? p.requests.isEmpty : entry?.reference == p.a
+                    && entry?.runtime == ([WallpaperRuntimeKind.video, .systemStill, .web, .scene][index - 4])
+                    && entry?.resourceRevision == "receipt-2026" && p.requests.first?.proposal.snapshot.revision == 19
+        }
         for runtime in [WallpaperRuntimeKind.video, .web, .scene] {
             let p=RestorationProbe();defer{p.close()}
             p.manager.activeWallpaperRuntime=runtime;p.manager.lastWorkshopPlaybackRecordID="web"

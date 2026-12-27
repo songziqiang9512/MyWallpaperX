@@ -32,6 +32,10 @@ def source(read):
     commands = read("App/Library/WallpaperLibraryCommands.swift")
     ticket = read("Core/PlaybackControl/PlaybackSwitchTransaction.swift")
     code = (FIXTURES / "ui/GridSwitchProjectionHarness.swift").read_text()
+    entries = declaration(workspace, "    func playbackEntries(")
+    if "    private static func playbackEntry(" in workspace:
+        # Historical comparison revisions still own their entry construction.
+        entries += "\n" + declaration(workspace, "    private static func playbackEntry(")
     return "\n".join([root, "protocol ObservableObject {}",
         *[read(path) for path in (
             "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
@@ -50,8 +54,7 @@ def source(read):
                      .replace("workspace.catalog.catalog", "workspace.catalog")
                      if "private func currentGridMenuSource()" in projection else
                      "func currentGridMenuSource() -> WallpaperPlaybackSequence.Snapshot? { nil }")
-            .replace("// PRODUCTION_ENTRIES", "\n".join(declaration(workspace, marker) for marker in (
-                "    func playbackEntries(", "    private static func playbackEntry("))),
+            .replace("// PRODUCTION_ENTRIES", entries),
     ])
 
 
