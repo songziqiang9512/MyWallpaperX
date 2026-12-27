@@ -30,36 +30,21 @@ extension WallpaperManager {
     }
 
     func admitImportedVideoPlayback(reference: WallpaperReference,
-                                   libraryPending: WallpaperPlaybackSequence.Pending? = nil) -> ImportedVideoPlaybackAdmission? {
-        guard let libraryPending else {
-            // Trusted imported-video publishers may request admission before a
-            // catalog projection exists. Their explicit video request has a
-            // single-item source, and still uses propose/begin/stage once.
-            guard let snapshot = try? WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 0,
-                entries: [.init(reference: reference, runtime: .video, isPlayable: true)]),
-                let proposal = libraryPlaybackSequence.proposeSelection(reference, from: snapshot) else { return nil }
-            var result: ImportedVideoPlaybackAdmission?
-            _ = dispatchLibraryPlayback(proposal, prepare: { [weak self] pending in
-                result = self?.admitImportedVideoPlayback(reference: reference, libraryPending: pending)
-                return result != nil
-            })
-            return result
-        }
+                                   libraryPending: WallpaperPlaybackSequence.Pending) -> ImportedVideoPlaybackAdmission? {
         guard libraryPending.ticket.runtime == .video, acceptsLibraryPlayback(libraryPending) else { return nil }
-        let ticket = libraryPending.ticket
         pendingWallpaper = nil
         stopAutoSwitchTimer()
         // beginPlaybackIntent revokes the old gate before this claim. The new
         // token belongs to the same ticket throughout asynchronous import work.
-        return ImportedVideoPlaybackAdmission(ticket: ticket,
-            autoplayToken: ImportedVideoAutoplayGate.shared.claim(), reference: reference, libraryPending: libraryPending)
+        return ImportedVideoPlaybackAdmission(autoplayToken: ImportedVideoAutoplayGate.shared.claim(),
+            reference: reference, libraryPending: libraryPending)
     }
 
     func acceptsImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission) -> Bool {
         admission.ticket.runtime == .video
             && playbackSwitch.pending?.selection.ticket == admission.ticket
             && ImportedVideoAutoplayGate.shared.isCurrent(admission.autoplayToken)
-            && (admission.libraryPending.map(acceptsLibraryPlayback) ?? true)
+            && acceptsLibraryPlayback(admission.libraryPending)
     }
 
     func failImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission, reason: String) {

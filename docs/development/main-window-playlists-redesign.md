@@ -433,7 +433,7 @@ Stop 与 pause 分开：Stop/退出/reset 同步推进原产品意图和 rotatio
 | 请求入口 | 必须贯穿的上下文与旧保护 |
 |---|---|
 | 本地视频/图片、卡片/详情/菜单 | 捕获规范引用、source descriptor/revision、cause、推进代次；静态通知从仅 URL 补 typed 上下文，最终仍交原 system-still endpoint |
-| Steam/Pixabay 下载视频静默导入 | 原 ImportedVideoPlaybackRequest 扩展来源上下文；保留 autoplayToken、取消与 PlaybackResourceLifetime，将现唯一 beginPlaybackIntent 提前到导入准入并先 begin 再 claim 原 gate token（begin 会撤旧 gate）；完成后携同一票据 prepare，不再 begin/另造 epoch |
+| Steam/Pixabay 下载视频静默导入 | 原 ImportedVideoPlaybackRequest 同时保存 Steam/Pixabay 下载身份和已经接纳的序列 Pending（唯一播放票据来源）；导入只 claim 原 autoplayToken，不接受无票请求、不再提议或创建来源。准备和失败沿同一票结算；Stop 后仍可静默入库并保原 PlaybackResourceLifetime，不能重取播放权 |
 | Steam Web/Scene | 关联原 prepareWebPlaybackProcess/claimScenePlaybackIntent 已产生的 ticket/epoch、精确版本 lifetime；保留 Scene newSelection:false 等恢复语义，不在 App 转发再抢新意图 |
 | 启动 replay / 崩溃与拓扑恢复 | cause 明确为 restore/recovery，贯穿 AppDelegate、工坊 replay 和静默导入；不当普通 userSelection 写最近、不随机重抽，restore=false 不能被入口绕过 |
 

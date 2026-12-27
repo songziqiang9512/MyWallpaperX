@@ -242,7 +242,16 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
             manager.settings.multiDisplayEnabled = false
             manager.settleVideoDisplayScope()
             let recovery = engine.videoCandidate!, screen = recovery.displayRequests[1]!.session
-            let admission = manager.admitImportedVideoPlayback(reference: .init(provider: .steamWorkshop, sourceID: "async"))!
+            let reference = WallpaperReference(provider: .steamWorkshop, sourceID: "async")
+            let snapshot = try WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 0,
+                entries: [.init(reference: reference, runtime: .video, isPlayable: true)])
+            let proposal = manager.libraryPlaybackSequence.proposeSelection(reference, from: snapshot)!
+            var importedAdmission: ImportedVideoPlaybackAdmission?
+            _ = manager.dispatchLibraryPlayback(proposal, prepare: { pending in
+                importedAdmission = manager.admitImportedVideoPlayback(reference: reference, libraryPending: pending)
+                return importedAdmission != nil
+            })
+            let admission = importedAdmission!
             func receive(_ value: DaemonEvent) throws {
                 engine.consumeDaemonEvents(from: try DaemonNewlineJSON.encode(value), for: screen)
             }

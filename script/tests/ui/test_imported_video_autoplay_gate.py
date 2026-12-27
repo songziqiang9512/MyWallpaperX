@@ -772,9 +772,16 @@ final class PreferenceWrites: UserDefaults {
         precondition(gate.isCurrent(currentSameItem))
 
         let lifetime = TestLifetime()
+        let reference = WallpaperReference(provider: .pixabay, sourceID: "42")
+        let snapshot = try WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 1,
+            entries: [.init(reference: reference, runtime: .video, isPlayable: true)])
+        var sequence = WallpaperPlaybackSequence()
+        let proposal = sequence.proposeSelection(reference, from: snapshot)!
+        let ticket = PlaybackSwitchTicket(epoch: 1, id: UUID(), runtime: .video)
+        precondition(sequence.stage(proposal, ticket: ticket))
+        let pending = sequence.pending!
         let admission = ImportedVideoPlaybackAdmission(
-            ticket: PlaybackSwitchTicket(epoch: 1, id: UUID(), runtime: .video),
-            autoplayToken: currentSameItem, reference: WallpaperReference(provider: .pixabay, sourceID: "42"))
+            autoplayToken: currentSameItem, reference: reference, libraryPending: pending)
         let request = ImportedVideoPlaybackRequest(
             localURL: URL(fileURLWithPath: "/tmp/latest.mp4"),
             admission: admission,
@@ -782,6 +789,7 @@ final class PreferenceWrites: UserDefaults {
         )
         precondition(request.localURL.path == "/tmp/latest.mp4")
         precondition(request.admission == admission)
+        precondition(request.admission.libraryPending == pending && request.admission.ticket == ticket)
         precondition(request.admission.autoplayToken == currentSameItem)
         precondition(request.resourceLifetime === lifetime)
 

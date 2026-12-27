@@ -9,16 +9,9 @@ typealias ImportedVideoPlaybackSubmission = @MainActor (
 /// download click through asynchronous metadata/import work. This value owns
 /// neither an intent counter nor a second playback transaction.
 nonisolated struct ImportedVideoPlaybackAdmission: Equatable, Sendable {
-    let ticket: PlaybackSwitchTicket
     let autoplayToken: ImportedVideoAutoplayGate.Token
+    /// The download's source identity is distinct from a retained library alias.
     let reference: WallpaperReference
-    let libraryPending: WallpaperPlaybackSequence.Pending?
-
-    init(ticket: PlaybackSwitchTicket, autoplayToken: ImportedVideoAutoplayGate.Token,
-         reference: WallpaperReference, libraryPending: WallpaperPlaybackSequence.Pending? = nil) {
-        self.ticket = ticket
-        self.autoplayToken = autoplayToken
-        self.reference = reference
-        self.libraryPending = libraryPending
-    }
+    let libraryPending: WallpaperPlaybackSequence.Pending
+    var ticket: PlaybackSwitchTicket { libraryPending.ticket }
 }

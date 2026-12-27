@@ -7,7 +7,7 @@ import SQLite3
 // This storage gate does not accept a playback Pending. Actual sequence/ticket
 // behavior is covered by its focused gate; only the typed boundary is needed.
 nonisolated enum WallpaperPlaybackSequence {
-    struct Pending: Equatable, Sendable {}
+    struct Pending: Equatable, Sendable { let ticket: PlaybackSwitchTicket }
 }
 
 /// Only unrelated settings/playback leaves are replaced.
@@ -61,8 +61,9 @@ nonisolated enum WallpaperPlaybackSequence {
         if source == .videoLibrary {
             command = .library([entry.sourceURL])
         } else {
-            let admission = ImportedVideoPlaybackAdmission(ticket: .init(epoch: 1, id: UUID(), runtime: .video),
-                autoplayToken: ImportedVideoAutoplayGate.shared.claim(), reference: .init(provider: source, sourceID: "1"))
+            let pending = WallpaperPlaybackSequence.Pending(ticket: .init(epoch: 1, id: UUID(), runtime: .video))
+            let admission = ImportedVideoPlaybackAdmission(autoplayToken: ImportedVideoAutoplayGate.shared.claim(),
+                reference: .init(provider: source, sourceID: "1"), libraryPending: pending)
             command = .playback(.init(localURL: entry.sourceURL, admission: admission), source: source)
         }
         applyPreparedImportResult(result, command: command, indexEpoch: videoLibrary.wallpaperIndexSaveEpoch)
