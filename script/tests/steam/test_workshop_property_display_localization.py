@@ -257,6 +257,17 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             WorkshopPropertyDisplayResolver.plainText(label) == "A B\nMixed é w"
             && WorkshopPropertyTextContent(markup: " <b>A  B</b><hr>\tC\u{2028}Done ").segments
                 == [.text("A B"), .separator, .text("C\nDone")]
+        let skippedStages: [(String, String)] = [
+            ("  Before\t after\u{2028}作者  ", "Before after\n作者"),
+            ("<b>Keep</b><br/>中文<style>none</style>", "Keep\n中文"),
+            ("&lt;hr&gt;&#33; / &amp;lt; / &amp;#x1f642;", "<hr>! / &lt; / 🙂"),
+            ("<div>Cafe&#x301;&nbsp; &#0;</div>", "Cafe\u{301} \u{0}"),
+            ("\u{226e}br>\t title", "\u{226e}br> title"),
+            ("&#xD800; &#x110000; &amp;amp;#65;", "&#xD800; &#x110000; &amp;#65;")
+        ]
+        facts["markup-and-entity-passes-keep-the-original-order-and-raw-unicode"] = skippedStages.allSatisfy { raw, expected in
+            WorkshopPropertyDisplayResolver.plainText(raw)?.utf8.elementsEqual(expected.utf8) == true
+        } && WorkshopPropertyDisplayResolver.plainText("<script>&amp;</script>") == nil
         let firstSpelling = "Cafe\u{0301}"
         let composedSpelling = "Caf\u{00e9}"
         let wide = ["First", firstSpelling] + (0..<64).map { "L\($0)" } + [composedSpelling, "First", "Last"]
