@@ -458,9 +458,15 @@ SNAPSHOT_MAIN = r'''
   var world=matrix_identity_float4x4
   world.columns.0=SIMD4(0,0,-2,0);world.columns.2=SIMD4(3,0,0,0);world.columns.3=SIMD4(10,20,30,1)
   let frames=Dictionary(uniqueKeysWithValues:layers.map{($0.id,world)})
-  let dynamic=SceneDynamicSnapshotResolver().resolve(frameIndex:1,generation:1,definitions:[.init(target:.layer(layerID:12,field:.intensity),valueType:.scalar,authoredValue:.scalar(1))],userValues:[:],sceneScriptValues:[.layer(layerID:12,field:.intensity):.scalar(2.5)]).snapshot
-  let snapshot=SceneLightSnapshot.make(descriptor:descriptor,worldFramesByLayerID:frames,dynamicLayerColors:[12:SIMD3(0.2,0.4,0.6)],dynamicSnapshot:dynamic)
+  let color=SceneDynamicTarget.layer(layerID:12,field:.color)
+  let intensity=SceneDynamicTarget.layer(layerID:12,field:.intensity)
+  let dynamic=SceneDynamicSnapshotResolver().resolve(frameIndex:1,generation:1,definitions:[
+   .init(target:intensity,valueType:.scalar,authoredValue:.scalar(1)),
+   .init(target:color,valueType:.vector3,authoredValue:.vector3(1,1,1))],userValues:[:],
+   sceneScriptValues:[intensity:.scalar(2.5),color:.vector3(0.2,0.4,0.6)]).snapshot
+  let snapshot=SceneLightSnapshot.make(descriptor:descriptor,worldFramesByLayerID:frames,dynamicSnapshot:dynamic)
   var checks:[String:Bool]=[:]
+  checks["current-color-source"] = dynamic[color]?.value == .vector3(0.2,0.4,0.6)
   checks["order-budget"] = snapshot.spot.compactMap(\.layerID)==[14,12,11,10] && snapshot.overflowCount==1
   checks["cast-and-order"] = snapshot.shadowLights.compactMap(\.layerID)==[14,12,10]
   checks["world-position-direction"] = snapshot.spot.allSatisfy{$0.position==SIMD3(10,20,30) && $0.directionFromLight==SIMD3(0,0,-1)}

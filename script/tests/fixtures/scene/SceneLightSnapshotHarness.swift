@@ -56,19 +56,25 @@ enum LightSnapshotHarness {
                     valueType: .scalar,
                     authoredValue: .scalar(3)
                 ),
+                .init(target: .layer(layerID: 6, field: .color),
+                      valueType: .vector3, authoredValue: .vector3(0.8, 0.6, 0.4)),
+                .init(target: .layer(layerID: 7, field: .color),
+                      valueType: .vector3, authoredValue: .vector3(1, 1, 1)),
             ],
-            userValues: [.layer(layerID: 6, field: .intensity): .scalar(4)],
+            userValues: [
+                .layer(layerID: 6, field: .intensity): .scalar(4),
+                .layer(layerID: 6, field: .color): .vector3(1, 0.5, 0.25),
+            ],
             sceneScriptValues: [
                 .layer(layerID: 7, field: .intensity): .scalar(5),
+                .layer(layerID: 7, field: .color): .vector3(0.25, 0.5, 1),
             ]
         ).snapshot
+        precondition(dynamicSnapshot[.layer(layerID: 6, field: .color)]?.source == .userProperty)
+        precondition(dynamicSnapshot[.layer(layerID: 7, field: .color)]?.source == .sceneScript)
         let snapshot = SceneLightSnapshot.make(
             descriptor: descriptor,
             worldFramesByLayerID: [6: frame, 7: frame],
-            dynamicLayerColors: [
-                6: SIMD3(1, 0.5, 0.25),
-                7: SIMD3(0.25, 0.5, 1),
-            ],
             dynamicSnapshot: dynamicSnapshot
         )
         let explicitBlack = SceneRenderDescriptor(
@@ -628,14 +634,20 @@ enum LightSnapshotHarness {
         }
         func snapshot(_ light: SceneSpotLightDefinition, moved: Bool = false) -> SceneLightSnapshot.Spot {
             let layer = SceneRenderDescriptor.Layer(id: 84, visible: true,
-                pointLight: nil, spotLight: light, directionalLight: nil)
+                pointLight: nil, spotLight: light, directionalLight: nil, colorRGB: light.colorRGB)
             let descriptor = SceneRenderDescriptor(lighting: .init(
                 ambientColorRGB: nil, skylightColorRGB: nil,
                 lightClasses: .init(directional: false, point: false, spot: true)), layers: [layer])
             var frame = SceneMatrix.eulerXYZ(SIMD3(0, moved ? 1 : 0, 0))
             frame.columns.3 = SIMD4(moved ? 3 : 0, 4, 7, 1)
+            let color = SceneDynamicTarget.layer(layerID: 84, field: .color)
+            let dynamic = moved ? SceneDynamicSnapshotResolver().resolve(
+                frameIndex: 1, generation: 1,
+                definitions: [.init(target: color, valueType: .vector3, authoredValue: .vector3(1, 0.5, 0.25))],
+                sceneScriptValues: [color: .vector3(0.25, 0.5, 1)]
+            ).snapshot : nil
             return SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: [84: frame],
-                dynamicLayerColors: moved ? [84: SIMD3(0.25, 0.5, 1)] : [:]).spot[0]
+                dynamicSnapshot: dynamic).spot[0]
         }
         let valid: [(Any, Float)] = [(0, 0), (0.54, 0.54), (2, 2), (5, 5),
             (["value": 0.54], 0.54), (["value": 0.54, "user": "amount"], 0.54),
@@ -704,17 +716,13 @@ enum LightSnapshotHarness {
                     .init(id: parentID, visible: parentVisible, spotLight: nil,
                           directionalLight: nil, originXYZ: [7, 3, 2]),
                     .init(id: layerID, visible: true, pointLight: point, spotLight: nil,
-                          directionalLight: nil, parentID: parentID, originXYZ: [2, -1, -7]),
+                          directionalLight: nil, parentID: parentID, colorRGB: point.colorRGB, originXYZ: [2, -1, -7]),
                 ]
             )
             let layers = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
             let frames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layers)
-            let dynamicColors = dynamic.map {
-                [layerID: SceneDynamicLayerValues.color(layerID: layerID,
-                    authoredValue: point.colorRGB, snapshot: $0)]
-            } ?? [:]
             return SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: frames,
-                dynamicLayerColors: dynamicColors, dynamicSnapshot: dynamic)
+                dynamicSnapshot: dynamic)
         }
 
         let direct = snapshot(emitter).point[0]

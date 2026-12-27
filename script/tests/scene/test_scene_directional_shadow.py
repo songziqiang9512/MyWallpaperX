@@ -821,7 +821,7 @@ PARSER_MAIN = r'''
     if case let .vector3(x,y,z)? = current[colorTarget]?.value { changedColor = SIMD3(Float(x),Float(y),Float(z)) }
     else { changedColor = nil }
     let changed = SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: worlds,
-        dynamicLayerColors: changedColor.map { [7:$0] } ?? [:], dynamicSnapshot: current).tube.first!
+        dynamicSnapshot: current).tube.first!
     checks[prefix + "-live-values"] = changedColor == SIMD3(0.5,0.25,1)
         && changed.color == SIMD3(0.5,0.25,1) && changed.intensity == 6 && changed.radius == 120
     let before = live.userValues
@@ -843,7 +843,7 @@ PARSER_MAIN = r'''
     let dynamicWorlds = SceneLayerDynamicWorldFrameResolver.resolve(descriptor: descriptor, byID: index,
         snapshot: current, staticFrames: worlds)
     let dynamic = SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: dynamicWorlds,
-        dynamicLayerColors: [7:SIMD3(0.5,0.25,1)], dynamicSnapshot: current).tube.first!
+        dynamicSnapshot: current).tube.first!
     checks[prefix + "-current-parent"] = close(dynamic.position, SIMD3(94,202,312))
         && close(dynamic.direction, SIMD3(0,1,0)) && abs(dynamic.length - 8) < 0.0001
     checks[prefix + "-typed-update"] = dynamic.color == SIMD3(0.5,0.25,1)

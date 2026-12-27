@@ -490,7 +490,7 @@ main/named consumer 分别按实际 extent/MVP、target bounds 和采样密度�
 <a id="lighting"></a>
 ## 光照、材质与显示
 
-`SceneLightSnapshot` 从当前 topology/world/typed 值准备 point、spot、directional、tube，按当前预算接纳最多四灯；tube 保独立有限线段语义。所有 receiver 消费同帧 light/camera，而不是各自解另一份场景。 颜色由同一 light snapshot 在可见性与灯类准入后读取，不再另造整表；原生归一化和旧式 shader 的原值准入仍分别保留。
+`SceneLightSnapshot` 从当前 topology/world/typed 值准备 point、spot、directional、tube，按当前预算接纳最多四灯；tube 保独立有限线段语义。所有 receiver 消费同帧 light/camera，而不是各自解另一份场景。 颜色由同一 light snapshot 在可见性与灯类准入后读取，不再另造整表；原生归一化和旧式 shader 的原值准入仍分别保留。 动态颜色只接当前 typed SceneDynamicSnapshot；点光、聚光、管灯及共享灯光夹具使用同一实际颜色入口，退出仅供旧夹具的独立颜色字典，原静态颜色、逐灯缺省及其余输入不变。
 
 - 只有实际启用 lighting/reflection 的材质参与对应 producer；plain image 不因场景有灯而自动受光。
 - base material 光照在 layer effects 之前完成，graph 捕获该真实 source。albedo/emissive 与 normal/PBR data 分用途读取；normal、radius、锥角与世界距离使用 canonical 坐标，不随 card 非均匀 scale 错变。

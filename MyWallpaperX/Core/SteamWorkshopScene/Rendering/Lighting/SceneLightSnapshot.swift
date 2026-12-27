@@ -101,7 +101,6 @@ nonisolated struct SceneLightSnapshot {
     static func make(
         descriptor: SceneRenderDescriptor,
         worldFramesByLayerID: [Int: simd_float4x4],
-        dynamicLayerColors: [Int: SIMD3<Float>]? = nil,
         dynamicSnapshot: SceneDynamicSnapshot? = nil,
         candidateLayerIDs: [Int]? = nil,
         layersByID: [Int: SceneRenderDescriptor.Layer]? = nil,
@@ -174,14 +173,8 @@ nonisolated struct SceneLightSnapshot {
             }
             guard admitted else { continue }
             let colorField = dynamicSnapshot?[.layer(layerID: layer.id, field: .color)]?.value
-            let dynamicColor: SIMD3<Float>?
-            if let dynamicLayerColors {
-                dynamicColor = dynamicLayerColors[layer.id]
-            } else if dynamicSnapshot != nil {
-                dynamicColor = SceneDynamicLayerValues.color(colorField, authoredValue: layer.colorRGB)
-            } else {
-                dynamicColor = nil
-            }
+            let dynamicColor: SIMD3<Float>? = dynamicSnapshot != nil
+                ? SceneDynamicLayerValues.color(colorField, authoredValue: layer.colorRGB) : nil
             let intensity = dynamicSnapshot.flatMap {
                 SceneDynamicLayerValues.lightIntensity(
                     layerID: layer.id,

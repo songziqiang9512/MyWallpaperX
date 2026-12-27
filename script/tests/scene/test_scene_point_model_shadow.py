@@ -557,11 +557,15 @@ POINT_AUTHORED_MAIN=r'''
   checks["parent-world-first"] = first.point.first!.position == SIMD3<Float>(11,74,33)
   let intensity=SceneDynamicTarget.layer(layerID:20,field:.intensity)
   let origin=SceneDynamicTarget.layer(layerID:90,field:.origin)
+  let color=SceneDynamicTarget.layer(layerID:20,field:.color)
   let current=SceneDynamicSnapshotResolver().resolve(frameIndex:2,generation:1,definitions:[
    .init(target:intensity,valueType:.scalar,authoredValue:.scalar(2)),
-   .init(target:origin,valueType:.vector3,authoredValue:.vector3(10,20,30))],userValues:[:],sceneScriptValues:[intensity:.scalar(3.5),origin:.vector3(20,30,40)]).snapshot
+   .init(target:origin,valueType:.vector3,authoredValue:.vector3(10,20,30)),
+   .init(target:color,valueType:.vector3,authoredValue:.vector3(1,1,1))],userValues:[:],
+   sceneScriptValues:[intensity:.scalar(3.5),origin:.vector3(20,30,40),color:.vector3(0.2,0.4,0.6)]).snapshot
   let currentFrames=SceneLayerDynamicWorldFrameResolver.resolve(descriptor:descriptor,byID:byID,snapshot:current,staticFrames:staticFrames)
-  let second=SceneLightSnapshot.make(descriptor:descriptor,worldFramesByLayerID:currentFrames,dynamicLayerColors:[20:SIMD3(0.2,0.4,0.6)],dynamicSnapshot:current)
+  let second=SceneLightSnapshot.make(descriptor:descriptor,worldFramesByLayerID:currentFrames,dynamicSnapshot:current)
+  checks["current-color-source"] = current[color]?.value == .vector3(0.2,0.4,0.6)
   checks["current-parent-world"] = second.point.first!.position == SIMD3<Float>(21,64,43)
   checks["current-light-values"] = second.point.first!.intensity==3.5 && second.point.first!.radius==73 && second.point.first!.color==SIMD3<Float>(0.2,0.4,0.6)
   checks["authored-exponent-survives-dynamic-light-frame"] = second.point.first!.falloffExponent==0.1
