@@ -257,6 +257,17 @@ struct SteamWorkshopService { __WEB_METHODS__ }
             WorkshopPropertyDisplayResolver.plainText(label) == "A B\nMixed é w"
             && WorkshopPropertyTextContent(markup: " <b>A  B</b><hr>\tC\u{2028}Done ").segments
                 == [.text("A B"), .separator, .text("C\nDone")]
+        let authorBreaks: [(String, String)] = [
+            ("A&lt;BR /&gt;中文", "A / 中文"),
+            ("First<br&NBSP;/>Cafe\u{0301}<i>! </i>", "First / Cafe\u{0301} !"),
+            ("é\u{2028}e\u{0301} &amp;lt;br&amp;gt;", "é"),
+            ("Cafe\u{0301}<br>Café<br>End", "Cafe\u{0301} / End"),
+            ("<br>", "<br>"),
+            ("A<Br title='x'>B", "A B")
+        ]
+        facts["author-markup-retains-break-entity-and-empty-fallback-semantics"] = authorBreaks.allSatisfy {
+            SteamWorkshopService.normalizedWebDisplayText($0.0).utf8.elementsEqual($0.1.utf8)
+        }
         let skippedStages: [(String, String)] = [
             ("  Before\t after\u{2028}作者  ", "Before after\n作者"),
             ("<b>Keep</b><br/>中文<style>none</style>", "Keep\n中文"),

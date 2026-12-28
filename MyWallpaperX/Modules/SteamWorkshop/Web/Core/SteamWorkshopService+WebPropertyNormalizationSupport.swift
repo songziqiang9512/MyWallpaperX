@@ -138,17 +138,24 @@ extension SteamWorkshopService {
             .replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&lt;", with: "<")
             .replacingOccurrences(of: "&gt;", with: ">")
-        let breakPattern = "(?i)<br(?:\\s|/|&nbsp;)*?>"
-        let withoutBreakTags = normalizedRaw.replacingOccurrences(
-            of: breakPattern,
-            with: "\n",
-            options: .regularExpression
-        )
-        let withoutHTMLTags = withoutBreakTags.replacingOccurrences(
-            of: "<[^>]+>",
-            with: " ",
-            options: .regularExpression
-        )
+        // The author caption rules differ from rendered panel markup.
+        nonisolated enum Markup {
+            static let breaks = pattern(#"(?i)<br(?:\s|/|&nbsp;)*?>"#)
+            static let tags = pattern("<[^>]+>")
+
+            static func pattern(_ literal: String) -> (String, NSRegularExpression?) {
+                (literal, try? NSRegularExpression(pattern: literal))
+            }
+        }
+        func replace(_ text: String, pattern: (String, NSRegularExpression?), with replacement: String) -> String {
+            guard let regex = pattern.1 else {
+                return text.replacingOccurrences(of: pattern.0, with: replacement, options: .regularExpression)
+            }
+            return regex.stringByReplacingMatches(in: text,
+                range: NSRange(location: 0, length: text.utf16.count), withTemplate: replacement)
+        }
+        let withoutBreakTags = replace(normalizedRaw, pattern: Markup.breaks, with: "\n")
+        let withoutHTMLTags = replace(withoutBreakTags, pattern: Markup.tags, with: " ")
 
         var lines = withoutHTMLTags
             .components(separatedBy: .newlines)
