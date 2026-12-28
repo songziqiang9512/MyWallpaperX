@@ -17,6 +17,13 @@ enum InspectorViewFactory {
         return stack
     }
 
+    nonisolated static func localMetadataSubtitle(_ first: String?, _ second: String?, _ third: String? = nil) -> String? {
+        var result = first ?? ""
+        if let second, !second.isEmpty { result = result.isEmpty ? second : result + "  ·  " + second }
+        if let third, !third.isEmpty { result = result.isEmpty ? third : result + "  ·  " + third }
+        return result.isEmpty ? nil : result
+    }
+
     static func makeSectionTitle(_ text: String) -> NSTextField {
         makeLabel(text, font: .systemFont(ofSize: 11, weight: .semibold), color: .secondaryLabelColor)
     }

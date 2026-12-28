@@ -114,12 +114,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-21",
+      "lastReviewed": "2026-12-28",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "67b99e155a0cf35f890a266e964cf66f74e14cf46d2508026b3cfeca76a7ea97",
+        "sourceSHA256": "c7eb51b8aa40214293fc84c506f8e2222fafc808778dfa24bb0ac94080ac3b88",
         "method": "document_registry --audit + document_health --check",
-        "scope": "在线图片页面与通用详情宿主边界",
+        "scope": "在线图片页面、通用详情宿主及本地来源副标题边界",
         "limitations": "仅核对本次职责和引用路径，行为验证范围见对应测试。"
       }
     },

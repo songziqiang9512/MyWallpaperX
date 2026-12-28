@@ -162,6 +162,7 @@ func appModalHostWindow() -> NSWindow? { nil }
         pixabay.downloadedContent.entries = [
             .init(id: 71, localURL: URL(fileURLWithPath: "/fixture/online_71.mp4"), nominalFrameRateText: "24 FPS"),
             .init(id: 70, localURL: URL(fileURLWithPath: "/fixture/online_70.mp4")),
+            .init(id: 74, localURL: URL(fileURLWithPath: "/fixture/online_74"), duration: nil),
         ]
         let known = PixabayDownloadsInspectorView(itemID: 71, service: pixabay, remoteItem: defaultItem)
         let unknown = PixabayDownloadsInspectorView(itemID: 70, service: pixabay, remoteItem: nil)
@@ -171,6 +172,10 @@ func appModalHostWindow() -> NSWindow? { nil }
         precondition(knownFields.contains(label) && knownFields.contains("24 FPS") && knownFields.contains("8×8")
             && knownFields.contains("\(localSize)  ·  2s  ·  MP4") && !knownFields.contains("1280×720"))
         precondition(!labels(in: unknown).contains(label))
+        let missingSubtitleFacts = PixabayDownloadsInspectorView(itemID: 74, service: pixabay, remoteItem: nil)
+        let missingFields = labels(in: missingSubtitleFacts)
+        precondition(missingFields.contains(localSize)
+            && !missingFields.contains(where: { $0.hasPrefix(localSize + "  ·  ") }))
         pixabay.downloadingIDs.remove(71)
         observeInspectorAlert = { alert, _, respond in
             precondition(alert.buttons.first?.title == String(localized: "Replace Download"))
