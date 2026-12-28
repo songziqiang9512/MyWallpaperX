@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Steam requests a shell destination, not a sidebar selection or a page

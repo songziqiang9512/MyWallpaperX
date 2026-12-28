@@ -321,12 +321,18 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     """)
                 adapter.updatePaused(false, to: view)
                 var resumed = try await counters()
-                for _ in 0..<20 where resumed[8] <= held[8] + 0.05 {
+                // The media clock can advance before the next RAF, the held
+                // 50 ms timeout, or the iframe's resume message is delivered.
+                for _ in 0..<20 {
+                    if resumed[0] > still[0], resumed[1] > still[1], resumed[2] >= 2,
+                       resumed[6] > still[6], resumed[7] > still[7], resumed[8] > held[8] + 0.05 { break }
                     try await wait(0.1)
                     resumed = try await counters()
                 }
-                precondition(resumed[0] > still[0] && resumed[1] > still[1] && resumed[2] == 2)
-                precondition(resumed[6] > still[6] && resumed[7] > still[7])
+                precondition(resumed[0] > still[0] && resumed[1] > still[1] && resumed[2] == 2,
+                             "Main RAF, interval, timeout: \(still.prefix(3)) -> \(resumed.prefix(3))")
+                precondition(resumed[6] > still[6] && resumed[7] > still[7],
+                             "Iframe RAF, interval: \(still[6...7]) -> \(resumed[6...7])")
                 let isolatedThaw = try await js("thawFailures === 1 && wa.playState === 'running' && failedThaw.playState === 'paused'") as? Bool
                 precondition(isolatedThaw == true, "One failed animation must not abort healthy animation, frame, or timer recovery")
                 let authoredState = try await js("authorPaused.playState") as? String
