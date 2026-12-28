@@ -87,6 +87,7 @@ import Foundation
         try await checkFavoriteDetailOwnership()
         try await checkSavedPageValue()
         await checkSubscriptionPageReceiptOrder()
+        await checkAlreadyOrderedNumericProjection()
     }
 
     private enum FavoritePage: CaseIterable {
@@ -291,6 +292,41 @@ import Foundation
                      && membership.beginMembershipObservation().revision == accepted.revision + 1,
                      "Promoting the negative advances its watermark before delivering the new positive")
         print("MEMBERSHIP RECEIPT ORDER duplicate positives, current negative and same-stack earlier page")
+    }
+
+    @MainActor private static func checkAlreadyOrderedNumericProjection() async {
+        let wire = QueryTransport()
+        let client = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in wire })
+        let store = SteamKitBrowseStore(queryClient: SteamWorkshopQueryClient(client: client))
+        let projection = Projection(store)
+        func row(_ id: String, _ amount: Int?, tags: [String]) -> SteamWorkshopQueryItem {
+            let links = SteamWorkshopQueryItem.Links(publishedFileId: id, creatorSteamId: nil,
+                previewUrl: nil, creatorAvatarUrl: nil)
+            return .init(links: links, title: id, description: nil, fileSize: amount, timeUpdated: amount,
+                timeCreated: nil, timeSubscribed: amount, consumerAppId: 431960, visibility: nil,
+                banned: nil, banReason: nil, subscriptions: nil, favorited: nil, lifetimeSubscriptions: nil,
+                lifetimeFavorited: nil, views: nil, dependencyIds: [], tags: tags)
+        }
+        let ordered = [row("990", Int.max, tags: ["Web"]), row("991", 2, tags: ["Scene"]),
+            row("992", 2, tags: ["Web"]), row("993", nil, tags: ["Scene"]),
+            row("994", 0, tags: ["Web"]), row("995", Int.min, tags: ["Scene"])]
+        let reversed = Array(ordered.reversed())
+        let reversedStable = [ordered[0], ordered[2], ordered[1], ordered[4], ordered[3], ordered[5]]
+        for sort in [SteamWorkshopPersonalSort.subscriptionDate, .lastUpdated, .fileSize] {
+            projection.personalSort = sort
+            store.resetFor(key: store.makePersonalKey(source: .myFavorites, accountSteamID: "a",
+                contentMode: .all, filters: .none, search: "", window: .allTime, personalSort: sort))
+            precondition(projection.steamKitPersonalPostProcess(ordered) == ordered,
+                "All displayed rows already in the requested numeric order keep exactly their source ties")
+            precondition(projection.steamKitPersonalPostProcess(reversed) == reversedStable,
+                "A disordered reply still applies the existing stable numeric sort, including absent-versus-zero ties")
+            store.resetFor(key: store.makePersonalKey(source: .myFavorites, accountSteamID: "a",
+                contentMode: .web, filters: .none, search: "", window: .allTime, personalSort: sort))
+            precondition(projection.steamKitPersonalPostProcess(ordered) == [ordered[0], ordered[2], ordered[4]],
+                "Ordered numeric rows still go through the original requested content type filter")
+        }
+        await client.stop(shutdownTimeout: 0)
+        print("PERSONAL NUMERIC ORDER pre-sorted, reverse ties, optional extrema and existing filter")
     }
 
 }
