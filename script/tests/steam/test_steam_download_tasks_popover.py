@@ -98,6 +98,23 @@ struct SteamWorkshopDownloadRecord: Equatable {
             from: Array(jobs.reversed())) == visible,
             "reading must not change the source queue display order")
 
+        // Complete ties in the original comparator retain the incoming
+        // rows, including different attempts and account-local metadata.
+        let tied = [
+            make("same", .queued, 2, account: "A", attempt: 3),
+            make("same", .queued, 2, account: "B", attempt: 2),
+            make("same", .failed, 2, account: "A", attempt: 1),
+            make("a", .queued, 2, account: "B"),
+            make("same", .staged, -1, account: "B"),
+            make("same", .running, -1, account: "A")
+        ]
+        precondition(SteamWorkshopDownloadTaskProjection.currentJobs(from: tied)
+            == [tied[4], tied[5], tied[3], tied[0], tied[1]])
+        precondition(SteamWorkshopDownloadTaskProjection.currentJobs(from: Array(tied.reversed()))
+            == [tied[5], tied[4], tied[3], tied[1], tied[0]])
+        precondition(SteamWorkshopDownloadTaskProjection.currentJobs(from: [tied[2]]).isEmpty)
+        precondition(SteamWorkshopDownloadTaskProjection.currentJobs(from: [tied[1]]) == [tied[1]])
+
         let query = JobQueryProbe()
         query.jobs = jobs
         precondition(query.queuedCount == 4, "queuedCount includes queued jobs of every account")

@@ -145,6 +145,8 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
                     .init(itemID: wallhaven, attemptID: nextAttempt, title: "Still", phase: .queued, previewURL: nil, createdAt: date)]
                 pixabay.downloadProgressByID = [42: 0.25]; imageService.progress = [pixiv: 0.75]
                 let current = taskCommands.snapshot().active
+                checks["mixed-task-rows-retain-the-previous-steam-order"] =
+                    current.count == 7 && Array(current.prefix(4)).map(\.id) == previewSnapshot.active.map(\.id)
                 let online = Array(current.suffix(3))
                 let expected = [
                     DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: attemptID.uuidString),
@@ -157,6 +159,17 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
                     online.map { $0.progress?.fraction } == [0.25, 0.75, nil]
                     && online.map { $0.progress?.phase } == [.preparing, .transferring, .queued]
                     && online.map(\.thumbnailKey) == [browserURL.absoluteString, browserURL.absoluteString + "fixture", nil]
+                pixabay.downloadActivities = []
+                let imageOnly = taskCommands.snapshot().active
+                imageService.downloadActivities = []
+                let steamOnly = taskCommands.snapshot().active
+                pixabay.downloadActivities = [.init(itemID: 42, attemptID: attemptID,
+                    title: "Video", phase: .preparing, previewURL: browserURL, createdAt: date)]
+                let videoOnly = taskCommands.snapshot().active
+                checks["removing-either-online-source-keeps-surviving-task-order"] =
+                    imageOnly.map(\.id) == previewSnapshot.active.map(\.id) + Array(expected.dropFirst())
+                    && steamOnly.map(\.id) == previewSnapshot.active.map(\.id)
+                    && videoOnly.map(\.id) == previewSnapshot.active.map(\.id) + [expected[0]]
             }
             let original = pixabay.downloadedContent
             let receiptID = DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: "frozen")

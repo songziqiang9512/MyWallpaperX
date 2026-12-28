@@ -6,15 +6,15 @@ enum SteamWorkshopDownloadTaskProjection {
     static func currentJobs(
         from jobs: [SteamDownloadJob]
     ) -> [SteamDownloadJob] {
-        return jobs
-            .filter { !$0.isTerminal }
-            .sorted { lhs, rhs in
-                let lhsPriority = priority(for: lhs.state)
-                let rhsPriority = priority(for: rhs.state)
-                if lhsPriority != rhsPriority { return lhsPriority < rhsPriority }
-                if lhs.queueOrdinal != rhs.queueOrdinal { return lhs.queueOrdinal < rhs.queueOrdinal }
-                return lhs.id < rhs.id
-            }
+        var visible = jobs.filter { !$0.isTerminal }
+        visible.sort { lhs, rhs in
+            let lhsPriority = priority(for: lhs.state)
+            let rhsPriority = priority(for: rhs.state)
+            if lhsPriority != rhsPriority { return lhsPriority < rhsPriority }
+            if lhs.queueOrdinal != rhs.queueOrdinal { return lhs.queueOrdinal < rhs.queueOrdinal }
+            return lhs.id < rhs.id
+        }
+        return visible
     }
 
     static func jobKey(for job: SteamDownloadJob) -> String? {
