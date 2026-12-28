@@ -545,68 +545,54 @@ final class SteamDownloadJobStore: ObservableObject {
             rejectUnreadableAuthoritativeState()
             return
         }
-        jobs = state.jobs
         let stamp = now()
         let restoredHistory = orderedHistory(state.history, at: stamp)
         var recoveredFailureIDs: Set<String> = []
-        ordinal = jobs.lazy.map(\.queueOrdinal).max() ?? 0
-        // A partial is resumable only when path, manifest and descriptor identity
-        // were durably captured as one unit. An incomplete tuple cannot resume,
-        // clean or adopt the lexical staging name from only device+inode.
-        for index in jobs.indices {
-            let stagingIdentityIsComplete = jobs[index].stagingLeaseIdentity?.isComplete == true
-            let receiptIdentityIsIncomplete = jobs[index].receipt != nil
-                && jobs[index].receipt?.stagingLeaseIdentity?.isComplete != true
-            if (jobs[index].stagingLeaseIdentity != nil && !stagingIdentityIsComplete)
-                || receiptIdentityIsIncomplete {
-                jobs[index].stagingPath = nil
-                jobs[index].stagingManifestId = nil
-                jobs[index].stagingLeaseIdentity = nil
-                jobs[index].receipt = nil
-                if jobs[index].state == .staged {
-                    jobs[index].state = .failed
-                    jobs[index].failureMessage = String(localized: "The staging identity has no creation time; the task intent was kept. Download again.")
-                    jobs[index].updatedAt = stamp
-                    recoveredFailureIDs.insert(jobs[index].id)
-                }
+        var restoredJobs = state.jobs
+        var maximumOrdinal = Int.min
+        // Repair the durable facts before publishing the first job snapshot.
+        // An incomplete tuple cannot authorize reuse of its old staging path.
+        for index in restoredJobs.indices {
+            maximumOrdinal = max(maximumOrdinal, restoredJobs[index].queueOrdinal)
+            let state = restoredJobs[index].state
+            let path = restoredJobs[index].stagingPath != nil
+            let manifest = restoredJobs[index].stagingManifestId != nil
+            let identity = restoredJobs[index].stagingLeaseIdentity
+            let receipt = restoredJobs[index].receipt
+            let incompleteIdentity = identity.map { !$0.isComplete } == true
+                || receipt.map { $0.stagingLeaseIdentity?.isComplete != true } == true
+            let resumable = path && manifest && identity != nil && !incompleteIdentity
+            if !resumable && (path || manifest || identity != nil || receipt != nil) {
+                restoredJobs[index].stagingPath = nil
+                restoredJobs[index].stagingManifestId = nil
+                restoredJobs[index].stagingLeaseIdentity = nil
+                restoredJobs[index].receipt = nil
             }
-            let hasRecoveryField = jobs[index].stagingPath != nil
-                || jobs[index].stagingManifestId != nil
-                || jobs[index].stagingLeaseIdentity != nil
-                || jobs[index].receipt != nil
-            let hasCompleteRecovery = jobs[index].stagingPath != nil
-                && jobs[index].stagingManifestId != nil
-                && jobs[index].stagingLeaseIdentity?.isComplete == true
-                && (jobs[index].receipt == nil
-                    || jobs[index].receipt?.stagingLeaseIdentity?.isComplete == true)
-            if hasRecoveryField && !hasCompleteRecovery {
-                jobs[index].stagingPath = nil
-                jobs[index].stagingManifestId = nil
-                jobs[index].stagingLeaseIdentity = nil
-                jobs[index].receipt = nil
+            let failure: String
+            switch state {
+            case .staged where incompleteIdentity:
+                failure = String(localized: "The staging identity has no creation time; the task intent was kept. Download again.")
+            case .running where resumable:
+                failure = String(localized: "The last download was interrupted. Try again to verify and recover the completed chunks.")
+            case .running:
+                restoredJobs[index].state = .queued
+                continue
+            default: continue
             }
+            restoredJobs[index].state = .failed
+            restoredJobs[index].failureMessage = failure
+            restoredJobs[index].updatedAt = stamp
+            recoveredFailureIDs.insert(restoredJobs[index].id)
         }
-        for index in jobs.indices where jobs[index].state == .running {
-            if jobs[index].stagingPath != nil && jobs[index].stagingManifestId != nil
-                && jobs[index].stagingLeaseIdentity?.isComplete == true {
-                jobs[index].state = .failed
-                jobs[index].failureMessage = String(localized: "The last download was interrupted. Try again to verify and recover the completed chunks.")
-                jobs[index].updatedAt = stamp
-                recoveredFailureIDs.insert(jobs[index].id)
-            } else {
-                jobs[index].state = .queued
-                jobs[index].stagingPath = nil
-                jobs[index].stagingManifestId = nil
-                jobs[index].stagingLeaseIdentity = nil
-            }
-        }
-        let recovered: [SteamDownloadHistoryEntry] = recoveredFailureIDs.isEmpty ? [] : jobs.compactMap { job in
+        ordinal = restoredJobs.isEmpty ? 0 : maximumOrdinal
+        let recovered: [SteamDownloadHistoryEntry] = recoveredFailureIDs.isEmpty ? [] : restoredJobs.compactMap { job in
             job.state == .failed && recoveredFailureIDs.contains(job.id) ? historyEntry(for: job) : nil
         }
+        jobs = restoredJobs
         history = recovered.isEmpty ? restoredHistory : orderedHistory(restoredHistory, at: stamp, replacing: recovered)
 
-        if history != state.history || jobs != state.jobs {
-            save(jobs, history: history)
+        if history != state.history || restoredJobs != state.jobs {
+            save(restoredJobs, history: history)
         } else {
             lastSaveSucceeded = true
         }
