@@ -27,27 +27,7 @@ extension SteamWorkshopService {
         }
     }
 
-    var activeFilterDisplayParts: [String] {
-        var parts: [String] = []
-        parts.append(
-            contentsOf: SteamWorkshopThemeFilter.allCases
-                .filter { facetFilters.themes.contains($0) }
-                .map(\.displayName)
-        )
-        if let ageRating = facetFilters.ageRating.activeDisplayName { parts.append(ageRating) }
-        parts.append(
-            contentsOf: WallpaperContentResolution.workshopChoices
-                .filter { facetFilters.resolutions.contains($0) }
-                .map(\.displayName)
-        )
-        return parts
-    }
-
-    var activeFilterSummary: String {
-        let parts = activeFilterDisplayParts
-        return parts.isEmpty ? String(localized: "Unfiltered") : parts.joined(separator: " · ")
-    }
-
+    var activeFilterSummary: String { facetFilters.displaySummary }
 
     var hasVisibleBrowserItems: Bool {
         !displayedBrowserItems.isEmpty

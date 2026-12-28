@@ -17,6 +17,70 @@ class SteamQueryTests(unittest.TestCase):
         self.assertIn('service.steamAuth.$steamId.map', view)
         self.assertNotIn('service.showLoginPanel()', guidance)
 
+    def test_selected_filter_summary_keeps_display_order_and_omits_unknown_resolutions(self):
+        from script.tests.steam.test_steam_library_interactions import method
+
+        accessors = (CORE / 'Downloads/SteamWorkshopService+DownloadAccessors.swift').read_text()
+        summaries = '\n'.join(method(accessors, signature) for signature in (
+            '    var activeFilterDisplayParts:', '    var activeFilterSummary:') if signature in accessors)
+        owner = '\n'.join(['import Foundation', '@MainActor struct SteamWorkshopService {',
+                           '    var facetFilters: SteamWorkshopBrowseFacetFilters', summaries, '}'])
+        sources = [ROOT / 'MyWallpaperX/Models' / name for name in ('WallpaperReference.swift', 'WallpaperContent.swift')]
+        sources += [CORE / 'Browse' / name for name in ('SteamWorkshopBrowseFilters.swift', 'SteamWorkshopAgeRatingSupport.swift')]
+        harness = r"""
+import Foundation
+#if os(Linux)
+extension String { nonisolated init(localized value: String) { self = value } }
+#endif
+
+@main enum FacetDisplayChecks {
+    @MainActor static func main() {
+        func summary(_ selection: SteamWorkshopBrowseFacetFilters) -> String {
+            SteamWorkshopService(facetFilters: selection).activeFilterSummary
+        }
+        let theme = SteamWorkshopThemeFilter.allCases
+        let sizes = WallpaperContentResolution.workshopChoices
+        var completed = 0
+        for raw in [UInt8(0), 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 128, 255] {
+            let age = SteamWorkshopAgeRatingFilter(rawValue: raw)
+            let labels: [String] = switch raw {
+            case 7: []
+            case 0: [String(localized: "Don’t Show Any Age Ratings")]
+            default: [[String(localized: "Everyone (G)"), String(localized: "PG-13 (Parental Guidance)"),
+                       String(localized: "Restricted / Adult (R-18)")].enumerated().filter { raw & (1 << $0.offset) != 0 }.map(\.element).joined(separator: "、")]
+            }
+            if raw == 7 {
+                precondition(summary(.none) == String(localized: "Unfiltered"))
+            }
+            for themes in [Set<SteamWorkshopThemeFilter>(), [.all], [.music, .abstract], Set(theme)] {
+                for resolutions in [Set<WallpaperContentResolution>(), [.unknown, .other], [.portrait2k, .fhd, .uhd4k], Set(WallpaperContentResolution.allCases)] {
+                    let expected = theme.filter(themes.contains).map(\.displayName)
+                        + labels + sizes.filter(resolutions.contains).map(\.displayName)
+                    let display = expected.isEmpty ? String(localized: "Unfiltered") : expected.joined(separator: " · ")
+                    let actual = summary(.init(themes:themes,ageRating:age,resolutions:resolutions))
+                    precondition(actual.utf8.elementsEqual(display.utf8))
+                    completed += 1
+                }
+            }
+        }
+        print("\(completed) ordered facet summaries PASS")
+    }
+}
+"""
+        with tempfile.TemporaryDirectory(prefix='mwx-steam-facet-display-') as folder:
+            work = pathlib.Path(folder)
+            fixture = work / 'FacetDisplayChecks.swift'
+            fixture.write_text(owner + '\n' + harness)
+            binary = work / 'facet-summary'
+            build = subprocess.run(['xcrun', 'swiftc', '-swift-version', '5', '-default-isolation', 'MainActor',
+                '-parse-as-library', '-warnings-as-errors', *map(str, sources), str(fixture),
+                '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn('208 ordered facet summaries PASS', run.stdout)
+
     def test_real_query_and_subscription_owners(self):
         self.run_query_harness("SteamQueryHarness.swift")
 
