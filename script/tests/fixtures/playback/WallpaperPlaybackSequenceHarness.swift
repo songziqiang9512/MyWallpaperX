@@ -350,6 +350,33 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["secondEditPreservesEachOwnRemovalBoundaryBeforeFurtherInserts"] =
             twoRemovals.upcomingReferences(mode: .sequential) == [c, d, inserted, latest].map(\.reference)
             && priorDirection.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in -1 })?.entry == d
+        // A removal can leave the prior and next directions mirrored. A later
+        // insertion splits their boundaries; removing it recovers the same value
+        // as the direct pure-removal history, retaining no new source member.
+        var firstRemoval = start(b)
+        firstRemoval.updateSource(try snapshot([a, c, d], 2), reason: .explicitMembers)
+        var reorderedSurvivors = firstRemoval
+        reorderedSurvivors.updateSource(try snapshot([a, d], 4), reason: .explicitMembers)
+        var reinserted = firstRemoval
+        reinserted.updateSource(try snapshot([inserted, a, c, d], 3), reason: .explicitMembers)
+        var divergentPrevious = reinserted
+        checks["firstInsertionFromRemovedCursorPreservesBothIndependentBoundaries"] =
+            reinserted.upcomingReferences(mode: .sequential) == [c, d, a, inserted].map(\.reference)
+            && divergentPrevious.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in 0 })?.entry == a
+        reinserted.updateSource(try snapshot([a, d], 4), reason: .explicitMembers)
+        var recombinedPrevious = reinserted
+        checks["removingInsertedMembersRecoversExactlyTheSameCommittedBoundary"] =
+            reinserted.committed == reorderedSurvivors.committed
+            && reinserted.upcomingReferences(mode: .sequential) == [d.reference, a.reference]
+            && recombinedPrevious.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in 0 })?.entry == a
+        var emptyRemovedCursor = firstRemoval
+        emptyRemovedCursor.updateSource(try snapshot([], 3), reason: .explicitMembers)
+        emptyRemovedCursor.updateSource(try snapshot([inserted, d], 4), reason: .explicitMembers)
+        var repopulatedPrevious = emptyRemovedCursor
+        checks["emptyRemovedCursorStartsBothDirectionsInTheNewListOrder"] =
+            emptyRemovedCursor.committed?.reference == b.reference && emptyRemovedCursor.committed?.cursor == nil
+            && emptyRemovedCursor.upcomingReferences(mode: .sequential) == [inserted.reference, d.reference]
+            && repopulatedPrevious.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in 0 })?.entry == d
         let unrelatedRows = (0..<80).map { entry("other-\($0)") }
         var tinySubset = start(b, from: try snapshot([a, b, c] + unrelatedRows + [d]))
         tinySubset.updateSource(try snapshot([d, c], 2), reason: .explicitMembers)
