@@ -80,9 +80,11 @@ Web 壁纸应按“目录级项目”处理：
 - `color`
 - `bool/toggle`
 - `combo`
-- `textinput/text`
+- `textinput`（可编辑文字）
 - `file`
 - `directory`
+
+`text` 是说明文字（现有 `label` 同为显示文本），不是可编辑文本输入。现有 `group`、`groupend` 和 `title` 属于面板布局，分组与标题的显示语义及旧运行时载荷边界见[属性面板合同](web-project-json-runtime-model.md#属性面板与逐作品通用调节)。不得据此重新解释其他作者类型、修改既有载荷或扩展内容准入。
 
 并继续遵守这些语义：
 
