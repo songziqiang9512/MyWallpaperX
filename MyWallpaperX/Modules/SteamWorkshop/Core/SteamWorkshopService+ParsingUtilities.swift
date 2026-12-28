@@ -10,12 +10,6 @@ extension SteamWorkshopService {
         )
     }
 
-    nonisolated static func formatCount(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
-
     nonisolated static func appendDetailField(
         _ label: String,
         value: String?,

@@ -401,10 +401,18 @@ extension SteamWorkshopBrowserItem {
         let fileSizeText = item.fileSize.map { SteamWorkshopService.fileSizeText(forBytes: Int64($0)) }
         let postedText = SteamWorkshopService.formatSteamTimestamp(item.timeCreated.map(Int64.init))
         let updatedText = SteamWorkshopService.formatSteamTimestamp(item.timeUpdated.map(Int64.init))
-        let favoritesText = item.favorited.map(SteamWorkshopService.formatCount)
-        let subscriptionsText = item.subscriptions.map(SteamWorkshopService.formatCount)
-        let lifetimeFavoritesText = item.lifetimeFavorited.map(SteamWorkshopService.formatCount)
-        let lifetimeSubscriptionsText = item.lifetimeSubscriptions.map(SteamWorkshopService.formatCount)
+        lazy var countFormatter: NumberFormatter = {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            return formatter
+        }()
+        func formatCount(_ value: Int) -> String {
+            countFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        }
+        let favoritesText = item.favorited.map(formatCount)
+        let subscriptionsText = item.subscriptions.map(formatCount)
+        let lifetimeFavoritesText = item.lifetimeFavorited.map(formatCount)
+        let lifetimeSubscriptionsText = item.lifetimeSubscriptions.map(formatCount)
         let visibilityText = SteamWorkshopService.visibilityText(for: item.visibility)
         let moderationText = SteamWorkshopService.moderationText(
             banned: item.banned.map { $0 ? 1 : 0 },

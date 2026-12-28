@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import json
 import subprocess
+import shutil
 import tempfile
 import unittest
 from script.tests.steam.test_steam_library_interactions import method
@@ -146,6 +147,91 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             checks = json.loads(result.stdout)
             for name, value in checks.items():
                 with self.subTest(name=name): self.assertIs(value, True)
+
+    def test_official_detail_count_formats_keep_current_locale_and_missing_fields(self):
+        swiftc = shutil.which('swiftc') or 'swiftc'
+        read = lambda path: (CORE / path).read_text()
+        sources = ['import Foundation', 'struct SteamWorkshopService {}',
+                   '#if os(Linux)\nextension String { nonisolated init(localized value: String) { self = value } }\n#endif',
+                   read('SteamWorkshopService+ParsingUtilities.swift')]
+        models = read('SteamWorkshopModels.swift')
+        sources += [method(models, name) for name in (
+            'nonisolated enum SteamWorkshopPreviewAssetKind', 'nonisolated struct SteamWorkshopDetailField',
+            'nonisolated struct SteamWorkshopBrowserItem')]
+        filters = read('Browse/SteamWorkshopBrowseFilters.swift')
+        sources += [method(filters, name) for name in (
+            'nonisolated func steamWorkshopTagMatches', 'nonisolated struct SteamWorkshopBrowserContentMode',
+            'struct SteamWorkshopAgeRatingFilter', 'enum SteamWorkshopCategoryFilter')]
+        sources += [method((ROOT / 'MyWallpaperX/Models/WallpaperContent.swift').read_text(),
+                           'nonisolated enum WallpaperContentRating'),
+                    method(read('Browse/SteamWorkshopAgeRatingSupport.swift'),
+                           'nonisolated enum SteamWorkshopContentRatingSupport'),
+                    method(read('Browse/SteamWorkshopQueryClient.swift'), 'struct SteamWorkshopQueryItem:'),
+                    'extension SteamWorkshopService {\n'
+                    + method(read('Library/SteamWorkshopService+LibraryRecords.swift'),
+                             '    nonisolated static func creatorID(') + '\n}',
+                    'extension SteamWorkshopBrowserItem {\n'
+                    + method(read('Browse/SteamWorkshopService+SteamKitBrowse.swift'),
+                             '    @MainActor static func makeDetailed(') + '\n}']
+        harness = r'''
+@main enum CountProjection {
+    @MainActor static func main() {
+        func expected(_ count: Int?) -> String? {
+            count.map { number in
+                let fresh = NumberFormatter()
+                fresh.numberStyle = .decimal
+                return fresh.string(from: NSNumber(value: number)) ?? "\(number)"
+            }
+        }
+        let fallback = SteamWorkshopBrowserItem.placeholder(id: "1234567", title: "Older",
+            detailURL: URL(string: "https://example.test")!, categoryText: nil)
+        let labels = ["Subscriptions", "Favorited", "Lifetime Subscriptions", "Lifetime Favorited"]
+        let values: [Int?] = [nil, 0, 1, -1, 1_234, -100_001, Int.max, Int.min]
+        for (i, a) in values.enumerated() {
+            for b in values {
+                for c in values {
+                    for d in values {
+                        let kind = i.isMultiple(of: 2) ? "Web" : "Scene"
+                        let links = SteamWorkshopQueryItem.Links(publishedFileId: fallback.id,
+                            creatorSteamId: nil, previewUrl: nil, creatorAvatarUrl: nil)
+                        let item = SteamWorkshopQueryItem(links: links, title: "Current",
+                            description: nil, fileSize: nil, timeUpdated: nil, timeCreated: nil,
+                            timeSubscribed: nil, consumerAppId: 431960, visibility: nil, banned: nil,
+                            banReason: nil, subscriptions: a, favorited: b, lifetimeSubscriptions: c,
+                            lifetimeFavorited: d, views: nil, dependencyIds: [], tags: [kind, "Everyone"])
+                        let detail = SteamWorkshopBrowserItem.makeDetailed(from: item, fallback: fallback)
+                        let expectedValues = [a, b, c, d].map(expected)
+                        let actualValues = [detail.subscriptionsText, detail.favoritesText,
+                            detail.lifetimeSubscriptionsText, detail.lifetimeFavoritesText]
+                        precondition(zip(actualValues, expectedValues).allSatisfy { actual, wanted in
+                            guard let actual, let wanted else { return actual == nil && wanted == nil }
+                            return actual.utf8.elementsEqual(wanted.utf8)
+                        })
+                        let expectedFields = zip(labels, expectedValues).compactMap { label, value in
+                            value.map { SteamWorkshopDetailField(label: label, value: $0) }
+                        }
+                        precondition(detail.detailFields.filter { labels.contains($0.label) } == expectedFields)
+                        precondition(detail.id == fallback.id && detail.title == "Current"
+                            && detail.detailLoaded == true && detail.workshopTypeText == kind)
+                    }
+                }
+            }
+        }
+        print("4096 detail counts and optional fields PASS")
+    }
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='mwx-official-detail-counts-') as folder:
+            work = Path(folder)
+            source = work / 'Checks.swift'
+            source.write_text('\n'.join(sources) + '\n' + harness)
+            binary = work / 'check'
+            result = subprocess.run([swiftc, '-parse-as-library', str(source), '-o', str(binary)],
+                capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('4096 detail counts and optional fields PASS', result.stdout)
 
     def test_detail_repair_and_author_navigation(self):
         browse = (CORE / 'Browse/SteamWorkshopService+SteamKitBrowse.swift').read_text()
