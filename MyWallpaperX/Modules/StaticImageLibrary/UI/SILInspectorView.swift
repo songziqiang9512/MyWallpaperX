@@ -214,8 +214,7 @@ final class SILInspectorView: NSView {
 
         let fileSize = wallpaper.fileSize.map { String(format: "%.2f MB", Double($0) / 1_048_576) }
         let format = URL(filePath: wallpaper.path, directoryHint: .notDirectory).pathExtension.uppercased()
-        let secondaryFactText = [fileSize, format.isEmpty ? nil : format]
-            .compactMap { $0 }.joined(separator: "  ·  ").nilIfEmpty
+        let secondaryFactText = InspectorViewFactory.localMetadataSubtitle(fileSize, format)
         if let secondaryFactText {
             let facts = SILInspectorViews.makeLabel(
                 secondaryFactText,
@@ -359,11 +358,5 @@ final class SILInspectorView: NSView {
     @objc private func toggleFavorite() {
         guard libraryActions.state.canFavorite else { return }
         libraryActions.onToggleFavorite()
-    }
-}
-
-private extension String {
-    var nilIfEmpty: String? {
-        isEmpty ? nil : self
     }
 }

@@ -111,10 +111,7 @@ final class PixabayDownloadsInspectorView: NSView {
         guard let snapshot else {
             return remoteItem.map { [remoteFileSize, $0.durationString].compactMap { $0 }.joined(separator: "  ·  ") }
         }
-        let parts: [String?] = [snapshot.fileSizeText, snapshot.durationText, snapshot.fileExtension]
-        return parts.compactMap { $0 }.filter { !$0.isEmpty }
-            .joined(separator: "  ·  ")
-            .nilIfEmpty
+        return InspectorViewFactory.localMetadataSubtitle(snapshot.fileSizeText, snapshot.durationText, snapshot.fileExtension)
     }
 
     private func metadataFacts(remoteResolution: String?) -> [(String, String)] {

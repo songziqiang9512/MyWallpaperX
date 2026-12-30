@@ -111,6 +111,25 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         let proposal: Proposal
         let ticket: PlaybackSwitchTicket
     }
+    fileprivate struct RemovedOrder: Equatable, Sendable {
+        var next: [WallpaperReference] = []
+        // nil means the same admitted ring in reverse. A separate order is
+        // needed only after the directions acquire different insertion bounds.
+        var explicitPrevious: [WallpaperReference]?
+
+        func target(in direction: Direction, position: (WallpaperReference) -> Int?) -> Int? {
+            func first(_ order: some Swift.Sequence<WallpaperReference>) -> Int? {
+                for reference in order { if let target = position(reference) { return target } }
+                return nil
+            }
+            switch direction {
+            case .next: return first(next)
+            case .previous:
+                if let explicitPrevious { return first(explicitPrevious) }
+                return first(next.reversed())
+            }
+        }
+    }
     struct Session: Equatable, Sendable {
         fileprivate(set) var snapshot: Snapshot
         let reference: WallpaperReference
@@ -118,8 +137,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         var isDetached = false
         // A position in this immutable source snapshot, not a resource admission.
         fileprivate(set) var cursor: Int?
-        fileprivate var removedNext: [WallpaperReference] = []
-        fileprivate var removedPrevious: [WallpaperReference] = []
+        fileprivate var removedOrder = RemovedOrder()
     }
     struct Commit: Equatable, Sendable {
         let reference: WallpaperReference
@@ -252,8 +270,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         var session = Session(snapshot: proposal.snapshot, reference: proposal.entry.reference, ticket: ticket,
                               isDetached: preparation.isDetached, cursor: proposal.position)
         if proposal.cause == .settingsReload, let committed {
-            session.removedNext = committed.removedNext
-            session.removedPrevious = committed.removedPrevious
+            session.removedOrder = committed.removedOrder
         }
         replaceSnapshot(&session, with: latest)
         committed = session
@@ -409,7 +426,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         }
         var references: [WallpaperReference] = []
         if let admitted, admitted != committed.reference { references.append(admitted) }
-        if committed.removedNext.isEmpty, let start = committed.cursor {
+        if committed.removedOrder.next.isEmpty, let start = committed.cursor {
             for index in orderedIndices(after: start, count: snapshot.entries.count, direction: .next) {
                 let entry = snapshot.entries[index]
                 guard entry.isPlayable, entry.reference != committed.reference, entry.reference != admitted else { continue }
@@ -418,7 +435,7 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         } else {
             var eligible = Set<WallpaperReference>(minimumCapacity: snapshot.entries.count)
             for entry in snapshot.entries where entry.isPlayable { eligible.insert(entry.reference) }
-            for reference in committed.removedNext where reference != admitted && eligible.contains(reference) {
+            for reference in committed.removedOrder.next where reference != admitted && eligible.contains(reference) {
                 references.append(reference)
             }
         }
@@ -466,12 +483,10 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                 let indices = orderedIndices(after: start, count: entries.count, direction: traversal.direction)
                 target = indices.first(where: { eligible(entries[$0]) })
             } else {
-                let order = traversal.direction == .next ? committed.removedNext : committed.removedPrevious
                 let owners = Dictionary(uniqueKeysWithValues: entries.indices.lazy.map { (entries[$0].reference, $0) })
-                for reference in order {
-                    guard let index = owners[reference], eligible(entries[index]) else { continue }
-                    target = index
-                    break
+                target = committed.removedOrder.target(in: traversal.direction) { reference in
+                    guard let index = owners[reference], eligible(entries[index]) else { return nil }
+                    return index
                 }
             }
         }
@@ -544,31 +559,29 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
                 }
                 return (result, unplaced)
             }
-            var (next, nextNew): ([WallpaperReference], Set<WallpaperReference>)
-            var (previous, previousNew): ([WallpaperReference], Set<WallpaperReference>)
+            var next: [WallpaperReference]
+            let nextNew: Set<WallpaperReference>
             if let cursor = session.cursor {
                 let old = session.snapshot.entries
                 (next, nextNew) = surviving(orderedIndices(after: cursor, count: old.count, direction: .next).lazy.map {
                     old[$0].reference
                 })
-                // The removed current item is absent from the new membership.
-                // Traversing the old ring backwards reverses its survivors.
-                (previous, previousNew) = (Array(next.reversed()), nextNew)
             } else {
-                // Earlier insertions may give the stored directions different
-                // boundaries. Filter each, rather than reversing either one.
-                (next, nextNew) = surviving(session.removedNext)
-                (previous, previousNew) = surviving(session.removedPrevious)
+                (next, nextNew) = surviving(session.removedOrder.next)
             }
+            let split = session.cursor == nil ? session.removedOrder.explicitPrevious : nil
+            // With no survivors, or no new entries in a mirrored ring,
+            // there is no independent backward boundary to materialize.
+            var previous = next.isEmpty || (split == nil && nextNew.isEmpty) ? nil
+                : split?.filter { members.contains($0) } ?? Array(next.reversed())
             if !nextNew.isEmpty {
+                if previous != nil {
+                    for entry in snapshot.entries.reversed() where nextNew.contains(entry.reference) { previous?.append(entry.reference) }
+                }
                 for entry in snapshot.entries where nextNew.contains(entry.reference) { next.append(entry.reference) }
-            }
-            if !previousNew.isEmpty {
-                for entry in snapshot.entries.reversed() where previousNew.contains(entry.reference) { previous.append(entry.reference) }
-            }
-            session.removedNext = next
-            session.removedPrevious = previous
-        } else { session.removedNext = []; session.removedPrevious = [] }
+            } else if previous?.elementsEqual(next.reversed()) == true { previous = nil }
+            session.removedOrder = .init(next: next, explicitPrevious: previous)
+        } else { session.removedOrder = .init() }
         session.snapshot = snapshot
         session.cursor = position
     }

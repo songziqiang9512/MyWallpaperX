@@ -296,6 +296,21 @@ extension SteamWorkshopService {
         let search = key?.search ?? ""
         let accepts = key?.filters.personalTagFilter()
         let allVisible = membership.isEmpty && contentTypes.isEmpty && accepts == nil && search.isEmpty
+        if allVisible {
+            let ordered: Bool
+            let remaining = items.indices.dropFirst()
+            switch personalSort {
+            case .subscriptionDate:
+                ordered = remaining.allSatisfy { (items[$0 - 1].timeSubscribed ?? 0) >= (items[$0].timeSubscribed ?? 0) }
+            case .lastUpdated:
+                ordered = remaining.allSatisfy { (items[$0 - 1].timeUpdated ?? 0) >= (items[$0].timeUpdated ?? 0) }
+            case .fileSize:
+                ordered = remaining.allSatisfy { (items[$0 - 1].fileSize ?? 0) >= (items[$0].fileSize ?? 0) }
+            case .name:
+                ordered = false
+            }
+            if ordered { return items }
+        }
         var positions = allVisible ? Array(items.indices) : items.indices.filter { index in
             if isSubscriptionList && membership[items[index].publishedFileId] == .known(false) { return false }
             if !contentTypes.isEmpty, !contentTypes.contains(where: { mode in
@@ -401,10 +416,18 @@ extension SteamWorkshopBrowserItem {
         let fileSizeText = item.fileSize.map { SteamWorkshopService.fileSizeText(forBytes: Int64($0)) }
         let postedText = SteamWorkshopService.formatSteamTimestamp(item.timeCreated.map(Int64.init))
         let updatedText = SteamWorkshopService.formatSteamTimestamp(item.timeUpdated.map(Int64.init))
-        let favoritesText = item.favorited.map(SteamWorkshopService.formatCount)
-        let subscriptionsText = item.subscriptions.map(SteamWorkshopService.formatCount)
-        let lifetimeFavoritesText = item.lifetimeFavorited.map(SteamWorkshopService.formatCount)
-        let lifetimeSubscriptionsText = item.lifetimeSubscriptions.map(SteamWorkshopService.formatCount)
+        lazy var countFormatter: NumberFormatter = {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            return formatter
+        }()
+        func formatCount(_ value: Int) -> String {
+            countFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        }
+        let favoritesText = item.favorited.map(formatCount)
+        let subscriptionsText = item.subscriptions.map(formatCount)
+        let lifetimeFavoritesText = item.lifetimeFavorited.map(formatCount)
+        let lifetimeSubscriptionsText = item.lifetimeSubscriptions.map(formatCount)
         let visibilityText = SteamWorkshopService.visibilityText(for: item.visibility)
         let moderationText = SteamWorkshopService.moderationText(
             banned: item.banned.map { $0 ? 1 : 0 },

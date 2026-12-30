@@ -581,6 +581,52 @@ import Foundation
         precondition(jobCases == 42 && reads == 12780)
         print("Download active-job lookups: \(jobCases) persisted views, \(reads) query comparisons PASS")
 
+        // Recovery is one cold projection, not a normal attempt transition.
+        // The original history pass also admits an already-failed duplicate
+        // of a newly failed job ID, including its distinct attempt.
+        let repairURL = base.appendingPathComponent("startup-duplicate-attempts.json")
+        let repairStamp = Date(timeIntervalSince1970: 2_010_000_000)
+        func persistedJob(_ id: String, _ state: SteamDownloadJobState, attempt: Int, ordinal: Int,
+                          path: String? = nil) -> SteamDownloadJob {
+            .init(id: id, workshopItemId: String(900 + attempt), title: id, state: state,
+                attempt: attempt, queueOrdinal: ordinal, accountSteamId: matrixAccount,
+                stagingPath: path, failureMessage: state == .failed ? "Existing failure" : nil,
+                createdAt: repairStamp.addingTimeInterval(-14), updatedAt: repairStamp.addingTimeInterval(-9))
+        }
+        var interruptedComplete = persistedJob("duplicate", .running, attempt: 2, ordinal: -2, path: "/job/persisted")
+        interruptedComplete.stagingLeaseIdentity = .init(device: 11, inode: 7, birthSeconds: 16, birthNanoseconds: 0)
+        interruptedComplete.stagingManifestId = "44"
+        let priorFailed = persistedJob("duplicate", .failed, attempt: 1, ordinal: -4)
+        let stateOnly = persistedJob("no-staging", .running, attempt: 3, ordinal: -9)
+        let partialStaged = persistedJob("has-path-but-no-identity", .staged, attempt: 4, ordinal: -7, path: "/not-admitted")
+        let repairInput = SteamDownloadJobStore.PersistedState(
+            version: 5, jobs: [priorFailed, partialStaged, interruptedComplete, stateOnly])
+        try JSONEncoder().encode(repairInput).write(to: repairURL, options: .atomic)
+        var restoreReads = 0
+        let normalized = SteamDownloadJobStore(persistenceURL: repairURL, now: {
+            defer { restoreReads += 1 }
+            return repairStamp.addingTimeInterval(Double(restoreReads))
+        })
+        precondition(restoreReads == 2 && normalized.lastSaveSucceeded)
+        precondition(normalized.jobs.map(\.state) == [.failed, .staged, .failed, .queued])
+        precondition(normalized.jobs[0] == priorFailed && normalized.jobs[1].stagingPath == nil)
+        precondition(normalized.jobs[1].updatedAt == partialStaged.updatedAt && normalized.jobs[1].failureMessage == nil)
+        precondition(normalized.jobs[2].updatedAt == repairStamp && normalized.jobs[2].stagingPath == interruptedComplete.stagingPath)
+        precondition(normalized.jobs[3].updatedAt == stateOnly.updatedAt && normalized.jobs[3].failureMessage == nil)
+        precondition(normalized.history.map(\.attempt) == [2, 1] && normalized.history[1].terminalAt == priorFailed.updatedAt)
+        let durableRepair = try Data(contentsOf: repairURL)
+        let decodedRepair = try JSONDecoder().decode(SteamDownloadJobStore.PersistedState.self, from: durableRepair)
+        precondition(decodedRepair.jobs == normalized.jobs && decodedRepair.history == normalized.history)
+        let afterRepair = SteamDownloadJobStore(persistenceURL: repairURL, now: {
+            restoreReads += 1
+            return repairStamp
+        })
+        precondition(restoreReads == 3 && afterRepair.jobs == normalized.jobs && afterRepair.history == normalized.history)
+        let unchangedRepairBytes = try Data(contentsOf: repairURL)
+        precondition(unchangedRepairBytes == durableRepair)
+        precondition(afterRepair.enqueue(workshopItemId: "999", title: "Next", accountSteamId: matrixAccount).job.queueOrdinal == -1)
+        print("Download startup projection: original ordering, duplicate attempts, queue clock and durable reopen PASS")
+
         print("Download history: current v5 recovery, old-format rejection, retention, account clear and atomic failure PASS")
     }
 }

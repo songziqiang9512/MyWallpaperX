@@ -336,6 +336,8 @@ nonisolated final class DownloadedInspectorCacheProbe: @unchecked Sendable {
         window.setContentSize(NSSize(width: 800, height: 420)); host.layoutSubtreeIfNeeded(); pump()
         checks["real-shell-long-pixabay-content-does-not-recenter-on-resize"] = topAligned(pixabayView, preview: pixabayPreview, short: false)
         window.setContentSize(NSSize(width: 800, height: 900)); host.layoutSubtreeIfNeeded()
+        checks["image-inspector-shows-the-extension-without-a-missing-size-separator"] =
+            views(imageView).contains { ($0 as? NSTextField)?.stringValue == "PNG" }
         checks["image-membership-shows-new-store-names-and-no-old-tag"] = views(imageView).contains { ($0 as? NSTextField)?.stringValue == "New Mixed List" }
             && !views(imageView).contains { ($0 as? NSTextField)?.stringValue == "Old SIL Tag" }
         let imagePrimary = button(imageView, "setAsDesktopWallpaper")!, imageFavorite = button(imageView, "toggleFavorite")!

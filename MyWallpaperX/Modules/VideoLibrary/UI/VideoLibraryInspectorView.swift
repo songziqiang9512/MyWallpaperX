@@ -131,10 +131,7 @@ final class VideoLibraryInspectorView: NSView {
 
     private var secondaryFactText: String? {
         guard let details else { return nil }
-        return [details.fileSizeText, details.formatText, details.durationText]
-            .filter { !$0.isEmpty }
-            .joined(separator: "  ·  ")
-            .nilIfEmpty
+        return InspectorViewFactory.localMetadataSubtitle(details.fileSizeText, details.formatText, details.durationText)
     }
 
     private var metadataFacts: [(String, String)] {
@@ -546,10 +543,4 @@ final class VideoLibraryInspectorView: NSView {
     }
 
 
-}
-
-private extension String {
-    var nilIfEmpty: String? {
-        isEmpty ? nil : self
-    }
 }

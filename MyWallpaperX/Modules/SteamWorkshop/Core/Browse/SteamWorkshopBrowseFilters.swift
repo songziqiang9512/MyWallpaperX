@@ -314,6 +314,24 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
     var ageRating: SteamWorkshopAgeRatingFilter = .all
     var resolutions: Set<WallpaperContentResolution> = []
 
+    /// Display the selected values in the existing toolbar order. This is
+    /// independent of query groups and does not qualify source rows.
+    var displaySummary: String {
+        var parts: [String] = []
+        if !themes.isEmpty {
+            for theme in SteamWorkshopThemeFilter.allCases where themes.contains(theme) {
+                parts.append(theme.displayName)
+            }
+        }
+        if let rating = ageRating.activeDisplayName { parts.append(rating) }
+        if !resolutions.isEmpty {
+            for resolution in WallpaperContentResolution.workshopChoices where resolutions.contains(resolution) {
+                parts.append(resolution.displayName)
+            }
+        }
+        return parts.isEmpty ? String(localized: "Unfiltered") : parts.joined(separator: " · ")
+    }
+
     static let none = Self()
 
     var isEmpty: Bool {

@@ -404,7 +404,8 @@ enum Harness {
         let inspector = VideoLibraryInspectorView(wallpaper: wallpaperA, wallpaperManager: manager, libraryActions: previewActions)
         let initialContentBuilds = InspectorContentBuildProbe.bodies - buildsBeforeInit
         check(firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == videoA } != nil
-            && firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == "读取中…" } != nil,
+            && firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == "读取中…" } != nil
+            && firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == "1 MB  ·  MP4  ·  读取中…" } != nil,
               "s16-complete-metadata-template-exists-before-native-mount")
         container.addSubview(inspector)
         NSLayoutConstraint.activate([
