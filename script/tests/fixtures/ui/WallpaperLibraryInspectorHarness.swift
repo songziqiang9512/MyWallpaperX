@@ -485,11 +485,12 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
             && changedFocusToken != repeatedSelectionToken
         checks["image-selection-session-token-revokes-old-reference-only-actions"] = changedReferencesToken != nil
             && changedReferencesToken != changedFocusToken
-        _ = browser.select(stableSelection, focus: imageIDs[0].reference, selecting: true)
-        checks["one-image-in-range-selection-does-not-become-single-item-target"] = browser.selectedContent == nil
+        browser.select(imageIDs[0].reference)
+        coordinator.inspectOnlineArtwork(shells[0])
+        checks["image-browse-selects-one-online-detail"] = browser.selectedContent == imageContents[0] && coordinator.inspectorToken != nil
         browser.grid.onEscape?()
-        checks["image-browse-escape-exits-range-and-clears-selected-references"] =
-            !browser.currentSelection().isSelecting && browser.currentSelection().references.isEmpty
+        checks["image-browse-escape-closes-detail-and-keeps-focus"] = coordinator.inspectorToken == nil
+            && browser.currentSelection().focusedReference == imageIDs[0].reference && browser.currentSelection().references == stableSelection
         library.snapshot = .init()
 
         let originals = OriginalPreviewLeaf()
@@ -640,8 +641,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         try originals.complete(nativeCloseStart, bytes: originalBytes); await pump()
         checks["native-quicklook-close-cannot-be-undone-by-an-older-pending-preview"] = coordinator.previewReference == nil
             && coordinator.previewURL == nil && !coordinator.isPreviewVisible
-        // A failed native-close assertion must not leave its evidence file or
-        // panel behind and prevent the remaining local-preview checks.
+        // Do not let a failed native-close check leave the panel open for subsequent checks.
         coordinator.closePreview()
 
         let escapedRequest = originals.requests.count

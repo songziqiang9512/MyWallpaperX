@@ -467,11 +467,10 @@ final class ImageSelectionBrowserLeaf {
     func select(_ reference: WallpaperReference?) {
         _ = select(reference.map { [$0] } ?? [], focus: reference)
     }
-    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?, selecting: Bool = false) -> UUID? {
+    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?) -> UUID? {
         var next = selection
         next.references = references
         next.focusedReference = focus
-        next.isSelecting = selecting
         return grid.onSelection?(next)
     }
 }

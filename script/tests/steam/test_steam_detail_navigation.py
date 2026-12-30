@@ -115,15 +115,24 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             if let id = (note.object as? InspectorHostDismissRequest)?.cardID { closed.append(id) }
         }
         defer { NotificationCenter.default.removeObserver(closeObservation) }
+        // A local grid may still be selecting while online browsing owns a single detail.
         probe.selectionProbe.state.isSelecting = true
         probe.refreshInspectorActions()
-        checks["entering-range-through-the-toolbar-closes-the-source-detail"] = probe.service.selectedBrowserItem == nil
-            && probe.latestInspectorItem == nil && closed.last == "visible-before-range"
+        checks["local-range-does-not-dismiss-the-online-inspector"] =
+            probe.service.selectedBrowserItem?.id == "visible-before-range"
+            && probe.latestInspectorItem?.id == "visible-before-range" && closed.isEmpty
         let openCount = opened.count
         probe.service.selectedBrowserItem = .init(id: "queued-in-range")
         try await Task.sleep(for: .milliseconds(40))
-        checks["queued-detail-cannot-reopen-the-inspector-during-range"] = probe.service.selectedBrowserItem == nil
-            && probe.latestInspectorItem == nil && opened.count == openCount
+        checks["queued-online-detail-still-follows-the-source-selection"] =
+            probe.service.selectedBrowserItem?.id == "queued-in-range"
+            && probe.latestInspectorItem?.id == "queued-in-range"
+            && opened.count == openCount + 1 && opened.last == "queued-in-range"
+        probe.handleInspectorDidPresent(note("queued-in-range"))
+        probe.service.selectedBrowserItem = nil
+        try await Task.sleep(for: .milliseconds(40))
+        checks["clearing-online-selection-closes-only-its-current-detail"] =
+            probe.latestInspectorItem == nil && closed == ["queued-in-range"]
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }
